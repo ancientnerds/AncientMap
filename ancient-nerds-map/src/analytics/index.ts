@@ -16,6 +16,16 @@
 
 export type EventName =
   | 'site_open' // site popup / detail shown — site, country, context
+  | 'comparison_available' // a valid comparison mounted on a site page
+  | 'comparison_seen' // comparison question reached the viewport
+  | 'comparison_follow' // explicit choice of the other site's page
+  | 'comparison_story_seen' // question reached the viewport in a story
+  | 'local_bookmark_saved' // successful save, without the site's name or id
+  | 'comparison_open' // the visitor deliberately expanded the comparison
+  | 'comparison_restore' // opened via shared comparison link
+  | 'comparison_source' // source selected from the comparison
+  | 'comparison_copy' // confirmed clipboard write
+  | 'comparison_story' // visitor followed a question on a story page
   | 'search' // query executed — chars, results, context
   | 'search_empty' // query with zero results — chars, context
   | 'filter_toggle' // data-source or facet toggled — filter, on

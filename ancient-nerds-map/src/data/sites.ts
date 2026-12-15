@@ -142,7 +142,8 @@ export async function fetchSites(fields: SiteFields = 'all'): Promise<SiteData[]
  * site's title as soon as the sites arrive; on the globe payload that search would wait
  * for the details, showing every dot and "Searching..." until then. So a focus load takes
  * the full payload, whose details are ready at once, and its first frame shows only the
- * matches, as before. A plain globe load takes the slim payload and the details after.
+ * matches, as before. A plain globe load takes the slim payload until a search
+ * or a popup fallback needs the full records.
  */
 export function globeSiteFields(focusSiteId: string | null): SiteFields {
   return focusSiteId ? 'all' : 'globe'

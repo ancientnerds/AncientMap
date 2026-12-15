@@ -220,7 +220,8 @@ async def _refresh(key: str) -> None:
 
 # HEAD too: uptime checks and link checkers probe the homepage with HEAD, and
 # the static file answered it before this route took over "/".
-@router.api_route("/home", methods=["GET", "HEAD"])
+@router.get("/home")
+@router.head("/home")
 async def home(db: Session = Depends(get_db)):
     """The homepage document. nginx maps "/" here; see the module docstring."""
     key = _DOC_KEY.format(build=entry_version("index.html"))
@@ -236,7 +237,8 @@ async def home(db: Session = Depends(get_db)):
     return Response(content=body, media_type="text/html", headers=_HTML_HEADERS)
 
 
-@router.api_route("/not-found", methods=["GET", "HEAD"])
+@router.get("/not-found")
+@router.head("/not-found")
 async def not_found_page() -> Response:
     """404 for every path no other nginx location serves (location @not_found).
 

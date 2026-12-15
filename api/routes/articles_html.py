@@ -13,6 +13,7 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
 from api.seo_shell import ssr_shell_response
+from api.services.site_comparisons import site_comparison
 from api.services.story_related import StoryRow, related_stories
 from pipeline.article_html_renderer import (
     journal_citation_anchors,
@@ -296,12 +297,14 @@ def _story_row(
     site_name_extracted: str | None,
     site_name: str | None,
     site_country: str | None,
-    significance: int,
+    significance: int | None,
     created_at,
-    news_category: str,
+    news_category: str | None,
 ) -> StoryRow:
     """A story as the ranking reads it; the place is the matched site's name,
     else the extractor's raw find (what the page shows as "Site mentioned")."""
+    if significance is None:
+        raise ValueError("A public story requires a significance score")
     return StoryRow(
         id=item_id,
         headline=headline,
@@ -311,7 +314,7 @@ def _story_row(
         country=site_country or "",
         significance=significance,
         created_at=created_at,
-        news_category=news_category,
+        news_category=news_category or "",
     )
 
 
@@ -511,8 +514,13 @@ async def story_page(slug: str, db: Session = Depends(get_db)):
     if slug != canonical_slug:
         return RedirectResponse(url=f"/news-archive/{canonical_slug}", status_code=301)
 
+    payload = story_payload(item, _related_stories(db, item))
+    if payload["site_curated"] and payload["site_country"]:
+        comparison = site_comparison(payload["site_id"], db)
+        if comparison:
+            payload["site_comparison"] = {key: comparison[key] for key in ("id", "question")}
     return ssr_shell_response(
         "story.html",
-        {"type": "story", **story_payload(item, _related_stories(db, item))},
+        {"type": "story", **payload},
         _HTML_HEADERS,
     )

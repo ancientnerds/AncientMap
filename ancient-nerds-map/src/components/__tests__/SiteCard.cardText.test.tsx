@@ -42,6 +42,16 @@ function html(props: Partial<SiteData> = {}, compact?: boolean): string {
 }
 
 describe('SiteCard: which text the card carries', () => {
+  it('keeps opening, copying and mapping as independent controls', () => {
+    const markup = renderToStaticMarkup(
+      <SiteCard site={site()} onClick={() => {}} actions={<a href="/globe.html">Map</a>} />,
+    )
+    expect(markup).not.toContain('role="button"')
+    expect(markup).toContain('class="site-card-open"')
+    expect(markup).toContain('Copy name')
+    expect(markup).toContain('>Map</a>')
+  })
+
   it('shows the teaser, and not the wiki text beside it', () => {
     const markup = html({ cardDescription: TEASER })
     expect(markup).toContain(TEASER)

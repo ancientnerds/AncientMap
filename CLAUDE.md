@@ -5,6 +5,12 @@ the tools are named as MiniMax Code spells them, `todowrite`, `read`, `edit`, `b
 
 ## Where the 2026-09 sites remediation stands
 
+**2026-12-15 local release review.** Scope is the 4,866 visible `ancient_nerds` sites.
+The owner's 13 November WN pause remains in effect, including the 20 unaccepted drafts.
+See `output/remediation/final-2026-10-08/drivers/STATUS.md` before resuming.
+Use `owner_list_final.py build --final --d158` for the reduced scope and
+`static_export_check.py --curated` for the served index. This review changed no live data.
+
 **The live state is `output/remediation/remediation_change_log.md`, not this file and not
 `output/remediation/HANDOVER.md`** (that one is the handover of 2026-09-25 and describes a state three
 weeks gone: it still lists lane L as running, the `wip/p4-pilot` merge as open and "Phase 6 incl.

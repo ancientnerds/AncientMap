@@ -70,6 +70,18 @@ afterEach(async () => {
 })
 
 describe('PhoneGate', () => {
+  it('lets a deep link open its site and sources without starting WebGL', async () => {
+    const id = '469a11d9-f643-4a16-a4d5-bd02ffa78850'
+    const choice = vi.fn()
+    const container = await mount(<PhoneGate focusSiteId={id} onChoice={choice} />)
+    const site = container.querySelector('a')!
+    expect(site.getAttribute('href')).toBe('/globe.html?site=' + id)
+    expect(site.textContent).toContain('Site and sources')
+    site.click()
+    expect(choice).toHaveBeenCalledWith('site')
+    expect(container.querySelector('button')!.textContent).toContain('3D Globe')
+  })
+
   it('keeps the gate text and lists the pages two per row, the globe button last', async () => {
     const container = await mount(<PhoneGate onChoice={() => {}} />)
     const text = container.textContent ?? ''

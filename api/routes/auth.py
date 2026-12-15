@@ -14,6 +14,7 @@ import hashlib
 import hmac
 import logging
 import os
+import re
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -225,8 +226,8 @@ _ALLOWED_RETURN_PREFIXES = ("/sites/", "/news-archive/", "/research/", "/article
 def _is_allowed_return(return_to: object) -> TypeGuard[str]:
     """Whether return_to is a safe same-origin path to redirect to.
 
-    The PATH decides, and only the path: everything before the first "?" is
-    looked up in the allowlist. A query string rides along because the returner
+    The allowlist checks the path before the query and optional globe focus.
+    A query string rides along because the returner
     needs its context back (/lyra.html?site=<uuid>, /globe.html?site=<uuid>).
     It is NOT byte-identical through the round trip: the response layer
     re-encodes it (measured 2026-09-20: "/globe.html?site=a b" becomes
@@ -260,8 +261,14 @@ def _is_allowed_return(return_to: object) -> TypeGuard[str]:
         return False
     if not return_to.startswith("/") or return_to.startswith("//"):
         return False
-    # The first "?" ends the path; later ones stay part of the query.
-    path = return_to.split("?", 1)[0]
+    target, separator, fragment = return_to.partition("#")
+    path = target.split("?", 1)[0]
+    if separator:
+        # Only the globe's canonical #focus=<UUID> deep link needs a fragment.
+        if path != "/globe.html" or not re.fullmatch(
+            r"focus=[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", fragment, re.IGNORECASE
+        ):
+            return False
     if path in _ALLOWED_RETURN_PATHS:
         return True
     return path.startswith(_ALLOWED_RETURN_PREFIXES)

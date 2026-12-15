@@ -31,7 +31,7 @@ import { basemapPlanFor, type BasemapPlan } from '../useTextureLoading'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-const ALL: BgTaskName[] = ['details', 'layers', 'mapbox', 'satellite', 'basemap', 'rivers_lakes', 'sw']
+const ALL: BgTaskName[] = ['layers', 'mapbox', 'satellite', 'basemap', 'rivers_lakes', 'sw']
 
 // ---------------------------------------------------------------------------
 // Which tasks a device gets
@@ -66,7 +66,7 @@ function planOn(device: Device): BasemapPlan {
 function namedRuns(sw: boolean): GlobeBackgroundRuns {
   const run = () => async () => {}
   return {
-    details: run(), layers: run(), mapbox: run(), satellite: run(), basemap: run(), riversLakes: run(),
+    layers: run(), mapbox: run(), satellite: run(), basemap: run(), riversLakes: run(),
     sw: sw ? run() : null,
   }
 }
@@ -83,14 +83,14 @@ describe('buildGlobeBackgroundTasks per device', () => {
   it('a desktop whose maximum tier is high and whose start is already high (4K, DPR 2): no gray upgrade', () => {
     const plan = planOn({ ua: DESKTOP_UA, maxTextureSize: 16384, cssHeight: 2160, dpr: 2 })
     expect(buildGlobeBackgroundTasks(plan, namedRuns(true)).map(t => t.name))
-      .toEqual(['details', 'layers', 'mapbox', 'satellite', 'rivers_lakes', 'sw'])
+      .toEqual(['layers', 'mapbox', 'satellite', 'rivers_lakes', 'sw'])
   })
 
   it('a desktop whose GPU caps it at med: no satellite preload, the gray upgraded', () => {
     const plan = planOn({ ua: DESKTOP_UA, maxTextureSize: 8192, cssHeight: 1080, dpr: 1 })
     expect(plan).toEqual({ preloadSatellite: false, upgradeGray: true })
     expect(buildGlobeBackgroundTasks(plan, namedRuns(true)).map(t => t.name))
-      .toEqual(['details', 'layers', 'mapbox', 'basemap', 'rivers_lakes', 'sw'])
+      .toEqual(['layers', 'mapbox', 'basemap', 'rivers_lakes', 'sw'])
   })
 
   it('touch devices starting at their maximum (iPad, a phone past the gate): neither satellite nor gray upgrade', () => {
@@ -101,7 +101,7 @@ describe('buildGlobeBackgroundTasks per device', () => {
       const plan = planOn(device)
       expect(plan).toEqual({ preloadSatellite: false, upgradeGray: false })
       expect(buildGlobeBackgroundTasks(plan, namedRuns(true)).map(t => t.name))
-        .toEqual(['details', 'layers', 'mapbox', 'rivers_lakes', 'sw'])
+        .toEqual(['layers', 'mapbox', 'rivers_lakes', 'sw'])
     }
   })
 
@@ -109,12 +109,12 @@ describe('buildGlobeBackgroundTasks per device', () => {
     const plan = planOn({ ua: ANDROID_TABLET_UA, maxTouchPoints: 5, maxTextureSize: 16384, cssHeight: 800, dpr: 1 })
     expect(plan).toEqual({ preloadSatellite: false, upgradeGray: true })
     expect(buildGlobeBackgroundTasks(plan, namedRuns(true)).map(t => t.name))
-      .toEqual(['details', 'layers', 'mapbox', 'basemap', 'rivers_lakes', 'sw'])
+      .toEqual(['layers', 'mapbox', 'basemap', 'rivers_lakes', 'sw'])
   })
 
   it('a build without a service worker (dev) has no sw task', () => {
     expect(buildGlobeBackgroundTasks({ preloadSatellite: true, upgradeGray: true }, namedRuns(false)).map(t => t.name))
-      .toEqual(['details', 'layers', 'mapbox', 'satellite', 'basemap', 'rivers_lakes'])
+      .toEqual(['layers', 'mapbox', 'satellite', 'basemap', 'rivers_lakes'])
   })
 
   it('each task runs its own work', async () => {
@@ -125,7 +125,7 @@ describe('buildGlobeBackgroundTasks per device', () => {
     }
     const signal = new AbortController().signal
     for (const task of buildGlobeBackgroundTasks({ preloadSatellite: true, upgradeGray: true }, runs)) await task.run(signal)
-    expect(calls).toEqual(['details', 'layers', 'mapbox', 'satellite', 'basemap', 'riversLakes', 'sw'])
+    expect(calls).toEqual(['layers', 'mapbox', 'satellite', 'basemap', 'riversLakes', 'sw'])
   })
 })
 
@@ -178,7 +178,6 @@ function pendingRuns(sw = true) {
     return new Promise<void>((resolve, reject) => settle.set(name, { resolve, reject }))
   }
   const runs: GlobeBackgroundRuns = {
-    details: run('details'),
     layers: run('layers'),
     mapbox: run('mapbox'),
     satellite: run('satellite'),
@@ -236,7 +235,7 @@ afterEach(async () => {
 })
 
 describe('useGlobeBackgroundQueue', () => {
-  it('runs nothing before the intro ends; start() books the first task after an idle moment', async () => {
+  it('runs nothing before the intro ends; start() books layers first and never queues the full site payload', async () => {
     const s = fakeScheduling()
     const r = pendingRuns()
     await render({ plan: DESKTOP_HIGH, runs: r.runs, satellitePending: false, requestSatellite: vi.fn(), scheduling: s.scheduling })
@@ -247,7 +246,7 @@ describe('useGlobeBackgroundQueue', () => {
     expect(s.idle).toHaveLength(1)
     expect(r.started).toEqual([])
     await s.runIdle()
-    expect(r.started).toEqual(['details'])
+    expect(r.started).toEqual(['layers'])
   })
 
   it('runs the tasks one after the other and reports each finished one', async () => {
@@ -270,11 +269,11 @@ describe('useGlobeBackgroundQueue', () => {
     await render({ plan: TOUCH, runs: r.runs, satellitePending: false, requestSatellite: vi.fn(), scheduling: s.scheduling })
     control.start()
     await s.runIdle()
-    const err = new Error('/api/sites/all: HTTP 502')
-    await r.fail('details', err)
-    expect(trackBackgroundFailure).toHaveBeenCalledExactlyOnceWith('details', err)
+    const err = new Error('coastline: HTTP 502')
+    await r.fail('layers', err)
+    expect(trackBackgroundFailure).toHaveBeenCalledExactlyOnceWith('layers', err)
     await s.runIdle()
-    expect(r.started).toEqual(['details', 'layers'])
+    expect(r.started).toEqual(['layers', 'mapbox'])
   })
 
   it('adds the tasks once the plan is known, even when the queue started first', async () => {
@@ -286,7 +285,7 @@ describe('useGlobeBackgroundQueue', () => {
     expect(s.idle).toHaveLength(0)
     await render({ ...base, plan: TOUCH })
     await s.runIdle()
-    expect(r.started).toEqual(['details'])
+    expect(r.started).toEqual(['layers'])
   })
 
   it('a task runs the work of the latest render', async () => {
@@ -294,11 +293,11 @@ describe('useGlobeBackgroundQueue', () => {
     const r = pendingRuns()
     const base = { plan: TOUCH, satellitePending: false, requestSatellite: vi.fn(), scheduling: s.scheduling }
     await render({ ...base, runs: r.runs })
-    const details = vi.fn(async () => {})
-    await render({ ...base, runs: { ...r.runs, details } })
+    const layers = vi.fn(async () => {})
+    await render({ ...base, runs: { ...r.runs, layers } })
     control.start()
     await s.runIdle()
-    expect(details).toHaveBeenCalledTimes(1)
+    expect(layers).toHaveBeenCalledTimes(1)
     expect(r.started).toEqual([])
   })
 
@@ -322,7 +321,7 @@ describe('useGlobeBackgroundQueue', () => {
     const base = { plan: DESKTOP_HIGH, runs: r.runs, requestSatellite, scheduling: s.scheduling }
     await render({ ...base, satellitePending: false })
     control.start()
-    for (const name of ['details', 'layers', 'mapbox']) {
+    for (const name of ['layers', 'mapbox']) {
       await s.runIdle()
       await r.finish(name)
     }
@@ -347,7 +346,7 @@ describe('useGlobeBackgroundQueue', () => {
     const base = { plan: DESKTOP_HIGH, runs: r2.runs, requestSatellite: request2, scheduling: s2.scheduling }
     await render({ ...base, satellitePending: false })
     control.start()
-    for (const name of ['details', 'layers', 'mapbox', 'satellite']) {
+    for (const name of ['layers', 'mapbox', 'satellite']) {
       await s2.runIdle()
       await r2.finish(name)
     }
@@ -379,11 +378,11 @@ describe('useGlobeBackgroundQueue', () => {
     await render({ plan: TOUCH, runs: r.runs, satellitePending: false, requestSatellite: vi.fn(), scheduling: s.scheduling })
     control.start()
     await s.runIdle()
-    const detailsSignal = r.signals.get('details')!
+    const layersSignal = r.signals.get('layers')!
     await act(async () => root!.unmount())
     root = null
-    expect(detailsSignal.aborted).toBe(true)
-    await r.fail('details', detailsSignal.reason)
+    expect(layersSignal.aborted).toBe(true)
+    await r.fail('layers', layersSignal.reason)
     expect(trackBackgroundFailure).not.toHaveBeenCalled()
     expect(trackBackgroundDone).not.toHaveBeenCalled()
     expect(s.idle).toHaveLength(0)
@@ -398,11 +397,11 @@ describe('useGlobeBackgroundQueue', () => {
     await render({ plan: TOUCH, runs: r.runs, satellitePending: false, requestSatellite: vi.fn(), scheduling: s.scheduling }, true)
     expect(s.created.count).toBe(2)
     control.start()
-    for (const name of ['details', 'layers', 'mapbox', 'rivers_lakes', 'sw']) {
+    for (const name of ['layers', 'mapbox', 'rivers_lakes', 'sw']) {
       await s.runIdle()
       await r.finish(name)
     }
-    expect(r.started).toEqual(['details', 'layers', 'mapbox', 'rivers_lakes', 'sw'])
+    expect(r.started).toEqual(['layers', 'mapbox', 'rivers_lakes', 'sw'])
     expect(s.idle).toHaveLength(0)
   })
 })

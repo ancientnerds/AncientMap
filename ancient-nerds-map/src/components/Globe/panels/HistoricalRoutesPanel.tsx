@@ -6,6 +6,7 @@
 import { ROUTES, ROUTE_GROUPS, AWMC_ROADS_CONFIG, type RouteConfig } from '../../../config/routeData'
 import { WindowFrame } from './WindowFrame'
 import { useWindowDragResize } from '../../../hooks/globe/useWindowDragResize'
+import { reportAchievementEvent } from '../../../utils/cardApi'
 
 interface HistoricalRoutesPanelProps {
   isOpen: boolean
@@ -51,7 +52,12 @@ export function HistoricalRoutesPanel({
 
   const allRouteIds = [...ROUTES.map(r => r.id), AWMC_ROADS_CONFIG.id]
 
+  const reportNewTradeRoutes = () => {
+    if (ROUTES.some(route => !visibleRoutes.has(route.id))) reportAchievementEvent('trade_routes_enabled')
+  }
+
   const handleSelectAll = () => {
+    reportNewTradeRoutes()
     allRouteIds.forEach(id => {
       if (!visibleRoutes.has(id)) onToggleRoute(id)
     })
@@ -64,6 +70,7 @@ export function HistoricalRoutesPanel({
   }
 
   const handleSelectInvert = () => {
+    reportNewTradeRoutes()
     allRouteIds.forEach(id => onToggleRoute(id))
   }
 
@@ -120,7 +127,10 @@ export function HistoricalRoutesPanel({
                       <input
                         type="checkbox"
                         checked={visibleRoutes.has(route.id)}
-                        onChange={() => onToggleRoute(route.id)}
+                        onChange={() => {
+                          if (!visibleRoutes.has(route.id)) reportAchievementEvent('trade_routes_enabled')
+                          onToggleRoute(route.id)
+                        }}
                       />
                       <span
                         className="empire-color-dot"

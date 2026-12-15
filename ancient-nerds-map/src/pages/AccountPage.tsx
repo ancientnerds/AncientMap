@@ -1153,7 +1153,7 @@ export default function AccountPage() {
             {/* ============ COLLECTION TAB (includes empire cards) ============ */}
             {tab === 'collection' && (
               <>
-                <CollectionBrowser token={token} />
+                <CollectionBrowser key={playerStats?.total_cards ?? 0} token={token} />
                 <div className="account-section" style={{ marginTop: '2rem' }}>
                   <h3 className="account-section-title">Empire Cards</h3>
                   <EmpireCollectionTab token={token} />

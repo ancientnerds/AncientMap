@@ -14,7 +14,23 @@
   box-shadow: 0 0 16px rgba(0, 204, 102, 0.12), 0 4px 24px rgba(0, 0, 0, 0.5);
 }
 
-.site-card:focus-visible {
+.site-card-open {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  border-radius: inherit;
+}
+
+.site-card .meta-copy-btn,
+.site-card-footer :is(a, button) {
+  position: relative;
+  z-index: 5;
+}
+
+.site-card-open:focus-visible {
   outline: 2px solid var(--brand-primary);
   outline-offset: 2px;
 }
@@ -109,7 +125,8 @@
 /* Title row -- title + copy button */
 .site-card-title-row {
   position: relative;
-  z-index: 3;
+  z-index: 5;
+  pointer-events: none;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -124,6 +141,7 @@
 }
 
 .site-card-title-row .meta-copy-btn {
+  pointer-events: auto;
   flex-shrink: 0;
   opacity: 0.5;
 }

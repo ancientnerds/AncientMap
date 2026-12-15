@@ -17,6 +17,7 @@ import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } fro
 import { pageType, track } from '../analytics'
 import { lyraLoginClick } from '../analytics/loginFunnel'
 import { getAuthToken, storeAuthToken, subscribeAuthToken } from '../contexts/authToken'
+import { discordSignInUrl } from '../utils/discordSignIn'
 import { createPortal } from 'react-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -1187,7 +1188,7 @@ export default function LyraChatModal({
                   // Before the navigation: the event, and the marker that the
                   // return leg (success or abort) consumes.
                   lyraLoginClick(window.location.pathname, contextType ?? 'global')
-                  window.location.href = `${config.api.baseUrl}/auth/discord?return_to=${encodeURIComponent(window.location.pathname + window.location.search)}`
+                  window.location.href = discordSignInUrl()
                 }}
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">

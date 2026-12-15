@@ -164,7 +164,8 @@ _RESEARCH_SQL = text(f"""
 """)
 
 
-@router.api_route("/sitemap.xml", methods=["GET", "HEAD"])
+@router.get("/sitemap.xml")
+@router.head("/sitemap.xml")
 async def sitemap_index():
     """Sitemap index — robots.txt points here, the parts hang below it.
 
@@ -222,14 +223,16 @@ _HOMEPAGE_URL = f"""  <url>
   </url>"""
 
 
-@router.api_route("/sitemap-static.xml", methods=["GET", "HEAD"])
+@router.get("/sitemap-static.xml")
+@router.head("/sitemap-static.xml")
 async def sitemap_static():
     """Homepage + the static .html entry points."""
     urls = [_HOMEPAGE_URL] + [_url(path, None) for path in _STATIC_PAGES]
     return _xml(_urlset(urls, image_ns=True))
 
 
-@router.api_route("/sitemap-sites.xml", methods=["GET", "HEAD"])
+@router.get("/sitemap-sites.xml")
+@router.head("/sitemap-sites.xml")
 async def sitemap_sites(db: Session = Depends(get_db)):
     """All curated site detail pages (/sites/{country}/{slug}, ~5,000).
 
@@ -246,7 +249,8 @@ async def sitemap_sites(db: Session = Depends(get_db)):
     return _xml(_urlset(urls))
 
 
-@router.api_route("/sitemap-countries.xml", methods=["GET", "HEAD"])
+@router.get("/sitemap-countries.xml")
+@router.head("/sitemap-countries.xml")
 async def sitemap_countries(db: Session = Depends(get_db)):
     """The /sites/ hub + one URL per country listing (98 + 1).
 
@@ -260,7 +264,8 @@ async def sitemap_countries(db: Session = Depends(get_db)):
     return _xml(_urlset(urls))
 
 
-@router.api_route("/sitemap-stories.xml", methods=["GET", "HEAD"])
+@router.get("/sitemap-stories.xml")
+@router.head("/sitemap-stories.xml")
 async def sitemap_stories(db: Session = Depends(get_db)):
     """Story pages (~3,000) + the paginated archive listing.
 
@@ -290,7 +295,8 @@ async def sitemap_stories(db: Session = Depends(get_db)):
     return _xml(_urlset(urls))
 
 
-@router.api_route("/sitemap-research.xml", methods=["GET", "HEAD"])
+@router.get("/sitemap-research.xml")
+@router.head("/sitemap-research.xml")
 async def sitemap_research(db: Session = Depends(get_db)):
     """The /research/ hub + all published open-access papers."""
     rows = db.execute(_RESEARCH_SQL).fetchall()
@@ -299,7 +305,8 @@ async def sitemap_research(db: Session = Depends(get_db)):
     return _xml(_urlset(urls))
 
 
-@router.api_route("/sitemap-articles.xml", methods=["GET", "HEAD"])
+@router.get("/sitemap-articles.xml")
+@router.head("/sitemap-articles.xml")
 async def sitemap_articles(db: Session = Depends(get_db)):
     """The /articles/ hub + all weekly journals."""
     articles = db.query(NewsArticle).order_by(NewsArticle.created_at.desc()).all()

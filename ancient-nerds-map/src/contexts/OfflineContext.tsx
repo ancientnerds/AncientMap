@@ -8,7 +8,7 @@
 
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react'
 import { OfflineFetch } from '../services/OfflineFetch'
-import { OfflineStorage } from '../services/OfflineStorage'
+import { OfflineStorage, type QueuedContribution } from '../services/OfflineStorage'
 import { VectorLayerCache } from '../services/VectorLayerCache'
 import { BasemapCache } from '../services/BasemapCache'
 
@@ -16,6 +16,8 @@ interface OfflineContextValue {
   isOffline: boolean
   setOfflineMode: (offline: boolean) => void
   pendingContributions: number
+  contributionDrafts: QueuedContribution[]
+  refreshContributions: () => Promise<void>
   // Cache state for offline availability indicators
   cachedSourceIds: Set<string>
   cachedEmpireIds: Set<string>
@@ -41,7 +43,7 @@ const EMPTY_SET = new Set<string>()
  */
 export function OfflineProvider({ children }: OfflineProviderProps) {
   const [isOffline, setIsOffline] = useState(OfflineFetch.isOffline)
-  const [pendingContributions, setPendingContributions] = useState(0)
+  const [contributionDrafts, setContributionDrafts] = useState<QueuedContribution[]>([])
 
   // Cache state - what's been downloaded
   const [cachedSourceIds, setCachedSourceIds] = useState<Set<string>>(EMPTY_SET)
@@ -109,22 +111,26 @@ export function OfflineProvider({ children }: OfflineProviderProps) {
     refreshCacheState()
   }, [isOffline, refreshCacheState])
 
-  // Load pending contributions count
-  useEffect(() => {
-    const loadPending = async () => {
-      try {
-        const pending = await OfflineStorage.getPendingContributions()
-        setPendingContributions(pending.length)
-      } catch (e) {
-        // OfflineStorage not available
-      }
+  const refreshContributions = useCallback(async () => {
+    try {
+      const drafts = await OfflineStorage.getPendingContributions()
+      // Avoid re-rendering the globe on every poll when the queue is unchanged.
+      setContributionDrafts(previous =>
+        previous.length === drafts.length && previous.every((draft, i) =>
+          draft.id === drafts[i].id && draft.revision === drafts[i].revision
+        ) ? previous : drafts
+      )
+    } catch {
+      // Keep the last known list if IndexedDB becomes unavailable.
     }
-    loadPending()
-
-    // Refresh count periodically
-    const interval = setInterval(loadPending, 5000)
-    return () => clearInterval(interval)
   }, [])
+
+  // Other tabs may also have saved or submitted drafts.
+  useEffect(() => {
+    void refreshContributions()
+    const interval = setInterval(refreshContributions, 5000)
+    return () => clearInterval(interval)
+  }, [refreshContributions])
 
   // Handler that updates both service and React state
   const handleSetOfflineMode = (offline: boolean) => {
@@ -137,7 +143,9 @@ export function OfflineProvider({ children }: OfflineProviderProps) {
       value={{
         isOffline,
         setOfflineMode: handleSetOfflineMode,
-        pendingContributions,
+        pendingContributions: contributionDrafts.length,
+        contributionDrafts,
+        refreshContributions,
         cachedSourceIds,
         cachedEmpireIds,
         cachedLayerIds,

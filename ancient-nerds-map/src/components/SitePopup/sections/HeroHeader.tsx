@@ -4,9 +4,12 @@ import { MetadataBadge } from '../../metadata'
 import LazyImage from '../../LazyImage'
 import { useSiteInteractions } from '../../../hooks/useSiteInteractions'
 import { HERO_SIZES } from '../../../utils/heroSrcSet'
+import './HeroHeader.css'
 
 export function HeroHeader({
   title,
+  sourceId,
+  country,
   heroImageSrc,
   heroImageSrcSet,
   isLoadingImages = false,
@@ -34,9 +37,14 @@ export function HeroHeader({
   onShareSite,
   siteShareSuccess = false
 }: HeroHeaderProps) {
-  const { likeCount, liked, bookmarked, toggleLike, toggleBookmark } = useSiteInteractions(
+  const curated = sourceId === 'ancient_nerds'
+  const { likeCount, liked, bookmarked, toggleLike, toggleBookmark, local, busy, notice } = useSiteInteractions(
     !isEmpireMode ? siteId : undefined,
+    curated ? { title, country } : undefined,
   )
+  const bookmarkLabel = local
+    ? bookmarked ? 'Remove bookmark from this device' : 'Save bookmark on this device'
+    : bookmarked ? 'Remove account bookmark' : 'Bookmark this site in your account'
 
   // For empires, we don't show category/period badges
   const showBadges = !isEmpireMode && category && period
@@ -289,6 +297,9 @@ export function HeroHeader({
             )}
             <button
               className={`hero-action-btn hero-like-btn ${liked ? 'active' : ''}`}
+              disabled={busy}
+              aria-pressed={liked}
+              aria-label={liked ? 'Unlike this site' : local ? 'Sign in to like this site' : 'Like this site'}
               onClick={(e) => { e.stopPropagation(); toggleLike() }}
               title={liked ? 'Unlike this site' : 'Like this site'}
             >
@@ -297,15 +308,23 @@ export function HeroHeader({
               </svg>
               {likeCount > 0 && <span className="hero-like-count">{likeCount}</span>}
             </button>
-            <button
+            {curated && <button
               className={`hero-action-btn hero-bookmark-btn ${bookmarked ? 'active' : ''}`}
               onClick={(e) => { e.stopPropagation(); toggleBookmark() }}
-              title={bookmarked ? 'Remove bookmark' : 'Bookmark this site'}
+              title={bookmarkLabel}
+              aria-label={bookmarkLabel}
+              aria-pressed={bookmarked}
+              disabled={busy}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill={bookmarked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
                 <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
               </svg>
-            </button>
+            </button>}
+            {notice && (
+              <span className="hero-interaction-notice" role={notice.error ? 'alert' : 'status'}>
+                {notice.message}
+              </span>
+            )}
           </>
         )}
         {onAskLyra && (

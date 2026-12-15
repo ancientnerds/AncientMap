@@ -148,6 +148,8 @@ export interface AlternateSource {
 
 export interface HeroHeaderProps {
   title: string
+  sourceId?: string
+  country?: string
   heroImageSrc?: string
   /** The srcset of heroImageSrc, only while it is the site's own hero (utils/heroSrcSet.ts). */
   heroImageSrcSet?: string

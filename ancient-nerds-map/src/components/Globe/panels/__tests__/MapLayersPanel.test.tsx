@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../../../utils/cardApi', () => ({ reportAchievementEvent: vi.fn() }))
 
 import { MapLayersPanel } from '../MapLayersPanel'
+import { HistoricalRoutesPanel } from '../HistoricalRoutesPanel'
 import { reportAchievementEvent } from '../../../../utils/cardApi'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -20,7 +21,7 @@ import { reportAchievementEvent } from '../../../../utils/cardApi'
 let root: Root | null = null
 let container: HTMLDivElement
 
-async function renderPanel(satellite: boolean, satellitePending: boolean, onTileLayerToggle = vi.fn()) {
+async function renderPanel(satellite: boolean, satellitePending: boolean, onTileLayerToggle = vi.fn(), rivers = false) {
   if (!root) {
     container = document.createElement('div')
     document.body.appendChild(container)
@@ -34,7 +35,7 @@ async function renderPanel(satellite: boolean, satellitePending: boolean, onTile
         tileLayers={{ satellite, streets: false }}
         satellitePending={satellitePending}
         onTileLayerToggle={onTileLayerToggle}
-        vectorLayers={{ coastlines: true, countryBorders: true, rivers: false, lakes: false, coralReefs: false, glaciers: false, plateBoundaries: false }}
+        vectorLayers={{ coastlines: true, countryBorders: true, rivers, lakes: false, coralReefs: false, glaciers: false, plateBoundaries: false }}
         onVectorLayerToggle={() => {}}
         isLoadingLayers={{}}
         layersLoaded={{ coastlines: true, countryBorders: true }}
@@ -124,6 +125,13 @@ describe('MapLayersPanel vector rows offline', () => {
 })
 
 describe('MapLayersPanel satellite row', () => {
+  it('reports the new layer count when another vector layer is added', async () => {
+    await renderPanel(true, false, vi.fn(), true)
+    const row = [...container.querySelectorAll('label.layer-toggle')]
+      .find(el => el.querySelector('.layer-label')?.textContent === 'Lakes')!
+    await act(async () => { row.querySelector('input')!.click() })
+    expect(reportAchievementEvent).toHaveBeenCalledWith('layers_enabled', undefined, { layer_count: 5 })
+  })
   it('shows the loading indicator while the satellite is pending', async () => {
     await renderPanel(true, true)
     const row = satelliteRow()
@@ -147,4 +155,19 @@ describe('MapLayersPanel satellite row', () => {
     expect(toggle).toHaveBeenCalledWith('satellite')
     expect(reportAchievementEvent).toHaveBeenCalledWith('satellite_enabled')
   })
+})
+
+it('reports trade routes once when switching on all routes', async () => {
+  container = document.createElement('div')
+  root = createRoot(container)
+  vi.mocked(reportAchievementEvent).mockClear()
+  await act(async () => {
+    root!.render(<HistoricalRoutesPanel isOpen onClose={vi.fn()} height={300} width={280}
+      onHeightChange={vi.fn()} onWidthChange={vi.fn()} position={{ x: 0, y: 0 }}
+      onPositionChange={vi.fn()} visibleRoutes={new Set()} loadingRoutes={new Set()}
+      expandedGroups={new Set()} onToggleRoute={vi.fn()} onToggleGroup={vi.fn()} />)
+  })
+  const all = [...container.querySelectorAll('button')].find(el => el.textContent === 'All')!
+  await act(async () => all.click())
+  expect(reportAchievementEvent).toHaveBeenCalledExactlyOnceWith('trade_routes_enabled')
 })

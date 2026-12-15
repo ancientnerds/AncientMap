@@ -59,7 +59,6 @@ export default function SiteForm({
   const [category, setCategory] = useState(initialValues?.category || '')
   const [period, setPeriod] = useState(initialValues?.period || 'Unknown')
   const [sourceUrl, setSourceUrl] = useState(initialValues?.sourceUrl || '')
-  const [isEditingCoords, setIsEditingCoords] = useState(false)
 
   // Emit changes to parent
   useEffect(() => {
@@ -69,15 +68,14 @@ export default function SiteForm({
 
   // Handle external coordinates (map picker)
   useEffect(() => {
-    if (externalCoords && !isEditingCoords) {
+    if (externalCoords) {
       setCoordinates(formatCoordinate(externalCoords[0], externalCoords[1]))
       setValidCoords(externalCoords)
     }
-  }, [externalCoords, isEditingCoords])
+  }, [externalCoords])
 
   // Coordinate handlers (from ContributeModal)
   const handleCoordFocus = useCallback(() => {
-    setIsEditingCoords(true)
     if (validCoords) {
       setCoordinates(formatCoordinate(validCoords[0], validCoords[1]))
     }
@@ -88,27 +86,22 @@ export default function SiteForm({
     if (directParse) {
       setCoordinates(formatCoordinate(directParse[0], directParse[1]))
       setValidCoords(directParse)
-      setIsEditingCoords(false)
       return
     }
     const { formatted } = applyCoordMask(value)
     setCoordinates(formatted)
+    setValidCoords(null)
     const digitCount = formatted.replace(/\D/g, '').length
     if (digitCount >= 12) {
       const parsed = parseAnyCoordinate(formatted)
       if (parsed) {
         setValidCoords(parsed)
-        setIsEditingCoords(false)
       }
     }
   }, [])
 
   const handleCoordBlur = useCallback(() => {
-    setIsEditingCoords(false)
-    const parsed = parseAnyCoordinate(coordinates)
-    if (parsed) {
-      setValidCoords(parsed)
-    }
+    setValidCoords(parseAnyCoordinate(coordinates))
   }, [coordinates])
 
   const handleClearCoords = useCallback(() => {
@@ -159,11 +152,13 @@ export default function SiteForm({
 
       {/* Coordinates */}
       <div className="site-form-group">
-        <label>Coordinates</label>
+        <label>Coordinates{showMapPicker && ' (required)'}</label>
         <div className="site-form-coord-row">
           <div className="site-form-coord-wrapper">
             <input
               type="text"
+              aria-label="Coordinates"
+              aria-required={showMapPicker}
               className={`site-form-input ${validCoords ? 'valid' : ''}`}
               placeholder="45.1234° N, 12.5678° E"
               value={coordinates}

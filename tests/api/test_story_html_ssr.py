@@ -18,11 +18,21 @@ from unittest.mock import MagicMock, patch
 
 from api.routes.articles_html import (
     _like_escape,
+    _story_row,
     news_archive_page,
     story_page,
     story_page_query,
 )
 from pipeline.utils.slugs import story_slug
+
+
+def test_related_ranking_allows_missing_category_but_rejects_unscored_input():
+    import pytest
+
+    fields = (1, "A story", None, None, None, None, None)
+    assert _story_row(*fields, 3, datetime(2026, 1, 1), None).news_category == ""
+    with pytest.raises(ValueError, match="significance"):
+        _story_row(*fields, None, datetime(2026, 1, 1), None)
 
 
 def _orm_db(*, first=None, rows=None, count=0) -> MagicMock:
@@ -127,6 +137,29 @@ def _candidate(item: SimpleNamespace) -> tuple:
         item.created_at,
         item.news_category,
     )
+
+
+def test_story_with_paired_site_links_the_verified_comparison():
+    item = _item()
+    item.site.id = "21b2278e-c3f2-4723-ae40-fa8a6161e3fb"
+    db = _orm_db(first=item)
+    other = "4c6ce4c1-8c8c-4982-a0fc-8df781a35ef6"
+    db.execute.return_value.fetchone.return_value = SimpleNamespace(
+        id=other,
+        country="England",
+        name="Avebury",
+        site_type="Henge",
+        source_url="https://example.org/avebury",
+        lat=51.0,
+        lon=-1.0,
+        period_name="< 4500 BC",
+    )
+    render, shell = _patched()
+    with render as call, shell:
+        asyncio.run(story_page("sun-chariot-fragment-found-4711", db=db))
+    payload = call.call_args[0][0]
+    assert payload["site_comparison"]["id"] == other
+    assert payload["site_comparison"]["question"]
 
 
 def test_story_hands_the_full_raw_payload():

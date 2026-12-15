@@ -192,7 +192,9 @@ def test_the_scan_covers_the_public_pipeline_consumers(scanned_read_paths):
     """The pipeline half of E4 (static export, IndexNow, library, graph, Qdrant, shorts) is
     under the ratchet too, not only api/."""
     for key in (
-        "pipeline/static_exporter.py::_export_site_index",
+        "pipeline/static_exporter.py::site_index_rows",
+        "pipeline/static_exporter.py::_load_alt_names",
+        "pipeline/curated_export.py::_snapshot",
         "pipeline/indexnow.py::<module>:_CHANGED_SITES_SQL",
         "pipeline/library_aggregator.py::_scan_sites",
         "pipeline/lyra/graph_full_ingest.py::_ingest_sites",

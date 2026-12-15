@@ -531,6 +531,14 @@ describe('story-Seite (Task 14): der SSR-Body trägt den Python-Fragment-Inhalt'
     expect(html).toContain('/globe.html#focus=1b2c3d4e-0000-4000-8000-000000000000')
   })
 
+  it('only links a paired question on a curated site', () => {
+    const site_comparison = { id: 'target', question: 'What did the excavations uncover?' }
+    const linked = renderRoute({ ...FIXTURES.story, site_comparison })
+    expect(linked).toContain('href="/sites/denmark/trundholm-mose-1b2c3d4e#compare-target"')
+    expect(linked).toContain(site_comparison.question)
+    expect(renderRoute({ ...FIXTURES.story, site_comparison, site_curated: false })).not.toContain('#compare-')
+  })
+
   it('unkuratierte Site: kein Detailseiten-Link (wäre ein 404), dafür die Länderseite', () => {
     const uncurated = renderRoute({ ...FIXTURES.story, site_curated: false })
     // Der Detailpfad trägt IMMER ein zweites Segment — nur der wäre der 404.

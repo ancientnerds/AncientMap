@@ -12,7 +12,7 @@ import { PRECACHE_GLOB_IGNORES } from './src/pwa/precacheExclusions'
 import { RUNTIME_CACHING } from './src/pwa/runtimeCaching'
 import { serviceWorkerSnippetFor } from './src/pwa/serviceWorkerSnippet'
 
-const commitHash = execSync('git rev-parse --short HEAD').toString().trim()
+const commitHash = execSync('git rev-parse --short=8 HEAD').toString().trim()
 const buildTime = new Date().toISOString()
 
 // Dev server and `vite preview`: serve /data/ from repo-root public/data/

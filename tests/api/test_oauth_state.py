@@ -67,6 +67,11 @@ class TestCreateAndConsume:
         state = oauth_module._create_oauth_state(target, NONCE)
         assert oauth_module._consume_oauth_state(state, NONCE) == target
 
+    def test_round_trip_keeps_globe_focus(self, oauth_module):
+        target = "/globe.html#focus=1f2e3d4c-5b6a-4789-8abc-ef0123456789"
+        state = oauth_module._create_oauth_state(target, NONCE)
+        assert oauth_module._consume_oauth_state(state, NONCE) == target
+
 
 class TestNonceBinding:
     def test_missing_nonce_cookie_rejected(self, oauth_module):

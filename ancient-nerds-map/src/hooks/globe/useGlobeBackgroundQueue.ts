@@ -36,8 +36,6 @@ export type QueueScheduling = Pick<GlobeBackgroundQueueDeps, 'scheduleIdle' | 'i
 
 /** The globe's background work. */
 export interface GlobeBackgroundRuns {
-  /** App: the site fields the globe payload leaves out (search and popups wait for them). */
-  details: Run
   /** Coastlines and borders to their detail tier. */
   layers: Run
   /** mapbox-gl import and map init. */
@@ -53,14 +51,13 @@ export interface GlobeBackgroundRuns {
 }
 
 /**
- * The tasks in their run order for this device: what search and popups wait for first, the
- * service worker last. The satellite only where the plan preloads it (desktops whose maximum
+ * The tasks in their run order for this device. Site details load on demand outside this
+ * queue. The satellite only where the plan preloads it (desktops whose maximum
  * tier is high; touch devices load it on the first toggle), the gray upgrade only where the
  * maximum tier is above the start tier.
  */
 export function buildGlobeBackgroundTasks(plan: BasemapPlan, runs: GlobeBackgroundRuns): BgTask[] {
   const order: Array<[BgTaskName, Run | null]> = [
-    ['details', runs.details],
     ['layers', runs.layers],
     ['mapbox', runs.mapbox],
     ['satellite', plan.preloadSatellite ? runs.satellite : null],
@@ -124,7 +121,6 @@ export function useGlobeBackgroundQueue({
     background.tasksAdded = true
     const now = (pick: (r: GlobeBackgroundRuns) => Run): Run => signal => pick(runsRef.current)(signal)
     const tasks = buildGlobeBackgroundTasks(plan, {
-      details: now(r => r.details),
       layers: now(r => r.layers),
       mapbox: now(r => r.mapbox),
       satellite: now(r => r.satellite),

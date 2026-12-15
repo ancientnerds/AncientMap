@@ -1915,8 +1915,8 @@ def patch_images(
             texts["published_report"] = current["published_report"]
         gates["targets"] = _gate(_patch_target_issues(current, patch, texts))
         if gates["targets"]["passed"]:
-            for name, text in texts.items():
-                patched[name] = apply_image_replacements(text, patch["replacements"])
+            for name, report_text in texts.items():
+                patched[name] = apply_image_replacements(report_text, patch["replacements"])
             served = patched.get("published_report", patched["report"])
             gates["artifact"], audit = check_artifact(served)
             gates["images"] = check_images(

@@ -12,7 +12,7 @@ def _get_build_hash() -> str:
     try:
         return (
             subprocess.check_output(
-                ["git", "rev-parse", "--short", "HEAD"],
+                ["git", "rev-parse", "--short=8", "HEAD"],
                 stderr=subprocess.DEVNULL,
             )
             .decode()

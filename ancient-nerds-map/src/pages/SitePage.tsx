@@ -25,6 +25,7 @@ import DescriptionDisclosure from '../components/DescriptionDisclosure'
 import PageHeader from '../components/layout/PageHeader'
 import ThumbsFeedback from '../components/feedback/ThumbsFeedback'
 import SitePopup from '../components/SitePopup/SitePopup'
+import SiteComparison from '../components/SiteComparison'
 import { globeUrlForSite } from '../constants/brand'
 import { DataStore } from '../data/DataStore'
 import { OfflineFetch } from '../services/OfflineFetch'
@@ -354,6 +355,7 @@ export default function SitePage() {
             { name: site.name },
           ]}
         />
+        {site.comparison && site.description && <SiteComparison site={site} />}
       </div>
       {interactive ? (
         <SitePopup

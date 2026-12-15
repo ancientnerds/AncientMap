@@ -5,6 +5,24 @@ All notable changes to the ANCIENT NERDS Map project will be documented in this 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Seven curated site comparisons with source links, approximate distances and shareable links. Related stories link to the comparison. Focused mobile visitors can open the site before starting 3D.
+- Device-only guest bookmarks in Search, separate from account bookmarks.
+- Read-only pilot reporting and curated export verification. An optional versioned marker export supports checksums and rollback outside the public directory.
+
+### Fixed
+- Deck editing loads all selected cards by ID and blocks saving an incomplete deck. Collection search spans pages and new starter cards appear after opening a pack.
+- Offline contributions survive retries and require a fresh verification. Submissions require coordinates and enter a private moderation queue. Only approved content should be published.
+- Achievement events use a single API prefix. Enabling map layers and trade routes now sends their events.
+- The globe defers the full detail download and reuses normalized search data for repeated queries.
+- Deployment checks the tested commit, frontend build and both API replicas. Same-day release retries verify the remote tag and deployed commit.
+
+### Maintenance
+- Updated web and video dependencies and made critical npm findings blocking for both projects. Pinned backend lint and type-check tools.
+- Documented the reduced remediation scope. No database migration or bulk content replacement is required for these application changes.
+
 ## [1.0.0] - 2026-01-27
 
 ### Added

@@ -6,6 +6,8 @@ places — audit P7-17. This module is the single implementation both call;
 presentation (JSON response vs Discord embed) stays with each consumer.
 """
 
+from uuid import UUID
+
 from api.cardgame.models import CardCollection, CardPlayerStats, CardStats
 from api.services.lyra_tools import _escape_ilike
 from pipeline.database import DiscordUser, UnifiedSite
@@ -54,6 +56,8 @@ def fetch_collection_page(
     rarity: int | None = None,
     group: str | None = None,
     civilization: str | None = None,
+    site_ids: list[UUID] | None = None,
+    search: str | None = None,
     page: int = 1,
     per_page: int = 50,
 ) -> tuple[list, int]:
@@ -77,9 +81,15 @@ def fetch_collection_page(
         query = query.filter(
             CardStats.civilization.ilike(f"%{_escape_ilike(civilization)}%", escape="\\")
         )
+    if site_ids is not None:
+        query = query.filter(CardCollection.site_id.in_(site_ids))
+    if search:
+        query = query.filter(UnifiedSite.name.ilike(f"%{_escape_ilike(search)}%", escape="\\"))
     total = query.count()
     rows = (
-        query.order_by(CardStats.rarity_tier.desc(), CardStats.total_power.desc())
+        query.order_by(
+            CardStats.rarity_tier.desc(), CardStats.total_power.desc(), CardCollection.site_id
+        )
         .offset((page - 1) * per_page)
         .limit(per_page)
         .all()

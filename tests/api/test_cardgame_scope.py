@@ -181,3 +181,15 @@ def test_the_collection_page_keeps_owned_cards_of_retired_sites():
     session = OrmSession()
     fetch_collection_page(session, uuid.uuid4())
     assert session.sql and not any(in_scope(sql) for sql in session.sql)
+
+
+def test_collection_filters_owned_ids_and_name_before_paging():
+    from api.cardgame.leaderboard_service import fetch_collection_page
+
+    session = OrmSession()
+    user, site = uuid.uuid4(), uuid.uuid4()
+    fetch_collection_page(session, user, site_ids=[site], search="Pompeii", page=2)
+    for sql in session.sql:
+        assert str(user) in sql and str(site) in sql
+        assert "unified_sites.name ILIKE" in sql and "Pompeii" in sql
+    assert "card_stats.total_power DESC, card_collections.site_id" in session.sql[-1]

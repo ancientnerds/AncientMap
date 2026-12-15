@@ -8,6 +8,7 @@
  * @vitest-environment jsdom
  */
 
+import { clearImmediate, setImmediate } from 'node:timers'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -93,10 +94,11 @@ async function render(props: Props): Promise<void> {
   await act(async () => { root!.render(<Harness {...props} />) })
 }
 
-/** Lets the stubbed fetch/decode chain and the frames settle inside act(). */
+/** Yield the same event-loop turns as the frame stub without waiting for
+ * the OS timer tick on each of the 40 turns (a timeout on busy Windows). */
 async function settle(): Promise<void> {
   for (let i = 0; i < 40; i++) {
-    await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+    await act(async () => { await new Promise<void>(resolve => setImmediate(resolve)) })
   }
 }
 
@@ -120,8 +122,8 @@ beforeEach(() => {
     bitmaps.set(url, bitmap)
     return bitmap
   }))
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => setTimeout(() => cb(0), 0) as unknown as number)
-  vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id))
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => setImmediate(() => cb(0)))
+  vi.stubGlobal('cancelAnimationFrame', clearImmediate)
   // jsdom: 1024x768, DPR 1 -> start tier low; desktop UA + 16384 GPU -> max tier high
   Object.defineProperty(window, 'devicePixelRatio', { value: 1, configurable: true })
   vi.mocked(trackBackgroundFailure).mockClear()

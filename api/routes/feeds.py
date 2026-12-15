@@ -132,7 +132,8 @@ def _feed(
     return Response(content=body, media_type="application/atom+xml", headers=_HEADERS)
 
 
-@router.api_route("/stories.xml", methods=["GET", "HEAD"])
+@router.get("/stories.xml")
+@router.head("/stories.xml")
 async def stories_feed(db: Session = Depends(get_db)):
     """The newest public stories: public_stories_query, the set the sitemap and the
     archive list (significance >= 2, scored, not speculative).
@@ -174,7 +175,8 @@ async def stories_feed(db: Session = Depends(get_db)):
     )
 
 
-@router.api_route("/research.xml", methods=["GET", "HEAD"])
+@router.get("/research.xml")
+@router.head("/research.xml")
 async def research_feed(db: Session = Depends(get_db)):
     """The public research papers (is_public AND status = 'completed'), newest first.
 

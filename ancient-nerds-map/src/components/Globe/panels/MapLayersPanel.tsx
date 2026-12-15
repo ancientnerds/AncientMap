@@ -64,6 +64,10 @@ export function MapLayersPanel({
   isOffline,
   cachedLayerIds
 }: MapLayersPanelProps) {
+  const reportAddedLayer = () => {
+    const enabled = [...Object.values(vectorLayers), ...Object.values(tileLayers)].filter(Boolean).length
+    reportAchievementEvent('layers_enabled', undefined, { layer_count: enabled + 1 })
+  }
   return (
     <div className="layer-toggle-panel">
       <div className="vector-layers-section">
@@ -94,7 +98,13 @@ export function MapLayersPanel({
                 <input
                   type="checkbox"
                   checked={tileLayers.satellite}
-                  onChange={() => { onTileLayerToggle('satellite'); if (!tileLayers.satellite) reportAchievementEvent('satellite_enabled') }}
+                  onChange={() => {
+                    if (!tileLayers.satellite) {
+                      reportAchievementEvent('satellite_enabled')
+                      reportAddedLayer()
+                    }
+                    onTileLayerToggle('satellite')
+                  }}
                 />
                 <span
                   className="layer-color-indicator"
@@ -203,6 +213,7 @@ export function MapLayersPanel({
                     onChange={() => {
                       // Always allow unchecking, only block checking when unavailable
                       if (isCurrentlyEnabled || !isLayerOfflineUnavailable) {
+                        if (!isCurrentlyEnabled) reportAddedLayer()
                         onVectorLayerToggle(key)
                       }
                     }}

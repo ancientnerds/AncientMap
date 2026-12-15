@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react'
 import { track } from './analytics'
 import { errorProps } from './analytics/boot'
-import { trackBackgroundFailure } from './analytics/globeBackground'
+import { trackBackgroundDone, trackBackgroundFailure } from './analytics/globeBackground'
 import {
   createGlobeEndingLatch,
   createLoadClock,
@@ -52,7 +52,7 @@ import { normalizeForSearch, periodToYear, extractCountry } from './utils/search
 import { haversineDistance } from './utils/geoMath'
 import { reportAchievementEvent } from './utils/cardApi'
 import AchievementToast from './components/AchievementToast'
-import { useSiteSearch } from './hooks/useSiteSearch'
+import { matchesGlobeSearch, useSiteSearch } from './hooks/useSiteSearch'
 import { useGlobeScreenEnding, type ScreenEnding } from './hooks/useGlobeScreenEnding'
 import { useGlobeBehindGate } from './hooks/useGlobeBehindGate'
 import { useGlobeReady } from './hooks/useGlobeReady'
@@ -182,7 +182,7 @@ function AppContent() {
   const sitesRef = useRef<SiteData[]>([])
   sitesRef.current = sites
   // The globe starts on the slim site payload; search waits for the detail fields
-  const [detailsStatus, setDetailsStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [detailsStatus, setDetailsStatus] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle')
   const [filteredSites, setFilteredSites] = useState<SiteData[]>([])
   const [_categories, setCategories] = useState<string[]>([])
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
@@ -682,28 +682,26 @@ function AppContent() {
     })
   }, [])
 
-  // Detail fields (description, card, image, links) the globe payload leaves out.
-  // Merged into the sites already on screen; search waits for them. A failure is
-  // shown in the search header and rethrown to the caller, which reports it.
+  // Only a search needs every description. A click asks for the individual
+  // site above, and can share this bulk request if the detail endpoint fails.
   const loadDetails = useCallback(async (): Promise<void> => {
+    const started = performance.now()
+    setDetailsStatus('loading')
     try {
       const byId = await loadSiteDetails()
       setSites(prev => mergeSiteDetails(prev, byId))
       setDetailsStatus('ready')
+      trackBackgroundDone('details', performance.now() - started)
     } catch (err) {
       setDetailsStatus('failed')
-      throw err
+      trackBackgroundFailure('details', err)
     }
   }, [])
 
-  // App's part of the globe's background queue, after the intro: the site details
-  // first, the service worker (and the removal of caches earlier workers left) last.
-  // Only production builds have a /sw.js (the PWA plugin serves none in dev), so dev
-  // registers none, as before.
+  // The service worker runs last after the intro, only in production builds.
   const appBackgroundTasks = useMemo((): AppBackgroundTasks => ({
-    details: () => loadDetails(),
     sw: import.meta.env.PROD ? () => serviceWorkerTask() : null,
-  }), [loadDetails])
+  }), [])
 
   /** The globe cannot start (or broke after it had: phase 'live'): error screen, one globe_error. */
   const failGlobe = useCallback((phase: string, err: unknown) => {
@@ -864,7 +862,6 @@ function AppContent() {
       setLoadingProgress(p => Math.max(p, 65))
       markStartProgress('sites')
       // Note: Additional sources are NOT loaded automatically - user must click "Load Sources" button
-      // The detail fields follow in the globe's background queue (appBackgroundTasks.details)
     }
     // The globe cannot start without its sites: the error screen, not an empty globe
     loadData().catch((err: unknown) => {
@@ -1065,6 +1062,7 @@ function AppContent() {
     searchAllSources,
     applyFiltersToSearch,
     detailsReady: detailsStatus === 'ready',
+    requestDetails: !isLoading && detailsStatus === 'idle' ? loadDetails : undefined,
     spatialFilter: searchWithinProximity && proximityCenter
       ? { center: proximityCenter, radius: proximityRadius }
       : null,
@@ -1636,12 +1634,7 @@ function AppContent() {
     // Keep filter applied even with frozen selection - only dim non-selected search results, not show all dots
     if (isSearching) {
       const query = normalizeForSearch(debouncedSearchQuery)
-      result = result.filter(site =>
-        normalizeForSearch(site.title).includes(query) ||
-        (site.altNames && site.altNames.some(an => normalizeForSearch(an).includes(query))) ||
-        normalizeForSearch(site.location).includes(query) ||
-        (site.description && normalizeForSearch(site.description).includes(query))
-      )
+      result = result.filter(site => matchesGlobeSearch(site, query))
 
       // Fly to first search result (only when no selection - don't override user's clicked site)
       if (result.length > 0 && listFrozenSiteIds.length === 0) {
@@ -1809,7 +1802,7 @@ function AppContent() {
   }
 
   // Mobile users see desktop-only message (unless dismissed)
-  if (gateShowing) return <PhoneGate onChoice={handleGateChoice} />
+  if (gateShowing) return <PhoneGate focusSiteId={focusSiteId} onChoice={handleGateChoice} />
 
   // A browser that cannot run the globe, and a globe that failed: a clear screen, never a black one
   if (globeSupport && !globeSupport.ok) return <GlobeUnsupported reason={globeSupport.reason} detail={globeSupport.detail} />

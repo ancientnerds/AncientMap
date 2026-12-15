@@ -33,82 +33,18 @@ import subprocess
 import sys
 import threading
 import time
-import zlib
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import text
 
-from pipeline.database import engine, get_session
+from pipeline.database import get_session
+from pipeline.utils.job_locks import LOCK_NAMESPACE, InstanceLock, JobAlreadyRunning, lock_id
 
 logger = logging.getLogger(__name__)
 
-#: First key of every advisory lock this module takes ("AN" in ASCII), so these locks
-#: never collide with a lock some other code takes with a single bigint key.
-LOCK_NAMESPACE = 0x414E
-
 _STATUS_PREFIX = "job:"
-
-
-class JobAlreadyRunning(Exception):
-    """Another instance (or this one) holds the job's lock."""
-
-
-def lock_id(name: str) -> int:
-    """Second advisory-lock key for ``name``: a stable, positive int4.
-
-    Positive so that pg_locks (which reports the keys as unsigned oids) can be compared
-    with it directly.
-    """
-    return zlib.crc32(name.encode("utf-8")) & 0x7FFFFFFF
-
-
-class InstanceLock:
-    """A Postgres advisory lock that holds across threads and across API instances.
-
-    ``connect`` returns a new SQLAlchemy Connection; tests inject a fake. The lock lives on
-    that connection's database session, so it is held from ``try_acquire()`` until
-    ``release()`` - or until the process dies and the connection with it.
-    """
-
-    def __init__(self, name: str, connect: Callable[[], Any] | None = None) -> None:
-        self.name = name
-        self.key = lock_id(name)
-        self._connect = connect or (
-            lambda: engine.connect().execution_options(isolation_level="AUTOCOMMIT")
-        )
-        self._conn: Any = None
-
-    def try_acquire(self) -> bool:
-        if self._conn is not None:
-            raise RuntimeError(f"lock {self.name!r} is already held by this object")
-        conn = self._connect()
-        got = conn.execute(
-            text("SELECT pg_try_advisory_lock(:ns, :key)"),
-            {"ns": LOCK_NAMESPACE, "key": self.key},
-        ).scalar()
-        if not got:
-            conn.close()
-            return False
-        self._conn = conn
-        return True
-
-    def release(self) -> None:
-        if self._conn is None:
-            raise RuntimeError(f"lock {self.name!r} is not held")
-        conn, self._conn = self._conn, None
-        try:
-            released = conn.execute(
-                text("SELECT pg_advisory_unlock(:ns, :key)"),
-                {"ns": LOCK_NAMESPACE, "key": self.key},
-            ).scalar()
-            if not released:
-                # Postgres says this session did not hold it: the connection was replaced
-                # underneath us. Loud, because the mutual exclusion was not what we thought.
-                logger.error("[JOB] advisory lock %s was not held at release", self.name)
-        finally:
-            conn.close()
 
 
 def lock_is_held(db: Any, name: str) -> bool:

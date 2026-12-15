@@ -12,12 +12,18 @@ const MAX_DECKS = 3
 const MAX_CARDS = 10
 
 export default function DeckBuilder({ token }: DeckBuilderProps) {
+  return token ? <DeckEditor key={token} token={token} /> : null
+}
+
+function DeckEditor({ token }: { token: string }) {
   const [decks, setDecks] = useState<DeckData[]>([])
   const [activeDeckIdx, setActiveDeckIdx] = useState(0)
   const [deckName, setDeckName] = useState('')
   const [deckCards, setDeckCards] = useState<CardData[]>([])
   const [synergies, setSynergies] = useState<SynergyDescription[]>([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [ready, setReady] = useState(false)
+  const selection = useRef(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
@@ -26,13 +32,14 @@ export default function DeckBuilder({ token }: DeckBuilderProps) {
 
   // Load existing decks
   const loadDecks = useCallback(async () => {
-    if (!token) return
     setLoading(true)
+    setReady(false)
     try {
       const data = await apiFetch<{ decks: DeckData[] }>('/cards/decks', token)
       setDecks(data.decks)
+      setReady(data.decks.length === 0)
     } catch (e) {
-      console.error('Failed to load decks:', e)
+      setError('Failed to load decks. Please reload before editing.')
     } finally {
       setLoading(false)
     }
@@ -47,32 +54,34 @@ export default function DeckBuilder({ token }: DeckBuilderProps) {
 
   // When selecting a deck slot, load its cards
   const selectDeck = useCallback(async (idx: number) => {
+    const request = ++selection.current
+    clearTimeout(synergyTimer.current)
+    setSynergies([])
+    setDeckCards([])
     setActiveDeckIdx(idx)
     setError(null)
     setSuccess(null)
     const deck = decks[idx]
-    if (!deck) {
-      setDeckName('New Deck')
-      setDeckCards([])
-      setSynergies([])
-      return
-    }
-    setDeckName(deck.name)
-    // Fetch full card data for the deck's card_ids
-    if (deck.card_ids.length === 0) {
-      setDeckCards([])
-      setSynergies([])
-      return
-    }
-    if (!token) return
+    setReady(!deck?.card_ids.length)
+    setDeckName(deck?.name ?? 'New Deck')
+    if (!deck?.card_ids.length) return
     try {
+      const params = new URLSearchParams({ per_page: String(MAX_CARDS) })
+      for (const id of deck.card_ids) params.append('site_id', id)
       const data = await apiFetch<{ cards: CardData[] }>(
-        `/cards/collection?per_page=200`, token,
+        `/cards/collection?${params}`, token,
       )
+      if (request !== selection.current) return
       const cardMap = new Map(data.cards.map(c => [c.site_id, c]))
-      setDeckCards(deck.card_ids.map(id => cardMap.get(id)).filter(Boolean) as CardData[])
+      const ordered = deck.card_ids.map(id => cardMap.get(id))
+      if (!ordered.every((c): c is CardData => c !== undefined)) {
+        setError('Could not load every card. Select this deck again to retry.')
+        return
+      }
+      setDeckCards(ordered)
+      setReady(true)
     } catch {
-      // Collection load will still work from the browser
+      if (request === selection.current) setError('Failed to load cards. Select this deck again to retry.')
     }
   }, [decks, token])
 
@@ -82,6 +91,7 @@ export default function DeckBuilder({ token }: DeckBuilderProps) {
 
   // Debounced synergy preview
   const fetchSynergies = useCallback(async (cardIds: string[]) => {
+    const request = selection.current
     if (!token || cardIds.length < 2) {
       setSynergies([])
       return
@@ -93,9 +103,9 @@ export default function DeckBuilder({ token }: DeckBuilderProps) {
           body: JSON.stringify({ name: 'preview', card_ids: cardIds }),
         },
       )
-      setSynergies(data.synergies)
+      if (request === selection.current) setSynergies(data.synergies)
     } catch {
-      setSynergies([])
+      if (request === selection.current) setSynergies([])
     }
   }, [token])
 
@@ -108,6 +118,7 @@ export default function DeckBuilder({ token }: DeckBuilderProps) {
 
   // Add card to deck
   const addCard = (card: CardData) => {
+    if (!ready || saving) return
     if (deckCards.length >= MAX_CARDS) return
     if (deckCards.some(c => c.site_id === card.site_id)) return
     const next = [...deckCards, card]
@@ -117,6 +128,7 @@ export default function DeckBuilder({ token }: DeckBuilderProps) {
 
   // Remove card from deck
   const removeCard = (siteId: string) => {
+    if (!ready || saving) return
     const next = deckCards.filter(c => c.site_id !== siteId)
     setDeckCards(next)
     scheduleSynergyFetch(next)
@@ -124,7 +136,7 @@ export default function DeckBuilder({ token }: DeckBuilderProps) {
 
   // Save deck (create or update)
   const saveDeck = async () => {
-    if (!token) return
+    if (!ready || saving || !deckCards.length) return
     setSaving(true)
     setError(null)
     setSuccess(null)
@@ -157,20 +169,24 @@ export default function DeckBuilder({ token }: DeckBuilderProps) {
   // Activate deck
   const activateDeck = async () => {
     const deck = decks[activeDeckIdx]
-    if (!deck || !token) return
+    if (!deck || !ready || saving) return
+    setSaving(true)
     try {
       await apiFetch(`/cards/decks/${deck.id}/activate`, token, { method: 'PUT' })
       setSuccess('Deck activated!')
       await loadDecks()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to activate deck')
+    } finally {
+      setSaving(false)
     }
   }
 
   // Delete deck
   const deleteDeck = async () => {
     const deck = decks[activeDeckIdx]
-    if (!deck || !token) return
+    if (!deck || !ready || saving) return
+    setSaving(true)
     try {
       await apiFetch(`/cards/decks/${deck.id}`, token, { method: 'DELETE' })
       setSuccess('Deck deleted')
@@ -180,11 +196,16 @@ export default function DeckBuilder({ token }: DeckBuilderProps) {
       await loadDecks()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to delete deck')
+    } finally {
+      setSaving(false)
     }
   }
 
   // New deck slot
   const startNewDeck = () => {
+    selection.current++
+    clearTimeout(synergyTimer.current)
+    setReady(true)
     setActiveDeckIdx(decks.length)
     setDeckName('New Deck')
     setDeckCards([])
@@ -205,6 +226,7 @@ export default function DeckBuilder({ token }: DeckBuilderProps) {
         {decks.map((d, i) => (
           <button
             key={d.id}
+            disabled={saving}
             className={`deck-selector-slot ${i === activeDeckIdx ? 'active' : ''}`}
             onClick={() => selectDeck(i)}
           >
@@ -213,7 +235,7 @@ export default function DeckBuilder({ token }: DeckBuilderProps) {
           </button>
         ))}
         {decks.length < MAX_DECKS && (
-          <button className="deck-selector-new" onClick={startNewDeck}>
+          <button className="deck-selector-new" disabled={saving} onClick={startNewDeck}>
             + New Deck
           </button>
         )}
@@ -228,7 +250,7 @@ export default function DeckBuilder({ token }: DeckBuilderProps) {
             token={token}
             mode="pick"
             excludeIds={deckCardIds}
-            onPick={addCard}
+            onPick={ready && !saving ? addCard : undefined}
           />
         </div>
 
@@ -238,6 +260,7 @@ export default function DeckBuilder({ token }: DeckBuilderProps) {
             {editingName ? (
               <input
                 className="deck-name-input"
+                disabled={!ready || saving}
                 value={deckName}
                 onChange={e => setDeckName(e.target.value)}
                 onBlur={() => setEditingName(false)}
@@ -245,14 +268,16 @@ export default function DeckBuilder({ token }: DeckBuilderProps) {
                 autoFocus
               />
             ) : (
-              <h3 className="deck-panel-title deck-name-editable" onClick={() => setEditingName(true)}>
+              <h3 className="deck-panel-title deck-name-editable" onClick={() => { if (ready && !saving) setEditingName(true) }}>
                 {deckName} <span className="deck-name-edit-icon">&#9998;</span>
               </h3>
             )}
             <span className="deck-card-count">{deckCards.length}/{MAX_CARDS}</span>
           </div>
 
-          {deckCards.length === 0 ? (
+          {!ready ? (
+            <div className="deck-empty">{error ? 'Editing unavailable.' : 'Loading cards...'}</div>
+          ) : deckCards.length === 0 ? (
             <div className="deck-empty">Click [+] on cards to add them to your deck.</div>
           ) : (
             <div className="deck-card-list">
@@ -262,7 +287,7 @@ export default function DeckBuilder({ token }: DeckBuilderProps) {
                   card={c}
                   variant="row"
                   index={i + 1}
-                  onRemove={() => removeCard(c.site_id)}
+                  onRemove={saving ? undefined : () => removeCard(c.site_id)}
                 />
               ))}
             </div>
@@ -287,16 +312,16 @@ export default function DeckBuilder({ token }: DeckBuilderProps) {
           {error && <div className="deck-error">{error}</div>}
           {success && <div className="deck-success">{success}</div>}
           <div className="deck-actions">
-            <button className="deck-action-btn save" onClick={saveDeck} disabled={saving || deckCards.length === 0}>
-              {saving ? 'Saving...' : currentDeck ? 'Save Deck' : 'Create Deck'}
+            <button className="deck-action-btn save" onClick={saveDeck} disabled={!ready || saving || deckCards.length === 0}>
+              {saving ? 'Updating...' : currentDeck ? 'Save Deck' : 'Create Deck'}
             </button>
             {currentDeck && !currentDeck.is_active && (
-              <button className="deck-action-btn activate" onClick={activateDeck}>
+              <button className="deck-action-btn activate" disabled={!ready || saving} onClick={activateDeck}>
                 Set Active
               </button>
             )}
             {currentDeck && (
-              <button className="deck-action-btn delete" onClick={deleteDeck}>
+              <button className="deck-action-btn delete" disabled={!ready || saving} onClick={deleteDeck}>
                 Delete
               </button>
             )}

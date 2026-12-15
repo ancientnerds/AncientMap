@@ -191,7 +191,7 @@ export function getDisclaimerHTML(buildHash?: string, buildTime?: string): strin
       <li><strong>IP-based geolocation</strong> (via ipwho.is with geojs.io fallback) is used solely to center the globe on your approximate location. Your IP is sent to these third-party services but is not stored or logged by us.</li>
       <li><strong>No cookies</strong> are used for tracking or analytics.</li>
       <li><strong>No personal data</strong> is collected during normal use.</li>
-      <li><strong>Contributions:</strong> When you submit a site contribution, the submitted data (site name, coordinates, description) is stored for moderation and may be published if approved. No personal identifiers are attached to contributions.</li>
+      <li><strong>Contributions</strong> are stored for founder review before publication in the Community map layer. Signed-in submissions increment a private achievement count. The suggestion carries no account identifier. Offline drafts stay in this browser until you verify and send them.</li>
       <li>We use <strong>Cloudflare Turnstile</strong> for bot protection on the contribution form, which may set technical cookies.</li>
     </ul>
     <h4>AI Pipeline &amp; Third-Party Data Processing</h4>

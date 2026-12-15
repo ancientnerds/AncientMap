@@ -65,6 +65,24 @@ def test_a_matching_index_has_no_difference():
     assert report.sites == 2
 
 
+def test_curated_uses_the_same_filter_for_both_queries_and_ignores_other_rows():
+    sites = [{"i": A, "s": "ancient_nerds"}, {"i": B, "s": "elsewhere", "cd": "unrelated"}]
+    db = session([db_row(A)])
+    report = SEC.check(index_file(sites), db, curated=True)
+    assert report.sites == 1 and report.differing == 0
+    queries = [sql for sql in db.statements() if "unified_sites" in sql]
+    assert len(queries) == 2
+    assert all("us.source_id = 'ancient_nerds'" in sql for sql in queries)
+
+
+def test_curated_still_detects_a_missing_site_and_a_truncated_file():
+    sites = [{"i": A, "s": "elsewhere"}]
+    report = SEC.check(index_file(sites), session([], shown=1), curated=True)
+    assert report.shown_missing_from_file == 1
+    with pytest.raises(SEC.IndexFileError):
+        SEC.check(index_file(sites, count=3), session([]), curated=True)
+
+
 def test_a_changed_description_is_counted_once():
     sites = [{"i": A, "d": "old sentence"}, {"i": B, "d": "same"}]
     db = session([db_row(A, "new sentence"), db_row(B, "same")])

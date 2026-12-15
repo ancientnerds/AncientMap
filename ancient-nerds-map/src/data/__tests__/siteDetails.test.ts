@@ -140,6 +140,19 @@ describe('DataStore.initialize(fields)', () => {
 })
 
 describe('DataStore.loadSiteDetails()', () => {
+  it('uses the downloaded descriptions when the device goes offline before the first search', async () => {
+    routeFetch()
+    const store = new DataStoreClass()
+    await store.initialize('globe')
+    vi.stubGlobal('navigator', { onLine: false })
+    const download = vi.spyOn(OfflineStorage, 'getSites').mockResolvedValue(FULL_SITES.sites)
+    await store.loadSiteDetails()
+    expect(download).toHaveBeenCalledWith('ancient_nerds')
+    expect(sitesAllCalls()).toHaveLength(1)
+    expect(store.getSiteById('a')).toMatchObject({ name: 'Alpha', description: 'A temple on a hill' })
+    expect(store.detailsReady).toBe(true)
+  })
+
   it('fetches the full payload once and merges only detail fields onto known sites', async () => {
     routeFetch()
     const store = new DataStoreClass()

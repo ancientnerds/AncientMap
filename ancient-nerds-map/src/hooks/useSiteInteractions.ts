@@ -1,110 +1,103 @@
-/**
- * Hook for site like/bookmark interactions.
- *
- * Reads auth token from localStorage (works with or without AuthProvider).
- * Redirects to Discord OAuth if user tries to interact while logged out.
- */
-
-import { useState, useEffect, useCallback } from 'react'
+/** Public likes, account interactions and browser-only curated site bookmarks. */
+import { useState, useEffect, useRef } from 'react'
 import { config } from '../config'
+import { getAuthToken } from '../contexts/authToken'
 import { handleAchievementResponse } from '../components/AchievementToast'
+import { discordSignInUrl } from '../utils/discordSignIn'
+import { setLocalBookmark, useBrowserAuthToken, useLocalBookmarks, type LocalBookmark } from './useLocalBookmarks'
+import { track } from '../analytics'
 
-const TOKEN_KEY = 'an_auth_token'
+const EMPTY = { likeCount: 0, liked: false, bookmarked: false }
 
-interface SiteInteractions {
-  likeCount: number
-  liked: boolean
-  bookmarked: boolean
-  toggleLike: () => void
-  toggleBookmark: () => void
-}
+export function useSiteInteractions(siteId: string | undefined, site?: Omit<LocalBookmark, 'id'>) {
+  const token = useBrowserAuthToken()
+  const saved = useLocalBookmarks()
+  const [status, setStatus] = useState(EMPTY)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<{ error: boolean; message: string }>()
+  const session = useRef<{ like: boolean; bookmark: boolean; posting: boolean }>()
+  const endpoint = `${config.api.baseUrl}/interactions/sites/${siteId}`
+  const bookmarked = token ? status.bookmarked : saved.some(item => item.id === siteId)
 
-export function useSiteInteractions(siteId: string | undefined): SiteInteractions {
-  const [likeCount, setLikeCount] = useState(0)
-  const [liked, setLiked] = useState(false)
-  const [bookmarked, setBookmarked] = useState(false)
-
-  // Fetch initial status
+  // A POST returns only the toggled fields. A slower initial status response
+  // can still fill in the other fields, but only for the same site and login.
   useEffect(() => {
+    setStatus(EMPTY)
+    setNotice(undefined)
+    setBusy(false)
     if (!siteId) return
-    const token = localStorage.getItem(TOKEN_KEY)
+    const current = { like: false, bookmark: false, posting: false }
+    session.current = current
     const headers: Record<string, string> = {}
-    if (token) headers['Authorization'] = `Bearer ${token}`
-
-    fetch(`${config.api.baseUrl}/interactions/sites/${siteId}/status`, { headers })
-      .then(r => r.ok ? r.json() : null)
+    if (token) headers.Authorization = `Bearer ${token}`
+    fetch(`${endpoint}/status`, { headers, cache: 'no-store' })
+      .then(response => response.ok ? response.json() : null)
       .then(data => {
-        if (data) {
-          setLikeCount(data.like_count)
-          setLiked(data.liked)
-          setBookmarked(data.bookmarked)
+        if (data && current === session.current && token === getAuthToken()) {
+          setStatus(previous => ({
+            likeCount: current.like ? previous.likeCount : data.like_count,
+            liked: current.like ? previous.liked : !!token && data.liked,
+            bookmarked: current.bookmark ? previous.bookmarked : !!token && data.bookmarked,
+          }))
         }
       })
       .catch(() => {})
-  }, [siteId])
+    return () => { session.current = undefined }
+  }, [siteId, endpoint, token])
 
-  const requireAuth = useCallback((): string | null => {
-    const token = localStorage.getItem(TOKEN_KEY)
+  const toggle = async (action: 'like' | 'bookmark') => {
+    if (!siteId || busy || token !== getAuthToken()) return
+    if (action === 'bookmark' && !site) return
     if (!token) {
-      window.location.href = `${config.api.baseUrl}/auth/discord?return_to=${encodeURIComponent(window.location.pathname + window.location.search)}`
-      return null
+      if (action === 'like') {
+        // pi-lens-ignore: no-open-redirect
+        window.location.href = discordSignInUrl()
+        return
+      }
+      const ok = setLocalBookmark(siteId, bookmarked ? undefined : site)
+      if (ok && !bookmarked) track('local_bookmark_saved')
+      setNotice({
+        error: !ok,
+        message: !ok ? 'Could not change this bookmark. Check browser storage.'
+          : bookmarked ? 'Removed from this device.' : 'Saved on this device. Find it in Search.',
+      })
+      return
     }
-    return token
-  }, [])
 
-  const toggleLike = useCallback(() => {
-    if (!siteId) return
-    const token = requireAuth()
-    if (!token) return
-
-    // Optimistic update
-    const wasLiked = liked
-    setLiked(!wasLiked)
-    setLikeCount(c => wasLiked ? c - 1 : c + 1)
-
-    fetch(`${config.api.baseUrl}/interactions/sites/${siteId}/like`, {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${token}` },
-    })
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        if (data) {
-          setLiked(data.liked)
-          setLikeCount(data.like_count)
-          handleAchievementResponse(data)
-        }
+    const current = session.current
+    if (!current || current.posting) return
+    current.posting = true
+    setBusy(true)
+    setNotice(undefined)
+    try {
+      const response = await fetch(`${endpoint}/${action}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
       })
-      .catch(() => {
-        // Revert on error
-        setLiked(wasLiked)
-        setLikeCount(c => wasLiked ? c + 1 : c - 1)
-      })
-  }, [siteId, liked, requireAuth])
+      if (!response.ok) throw new Error('Interaction rejected')
+      const data = await response.json()
+      if (current !== session.current || token !== getAuthToken()) return
+      if (action === 'like' && typeof data.liked === 'boolean' && Number.isFinite(data.like_count)) {
+        current.like = true
+        setStatus(previous => ({ ...previous, liked: data.liked, likeCount: data.like_count }))
+      } else if (action === 'bookmark' && typeof data.bookmarked === 'boolean') {
+        current.bookmark = true
+        setStatus(previous => ({ ...previous, bookmarked: data.bookmarked }))
+      } else throw new Error('Missing interaction confirmation')
+      handleAchievementResponse(data)
+    } catch {
+      if (current === session.current) {
+        setNotice({ error: true, message: `Could not confirm your ${action}. Please try again.` })
+      }
+    } finally {
+      current.posting = false
+      if (current === session.current) setBusy(false)
+    }
+  }
 
-  const toggleBookmark = useCallback(() => {
-    if (!siteId) return
-    const token = requireAuth()
-    if (!token) return
-
-    // Optimistic update
-    const wasBookmarked = bookmarked
-    setBookmarked(!wasBookmarked)
-
-    fetch(`${config.api.baseUrl}/interactions/sites/${siteId}/bookmark`, {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${token}` },
-    })
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        if (data) {
-          setBookmarked(data.bookmarked)
-          handleAchievementResponse(data)
-        }
-      })
-      .catch(() => {
-        setBookmarked(wasBookmarked)
-      })
-  }, [siteId, bookmarked, requireAuth])
-
-  return { likeCount, liked, bookmarked, toggleLike, toggleBookmark }
+  return {
+    ...status, bookmarked, busy, notice, local: !token,
+    toggleLike: () => toggle('like'),
+    toggleBookmark: () => toggle('bookmark'),
+  }
 }

@@ -18,7 +18,7 @@ It runs INSIDE the API container, because the file is 362 MB and the database is
 file as a stream, one site at a time, and asks the database for 5,000 ids at a time: the host has
 about 3.6 GB free and the file is 362 MB. The only write is none: the transaction is read-only.
 
-    python /tmp/x.py [--index public/data/sites/index.json]
+    python /tmp/x.py [--index public/data/sites/index.json] [--curated]
 
 Exit 0: no difference. 1: differences (listed, 20 ids per kind). 2: the file is unusable (truncated,
 not the exporter's shape, or its `count` is not the number of sites).
@@ -119,7 +119,11 @@ class Report:
         )
 
 
-def _lookup_sql() -> Any:
+def _scope(curated: bool) -> str:
+    return not_retired("us") + (" AND us.source_id = 'ancient_nerds'" if curated else "")
+
+
+def _lookup_sql(curated: bool = False) -> Any:
     # left() counts characters and so does Python's slice: the file's `d` is description[:500].
     return text(f"""
         SELECT us.id::text AS id,
@@ -127,13 +131,13 @@ def _lookup_sql() -> Any:
                encode(sha256(convert_to(COALESCE(cs.card_description, ''), 'UTF8')), 'hex') AS ch
         FROM unified_sites us
         LEFT JOIN card_stats cs ON cs.site_id = us.id
-        WHERE us.id = ANY(CAST(:ids AS uuid[])) AND {not_retired("us")}
+        WHERE us.id = ANY(CAST(:ids AS uuid[])) AND {_scope(curated)}
     """)
 
 
-def _compare_batch(session: Any, batch: list[dict], report: Report) -> None:
+def _compare_batch(session: Any, batch: list[dict], report: Report, curated: bool = False) -> None:
     ids = [site["i"] for site in batch]
-    found = {r.id: r for r in session.execute(_lookup_sql(), {"ids": ids})}
+    found = {r.id: r for r in session.execute(_lookup_sql(curated), {"ids": ids})}
     for site in batch:
         row = found.get(site["i"])
         if row is None:
@@ -145,14 +149,20 @@ def _compare_batch(session: Any, batch: list[dict], report: Report) -> None:
             report.card.append(site["i"])
 
 
-def check(index_fh: TextIO, session: Any, batch_size: int = BATCH) -> Report:
+def check(
+    index_fh: TextIO, session: Any, batch_size: int = BATCH, *, curated: bool = False
+) -> Report:
     """Compare the index with the database in one read-only transaction."""
     session.execute(text("SET TRANSACTION READ ONLY"))
     report = Report()
     meta: dict[str, Any] = {}
     seen: set[bytes] = set()
     batch: list[dict] = []
+    total = 0
     for site in read_sites(index_fh, meta=meta):
+        total += 1
+        if curated and site.get("s") != "ancient_nerds":
+            continue
         report.sites += 1
         key = bytes.fromhex(site["i"].replace("-", ""))
         if key in seen:
@@ -161,17 +171,15 @@ def check(index_fh: TextIO, session: Any, batch_size: int = BATCH) -> Report:
         seen.add(key)
         batch.append(site)
         if len(batch) == batch_size:
-            _compare_batch(session, batch, report)
+            _compare_batch(session, batch, report, curated)
             batch = []
     if batch:
-        _compare_batch(session, batch, report)
-    if meta.get("count") != report.sites:
-        raise IndexFileError(
-            f"the file declares count={meta.get('count')} but lists {report.sites} sites"
-        )
+        _compare_batch(session, batch, report, curated)
+    if meta.get("count") != total:
+        raise IndexFileError(f"the file declares count={meta.get('count')} but lists {total} sites")
     report.exported_at = meta.get("exported_at")
     shown = session.execute(
-        text(f"SELECT count(*) FROM unified_sites us WHERE {not_retired('us')}")
+        text(f"SELECT count(*) FROM unified_sites us WHERE {_scope(curated)}")
     ).scalar()
     report.shown_missing_from_file = shown - (len(seen) - len(report.only_in_file))
     return report
@@ -195,10 +203,11 @@ def _print(report: Report) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--index", type=Path, default=DEFAULT_INDEX)
+    parser.add_argument("--curated", action="store_true", help="compare only ancient_nerds sites")
     args = parser.parse_args(argv)
     try:
         with open(args.index, encoding="utf-8") as fh, get_session() as session:
-            report = check(fh, session)
+            report = check(fh, session, curated=args.curated)
     except IndexFileError as exc:
         print(f"error: {args.index}: {exc}", file=sys.stderr)
         return 2

@@ -56,7 +56,7 @@ function DecksSection({ token }: { token: string | null }) {
       {loading ? (
         <div className="cards-loading">Loading...</div>
       ) : decks.length === 0 ? (
-        <div className="cards-empty">No decks yet. Create one below!</div>
+        <div className="cards-empty">No decks yet.</div>
       ) : (
         <div className="decks-list">
           {decks.map(d => (
@@ -73,7 +73,7 @@ function DecksSection({ token }: { token: string | null }) {
           ))}
         </div>
       )}
-      <p className="decks-hint">Full deck builder coming soon. Use Discord <code>/deck</code> commands for now.</p>
+      <p className="decks-hint"><a href="/account.html#deckbuilder">Create or edit a deck</a></p>
     </div>
   )
 }
@@ -330,7 +330,7 @@ export default function CardsPage() {
             </nav>
 
             {/* Tab content */}
-            {tab === 'collection' && <CollectionBrowser token={token} />}
+            {tab === 'collection' && <CollectionBrowser key={stats?.total_cards ?? 0} token={token} />}
             {tab === 'decks' && <DecksSection token={token} />}
             {tab === 'leaderboard' && <LeaderboardSection />}
             {tab === 'packs' && <PacksSection token={token} onOpen={loadStats} />}

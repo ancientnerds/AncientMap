@@ -1,4 +1,5 @@
 # NOTES: lane wn-and-disputes (only part WN in scope: D158; DS/RP/EN/UR dropped)
+2026-12-15 | WN-2 decision: HOLD for this release. Keep the 2026-11-13 owner pause. No override of O30 or D158. Carry 321 missing descriptions, 20 drafts (none of the original 40), 10 missing independent reviews. No import or write. Keep both O23 originals. Resume only on a new scope decision under the applicable model and verification rules.
 2026-11-12T10:47Z iteration 1 | created env.sh (section 3); dirs briefs/ logs/ voided/ created
 2026-11-12T10:47Z P-1 `$C read --help && $D candidates --help` -> ok
 2026-11-12T10:47Z P-2 roles: fact_checker, wc_web_verifier, field_researcher, adversarial, wc_adversarial, enrich_writer, web_verifier claude-opus-5-5 high; pilot_judge claude-opus-5-5 xhigh (D157, playbook's claude-fable-5-2 superseded); writer_standing "owner decision D157 (no calibration on claude-opus-5-5: D154)"

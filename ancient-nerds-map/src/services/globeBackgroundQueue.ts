@@ -1,6 +1,6 @@
 /**
  * The globe's background queue (contract C6). What the first frame does not
- * show loads after the intro warp: the site details, the coastline and border
+ * show loads after the intro warp: the coastline and border
  * detail tier, Mapbox, the satellite, the sharper gray basemap, the rivers and
  * lakes a toggle would need, and the service worker.
  *

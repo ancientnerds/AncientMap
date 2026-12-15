@@ -2466,13 +2466,9 @@ def _check_single(
             "archaeologist_five_digs": 5,
             "archaeologist_twenty_digs": 20,
         }
-        count = session.execute(
-            text("""
-            SELECT COUNT(*) FROM user_contributions WHERE source = 'user' AND user_id = :uid
-        """),
-            {"uid": str(user_id)},
-        ).scalar()
-        return (count or 0) >= thresholds[aid]
+        ps = session.get(CardPlayerStats, user_id)
+        flags = (ps.feature_flags or {}) if ps else {}
+        return flags.get("contribution_count", 0) >= thresholds[aid]
 
     if aid == "archaeologist_first_photo":
         # Placeholder — image uploads tracked via context
@@ -2494,6 +2490,18 @@ def _check_single(
 # ---------------------------------------------------------------------------
 # Main checker — event-driven
 # ---------------------------------------------------------------------------
+
+
+def credit_contribution(session: Session, user_id: uuid.UUID) -> list[dict]:
+    """Keep only an account total. Public Radar suggestions have no user identifier."""
+    session.execute(pg_insert(CardPlayerStats).values(user_id=user_id).on_conflict_do_nothing())
+    stats = session.get(CardPlayerStats, user_id, with_for_update=True)
+    if stats is None:
+        return []
+    flags = dict(stats.feature_flags or {})
+    flags["contribution_count"] = flags.get("contribution_count", 0) + 1
+    stats.feature_flags = flags
+    return check_achievements(session, user_id, "contribution")
 
 
 def check_achievements(

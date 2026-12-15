@@ -21,8 +21,9 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useSiteSearch, type UseSiteSearchOptions, type UseSiteSearchReturn } from '../useSiteSearch'
+import { matchesGlobeSearch, useSiteSearch, type UseSiteSearchOptions, type UseSiteSearchReturn } from '../useSiteSearch'
 import type { SiteData } from '../../data/sites'
+import * as searchUtils from '../../utils/searchUtils'
 
 const { track } = vi.hoisted(() => ({ track: vi.fn() }))
 vi.mock('../../analytics', () => ({
@@ -95,6 +96,32 @@ afterEach(() => {
 })
 
 describe('useSiteSearch while the site details are pending', () => {
+  it('requests missing details only when a nonempty search survives the debounce', () => {
+    const requestDetails = vi.fn()
+    const options = baseOptions([TEMPLE], { detailsReady: false, requestDetails })
+    render(options)
+    type('  ')
+    act(() => latest!.setSearchQuery('hill'))
+    act(() => { vi.advanceTimersByTime(199) })
+    expect(requestDetails).not.toHaveBeenCalled()
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(requestDetails).toHaveBeenCalledTimes(1)
+    type('hills')
+    expect(requestDetails).toHaveBeenCalledTimes(1)
+    render({ ...options, detailsReady: true, sites: [{ ...TEMPLE, description: 'Seven hills' }] })
+    expect(latest!.searchResults.map(r => r.id)).toEqual(['a'])
+    type('alpha')
+    expect(requestDetails).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not request another payload for a focus link or an offline start with full records', () => {
+    const requestDetails = vi.fn()
+    render(baseOptions([{ ...TEMPLE, description: 'Seven hills' }], { requestDetails }))
+    type('hills')
+    expect(latest!.searchResults.map(r => r.id)).toEqual(['a'])
+    expect(requestDetails).not.toHaveBeenCalled()
+  })
+
   it('answers nothing, reports searching, and sends no search event', () => {
     render(baseOptions([TEMPLE], { detailsReady: false }))
     type('hill')
@@ -131,6 +158,93 @@ describe('useSiteSearch while the site details are pending', () => {
     type('hill')
     expect(latest!.isSearching).toBe(false)
     expect(latest!.searchResults.map(r => r.id)).toEqual(['a'])
+  })
+})
+
+describe('useSiteSearch local text', () => {
+  it('shares prepared text with the globe dot filter while keeping its substring-only matches', () => {
+    const normalize = vi.spyOn(searchUtils, 'normalizeForSearch')
+    const site = { ...TEMPLE, title: 'Göbekli Tepe', altNames: ['Potbelly Hill'], description: 'Neolithic sanctuary' }
+    render(baseOptions([site]))
+    type('neolithic')
+    expect(matchesGlobeSearch(site, 'gobekli')).toBe(true)
+    expect(matchesGlobeSearch(site, 'potbelly')).toBe(true)
+    expect(matchesGlobeSearch(site, 'greece')).toBe(true)
+    expect(matchesGlobeSearch(site, 'neolithic')).toBe(true)
+    expect(matchesGlobeSearch(site, 'gobeklitepe')).toBe(false)
+    expect(matchesGlobeSearch(site, 'hill greece')).toBe(false)
+    expect(normalize.mock.calls.filter(([text]) => text === site.description)).toHaveLength(1)
+  })
+
+  it('prepares searchable fields only for a real query and reuses them across queries', () => {
+    const normalize = vi.spyOn(searchUtils, 'normalizeForSearch')
+    const site = { ...TEMPLE, title: 'Göbekli Tepe', altNames: ['Potbelly Hill'], description: 'Neolithic sanctuary' }
+    const options = baseOptions([site])
+    render(options)
+    render({ ...options, detailsReady: false })
+    type('sanctuary')
+    expect(normalize).not.toHaveBeenCalled()
+
+    render(options)
+    for (const q of ['potbellyhill', 'gobeklitepe', 'neolithic', 'gobekli greece']) {
+      type(q)
+      expect(latest!.searchResults.map(r => r.id)).toEqual(['a'])
+    }
+    for (const value of [site.title, site.altNames[0], site.location, site.description]) {
+      expect(normalize.mock.calls.filter(([text]) => text === value), value).toHaveLength(1)
+    }
+  })
+
+  it('refreshes details assigned to the same globe site and drops removed descriptions', () => {
+    const site: SiteData = { ...TEMPLE, description: 'Old burial ground' }
+    const options = baseOptions([site])
+    render(options)
+    type('burial')
+    expect(latest!.searchResults).toHaveLength(1)
+    render({ ...options, detailsReady: false })
+    Object.assign(site, { description: 'Élite palace', altNames: ['Knossós Court'] })
+    render(options)
+    expect(latest!.searchResults).toEqual([])
+    type('elite')
+    expect(latest!.searchResults[0]?.description).toBe('Élite palace')
+    type('knossoscourt')
+    expect(latest!.searchResults).toHaveLength(1)
+    site.description = ''
+    type('palace')
+    expect(latest!.searchResults).toEqual([])
+  })
+
+  it('invalidates word and typo matches when aliases, title or location change in place', () => {
+    const site = { ...TEMPLE, altNames: ['Baalbek'] }
+    render(baseOptions([site]))
+    type('baalk')
+    expect(latest!.searchResults).toHaveLength(1)
+    site.altNames[0] = 'Giza'
+    type('baalk, greece')
+    expect(latest!.searchResults).toEqual([])
+    type('gize, greece')
+    expect(latest!.searchResults).toHaveLength(1)
+    site.title = 'Citadel'
+    site.location = 'Egypt'
+    type('citadel, egypt')
+    expect(latest!.searchResults).toHaveLength(1)
+    site.altNames.length = 0
+    type('gize')
+    expect(latest!.searchResults).toEqual([])
+  })
+
+  it('ranks names, spaceless aliases, places and descriptions independently, including non-Latin names', () => {
+    render(baseOptions([
+      { ...TEMPLE, id: 'description', description: 'A site near Giza' },
+      { ...TEMPLE, id: 'place', location: 'Giza', cardDescription: 'A site' },
+      { ...TEMPLE, id: 'alias', altNames: ['Gí za', 'الجيزة'], cardDescription: 'A site' },
+      { ...TEMPLE, id: 'name', title: 'Gíza', cardDescription: 'A site' },
+      { ...TEMPLE, id: 'bare', title: 'Giza' },
+    ]))
+    type('giza')
+    expect(latest!.searchResults.map(r => r.id)).toEqual(['name', 'alias', 'place', 'description', 'bare'])
+    type('الجيزة')
+    expect(latest!.searchResults.map(r => r.id)).toEqual(['alias'])
   })
 })
 

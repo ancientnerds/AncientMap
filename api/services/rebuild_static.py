@@ -21,9 +21,7 @@ import logging
 import sys
 
 from api.services.background_jobs import JobAlreadyRunning, run_job, run_module
-
-#: Background-job name of the static export (api/services/background_jobs.py).
-REBUILD_STATIC_JOB = "rebuild-static"
+from pipeline.utils.job_locks import REBUILD_STATIC_JOB as REBUILD_STATIC_JOB
 
 #: The last full export took about 4 minutes; half an hour means something is stuck.
 REBUILD_STATIC_TIMEOUT_S = 30 * 60

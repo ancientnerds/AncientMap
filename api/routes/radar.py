@@ -17,13 +17,13 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from api.cache import cache_delete_pattern, cache_get, cache_set
-from api.services.jwt_auth import require_founder
+from api.services.jwt_auth import FOUNDER_ROLE_ID, get_optional_user, require_founder
 from api.services.rate_limiter import RateLimiter, get_client_ip
 from api.services.site_promotion import insert_promoted_site
 from pipeline.database import DiscordUser, get_db
@@ -225,10 +225,15 @@ def _find_nearest_an_sites_batch(
     return result
 
 
+# Even after approval this table holds the contributor's original text. Only
+# the published community site contains the founder's corrections.
+_PUBLIC_RADAR = "uc.source = 'lyra'"
+
+
 @router.get("/map")
 def get_radar_map_data(db: Session = Depends(get_db)):
     """Lightweight endpoint for map pins — just coords + display fields."""
-    cache_key = "radar:map"
+    cache_key = "radar:public:map"
     cached = cache_get(cache_key)
     if cached:
         return cached
@@ -242,7 +247,7 @@ def get_radar_map_data(db: Session = Depends(get_db)):
                {_score_sql("uc")} AS enrichment_score,
                uc.mention_count
         FROM user_contributions uc
-        WHERE uc.source IN ('lyra', 'user')
+        WHERE {_PUBLIC_RADAR}
           AND COALESCE(uc.enrichment_status, 'pending') NOT IN ('matched', 'not_a_site', 'failed')
           AND uc.lat IS NOT NULL AND uc.lon IS NOT NULL
         LIMIT 5000
@@ -266,7 +271,9 @@ _STATUS_CLAUSES = {
 }
 
 
-def _build_radar_query(status_clause: str, order_clause: str, single_id: bool = False) -> str:
+def _build_radar_query(
+    status_clause: str, order_clause: str, single_id: bool = False, *, founder: bool = False
+) -> str:
     """The one radar item query. /list pages it; /item/{id} fetches one row.
 
     Both need identical fields — a dot on the map that renders a different
@@ -274,11 +281,13 @@ def _build_radar_query(status_clause: str, order_clause: str, single_id: bool = 
     """
     id_filter = "AND uc.id = CAST(:contribution_id AS uuid)" if single_id else ""
     pagination = "" if single_id else "LIMIT :limit OFFSET :offset"
+    sources = "uc.source IN ('lyra', 'user')" if founder else _PUBLIC_RADAR
     return f"""
         WITH contrib AS (
             SELECT
                 uc.id,
                 uc.source,
+                uc.source_url,
                 uc.name,
                 uc.corrected_name,
                 uc.enrichment_status,
@@ -298,7 +307,7 @@ def _build_radar_query(status_clause: str, order_clause: str, single_id: bool = 
                 uc.wikidata_id,
                 {_score_sql("uc")} AS computed_score
             FROM user_contributions uc
-            WHERE uc.source IN ('lyra', 'user')
+            WHERE {sources}
               AND {status_clause}
               AND uc.mention_count >= :min_mentions
               {id_filter}
@@ -350,6 +359,7 @@ def _build_radar_query(status_clause: str, order_clause: str, single_id: bool = 
             COUNT(*) OVER() AS _total_count,
             c.id::text,
             c.source,
+            c.source_url,
             COALESCE(c.corrected_name, c.name) AS display_name,
             CASE WHEN c.corrected_name IS NOT NULL AND c.corrected_name != c.name
                  THEN c.name ELSE NULL END AS original_name,
@@ -501,6 +511,7 @@ def _attach_nearby(db: Session, items: list[dict]) -> list[dict]:
 @router.get("/list")
 def get_radar(
     req: Request,
+    http_response: Response,
     page: int = Query(1, ge=1),
     page_size: int = Query(24, ge=1, le=100),
     # Default 0: mention_count is now derived from news_items, so a candidate
@@ -512,6 +523,7 @@ def get_radar(
     news_category: str = Query("all"),
     hide_speculative: bool = Query(False),
     db: Session = Depends(get_db),
+    user: DiscordUser | None = Depends(get_optional_user),
 ):
     """Page through radar candidates.
 
@@ -523,12 +535,17 @@ def get_radar(
     if not _radar_limiter.check(get_client_ip(req)):
         raise HTTPException(status_code=429, detail="Too many requests")
     cache_key = (
-        f"radar:list:{page}:{page_size}:{min_mentions}:{sort_by}:{status}"
+        f"radar:public:list:{page}:{page_size}:{min_mentions}:{sort_by}:{status}"
         f":{news_category}:{hide_speculative}"
     )
-    cached = cache_get(cache_key)
-    if cached:
-        return cached
+    founder = bool(user and FOUNDER_ROLE_ID in (user.roles or []))
+    http_response.headers["Vary"] = "Authorization"
+    if founder:
+        http_response.headers["Cache-Control"] = "private, no-store"
+    else:
+        cached = cache_get(cache_key)
+        if cached:
+            return cached
 
     offset = (page - 1) * page_size
 
@@ -539,8 +556,10 @@ def get_radar(
     else:
         order_clause = "c.computed_score DESC, c.mention_count DESC, c.id"
 
+    if founder and status == "enriched":
+        order_clause = "(c.source = 'user') DESC, " + order_clause
     contrib_rows = db.execute(
-        text(_build_radar_query(_STATUS_CLAUSES[status], order_clause)),
+        text(_build_radar_query(_STATUS_CLAUSES[status], order_clause, founder=founder)),
         {
             "min_mentions": min_mentions,
             "news_category": news_category,
@@ -552,6 +571,10 @@ def get_radar(
 
     total_count = contrib_rows[0]._total_count if contrib_rows else 0
     page_items = _attach_nearby(db, [_row_to_item(row) for row in contrib_rows])
+    if founder:
+        for item, row in zip(page_items, contrib_rows, strict=True):
+            if row.source == "user":
+                item["submission_source"] = row.source_url
 
     response = {
         "items": page_items,
@@ -561,7 +584,8 @@ def get_radar(
         "has_more": offset + len(page_items) < total_count,
     }
 
-    cache_set(cache_key, response, ttl=CACHE_TTL)
+    if not founder:
+        cache_set(cache_key, response, ttl=CACHE_TTL)
     return response
 
 
@@ -593,12 +617,12 @@ def get_radar_stats(db: Session = Depends(get_db)):
     """
     Get summary stats for the radar page header.
     """
-    cache_key = "radar:stats"
+    cache_key = "radar:public:stats"
     cached = cache_get(cache_key)
     if cached:
         return cached
 
-    stats_query = text("""
+    stats_query = text(f"""
         SELECT
             COUNT(*) FILTER (
                 WHERE COALESCE(enrichment_status, 'pending') NOT IN ('failed', 'not_a_site', 'matched')
@@ -615,8 +639,8 @@ def get_radar_stats(db: Session = Depends(get_db)):
             COUNT(*) FILTER (
                 WHERE enrichment_status = 'promoted'
             ) AS added_count
-        FROM user_contributions
-        WHERE source IN ('lyra', 'user')
+        FROM user_contributions uc
+        WHERE {_PUBLIC_RADAR}
     """)
 
     row = db.execute(stats_query).fetchone()
@@ -671,7 +695,7 @@ def promote_to_db(
 
     # Fetch the contribution
     row = db.execute(
-        text("SELECT * FROM user_contributions WHERE id = :id"),
+        text("SELECT * FROM user_contributions WHERE id = :id FOR UPDATE"),
         {"id": contribution_id},
     ).fetchone()
     if not row:
@@ -725,7 +749,9 @@ def promote_to_db(
         country=effective.get("country"),
         description=effective.get("description"),
         thumbnail_url=effective.get("thumbnail_url"),
-        source_url=effective.get("wikipedia_url"),
+        source_url=effective.get("source_url")
+        if effective.get("source") == "user"
+        else effective.get("wikipedia_url"),
         source_id=source_id,
         source_record_id=str(item["id"]),
         edited_by="radar_promote",
@@ -740,6 +766,7 @@ def promote_to_db(
         text("""
         UPDATE user_contributions
         SET enrichment_status = 'promoted', promoted_site_id = :site_id,
+            status = CASE WHEN source = 'user' THEN 'approved' ELSE status END,
             enrichment_data = CAST(:ed AS JSONB)
         WHERE id = :id
     """),
@@ -770,7 +797,9 @@ def dismiss_contribution(
     """
     _require_uuid(contribution_id, 404, "Contribution not found")
     row = db.execute(
-        text("SELECT enrichment_status, enrichment_data FROM user_contributions WHERE id = :id"),
+        text(
+            "SELECT enrichment_status, enrichment_data FROM user_contributions WHERE id = :id FOR UPDATE"
+        ),
         {"id": contribution_id},
     ).fetchone()
     if not row:
@@ -787,7 +816,8 @@ def dismiss_contribution(
     db.execute(
         text("""
         UPDATE user_contributions
-        SET enrichment_status = 'dismissed', enrichment_data = CAST(:ed AS JSONB)
+        SET enrichment_status = 'dismissed', enrichment_data = CAST(:ed AS JSONB),
+            status = CASE WHEN source = 'user' THEN 'rejected' ELSE status END
         WHERE id = :id
     """),
         {"id": contribution_id, "ed": json.dumps(enrichment_data)},
@@ -820,7 +850,7 @@ def merge_into_site(
     row = db.execute(
         text("""
         SELECT name, corrected_name, enrichment_status, enrichment_data
-        FROM user_contributions WHERE id = :id
+        FROM user_contributions WHERE id = :id FOR UPDATE
     """),
         {"id": contribution_id},
     ).fetchone()
@@ -867,7 +897,8 @@ def merge_into_site(
     db.execute(
         text("""
         UPDATE user_contributions
-        SET enrichment_status = 'matched', enrichment_data = CAST(:ed AS JSONB)
+        SET enrichment_status = 'matched', enrichment_data = CAST(:ed AS JSONB),
+            status = CASE WHEN source = 'user' THEN 'approved' ELSE status END
         WHERE id = :id
     """),
         {"id": contribution_id, "ed": json.dumps(enrichment_data)},

@@ -2,7 +2,10 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { config } from '../config'
 import { BRAND_NAME, BRAND_TAGLINE, discordCtaUrl } from '../constants/brand'
-import { OfflineStorage } from '../services/OfflineStorage'
+import { getAuthToken } from '../contexts/authToken'
+import { useOffline } from '../contexts/OfflineContext'
+import { OfflineStorage, type QueuedContribution } from '../services/OfflineStorage'
+import { authHeaders } from '../utils/cardApi'
 import SiteForm from './SiteForm'
 import type { SiteFormValues } from './SiteForm'
 
@@ -39,234 +42,211 @@ export default function ContributeModal({
   onClearCoords,
   wasMapPickerCancelled,
 }: ContributeModalProps) {
+  const { isOffline, setOfflineMode, contributionDrafts, refreshContributions } = useOffline()
+  const [connected, setConnected] = useState(() => typeof navigator === 'undefined' || navigator.onLine)
+  const offline = isOffline || !connected
   const [formValues, setFormValues] = useState<SiteFormValues | null>(null)
+  const [selectedDraft, setSelectedDraft] = useState<QueuedContribution>()
   const [formResetKey, setFormResetKey] = useState(0)
-
   const [submitStatus, setSubmitStatus] = useState<SubmitStatus>('idle')
   const [errorMessage, setErrorMessage] = useState('')
-  const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
-  const [showSavedIndicator, setShowSavedIndicator] = useState(false)
-
-  const turnstileRef = useRef<HTMLDivElement>(null)
-  const turnstileWidgetId = useRef<string | null>(null)
-  const turnstileInitialized = useRef(false)
-  const coordsBeforePickerRef = useRef<string>('')
-  const validCoordsBeforePickerRef = useRef<[number, number] | null>(null)
-  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const savedIndicatorTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [hasBeenOpened, setHasBeenOpened] = useState(false)
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null)
   const [turnstileKey, setTurnstileKey] = useState(0)
-  const wasOpenRef = useRef(false)
+  const [verificationFailed, setVerificationFailed] = useState(false)
+  const turnstileRef = useRef<HTMLDivElement>(null)
+  const submissionId = useRef<string>()
+  const submitting = useRef(false)
+  const dirty = useRef(false)
+  const wasOpen = useRef(false)
+  const finished = submitStatus === 'success' || submitStatus === 'queued'
+  const needsVerification = isOpen && hasBeenOpened && !isMapPickerActive && !offline && !finished
 
-  // Track if modal has ever been opened & reset form after successful submission
-  useEffect(() => {
-    const justOpened = isOpen && !wasOpenRef.current
-    wasOpenRef.current = isOpen
-
-    if (isOpen && !hasBeenOpened) {
-      setHasBeenOpened(true)
-    }
-    if (justOpened && submitStatus === 'success') {
-      setSubmitStatus('idle')
-      setFormResetKey(k => k + 1)
-      setTurnstileToken(null)
-      turnstileInitialized.current = false
-      turnstileWidgetId.current = null
-      setTurnstileKey(k => k + 1)
-    }
-  }, [isOpen, hasBeenOpened, submitStatus])
-
-  // Initialize Turnstile widget - runs when modal is first opened
-  useEffect(() => {
-    if (!hasBeenOpened || turnstileInitialized.current) return
-
-    const initTurnstile = () => {
-      if (!turnstileRef.current || !window.turnstile || turnstileWidgetId.current) return
-
-      turnstileInitialized.current = true
-      turnstileWidgetId.current = window.turnstile.render(turnstileRef.current, {
-        sitekey: config.turnstile.siteKey,
-        callback: (token: string) => setTurnstileToken(token),
-        'error-callback': () => setTurnstileToken(null),
-        'expired-callback': () => setTurnstileToken(null),
-      })
-    }
-
-    let pollId: ReturnType<typeof setInterval> | null = null
-    let timeoutId: ReturnType<typeof setTimeout> | null = null
-    let initTimeoutId: ReturnType<typeof setTimeout> | null = null
-
-    if (!document.getElementById('turnstile-script')) {
-      const script = document.createElement('script')
-      script.id = 'turnstile-script'
-      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js'
-      script.async = true
-      script.onload = () => { initTimeoutId = setTimeout(initTurnstile, 100) }
-      document.head.appendChild(script)
-    } else if (window.turnstile) {
-      initTimeoutId = setTimeout(initTurnstile, 100)
-    } else {
-      pollId = setInterval(() => {
-        if (window.turnstile) {
-          clearInterval(pollId!)
-          pollId = null
-          initTurnstile()
-        }
-      }, 100)
-      timeoutId = setTimeout(() => { if (pollId) { clearInterval(pollId); pollId = null } }, 10000)
-    }
-
-    return () => {
-      if (pollId) clearInterval(pollId)
-      if (timeoutId) clearTimeout(timeoutId)
-      if (initTimeoutId) clearTimeout(initTimeoutId)
-      if (turnstileWidgetId.current && window.turnstile) {
-        try {
-          window.turnstile.remove(turnstileWidgetId.current)
-        } catch {
-          // Ignore
-        }
-        turnstileWidgetId.current = null
-        turnstileInitialized.current = false
-      }
-    }
-  }, [hasBeenOpened, turnstileKey])
-
-  // Save coordinates when entering map picker mode (only on transition to active).
-  // When picker is cancelled, externalCoords going null stops overwriting — the form
-  // keeps whatever coords it had. A full coord restore would require re-creating the form,
-  // which is not worth the complexity for a rare cancel action.
-  const wasPickerActive = useRef(false)
-  useEffect(() => {
-    if (isMapPickerActive && !wasPickerActive.current) {
-      coordsBeforePickerRef.current = formValues?.coordinates || ''
-      validCoordsBeforePickerRef.current = formValues?.validCoords || null
-    }
-    wasPickerActive.current = isMapPickerActive
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMapPickerActive, wasMapPickerCancelled])
-
-  // Show "Saved" indicator after typing stops
-  useEffect(() => {
-    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current)
-
-    const hasContent = formValues && (formValues.name || formValues.description || formValues.country || formValues.coordinates || formValues.category || formValues.sourceUrl)
-    if (hasContent && submitStatus === 'idle') {
-      saveTimeoutRef.current = setTimeout(() => {
-        setShowSavedIndicator(true)
-        if (savedIndicatorTimeoutRef.current) clearTimeout(savedIndicatorTimeoutRef.current)
-        savedIndicatorTimeoutRef.current = setTimeout(() => setShowSavedIndicator(false), 2000)
-      }, 500)
-    }
-
-    return () => {
-      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current)
-      if (savedIndicatorTimeoutRef.current) clearTimeout(savedIndicatorTimeoutRef.current)
-    }
-  }, [formValues, submitStatus])
-
-  const handleResetForm = useCallback(() => {
+  const loadDraft = useCallback((draft?: QueuedContribution) => {
+    if (submitting.current) return
+    if (dirty.current && !window.confirm('Discard unsaved changes in this form?')) return
+    dirty.current = false
+    submissionId.current = draft?.id
+    setSelectedDraft(draft)
+    setFormValues(null)
+    setSubmitStatus('idle')
+    setErrorMessage('')
     setFormResetKey(k => k + 1)
     onClearCoords()
   }, [onClearCoords])
 
-  const handleContributeAnother = useCallback(() => {
-    setSubmitStatus('idle')
-    setFormResetKey(k => k + 1)
+  useEffect(() => {
+    if (isOpen && !wasOpen.current) {
+      setHasBeenOpened(true)
+      if (finished) loadDraft()
+    }
+    wasOpen.current = isOpen
+  }, [isOpen, finished, loadDraft])
+
+  // The app deliberately keeps offline mode enabled until the user opts back in.
+  useEffect(() => {
+    if (!isOpen) return
+    const update = () => setConnected(navigator.onLine)
+    update()
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
+  }, [isOpen])
+
+  useEffect(() => {
     setTurnstileToken(null)
-    setErrorMessage('')
-    turnstileInitialized.current = false
-    turnstileWidgetId.current = null
-    setTurnstileKey(k => k + 1)
-  }, [])
+    setVerificationFailed(false)
+    if (!needsVerification) return
+    let widget: string | undefined
+    let active = true
+    const fail = () => {
+      if (!active) return
+      setTurnstileToken(null)
+      setVerificationFailed(true)
+    }
+    const init = () => {
+      if (!active || !turnstileRef.current || !window.turnstile) return
+      try {
+        widget = window.turnstile.render(turnstileRef.current, {
+          sitekey: config.turnstile.siteKey,
+          callback: (token: string) => {
+            if (active) {
+              setTurnstileToken(token)
+              setVerificationFailed(false)
+            }
+          },
+          'error-callback': fail,
+          'expired-callback': fail,
+        })
+      } catch {
+        fail()
+      }
+    }
+
+    let script = document.getElementById('turnstile-script')
+    let timeout: ReturnType<typeof setTimeout> | undefined
+    const failedLoad = () => {
+      script?.remove()
+      fail()
+    }
+    if (window.turnstile) {
+      init()
+    } else {
+      if (!script) {
+        const element = document.createElement('script')
+        element.id = 'turnstile-script'
+        element.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+        element.async = true
+        script = document.head.appendChild(element)
+      }
+      script.addEventListener('load', init)
+      script.addEventListener('error', failedLoad)
+      timeout = setTimeout(() => { if (!window.turnstile) failedLoad() }, 15000)
+    }
+
+    return () => {
+      active = false
+      clearTimeout(timeout)
+      script?.removeEventListener('load', init)
+      script?.removeEventListener('error', failedLoad)
+      if (widget !== undefined) window.turnstile?.remove(widget)
+    }
+  }, [needsVerification, formResetKey, turnstileKey])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-
-    if (!formValues?.name?.trim()) {
-      setErrorMessage('Site name is required')
+    if (submitting.current) return
+    if (!formValues?.name.trim()) {
+      setErrorMessage('Site name is required.')
+      return
+    }
+    const coords = formValues.validCoords
+    if (!coords || !coords.every(Number.isFinite) || Math.abs(coords[0]) > 180 || Math.abs(coords[1]) > 90) {
+      setErrorMessage('Enter valid coordinates or choose a location on the globe.')
+      return
+    }
+    if (!offline && !turnstileToken) {
+      setErrorMessage('Please complete the verification.')
       return
     }
 
-    const validCoords = formValues.validCoords
-
-    // Check if offline - queue contribution for later sync
-    if (!navigator.onLine) {
-      setSubmitStatus('submitting')
-      setErrorMessage('')
-
-      try {
-        await OfflineStorage.queueContribution({
-          formData: {
-            name: formValues.name.trim(),
-            country: formValues.country.trim() || '',
-            lat: validCoords ? validCoords[1] : null,
-            lon: validCoords ? validCoords[0] : null,
-            siteType: formValues.category || '',
-            description: formValues.description.trim() || '',
-            sourceUrl: formValues.sourceUrl.trim() || '',
-          }
-        })
-        setSubmitStatus('queued')
-      } catch {
-        setSubmitStatus('error')
-        setErrorMessage('Failed to save contribution for later. Please try again.')
-      }
-      return
-    }
-
-    // Online - require Turnstile verification
-    if (!turnstileToken) {
-      setErrorMessage('Please complete the verification')
-      return
-    }
-
+    submitting.current = true
     setSubmitStatus('submitting')
     setErrorMessage('')
+    const fields = {
+      name: formValues.name.trim(),
+      country: formValues.country.trim(),
+      lat: coords[1],
+      lon: coords[0],
+      siteType: formValues.category,
+      description: formValues.description.trim(),
+      sourceUrl: formValues.sourceUrl.trim(),
+    }
 
+    let draft = selectedDraft
+    let sent = false
     try {
+      // Keep this ID across network errors, including a lost server response.
+      const id = submissionId.current ??= crypto.randomUUID()
+      if (offline || draft) {
+        draft = await OfflineStorage.queueContribution(id, fields, draft)
+        setSelectedDraft(draft)
+        dirty.current = false
+        await refreshContributions()
+      }
+      if (offline) {
+        setSubmitStatus('queued')
+        return
+      }
+
+      sent = true
       const response = await fetch(`${config.api.baseUrl}/contributions/`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(getAuthToken()),
         body: JSON.stringify({
-          name: formValues.name.trim(),
-          lat: validCoords ? validCoords[1] : null,
-          lon: validCoords ? validCoords[0] : null,
-          description: formValues.description.trim() || null,
-          country: formValues.country.trim() || null,
-          site_type: formValues.category || null,
-          source_url: formValues.sourceUrl.trim() || null,
+          submission_id: id,
+          name: fields.name,
+          lat: fields.lat,
+          lon: fields.lon,
+          description: fields.description || null,
+          country: fields.country || null,
+          site_type: fields.siteType || null,
+          source_url: fields.sourceUrl || null,
           turnstile_token: turnstileToken,
         }),
       })
-
       const data = await response.json()
-
-      if (response.ok && data.success) {
-        setSubmitStatus('success')
-      } else {
-        setSubmitStatus('error')
-        // data.detail can be an array of objects for 422 validation errors —
-        // React crashes if we try to render non-string values as JSX children
+      if (!response.ok || data.success !== true || !data.id || data.submission_id !== id) {
         const detail = data.detail
-        const message = typeof detail === 'string'
-          ? detail
-          : Array.isArray(detail)
-            ? detail.map((e: { msg?: string }) => e.msg || '').filter(Boolean).join('. ') || 'Validation failed. Please check your input.'
-            : 'Submission failed. Please try again.'
-        setErrorMessage(message)
-        if (turnstileWidgetId.current && window.turnstile) {
-          window.turnstile.reset(turnstileWidgetId.current)
-          setTurnstileToken(null)
+        const message = typeof detail === 'string' ? detail
+          : Array.isArray(detail) ? detail.map((entry: { msg?: string }) => entry.msg).filter(Boolean).join('. ') : ''
+        setErrorMessage(message || 'Submission unconfirmed. Verify again to retry.')
+        setSubmitStatus('error')
+        setTurnstileKey(k => k + 1)
+        return
+      }
+
+      dirty.current = false
+      if (draft) {
+        try {
+          await OfflineStorage.removeContribution(draft)
+        } catch {
+          setErrorMessage('The saved copy changed or could not be removed. Check it before submitting again.')
         }
+        await refreshContributions()
       }
-    } catch {
+      setSubmitStatus('success')
+    } catch (error) {
       setSubmitStatus('error')
-      setErrorMessage('Network error. Please check your connection.')
-      if (turnstileWidgetId.current && window.turnstile) {
-        try { window.turnstile.reset(turnstileWidgetId.current) } catch { /* widget may be gone */ }
-        setTurnstileToken(null)
-      }
+      setErrorMessage(sent ? 'Submission unconfirmed. Check your connection and verify again to retry.'
+        : error instanceof Error && error.message.includes('another tab') ? error.message
+        : 'Could not save your draft on this device. Your edits are still in this form.')
+      if (sent) setTurnstileKey(k => k + 1)
+    } finally {
+      submitting.current = false
     }
   }
 
@@ -281,11 +261,13 @@ export default function ContributeModal({
 
   // Hide when closed or in map picker mode
   const isHidden = !isOpen || isMapPickerActive
+  const saved = selectedDraft?.formData
+  const busy = submitStatus === 'submitting'
 
   const modalContent = (
     <div className={`contribute-modal-overlay ${isHidden ? 'hidden' : ''}`} onClick={handleOverlayClick}>
       <div className="contribute-modal">
-        <button className="popup-close" onClick={onClose} title="Close - Your input is saved until you leave the site">
+        <button className="popup-close" onClick={onClose} title="Close">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -299,7 +281,8 @@ export default function ContributeModal({
               <polyline points="22 4 12 14.01 9 11.01"></polyline>
             </svg>
             <h3>Thank you!</h3>
-            <p>Your contribution has been submitted for review.</p>
+            <p>Your suggestion was submitted for founder review. Approved sites can appear in the Community map layer.</p>
+            {errorMessage && <p role="alert">{errorMessage}</p>}
 
             <div className="success-socials">
               <p className="socials-invite">Join <span className="brand-name">{BRAND_NAME}</span> - {BRAND_TAGLINE}</p>
@@ -323,7 +306,7 @@ export default function ContributeModal({
             </div>
 
             <div className="success-buttons">
-              <button className="contribute-another-btn" onClick={handleContributeAnother}>Contribute Another</button>
+              <button className="contribute-another-btn" onClick={() => loadDraft()}>Contribute Another</button>
               <button className="contribute-done-btn" onClick={onClose}>Done</button>
             </div>
           </div>
@@ -332,21 +315,20 @@ export default function ContributeModal({
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#00b4b4" strokeWidth="2">
               <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/>
             </svg>
-            <h3>Saved for Later</h3>
-            <p>Your contribution has been saved and will be submitted automatically when you're back online.</p>
-            <p className="queued-hint">You can continue adding more sites while offline.</p>
+            <h3>Saved on this device</h3>
+            <p>Your draft is still waiting to be sent. When online, open Contribute, select your draft, verify and submit.</p>
+            <button className="contribute-another-btn" onClick={() => loadDraft(selectedDraft)}>Review saved draft</button>
 
             <div className="success-buttons">
-              <button className="contribute-another-btn" onClick={handleContributeAnother}>Contribute Another</button>
+              <button className="contribute-another-btn" onClick={() => loadDraft()}>Contribute Another</button>
               <button className="contribute-done-btn" onClick={onClose}>Done</button>
             </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="contribute-form" autoComplete="off">
             <div className="contribute-header">
-              {showSavedIndicator && <span className="form-saved-indicator">Saved</span>}
               <h2>Contribute a Site</h2>
-              <button type="button" className="form-reset-btn" onClick={handleResetForm} title="Reset form">
+              <button type="button" className="form-reset-btn" disabled={busy} onClick={() => loadDraft()} title="Reset form">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
                   <path d="M3 3v5h5" />
@@ -354,55 +336,76 @@ export default function ContributeModal({
               </button>
             </div>
 
-            <SiteForm
-              key={formResetKey}
-              onChange={setFormValues}
-              showMapPicker={true}
-              onEnableMapPicker={onEnableMapPicker}
-              showPeriod={false}
-              externalCoords={isMapPickerActive ? hoverCoords : null}
-            />
-
-            {/* Media Upload - placeholder for Google Drive integration */}
-            <div className="form-group">
-              <label>Media</label>
-              <div className="media-upload-area">
-                <button type="button" className="media-upload-btn" disabled>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                    <polyline points="17 8 12 3 7 8" />
-                    <line x1="12" y1="3" x2="12" y2="15" />
-                  </svg>
-                  Upload photos & videos
-                </button>
-                <span className="media-hint">Coming soon - Google Drive integration</span>
-              </div>
-            </div>
-
-            {/* Turnstile Widget - Fixed height container */}
-            <div className="turnstile-container">
-              <div ref={turnstileRef}></div>
-            </div>
-
-            {/* Error Message */}
-            {errorMessage && (
-              <div className="contribute-error">{errorMessage}</div>
+            {contributionDrafts.length > 0 && (
+              <label className="site-form-group">
+                Saved on this device ({contributionDrafts.length})
+                <select
+                  aria-label="Saved contributions"
+                  className="site-form-select"
+                  disabled={busy}
+                  value={selectedDraft?.id ?? ''}
+                  onChange={event => loadDraft(contributionDrafts.find(draft => draft.id === event.target.value))}
+                >
+                  <option value="">New contribution</option>
+                  {contributionDrafts.map(draft => (
+                    <option key={draft.id} value={draft.id}>
+                      {draft.formData.name} · {new Date(draft.createdAt).toLocaleString()}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
 
-            {/* Submit Button */}
+            <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+              onChange={() => { dirty.current = true }}>
+              <SiteForm
+                key={formResetKey}
+                initialValues={saved && {
+                  ...saved,
+                  lat: saved.lat ?? undefined,
+                  lon: saved.lon ?? undefined,
+                  category: saved.siteType,
+                }}
+                onChange={setFormValues}
+                showMapPicker
+                onEnableMapPicker={() => { dirty.current = true; onEnableMapPicker() }}
+                externalCoords={!isMapPickerActive && !wasMapPickerCancelled ? hoverCoords : null}
+              />
+            </fieldset>
+
+            <small>Unsaved edits last until you reload or leave this page.</small>
+            {offline ? (
+              <>
+                <small>Offline mode saves a local draft. Go online to verify and send it.</small>
+                {connected && (
+                  <button type="button" className="contribute-another-btn" disabled={busy}
+                    onClick={() => setOfflineMode(false)}>Go online to submit</button>
+                )}
+              </>
+            ) : (
+              <>
+                <small>
+                  A founder reviews your suggestion before it can appear in the Community map layer.
+                  Signed-in submissions count toward achievements.
+                </small>
+                <div className="turnstile-container">
+                  <div ref={turnstileRef} />
+                </div>
+                {verificationFailed && (
+                  <button type="button" className="contribute-another-btn" disabled={busy}
+                    onClick={() => setTurnstileKey(k => k + 1)}>Retry verification</button>
+                )}
+              </>
+            )}
+            {errorMessage && <div role="alert" className="contribute-error">{errorMessage}</div>}
             <button
               type="submit"
               className="contribute-submit-btn"
-              disabled={submitStatus === 'submitting' || (!navigator.onLine ? false : !turnstileToken)}
+              disabled={busy || (!offline && !turnstileToken)}
             >
-              {submitStatus === 'submitting' ? (
-                <>
-                  <span className="submit-spinner"></span>
-                  Submitting...
-                </>
-              ) : (
-                'Submit Contribution'
-              )}
+              {busy ? (offline ? 'Saving…' : 'Submitting…')
+                : offline ? (selectedDraft ? 'Update saved draft' : 'Save on this device')
+                : 'Submit Contribution'}
             </button>
           </form>
         )}

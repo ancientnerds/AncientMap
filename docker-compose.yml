@@ -226,14 +226,20 @@ services:
       qdrant:
         condition: service_healthy
     # The image's HTTP healthcheck belongs to the API — this container serves
-    # no port. Liveness is the poll loop's heartbeat file instead: it wakes
-    # every few seconds and sleeps at most 60s, so 300s stale = wedged.
+    # no port. The explicit pause in scripts/run_theo_worker.py skips the
+    # poll loop. When enabled it sleeps at most 60s, so 300s stale = wedged.
     healthcheck:
       test:
         - CMD
         - python
         - -c
-        - "import os,sys,time; sys.exit(0 if time.time()-os.path.getmtime('/tmp/theo_worker_heartbeat') < 300 else 1)"
+        - |
+          import os, sys, time
+          if os.environ.get("THEO_WORKER_DISABLED") == "1":
+              print("Theo paused (THEO_WORKER_DISABLED=1)")
+              sys.exit(0)
+          age = time.time() - os.path.getmtime('/tmp/theo_worker_heartbeat')
+          sys.exit(0 if 0 <= age < 300 else 1)
       interval: 60s
       timeout: 10s
       retries: 3

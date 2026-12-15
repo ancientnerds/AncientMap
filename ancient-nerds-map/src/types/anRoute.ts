@@ -81,6 +81,7 @@ export interface StoryRoute {
   site_country: string
   /** /sites/{country}/{slug} serves curated sites only — gates the detail link. */
   site_curated: boolean
+  site_comparison?: { id: string; question: string }
   /** Feeds the same SiteBadges the cards use. Null when no site matched. */
   site_type: string | null
   site_period_name: string | null
@@ -136,6 +137,10 @@ export interface StoryArchiveRoute {
  */
 export interface SiteRoute {
   type: 'site'
+  comparison?: Pick<SiteRoute, 'id' | 'name' | 'country' | 'period_name' | 'site_type' | 'lat' | 'lon' | 'source_url'> & {
+    question: string
+    path: string
+  }
   id: string
   name: string
   country: string

@@ -17,12 +17,18 @@ Zustände: `offen`, `läuft`, `done`, `blocked` (mit Grund).
 | 8 | Duplikate Teil B (D144) | done | 12.11.: 29 Duplikate stillgelegt, Bilder/Namen/Links auf 7 Hauptstätten umgezogen (u. a. Tarxien, Dodona je 20 Bilder), Kartenwerte neu, Export geprüft, 0 Abweichungen |
 | 9 | Zeitrahmen-Prüfung (D20) | done | 12.11.: 47 Stätten entschieden (12 stillgelegt, 35 bestätigt, die 5 wartenden erledigt), 22 Anfangsjahre korrigiert, Kartenwerte neu, Export geprüft, 0 Abweichungen; 11 Fälle auf der Owner-Liste |
 | 10 | Textprüfung beenden + 141 Fehler | done | 13.11. (Schritte 15-33): mass-05/04/03, Fehlerlisten, 21 Alttexte (O28), 68 MiniMax-Texte (O29), Gegenprüfung; je 0 Abweichungen, Export geprüft; 274 Texte geleert (gehen an WN) |
-| 11 | Stätten ohne Text (WN) | angehalten 13.11. (Owner) | 321 Stätten (O30: alle, auch die 38 aus D13), Pilot 20, dann in Schritten zu 100 |
+| 11 | Stätten ohne Text (WN) | Pause vom 13.11. gilt im Kandidaten vom 15.12. | 321 Lücken einschließlich 38 aus D13. Keiner der 20 Pilottexte gehört zu den 40 aus D158. 10 von 20 Prüfantworten vorhanden, keine Abnahme. O30 bleibt unverändert. |
 | 12 | Dünne Texte anreichern | gestrichen (D158) | – |
 | 13 | Namen + „gehört zu“ | gestrichen (D158) | – |
 | 14 | Moderne Stadt statt Stätte (D13) | gestrichen (D158) | – |
 | 15 | Google: Messung und Vorschlag (D141) | done (Teil O22) | Live seit 11.11. (7e4bee2), nachgeprüft: Mini-Länderseiten, Ortsseiten ohne Text und neue Stories tragen ein noindex nur für Google; Story-Quellen ohne Suchtreffer-Auszüge; alte Sitemap entfernt. Beim Owner: alle Stories (1B, Anfang Dezember), Ortsseiten-Aufbau (2), Über-uns-Seite (4). Vorschlag: `output/seo-audit-2026-11-10/PROPOSAL_D141.md` |
-| 16 | Abschluss (Phase 8), Aufräumen, Schlussbericht | offen | Wiederaufnahme: `drivers/RESUME_2026-11-13.md` |
+| 16 | Abschluss (Phase 8), Aufräumen, Schlussbericht | lokal geprüft, keine Veröffentlichung | `OWNER_LIST_FINAL.jsonl` und `HERO_CREDIT_GATE.json` im übergeordneten Ordner. Bericht unter `docs/audits/RELEASE_KANDIDAT_2026-12-15.md`. |
+
+### Abgrenzung für den Kandidaten vom 15.12.2026
+
+Nur die 4.866 sichtbaren Stätten aus `ancient_nerds` zählen. Die Abschlussliste enthält 17.924 Einträge, 138 stillgelegte Stätten sind ausgeschlossen. Die Arbeitsanweisung vom 13.11. zum Wiederanlauf bleibt als Historie erhalten. WN ruht. Für Bone Cave, Tasmania und Petroglyph Provincial Park (O23) bleibt der Alttext. Die ungeklärte Zuordnung bei Sybaris on the Traeis und Tichit sowie W1, W2 und die Zusatzfelder sind vertagt. D124 hält drei Pilotdatierungen zurück. D158 streicht die frühere Recherche. Bei 43 fehlenden Bildnachweisen ist kein verifizierter Ersatz verfügbar. D28 und D82 gelten weiter.
+
+Keine Schreibwelle, Freigabe neuer Texte, Veröffentlichung, Löschung oder Änderung der Betreiberentscheidungen. Datenabschluss und Veröffentlichung sind getrennt zu prüfen. Rücknahme, Prüfstand und offene Arbeiten stehen im Kandidatenbericht.
 
 ## Code, der parallel gebaut wird
 

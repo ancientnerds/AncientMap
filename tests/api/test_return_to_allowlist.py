@@ -42,6 +42,8 @@ class TestAllowed:
             # back with the user instead of being dropped.
             "/lyra.html?site=1f2e3d4c-5b6a-4789-8abc-ef0123456789",
             "/globe.html?site=1f2e3d4c-5b6a-4789-8abc-ef0123456789",
+            "/globe.html#focus=1f2e3d4c-5b6a-4789-8abc-ef0123456789",
+            "/globe.html?mode=map#focus=1f2e3d4c-5b6a-4789-8abc-ef0123456789",
             "/sites/denmark?ref=globe",
             "/globe.html?",  # empty query: the path alone decides
             "/globe.html?a=1?b=2",  # only the FIRST "?" ends the path
@@ -79,6 +81,12 @@ class TestRejected:
             "/globe.html?x=\\",  # a backslash in the query stays a backslash
             "/globe.html?x=%0d%0a",
             "/globe.html?x=%0D%0A",  # case must not slip the CRLF check
+            "/globe.html#focus=",
+            "/globe.html?mode=map#focus=invalid",
+            "/globe.html?mode=map#focus=1f2e3d4c-5b6a-4789-8abc-ef0123456789&next=/other",
+            "/globe.html#focus=1f2e3d4c-5b6a-4789-8abc-ef0123456789%0a",
+            "/lyra-ops.html#focus=1f2e3d4c-5b6a-4789-8abc-ef0123456789",
+            "//example.org/globe.html#focus=1f2e3d4c-5b6a-4789-8abc-ef0123456789",
             "/globe.html?\r\nLocation: https://evil.com",
             "?/globe.html",  # no path, only a query
         ],

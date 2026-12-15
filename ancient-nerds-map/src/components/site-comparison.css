@@ -1,0 +1,61 @@
+.site-comparison {
+  margin: 16px 0 8px;
+  padding: 0 16px;
+  border: 1px solid var(--border-subtle, #384740);
+  border-left: 3px solid var(--brand-primary);
+  border-radius: 6px;
+  color: var(--text-primary);
+  background: var(--surface-deep-alt);
+  font-size: 15px;
+  line-height: 1.5;
+  scroll-margin-top: 96px;
+  overflow-wrap: anywhere;
+}
+.site-comparison summary {
+  padding: 12px 0;
+  cursor: pointer;
+}
+.site-comparison summary span {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.site-comparison summary strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 16px;
+}
+.site-comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 16px;
+}
+.site-comparison-place {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  border-top: 1px solid var(--border-subtle, #384740);
+  padding-top: 10px;
+}
+.site-comparison-place span, .site-comparison p, .site-comparison [role="status"] {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.site-comparison p { margin: 14px 0; }
+.site-comparison a {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--brand-primary);
+}
+.site-comparison button {
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--brand-primary);
+  padding: 10px 14px;
+  border-radius: 5px;
+  margin: 0 12px 16px 0;
+  font: inherit;
+  cursor: pointer;
+}
+.site-comparison :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

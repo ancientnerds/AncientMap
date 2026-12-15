@@ -49,11 +49,8 @@ export function SiteCard({ site, sourceName, sourceColor, onClick, actions, comp
       // on the site's page, which the card opens.
       data-description-ai={site.descriptionAi}
       data-card-ai={site.cardAi}
-      onClick={onClick}
-      role={onClick ? 'button' : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      onKeyDown={onClick ? e => { if (e.key === 'Enter') onClick() } : undefined}
     >
+      {onClick && <button type="button" className="site-card-open" aria-label={`Open ${site.title}`} onClick={onClick} />}
       {site.image && (
         <div className="site-card-hero">
           <div className="site-card-hero-shimmer" />

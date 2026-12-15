@@ -113,7 +113,7 @@ interface ProximityState {
 }
 
 /** App's tasks in the globe's background queue; `sw` is null where no worker is registered (dev). */
-export type AppBackgroundTasks = Pick<GlobeBackgroundRuns, 'details' | 'sw'>
+export type AppBackgroundTasks = Pick<GlobeBackgroundRuns, 'sw'>
 
 interface GlobeProps {
   sites: (SiteData & { isInsideProximity?: boolean })[]
@@ -139,7 +139,7 @@ interface GlobeProps {
   isGlobeReady: () => boolean  // App's globe_ready has fired (the overlay faded): loader failures are 'live' from then on
   onStartProgress?: (item: StartItem) => void  // A critical item of the start is in (scene, basemap, labels, coastlines, countryBorders), once each
   onWarpComplete?: () => void  // The intro warp has ended (once per warp); the background queue starts here
-  appBackgroundTasks: AppBackgroundTasks  // App's work in the background queue (site details, service worker)
+  appBackgroundTasks: AppBackgroundTasks  // Service worker registration
   onWebglLost: (reason: string) => void  // WebGL context died - the globe is frozen until it comes back; App reports it (webgl_lost)
   onWebglRestored?: () => void  // Context came back and the animation loop was restarted
   // Contribute feature
@@ -1547,7 +1547,6 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
   const background = useGlobeBackgroundQueue({
     plan: basemapPlan,
     runs: {
-      details: appBackgroundTasks.details,
       layers: signal => upgradeGlobeLayers(buildVectorRendererContext(), signal),
       mapbox: signal => runMapboxLoadTask({
         containerRef: mapboxContainerRef,

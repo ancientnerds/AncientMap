@@ -40,6 +40,33 @@ def _patched():
     )
 
 
+def test_comparisons_are_symmetric_and_only_fetch_visible_curated_sites():
+    from api.services.site_comparisons import _COMPARISONS, site_comparison
+
+    assert len(_COMPARISONS) == 14
+    for own, (other, question) in _COMPARISONS.items():
+        assert own != other and _COMPARISONS[other] == (own, question)
+        assert site_comparison(own, FakeDb([])) is None
+        db = MagicMock()
+        db.execute.return_value.fetchone.return_value = SimpleNamespace(
+            id=other,
+            country="Italy",
+            name="Other house",
+            period_name="500 BC - 1 AD",
+            lat=40.0,
+            lon=14.0,
+            site_type="House",
+            source_url="https://example.org/house",
+        )
+        comparison = site_comparison(own, db)
+        assert comparison["id"] == other and comparison["question"] == question
+        sql, params = db.execute.call_args.args
+        assert "source_id = 'ancient_nerds'" in str(sql)
+        assert "retired" in str(sql) and params["sid"] == other
+        assert comparison["path"].endswith(other[:8])
+    assert site_comparison("unlisted", FakeDb()) is None
+
+
 def test_sites_index_hands_the_countries_payload():
     rows = [
         SimpleNamespace(country="Denmark", count=42),
@@ -479,6 +506,7 @@ def test_a_site_without_papers_gets_no_papers_key():
     """Like a paper's extras: the payload of a site no paper treats stays byte-identical."""
     row = _borremose_row()
     assert "papers" not in _teaser_route(row)
+
 
 def test_image_paths_reach_the_page_percent_encoded_once():
     """989 of 3,808 shown heroes have a space in the file name, and 67 of 298 sampled pages

@@ -85,6 +85,8 @@ export interface UseSiteSearchOptions {
    * results matched on half the data. The search page loads them up front: `true`.
    */
   detailsReady: boolean
+  /** The globe can defer the full records until a query survives the debounce. */
+  requestDetails?: () => void
   // Globe-only (optional — search page omits)
   spatialFilter?: SpatialFilter | null
   empireFilter?: EmpireFilter | null
@@ -112,38 +114,67 @@ export interface UseSiteSearchReturn {
  *  anything, so there is nothing to widen to yet. */
 const MIN_API_QUERY = 3
 
-/** A site's names and place, normalized: worked out once per site object, not
- *  once per keystroke. */
+/** Prepared only when a local search reaches the site. DataStore assigns
+ *  details onto existing objects, so keep the inputs alongside the results. */
 interface SiteWords {
-  names: string[]
+  rawTitle: string
+  rawPlace: string
+  rawDescription: string
+  title: string
+  titleSpaceless: string
+  aliases?: { raw: string; name: string; spaceless: string }[]
   place: string
+  description: string
+  nameTrigrams?: Set<string>[]
 }
 
 const SITE_WORDS = new WeakMap<SiteData, SiteWords>()
 
 function siteWords(site: SiteData): SiteWords {
   const known = SITE_WORDS.get(site)
-  if (known) return known
+  if (known && known.rawTitle === site.title && known.rawPlace === site.location &&
+      known.rawDescription === site.description && known.aliases?.length === site.altNames?.length &&
+      !known.aliases?.some((alias, i) => alias.raw !== site.altNames?.[i])) {
+    return known
+  }
+  const title = normalizeForSearch(site.title)
   const words = {
-    names: [normalizeForSearch(site.title), ...(site.altNames ?? []).map(normalizeForSearch)],
+    rawTitle: site.title,
+    rawPlace: site.location,
+    rawDescription: site.description,
+    title,
+    titleSpaceless: title.replace(/ /g, ''),
+    aliases: site.altNames?.map(raw => {
+      const name = normalizeForSearch(raw)
+      return { raw, name, spaceless: name.replace(/ /g, '') }
+    }),
     place: site.location ? normalizeForSearch(site.location) : '',
+    description: site.description ? normalizeForSearch(site.description) : '',
   }
   SITE_WORDS.set(site, words)
   return words
 }
 
-/** The trigrams of every name word of a site, for the typo search only - kept
- *  apart from siteWords so the first word search does not build them for
- *  every site (1366x768, CPU x4, 2026-09-26: a 391 ms task). */
-const NAME_TRIGRAMS = new WeakMap<SiteData, Set<string>[]>()
+function startsName(text: SiteWords, word: string): boolean {
+  return startsAWord(text.title, word) || !!text.aliases?.some(alias => startsAWord(alias.name, word))
+}
 
-function nameTrigrams(site: SiteData): Set<string>[] {
-  const known = NAME_TRIGRAMS.get(site)
-  if (known) return known
-  const nameWords = siteWords(site).names.flatMap(n => n.split(/[^\p{L}\p{N}]+/u)).filter(w => w.length >= 3)
-  const sets = nameWords.map(trigrams)
-  NAME_TRIGRAMS.set(site, sets)
-  return sets
+/** Dots use a plain substring match, even when the results list also offers word or typo matches. */
+export function matchesGlobeSearch(site: SiteData, normalizedQuery: string): boolean {
+  const text = siteWords(site)
+  return text.title.includes(normalizedQuery) ||
+    !!text.aliases?.some(alias => alias.name.includes(normalizedQuery)) ||
+    text.place.includes(normalizedQuery) ||
+    text.description.includes(normalizedQuery)
+}
+
+/** Build the expensive trigrams only for a typo fallback. They expire with the names. */
+function nameTrigrams(text: SiteWords): Set<string>[] {
+  if (!text.nameTrigrams) {
+    const names = [text.title, ...(text.aliases?.map(alias => alias.name) ?? [])]
+    text.nameTrigrams = names.flatMap(n => n.split(/[^\p{L}\p{N}]+/u)).filter(w => w.length >= 3).map(trigrams)
+  }
+  return text.nameTrigrams
 }
 
 /** A site the card can say something about: the visitor reads a teaser, not
@@ -194,6 +225,7 @@ export function useSiteSearch(options: UseSiteSearchOptions): UseSiteSearchRetur
     searchAllSources,
     applyFiltersToSearch,
     detailsReady,
+    requestDetails,
     spatialFilter,
     empireFilter,
   } = options
@@ -234,6 +266,10 @@ export function useSiteSearch(options: UseSiteSearchOptions): UseSiteSearchRetur
   // What the search can answer, and from where: the visitor's own sources, or
   // the whole database because they chose it or because nothing matched.
   const detailsPending = !detailsReady && debouncedQuery.trim().length > 0
+  useEffect(() => {
+    if (detailsPending) requestDetails?.()
+  }, [detailsPending, requestDetails])
+
   const allSourcesActive = searchAllSources || autoAllSources
   const apiFailureReason = allSourcesActive && apiFailure?.query === debouncedQuery.trim() ? apiFailure.reason : null
   const apiFailed = apiFailureReason !== null
@@ -370,13 +406,20 @@ export function useSiteSearch(options: UseSiteSearchOptions): UseSiteSearchRetur
     // is what the phrase match already does.
     const words = searchWords(query)
     const byWords = words.length >= 2
-    const wordsInNames = (site: SiteData) => {
-      const { names } = siteWords(site)
-      return words.every(w => names.some(n => startsAWord(n, w)))
-    }
-    const wordsInNamesOrPlace = (site: SiteData) => {
-      const { names, place } = siteWords(site)
-      return words.every(w => names.some(n => startsAWord(n, w)) || startsAWord(place, w))
+    // The first matching rule gives the score. Filtering and ranking use
+    // the same prepared fields, including the spaceless variants of names.
+    const matchScore = (text: SiteWords): number => {
+      if (text.title === query) return 100
+      if (text.titleSpaceless === querySpaceless) return 95
+      if (text.title.startsWith(query)) return 80
+      if (text.title.includes(query)) return 60
+      if (text.titleSpaceless.includes(querySpaceless)) return 55
+      if (text.aliases?.some(a => a.name.includes(query) || a.spaceless.includes(querySpaceless))) return 50
+      if (byWords && words.every(w => startsName(text, w))) return 45
+      if (text.place.includes(query)) return 40
+      if (byWords && words.every(w => startsName(text, w) || startsAWord(text.place, w))) return 35
+      if (text.description.includes(query)) return 20
+      return 0
     }
     // Last, a mistyped word: every word found as above, or - from four letters
     // on - close enough to a word of the name ("baalk" -> Baalbek, "gize, egy"
@@ -385,56 +428,25 @@ export function useSiteSearch(options: UseSiteSearchOptions): UseSiteSearchRetur
     // the time a search takes (1366x768, CPU x4, 2026-09-26: 111 -> 237 ms).
     const typoTrigrams = words.map(w => (w.length >= TYPO_MIN_LENGTH ? trigrams(w) : null))
     const byTypos = typoTrigrams.some(t => t !== null)
-    const wordsWithTypos = (site: SiteData) => {
-      const { names, place } = siteWords(site)
+    const wordsWithTypos = (text: SiteWords) => {
       return words.every((w, i) => {
-        if (names.some(n => startsAWord(n, w)) || startsAWord(place, w)) return true
+        if (startsName(text, w) || startsAWord(text.place, w)) return true
         const typed = typoTrigrams[i]
-        return typed !== null && nameTrigrams(site).some(t => trigramSimilarity(typed, t) >= TYPO_SIMILARITY)
+        return typed !== null && nameTrigrams(text).some(t => trigramSimilarity(typed, t) >= TYPO_SIMILARITY)
       })
     }
 
-    // Filter and sort by relevance
-    const asTyped = sitesToSearch.filter(site => {
-      const titleNorm = normalizeForSearch(site.title)
-      return titleNorm.includes(query) ||
-        titleNorm.replace(/ /g, '').includes(querySpaceless) ||
-        (site.altNames && site.altNames.some(an => normalizeForSearch(an).includes(query) || normalizeForSearch(an).replace(/ /g, '').includes(querySpaceless))) ||
-        (site.location && normalizeForSearch(site.location).includes(query)) ||
-        (site.description && normalizeForSearch(site.description).includes(query)) ||
-        (byWords && wordsInNamesOrPlace(site))
-    })
-    const found = asTyped.length > 0 || !byTypos ? asTyped : sitesToSearch.filter(wordsWithTypos)
+    const found: { site: SiteData; score: number; text: boolean }[] = []
+    for (const site of sitesToSearch) {
+      const score = matchScore(siteWords(site))
+      if (score) found.push({ site, score, text: hasText(site) })
+    }
+    if (found.length === 0 && byTypos) {
+      for (const site of sitesToSearch) {
+        if (wordsWithTypos(siteWords(site))) found.push({ site, score: 10, text: hasText(site) })
+      }
+    }
     const matchingSites = found
-      .map(site => {
-        const titleNorm = normalizeForSearch(site.title)
-        const titleSpaceless = titleNorm.replace(/ /g, '')
-        let score = 0
-        if (titleNorm === query) {
-          score = 100
-        } else if (titleSpaceless === querySpaceless) {
-          score = 95
-        } else if (titleNorm.startsWith(query)) {
-          score = 80
-        } else if (titleNorm.includes(query)) {
-          score = 60
-        } else if (titleSpaceless.includes(querySpaceless)) {
-          score = 55
-        } else if (site.altNames && site.altNames.some(an => normalizeForSearch(an).includes(query) || normalizeForSearch(an).replace(/ /g, '').includes(querySpaceless))) {
-          score = 50
-        } else if (byWords && wordsInNames(site)) {
-          score = 45
-        } else if (site.location && normalizeForSearch(site.location).includes(query)) {
-          score = 40
-        } else if (byWords && wordsInNamesOrPlace(site)) {
-          score = 35
-        } else if (site.description && normalizeForSearch(site.description).includes(query)) {
-          score = 20
-        } else {
-          score = 10 // a typo
-        }
-        return { site, score, text: hasText(site) }
-      })
       // Good results first: a site the card can say something about, then how
       // well it matched. The API orders its answer the same way, so a query
       // that widens to the whole database reads the same as one that does not.

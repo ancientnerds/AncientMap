@@ -609,6 +609,8 @@ export default function SitePopup({
         <div className="popup-content-side">
           <HeroHeader
             title={displaySite.title}
+            sourceId={displaySite.sourceId}
+            country={displaySite.location}
             heroImageSrc={galleryHook.heroImageSrc}
             heroImageSrcSet={servedHeroSrcSet(site, galleryHook.heroImageSrc)}
             isLoadingImages={galleryHook.isLoadingImages}

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import PageHeader from '../components/layout/PageHeader'
+import LocalBookmarks from '../components/LocalBookmarks'
 import { NervLoadingBar } from '../components/NervLoadingBar'
 import { SiteCard, ViewOnGlobeLink } from '../components/SiteCard'
 import { SearchFilters } from '../components/SearchFilters'
@@ -272,6 +273,7 @@ export default function SearchPage() {
               ref={searchInputRef}
               type="text"
               className="search-bar-input"
+              aria-label="Search archaeological sites"
               placeholder={isLoading ? 'Loading sites...' : 'Search archaeological sites...'}
               value={search.searchQuery}
               onChange={e => { search.setSearchQuery(e.target.value); if (randomSites.length) { setRandomSites([]); randomPoolRef.current = []; setRandomVisible(0) } }}
@@ -291,6 +293,7 @@ export default function SearchPage() {
             <button
               className={`news-page-chip${allSourcesActive ? ' active' : ''}`}
               onClick={toggleAllSources}
+              aria-pressed={allSourcesActive}
               title={search.autoAllSources
                 ? 'All sources - switched on because your sources had no match. Click to search only your sources.'
                 : 'Search every source, not just the ones you picked'}
@@ -308,6 +311,8 @@ export default function SearchPage() {
             <button
               className={`search-bar-filter-btn${filtersOpen ? ' active' : ''}${hasActiveFilters ? ' has-filters' : ''}`}
               onClick={() => setFiltersOpen(!filtersOpen)}
+              aria-expanded={filtersOpen}
+              aria-label="Filters"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
@@ -319,6 +324,7 @@ export default function SearchPage() {
       </div>
 
       <div className="search-page-content">
+        {!search.searchQuery.trim() && randomSites.length === 0 && <LocalBookmarks />}
         {filtersOpen && (
           <div className="search-filters-panel">
             <SearchFilters
@@ -332,7 +338,7 @@ export default function SearchPage() {
         )}
 
         {search.searchQuery.trim().length >= 3 && (
-          <div className="search-results-count">
+          <div className="search-results-count" role="status" aria-atomic="true">
             {search.searchError ? <span>{search.searchError}</span> : search.isSearching ? <span>Searching...</span> : <span>{search.searchResults.length} site{search.searchResults.length !== 1 ? 's' : ''} found</span>}
             {search.autoAllSources && <span className="search-auto-note">Not in your sources - all sources searched</span>}
           </div>

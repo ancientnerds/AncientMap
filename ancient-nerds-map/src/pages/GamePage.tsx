@@ -935,7 +935,7 @@ export default function GamePage() {
         <main className="game-content">
           <div className="game-logo-wrap">
             <img src={BRAND_ASSETS.forgottenWorldsLogo} alt={`Ancient Nerds: ${SUB_BRANDS.forgottenWorlds}`} className="game-logo" />
-            <span className="game-coming-soon">COMING SOON</span>
+            <a className="game-cta-btn" href="/cards.html">Open Your Collection</a>
           </div>
           <OverviewSection />
           <CardsSection />

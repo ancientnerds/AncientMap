@@ -37,7 +37,7 @@ export type StartItem = (typeof START_ITEMS)[number]
 export type AbandonPhase = 'gate' | StartItem
 
 /** The phone gate's controls (globe_gate's choice). */
-export type GateChoice = 'globe' | FallbackPage
+export type GateChoice = 'globe' | 'site' | FallbackPage
 
 type GlobeEnding = 'globe_gate' | 'globe_unsupported' | 'globe_error' | 'globe_abandon' | 'webgl_lost'
 

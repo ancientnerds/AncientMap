@@ -138,7 +138,8 @@ def read_waves(
 
     `waves` is one directory for every run, or `None` for each run's own lane root.
     """
-    shown = {_shown(run) for run in runs}
+    # Older pinned WD3 and WD4 waves name the exact resolved run by its absolute path.
+    shown = {_shown(run) for run in runs} | {run.resolve().as_posix() for run in runs}
     out: dict[tuple[str, str], dict[str, Any]] = {}
     settled: set[str] = set()
     roots = {waves} if waves is not None else {waves_root(R.read_rule(run).stage) for run in runs}

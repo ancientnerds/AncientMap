@@ -32,7 +32,7 @@ export function reportAchievementEvent(
   if (!t) return
   const body: Record<string, unknown> = { event_type: eventType }
   if (extra?.layer_count !== undefined) body.layer_count = extra.layer_count
-  fetch(`${config.api.baseUrl}/api/cards/achievements/event`, {
+  fetch(`${config.api.baseUrl}/cards/achievements/event`, {
     method: 'POST',
     headers: authHeaders(t),
     body: JSON.stringify(body),

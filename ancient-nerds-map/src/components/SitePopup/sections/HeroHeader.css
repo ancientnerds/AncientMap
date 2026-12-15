@@ -1,0 +1,32 @@
+/* Allow wrapped feedback and the site title to occupy separate rows. */
+.popup-hero-header:has(.hero-interaction-notice) {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: max-content;
+}
+
+.popup-hero-header:has(.hero-interaction-notice) .popup-hero-content {
+  position: relative;
+}
+
+.hero-actions:has(.hero-interaction-notice) {
+  position: static;
+  order: -1;
+  /* The title block is offset 30px below the header. */
+  margin: 14px 16px -30px;
+}
+
+.hero-interaction-notice {
+  order: -1;
+  margin-right: auto;
+  max-width: 230px;
+  padding: 6px 9px;
+  background: rgb(12 14 17 / 94%);
+  color: #fff;
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  text-shadow: none;
+  pointer-events: none;
+}

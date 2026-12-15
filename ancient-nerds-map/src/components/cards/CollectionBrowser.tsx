@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from 'react'
+import { useEffect, useState } from 'react'
 import type { CardData } from '../../types/cards'
 import { apiFetch } from '../../utils/cardApi'
 import { CardTile, CardDetail } from './CardTile'
@@ -23,33 +23,29 @@ export default function CollectionBrowser({ token, mode = 'browse', excludeIds, 
   const [rarity, setRarity] = useState<number | null>(null)
   const [search, setSearch] = useState('')
 
-  const load = useCallback(async () => {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
     if (!token) return
+    const controller = new AbortController()
     setLoading(true)
-    try {
-      const params = new URLSearchParams({ page: String(page), per_page: '50' })
-      if (rarity != null) params.set('rarity', String(rarity))
-      const data = await apiFetch<{ cards: CardData[]; total: number; pages: number }>(
-        `/cards/collection?${params}`, token,
-      )
+    setFailed(false)
+    const params = new URLSearchParams({ page: String(page), per_page: '50' })
+    if (rarity != null) params.set('rarity', String(rarity))
+    if (search.trim()) params.set('q', search.trim())
+    apiFetch<{ cards: CardData[]; total: number; pages: number }>(
+      `/cards/collection?${params}`, token, { signal: controller.signal },
+    ).then(data => {
+      if (controller.signal.aborted) return
       setCards(data.cards)
       setTotal(data.total)
       setPages(data.pages)
-    } catch (e) {
-      console.error('Failed to load collection:', e)
-    } finally {
-      setLoading(false)
-    }
-  }, [token, page, rarity])
-
-  useEffect(() => { load() }, [load])
-
-  const filtered = useMemo(
-    () => search
-      ? cards.filter(c => c.name.toLowerCase().includes(search.toLowerCase()))
-      : cards,
-    [cards, search],
-  )
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailed(true)
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false)
+    })
+    return () => controller.abort()
+  }, [token, page, rarity, search])
 
   return (
     <div className="cards-section">
@@ -59,8 +55,10 @@ export default function CollectionBrowser({ token, mode = 'browse', excludeIds, 
           type="text"
           className="collection-search"
           placeholder="Search cards..."
+          aria-label="Search cards"
+          maxLength={200}
           value={search}
-          onChange={e => setSearch(e.target.value)}
+          onChange={e => { setSearch(e.target.value); setPage(1) }}
         />
         <select value={rarity ?? ''} onChange={e => { setRarity(e.target.value ? Number(e.target.value) : null); setPage(1) }}>
           <option value="">All rarities</option>
@@ -73,14 +71,16 @@ export default function CollectionBrowser({ token, mode = 'browse', excludeIds, 
       </div>
       {loading ? (
         <div className="cards-loading">Loading...</div>
-      ) : filtered.length === 0 ? (
+      ) : failed ? (
+        <div role="alert">Could not load your collection. Please try again.</div>
+      ) : cards.length === 0 ? (
         <div className="cards-empty">
-          {total === 0 ? 'No cards yet. Open packs or claim your starter deck!' : 'No matching cards.'}
+          {!search.trim() && rarity === null && total === 0 ? 'No cards yet. Open packs or claim your starter deck!' : 'No matching cards.'}
         </div>
       ) : (
         <>
           <div className="cards-grid">
-            {filtered.map(c => {
+            {cards.map(c => {
               const inDeck = excludeIds?.has(c.site_id)
               return (
                 <div key={c.site_id} className={inDeck ? 'card-tile-dimmed' : ''}>
@@ -91,7 +91,7 @@ export default function CollectionBrowser({ token, mode = 'browse', excludeIds, 
                       <button
                         className="card-pick-btn"
                         onClick={e => { e.stopPropagation(); onPick?.(c) }}
-                        disabled={inDeck}
+                        disabled={inDeck || !onPick}
                       >
                         {inDeck ? '\u2713' : '+'}
                       </button>

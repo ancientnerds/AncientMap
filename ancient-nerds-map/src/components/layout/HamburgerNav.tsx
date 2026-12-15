@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { config } from '../../config'
+import { discordSignInUrl } from '../../utils/discordSignIn'
 import { getAuthToken, subscribeAuthToken } from '../../contexts/authToken'
 
 // Journal and Research lead to the server-rendered hubs, which link every journal and
@@ -100,7 +100,7 @@ export default function HamburgerNav({ currentPage, openInNewTab }: HamburgerNav
     ? null
     : isLoggedIn
       ? { page: 'account', label: 'Account', href: '/account.html', icon: ACCOUNT_ICON }
-      : { page: 'signin', label: 'Sign In', href: `${config.api.baseUrl}/auth/discord?return_to=${encodeURIComponent(window.location.pathname + window.location.search)}`, icon: ACCOUNT_ICON }
+      : { page: 'signin', label: 'Sign In', href: discordSignInUrl(), icon: ACCOUNT_ICON }
 
   return (
     <div className="hamburger-nav">

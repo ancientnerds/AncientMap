@@ -28,6 +28,7 @@ export interface CompactSite {
 
 export interface QueuedContribution {
   id: string
+  revision?: number // Drafts saved before resumable submissions have no revision.
   formData: {
     name: string
     country: string
@@ -192,20 +193,29 @@ class OfflineStorageClass {
   // ==================== CONTRIBUTIONS ====================
 
   /**
-   * Queue a contribution for later sync
+   * Persist only the reviewed fields. Credentials are obtained at submission time.
+   * Compare revisions in the same transaction so two tabs cannot overwrite edits.
    */
-  async queueContribution(contribution: Omit<QueuedContribution, 'id' | 'createdAt' | 'status' | 'retryCount'>): Promise<string> {
+  async queueContribution(
+    id: string, formData: QueuedContribution['formData'], previous?: QueuedContribution,
+  ): Promise<QueuedContribution> {
     const db = await this.getDB()
-    const id = crypto.randomUUID()
+    const tx = db.transaction('contributions', 'readwrite')
+    const current = await tx.store.get(id)
+    if (!!current !== !!previous || current?.revision !== previous?.revision) {
+      throw new Error('This draft changed in another tab. Reopen the saved contribution before retrying.')
+    }
     const queued: QueuedContribution = {
       id,
-      formData: contribution.formData,
-      createdAt: new Date().toISOString(),
+      revision: (current?.revision ?? 0) + 1,
+      formData,
+      createdAt: current?.createdAt ?? new Date().toISOString(),
       status: 'pending',
       retryCount: 0
     }
-    await db.put('contributions', queued)
-    return id
+    await tx.store.put(queued)
+    await tx.done
+    return queued
   }
 
   /**
@@ -213,7 +223,8 @@ class OfflineStorageClass {
    */
   async getPendingContributions(): Promise<QueuedContribution[]> {
     const db = await this.getDB()
-    return db.getAllFromIndex('contributions', 'by-status', 'pending')
+    // Include interrupted and failed submissions from older versions.
+    return db.getAllFromIndex('contributions', 'by-createdAt')
   }
 
   /**
@@ -221,8 +232,7 @@ class OfflineStorageClass {
    */
   async getPendingContributionsCount(): Promise<number> {
     const db = await this.getDB()
-    const pending = await db.getAllFromIndex('contributions', 'by-status', 'pending')
-    return pending.length
+    return db.count('contributions')
   }
 
   /**
@@ -252,11 +262,17 @@ class OfflineStorageClass {
   }
 
   /**
-   * Remove a contribution (after successful sync)
+   * Remove only the confirmed revision. A newer edit in another tab stays available.
    */
-  async removeContribution(id: string): Promise<void> {
+  async removeContribution(confirmed: QueuedContribution): Promise<void> {
     const db = await this.getDB()
-    await db.delete('contributions', id)
+    const tx = db.transaction('contributions', 'readwrite')
+    const current = await tx.store.get(confirmed.id)
+    if (current && current.revision !== confirmed.revision) {
+      throw new Error('Draft changed while submitting.')
+    }
+    if (current) await tx.store.delete(confirmed.id)
+    await tx.done
   }
 
   /**

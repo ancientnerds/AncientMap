@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from api.routes.articles_html import public_stories_query
 from api.seo_shell import ssr_shell_response
 from api.services.description_provenance import card_ai, description_disclosure
+from api.services.site_comparisons import site_comparison
 from pipeline.article_html_renderer import render_error_html
 from pipeline.database import NewsItem, get_db
 from pipeline.research_html_renderer import PUBLIC_PAPER_WHERE
@@ -51,6 +52,7 @@ router = APIRouter()
 _HTML_HEADERS = {"Cache-Control": "public, max-age=3600"}
 
 _CURATED_WHERE = curated_page()
+
 
 #: The width of the hero's phone copy, HERO_WIDTH of pipeline/wiki_thumbs.py (not imported:
 #: api may not use that module family; tests/api/test_sites_html_ssr.py keeps the two equal).
@@ -577,7 +579,9 @@ def _related_content(row, db: Session) -> dict:
         for r in db.execute(_SITE_PAPERS_SQL, {"sid": row.id}).fetchall()
     ]
 
+    comparison = site_comparison(row.id, db)
     return {
+        **({"comparison": comparison} if comparison else {}),
         "alt_names": alt_names,
         "image": image,
         "news": news,

@@ -1,16 +1,10 @@
-"""
-User Contributions API - Staging endpoint for site submissions.
-
-All contributions are saved to a JSON file for easy review and editing.
-Later, approved contributions can be integrated into the main database.
-"""
+"""User contributions enter the founder review queue before publication."""
 
 import hashlib
 import json
 import logging
 import re
 import uuid
-from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -155,7 +149,8 @@ def get_lyra_contributions(
     }
 
 
-# Contributions JSON file path
+# Startup imports this legacy file straight into the public map. Never append
+# unreviewed submissions here.
 CONTRIBUTIONS_FILE = Path(__file__).parent.parent.parent / "data" / "contributions.json"
 
 _rate_limiter = RateLimiter(max_requests=25, window_seconds=3600, namespace="contributions")
@@ -172,25 +167,15 @@ def load_contributions() -> list[dict]:
         return []
 
 
-def save_contribution(contribution: dict) -> None:
-    """Append a contribution to the JSON file."""
-    # Ensure data directory exists
-    CONTRIBUTIONS_FILE.parent.mkdir(parents=True, exist_ok=True)
-
-    # Load existing, append, and save
-    contributions = load_contributions()
-    contributions.append(contribution)
-
-    with open(CONTRIBUTIONS_FILE, "w", encoding="utf-8") as f:
-        json.dump(contributions, f, indent=2, ensure_ascii=False)
-
-
 class ContributionCreate(BaseModel):
     """Pydantic model for contribution submission."""
 
-    name: str = Field(..., min_length=1, max_length=500, description="Site name (required)")
-    lat: float | None = Field(None, ge=-90, le=90, description="Latitude")
-    lon: float | None = Field(None, ge=-180, le=180, description="Longitude")
+    submission_id: uuid.UUID | None = Field(
+        None, description="Stable draft ID for verified retries"
+    )
+    name: str = Field(..., min_length=1, max_length=500, pattern=r"\S", description="Site name")
+    lat: float = Field(..., ge=-90, le=90, description="Latitude")
+    lon: float = Field(..., ge=-180, le=180, description="Longitude")
     description: str | None = Field(None, max_length=5000, description="Site description")
     country: str | None = Field(None, max_length=100, description="Country")
     site_type: str | None = Field(None, max_length=100, description="Site type/category")
@@ -242,14 +227,7 @@ async def create_contribution(
     db: Session = Depends(get_db),
     user: DiscordUser | None = Depends(get_optional_user),
 ):
-    """
-    Submit a new site contribution.
-
-    Requires Cloudflare Turnstile verification.
-    Writes directly to unified_sites (source_id='ancient_nerds_community')
-    so the site appears on the globe and in the audit page immediately.
-    Also saves to JSON file as a backup log.
-    """
+    """Submit a site for founder review. Each attempt requires verification."""
     client_ip = get_client_ip(request)
 
     # Rate limiting check (before Turnstile to save API calls)
@@ -261,71 +239,67 @@ async def create_contribution(
     if not is_valid:
         raise HTTPException(status_code=400, detail="Bot verification failed. Please try again.")
 
-    contribution_id = str(uuid.uuid4())
-    name = contribution.name.strip()
-    description = contribution.description.strip() if contribution.description else None
-    country = contribution.country.strip() if contribution.country else None
-    source_url = contribution.source_url.strip() if contribution.source_url else None
-
-    # Write to unified_sites so it shows up everywhere immediately
-    db.execute(
-        text("""
-        INSERT INTO unified_sites (
-            id, source_id, source_record_id, name, lat, lon,
-            site_type, country, description, source_url, edited_by
-        ) VALUES (
-            :id, 'ancient_nerds_community', :source_record_id, :name,
-            :lat, :lon, :site_type, :country, :description,
-            :source_url, 'user'
-        )
-    """),
-        {
-            "id": contribution_id,
-            "source_record_id": contribution_id,
-            "name": name,
-            "lat": contribution.lat,
-            "lon": contribution.lon,
-            "site_type": contribution.site_type,
-            "country": country,
-            "description": description,
-            "source_url": source_url,
-        },
+    # The existing primary key serializes retries, including concurrent browser tabs.
+    # Keep the draft ID private and separate from IDs chosen by other producers.
+    submission_id = contribution.submission_id or uuid.uuid4()
+    contribution_id = str(
+        uuid.uuid5(uuid.NAMESPACE_URL, f"ancientnerds:contribution:{submission_id}")
     )
-    db.commit()
-
-    # Invalidate Redis cache so the new site appears immediately
-    cache_delete_pattern("sites:*")
-
-    # Also save to JSON file as backup log
-    contribution_data = {
-        "id": contribution_id,
-        "name": name,
+    fields = {
+        "name": contribution.name.strip(),
         "lat": contribution.lat,
         "lon": contribution.lon,
-        "description": description,
-        "country": country,
-        "site_type": contribution.site_type,
-        "source_url": source_url,
-        "submitted_at": datetime.now(UTC).isoformat(),
-        "submitter_ip": hashlib.sha256(client_ip.encode()).hexdigest()[:16],
+        "description": (contribution.description or "").strip() or None,
+        "country": contribution.country,
+        "site_type": contribution.site_type or None,
+        "source_url": contribution.source_url,
     }
-    save_contribution(contribution_data)
-
-    logger.info(f"New submission: {name} (ID: {contribution_id})")
-
-    # Check contribution achievements if user is logged in
+    # Founders can edit a promoted site. Compare retries against the original
+    # submission, not its later edits, and never persist verification credentials.
+    digest = hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()
+    # Radar's 'enriched' queue is the one with approve, merge and dismiss actions.
+    inserted = db.execute(
+        text("""
+        INSERT INTO user_contributions (
+            id, source, status, enrichment_status, mention_count, score,
+            name, lat, lon, site_type, country, description, source_url, enrichment_data
+        ) VALUES (
+            :id, 'user', 'pending', 'enriched', 1, 0,
+            :name, :lat, :lon, :site_type, :country, :description, :source_url,
+            CAST(:metadata AS jsonb)
+        )
+        ON CONFLICT (id) DO NOTHING RETURNING id
+    """),
+        {"id": contribution_id, **fields, "metadata": json.dumps({"submission_hash": digest})},
+    ).scalar()
     new_achievements = []
-    if user:
-        from api.cardgame.achievements import check_achievements
-        from pipeline.database import get_session
+    if not inserted:
+        identical = db.execute(
+            text("""
+                SELECT 1 FROM user_contributions
+                WHERE id = :id AND source = 'user' AND enrichment_data->>'submission_hash' = :digest
+            """),
+            {"id": contribution_id, "digest": digest},
+        ).scalar()
+        if not identical:
+            raise HTTPException(
+                status_code=409,
+                detail="A different version of this draft was already submitted. Your changes have not been sent.",
+            )
+    else:
+        if user:
+            from api.cardgame.achievements import credit_contribution
 
-        with get_session() as ach_session:
-            new_achievements = check_achievements(ach_session, user.id, "contribution")
+            # Only the first successful insert can earn credit, in the same transaction.
+            new_achievements = credit_contribution(db, user.id)
+        db.commit()
+        cache_delete_pattern("radar:*")
 
     return {
         "success": True,
         "id": contribution_id,
-        "message": "Thank you! Your contribution has been submitted for review.",
+        "submission_id": str(submission_id),
+        "message": "Your suggestion was submitted for founder review before publication.",
         "achievements_unlocked": new_achievements,
     }
 

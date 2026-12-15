@@ -10,8 +10,13 @@ two workers race for the same queue, or deploys resume murdering runs.
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
+import time
 from pathlib import Path
 
+import pytest
 import yaml
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -22,6 +27,36 @@ def _compose() -> dict:
 
 
 class TestComposeWiring:
+    @pytest.mark.parametrize(
+        ("disabled", "heartbeat_age", "healthy"),
+        [
+            ("1", None, True),
+            ("1", 600, True),
+            (None, None, False),
+            ("0", 10, True),
+            (None, 300, False),
+            (None, -600, False),
+            ("true", 301, False),
+        ],
+    )
+    def test_worker_healthcheck(self, tmp_path, disabled, heartbeat_age, healthy):
+        *command, probe = _compose()["services"]["theo-worker"]["healthcheck"]["test"]
+        assert command == ["CMD", "python", "-c"]
+        heartbeat = tmp_path / "heartbeat"
+        if heartbeat_age is not None:
+            heartbeat.touch()
+            stamp = time.time() - heartbeat_age
+            os.utime(heartbeat, (stamp, stamp))
+        env = os.environ.copy()
+        env.pop("THEO_WORKER_DISABLED", None)
+        if disabled is not None:
+            env["THEO_WORKER_DISABLED"] = disabled
+        probe = probe.replace("'/tmp/theo_worker_heartbeat'", repr(str(heartbeat)))
+        result = subprocess.run([sys.executable, "-c", probe], env=env, capture_output=True)
+        assert result.returncode == (0 if healthy else 1), result.stderr
+        if disabled == "1":
+            assert b"paused" in result.stdout.lower()
+
     def test_worker_service_runs_the_worker_entrypoint(self):
         svc = _compose()["services"]["theo-worker"]
         assert svc["command"] == ["python", "scripts/run_theo_worker.py"]

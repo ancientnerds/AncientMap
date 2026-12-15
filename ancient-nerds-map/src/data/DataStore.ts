@@ -13,7 +13,7 @@ import {
 } from '../types/data'
 import { config } from '../config'
 import { OfflineStorage, CompactSite } from '../services/OfflineStorage'
-import { offlineFetch } from '../services/OfflineFetch'
+import { OfflineFetch, offlineFetch } from '../services/OfflineFetch'
 import { CACHE_BUSTER } from '../constants/buildInfo'
 
 /** API Base URL - from environment config */
@@ -230,18 +230,23 @@ class DataStoreClass {
     await init
     if (this.hasSiteDetails) return []
 
-    // Plain fetch, not offlineFetch: app offline mode switched on after an online start
-    // (the button during the intro, or any 'offline' event) would throw without asking
-    // the network, and the memoised failure would last the session. The service worker's
-    // api-sites-globe rule answers this URL from its cache when there is no network.
-    const response = await fetch(defaultSourceSitesUrl('all'))
-    if (!response.ok) {
-      throw new Error(`Failed to load site details: HTTP ${response.status}`)
+    // The device may have gone offline since the slim globe started. DownloadManager
+    // stores the default source's full records in IndexedDB, including descriptions.
+    let sites: ApiSite[] | null = null
+    if (!navigator.onLine || OfflineFetch.isOffline) {
+      sites = await OfflineStorage.getSites(DEFAULT_SOURCE).catch(() => null)
     }
-    const data: { sites: ApiSite[] } = await response.json()
+    if (!sites?.length) {
+      // A plain fetch can still reach the service worker's api-sites-globe cache.
+      // offlineFetch would reject an uncached URL before asking the worker.
+      const response = await fetch(defaultSourceSitesUrl('all'))
+      if (!response.ok) throw new Error(`Failed to load site details: HTTP ${response.status}`)
+      const data: { sites: ApiSite[] } = await response.json()
+      sites = data.sites
+    }
 
     const updated: Site[] = []
-    for (const apiSite of data.sites) {
+    for (const apiSite of sites) {
       const site = this.sitesById.get(apiSite.id)
       if (!site) continue
       Object.assign(site, detailFieldsOf(apiSite))

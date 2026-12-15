@@ -187,7 +187,7 @@ def get_card_stats(site_id: str):
 
 @router.get("/leaderboard")
 def get_leaderboard(
-    sort: str = Query("wins", regex="^(wins|cards|power|streak)$"),
+    sort: str = Query("wins", pattern="^(wins|cards|power|streak)$"),
     limit: int = Query(20, ge=1, le=100),
 ):
     """Top players leaderboard (public)."""
@@ -206,6 +206,8 @@ def get_collection(
     rarity: int | None = Query(None, ge=1, le=5),
     group: str | None = Query(None),
     civilization: str | None = Query(None),
+    site_id: list[uuid.UUID] | None = Query(None, max_length=10),
+    q: str | None = Query(None, max_length=200),
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=200),
 ):
@@ -217,6 +219,8 @@ def get_collection(
             rarity=rarity,
             group=group,
             civilization=civilization,
+            site_ids=site_id,
+            search=q,
             page=page,
             per_page=per_page,
         )
@@ -874,7 +878,7 @@ def report_achievement_event(
 
     with get_session() as session:
         # Persist the event in feature_flags for retroactive checks
-        ps = session.get(CardPlayerStats, user.id)
+        ps = session.get(CardPlayerStats, user.id, with_for_update=True)
         if not ps:
             ps = CardPlayerStats(user_id=user.id)
             session.add(ps)

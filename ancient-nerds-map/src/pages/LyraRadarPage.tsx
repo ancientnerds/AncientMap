@@ -46,6 +46,7 @@ interface ExternalSource {
 
 interface RadarItem {
   id: string
+  submission_source?: string | null
   display_name: string
   original_name: string | null
   enrichment_status: string
@@ -201,7 +202,9 @@ function ScoreBreakdown({ item }: { item: RadarItem }) {
       <div className="lyra-score-header" title={`Data completeness: ${pct}/100 points. Higher scores mean more metadata (coordinates, period, category, description, images) was found for this site.`}>
         <span className="lyra-discovery-percentage" style={{ color: scoreColor(pct) }}>{pct}%</span>
         <span className="lyra-score-badges">
-          <StatusPill status={item.enrichment_status} />
+          {item.source === 'user' && item.enrichment_status === 'enriched'
+            ? <span className="lyra-status-pill lyra-status-pending">Awaiting review</span>
+            : <StatusPill status={item.enrichment_status} />}
           {item.confidence && (
             <div className="radar-confidence-wrapper">
               <span className={`lyra-status-pill lyra-confidence-${item.confidence}`} title={`AI confidence: ${item.confidence}`}>
@@ -320,6 +323,9 @@ function RadarCard({ item, onViewSite, onApprove, onDismiss, onMerge, priority =
           <span className="lyra-discovery-original-name">
             Corrected from "{item.original_name}"
           </span>
+        )}
+        {item.submission_source && /^https?:\/\//i.test(item.submission_source) && (
+          <a href={item.submission_source} target="_blank" rel="noopener noreferrer">Submitted source</a>
         )}
       </div>
 
@@ -596,7 +602,7 @@ function RadarCard({ item, onViewSite, onApprove, onDismiss, onMerge, priority =
 }
 
 export default function LyraRadarPage() {
-  const [items, setItems] = useState<RadarItem[]>([])
+  const [loadedItems, setItems] = useState<RadarItem[]>([])
   const [page, setPage] = useState(1)
   const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -637,6 +643,9 @@ export default function LyraRadarPage() {
   // Auth (founder role check)
   const { user, token } = useAuth()
   const isFounder = !!user?.is_founder
+  const reviewToken = isFounder ? token : null
+  const items = reviewToken ? loadedItems : loadedItems.filter(item => item.source !== 'user')
+  const latestListRequest = useRef(0)
   // A visitor who lands on #proposals is not a founder: show them the radar,
   // not an "access required" message where the list used to be.
   const view = requestedView === 'proposals' && isFounder ? 'proposals' : 'radar'
@@ -781,34 +790,40 @@ export default function LyraRadarPage() {
     catParam: string = categoryFilter,
     specParam: boolean = hideSpeculative
   ) => {
+    const requestId = ++latestListRequest.current
     try {
       setLoading(true)
       setError(null)
       // page_size=100 (the API max): the review queue is ~420 items, and each
       // page costs one rate-limited request.
       const url = `${config.api.baseUrl}/radar/list?page=${pageNum}&page_size=100&min_mentions=${mentions}&sort_by=${sort}&status=${statusParam}&news_category=${catParam}&hide_speculative=${specParam}`
-      const resp = await fetch(url)
+      const resp = await fetch(url, reviewToken
+        ? { headers: { Authorization: `Bearer ${reviewToken}` }, cache: 'no-store' }
+        : undefined)
       if (!resp.ok) {
         throw new Error(resp.status === 429
           ? 'Too many requests — the list refreshes in under a minute.'
           : `HTTP ${resp.status}`)
       }
       const data: RadarResponse = await resp.json()
+      if (requestId !== latestListRequest.current) return
       setItems(prev => append ? [...prev, ...data.items] : data.items)
       setHasMore(data.has_more)
       setPage(pageNum)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load')
+      if (requestId === latestListRequest.current) setError(e instanceof Error ? e.message : 'Failed to load')
     } finally {
-      setLoading(false)
-      setFirstPageSettled(true)
+      if (requestId === latestListRequest.current) {
+        setLoading(false)
+        setFirstPageSettled(true)
+      }
     }
-  }, [minMentions, sortBy, statusFilter, categoryFilter, hideSpeculative])
+  }, [minMentions, sortBy, statusFilter, categoryFilter, hideSpeculative, reviewToken])
 
   // Initial load & filter changes
   useEffect(() => {
-    fetchRadar(1, false, minMentions, sortBy, statusFilter, categoryFilter, hideSpeculative)
-  }, [minMentions, sortBy, statusFilter, categoryFilter, hideSpeculative])
+    fetchRadar(1)
+  }, [fetchRadar])
 
   // Fetch stats
   useEffect(() => {

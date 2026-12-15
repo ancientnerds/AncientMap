@@ -33,6 +33,7 @@ jobs:
             frontend:
               - 'ancient-nerds-map/**'
             backend:
+              - '.github/workflows/ci.yml'
               - 'api/**'
               - 'pipeline/**'
               # A test-only commit must run the tests too: run 35194035548
@@ -174,7 +175,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install ruff mypy import-linter==2.13 vulture==2.16
+          pip install ruff==0.17.7 mypy==2.4.1 import-linter==2.13 vulture==2.16
 
       - name: Lint with ruff
         run: ruff check api/ pipeline/
@@ -223,7 +224,6 @@ jobs:
 
       - name: Scan npm dependencies
         working-directory: ancient-nerds-map
-        continue-on-error: true  # Pre-existing workbox/serialize-javascript chain — can't fix until vite-plugin-pwa updates
         run: npm audit --audit-level=critical
 
       # The studio renderer (video/). Blocking: a critical advisory in its
@@ -392,7 +392,15 @@ jobs:
         run: |
           ssh -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -o ServerAliveCountMax=10 -p ${{ secrets.VPS_PORT }} ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} 'set -e
             cd /var/www/ancientnerds
+            EXPECTED_SHA=${{ github.sha }}
+            test "$(git branch --show-current)" = main
+            git -c core.logAllRefUpdates=false fetch origin main
+            if [ "$(git rev-parse FETCH_HEAD)" != "$EXPECTED_SHA" ]; then
+              echo "ERROR: main has moved since CI started. Refusing stale deploy."
+              exit 1
+            fi
             BEFORE=$(git rev-parse HEAD)
+            git merge-base --is-ancestor "$BEFORE" "$EXPECTED_SHA"
             echo "==> Preserving snapshots..."
             cp -r public/data/snapshots /tmp/snapshots_backup 2>/dev/null || true
             echo "==> Freeing disk space..."
@@ -402,12 +410,9 @@ jobs:
             echo "==> Discarding local changes..."
             git checkout -- .
             git clean -fd ancient-nerds-map/public/data/ public/data/ 2>/dev/null || true
-            echo "==> Pulling latest..."
-            git -c core.logAllRefUpdates=false pull origin main || {
-              echo "    Pull failed, trying permission fix..."
-              find .git/logs -not -writable -delete 2>/dev/null || true
-              git pull origin main
-            }
+            echo "==> Deploying checked commit $EXPECTED_SHA..."
+            git merge --ff-only "$EXPECTED_SHA"
+            test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
             git lfs pull
             echo "==> Fixing wiki image permissions for API container..."
             chmod -R a+w public/data/images/wiki/ 2>/dev/null || true
@@ -551,15 +556,18 @@ jobs:
             # deploy dies after `git pull` (that night: SSH pipe broke during a
             # blocked migration), the next run sees an empty diff and silently
             # skips the rebuild — prod then serves old code from a repo that
-            # already has the new commit. Compare the RUNNING container commit
-            # against HEAD and force a rebuild on mismatch.
-            RUNNING_COMMIT=$(curl -sf --max-time 5 http://localhost:8000/ | sed -n "s/.*\"commit\":\"\([^\"]*\)\".*/\1/p")
+            # already has the new commit. An interrupted rolling restart can
+            # leave only api2 stale. Discard partial responses on curl failure.
             HEAD_SHORT=$(git rev-parse --short=8 HEAD)
-            if [ "$RUNNING_COMMIT" != "$HEAD_SHORT" ]; then
-              echo "==> Container drift: running=${RUNNING_COMMIT:-none} head=$HEAD_SHORT — forcing api+lyra rebuild"
-              case "$REBUILD" in *api*) ;; *) REBUILD="$REBUILD api";; esac
-              case "$REBUILD" in *lyra*) ;; *) REBUILD="$REBUILD lyra";; esac
-            fi
+            for port in 8000 8001; do
+              RUNNING=$(curl -fsS --max-time 5 "http://localhost:$port/") || RUNNING=""
+              RUNNING_COMMIT=$(echo "$RUNNING" | sed -n "s/.*\"commit\":\"\([^\"]*\)\".*/\1/p")
+              if [ "$RUNNING_COMMIT" != "$HEAD_SHORT" ]; then
+                echo "==> Container drift on :$port running=${RUNNING_COMMIT:-none} head=$HEAD_SHORT — forcing api+lyra rebuild"
+                case "$REBUILD" in *api*) ;; *) REBUILD="$REBUILD api";; esac
+                case "$REBUILD" in *lyra*) ;; *) REBUILD="$REBUILD lyra";; esac
+              fi
+            done
 
             # Same code state, always: whenever the api image is rebuilt, the
             # ssr sidecar is rebuilt with it (simpler and safer than tracking
@@ -614,7 +622,7 @@ jobs:
               # Build BEFORE touching containers. The old `rm -sf` + `up --build`
               # stopped the API first and built while it was down — that was
               # most of the ~110s outage window per deploy.
-              BUILD_HASH=$(git rev-parse --short HEAD) docker compose build $REBUILD
+              BUILD_HASH="$HEAD_SHORT" docker compose build $REBUILD
               case "$REBUILD" in
                 *api*)
                   # ssr first: both api instances depend on it being healthy,
@@ -630,21 +638,33 @@ jobs:
                   ;;
               esac
               # Recreate the remaining rebuilt services (worker, lyra, proxy).
-              BUILD_HASH=$(git rev-parse --short HEAD) docker compose up -d --remove-orphans $REBUILD
+              BUILD_HASH="$HEAD_SHORT" docker compose up -d --remove-orphans $REBUILD
             elif echo "$CHANGED" | grep -qE "^docker-compose\.yml"; then
               echo "==> Compose config changed, recreating services..."
               # Build too: a new service referencing the api image (api2) must
               # not fail on a compose-only deploy — same for the ssr image.
               # up without --no-deps respects depends_on, so ssr is healthy
               # before either api instance starts.
-              BUILD_HASH=$(git rev-parse --short HEAD) docker compose build api ssr
-              BUILD_HASH=$(git rev-parse --short HEAD) docker compose up -d --remove-orphans
+              BUILD_HASH="$HEAD_SHORT" docker compose build api ssr
+              BUILD_HASH="$HEAD_SHORT" docker compose up -d --remove-orphans
               wait_api 8000 api
               wait_api 8001 api2
             else
               echo "==> No Docker changes, ensuring services are running..."
               docker compose up -d --remove-orphans
             fi
+
+            echo "==> Verifying deployed revision..."
+            test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+            test "$(cat ancient-nerds-map/dist/.built-commit)" = "$EXPECTED_SHA"
+            grep -Fq "name=\"an-build-hash\" content=\"$HEAD_SHORT\"" ancient-nerds-map/dist/index.html
+            for port in 8000 8001; do
+              # Keep curl separate so a failed transfer cannot be masked by jq.
+              response=$(curl -fsS --max-time 10 "http://localhost:$port/")
+              served=$(echo "$response" | jq -er ".commit")
+              echo "    API $port reports $served (expected $HEAD_SHORT)"
+              test "$served" = "$HEAD_SHORT"
+            done
 
             # Sitemaps are no longer frozen into dist/ on deploy: nginx
             # proxies /sitemap.xml and /sitemap-*.xml to the API, which
@@ -710,18 +730,20 @@ jobs:
     name: Daily Release Tag
     runs-on: ubuntu-latest
     needs: [deploy]
-    if: needs.deploy.result == 'success'
+    if: always() && !cancelled() && needs.deploy.result == 'success'
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Auto-tag daily patch release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           TODAY=$(date -u +%Y-%m-%d)
 
           # Get latest semver tag (e.g. v1.1.0)
@@ -735,7 +757,25 @@ jobs:
             # Use tag creation date (not commit date) to correctly handle same-day multi-push
             TAG_DATE=$(git for-each-ref --format='%(creatordate:short)' "refs/tags/$LATEST")
             if [ "$TAG_DATE" = "$TODAY" ]; then
-              echo "Already tagged today ($LATEST), skipping"
+              # Only a successful lookup can establish that publication is missing.
+              RELEASED=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[].tag_name')
+              if grep -Fxq "$LATEST" <<<"$RELEASED"; then
+                echo "Already released today ($LATEST), skipping"
+                exit 0
+              fi
+
+              # A previous run may have stopped between push and publication.
+              # Tagger metadata alone is not proof of deployment. Only retry
+              # our exact annotated tag on the commit verified by THIS deploy.
+              REF="refs/tags/$LATEST"
+              INFO=$(git for-each-ref --format='%(objecttype)|%(tag)|%(*objecttype)|%(*objectname)|%(taggername)|%(taggeremail)|%(contents)' "$REF")
+              EXPECTED="tag|$LATEST|commit|$GITHUB_SHA|github-actions[bot]|<github-actions[bot]@users.noreply.github.com>|$LATEST"
+              REMOTE=$(git ls-remote --refs --exit-code origin "$REF")
+              if [ "$INFO" != "$EXPECTED" ] || [ "$REMOTE" != "$(git rev-parse "$REF")"$'\t'"$REF" ]; then
+                echo "::error::Missing release for $LATEST. Verify its creator, remote tag and deployed commit manually."
+                exit 1
+              fi
+              gh release create "$LATEST" --verify-tag --title "$LATEST" --generate-notes --latest
               exit 0
             fi
 
@@ -751,6 +791,6 @@ jobs:
           # (observed 2026-07-26: "fatal: empty ident name").
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag -a "$NEW_TAG" -m "$NEW_TAG"
+          git tag -a "$NEW_TAG" "$GITHUB_SHA" -m "$NEW_TAG"
           git push origin "$NEW_TAG"
-          gh release create "$NEW_TAG" --title "$NEW_TAG" --generate-notes --latest
+          gh release create "$NEW_TAG" --verify-tag --title "$NEW_TAG" --generate-notes --latest

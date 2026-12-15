@@ -21,7 +21,7 @@ This project aggregates data from 30+ open-source archaeological databases into 
 
 - Python 3.11+
 - Docker & Docker Compose
-- Node.js 18+ (for frontend)
+- Node.js 20.19+ for the frontend (CI uses Node 20) and Node 22 for video
 
 ### Setup
 
@@ -44,13 +44,15 @@ This project aggregates data from 30+ open-source archaeological databases into 
 
    **Required settings in `.env`:**
    - `POSTGRES_PASSWORD` - Set a secure password for the database
+   - `UMAMI_DB_PASSWORD`, `UMAMI_APP_SECRET` and `UMAMI_2FA_KEY` - Replace the example values. Compose checks these even when only starting the development services.
    - `MAPBOX_ACCESS_TOKEN` - Get a free token from [Mapbox](https://account.mapbox.com/access-tokens/)
 
    > **Security Note**: Never commit your `.env` file to git. It's already in `.gitignore`.
 
-3. **Start the services** (PostgreSQL, Redis, etc.):
+3. **Start the development services**. The API below runs on the host and uses port 8000.
    ```bash
-   docker compose up -d
+   docker compose config --quiet
+   docker compose up -d db redis qdrant
    ```
 
 4. **Initialize the database**:
@@ -66,11 +68,16 @@ This project aggregates data from 30+ open-source archaeological databases into 
 6. **Start the frontend** (in a new terminal):
    ```bash
    cd ancient-nerds-map
-   npm install
+   npm ci
    npm run dev
    ```
 
 7. **Open the app**: Visit http://localhost:5173
+
+For a containerized API, stop the host API first. The SSR image copies the
+frontend build from the host. From the repository root, run
+`(cd ancient-nerds-map && npm ci && npm run build && npm run build:ssr)`
+before `docker compose up -d --build api ssr`.
 
 ### Configuration
 

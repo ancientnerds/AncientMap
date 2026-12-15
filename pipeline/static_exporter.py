@@ -24,7 +24,7 @@ import gzip
 import json
 import os
 import shutil
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -52,6 +52,7 @@ _SHOWN = not_retired()
 _US_SHOWN = not_retired("us")
 _CURATED_PAGE = curated_page()
 _US_RETIRED = is_retired("us")
+_CURATED_FILTER = " AND us.source_id = 'ancient_nerds'"
 
 # Region definitions for chunking site details
 REGIONS = {
@@ -515,7 +516,7 @@ class StaticExporter:
             save_json(self.output_dir / "sources.json", output)
             self.stats["sources"] = len(sources)
 
-    def _load_alt_names(self, session) -> dict[str, list[str]]:
+    def _load_alt_names(self, session, *, curated_only: bool = False) -> dict[str, list[str]]:
         """Load Latin-script alternate names grouped by site_id.
 
         Only includes names that differ from the primary name after normalization,
@@ -531,6 +532,11 @@ class StaticExporter:
             AND usn.name ~ '^[a-zA-Z\u00c0-\u024f\u1e00-\u1eff]'
             AND """
                 + _US_SHOWN
+                + (
+                    _CURATED_FILTER + ' ORDER BY usn.site_id, usn.name COLLATE "C"'
+                    if curated_only
+                    else ""
+                )
             )
         )
 
@@ -547,21 +553,20 @@ class StaticExporter:
 
         return dict(alt_names)
 
-    def _export_site_index(self):
-        """Export compact site index for rendering markers."""
-        logger.info("\nExporting sites/index.json...")
+    def site_index_rows(self, session, *, curated_only: bool = False) -> list[dict[str, Any]]:
+        """Build globe markers in the caller's snapshot. Only the curated index needs
+        deterministic ties for its content hash. Preserve the full export's ordering.
+        """
+        source_filter = _CURATED_FILTER if curated_only else ""
+        image_tie_break = ", id" if curated_only else ""
+        site_tie_break = ", us.id" if curated_only else ""
+        # Load alternate names for search
+        alt_names_map = self._load_alt_names(session, curated_only=curated_only)
+        logger.info(f"  Loaded alt names for {len(alt_names_map):,} sites")
 
-        sites_dir = self.output_dir / "sites"
-        sites_dir.mkdir(parents=True, exist_ok=True)
-
-        with get_session() as session:
-            # Load alternate names for search
-            alt_names_map = self._load_alt_names(session)
-            logger.info(f"  Loaded alt names for {len(alt_names_map):,} sites")
-
-            # Get all sites with minimal data for markers
-            result = session.execute(
-                text(f"""
+        # Get all sites with minimal data for markers
+        result = session.execute(
+            text(f"""
                 SELECT
                     us.id,
                     us.name,
@@ -587,71 +592,81 @@ class StaticExporter:
                     SELECT filename
                     FROM wiki_images
                     WHERE site_id = us.id AND is_excluded IS NOT TRUE
-                    ORDER BY is_hero DESC, is_lead DESC, sort_order
+                    ORDER BY is_hero DESC, is_lead DESC, sort_order{image_tie_break}
                     LIMIT 1
                 ) wi ON true
-                WHERE {_US_SHOWN}
-                ORDER BY us.source_id, us.name
-            """)
-            )
+                WHERE {_US_SHOWN}{source_filter}
+                ORDER BY us.source_id, us.name{site_tie_break}
+        """)
+        )
 
-            sites = []
-            source_counts = defaultdict(int)
+        sites = []
 
-            for row in result:
-                # Compact format with short keys
-                site = {
-                    "i": str(row.id),  # id
-                    "n": row.name[:100] if row.name else "",  # name (truncated)
-                    "la": round(row.lat, 5),  # latitude
-                    "lo": round(row.lon, 5),  # longitude
-                    "s": row.source_id,  # source
-                }
+        for row in result:
+            # Compact format with short keys
+            site = {
+                "i": str(row.id),  # id
+                "n": row.name[:100] if row.name else "",  # name (truncated)
+                "la": round(row.lat, 5),  # latitude
+                "lo": round(row.lon, 5),  # longitude
+                "s": row.source_id,  # source
+            }
 
-                # Optional fields (only if present)
-                if row.site_type:
-                    site["t"] = row.site_type  # type
-                if row.period_start is not None or row.period_end is not None:
-                    site["p"] = [row.period_start, row.period_end]  # period
-                if row.period_name:
-                    site["pn"] = row.period_name  # period name (user-edited)
-                if row.country:
-                    site["c"] = row.country  # country
-                if row.description:
-                    site["d"] = row.description[:500]  # description (truncated)
-                if row.hero_filename:
-                    sid_short = str(row.id).replace("-", "")[:8]
-                    site["im"] = f"/data/images/wiki/{sid_short}/{row.hero_filename}"
-                elif row.thumbnail_url:
-                    site["im"] = row.thumbnail_url  # fallback to legacy thumbnail
-                if row.source_url:
-                    site["u"] = row.source_url  # source URL
-                if row.card_description:
-                    site["cd"] = row.card_description  # card description
-                if row.best_wiki_url and row.source_language and row.source_language != "en":
-                    site["wu"] = row.best_wiki_url  # wiki URL (non-English source)
-                    site["sl"] = row.source_language  # source language
+            # Optional fields (only if present)
+            if row.site_type:
+                site["t"] = row.site_type  # type
+            if row.period_start is not None or row.period_end is not None:
+                site["p"] = [row.period_start, row.period_end]  # period
+            if row.period_name:
+                site["pn"] = row.period_name  # period name (user-edited)
+            if row.country:
+                site["c"] = row.country  # country
+            if row.description:
+                site["d"] = row.description[:500]  # description (truncated)
+            if row.hero_filename:
+                sid_short = str(row.id).replace("-", "")[:8]
+                site["im"] = f"/data/images/wiki/{sid_short}/{row.hero_filename}"
+            elif row.thumbnail_url:
+                site["im"] = row.thumbnail_url  # fallback to legacy thumbnail
+            if row.source_url:
+                site["u"] = row.source_url  # source URL
+            if row.card_description:
+                site["cd"] = row.card_description  # card description
+            if row.best_wiki_url and row.source_language and row.source_language != "en":
+                site["wu"] = row.best_wiki_url  # wiki URL (non-English source)
+                site["sl"] = row.source_language  # source language
 
-                # Alternate names for search (Latin-script only, max 10)
-                site_alt = alt_names_map.get(str(row.id))
-                if site_alt:
-                    site["an"] = site_alt[:10]
+            # Alternate names for search (Latin-script only, max 10)
+            site_alt = alt_names_map.get(str(row.id))
+            if site_alt:
+                site["an"] = site_alt[:10]
 
-                # Description citations from enrichment pipeline
-                rd = row.raw_data
-                if isinstance(rd, str):
-                    import json as _json
+            # Description citations from enrichment pipeline
+            rd = row.raw_data
+            if isinstance(rd, str):
+                import json as _json
 
-                    try:
-                        rd = _json.loads(rd)
-                    except (ValueError, TypeError):
-                        rd = None
-                if isinstance(rd, dict) and "description_citations" in rd:
-                    site["dc"] = rd["description_citations"]
+                try:
+                    rd = _json.loads(rd)
+                except (ValueError, TypeError):
+                    rd = None
+            if isinstance(rd, dict) and "description_citations" in rd:
+                site["dc"] = rd["description_citations"]
 
-                sites.append(site)
-                source_counts[row.source_id] += 1
+            sites.append(site)
 
+        return sites
+
+    def _export_site_index(self):
+        """Export compact site index for rendering markers."""
+        logger.info("\nExporting sites/index.json...")
+
+        sites_dir = self.output_dir / "sites"
+        sites_dir.mkdir(parents=True, exist_ok=True)
+
+        with get_session() as session:
+            sites = self.site_index_rows(session)
+            source_counts = Counter(site["s"] for site in sites)
             output = {
                 "sites": sites,
                 "count": len(sites),

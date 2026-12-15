@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import sys
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -271,6 +272,30 @@ class TestTheFieldRuns:
 class TestTheFieldRunFiles:
     """A field run's own owner files are no list of their own: its rows are rebuilt."""
 
+    def test_a_pinned_wave_with_the_runs_absolute_path_still_records_its_refusal(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # WD4's 2026-10-04a wave pinned an absolute path before run names became relative.
+        monkeypatch.setattr(F.OL, "REPO", tmp_path)
+        run = tmp_path / "output/remediation/fields/wd4"
+        waves = run / "write"
+        wave = waves / "2026-10-04a"
+        step = wave / "s001"
+        step.mkdir(parents=True)
+        record = wave / "WAVE.json"
+        record.write_text(json.dumps({"run": run.resolve().as_posix(), "steps": [[SITE]]}))
+        (wave / "WAVE.sha256").write_text(F.OL.FP._sha256_text(record))
+        (step / "ACCEPTED.json").write_text('{"deviations": 0}')
+        skipped = {"site_id": SITE, "column": "site_type", "reason": "not-empty", "note": "held"}
+        (step / "SKIPPED.jsonl").write_text(json.dumps(skipped))
+
+        assert F.OL._shown(run) == "output/remediation/fields/wd4"
+        assert F.OL.read_waves([run], waves) == (
+            {(SITE, "site_type"): {"refused": "not-empty: held"}},
+            {SITE},
+        )
+        assert F.OL.read_waves([tmp_path / "another/fields/wd4"], waves) == ({}, set())
+
     def test_every_owner_artefact_of_2026_11_10_has_its_source_or_its_reason(self) -> None:
         """The twelve artefacts `--final` refused on 2026-11-10 (code gap phase8-closeout#2), less
         the two hero-moves lists, which are the image lanes' own source."""
@@ -292,7 +317,7 @@ class TestTheFieldRunFiles:
             "insert_site/d57-2026-11-05/D143_OWNER_ROUND.json",
         ):
             assert F.OUT_OF_SCOPE[rel].strip() and not F._of_a_field_run(rel, runs), rel
-        assert "D1-D156" in F.OUT_OF_SCOPE["OWNER_DECISIONS_2026-10-08.md"]
+        assert "D1-D158" in F.OUT_OF_SCOPE["OWNER_DECISIONS_2026-10-08.md"]
 
     def test_a_file_deeper_in_a_run_or_of_a_run_of_a_similar_name_is_not_the_runs(self) -> None:
         runs = ("wd5", "wd5r/pilot")
@@ -693,6 +718,110 @@ class TestTheBuild:
         assert built["missing"] == ["candidate_search/*/D59_OWNER_LIST.jsonl"]
         with pytest.raises(F.OwnerListFinalError, match="not final"):
             F.build(root=root, read=read, field_run=self.field_run({}), final=True)
+
+    def test_d158_reports_only_cancelled_sources_and_keeps_unresearched_sites(
+        self, tmp_path: Path
+    ) -> None:
+        root = make_root(tmp_path)
+        for path in (F.LANE_LISTS[0].path, RUN_DIRS["images-d17"], RUN_DIRS["images-d59"]):
+            (root / path).unlink()
+        sites = [site(thumbnail_url=None, images=0, hero=None), site(OTHER, images=0, hero=None)]
+        build = partial(
+            F.build, root=root, read=lambda _: tagged(sites), field_run=self.field_run({})
+        )
+        with pytest.raises(F.OwnerListFinalError, match="D17_OWNER_LIST"):
+            build(final=True)
+        built = build(final=True, d158=True)
+        cancelled = {
+            "final-2026-10-08/identity/retarget/OWNER_LIST.jsonl",
+            "candidate_search/*/D17_OWNER_LIST.jsonl",
+            "candidate_search/*/D59_OWNER_LIST.jsonl",
+        }
+        assert built["missing"] == built["unregistered"] == []
+        assert set(built["cancelled"]) == cancelled
+        assert all("D158" in reason for reason in built["cancelled"].values())
+        assert built["image_none_unresearched"] == [SITE]
+        assert built["counts"] == {"image-none": 1, "image-thumbnail-only": 1, "scope-undecided": 1}
+        bare = next(row for row in built["rows"] if row["topic"] == "image-none")
+        assert bare["source"] == "production" and bare["state"] == "open"
+        assert "D158" in bare["reason"] and "unresearched" in bare["reason"]
+        md = F.render(built)
+        assert all(path in md for path in cancelled)
+        assert "1 unresearched" in md and "final only without them" not in md
+        # A standalone Markdown list cannot be dismissed as the rendering of a cancelled source.
+        orphan = (root / F.LANE_LISTS[0].path).with_suffix(".md")
+        orphan.write_text("New owner review", encoding="utf-8")
+        assert build(d158=True)["unregistered"] == [orphan.relative_to(root).as_posix()]
+        with pytest.raises(F.OwnerListFinalError, match="OWNER_LIST.md.*1 unresearched"):
+            build(final=True, d158=True)
+
+    @pytest.mark.parametrize(
+        "problem",
+        [
+            "fields/wd4/RUN.json",
+            F.FOLLOWUPS,
+            F.LANE_LISTS[1].path,
+            RUN_DIRS["hero-moves"],
+            "unregistered",
+            "pending",
+        ],
+    )
+    def test_d158_keeps_every_other_final_gate(self, tmp_path: Path, problem: str) -> None:
+        root = make_root(tmp_path)
+        (root / RUN_DIRS["images-d17"]).unlink()
+        runs = self.field_run({})
+        if problem == "unregistered":
+            write_list(root, "candidate_search/extra/D17_OTHER_OWNER_LIST.jsonl", [])
+        elif problem == "pending":
+            runs = self.field_run({"wd4": [run_row(state="pending")]})
+        else:
+            (root / problem).unlink()
+        with pytest.raises(F.OwnerListFinalError, match="not final"):
+            F.build(
+                root=root, read=lambda _: tagged([site()]), field_run=runs, d158=True, final=True
+            )
+
+    def test_d158_still_reads_existing_sources_and_refuses_incomplete_research(
+        self, tmp_path: Path
+    ) -> None:
+        root = make_root(tmp_path)
+        sites = [site(thumbnail_url=None, images=0, hero=None), site(OTHER, images=0, hero=None)]
+        build = partial(
+            F.build, root=root, read=lambda _: tagged(sites), field_run=self.field_run({})
+        )
+        with pytest.raises(F.OwnerListFinalError, match="without a picture"):
+            build(final=True, d158=True)
+        write_list(root, RUN_DIRS["images-d17"], [{"site_id": SITE, "reason": "no candidate"}])
+        write_list(root, RUN_DIRS["images-d59"], [{"site_id": OTHER, "reason": "below the floor"}])
+        built = build(final=True, d158=True)
+        assert built["cancelled"] == {} and built["image_none_unresearched"] == []
+        assert built["counts"]["identity-not-retargeted"] == 1
+        assert built["counts"]["image-research-none"] == 1
+        assert built["counts"]["image-hotlink-uncredited"] == 1
+
+    def test_d158_dry_run_checks_final_without_writing(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+    ) -> None:
+        root = make_root(tmp_path)
+        (root / RUN_DIRS["images-d59"]).unlink()
+        monkeypatch.setattr(F, "ROOT", root)
+        monkeypatch.setattr(
+            F,
+            "build",
+            partial(
+                F.build, root=root, read=lambda _: tagged([site()]), field_run=self.field_run({})
+            ),
+        )
+        assert F.main(["build", "--d158", "--final", "--dry-run"]) == 0
+        assert (
+            "candidate_search/*/D59_OWNER_LIST.jsonl"
+            in json.loads(capfd.readouterr().out)["cancelled"]
+        )
+        assert not (root / F.OUT_DIR / F.OUT_JSONL).exists()
+        assert not (root / F.OUT_DIR / F.OUT_MD).exists()
+        (root / F.FOLLOWUPS).unlink()
+        assert F.main(["build", "--d158", "--final", "--dry-run"]) == 1
+        assert F.FOLLOWUPS in capfd.readouterr().err
 
     def test_a_site_without_a_picture_needs_its_research_reason_to_be_final(
         self, tmp_path: Path

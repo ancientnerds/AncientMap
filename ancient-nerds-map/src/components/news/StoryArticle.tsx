@@ -12,8 +12,10 @@
  * there, so the disclosure stays the last thing on the page.
  */
 
+import { useEffect, useRef } from 'react'
 import { SiteBadges, CountryFlag } from '../metadata'
 import ShareButton from '../ShareButton'
+import { track } from '../../analytics'
 import { hostOf } from '../../utils/hostOf'
 import { globeUrlForSite } from '../../constants/brand'
 import { isoDate, longDate } from '../../seo/display'
@@ -32,6 +34,30 @@ import {
 } from './significance'
 
 import '../../styles/story-page.css'
+
+function ComparisonLink({ story, path }: { story: StoryRoute; path: string }) {
+  const link = useRef<HTMLAnchorElement>(null)
+  useEffect(() => {
+    if (!link.current || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) {
+        track('comparison_story_seen', { site: story.site_id, story: story.id })
+        observer.disconnect()
+      }
+    })
+    observer.observe(link.current)
+    return () => observer.disconnect()
+  }, [story.id, story.site_id])
+  if (!story.site_comparison) return null
+  return (
+    <p className="story-comparison">
+      <a ref={link} href={`${path}#compare-${story.site_comparison.id}`}
+        onClick={() => track('comparison_story', { site: story.site_id, story: story.id })}>
+        {story.site_comparison.question}
+      </a>
+    </p>
+  )
+}
 
 /** _host_of(): nackter Hostname — Leser beurteilen einen Link an der Domain.
  *  ImageLightbox trug dieselbe Zeile und importiert sie jetzt von hier. Der
@@ -222,6 +248,9 @@ export default function StoryArticle({ story, related, children }: StoryArticleP
       {story.site_name && (
         <div className="story-site">
           <h2>Site mentioned</h2>
+          {sitePagePath && story.site_comparison && (
+            <ComparisonLink path={sitePagePath} story={story} />
+          )}
           <div className="story-chips">
             {sitePagePath ? (
               <a className="story-chip" href={sitePagePath}>📄 {story.site_name}</a>
