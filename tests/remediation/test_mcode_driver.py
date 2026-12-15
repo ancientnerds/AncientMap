@@ -32,24 +32,18 @@ import mcode_driver as D  # noqa: E402
 
 # ---------------------------------------------------------------------------- a fake `mcode`
 FAKE = """\
-import json, os, sys
+import json, os, sys, tempfile
 # a fake `mcode exec`: records its argv and the prompt it reads on stdin, prints one JSON line,
 # touches what the test asked for
 Path = __import__("pathlib").Path
 argv = sys.argv[1:]
 prompt = sys.stdin.read()
-# One `os.write` on a descriptor opened O_APPEND, not a buffered `open("a").write(...)`: the
-# driver runs a window of batches at once, so two of these processes append to the same file,
-# and a buffered append loses one of them under load. Measured 2026-10-07 in the pre-push gate
-# of commit 47da191: `test_a_stopped_batch_does_not_start_the_batches_queued_behind_it`
-# asserted two execs and found one, while the same test passed 6/6 in isolation and the whole
-# suite had been green minutes earlier. A single write at the end of the file is atomic.
-_line = (json.dumps({"argv": argv, "prompt": prompt}) + "\\n").encode("utf-8")
-_fd = os.open(os.environ["FAKE_LOG"], os.O_APPEND | os.O_CREAT | os.O_WRONLY, 0o644)
-try:
-    os.write(_fd, _line)
-finally:
-    os.close(_fd)
+# Windows can lose an O_APPEND record even with one os.write per process.
+# Allocate one file per exec, including repeated calls with the same prompt.
+with tempfile.NamedTemporaryFile(
+    mode="w", encoding="utf-8", dir=os.environ["FAKE_LOG"], suffix=".json", delete=False
+) as stream:
+    json.dump({"argv": argv, "prompt": prompt}, stream)
 payload = {"ok": True, "label": os.environ.get("FAKE_LABEL", "batch"), "steps": 1}
 if os.environ.get("FAKE_FAIL"):
     sys.stderr.write("boom\\n")
@@ -94,7 +88,8 @@ def fake_mcode(tmp_path: Path, **env: str) -> tuple[Path, dict[str, str]]:
         binary = tmp_path / "fake-mcode"
         binary.write_text(f"#!{sys.executable}\n{FAKE}", encoding="utf-8", newline="\n")
         binary.chmod(0o755)
-    log = tmp_path / "argv.jsonl"
+    log = tmp_path / "argv"
+    log.mkdir(exist_ok=True)
     full = {"PATH": str(tmp_path) + os.pathsep + os.environ["PATH"], "FAKE_LOG": str(log)}
     full.update(env)
     return binary, full
@@ -131,10 +126,10 @@ def _state_dir_below_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 def argv_of(tmp_path: Path) -> list[dict[str, Any]]:
-    log = tmp_path / "argv.jsonl"
-    if not log.exists():
-        return []
-    return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines() if line]
+    return [
+        json.loads(path.read_text(encoding="utf-8"))
+        for path in sorted((tmp_path / "argv").glob("*.json"))
+    ]
 
 
 # ---------------------------------------------------------------------------- the stamp and the route
@@ -621,7 +616,10 @@ def test_a_stopped_batch_does_not_start_the_batches_queued_behind_it(tmp_path: P
     )
 
     assert [o.label for o in outcomes] == ["verify-0001"]
-    assert len(argv_of(tmp_path)) == 2  # the window, not the lane
+    assert sorted(call["prompt"] for call in argv_of(tmp_path)) == [
+        "answer verify-0001",
+        "answer verify-0002",
+    ]
 
 
 def test_the_ram_reader_sees_the_memory_of_this_machine() -> None:
