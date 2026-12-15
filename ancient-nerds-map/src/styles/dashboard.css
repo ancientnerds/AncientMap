@@ -1377,7 +1377,6 @@ button {
   color: var(--dash-green);
   border-bottom-color: var(--dash-green);
 }
-}
 
 /* The noun in an empty sentence: "Last seen 12 min ago on <headline>." */
 .dash-empty b {
