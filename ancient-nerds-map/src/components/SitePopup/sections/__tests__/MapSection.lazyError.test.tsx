@@ -77,14 +77,14 @@ describe('MapSection in empire mode when the EmpireMinimap chunk fails', () => {
         />,
       )
     })
-    // Let the rejected lazy import settle and React retry the render.
-    for (let i = 0; i < 20 && !trackMock.mock.calls.length && container.querySelector('.empire-minimap-section'); i++) {
-      await act(async () => { await new Promise(r => setTimeout(r, 10)) })
-    }
-
-    const section = container.querySelector('.empire-minimap-section')
-    expect(section).not.toBeNull()
-    expect(section!.textContent).toContain('Failed to load. Please refresh the page.')
-    expect(trackMock).toHaveBeenCalledWith('js_error', expect.objectContaining({ source: 'boundary' }))
+    // The failed lazy import can arrive after the initial Suspense render.
+    // Wait for React to commit the fallback and report the same error.
+    await vi.waitFor(async () => {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+      const section = container!.querySelector('.empire-minimap-section')
+      expect(section).not.toBeNull()
+      expect(section!.textContent).toContain('Failed to load. Please refresh the page.')
+      expect(trackMock).toHaveBeenCalledWith('js_error', expect.objectContaining({ source: 'boundary' }))
+    }, { timeout: 3000 })
   })
 })
