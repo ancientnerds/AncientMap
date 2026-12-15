@@ -28,7 +28,10 @@ LINES = [line.strip() for line in CI.splitlines()]
 # Use Git Bash on Windows. The system bash.exe launches WSL, which does not
 # share the Git environment of the temporary repository created below.
 GIT_BASH = Path(shutil.which("git") or "git").parent.parent / "bin" / "bash.exe"
-BASH = str(GIT_BASH) if GIT_BASH.is_file() else "bash"
+# A Git hook can resolve git.exe under mingw64/libexec/git-core. In that case
+# pass the full PATH match to CreateProcess, which otherwise tries System32
+# before PATH and launches WSL without the environment for the test scripts.
+BASH = str(GIT_BASH) if GIT_BASH.is_file() else (shutil.which("bash") or "bash")
 TAG_BODY = textwrap.dedent(CI.split("  daily-release:", 1)[1].split("run: |", 1)[1])
 
 

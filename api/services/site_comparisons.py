@@ -43,7 +43,7 @@ _PAIRS = (
     (
         "0fa4a18f-2bf1-4461-8538-0d6a071fab43",
         "19df2778-fb6e-4298-be94-c98d979a5f9a",
-        "What evidence connects these settlements to Roman military camps?",
+        "How do the sources describe the Roman military presence at each site?",
     ),
 )
 _COMPARISONS = {
