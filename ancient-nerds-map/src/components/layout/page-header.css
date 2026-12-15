@@ -70,6 +70,29 @@ a.page-header-title:focus-visible {
   color: var(--brand-primary);
 }
 
+.site-page .page-header-title {
+  flex-shrink: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.35;
+}
+
+@media (max-width: 480px) {
+  /* The logo stays linked and the brand remains its accessible name. */
+  .site-page .page-header-brand-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+}
+
 .page-header-flag {
   width: 18px;
   height: 13px;
