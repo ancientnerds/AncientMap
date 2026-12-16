@@ -267,6 +267,7 @@ class TestText:
                 "filename": "x.jpg",
                 "author": "bob",
                 "license": "CC BY 2.0",
+                "license_url": "https://creativecommons.org/licenses/by/2.0/",
                 "commons_page_url": "https://c/1",
                 "original_url": "u1",
             },
@@ -274,7 +275,7 @@ class TestText:
                 "title": None,
                 "filename": "y.jpg",
                 "author": None,
-                "license": None,
+                "license": "Public domain",
                 "commons_page_url": None,
                 "original_url": "u2",
             },
@@ -282,7 +283,10 @@ class TestText:
         text = build_description(site, imgs, "English_CaptivatingStoryteller", mapbox_used=True)
         assert "https://ancientnerds.com/sites/peru/machu-picchu-abcd1234" in text
         assert "- Intiwatana — bob (CC BY 2.0) https://c/1" in text
-        assert "- y.jpg — Unknown (license unknown) u2" in text
+        assert "https://creativecommons.org/licenses/by/2.0/" in text
+        assert "- y.jpg (Public domain) u2" in text
+        with pytest.raises(ValueError, match="credit"):
+            build_description(site, [dict(imgs[0], author=None)], "v")
         assert "© Mapbox © Maxar" in text
         assert "AI-generated voice" in text
         assert text.rstrip().endswith("#Shorts #archaeology #ancienthistory #Peru #MachuPicchu")
@@ -688,6 +692,7 @@ def _measurements(**over):
         "stills_kept": 8,
         "stills_rejected": 4,
         "stills_used": 3,
+        "uncredited_stills": 0,
         "name_lines": 1,
         "widest_caption": "Intihuatana",
         "max_caption_w": 640,
@@ -726,6 +731,7 @@ class TestAudit:
         assert not passed(evaluate(_measurements(missing_glyphs=["\u015f"])))
         assert not passed(evaluate(_measurements(return_s=3.0, return_needed_s=3.4)))
         assert not passed(evaluate(_measurements(min_still_s=1.9)))
+        assert not passed(evaluate(_measurements(uncredited_stills=1)))
         assert not passed(evaluate(_measurements(frozen_run=24)))  # recorder stalled
 
     def test_longest_frozen_run(self):

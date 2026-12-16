@@ -31,6 +31,7 @@ from pipeline.utils.public_sites import not_retired
 from pipeline.utils.slugs import slugify
 from pipeline.video import (
     shorts_audit,
+    shorts_credits,
     shorts_export,
     shorts_images,
     shorts_ledger,
@@ -167,6 +168,7 @@ def _exported_site_dir(args: argparse.Namespace) -> Path:
 
 def _select(site: dict, site_dir: Path, use_vlm: bool) -> None:
     images = json.loads((site_dir / "images.json").read_text(encoding="utf-8"))
+    images = [i for i in images if shorts_credits.current_credit(i, site.get("images", []))]
     cands = [
         shorts_select.Candidate(
             image=img,
@@ -176,7 +178,7 @@ def _select(site: dict, site_dir: Path, use_vlm: bool) -> None:
         )
         for img in images
     ]
-    if use_vlm:
+    if use_vlm and cands:
         verdicts = shorts_select.judge_all(
             [Path(i["local_path"]) for i in images],
             site["name"],
@@ -424,6 +426,7 @@ def batch_candidates(tier_min: int, limit: int) -> list[dict]:
                     "SELECT s.id::text AS id, s.name FROM unified_sites s "
                     "JOIN card_stats c ON c.site_id = s.id "
                     "WHERE c.rarity_tier >= :tier AND c.card_description IS NOT NULL "
+                    "AND s.source_id = 'ancient_nerds' "
                     "AND " + not_retired("s") + " "
                     "AND (SELECT count(*) FROM wiki_images w "
                     "     WHERE w.site_id = s.id AND NOT w.is_excluded) >= :min_images "
@@ -437,7 +440,7 @@ def batch_candidates(tier_min: int, limit: int) -> list[dict]:
     out: list[dict] = []
     for row in rows:
         audit = shorts_export.ASSETS_ROOT / slugify(row["name"]) / "audit.json"
-        if audit.exists() and json.loads(audit.read_text(encoding="utf-8")).get("ok"):
+        if audit.exists() and shorts_audit.read_audit(audit)["ok"]:
             continue
         out.append(dict(row))
         if len(out) >= limit:
@@ -548,7 +551,7 @@ def write_report() -> Path:
     rejections: dict[str, int] = {}
     audited = sorted(shorts_export.ASSETS_ROOT.glob("*/audit.json"))
     for audit_path in audited:
-        a = json.loads(audit_path.read_text(encoding="utf-8"))
+        a = shorts_audit.read_audit(audit_path)
         m = a["measurements"]
         failing = ", ".join(c["name"] for c in a["checks"] if not c["ok"]) or "-"
         rows.append(

@@ -8,6 +8,7 @@ touched.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 from pathlib import Path
@@ -15,6 +16,7 @@ from pathlib import Path
 from PIL import Image
 
 from pipeline.lyra.image_fetcher import ImageCandidate, download_candidate
+from pipeline.video.shorts_credits import has_full_credit
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +40,9 @@ async def download_site_images(site: dict, out_dir: Path, limit: int = 8) -> lis
     landed on disk, each extended with `local_path`, `width`, `height`."""
     out_dir.mkdir(parents=True, exist_ok=True)
     landed: list[dict] = []
-    for index, img in enumerate(site["images"][:limit]):
+    # A cached site.json can predate the export filter. Count only eligible files.
+    eligible = [img for img in site["images"] if has_full_credit(img)]
+    for index, img in enumerate(eligible[:limit]):
         cand = ImageCandidate(
             url=img["commons_page_url"] or img["original_url"],
             source="wikimedia",
@@ -48,7 +52,11 @@ async def download_site_images(site: dict, out_dir: Path, limit: int = 8) -> lis
             license_url=img["license_url"] or "",
             thumbnail_url=img["original_url"],
         )
-        target = out_dir / local_image_name(index, img["filename"], img["original_url"])
+        # Filtering changes the index. Distinct filenames can collapse to the
+        # same ASCII name, so old index-based paths cannot identify the bytes.
+        key = hashlib.sha256(f"{img['id']}:{img['original_url']}".encode()).hexdigest()[:20]
+        name = local_image_name(index, img["filename"], img["original_url"])
+        target = out_dir / f"{key}_{name}"
         if not target.exists() and not await download_candidate(cand, target):
             logger.warning("skipping %s (download failed)", img["filename"])
             continue

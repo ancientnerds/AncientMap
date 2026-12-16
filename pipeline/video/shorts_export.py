@@ -2,8 +2,8 @@
 
 Reads the card text and rarity from `card_stats`, the site row from
 `unified_sites` (with the card hash its provenance pins, for the audit's S13
-check: a lane-WB teaser's `_card_provenance` alone), and every non-excluded Commons image with its
-attribution from `wiki_images`. Raw SQL on purpose: `card_stats` is an api-side model and the
+check: a lane-WB teaser's `_card_provenance` alone), and non-excluded Commons images with full
+credits from `wiki_images`. Raw SQL on purpose: `card_stats` is an api-side model and the
 import-linter forbids pipeline -> api imports.
 """
 
@@ -21,6 +21,7 @@ from pipeline.sites_html_renderer import site_path
 from pipeline.utils import card_provenance as teaser
 from pipeline.utils.public_sites import RETIRED, not_retired
 from pipeline.utils.slugs import slugify
+from pipeline.video.shorts_credits import has_full_credit
 
 ASSETS_ROOT = Path(__file__).resolve().parents[2] / "video-assets" / "shorts"
 FLAGS_DIR = Path(__file__).resolve().parents[2] / "video-assets" / "flags"
@@ -190,7 +191,7 @@ _SITE_SQL = text(
            s.raw_data -> '_card_provenance' AS card_provenance
     FROM unified_sites s
     JOIN card_stats c ON c.site_id = s.id
-    WHERE s.id = CAST(:site_id AS uuid)
+    WHERE s.id = CAST(:site_id AS uuid) AND s.source_id = 'ancient_nerds'
     """
 )
 
@@ -211,7 +212,7 @@ _LOOKUP_SQL = text(
     SELECT s.id::text AS id
     FROM unified_sites s
     JOIN card_stats c ON c.site_id = s.id
-    WHERE s.name = :name AND {not_retired("s")}
+    WHERE s.name = :name AND s.source_id = 'ancient_nerds' AND {not_retired("s")}
     ORDER BY c.rarity_score DESC NULLS LAST
     LIMIT 1
     """
@@ -295,6 +296,7 @@ def assemble_site(row: Mapping, images: list[Mapping]) -> dict:
                 "height": img["height"],
             }
             for img in images
+            if has_full_credit(img)
         ],
     }
 

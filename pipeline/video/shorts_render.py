@@ -26,6 +26,7 @@ from PIL import ImageFont
 from pipeline.video.media import ff_path, probe_duration, probe_frames, run_ffmpeg
 from pipeline.video.shorts_brand import FONT_BODY, FONT_HEADING, ensure_fonts, heading_font
 from pipeline.video.shorts_captions import Word, caption_words, display_text, spoken_at, srt_text
+from pipeline.video.shorts_credits import credit_line, require_credits
 from pipeline.video.shorts_select import focus_of
 from pipeline.video.shorts_tts import specific_place
 
@@ -503,6 +504,7 @@ def build_comment(site: dict) -> str:
 def build_description(
     site: dict, images_used: list[dict], voice_id: str, mapbox_used: bool = False
 ) -> str:
+    require_credits(images_used)
     lines = [
         f"{site['name']} — {site['country']}",
         "",
@@ -513,11 +515,7 @@ def build_description(
         "",
         "Images (Wikimedia Commons):",
     ]
-    for img in images_used:
-        lines.append(
-            f"- {img.get('title') or img['filename']} — {img.get('author') or 'Unknown'}"
-            f" ({img.get('license') or 'license unknown'}) {img.get('commons_page_url') or img['original_url']}"
-        )
+    lines.extend(credit_line(img) for img in images_used)
     if mapbox_used:
         lines += [
             "",
@@ -929,6 +927,7 @@ def render_short(
     stills and clips; `flag` goes under the name, `music` (from `music_start`
     seconds into the track) under everything, `flash` (a shutter sound) on
     every still start, `whoosh` on the zoom-in and the return flight."""
+    require_credits(stills, site.get("images", []))
     ensure_fonts()
     font = heading_font(site["name"] + " " + site["card_text"])
     narration = site_dir / "narration.mp3"

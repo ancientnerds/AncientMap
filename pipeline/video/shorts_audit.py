@@ -26,6 +26,7 @@ from PIL import Image, ImageChops, ImageFont, ImageStat
 from pipeline.video.media import FFMPEG_BIN, FFPROBE_BIN, probe_duration
 from pipeline.video.shorts_brand import font_cmap, heading_font, missing_glyphs
 from pipeline.video.shorts_captions import display_text
+from pipeline.video.shorts_credits import uncredited_stills
 from pipeline.video.shorts_export import country_code_for, flag_path
 from pipeline.video.shorts_render import (
     CAPTION_MAX_PX,
@@ -155,6 +156,9 @@ def evaluate(m: dict) -> list[Check]:
             m["stills_kept"] >= MIN_STILLS,
             f"{m['stills_kept']} kept, {m['stills_rejected']} rejected, {m['stills_used']} used",
         )
+    )
+    checks.append(
+        Check("image_credits", m["uncredited_stills"] == 0, f"{m['uncredited_stills']} incomplete")
     )
     checks.append(
         Check("name_fits", m["name_lines"] <= MAX_NAME_LINES, f"{m['name_lines']} line(s)")
@@ -442,6 +446,12 @@ def _max_volume(video: Path, start: float, length: float) -> float:
     return float(m.group(1)) if m else -91.0
 
 
+def _credit_failures(site_dir: Path, site: dict, selection: dict, timeline: list) -> int:
+    path = site_dir / "description.txt"
+    description = path.read_text(encoding="utf-8") if path.is_file() else ""
+    return uncredited_stills(selection["stills"], timeline, site.get("images", []), description)
+
+
 def measure_site(site_dir: Path) -> dict:
     site = json.loads((site_dir / "site.json").read_text(encoding="utf-8"))
     selection = json.loads((site_dir / "selection.json").read_text(encoding="utf-8"))
@@ -483,6 +493,7 @@ def measure_site(site_dir: Path) -> dict:
         "stills_kept": len(selection["stills"]),
         "stills_rejected": len(selection["rejected"]),
         "stills_used": sum(1 for s in timeline if s["kind"] == "still"),
+        "uncredited_stills": _credit_failures(site_dir, site, selection, timeline),
         "name_lines": len(name_layout(site["name"])[0]),
         "widest_caption": widest,
         "max_caption_w": max_w,
@@ -500,6 +511,31 @@ def measure_site(site_dir: Path) -> dict:
         "captions_end": max((w["end"] for w in captions), default=0.0),
         **card_trace(site),
     }
+
+
+def read_audit(path: Path) -> dict:
+    """Recheck the stills behind cached results without changing the historical audit."""
+    audit = json.loads(path.read_text(encoding="utf-8"))
+    selection = path.parent / "selection.json"
+    timeline = path.parent / "render" / "timeline.json"
+    export = path.parent / "site.json"
+    if not selection.is_file() or not timeline.is_file() or not export.is_file():
+        reason = "missing selection, export or timeline"
+    else:
+        site = json.loads(export.read_text(encoding="utf-8"))
+        selected = json.loads(selection.read_text(encoding="utf-8"))
+        segments = json.loads(timeline.read_text(encoding="utf-8"))
+        count = sum(s["kind"] == "still" for s in segments)
+        if count != audit["measurements"]["stills_used"]:
+            reason = "timeline differs from audit"
+        elif _credit_failures(path.parent, site, selected, segments):
+            reason = "incomplete image credit"
+        else:
+            return audit
+    audit["ok"] = False
+    if not any(c["name"] == "image_credits" and not c["ok"] for c in audit["checks"]):
+        audit["checks"].append(asdict(Check("image_credits", False, reason)))
+    return audit
 
 
 def audit_site(site_dir: Path) -> tuple[bool, list[Check], dict]:
