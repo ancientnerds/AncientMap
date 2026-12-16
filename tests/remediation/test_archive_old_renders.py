@@ -51,6 +51,17 @@ def test_plan_lists_one_move_per_slug(tmp_path):
     ]
 
 
+def test_historical_verdicts_follow_the_completed_archive_only(tmp_path):
+    shorts = _tree(tmp_path)
+    assert A.historical_shorts(tmp_path) == shorts
+    archive = tmp_path / "shorts-archive-2026-10-08"
+    A.main(["--shorts-dir", str(shorts), "--archive-dir", str(archive), "--apply"], SLUGS)
+    assert A.historical_shorts(tmp_path) == archive
+    (archive / A.MANIFEST_AFTER).write_bytes(b"incorrect")
+    with pytest.raises(A.ArchiveError):
+        A.historical_shorts(tmp_path)
+
+
 def test_plan_refuses_a_missing_source(tmp_path):
     shorts = _tree(tmp_path)
     with pytest.raises(A.ArchiveError, match="gamma"):

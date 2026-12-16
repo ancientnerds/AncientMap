@@ -49,6 +49,17 @@ class ArchiveError(RuntimeError):
     """A refusal or a failed proof; nothing further is moved."""
 
 
+def historical_shorts(video_assets: Path) -> Path:
+    """Keep the original gallery decisions separate from future Short selections."""
+    archive = video_assets / "shorts-archive-2026-10-08"
+    if not archive.exists():
+        return video_assets / "shorts"
+    before, after = archive / MANIFEST, archive / MANIFEST_AFTER
+    if not before.is_file() or not after.is_file() or before.read_bytes() != after.read_bytes():
+        raise ArchiveError(f"Incomplete or inconsistent Shorts archive: {archive}")
+    return archive
+
+
 @dataclass(frozen=True)
 class Move:
     source: Path

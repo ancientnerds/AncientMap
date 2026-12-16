@@ -73,11 +73,12 @@ if str(ROOT / "scripts" / "remediation") not in sys.path:
 #: The production transport, the timeout rule and the pin format live in `prod_write.py` since
 #: 2026-09-22 - moved there from this module so the mechanical lanes use the same code. The UUID
 #: pattern is the mechanical lanes' own, imported rather than copied.
+from archive_old_renders import historical_shorts  # noqa: E402
 from mechanical.plan import UUID_RE  # noqa: E402
 from prod_write import DIGEST_RE, SSH_HOST, OutcomeUnknown, jsonl_lines, send  # noqa: E402
 
 OUTPUT = ROOT / "output" / "remediation" / "gallery_audit"
-SELECTION = ROOT / "video-assets" / "shorts"
+SELECTION = historical_shorts(ROOT / "video-assets")
 #: G0b's input: the proven filename -> row mapping of the 30 kind-labelled rejections. Versioned
 #: (`git ls-files output/remediation/vlm_pilot`), so a clean checkout carries it.
 REJECTED_KINDS = ROOT / "output" / "remediation" / "vlm_pilot" / "REJECTED_KINDS.jsonl"
@@ -407,7 +408,7 @@ def rejected_evidence_for(v: Verdict) -> list[dict[str, object]]:
     return [
         {
             "source": "shorts selection record (the rejection being persisted)",
-            "url": f"video-assets/shorts/{v.slug}/selection.json",
+            "url": _relative(SELECTION / v.slug / "selection.json"),
             "quote": (
                 f"rejected[] entry filename={v.entry.get('filename')!r} "
                 f"reason={v.verdict.get('reason')!r}"

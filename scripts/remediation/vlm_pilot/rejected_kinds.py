@@ -43,7 +43,10 @@ from pathlib import Path
 
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+if str(Path(__file__).resolve().parents[1]) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from archive_old_renders import historical_shorts  # noqa: E402
 from common import (  # noqa: E402
     OFFSITE_CASE_COLLISIONS,
     OFFSITE_IMAGES,
@@ -56,7 +59,7 @@ from common import (  # noqa: E402
     read_jsonl_gz,
 )
 
-SHORTS_DIR = REPO_ROOT / "video-assets" / "shorts"
+SHORTS_DIR = historical_shorts(REPO_ROOT / "video-assets")
 KIND_MARKER = "kind="
 
 
@@ -98,26 +101,40 @@ def main() -> int:
         short_dir = SHORTS_DIR / slug
         filename = entry["filename"]
         site_file = short_dir / "site.json"
-        site_id = json.loads(site_file.read_text(encoding="utf-8")).get("id") if site_file.is_file() else None
+        site_id = (
+            json.loads(site_file.read_text(encoding="utf-8")).get("id")
+            if site_file.is_file()
+            else None
+        )
         pool_file = short_dir / "images.json"
         pool = json.loads(pool_file.read_text(encoding="utf-8")) if pool_file.is_file() else None
 
         record: dict = dict(entry)
         record["site_id"] = site_id
-        record["candidate_pool_file"] = str(pool_file.relative_to(REPO_ROOT)) if pool is not None else None
+        record["candidate_pool_file"] = (
+            str(pool_file.relative_to(REPO_ROOT)) if pool is not None else None
+        )
         record["candidate_pool_size"] = len(pool) if pool is not None else None
 
         exact = [c for c in (pool or []) if c.get("filename") == filename]
-        folded = [c for c in (pool or []) if (c.get("filename") or "").casefold() == (filename or "").casefold()]
+        folded = [
+            c
+            for c in (pool or [])
+            if (c.get("filename") or "").casefold() == (filename or "").casefold()
+        ]
         snap_site = by_site.get(site_id or "", [])
         snap_exact = [r for r in snap_site if r["filename"] == filename]
-        snap_folded = [r for r in snap_site if r["filename"].casefold() == (filename or "").casefold()]
+        snap_folded = [
+            r for r in snap_site if r["filename"].casefold() == (filename or "").casefold()
+        ]
 
         record["candidates_in_images_json_exact"] = [
-            {"id": c["id"], "filename": c["filename"], "original_url": c.get("original_url")} for c in exact
+            {"id": c["id"], "filename": c["filename"], "original_url": c.get("original_url")}
+            for c in exact
         ]
         record["candidates_in_snapshot_exact"] = [
-            {"image_id": r["id"], "filename": r["filename"], "original_url": r["original_url"]} for r in snap_exact
+            {"image_id": r["id"], "filename": r["filename"], "original_url": r["original_url"]}
+            for r in snap_exact
         ]
         record["case_only_matches"] = {
             "images_json": [c["id"] for c in folded if c not in exact],
