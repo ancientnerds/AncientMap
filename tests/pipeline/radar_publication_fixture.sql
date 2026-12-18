@@ -28,3 +28,11 @@ INSERT INTO user_contributions (id,source,name,enrichment_status,lat,lon,enrichm
  ('10000000-0000-0000-0000-000000000002','lyra','New','enriched',36,35,NULL,'Turkey'),
  ('10000000-0000-0000-0000-000000000003','lyra','Rejected','dismissed',40,20,NULL,NULL),
  ('10000000-0000-0000-0000-000000000004','user','Private','enriched',40,20,NULL,NULL);
+ALTER TABLE news_videos ADD COLUMN status text, ADD COLUMN transcript_text text, ADD COLUMN duration_minutes float;
+ALTER TABLE news_channels ADD COLUMN enabled boolean DEFAULT true;
+ALTER TABLE user_contributions ADD COLUMN status text DEFAULT 'pending';
+ALTER TABLE site_proposals ADD COLUMN merged_into_site_id uuid, ADD COLUMN external_site_id uuid;
+CREATE TABLE site_proposal_evidence (
+    id bigserial PRIMARY KEY, proposal_id uuid, source_table text, source_pk text
+);
+ALTER TABLE news_items ADD COLUMN post_text text;

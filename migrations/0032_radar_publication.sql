@@ -117,11 +117,20 @@ CREATE TABLE IF NOT EXISTS radar_evidence_events (
 );
 -- One public event per site/video, even when the item is reprocessed under another ID.
 -- Each timestamp still has its own citation, read from the live news items.
+-- Match pipeline.news_visibility and require a positive transcript verdict.
+-- A speculative story can have no subcategory tag.
+CREATE OR REPLACE FUNCTION radar_citable(n news_items) RETURNS boolean
+LANGUAGE sql IMMUTABLE AS $$
+    SELECT n.post_text IS NOT NULL AND n.significance >= 2 AND n.radar_verified
+       AND n.timestamp_seconds >= 0 AND n.speculative_tag IS NULL
+       AND n.news_category IS DISTINCT FROM 'speculative'
+       AND n.news_category IS DISTINCT FROM 'unverified'
+$$;
 CREATE OR REPLACE FUNCTION radar_track_news() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-    IF NEW.site_id IS NOT NULL AND NEW.radar_verified AND NEW.timestamp_seconds >= 0
-       AND NEW.speculative_tag IS NULL AND NEW.news_category IS DISTINCT FROM 'unverified' THEN
-        INSERT INTO radar_evidence_events(site_id,video_id) VALUES (NEW.site_id,NEW.video_id)
+    IF NEW.site_id IS NOT NULL AND radar_citable(NEW) THEN
+        INSERT INTO radar_evidence_events(site_id,video_id,first_seen)
+        VALUES (NEW.site_id,NEW.video_id,transaction_timestamp())
         ON CONFLICT DO NOTHING;
     END IF;
     RETURN NEW;
@@ -130,36 +139,88 @@ DROP TRIGGER IF EXISTS radar_track_news ON news_items;
 CREATE TRIGGER radar_track_news AFTER INSERT OR UPDATE ON news_items
     FOR EACH ROW EXECUTE FUNCTION radar_track_news();
 
+-- Only attach a unique item anchor from the reviewed case. A matched external
+-- catalogue record may yield to the public site, never another curated point.
+CREATE OR REPLACE FUNCTION radar_attach_news(target uuid, cid uuid, pid uuid) RETURNS void
+LANGUAGE sql AS $$
+    WITH anchors AS (
+        SELECT v AS item_id, coalesce(c.enrichment_data->>'matched_site_id',
+                                      c.enrichment_data#>>'{db_match,site_id}') AS external_id
+        FROM user_contributions c CROSS JOIN LATERAL jsonb_array_elements_text(
+            CASE WHEN jsonb_typeof(c.enrichment_data->'news_item_ids')='array'
+                 THEN c.enrichment_data->'news_item_ids' ELSE '[]'::jsonb END
+        ) AS ids(v) WHERE c.id=cid AND c.source='lyra'
+        UNION
+        SELECT e.source_pk, p.external_site_id::text
+        FROM site_proposal_evidence e JOIN site_proposals p ON p.id=e.proposal_id
+        WHERE p.id=pid AND e.source_table='news_items'
+    )
+    UPDATE news_items n SET site_id=target
+    FROM anchors a
+    WHERE n.id::text=a.item_id AND n.site_id IS DISTINCT FROM target
+      AND EXISTS (SELECT FROM unified_sites s WHERE s.id=target
+                  AND s.source_id IN ('ancient_nerds','lyra') AND s.scope_status IS DISTINCT FROM 'retired')
+      AND (n.site_id IS NULL OR (n.site_id::text=a.external_id AND EXISTS (
+          SELECT FROM unified_sites old WHERE old.id=n.site_id
+          AND old.source_id NOT IN ('ancient_nerds','lyra','ancient_nerds_community')
+      )))
+      AND NOT EXISTS (
+          SELECT FROM user_contributions c WHERE c.source='lyra' AND c.id IS DISTINCT FROM cid
+          AND c.enrichment_data->'news_item_ids' @> jsonb_build_array(n.id)
+      )
+      AND NOT EXISTS (
+          SELECT FROM site_proposal_evidence e JOIN site_proposals p ON p.id=e.proposal_id
+          WHERE e.source_table='news_items' AND e.source_pk=a.item_id AND p.id IS DISTINCT FROM pid
+          AND (cid IS NULL OR p.contribution_id IS DISTINCT FROM cid)
+      )
+$$;
+
 CREATE OR REPLACE FUNCTION radar_publish() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    target uuid;
+    cid uuid;
+    pid uuid;
+    is_merge boolean := false;
 BEGIN
-    IF NEW.promoted_site_id IS NULL THEN RETURN NEW; END IF;
-    IF TG_OP='UPDATE' AND NEW.promoted_site_id IS NOT DISTINCT FROM OLD.promoted_site_id
-       THEN RETURN NEW; END IF;
     IF TG_TABLE_NAME='user_contributions' THEN
-        IF NEW.enrichment_status IS DISTINCT FROM 'promoted' OR NEW.source <> 'lyra' THEN RETURN NEW; END IF;
-        IF EXISTS (SELECT 1 FROM radar_location_holds WHERE contribution_id=NEW.id AND resolved_at IS NULL)
-            THEN RAISE EXCEPTION 'Unresolved location hold'; END IF;
-        -- Never link on spelling alone. The pipeline records specific news item IDs.
-        UPDATE news_items SET site_id=NEW.promoted_site_id
-        WHERE site_id IS NULL AND id IN (
-            SELECT v::integer FROM jsonb_array_elements_text(
-                CASE WHEN jsonb_typeof(NEW.enrichment_data->'news_item_ids')='array'
-                     THEN NEW.enrichment_data->'news_item_ids' ELSE '[]'::jsonb END
-            ) AS ids(v) WHERE v ~ '^[1-9][0-9]{0,8}$'
-        );
+        IF NEW.source <> 'lyra' OR NEW.status='rejected' THEN RETURN NEW; END IF;
+        cid := NEW.id;
+        IF NEW.enrichment_status='matched' AND NEW.enrichment_data#>>'{review,action}'='merge' THEN
+            target := (NEW.enrichment_data#>>'{review,site_id}')::uuid;
+            is_merge := true;
+        ELSIF NEW.enrichment_status='promoted' THEN
+            target := NEW.promoted_site_id;
+        END IF;
     ELSE
-        IF NEW.status IS DISTINCT FROM 'approved' THEN RETURN NEW; END IF;
+        pid := NEW.id;
+        cid := NEW.contribution_id;
+        IF NEW.status='merged' THEN
+            target := NEW.merged_into_site_id;
+            is_merge := true;
+        ELSIF NEW.status='approved' THEN
+            target := NEW.promoted_site_id;
+        END IF;
     END IF;
-    INSERT INTO radar_publications(site_id)
-    SELECT id FROM unified_sites WHERE id=NEW.promoted_site_id AND source_id='lyra'
+    IF target IS NULL THEN RETURN NEW; END IF;
+    -- A status refresh of a historical import must never opt it in.
+    IF NOT is_merge AND TG_OP='UPDATE' AND target IS NOT DISTINCT FROM OLD.promoted_site_id
+       THEN RETURN NEW; END IF;
+    IF EXISTS (SELECT FROM radar_location_holds WHERE contribution_id=cid AND resolved_at IS NULL)
+        THEN RAISE EXCEPTION 'Unresolved location hold'; END IF;
+    PERFORM radar_attach_news(target,cid,pid);
+    IF is_merge THEN RETURN NEW; END IF;
+    -- Linked records may be approved in either order. The initial reference
+    -- and publication must share one timestamp in the same transaction.
+    INSERT INTO radar_publications(site_id,published_at)
+    SELECT id,transaction_timestamp() FROM unified_sites WHERE id=target AND source_id='lyra'
     ON CONFLICT DO NOTHING;
     RETURN NEW;
 END $$;
 DROP TRIGGER IF EXISTS radar_publish ON user_contributions;
-CREATE TRIGGER radar_publish AFTER INSERT OR UPDATE OF promoted_site_id ON user_contributions
+CREATE TRIGGER radar_publish AFTER INSERT OR UPDATE OF promoted_site_id,enrichment_status ON user_contributions
     FOR EACH ROW EXECUTE FUNCTION radar_publish();
 DROP TRIGGER IF EXISTS radar_publish ON site_proposals;
-CREATE TRIGGER radar_publish AFTER INSERT OR UPDATE OF promoted_site_id ON site_proposals
+CREATE TRIGGER radar_publish AFTER INSERT OR UPDATE OF promoted_site_id,merged_into_site_id ON site_proposals
     FOR EACH ROW EXECUTE FUNCTION radar_publish();
 
 -- Increment once per committing transaction. A bare sequence can expose pre-commit
@@ -208,7 +269,15 @@ WHERE s.scope_status IS DISTINCT FROM 'retired'
       (s.source_id='lyra' AND p.published_at IS NOT NULL AND p.withdrawn_at IS NULL
        AND NOT EXISTS (SELECT FROM user_contributions c LEFT JOIN radar_location_holds h
           ON h.contribution_id=c.id AND h.resolved_at IS NULL WHERE c.promoted_site_id=s.id
-          AND (c.enrichment_status IS DISTINCT FROM 'promoted' OR h.contribution_id IS NOT NULL))
+          AND (c.status='rejected' OR c.enrichment_status IS DISTINCT FROM 'promoted'
+               OR h.contribution_id IS NOT NULL))
+       AND NOT EXISTS (SELECT FROM site_proposals sp
+          LEFT JOIN user_contributions c ON c.id=sp.contribution_id
+          LEFT JOIN radar_location_holds h ON h.contribution_id=sp.contribution_id AND h.resolved_at IS NULL
+          WHERE (sp.promoted_site_id=s.id OR c.promoted_site_id=s.id)
+            AND (sp.status IN ('rejected','out_of_scope','not_a_place')
+              OR c.status='rejected' OR c.enrichment_status IN ('dismissed','rejected')
+              OR h.contribution_id IS NOT NULL))
        AND (EXISTS (SELECT FROM user_contributions WHERE promoted_site_id=s.id AND source='lyra' AND enrichment_status='promoted')
          OR EXISTS (SELECT FROM site_proposals WHERE promoted_site_id=s.id AND status='approved'))));
 CREATE OR REPLACE VIEW radar_visible_evidence AS
@@ -217,6 +286,5 @@ SELECT n.id AS news_id,n.site_id,n.video_id,n.timestamp_seconds,n.facts,n.news_c
 FROM news_items n JOIN radar_evidence_events e USING(site_id,video_id)
 JOIN news_videos v ON v.id=n.video_id JOIN news_channels c ON c.id=v.channel_id
 JOIN radar_visible_sites s ON s.id=n.site_id
-WHERE n.radar_verified AND n.timestamp_seconds>=0 AND n.speculative_tag IS NULL
-  AND n.news_category IS DISTINCT FROM 'unverified';
+WHERE radar_citable(n);
 COMMIT;
