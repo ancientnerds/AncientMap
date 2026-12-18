@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The search page stays responsive when typing a broad query like `ma`. Two characters preview local matches, and searches across all sources still require at least three. Backspacing and delayed network errors no longer displace current results.
+
 ## [1.4.11] - 2026-12-18
 
 ### Fixed

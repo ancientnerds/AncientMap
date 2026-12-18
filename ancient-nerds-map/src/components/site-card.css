@@ -244,6 +244,12 @@
   margin: 0;
 }
 
+.site-card-desc--flow {
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
 .site-card-footer {
   display: flex;
   align-items: center;

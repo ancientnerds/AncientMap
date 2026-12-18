@@ -33,9 +33,11 @@ export interface SiteCardProps {
   actions?: React.ReactNode
   /** Compact mode — no description, no footer. For hover tooltips. */
   compact?: boolean
+  /** Let the full teaser wrap in a flexible grid, without measuring the DOM. */
+  flowTeaser?: boolean
 }
 
-export function SiteCard({ site, sourceName, sourceColor, onClick, actions, compact }: SiteCardProps) {
+export function SiteCard({ site, sourceName, sourceColor, onClick, actions, compact, flowTeaser }: SiteCardProps) {
   const country = extractCountry(site.location)
   const [lng, lat] = site.coordinates
   const hasCoords = !isNaN(lat) && !isNaN(lng) && (lat !== 0 || lng !== 0)
@@ -103,14 +105,16 @@ export function SiteCard({ site, sourceName, sourceColor, onClick, actions, comp
             text rather than the site's Wikipedia description, so one grid does not carry two kinds
             of description. The wiki text stays where it belongs - on the site's page and in the
             site's popup. */}
-        {!compact && site.cardDescription && (
+        {!compact && site.cardDescription && (flowTeaser ? (
+          <div className="site-card-desc site-card-desc--flow">{site.cardDescription}</div>
+        ) : (
           <FitText
             text={site.cardDescription}
             maxPx={11}
             lines={4}
             className="site-card-desc"
           />
-        )}
+        ))}
 
         {!compact && (actions || sourceName) && (
           <div className="site-card-footer">

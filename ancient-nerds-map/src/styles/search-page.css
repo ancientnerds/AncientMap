@@ -190,15 +190,23 @@
   letter-spacing: 0.3px;
 }
 
-/* Card grid */
+/* Row-major results. Column balancing used to lay out the entire list again
+   whenever an individual card's font size changed. */
 .search-card-grid {
-  columns: 280px;
-  column-gap: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
 }
 
 .search-card-grid > * {
-  break-inside: avoid;
-  margin-bottom: 16px;
+  min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 330px;
+}
+
+/* A card without a photo may share a row with one that has a photo. */
+.search-card-grid .site-card-body > .site-card-title-row {
+  margin-top: 0;
 }
 
 /* Chips inside search bar — override pill to NERV chamfered style */
@@ -236,12 +244,8 @@
   }
 
   .search-card-grid {
-    columns: 1;
-    column-gap: 12px;
-  }
-
-  .search-card-grid > * {
-    margin-bottom: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
 
   .search-bar-wrap {

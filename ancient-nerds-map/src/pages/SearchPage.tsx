@@ -6,7 +6,7 @@ import { SiteCard, ViewOnGlobeLink } from '../components/SiteCard'
 import { SearchFilters } from '../components/SearchFilters'
 import { SitePopupOverlay } from '../components/SitePopupOverlay'
 import FeedbackPrompt from '../components/FeedbackPrompt'
-import { useSiteSearch, type SourceInfo } from '../hooks/useSiteSearch'
+import { MIN_API_QUERY, MIN_LOCAL_PREVIEW, useSiteSearch, type SourceInfo } from '../hooks/useSiteSearch'
 import { extractCountry } from '../utils/searchUtils'
 import { SiteData, fetchSites, getCurrentSites, addSourceSites, getSourceColor, getDefaultEnabledSourceIds, resolvePeriod } from '../data/sites'
 import { DataStore } from '../data/DataStore'
@@ -148,6 +148,7 @@ export default function SearchPage() {
     allCategories: categoriesFromActiveSources, selectedCountries,
     allCountries: countries, ageRange, searchAllSources, applyFiltersToSearch: true,
     detailsReady: true, // fetchSites() loads the full payload
+    quickLocalSearch: true,
     // A query the loaded sources cannot answer at all is answered from the whole
     // database instead of showing nothing, and the chip below says so.
     widenToAllSources: true,
@@ -156,6 +157,10 @@ export default function SearchPage() {
   // The whole database is searched because the visitor chose it, or because
   // their own sources held no match for what they typed.
   const allSourcesActive = search.allSourcesActive
+  const queryLength = search.searchQuery.trim().length
+  const showResults = queryLength >= MIN_LOCAL_PREVIEW
+  const localPreview = showResults && queryLength < MIN_API_QUERY
+  const sitesById = useMemo(() => new Map(sites.map(site => [site.id, site])), [sites])
 
   // One click on the chip turns the search off - and stops the automatic
   // widening too, so a query the visitor has already answered for themselves
@@ -168,7 +173,7 @@ export default function SearchPage() {
 
   // Card click — show popup overlay
   const handleCardClick = useCallback(async (result: { id: string }) => {
-    let site = sites.find(s => s.id === result.id)
+    let site = sitesById.get(result.id)
     if (site) {
       try {
         const res = await fetch(`${config.api.baseUrl}/sites/${result.id}`)
@@ -188,7 +193,29 @@ export default function SearchPage() {
         setSelectedSite(apiDetailToSiteData(detail))
       }
     } catch { /* ignore */ }
-  }, [sites])
+  }, [sitesById])
+
+  // Keep the current cards mounted while the next keystroke is debouncing.
+  const resultCards = useMemo(() => search.searchResults.map(result => {
+    const site: SiteData = sitesById.get(result.id) || {
+      id: result.id, title: result.title, location: result.location || '',
+      category: result.category || 'Unknown', period: result.period || 'Unknown',
+      periodStart: result.periodStart, description: result.description || '',
+      cardDescription: result.cardDescription,
+      image: result.image, sourceId: result.sourceId || '', coordinates: result.coordinates || [0, 0],
+    }
+    return (
+      <SiteCard
+        key={result.id}
+        flowTeaser
+        site={site}
+        sourceName={result.sourceName}
+        sourceColor={result.sourceColor}
+        onClick={() => handleCardClick(result)}
+        actions={<ViewOnGlobeLink siteId={result.id} />}
+      />
+    )
+  }), [search.searchResults, sitesById, handleCardClick])
 
   const doShuffle = useCallback((allSites: SiteData[]) => {
     const pool = allSites.filter(s => selectedSources.includes(s.sourceId))
@@ -337,19 +364,20 @@ export default function SearchPage() {
           </div>
         )}
 
-        {search.searchQuery.trim().length >= 3 && (
+        {showResults && (
           <div className="search-results-count" role="status" aria-atomic="true">
             {search.searchError ? <span>{search.searchError}</span> : search.isSearching ? <span>Searching...</span> : <span>{search.searchResults.length} site{search.searchResults.length !== 1 ? 's' : ''} found</span>}
+            {localPreview && <span className="search-auto-note">Local results · {MIN_API_QUERY}+ characters for all sources</span>}
             {search.autoAllSources && <span className="search-auto-note">Not in your sources - all sources searched</span>}
           </div>
         )}
 
-        {search.searchQuery.trim().length < 3 && !isLoading && randomSites.length === 0 && (
+        {!showResults && !isLoading && randomSites.length === 0 && (
           <div className="search-prompt">
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" opacity="0.3">
               <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
-            <p>Type at least 3 characters to search{allSourcesActive ? ' across all sources' : ' Ancient Nerds originals'}, or hit Random</p>
+            <p>Type at least {MIN_LOCAL_PREVIEW} characters to search, or hit Random</p>
           </div>
         )}
 
@@ -365,31 +393,11 @@ export default function SearchPage() {
           </div>
         )}
 
-        {search.searchResults.length > 0 && (
-          <div className="search-card-grid">
-            {search.searchResults.map(result => {
-              const siteForCard: SiteData = sites.find(s => s.id === result.id) || {
-                id: result.id, title: result.title, location: result.location || '',
-                category: result.category || 'Unknown', period: result.period || 'Unknown',
-                periodStart: result.periodStart, description: result.description || '',
-                cardDescription: result.cardDescription,
-                image: result.image, sourceId: result.sourceId || '', coordinates: result.coordinates || [0, 0],
-              }
-              return (
-                <SiteCard
-                  key={result.id}
-                  site={siteForCard}
-                  sourceName={result.sourceName}
-                  sourceColor={result.sourceColor}
-                  onClick={() => handleCardClick(result)}
-                  actions={<ViewOnGlobeLink siteId={result.id} />}
-                />
-              )
-            })}
-          </div>
+        {showResults && resultCards.length > 0 && (
+          <div className="search-card-grid">{resultCards}</div>
         )}
 
-        {search.searchQuery.trim().length < 3 && randomSites.length > 0 && (
+        {!showResults && randomSites.length > 0 && (
           <>
             <div className="search-results-count">
               <span>{randomSites.length} random sites</span>
@@ -398,6 +406,7 @@ export default function SearchPage() {
               {randomSites.map(site => (
                 <SiteCard
                   key={site.id}
+                  flowTeaser
                   site={site}
                   sourceName={sourceNameMap[site.sourceId]}
                   sourceColor={getSourceColor(site.sourceId)}
@@ -416,7 +425,7 @@ export default function SearchPage() {
           </>
         )}
 
-        {search.searchQuery.trim().length >= 3 && !search.isSearching && !search.searchError && search.searchResults.length === 0 && (
+        {queryLength >= MIN_API_QUERY && !search.isSearching && !search.searchError && search.searchResults.length === 0 && (
           <div className="search-prompt">
             <p>No sites found matching "{search.searchQuery}"{!allSourcesActive && ' — try enabling "All sources"'}</p>
             <FeedbackPrompt
