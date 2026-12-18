@@ -22,7 +22,7 @@ const rows = Array.from({ length: 48 }, (_, index) => ({
   id: '00000000-0000-0000-0000-' + String(index).padStart(12, '0'),
   display_name: 'Temple ' + index, country: 'Peru', site_type: 'Temple',
   original_name: null, aliases: index === 22 ? ['El Álamo'] : [],
-  enrichment_status: 'enriched', event_kind: 'new_place', source_count: 2,
+  enrichment_status: 'enriched', enrichment_score: index === 0 ? 0 : null, event_kind: 'new_place', source_count: 2,
   is_speculative: false, location_conflict: false, top_news_category: 'excavation',
   lat: index < 41 ? 20 : null, lon: 12, period_name: 'Iron Age', mention_count: 0,
   first_seen: '2026-10-10T00:00:00Z', updated_at: '2026-10-10T00:00:00Z',
@@ -102,6 +102,7 @@ it('opens a map point even with no mentions, preserves second zero and separates
   expect(location.hash).toBe('#item=' + rows[0].id)
   expect(get('[data-radar-id]')?.getAttribute('aria-pressed')).toBe('true')
   expect(get('[role=dialog]')?.textContent).toContain('At the opening')
+  expect(get('[role=dialog]')?.textContent).toContain('Data completeness 0%')
   expect(get('[role=dialog] a')?.textContent).toContain('0:00')
   expect(get('[role=dialog]')?.textContent).toContain('Unverified')
   await click('[aria-label="Close details"]')
@@ -174,13 +175,15 @@ it('keeps the previous public index on a transient failure and removes a withdra
 it('keeps the founder queue and user contributions out of public storage and URLs', async () => {
   auth.founder = true
   await mount(rows, async () => Response.json({
-    ...detail(rows[0]), source: 'user', data_sources: [], videos: [], external_sources: [],
+    ...detail(rows[0]), enrichment_score: null, source: 'user', data_sources: [], videos: [], external_sources: [],
   }))
   await click('#review')
   expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/radar/item/'), expect.objectContaining({
     headers: { Authorization: 'Bearer test-token' }, cache: 'no-store',
   }))
   expect(host.textContent).toContain('Awaiting review')
+  expect(get('.lyra-discovery-percentage')).toBeNull()
+  expect(get('.lyra-score-breakdown')).toBeNull()
   expect(get('.rd-unverified')?.textContent).toContain('At the opening')
   expect(location.hash).toBe('')
   expect(localStorage.length).toBe(0)
@@ -225,7 +228,7 @@ it('combines all filters and restores disputed and speculative warnings on reque
 
 it('routes new evidence to the exact globe site and only verifies explicit timestamped citations', async () => {
   const id = rows[0].id
-  const site = { ...rows[0], event_kind: 'new_evidence', enrichment_status: 'promoted', site_id: id }
+  const site = { ...rows[0], event_kind: 'new_evidence', enrichment_status: 'promoted', enrichment_score: null, site_id: id }
   const ref = detail(site).evidence[0]
   history.replaceState(null, '', '#item=' + id)
   await mount([site], async () => Response.json({
@@ -235,6 +238,7 @@ it('routes new evidence to the exact globe site and only verifies explicit times
       { ...ref, verified: false, event_id: 'c', facts: ['Unsupported'] },
     ],
   }))
+  expect(get('[role=dialog]')?.textContent).not.toContain('Data completeness')
   expect(get('.rd-globe-link')?.getAttribute('href')).toBe('/globe.html#focus=' + id)
   expect(get('[role=dialog] section')?.textContent).toContain('At the opening')
   expect(get('.rd-unverified')?.textContent).toContain('Undated')

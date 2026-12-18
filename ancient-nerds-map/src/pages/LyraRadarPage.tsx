@@ -31,7 +31,7 @@ interface RadarItem {
   display_name: string
   original_name: string | null
   enrichment_status: string
-  enrichment_score: number
+  enrichment_score: number | null
   rejection_reason: string | null
   country: string | null
   site_type: string | null
@@ -161,8 +161,8 @@ function ScoreBreakdown({ item }: { item: RadarItem }) {
 
   return (
     <div className="lyra-score-section">
-      <div className="lyra-score-header" title={`Data completeness: ${pct}/100 points. Higher scores mean more metadata (coordinates, period, category, description, images) was found for this site.`}>
-        <span className="lyra-discovery-percentage" style={{ color: scoreColor(pct) }}>{pct}%</span>
+      <div className="lyra-score-header" title={pct == null ? undefined : `Data completeness: ${pct}/100 points. Higher scores mean more metadata (coordinates, period, category, description, images) was found for this site.`}>
+        {pct != null && <span className="lyra-discovery-percentage" style={{ color: scoreColor(pct) }}>{pct}%</span>}
         <span className="lyra-score-badges">
           {item.source === 'user' && item.enrichment_status === 'enriched'
             ? <span className="lyra-status-pill lyra-status-pending">Awaiting review</span>
@@ -184,17 +184,19 @@ function ScoreBreakdown({ item }: { item: RadarItem }) {
           )}
         </span>
       </div>
-      <div className="lyra-score-breakdown">
-        {SCORE_WEIGHTS.map(w => {
-          const filled = w.check(item)
-          return (
-            <div key={w.key} className={`lyra-score-bar ${filled ? 'lyra-score-bar-filled' : ''}`}>
-              <span className="lyra-score-label">{w.label}</span>
-              <span className="lyra-score-points">{w.points}</span>
-            </div>
-          )
-        })}
-      </div>
+      {pct != null && (
+        <div className="lyra-score-breakdown">
+          {SCORE_WEIGHTS.map(w => {
+            const filled = w.check(item)
+            return (
+              <div key={w.key} className={`lyra-score-bar ${filled ? 'lyra-score-bar-filled' : ''}`}>
+                <span className="lyra-score-label">{w.label}</span>
+                <span className="lyra-score-points">{w.points}</span>
+              </div>
+            )
+          })}
+        </div>
+      )}
       <div className="lyra-score-sources">
         <span className="lyra-score-sources-label">Sources:</span>
         {item.data_sources.length > 0 ? (

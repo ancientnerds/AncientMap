@@ -9,7 +9,7 @@ export interface RadarMapItem {
   id: string
   display_name: string
   enrichment_status: string
-  enrichment_score: number
+  enrichment_score: number | null
   country: string | null
   site_type: string | null
   period_name: string | null

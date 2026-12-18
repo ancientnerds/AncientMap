@@ -187,7 +187,7 @@ function Details({ row, onClose }: { row: RadarSummary; onClose: () => void }) {
             )}
             <details>
               <summary>Record details</summary>
-              <p>Data completeness {row.enrichment_score}%</p>
+              {row.enrichment_score != null && <p>Data completeness {row.enrichment_score}%</p>}
               {detail.confidence && <p>AI confidence {detail.confidence}</p>}
               {row.aliases?.length > 0 && <p>Also known as {row.aliases.join(', ')}</p>}
               <p>{row.mention_count} mentions · {row.unique_channels} channels</p>
