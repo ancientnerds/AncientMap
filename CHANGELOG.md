@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.11] - 2026-12-18
+
+### Fixed
+- Curated Shorts now check image credits against the current site export, including cached selections. The audit also checks the credits in the upload description for each still used in the video. Site galleries are unchanged.
+- Gallery review tools can recover the original image decisions from the archive of retired Shorts.
+
+### Maintenance
+- Updated the web and video tools to use patched versions of semver.
+
+## [1.4.10] - 2026-12-15
+
 ### Added
 - Seven curated site comparisons with source links, approximate distances and shareable links. Related stories link to the comparison. Focused mobile visitors can open the site before starting 3D.
 - Device-only guest bookmarks in Search, separate from account bookmarks.
