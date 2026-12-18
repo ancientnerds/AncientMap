@@ -51,6 +51,7 @@ from pipeline.lyra.site_matcher import (
     record_fields,
 )
 from pipeline.lyra.site_researcher import research_site
+from pipeline.news_visibility import is_public_story
 from pipeline.normalizers.dates import LABEL_OUT_OF_SCOPE, LABEL_QUESTION, label_scope
 from pipeline.normalizers.site_type import normalize_site_type
 from pipeline.utils.http import fetch_with_retry
@@ -2278,6 +2279,18 @@ def _resolve_parent_site(session: Session, parent_qid: str) -> uuid.UUID | None:
     return row[0] if row else None
 
 
+def _citable(item: NewsItem) -> bool:
+    """Same gate as migration 0032 radar_citable, including second zero."""
+    return (
+        is_public_story(item)
+        and item.radar_verified is True
+        and item.timestamp_seconds is not None
+        and item.timestamp_seconds >= 0
+        and item.speculative_tag is None
+        and item.news_category not in ("speculative", "unverified")
+    )
+
+
 def _promote_to_unified_sites(
     session: Session,
     contribution: UserContribution,
@@ -2329,12 +2342,8 @@ def _promote_to_unified_sites(
         return None
     if any(
         item.site_id
-        or item.speculative_tag
-        or item.radar_verified is not True
-        or item.news_category == "unverified"
+        or not _citable(item)
         or not item.video_id
-        or item.timestamp_seconds is None
-        or item.timestamp_seconds < 0
         or normalize_name(item.site_name_extracted or "")
         not in {normalize_name(site_name), normalize_name(contribution.name)}
         for item in items

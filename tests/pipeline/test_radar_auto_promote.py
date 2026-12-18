@@ -26,6 +26,35 @@ def test_default_promotion_threshold_is_100():
     assert LyraSettings().min_score_for_promotion == 100
 
 
+@pytest.mark.parametrize(
+    ("fields", "allowed"),
+    [
+        ({}, True),
+        ({"post_text": None}, False),
+        ({"significance": None}, False),
+        ({"significance": 1}, False),
+        ({"news_category": "speculative", "speculative_tag": None}, False),
+        ({"news_category": "unverified"}, False),
+        ({"speculative_tag": "alternative"}, False),
+        ({"radar_verified": False}, False),
+        ({"timestamp_seconds": None}, False),
+        ({"timestamp_seconds": -1}, False),
+    ],
+)
+def test_auto_publication_only_counts_a_visible_non_speculative_citation(fields, allowed):
+    from pipeline.database import NewsItem
+    from pipeline.lyra.site_identifier import _citable
+
+    record = {
+        "post_text": "story",
+        "significance": 2,
+        "timestamp_seconds": 0,
+        "news_category": "general",
+        "radar_verified": True,
+    }
+    assert _citable(NewsItem(**{**record, **fields})) is allowed
+
+
 def test_cache_refresh_runs_only_after_publication_commits(monkeypatch):
     from contextlib import contextmanager
 
