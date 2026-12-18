@@ -39,6 +39,7 @@ const NewsFeedPanel = lazy(() => import('./components/NewsFeedPanel'))
 import { SiteData, fetchSites, getCurrentSites, addSourceSites, SOURCE_COLORS, getDefaultEnabledSourceIds, getSourceColor, getCategoryColor, getPeriodColor, setDataSourceError, loadSiteDetails, mergeSiteDetails, withSiteDetails, globeSiteFields } from './data/sites'
 import { DataStore } from './data/DataStore'
 import { SourceLoader } from './services/SourceLoader'
+import { radarDefaults, rememberRadar, watchRadar } from './services/radarGlobe'
 import { config } from './config'
 import { apiDetailToSiteData } from './utils/siteApi'
 import { BRAND_ASSETS } from './constants/brand'
@@ -809,6 +810,9 @@ function AppContent() {
         throw error
       }
       if (cancelled) return
+      // A downloaded full Lyra source may predate the public review policy.
+      addSourceSites('lyra', [])
+      data = data.filter(site => site.sourceId !== 'lyra')
       setSites(data)
       // A focus load (full payload) and offline mode start with their details
       if (DataStore.detailsReady) setDetailsStatus('ready')
@@ -827,6 +831,7 @@ function AppContent() {
           cat: source.category,
         }
       }
+      sourcesMetaMap.lyra = { ...sourcesMetaMap.lyra, n: 'Radar discoveries', c: '#27d8b0', on: true, cnt: 0 }
       setSourcesMeta(sourcesMetaMap)
 
       // Get all source IDs from DataStore
@@ -848,9 +853,9 @@ function AppContent() {
       uniqueCountries.forEach(c => knownCountriesRef.current.add(c))
 
       const defaultSourceIds = getDefaultEnabledSourceIds()
-      setSelectedSources(defaultSourceIds)
-      // Mark default sources as already loaded (they were loaded via fetchSites)
-      setLoadedSourceIds(new Set(defaultSourceIds))
+      const received = new Set(data.map(site => site.sourceId))
+      setSelectedSources(radarDefaults(defaultSourceIds.filter(id => received.has(id))))
+      setLoadedSourceIds(received)
 
       // Store non-default sources for later loading (when user clicks "Load Sources")
       const nonDefaultSources = allSourceIds.filter(id => !defaultSourceIds.includes(id))
@@ -877,7 +882,7 @@ function AppContent() {
   const handleLoadSources = useCallback((sourceIdsToLoad: string[]) => {
     // Filter out already loaded or currently loading sources
     const toLoad = sourceIdsToLoad.filter(id =>
-      !loadedSourceIds.has(id) && !loadingSources.has(id)
+      id !== 'lyra' && !loadedSourceIds.has(id) && !loadingSources.has(id)
     )
     if (toLoad.length === 0) return
 
@@ -1081,6 +1086,7 @@ function AppContent() {
   }, [markGlobeActivity, setSearchQuery])
   const handleSourceChange = useCallback((ids: string[]) => {
     markGlobeActivity()
+    rememberRadar(ids.includes('lyra'))
     setSelectedSources(ids)
   }, [markGlobeActivity])
 
@@ -1106,11 +1112,10 @@ function AppContent() {
   // Focus mode (first load): warp lands on the site, fill search bar and select dot
   useEffect(() => {
     if (!focusSiteId || focusHandledRef.current || sites.length === 0) return
-    focusHandledRef.current = true
-
     const site = sites.find(s => s.id === focusSiteId)
     if (!site) return
 
+    focusHandledRef.current = true
     track('globe_focus', { site: site.id, country: site.location })
     setSearchQuery(site.title)
     setListFrozenSiteIds([site.id])
@@ -1300,7 +1305,7 @@ function AppContent() {
     const resetIds = defaultIds.length > 0
       ? defaultIds
       : Object.entries(sourcesMeta).filter(([, m]) => m.pri).map(([id]) => id)
-    setSelectedSources(resetIds)
+    setSelectedSources(radarDefaults(resetIds))
     setAgeRange(DEFAULT_AGE_RANGE)
     const defaultSourceSites = sites.filter(s => resetIds.includes(s.sourceId))
     const defaultCategories = [...new Set(defaultSourceSites.map(s => s.category).filter(Boolean))].sort()
@@ -1670,6 +1675,18 @@ function AppContent() {
   // the focus site's position are in; the warp starts with the fade. Never behind
   // the phone gate, which unmounts the overlay and the Globe (useGlobeBehindGate).
   const loadingComplete = !gateShowing && !isLoading && layersReady && focusResolved
+  const [radarStale, setRadarStale] = useState<string | null>(null)
+  const radarEnabled = selectedSources.includes('lyra')
+  const radarReady = !isLoading && (!overlayRendered || !!focusSiteId)
+  useEffect(() => {
+    if (!radarReady || !radarEnabled) return
+    return watchRadar(rows => {
+      addSourceSites('lyra', rows)
+      setLoadedSourceIds(prev => new Set([...prev, 'lyra']))
+      setSourcesMeta(prev => ({ ...prev, lyra: { ...prev.lyra, cnt: rows.length } }))
+      updateSitesFromDataStore()
+    }, setRadarStale)
+  }, [radarReady, radarEnabled, updateSitesFromDataStore])
   // The bar's 100 %, the READY stamp and ALL SYSTEMS NOMINAL mean this moment too
   useEffect(() => {
     if (loadingComplete) setLoadingProgress(100)
@@ -1995,6 +2012,11 @@ function AppContent() {
         onNewsFeedClick={() => setShowNewsFeed(prev => !prev)}
         isNewsFeedOpen={showNewsFeed}
       /></GlobeErrorBoundary>
+      {radarEnabled && radarStale !== null && (
+        <div role="status" style={{ position: 'fixed', bottom: 40, left: 16, zIndex: 12, padding: '6px 10px', color: '#ffda94', background: '#121a22ee', fontSize: 12 }}>
+          Radar offline{radarStale && ' ? Last checked ' + new Date(radarStale).toLocaleString()}
+        </div>
+      )}
       <FilterPanel
         categories={categoriesFromActiveSources}
         selectedCategories={selectedCategories}

@@ -230,7 +230,7 @@ it('routes new evidence to the exact globe site and only verifies explicit times
   const id = rows[0].id
   const site = { ...rows[0], event_kind: 'new_evidence', enrichment_status: 'promoted', enrichment_score: null, site_id: id }
   const ref = detail(site).evidence[0]
-  history.replaceState(null, '', '#item=' + id)
+  history.replaceState(null, '', '#item=' + id + '&evidence=a')
   await mount([site], async () => Response.json({
     ...detail(site), evidence: [
       { ...ref, verified: true, event_id: 'a' },
@@ -240,6 +240,9 @@ it('routes new evidence to the exact globe site and only verifies explicit times
   }))
   expect(get('[role=dialog]')?.textContent).not.toContain('Data completeness')
   expect(get('.rd-globe-link')?.getAttribute('href')).toBe('/globe.html#focus=' + id)
+  expect(get('.rd-reference[aria-current=true]')?.textContent).toContain('At the opening')
+  expect(get('.rd-citation-link')?.getAttribute('href')).toBe('#item=' + id + '&evidence=a')
+  expect(get('.rd-unverified .rd-citation-link')).toBeNull()
   expect(get('[role=dialog] section')?.textContent).toContain('At the opening')
   expect(get('.rd-unverified')?.textContent).toContain('Undated')
   expect(get('.rd-unverified')?.textContent).toContain('Unsupported')

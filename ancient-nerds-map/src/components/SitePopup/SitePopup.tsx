@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { SiteData, PERIOD_COLORS, getSourceColor, getCategoryColor, getSourceInfo } from '../../data/sites'
 import { config } from '../../config'
+import { RadarEvidence } from './RadarEvidence'
 import { useOffline } from '../../contexts/OfflineContext'
 import { reportAchievementEvent } from '../../utils/cardApi'
 import { shareOrCopy } from '../../utils/share'
@@ -809,6 +810,10 @@ export default function SitePopup({
                 </div>
               </div>
             ) : (
+              <>
+              {(displaySite.sourceId === 'ancient_nerds' || displaySite.sourceId === 'lyra') && (
+                <RadarEvidence id={displaySite.id} />
+              )}
               <DescriptionSection
                 description={displaySite.description}
                 sourceId={displaySite.sourceId}
@@ -826,6 +831,7 @@ export default function SitePopup({
                 descriptionAttribution={descriptionDisclosure?.attribution}
                 showAttribution={fullPage}
               />
+              </>
             )}
 
           </div>

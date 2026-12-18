@@ -9,6 +9,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { filterReviews, type ReviewCase } from './radarQueue'
 import { config } from '../config'
 import { formatCoord } from '../utils/formatters'
 import { SiteBadges, CountryFlag, CopyButton } from './metadata'
@@ -39,6 +40,7 @@ interface TraceEntry {
 }
 
 export interface Proposal {
+  review_version: string
   id: string
   name: string
   aliases: string[]
@@ -78,10 +80,10 @@ export interface Proposal {
   evidence: Evidence[]
 }
 
-type ProposalStatus = 'review' | 'have_it' | 'approved' | 'merged' | 'rejected' | 'out_of_scope' | 'not_a_place'
+type ProposalStatus = 'all' | 'conflicts' | 'duplicates' | 'ready' | 'review' | 'have_it' | 'approved' | 'merged' | 'rejected' | 'out_of_scope' | 'not_a_place'
 
 const STATUS_CHIPS: Array<[ProposalStatus, string]> = [
-  ['review', 'To review'],
+  ['review', 'To review'], ['conflicts', 'Location conflicts'], ['duplicates', 'Possible duplicates'], ['ready', 'Ready to review'], ['all', 'All cases'],
   ['have_it', 'Already ours'],
   ['approved', 'Approved'],
   ['merged', 'Merged'],
@@ -148,7 +150,7 @@ function toSiteData(p: Proposal): SiteData {
 
 function SameAsPicker({ p, candidates, onPick, onClose }: {
   p: Proposal
-  candidates: Proposal[]
+  candidates: ReviewCase[]
   onPick: (otherId: string) => Promise<string | null>
   onClose: () => void
 }) {
@@ -156,8 +158,8 @@ function SameAsPicker({ p, candidates, onPick, onClose }: {
   const [error, setError] = useState<string | null>(null)
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return candidates
-      .filter(c => c.id !== p.id && (!q || c.name.toLowerCase().includes(q)))
+    return filterReviews(candidates, 'review', q)
+      .filter(c => c.kind === 'proposal' && c.id !== p.id)
       .slice(0, 8)
   }, [query, candidates, p.id])
   return (
@@ -185,7 +187,7 @@ function SameAsPicker({ p, candidates, onPick, onClose }: {
 
 function ProposalCard({ p, all, canReview, onViewSite, onApprove, onMerge, onSameAs, onReject }: {
   p: Proposal
-  all: Proposal[]
+  all: ReviewCase[]
   canReview: boolean
   onViewSite: (s: SiteData) => void
   onApprove: (id: string, overrides: Record<string, unknown>) => Promise<string | null>
@@ -369,105 +371,117 @@ function ProposalCard({ p, all, canReview, onViewSite, onApprove, onMerge, onSam
   )
 }
 
-export default function ProposalsReview({ token, isFounder, onViewSite, columnCount }: {
+export default function ProposalsReview({ token, isFounder, onViewSite, onNavigateRadar }: {
   token: string | null
   isFounder: boolean
   onViewSite: (s: SiteData) => void
+  onNavigateRadar?: (id: string) => void
   columnCount: number
 }) {
   const [status, setStatus] = useState<ProposalStatus>('review')
-  const [items, setItems] = useState<Proposal[]>([])
-  const [counts, setCounts] = useState<Record<string, number>>({})
-  const [total, setTotal] = useState(0)
+  const [cases, setCases] = useState<ReviewCase[]>([])
+  const [selected, select] = useState('')
+  const [search, setSearch] = useState('')
+  const [limit, setLimit] = useState(50)
+  const [detail, setDetail] = useState<Proposal>()
+  const [revision, refresh] = useState(0)
+  const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const headers = useCallback(() => ({ Authorization: 'Bearer ' + token }), [token])
+  const matches = useMemo(() => filterReviews(cases, status, search), [cases, status, search])
+  const lookup = useMemo(() => new Map(cases.map(c => [c.id, c])), [cases])
+  const active = lookup.get(selected)
 
-  const headers = useCallback((json = false): HeadersInit => ({
-    Authorization: `Bearer ${token}`,
-    ...(json ? { 'Content-Type': 'application/json' } : {}),
-  }), [token])
+  useEffect(() => {
+    if (!token || !isFounder) return
+    const request = new AbortController()
+    setLoading(true)
+    const path = selected ? '/proposals/' + selected : '/radar/review-index'
+    fetch(config.api.baseUrl + path, { headers: headers(), signal: request.signal, cache: 'no-store' })
+      .then(r => { if (!r.ok) throw new Error('Review unavailable (' + r.status + ')'); return r.json() })
+      .then(d => {
+        if (request.signal.aborted) return
+        if (selected) setDetail(d)
+        else setCases(d.items)
+      })
+      .catch(e => { if (!request.signal.aborted) setError(e.message) })
+      .finally(() => { if (!request.signal.aborted) setLoading(false) })
+    return () => request.abort()
+  }, [selected, revision, token, isFounder, headers])
 
-  const load = useCallback(async () => {
-    if (!token) { setError('Sign in as a founder to review proposals.'); return }
-    setLoading(true); setError(null)
+  const post = async (path: string, body?: unknown, otherId?: string): Promise<string | null> => {
+    if (!detail || detail.id !== selected) return 'Reload the case.'
+    const query = new URLSearchParams({review_version: detail.review_version})
+    if (otherId) query.set('other_version', lookup.get(otherId)?.review_version || '')
     try {
-      const r = await fetch(`${config.api.baseUrl}/proposals?status=${status}&limit=500`, { headers: headers() })
-      if (!r.ok) throw new Error(r.status === 403 ? 'Founder access required.' : `HTTP ${r.status}`)
-      const d = await r.json()
-      setItems(d.items); setCounts(d.counts); setTotal(d.total_count)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load')
-    } finally {
-      setLoading(false)
-    }
-  }, [token, status, headers])
-
-  useEffect(() => { load() }, [load])
-
-  const post = useCallback(async (path: string, body?: unknown): Promise<string | null> => {
-    const r = await fetch(`${config.api.baseUrl}/proposals/${path}`, {
-      method: 'POST', headers: headers(body !== undefined), ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-    })
-    if (!r.ok) {
-      const d = await r.json().catch(() => ({ detail: `HTTP ${r.status}` }))
-      return typeof d.detail === 'object' && d.detail?.message ? d.detail.message : String(d.detail || r.statusText)
-    }
-    return null
-  }, [headers])
-
-  const drop = (id: string) => setItems(prev => prev.filter(p => p.id !== id))
-  const onApprove = async (id: string, overrides: Record<string, unknown>) => {
-    const err = await post(`${id}/approve`, Object.keys(overrides).length ? overrides : undefined)
-    if (!err) { drop(id); load() }
-    return err
+      const r = await fetch(config.api.baseUrl + '/proposals/' + path + '?' + query, {
+        method: 'POST', headers: { ...headers(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}))
+        const msg = String(d.detail?.message || d.detail || r.statusText)
+        setError(msg)
+        if (r.status === 409) { select(''); setDetail(undefined); refresh(i => i + 1) }
+        return msg
+      }
+      setError('')
+      select('')
+      setDetail(undefined)
+      return null
+    } catch { setError('Decision not confirmed. Reload before retrying.'); return 'Connection lost.' }
   }
-  const onMerge = async (id: string, siteId: string) => {
-    const err = await post(`${id}/merge/${siteId}`)
-    if (!err) { drop(id); load() }
-    return err
+  function open(c: ReviewCase) {
+    setError('')
+    if (c.kind === 'radar') onNavigateRadar?.(c.id)
+    else { setDetail(undefined); select(c.id) }
   }
-  const onSameAs = async (id: string, otherId: string) => {
-    const err = await post(`${id}/same-as/${otherId}`)
-    if (!err) { drop(otherId); load() }
-    return err
-  }
-  const onReject = async (id: string) => {
-    const err = await post(`${id}/reject`)
-    if (err) alert(`Reject failed: ${err}`); else { drop(id); load() }
-  }
-
-  const reviewCount = (counts.new ?? 0) + (counts.needs_decision ?? 0)
-
+  if (!isFounder || !token) return null
+  const label = (c: ReviewCase) => [c.name, c.country, c.wikidata_id].filter(Boolean).join(' · ')
   return (
     <div className="proposals-review">
-      <div className="lyra-filter-group proposals-filter">
-        <div className="lyra-discoveries-filter-chips">
-          {STATUS_CHIPS.map(([val, label]) => {
-            const n = val === 'review' ? reviewCount : (counts[val] ?? 0)
-            return (
-              <button key={val} className={`news-page-chip${status === val ? ' active' : ''}`} onClick={() => setStatus(val)}>
-                {label}{n ? ` ${n}` : ''}
-              </button>
-            )
+      {error && <div role="alert" className="news-page-error">{error}</div>}
+      {loading && <div role="status" className="news-page-loading">Loading…</div>}
+      {active ? <>
+        <button className="news-page-chip" onClick={() => { select(''); setError('') }}>← Queue</button>
+        {active.conflict && <p role="status">Location disputed. Verify the country and coordinates before approval.</p>}
+        {active.related.length > 0 && <div className="lyra-discoveries-filter-chips">
+          Compare with {active.related.map(id => {
+            const c = lookup.get(id)
+            return c && <button className="news-page-chip" key={id} onClick={() => open(c)}>{label(c)}</button>
           })}
+        </div>}
+        {detail?.id === selected && <ProposalCard key={detail.id} p={detail} all={cases} canReview={isFounder} onViewSite={onViewSite}
+          onApprove={(id, edits) => post(id + '/approve', edits)}
+          onMerge={(id, site) => post(id + '/merge/' + site)}
+          onSameAs={(id, other) => post(id + '/same-as/' + other, undefined, other)}
+          onReject={async id => { await post(id + '/reject') }} />}
+      </> : <>
+        <div className="lyra-discoveries-filter-chips">
+          {STATUS_CHIPS.map(([val, title]) => (
+            <button key={val} className={'news-page-chip' + (status === val ? ' active' : '')}
+                    onClick={() => { setStatus(val); setLimit(50) }}>{title}</button>
+          ))}
         </div>
-      </div>
-      {error && <div className="news-page-error">{error}</div>}
-      {!error && !loading && items.length === 0 && (
-        <div className="news-page-empty">Nothing here. {status === 'review' ? 'The queue is empty.' : ''}</div>
-      )}
-      <div className="lyra-discoveries-grid">
-        {Array.from({ length: columnCount }, (_, col) => (
-          <div key={col} className="lyra-discoveries-column">
-            {items.filter((_, i) => i % columnCount === col).map(p => (
-              <ProposalCard key={p.id} p={p} all={items} canReview={isFounder} onViewSite={onViewSite}
-                            onApprove={onApprove} onMerge={onMerge} onSameAs={onSameAs} onReject={onReject} />
-            ))}
+        <input type="search" className="radar-modal-input" placeholder="Name, alias, country or Wikidata ID"
+               aria-label="Search review cases" value={search} onChange={e => { setSearch(e.target.value); setLimit(50) }} />
+        <p aria-live="polite">{matches.length} cases</p>
+        {matches.slice(0, limit).map(c => (
+          <div key={c.id} style={{ borderBottom:'1px solid #ffffff20', padding:'6px 0' }}>
+            <button className="radar-merge-result" onClick={() => open(c)}>
+              <strong>{label(c)}</strong>
+              <span>{c.conflict && 'Location conflict · '}{c.status.replace(/_/g, ' ')} · {c.evidence_count ?? 0} mentions</span>
+            </button>
+            {c.related.length > 0 && <div className="lyra-discoveries-filter-chips">Compare
+              {c.related.map(id => {
+                const other = lookup.get(id)
+                return other && <button key={id} className="news-page-chip" onClick={() => open(other)}>{label(other)}</button>
+              })}
+            </div>}
           </div>
         ))}
-      </div>
-      {loading && <div className="news-page-loading">Loading…</div>}
-      {!loading && total > items.length && <div className="news-page-empty">Showing {items.length} of {total}.</div>}
+        {limit < matches.length && <button className="news-page-chip" onClick={() => setLimit(n => n + 50)}>Show 50 more</button>}
+      </>}
     </div>
   )
 }

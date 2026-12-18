@@ -103,18 +103,38 @@ function evidenceTime(seconds: number | null) {
   return seconds == null ? 'No timestamp' : Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 
-export function RadarSources({ item }: { item: Pick<Detail, 'evidence' | 'facts'> }) {
+function readCitation() {
+  return new URLSearchParams(location.hash.slice(1)).get('evidence')
+}
+
+export function RadarSources({ item, siteId }: { item: Pick<Detail, 'evidence' | 'facts'>; siteId?: string | null }) {
+  const [citation, setCitation] = useState(readCitation)
+  const current = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!siteId) return
+    const change = () => setCitation(readCitation())
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [siteId])
+  useLayoutEffect(() => {
+    current.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [citation, item])
   const verified = item.evidence.filter(ref => ref.verified && ref.timestamp_seconds != null)
   const unverified = item.evidence.filter(ref => !ref.verified || ref.timestamp_seconds == null)
   const linked = new Set(item.evidence.flatMap(ref => ref.facts))
   const unlinked = item.facts?.filter(fact => !linked.has(fact)) ?? []
   function reference(ref: Evidence) {
+    const link = siteId && ref.verified && ref.timestamp_seconds != null && ref.event_id
+      ? '#item=' + encodeURIComponent(siteId) + '&evidence=' + encodeURIComponent(ref.event_id) : null
+    const selected = !!link && citation === ref.event_id
     return (
-      <article key={ref.event_id || ref.video_id + '-' + ref.timestamp_seconds} className="rd-reference">
+      <article key={ref.event_id || ref.video_id + '-' + ref.timestamp_seconds} className="rd-reference"
+        ref={selected ? current : undefined} aria-current={selected || undefined}>
         <a href={ref.deep_url} target="_blank" rel="noopener noreferrer">
           {ref.channel_name || 'YouTube'} · {evidenceTime(ref.timestamp_seconds)} ↗
         </a>
         <small>{formatDate(ref.published_at)}</small>
+        {link && <a className="rd-citation-link" href={link}>Link to this citation</a>}
         {ref.facts.map(fact => <p key={fact}>{fact}</p>)}
       </article>
     )
@@ -180,7 +200,7 @@ function Details({ row, onClose }: { row: RadarSummary; onClose: () => void }) {
         {detail && (
           <>
             {detail.description && <p>{detail.description}</p>}
-            <RadarSources item={detail} />
+            <RadarSources item={detail} siteId={row.site_id} />
             {row.site_id && !row.location_conflict && <a className="rd-globe-link" href={globeUrlForSite(row.site_id)}>View on the main globe ↗</a>}
             {detail.wikipedia_url && /^https?:\/\//i.test(detail.wikipedia_url) && (
               <a className="rd-globe-link" href={detail.wikipedia_url} target="_blank" rel="noopener noreferrer">Wikipedia ↗</a>

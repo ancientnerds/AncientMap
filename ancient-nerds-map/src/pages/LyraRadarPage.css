@@ -1357,3 +1357,6 @@
   .rd-tools { padding-top: 5px; }
   .rd-discover > .rd-filters { max-height: 24dvh; }
 }
+
+.rd-reference[aria-current="true"] { border-left: 3px solid #58e1ce; padding-left: 12px; }
+.rd-reference .rd-citation-link { display: block; font-size: 12px; margin-block: 4px; }

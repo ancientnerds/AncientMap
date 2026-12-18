@@ -60,8 +60,10 @@ export function ApproveModal({ item, onSubmit, onClose }: ApproveModalProps) {
     // Send only fields that differ from the item (server merges over stored values)
     const overrides: Record<string, unknown> = {}
     if (name.trim() && name.trim() !== item.display_name) overrides.name = name.trim()
-    if (latNum != null && latNum !== item.lat) overrides.lat = latNum
-    if (lonNum != null && lonNum !== item.lon) overrides.lon = lonNum
+    if (latNum != null && lonNum != null && (latNum !== item.lat || lonNum !== item.lon)) {
+      overrides.lat = latNum
+      overrides.lon = lonNum
+    }
     if (country.trim() && country.trim() !== (item.country ?? '')) overrides.country = country.trim()
     if (siteType.trim() && siteType.trim() !== (item.site_type ?? '')) overrides.site_type = siteType.trim()
     if (periodStart.trim() !== '' && Number(periodStart) !== item.period_start) overrides.period_start = Number(periodStart)
