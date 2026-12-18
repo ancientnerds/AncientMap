@@ -13,6 +13,7 @@ Only founders see rejections and the original community submissions.
 
 import json
 import logging
+import os
 import uuid
 from datetime import UTC, datetime
 from typing import Literal
@@ -740,7 +741,10 @@ def get_radar_item(
 @router.get("/revision")
 def get_revision(response: Response, db: Session = Depends(get_db)):
     response.headers["Cache-Control"] = "no-store"
-    return {"revision": current_revision(db)}
+    return {
+        "revision": current_revision(db),
+        "globe_enabled": os.environ.get("RADAR_GLOBE_ENABLED") != "0",
+    }
 
 
 @router.get("/index")
@@ -762,11 +766,9 @@ def get_index(response: Response, db: Session = Depends(get_db)):
 
 @router.get("/globe")
 def get_globe(response: Response, db: Session = Depends(get_db)):
-    import os
-
-    version = get_revision(response, db)["revision"]
-    sites = [] if os.environ.get("RADAR_GLOBE_ENABLED") == "0" else public_sites(db, globe=True)
-    return {"revision": version, "sites": sites, "updated_at": datetime.now(UTC).isoformat()}
+    state = get_revision(response, db)
+    sites = public_sites(db, globe=True) if state["globe_enabled"] else []
+    return {**state, "sites": sites, "updated_at": datetime.now(UTC).isoformat()}
 
 
 @router.get("/sites/{site_id}/evidence")

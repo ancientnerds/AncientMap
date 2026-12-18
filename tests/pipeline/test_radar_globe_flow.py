@@ -1,13 +1,22 @@
-"""YouTube → reviewed candidate → public globe. PostgreSQL fixture uses only temporary tables."""
+"""YouTube → reviewed candidate → public globe. SQL fixtures require a disposable database."""
 
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 from fastapi import HTTPException, Response
 
 from api.routes import proposals, radar
+
+
+def test_rollback_switch_is_visible_to_pollers_and_preserves_audit_data(monkeypatch):
+    db = MagicMock()
+    db.execute.return_value.scalar_one.return_value = 10
+    monkeypatch.setenv("RADAR_GLOBE_ENABLED", "0")
+    assert radar.get_revision(Response(), db) == {"revision": "10", "globe_enabled": False}
+    assert radar.get_globe(Response(), db)["sites"] == []
+    assert db.execute.call_count == 2
+    db.commit.assert_not_called()
 
 
 def test_zero_and_unknown_are_distinct_and_repeat_is_idempotent():

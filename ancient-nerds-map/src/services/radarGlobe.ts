@@ -54,6 +54,7 @@ export function radarSites(rows: Publication[]): Site[] {
 // An in-flight request may return after going offline, changing filters or leaving the page.
 export function watchRadar(apply: (sites: Site[]) => void, stale: (checked: string | null) => void, get = fetch) {
   let revision = ''
+  let enabled = true
   let active: AbortController | undefined
   function offline() {
     active?.abort()
@@ -72,14 +73,19 @@ export function watchRadar(apply: (sites: Site[]) => void, stale: (checked: stri
       return result.json()
     }
     try {
-      const next = revision && (await readPublic('/revision')).revision
+      const state = revision ? await readPublic('/revision') : null
       if (signal.aborted) return
-      if (!revision || next !== revision) {
+      if (state?.globe_enabled === false) {
+        if (enabled) apply([])
+        enabled = false
+        revision = state.revision
+      } else if (!enabled || !revision || state?.revision !== revision) {
         const payload = await readPublic('/globe')
         if (signal.aborted) return
         if (!payload.revision || !Array.isArray(payload.sites) ||
             (revision && BigInt(payload.revision) < BigInt(revision))) throw new Error('Invalid snapshot')
-        apply(radarSites(payload.sites))
+        enabled = payload.globe_enabled !== false
+        apply(enabled ? radarSites(payload.sites) : [])
         revision = payload.revision
         window.dispatchEvent(new Event(refreshed))
       }
