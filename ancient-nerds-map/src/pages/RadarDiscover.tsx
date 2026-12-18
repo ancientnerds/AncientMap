@@ -1,4 +1,7 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import AiNoticeBanner from '../components/layout/AiNoticeBanner'
+import PageStatsBar from '../components/layout/PageStatsBar'
+import RadarGuestCard from './RadarGuestCard'
 import { config } from '../config'
 import { globeUrlForSite } from '../constants/brand'
 import { shareOrCopy } from '../utils/share'
@@ -222,97 +225,163 @@ function Details({ row, onClose }: { row: RadarSummary; onClose: () => void }) {
   )
 }
 
-const ROW_HEIGHT = 122
-const BUFFER = 4
+const PAGE_SIZE = 24
+const COLUMN_WIDTH = 320
+const COLUMN_GAP = 12
 
 interface ResultsProps {
   rows: RadarSummary[]
   selected: string | null
-  onSelect: (id: string) => void
+  onSelect: (id: string | null) => void
   onHover: (id: string | null) => void
   seen: Set<string> | null
   hover: string | null
   hidden: boolean
   resetKey: string
+  desktopMap: boolean
+  onToggleGlobe: () => void
+  mobile: boolean
+  onReset: () => void
 }
 
-const Results = memo(function Results({ rows, selected, onSelect, onHover, seen, hover, hidden, resetKey }: ResultsProps) {
-  const list = useRef<HTMLDivElement>(null)
-  const [offset, setOffset] = useState(0)
-  const [height, setHeight] = useState(720)
-  const [focus, setFocus] = useState(0)
+const Results = memo(function Results({
+  rows, selected, onSelect, onHover, seen, hover, hidden, resetKey, desktopMap, onToggleGlobe, mobile, onReset,
+}: ResultsProps) {
+  const pane = useRef<HTMLDivElement>(null)
+  const grid = useRef<HTMLDivElement>(null)
+  const lastFocus = useRef<number | null>(null)
+  const focusAfterPage = useRef<number | null>(null)
+  const wasHidden = useRef(hidden)
+  const [columns, setColumns] = useState(1)
+  const [page, setPage] = useState(0)
+  const [showTop, setShowTop] = useState(false)
+  const pages = Math.ceil(rows.length / PAGE_SIZE)
+  const selectedIndex = selected ? rows.findIndex(row => row.id === selected) : -1
+  // The map and URL address the complete filtered index, independently of the visible page.
+  const currentPage = selectedIndex >= 0 ? Math.floor(selectedIndex / PAGE_SIZE) : Math.max(0, Math.min(page, pages - 1))
+  const start = currentPage * PAGE_SIZE
+  const visible = rows.slice(start, start + PAGE_SIZE)
+
   useLayoutEffect(() => {
-    const node = list.current!
-    const ro = new ResizeObserver(() => { if (node.clientHeight) setHeight(node.clientHeight) })
-    ro.observe(node)
-    return () => ro.disconnect()
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry.contentRect.width
+      if (width > 0) setColumns(Math.max(1, Math.floor((width + COLUMN_GAP) / (COLUMN_WIDTH + COLUMN_GAP))))
+    })
+    observer.observe(grid.current!)
+    return () => observer.disconnect()
   }, [])
 
   useLayoutEffect(() => {
-    const node = list.current!
-    node.scrollTop = 0
-    setOffset(0)
-    setFocus(0)
+    lastFocus.current = null
+    setPage(0)
+    pane.current!.scrollTop = 0
   }, [resetKey])
   useLayoutEffect(() => {
-    if (!selected || hidden) return
-    const node = list.current!
-    const index = rows.findIndex(row => row.id === selected)
-    if (index < 0) return
-    setFocus(index)
-    const top = index * ROW_HEIGHT
-    if (top < node.scrollTop || top + ROW_HEIGHT > node.scrollTop + height) {
-      node.scrollTop = Math.max(0, top - (height - ROW_HEIGHT) / 2)
-      setOffset(node.scrollTop)
+    if (selectedIndex >= 0 || currentPage !== page) setPage(currentPage)
+    pane.current!.scrollTop = 0
+  }, [currentPage])
+  useLayoutEffect(() => {
+    if (hidden) {
+      wasHidden.current = true
+      return
     }
-  }, [selected, hidden, rows, height])
+    const selectedCard = selectedIndex >= 0 ? cardButton(selectedIndex) : null
+    if (selectedCard) selectedCard.closest<HTMLElement>('[data-radar-id]')?.scrollIntoView?.({ block: 'nearest' })
+    if (wasHidden.current) {
+      wasHidden.current = false
+      const previous = lastFocus.current == null ? null : cardButton(lastFocus.current)
+      const bounds = pane.current!.getBoundingClientRect()
+      const inView = (el: HTMLElement) => {
+        const rect = el.getBoundingClientRect()
+        return rect.bottom > bounds.top && rect.top < bounds.bottom
+      }
+      const target = selectedCard ?? (previous && (!bounds.height || inView(previous)) ? previous : null)
+        ?? [...grid.current!.querySelectorAll<HTMLElement>('[data-radar-open]')].find(inView)
+        ?? cardButton(start) ?? pane.current
+      target?.focus({ preventScroll: true })
+    }
+  }, [selectedIndex, hidden, start])
+  useLayoutEffect(() => {
+    if (focusAfterPage.current != null) {
+      cardButton(focusAfterPage.current)?.focus()
+      focusAfterPage.current = null
+    }
+  }, [start])
 
-  const start = Math.max(0, Math.min(rows.length - 1, Math.floor(offset / ROW_HEIGHT)) - BUFFER)
-  const end = Math.min(rows.length, start + Math.ceil(height / ROW_HEIGHT) + BUFFER * 2)
-  const firstVisible = Math.min(rows.length - 1, Math.floor(offset / ROW_HEIGHT))
-  const tabStop = focus >= firstVisible && focus * ROW_HEIGHT < offset + height ? focus : firstVisible
-  function move(next: number) {
-    const node = list.current!
-    const i = Math.max(0, Math.min(next, rows.length - 1))
-    setFocus(i)
-    if (i * ROW_HEIGHT < node.scrollTop) node.scrollTop = i * ROW_HEIGHT
-    if ((i + 1) * ROW_HEIGHT > node.scrollTop + height) node.scrollTop = (i + 1) * ROW_HEIGHT - height
-    setOffset(node.scrollTop)
-    requestAnimationFrame(() => node.querySelector<HTMLElement>('[data-row="' + i + '"]')?.focus({ preventScroll: true }))
+  function cardButton(index: number) {
+    return grid.current?.querySelector<HTMLElement>('[data-row="' + index + '"] [data-radar-open]')
   }
+  function changePage(next: number, focus?: number) {
+    if (next < 0 || next >= pages) return
+    if (selected) onSelect(null)
+    focusAfterPage.current = focus ?? null
+    lastFocus.current = null
+    onHover(null)
+    setPage(next)
+  }
+  function move(event: React.KeyboardEvent, index: number) {
+    if (!(event.target as HTMLElement).closest('[data-radar-open]')) return
+    const keys: Record<string, number> = {
+      ArrowRight: index + 1, ArrowLeft: index - 1, ArrowUp: index - columns,
+      ArrowDown: index + columns, Home: 0, End: rows.length - 1,
+    }
+    if (!Object.prototype.hasOwnProperty.call(keys, event.key)) return
+    event.preventDefault()
+    const next = Math.max(0, Math.min(rows.length - 1, keys[event.key]))
+    const target = Math.floor(next / PAGE_SIZE)
+    if (target !== currentPage) changePage(target, next)
+    else cardButton(next)?.focus()
+  }
+
   return (
-    <div className="rd-list" ref={list} hidden={hidden} onScroll={e => setOffset(e.currentTarget.scrollTop)}
-      role="group" aria-label="Radar results">
-      <div style={{ height: rows.length * ROW_HEIGHT, position: 'relative' }}>
-        {rows.slice(start, end).map((row, i) => {
-          const index = start + i
-          const warning = [locationLabel(row), row.is_speculative ? 'Speculative' : ''].filter(Boolean).join(' · ')
-          return (
-            <button type="button" className={'rd-row' + (row.id === hover ? ' is-hovered' : '')}
-              key={row.id} data-radar-id={row.id} data-row={index} aria-pressed={selected === row.id}
-              style={{ top: index * ROW_HEIGHT, height: ROW_HEIGHT - 6 }}
-              tabIndex={tabStop === index ? 0 : -1}
-              onMouseEnter={() => onHover(row.id)} onMouseLeave={() => onHover(null)}
-              onFocus={() => setFocus(index)} onClick={() => onSelect(row.id)}
-              onKeyDown={e => {
-                const keys: Record<string, number> = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: rows.length - 1 }
-                if (Object.prototype.hasOwnProperty.call(keys, e.key)) { e.preventDefault(); move(keys[e.key]) }
-              }}>
-              <span className="rd-row-top">
-                <span className={row.event_kind === 'new_place' ? 'rd-place' : 'rd-evidence'}>
-                  {kindLabel(row)}{seen && !seen.has(eventKey(row)) ? ' • Unread' : ''}
-                </span>
-                <span>{formatDate(eventTime(row))}</span>
-              </span>
-              <strong title={row.display_name}>{row.display_name}</strong>
-              <span className="rd-region">{[row.country, row.site_type, row.period_name].filter(Boolean).join(' · ') || 'Region unknown'}</span>
-              <span className="rd-row-bottom">{statusLabel(row)} · {sourceLabel(row)}
-                {warning && <span className="rd-warning">{warning}</span>}
-              </span>
-            </button>
-          )
-        })}
+    <div className="radar-split-cards" ref={pane} hidden={hidden} role="group" aria-label="Radar results" tabIndex={-1}
+      style={{ ['--radar-column-width' as string]: COLUMN_WIDTH + 'px' }}
+      onScroll={e => setShowTop(e.currentTarget.scrollTop > 400)}>
+      <div className="radar-results-tools">
+        {!mobile && <button className="radar-globe-toggle" onClick={onToggleGlobe}
+          title={desktopMap ? 'Hide the globe and widen the list' : 'Show the globe'}>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="2" y1="12" x2="22" y2="12" />
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+          </svg>
+          {desktopMap ? 'Hide globe' : 'Show globe'}
+        </button>}
+        {pages > 1 && <nav aria-label="Results pages" className="lyra-discoveries-filter-chips">
+          <button className="news-page-chip" disabled={!currentPage} aria-label="Previous results"
+            onClick={() => changePage(currentPage - 1)}>‹ Previous</button>
+          <span>{currentPage + 1} / {pages}</span>
+          <button className="news-page-chip" disabled={currentPage + 1 >= pages} aria-label="Next results"
+            onClick={() => changePage(currentPage + 1)}>Next ›</button>
+        </nav>}
       </div>
+      <AiNoticeBanner />
+      {!rows.length && <div className="news-page-empty">
+        No matches. <button className="news-page-chip" onClick={onReset}>Clear filters</button>
+      </div>}
+      <div className="lyra-discoveries-grid" ref={grid}>
+        {Array.from({ length: columns }, (_, column) => (
+          <div key={column} className="lyra-discoveries-column">
+            {visible.map((row, i) => i % columns === column && (
+              <div key={row.id} data-radar-id={row.id} data-row={start + i}
+                className={'radar-guest-wrap' + (row.id === hover ? ' is-hovered' : '')}
+                onMouseEnter={() => onHover(row.id)} onMouseLeave={() => onHover(null)}
+                onFocus={() => { lastFocus.current = start + i; onHover(row.id) }}
+                onBlur={() => onHover(null)} onKeyDown={e => move(e, start + i)}>
+                {seen && !seen.has(eventKey(row)) && <span className="radar-unread">Unread</span>}
+                <RadarGuestCard row={row} selected={selected === row.id} onSelect={onSelect} priority={i < columns} />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      {showTop && <button className="lyra-scroll-top" aria-label="Scroll to top" onClick={() =>
+        pane.current?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+      }>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="M12 19V5M5 12l7-7 7 7" />
+        </svg>
+      </button>}
     </div>
   )
 })
@@ -346,15 +415,12 @@ export default function RadarDiscover() {
   const [desktopScan, setDesktopScan] = useState(true)
   const mobile = useMedia('(max-width: 768px)')
   const reduced = useMedia('(prefers-reduced-motion: reduce)')
-  const mapActive = !mobile || mobileMap
-  const mounted = useRef(false)
+  const [desktopMap, setDesktopMap] = useState(true)
+  const mapActive = mobile ? mobileMap : desktopMap
   const container = useRef<HTMLDivElement>(null)
   const { data, checked, error, refresh } = useIndex()
   const items = data?.items ?? empty
 
-  useEffect(() => {
-    if (mapActive) mounted.current = true
-  }, [mapActive])
   useEffect(() => {
     const update = () => { setId(readId()); setDetailsOpen(true) }
     window.addEventListener('hashchange', update)
@@ -396,46 +462,54 @@ export default function RadarDiscover() {
     saveLocal(SEEN_KEY, null)
     select(null)
   }
-  const switchFocus = useRef(false)
-  useLayoutEffect(() => {
-    if (!switchFocus.current || mobileMap) return
-    switchFocus.current = false
-    const selector = selected ? '[data-radar-id][aria-pressed=true]' : '[data-radar-id][tabindex="0"]'
-    const target = container.current?.querySelector<HTMLElement>(selector)
-    if (target) target.focus({ preventScroll: true })
-    else if (selected) {
-      // A distant pin must first bring its row into the rendered window.
-      const id = requestAnimationFrame(() => container.current?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true }))
-      return () => cancelAnimationFrame(id)
-    }
-  }, [mobileMap, selected])
-
   function closeDetails() {
-    select(null)
-    const target = mobile && mobileMap ? '[aria-label="Show list"]' : '[data-radar-id][aria-pressed=true]'
+    const target = mobile && mobileMap ? '[aria-label="Show list"]' : '[data-radar-id] [data-radar-open][aria-pressed=true]'
     container.current?.querySelector<HTMLElement>(target)?.focus({ preventScroll: true })
+    select(null)
+  }
+
+  function toggleGlobe() {
+    if (mobile) {
+      setMobileMap(!mobileMap)
+      setExpanded(false)
+      setDetailsOpen(false)
+    } else {
+      setDesktopMap(!desktopMap)
+    }
+    setHover(null)
   }
 
   return (
     <div className="rd-discover" ref={container}>
-      <div className="rd-tools">
+      <div className="lyra-discoveries-filters">
         <div className="rd-search">
-          <input type="search" placeholder={mobile ? 'Search places' : 'Search a place, alias or country'} aria-label="Search a place, alias or country"
-            value={filters.query} onChange={e => update({ query: e.target.value })} />
-          <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>Filters {expanded ? '−' : '+'}</button>
-          {mobile && <button aria-label={mobileMap ? 'Show list' : 'Show map'}
-            onClick={() => {
-              switchFocus.current = mobileMap
-              setMobileMap(!mobileMap)
-              setExpanded(false)
-              setDetailsOpen(false)
-            }}>{mobileMap ? 'List' : 'Map'}</button>}
+          <button className="radar-filter-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+            Filters
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"
+              style={{ transform: expanded ? 'rotate(180deg)' : 'none' }}><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+          <input type="search" placeholder={mobile ? 'Search places' : 'Search a place, alias or country'}
+            aria-label="Search a place, alias or country" value={filters.query} onChange={e => update({ query: e.target.value })} />
+          {mobile && <button className="radar-filter-toggle" aria-label="Show map" onClick={toggleGlobe}>Globe</button>}
         </div>
-        <div className="rd-feeds">
+        <div className="lyra-discoveries-filter-chips rd-feeds">
           {feedTabs.map(([key, title]) =>
-            <button key={key} data-event={key} aria-pressed={filters.event === key}
+            <button key={key} className={'news-page-chip' + (filters.event === key ? ' active' : '')}
+              data-event={key} aria-pressed={filters.event === key}
               onClick={() => update({ event: key })}>{title}</button>)}
         </div>
+        {(!mobile || expanded || filters.since || onlyViewport) && <div className="lyra-discoveries-filter-chips rd-saved">
+          <button data-since className={'news-page-chip' + (filters.since ? ' active' : '')}
+            aria-pressed={filters.since} disabled={!seen && !filters.since}
+            onClick={() => update({ since: !filters.since })}>New since last visit</button>
+          {onlyViewport && !mapActive && <button className="news-page-chip active" onClick={() => setOnlyViewport(false)}>
+            In map view only ×
+          </button>}
+          <button data-reset className="news-page-chip" onClick={reset} title="Clear saved filters and last visit on this device">Reset</button>
+        </div>}
       </div>
       {expanded && (
         <div className="rd-filters">
@@ -459,17 +533,15 @@ export default function RadarDiscover() {
             onChange={e => update({ speculative: e.target.checked })} />Include speculative reports</label>
         </div>
       )}
-      <div className="rd-tally">
-        <div role="status">
-          {data ? <><b>{rows.length}</b> results · {onlyViewport && viewport ? rows.length : points.length} mapped
-            {!onlyViewport && <> · {disputed} disputed · {result.length - points.length - disputed} unlocated</>}
-          </> : !error && 'Loading Radar…'}
-        </div>
-        <div className="rd-saved">
-          <button data-since aria-pressed={filters.since} disabled={!seen && !filters.since}
-            onClick={() => update({ since: !filters.since })}>New since last visit</button>
-          <button data-reset onClick={reset} title="Clear saved filters and last visit on this device">Reset</button>
-        </div>
+      <div role="status" className="radar-stats">
+        {data ? <PageStatsBar items={[
+          { value: rows.length, label: 'results' },
+          { value: onlyViewport && viewport ? rows.length : points.length, label: 'mapped', sep: '·' },
+          ...(!onlyViewport ? [
+            { value: disputed, label: 'disputed', sep: '·' as const },
+            { value: result.length - points.length - disputed, label: 'unlocated', sep: '·' as const },
+          ] : []),
+        ]} /> : !error && <div className="news-page-loading">Loading Radar…</div>}
       </div>
       {error && <div className="rd-message" role="alert">
         {checked ? 'Could not refresh. Last checked ' + checked.toLocaleString() : 'Radar unavailable.'}
@@ -485,27 +557,34 @@ export default function RadarDiscover() {
           <button onClick={() => select(null)}>Dismiss</button>
         </div>
       )}
-      {data && <div className="rd-split">
-        <section className="rd-map" hidden={!mapActive} aria-label="Interactive radar map">
-          {(mapActive || mounted.current) &&
-            <Suspense fallback={<p>Loading map…</p>}>
-              <RadarMap items={points} highlightId={hover} selectedId={selected?.id ?? null}
-                onPinItem={select} onHoverItem={setHover} scan={mapActive && scan && !reduced} onViewport={setViewport} />
-            </Suspense>}
+      {data && <div className={'radar-split-view' + (!mapActive ? ' globe-collapsed' : mobile ? ' radar-full-globe' : '')}>
+        <section className="radar-split-map" hidden={!mapActive} aria-label="Interactive radar map"
+          onKeyDown={e => { if (mobile && e.key === 'Escape') toggleGlobe() }}>
+          {mapActive && <Suspense fallback={<p>Loading globe…</p>}>
+            <RadarMap items={points} highlightId={hover} selectedId={selected?.id ?? null}
+              onPinItem={select} onHoverItem={setHover} scan={scan && !reduced} onViewport={setViewport} />
+          </Suspense>}
           <div className="rd-map-tools">
-            <button disabled={!viewport} aria-pressed={onlyViewport} onClick={() => setOnlyViewport(!onlyViewport)}>
+            {mobile && mobileMap && <button className="radar-filter-toggle" autoFocus aria-label="Show list" onClick={toggleGlobe}>
+              ‹ List
+            </button>}
+            <button className={'news-page-chip' + (onlyViewport ? ' active' : '')}
+              disabled={!viewport} aria-pressed={onlyViewport} onClick={() => setOnlyViewport(!onlyViewport)}>
               In map view only
             </button>
-            {!reduced && <button aria-pressed={scan} onClick={() => mobile ? setMobileScan(!scan) : setDesktopScan(!scan)}>
+            {!reduced && <button className="news-page-chip" aria-pressed={scan}
+              onClick={() => mobile ? setMobileScan(!scan) : setDesktopScan(!scan)}>
               {scan ? 'Pause scan' : 'Start scan'}
             </button>}
           </div>
+          <div className="radar-event-legend">
+            <span className="rd-place">● New places</span>
+            <span className="rd-evidence">● New evidence</span>
+          </div>
         </section>
         <Results rows={rows} onSelect={select} onHover={setHover} hover={hover} seen={seen} selected={selected?.id ?? null}
-          hidden={mobile && mobileMap} resetKey={filterKey + onlyViewport} />
-        {rows.length === 0 && !(mobile && mobileMap) && <div className="rd-empty">
-          No matches. <button onClick={reset}>Clear filters</button>
-        </div>}
+          hidden={mobile && mobileMap} resetKey={filterKey + onlyViewport} mobile={mobile} desktopMap={desktopMap}
+          onToggleGlobe={toggleGlobe} onReset={reset} />
         {selected && detailsOpen && <Details key={selected.id + data.revision} row={selected} onClose={closeDetails} />}
       </div>}
     </div>

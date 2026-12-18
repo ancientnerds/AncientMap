@@ -3,6 +3,16 @@ import { normalizeForSearch } from '../utils/searchUtils'
 
 export interface RadarSummary extends RadarMapItem {
   original_name: string | null
+  thumbnail_url?: string | null
+  screenshot_url?: string | null
+  wikipedia_url?: string | null
+  wikidata_id?: string | null
+  description?: string | null
+  speculative_tag?: string | null
+  avg_significance?: number | null
+  confidence?: string | null
+  data_sources?: string[]
+  source?: string | null
   aliases: string[]
   event_kind: 'new_place' | 'new_evidence'
   first_seen: string | null

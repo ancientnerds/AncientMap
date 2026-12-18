@@ -25,6 +25,7 @@ from api.routes.radar import (
 
 LIST_SQL = _build_radar_query(_STATUS_CLAUSES["enriched"], "c.id")
 ITEM_SQL = _build_radar_query(_VISIBLE_CLAUSE, "c.id", single_id=True)
+INDEX_SQL = _build_radar_query(_STATUS_CLAUSES["enriched"], "c.id", summary=True)
 
 
 def _strip_comments(sql: str) -> str:
@@ -51,6 +52,25 @@ class TestFiltersActuallyFilter:
         """A card with no news items is not speculative — COALESCE, not NULL."""
         where = _outer_where(LIST_SQL)
         assert "COALESCE(va.is_speculative, false) = false" in where
+
+    def test_list_index_and_detail_share_warnings_without_relinking_old_stories(self):
+        for sql in (LIST_SQL, INDEX_SQL, ITEM_SQL):
+            assert "uc.enrichment_data->>'speculative_tag'" in sql
+            hints = sql.split("speculative_hints AS (")[1].split("),")[0]
+            assert "site_name_extracted" in hints and "speculative_tag" in hints
+            assert "site_id" not in hints and "news_id" not in hints
+            links = sql.split("links AS (\n            SELECT ck.id")[1].split("UNION")[0]
+            assert "ni.speculative_tag IS NULL" in links
+            assert "ni.news_category IS DISTINCT FROM 'speculative'" in links
+            assert "c.risk_tag IS NULL" in _outer_where(sql)
+            assert "hint.id IS NULL" in _outer_where(sql)
+
+    def test_index_batches_aliases_and_omits_large_or_private_details(self):
+        assert "SELECT DISTINCT ON (p.contribution_id)" in INDEX_SQL
+        assert "SELECT p.aliases FROM site_proposals" not in INDEX_SQL
+        assert "NULL AS enrichment_data" in INDEX_SQL
+        assert "jsonb_agg" not in INDEX_SQL
+        assert "reviewed_sources" not in INDEX_SQL and "reasoning" not in INDEX_SQL
 
 
 class TestEvidenceJoin:

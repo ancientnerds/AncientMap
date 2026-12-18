@@ -1,77 +1,56 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import * as THREE from 'three'
 import { afterEach, expect, it, vi } from 'vitest'
 import RadarMap, { type RadarMapItem } from '../RadarMap'
+import { radarSites, projectRadarSites, nearestRadarSite } from '../radarProjection'
 
-const state = vi.hoisted(() => ({
-  listeners: new Map<string, (event?: object) => void>(),
-  points: vi.fn(),
-  line: vi.fn(),
-  query: vi.fn(() => [{ properties: { id: 'site' } }]),
-}))
-
-vi.mock('../../config/mapboxConstants', () => ({ MAPBOX: { ACCESS_TOKEN: 'test' } }))
-vi.mock('../../utils/mapboxTheme', () => ({ setupDarkFog() {}, applyDarkTealTheme() {} }))
-vi.mock('mapbox-gl', () => ({ default: {
-  Map: class {
-    style = true
-    on(key: string, fn: () => void) { state.listeners.set(key, fn) }
-    off(key: string) { state.listeners.delete(key) }
-    addSource() {}
-    addLayer() {}
-    getSource(key: string) {
-      if (!this.style) throw new Error('Already disposed')
-      return { setData: key === 'radar-sites' ? state.points : state.line }
-    }
-    getContainer() { return { clientWidth: 700 } }
-    remove() { this.style = false }
-    setFeatureState() {}
-    removeFeatureState() {}
-    isSourceLoaded() { return true }
-    queryRenderedFeatures = state.query
-  },
-} }))
+const site = (id: string, lon: number | null, lat: number | null): RadarMapItem => ({
+  id, display_name: id, lon, lat, country: null, period_name: null, mention_count: 1,
+  enrichment_status: 'enriched', enrichment_score: 70, site_type: null, event_kind: 'new_place',
+})
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  vi.clearAllMocks()
-  state.listeners.clear()
+  vi.restoreAllMocks()
 })
 
-it('queries only after rendering and keeps the point source stable while the user hovers', async () => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  let intersect!: (entries: { isIntersecting: boolean }[]) => void
-  vi.stubGlobal('IntersectionObserver', class {
-    constructor(callback: typeof intersect) { intersect = callback }
-    observe() {}
-    disconnect() {}
-  })
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
-  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
-  vi.stubGlobal('requestAnimationFrame', vi.fn(() => 1))
-  vi.stubGlobal('cancelAnimationFrame', vi.fn())
-  const root = createRoot(document.createElement('div'))
-  const onViewport = vi.fn()
-  const items = [{ id: 'site', lon: 12, lat: 20 }] as RadarMapItem[]
-  const draw = (hover: string | null) => root.render(<RadarMap items={items} scan highlightId={hover}
-    selectedId={null} onHoverItem={vi.fn()} onPinItem={vi.fn()} onViewport={onViewport} />)
+it('only builds a point cloud for the given undisputed Radar rows, including zero degrees', () => {
+  const sites = radarSites([
+    site('start', 0, 0), { ...site('paper', 20, -40), event_kind: 'new_evidence' },
+    { ...site('held', 14, 33), location_conflict: true }, site('bad', 190, 0),
+    site('missing', null, 0), site('NaN', 0, NaN),
+  ])
+  expect(sites.map(s => [s.id, s.coordinates, s.sourceId])).toEqual([
+    ['start', [0, 0], 'new_place'], ['paper', [20, -40], 'new_evidence'],
+  ])
+})
 
-  await act(async () => draw(null))
-  act(() => state.listeners.get('load')!())
-  act(() => state.listeners.get('sourcedata')!({ sourceId: 'radar-sites' }))
-  expect(state.query).not.toHaveBeenCalled()
-  act(() => state.listeners.get('render')!())
-  expect(onViewport).toHaveBeenCalledWith(new Set(['site']))
-  act(() => state.listeners.get('render')!())
-  expect(state.query).toHaveBeenCalledTimes(1)
-  await act(async () => draw('site'))
-  expect(state.points).toHaveBeenCalledTimes(1)
-  expect(requestAnimationFrame).toHaveBeenCalledTimes(1)
-  act(() => intersect([{ isIntersecting: false }]))
-  expect(cancelAnimationFrame).toHaveBeenCalledTimes(1)
-  act(() => intersect([{ isIntersecting: true }]))
-  expect(requestAnimationFrame).toHaveBeenCalledTimes(2)
+it('only picks the near hemisphere in pane coordinates and updates after rotation', () => {
+  const camera = new THREE.PerspectiveCamera(60, 0.6, 0.01, 100)
+  const sites = radarSites([site('front', -90, 0), site('rear', 90, 0), site('rim', 0, 0)])
+  const pos = new Float32Array([0, 0, 1, 0, 0, -1, 1, 0, 0])
+  for (const z of [2.4, -2.4]) {
+    camera.position.set(0, 0, z)
+    camera.lookAt(0, 0, 0)
+    camera.updateMatrixWorld()
+    const projected = projectRadarSites(sites, pos, camera, 360, 600)
+    expect(projected.size).toBe(1)
+    expect(nearestRadarSite(projected, 181, 296, 10)).toBe(z > 0 ? 'front' : 'rear')
+    expect(nearestRadarSite(projected, 0, 0, 10)).toBeNull()
+  }
+})
+
+it('leaves the list usable with a clear fallback when WebGL is unavailable', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  await act(async () => root.render(<RadarMap items={[]} scan={false} highlightId={null} selectedId={null}
+    onHoverItem={vi.fn()} onPinItem={vi.fn()} onViewport={vi.fn()} />))
+  expect(host.querySelector('.radar-map-unavailable')?.textContent).toContain('list')
   act(() => root.unmount())
-  expect(cancelAnimationFrame).toHaveBeenCalledTimes(2)
 })

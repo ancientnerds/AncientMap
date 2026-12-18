@@ -52,7 +52,8 @@ def test_no_public_rejections_or_disputed_coordinates():
     with pytest.raises(HTTPException) as error:
         radar.get_radar_item("00000000-0000-0000-0000-000000000001", Response(), db, None)
     assert error.value.status_code == 404
-    assert db.execute.call_args_list[0].args[1]["min_mentions"] == 0
+    assert str(db.execute.call_args_list[0].args[0]) == "SET LOCAL jit = off"
+    assert db.execute.call_args_list[1].args[1]["min_mentions"] == 0
 
 
 def test_geodesic_radius_and_batch_proof():

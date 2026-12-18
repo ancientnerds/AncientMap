@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from pipeline.lyra.config import VALID_SPECULATIVE_TAGS
 from pipeline.lyra.radar_policy import location_conflict, site_name, valid_pair
 from pipeline.normalizers.dates import viking_subjects
 
@@ -75,6 +76,12 @@ def evidence_refs(videos):
 def public_sites(db, site_id=None, *, globe=False):
     """Select publications and existing originals with new evidence. No historical opt-in."""
     condition = "s.id=CAST(:id AS uuid)" if site_id else "TRUE"
+    # Only images from citable references may accompany a published place.
+    # The globe does not need the extra join or the card-specific fields.
+    media = """
+          (array_agg(n.screenshot_url ORDER BY e.first_seen DESC,e.news_id)
+             FILTER (WHERE n.screenshot_url IS NOT NULL))[1] AS screenshot_url,
+          avg(n.significance) AS avg_significance,"""
     if globe:
         condition += " AND s.source_id='lyra'"
     rows = db.execute(
@@ -83,12 +90,15 @@ def public_sites(db, site_id=None, *, globe=False):
         SELECT e.site_id,max(e.first_seen) AS latest, count(distinct e.video_id) AS videos,
           count(distinct e.channel_id) AS channels,
           (array_agg(e.news_category ORDER BY e.first_seen DESC,e.news_id))[1] AS category,
+          {"" if globe else media}
           {"jsonb_agg(to_jsonb(e) || jsonb_build_object('verified',true) ORDER BY e.first_seen DESC,e.news_id)" if site_id else "NULL"} AS evidence
         FROM radar_visible_evidence e
+        {"" if globe else "JOIN news_items n ON n.id=e.news_id"}
         {"WHERE e.site_id=CAST(:id AS uuid)" if site_id else ""}
         GROUP BY e.site_id
       )
       SELECT s.*, r.latest,r.videos,r.channels,r.category,r.evidence,
+        {"" if globe else "r.screenshot_url,r.avg_significance,"}
         ARRAY(SELECT name FROM unified_site_names WHERE site_id=s.id AND name_type='alias') AS aliases
       FROM radar_visible_sites s LEFT JOIN refs r ON s.id=r.site_id
       WHERE {condition} AND (s.published_at IS NOT NULL OR r.latest IS NOT NULL)
@@ -101,6 +111,29 @@ def public_sites(db, site_id=None, *, globe=False):
         for row in rows
         if row.source_id == "ancient_nerds" or public_position(row._mapping)[0] is not None
     ]
+
+
+def _significance(value):
+    return round(float(value), 1) if value is not None else None
+
+
+def card_fields(row):
+    """Public badge and media fields shared by visitor cards and individual details."""
+    return {
+        "source": row.source,
+        "thumbnail_url": row.thumbnail_url,
+        "screenshot_url": row.latest_screenshot_url,
+        "wikipedia_url": row.wikipedia_url,
+        "wikidata_id": row.wikidata_id,
+        "is_speculative": row.is_speculative,
+        "speculative_tag": row.speculative_tag
+        if row.speculative_tag in VALID_SPECULATIVE_TAGS
+        else None,
+        "top_news_category": row.top_news_category,
+        "avg_significance": _significance(row.avg_significance),
+        "confidence": row.confidence if row.confidence in ("low", "medium", "high") else None,
+        "data_sources": row.data_sources,
+    }
 
 
 def published_item(site):
@@ -125,6 +158,7 @@ def published_item(site):
         "location_conflict": False,
         "aliases": [name for name in site["aliases"] if site_name(name)],
         "is_speculative": False,
+        "speculative_tag": None,
         "mention_count": site["videos"] or 0,
         "unique_channels": site["channels"] or 0,
         "unique_videos": site["videos"] or 0,
@@ -140,6 +174,9 @@ def published_item(site):
         "videos": evidence,
         "description": site["description"],
         "thumbnail_url": site["thumbnail_url"],
+        "screenshot_url": site["screenshot_url"],
+        "avg_significance": _significance(site["avg_significance"]),
+        "wikidata_id": None,
         "facts": [],
         "external_sources": [],
         "data_sources": [site["source_id"]],
@@ -161,6 +198,7 @@ def summaries(rows, sites):
         items.append(
             {
                 "id": row.id,
+                **card_fields(row),
                 "display_name": row.display_name,
                 "original_name": row.original_name,
                 "country": row.country,
@@ -173,8 +211,7 @@ def summaries(rows, sites):
                 "mention_count": row.mention_count,
                 "lat": lat,
                 "lon": lon,
-                "top_news_category": row.top_news_category,
-                "is_speculative": row.is_speculative,
+                "description": row.description[:280] if row.description else None,
                 "unique_channels": row.unique_channels,
                 "unique_videos": row.unique_videos,
                 "last_mentioned": last,
@@ -189,16 +226,14 @@ def summaries(rows, sites):
         )
     for site in sites:
         item = published_item(site)
+        if item["description"]:
+            item["description"] = item["description"][:280]
         for key in (
-            "description",
-            "thumbnail_url",
             "evidence",
             "videos",
             "facts",
             "external_sources",
-            "data_sources",
             "nearby_an_site",
-            "wikipedia_url",
         ):
             item.pop(key)
         items.append(item)

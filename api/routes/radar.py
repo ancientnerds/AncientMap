@@ -29,6 +29,7 @@ from api.services.radar_feed import (
     LOCK_CANDIDATE,
     PROPOSAL_VERSION,
     RADAR_VERSION,
+    card_fields,
     current_revision,
     evidence_refs,
     lock_review,
@@ -257,6 +258,12 @@ AND (uc.enrichment_status='enriched' OR EXISTS (
 _HOLD = "EXISTS (SELECT FROM radar_location_holds h WHERE h.contribution_id=uc.id AND h.resolved_at IS NULL)"
 
 
+def _prepare_radar_read(db: Session) -> None:
+    # PostgreSQL overestimates the expanded visibility views and spends seconds
+    # compiling plans for small feeds. Keep the change local to this transaction.
+    db.execute(text("SET LOCAL jit = off"))
+
+
 @router.get("/map")
 def get_radar_map_data(db: Session = Depends(get_db)):
     """Lightweight endpoint for map pins — just coords + display fields."""
@@ -265,6 +272,7 @@ def get_radar_map_data(db: Session = Depends(get_db)):
     if cached:
         return cached
 
+    _prepare_radar_read(db)
     rows = db.execute(
         text(f"""
         SELECT uc.id::text, uc.source, COALESCE(pub.name,uc.corrected_name, uc.name) AS display_name,
@@ -330,6 +338,12 @@ def _build_radar_query(
     if summary:
         details = "NULL AS videos, NULL AS all_facts"
 
+    # Project badges only. The index never fetches the JSON review, reasoning,
+    # source URLs or bulk research text from the enrichment record.
+    def populated(path: str) -> str:
+        return f"""(uc.enrichment_data #> '{{{path}}}')
+            NOT IN ('null'::jsonb, 'false'::jsonb, '0'::jsonb, '""'::jsonb, '[]'::jsonb, '{{}}'::jsonb)"""
+
     # Legacy contribution links and pages must use the final, approved fields.
     def field(name):
         if founder or summary:
@@ -343,7 +357,7 @@ def _build_radar_query(
                 uc.promoted_site_id, {RADAR_VERSION if founder else "NULL"} AS review_version,
                 {_HOLD} AS location_hold,
                 uc.source,
-                uc.source_url,
+                {"NULL AS source_url" if summary else "uc.source_url"},
                 uc.name,
                 {"uc.corrected_name" if founder or summary else "COALESCE(approved.name,uc.corrected_name) AS corrected_name"},
                 uc.enrichment_status,
@@ -356,11 +370,19 @@ def _build_radar_query(
                 {field("period_end")},
                 {field("thumbnail_url")},
                 uc.wikipedia_url,
-                uc.enrichment_data,
+                {"NULL AS enrichment_data" if summary else "uc.enrichment_data"},
+                NULLIF(trim(uc.enrichment_data->>'speculative_tag'), '') AS risk_tag,
+                uc.enrichment_data #>> '{{identification,confidence}}' AS confidence,
+                array_remove(ARRAY[
+                    CASE WHEN {populated("wikidata")} OR uc.wikidata_id IS NOT NULL THEN 'wikidata' END,
+                    CASE WHEN {populated("wikidata,wikipedia")} THEN 'wikipedia' END,
+                    CASE WHEN {populated("research")} THEN 'ai_research' END,
+                    CASE WHEN {populated("db_match")} THEN 'db_match' END
+                ], NULL) AS data_sources,
                 uc.created_at,
                 {field("lat")},
                 {field("lon")},
-                {field("description")},
+                {"left(uc.description, 280) AS description" if summary else field("description")},
                 uc.wikidata_id,
                 {_score_sql("uc")} AS computed_score
             FROM user_contributions uc
@@ -386,6 +408,20 @@ def _build_radar_query(
             UNION
             SELECT id, lower(trim(COALESCE(corrected_name, name))) FROM contrib
         ),
+        proposal_aliases AS (
+            SELECT DISTINCT ON (p.contribution_id) p.contribution_id, p.aliases
+            FROM site_proposals p JOIN contrib ac ON ac.id=p.contribution_id
+            WHERE p.status IN ('new','needs_decision')
+            ORDER BY p.contribution_id, p.id
+        ),
+        -- Historical name matches can warn even if an old story belongs to
+        -- another site. Only a flag crosses this boundary, never evidence.
+        speculative_hints AS (
+            SELECT DISTINCT ck.id
+            FROM contrib_keys ck
+            JOIN news_items flagged ON lower(trim(flagged.site_name_extracted)) = ck.name_key
+            WHERE flagged.speculative_tag IS NOT NULL OR flagged.news_category='speculative'
+        ),
         name_owners AS (
             SELECT id,lower(trim(name)) AS name_key FROM user_contributions WHERE source='lyra'
             UNION
@@ -406,12 +442,15 @@ def _build_radar_query(
             JOIN news_items ni ON lower(trim(ni.site_name_extracted)) = ck.name_key
             JOIN contrib owner ON owner.id=ck.id
             WHERE owner.source='lyra' AND ni.site_id IS NULL
+              AND ni.speculative_tag IS NULL AND ni.news_category IS DISTINCT FROM 'speculative'
               AND NOT EXISTS (SELECT FROM name_owners o WHERE o.name_key=ck.name_key AND o.id<>ck.id)
               AND NOT EXISTS (SELECT FROM explicit_links x WHERE x.news_id=ni.id)
             UNION
             SELECT c.id, n.id FROM contrib c JOIN news_items n ON n.site_id=c.promoted_site_id
             UNION
-            SELECT x.id, x.news_id FROM explicit_links x JOIN news_items n ON n.id=x.news_id
+            SELECT x.id, x.news_id FROM explicit_links x
+            JOIN contrib wanted ON wanted.id=x.id
+            JOIN news_items n ON n.id=x.news_id
             WHERE (n.site_id IS NULL OR EXISTS (SELECT FROM unified_sites ext WHERE ext.id=n.site_id
                 AND {not_retired("ext")} AND ext.source_id NOT IN ('ancient_nerds','lyra','ancient_nerds_community'))) AND NOT EXISTS (
                 SELECT FROM explicit_links alt WHERE alt.news_id=x.news_id AND alt.id<>x.id
@@ -463,8 +502,8 @@ def _build_radar_query(
             c.lon,
             c.description,
             c.wikidata_id,
-            {"NULL AS enrichment_data" if summary else "c.enrichment_data"},
-            (SELECT p.aliases FROM site_proposals p WHERE p.contribution_id=c.id AND p.status IN ('new','needs_decision') ORDER BY p.id LIMIT 1) AS aliases,
+            c.enrichment_data, c.confidence, c.data_sources,
+            pa.aliases,
             COALESCE(va.unique_videos, 0) AS unique_videos,
             COALESCE(va.unique_channels, 0) AS unique_channels,
             c.mention_count,
@@ -474,12 +513,15 @@ def _build_radar_query(
             va.latest_screenshot_url,
             va.avg_significance,
             va.top_news_category,
-            COALESCE(va.is_speculative, false) AS is_speculative,
-            va.speculative_tag
+            (COALESCE(va.is_speculative, false) OR c.risk_tag IS NOT NULL OR hint.id IS NOT NULL) AS is_speculative,
+            COALESCE(va.speculative_tag, c.risk_tag) AS speculative_tag
         FROM contrib c
+        LEFT JOIN proposal_aliases pa ON pa.contribution_id=c.id
+        LEFT JOIN speculative_hints hint ON hint.id=c.id
         LEFT JOIN video_agg va ON va.contrib_id = c.id
         WHERE (:news_category = 'all' OR va.top_news_category = :news_category)
-          AND (:hide_speculative = false OR COALESCE(va.is_speculative, false) = false)
+          AND (:hide_speculative = false OR (COALESCE(va.is_speculative, false) = false
+              AND c.risk_tag IS NULL AND hint.id IS NULL))
         ORDER BY {order_clause}
         {pagination}
     """
@@ -505,30 +547,13 @@ def _row_to_item(row, *, founder=False) -> dict:
     if row.period_start is not None:
         period_name = categorize_period(row.period_start)
 
-    confidence = None
     ai_reasoning = None
-    data_sources = []
     external_sources = []
     if row.enrichment_data and isinstance(row.enrichment_data, dict):
         external_sources = row.enrichment_data.get("external_sources", [])
         ident = row.enrichment_data.get("identification", {})
         if isinstance(ident, dict):
-            confidence = ident.get("confidence")
             ai_reasoning = ident.get("reasoning")
-        if row.enrichment_data.get("wikidata"):
-            data_sources.append("wikidata")
-            if isinstance(row.enrichment_data["wikidata"], dict) and row.enrichment_data[
-                "wikidata"
-            ].get("wikipedia"):
-                data_sources.append("wikipedia")
-        if row.enrichment_data.get("research"):
-            data_sources.append("ai_research")
-        if row.enrichment_data.get("db_match"):
-            data_sources.append("db_match")
-
-    # Add wikidata source if wikidata_id is present (even without enrichment_data)
-    if row.wikidata_id and "wikidata" not in data_sources:
-        data_sources.append("wikidata")
 
     # Derive commons_url from enrichment data
     commons_url = None
@@ -549,7 +574,7 @@ def _row_to_item(row, *, founder=False) -> dict:
 
     return {
         "id": row.id,
-        "source": row.source,
+        **card_fields(row),
         "display_name": row.display_name,
         "original_name": row.original_name,
         "enrichment_status": enrichment_status,
@@ -560,14 +585,7 @@ def _row_to_item(row, *, founder=False) -> dict:
         "period_name": period_name,
         "period_start": row.period_start,
         "period_end": row.period_end,
-        "thumbnail_url": row.thumbnail_url,
-        "screenshot_url": getattr(row, "latest_screenshot_url", None),
-        "avg_significance": round(float(row.avg_significance), 1) if row.avg_significance else None,
-        "top_news_category": getattr(row, "top_news_category", None),
-        "is_speculative": getattr(row, "is_speculative", False),
-        "speculative_tag": getattr(row, "speculative_tag", None),
         "ai_reasoning": ai_reasoning if founder else None,
-        "wikipedia_url": row.wikipedia_url,
         "lat": lat,
         "lon": lon,
         "location_conflict": conflict,
@@ -591,7 +609,6 @@ def _row_to_item(row, *, founder=False) -> dict:
         "site_id": row.site_id,
         "evidence": evidence_refs(row.videos),
         "description": row.description,
-        "wikidata_id": row.wikidata_id,
         "mention_count": row.mention_count,
         "facts": _flatten_facts(row.all_facts),
         "videos": _build_video_refs(row.videos),
@@ -599,8 +616,6 @@ def _row_to_item(row, *, founder=False) -> dict:
         "unique_channels": row.unique_channels,
         "last_mentioned": row.last_mentioned.isoformat() if row.last_mentioned else None,
         "external_sources": external_sources if founder else [],
-        "confidence": confidence,
-        "data_sources": data_sources,
         "commons_url": commons_url,
         "nearby_an_site": None,
     }
@@ -654,7 +669,7 @@ def get_radar(
     if founder:
         http_response.headers["Cache-Control"] = "private, no-store"
     else:
-        cache_key += ":v2:" + current_revision(db)
+        cache_key += ":v3:" + current_revision(db)
         cached = cache_get(cache_key)
         if cached:
             return cached
@@ -670,6 +685,7 @@ def get_radar(
 
     if founder and status == "enriched":
         order_clause = "(c.source = 'user') DESC, " + order_clause
+    _prepare_radar_read(db)
     contrib_rows = db.execute(
         text(_build_radar_query(_STATUS_CLAUSES[status], order_clause, founder=founder)),
         {
@@ -718,6 +734,7 @@ def get_radar_item(
     founder = bool(user and FOUNDER_ROLE_ID in (user.roles or []))
     response.headers["Vary"] = "Authorization"
     response.headers["Cache-Control"] = "private, no-store"
+    _prepare_radar_read(db)
     row = db.execute(
         text(_build_radar_query(_VISIBLE_CLAUSE, "c.id", single_id=True, founder=founder)),
         {
@@ -749,12 +766,13 @@ def get_revision(response: Response, db: Session = Depends(get_db)):
 
 @router.get("/index")
 def get_index(response: Response, db: Session = Depends(get_db)):
-    """Complete small visitor index. Detail and media are fetched on demand."""
+    """Public cards in two batches. Only full details and evidence need a separate request."""
     version = get_revision(response, db)["revision"]
-    key = f"radar:public:index:{version}"
+    key = f"radar:public:index:v3:{version}"
     cached = cache_get(key)
     if cached:
         return cached
+    _prepare_radar_read(db)
     rows = db.execute(
         text(_build_radar_query(_STATUS_CLAUSES["enriched"], "c.id", summary=True)),
         {"min_mentions": 0, "news_category": "all", "hide_speculative": False},
@@ -767,7 +785,11 @@ def get_index(response: Response, db: Session = Depends(get_db)):
 @router.get("/globe")
 def get_globe(response: Response, db: Session = Depends(get_db)):
     state = get_revision(response, db)
-    sites = public_sites(db, globe=True) if state["globe_enabled"] else []
+    if state["globe_enabled"]:
+        _prepare_radar_read(db)
+        sites = public_sites(db, globe=True)
+    else:
+        sites = []
     return {**state, "sites": sites, "updated_at": datetime.now(UTC).isoformat()}
 
 
@@ -775,6 +797,7 @@ def get_globe(response: Response, db: Session = Depends(get_db)):
 def site_evidence(site_id: str, response: Response, db: Session = Depends(get_db)):
     _require_uuid(site_id, 404, "Site not found")
     version = get_revision(response, db)["revision"]
+    _prepare_radar_read(db)
     sites = public_sites(db, site_id)
     return {
         "revision": version,
@@ -814,6 +837,7 @@ def get_review_index(
 ):
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["Vary"] = "Authorization"
+    _prepare_radar_read(db)
     items = [dict(row._mapping) for row in db.execute(text(REVIEW_SQL)).fetchall()]
     related: dict[str, set[str]] = {}
     for group in duplicate_groups(items):
@@ -871,6 +895,7 @@ def get_radar_stats(db: Session = Depends(get_db)):
         WHERE {_PUBLIC_RADAR}
     """)
 
+    _prepare_radar_read(db)
     row = db.execute(stats_query).fetchone()
 
     # The curated set, not all 1.76M unified_sites. This number is the thing a

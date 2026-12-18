@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import LyraRadarPage from '../LyraRadarPage'
+import type RadarMap from '../../components/RadarMap'
 
 const auth = vi.hoisted(() => ({ founder: false }))
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => auth.founder ? { token: 'test-token', user: { is_founder: true } } : { token: null, user: null } }))
@@ -11,11 +12,16 @@ vi.mock('../../components/ProposalsReview', () => ({
     <button id="review" onClick={() => onNavigateRadar(rows[0].id)}>Review candidate</button>,
 }))
 vi.mock('../../components/layout/PageHeader', () => ({ default: () => null }))
-vi.mock('../../components/layout/AiNoticeBanner', () => ({ default: () => null }))
 vi.mock('../../components/SitePopupOverlay', () => ({ SitePopupOverlay: () => null }))
 vi.mock('../../components/RadarMap', () => ({
-  default: ({ items, onPinItem }: { items: { id: string }[]; onPinItem: (id: string) => void }) =>
-    <button id="pins" onClick={() => items.length && onPinItem(items[items.length - 1].id)}>{items.length}</button>,
+  default: ({ items, onPinItem, onHoverItem, onViewport, highlightId, scan }: React.ComponentProps<typeof RadarMap>) => (
+    <>
+      <button id="pins" data-highlight={highlightId} data-scan={scan}
+        onMouseEnter={() => onHoverItem(items[0]?.id ?? null)} onMouseLeave={() => onHoverItem(null)}
+        onClick={() => items.length && onPinItem(items[items.length - 1].id)}>{items.length}</button>
+      <button id="view-north" onClick={() => onViewport(new Set([items[0].id]))}>Pan</button>
+    </>
+  ),
 }))
 
 const rows = Array.from({ length: 48 }, (_, index) => ({
@@ -68,7 +74,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('uses one public index for 48 excavations, 41 mapped, with a windowed list and local alias search', async () => {
+it('uses one public index for 48 excavations, 41 mapped, with paginated cards and local alias search', async () => {
   await mount()
   expect(get('#pins')?.textContent).toBe('41')
   expect(get('[role=status]')?.textContent).toContain('48')
@@ -100,7 +106,7 @@ it('opens a map point even with no mentions, preserves second zero and separates
   await mount([rows[0]])
   await click('#pins')
   expect(location.hash).toBe('#item=' + rows[0].id)
-  expect(get('[data-radar-id]')?.getAttribute('aria-pressed')).toBe('true')
+  expect(get('[data-radar-id] [data-radar-open]')?.getAttribute('aria-pressed')).toBe('true')
   expect(get('[role=dialog]')?.textContent).toContain('At the opening')
   expect(get('[role=dialog]')?.textContent).toContain('Data completeness 0%')
   expect(get('[role=dialog] a')?.textContent).toContain('0:00')
@@ -113,8 +119,8 @@ it('ignores late responses after the visitor selects another site', async () => 
   let finish!: (value: Response) => void
   await mount(rows.slice(0, 2), id => id === rows[0].id
     ? new Promise(resolve => { finish = resolve }) : Promise.resolve(Response.json(detail(rows[1]))))
-  await click('[data-radar-id="' + rows[0].id + '"]')
-  await click('[data-radar-id="' + rows[1].id + '"]')
+  await click('[data-radar-id="' + rows[0].id + '"] [data-radar-open]')
+  await click('[data-radar-id="' + rows[1].id + '"] [data-radar-open]')
   await act(async () => finish(Response.json(detail(rows[0]))))
   expect(get('[role=dialog]')?.textContent).toContain('Details of Temple 1')
   expect(host.textContent).not.toContain('Details of Temple 0')
@@ -139,8 +145,8 @@ it('starts phones in the list and keeps selection across map and list views', as
   await click('#pins')
   await click('[aria-label="Show list"]')
   expect(get('[role=dialog]')).toBeNull()
-  expect(document.activeElement).toBe(get('[aria-pressed=true][data-radar-id]'))
-  expect(get('[aria-pressed=true][data-radar-id]')?.textContent).toContain('Temple 2')
+  expect(document.activeElement).toBe(get('[data-radar-id] [data-radar-open][aria-pressed=true]'))
+  expect(get('[data-radar-id]:has([data-radar-open][aria-pressed=true])')?.textContent).toContain('Temple 2')
   expect(location.hash).toContain(rows[2].id)
 })
 
@@ -256,13 +262,15 @@ it('preserves scroll position and restores the keyboard focus when leaving the m
     matches: query.includes('max-width'), addEventListener() {}, removeEventListener() {},
   } as unknown as MediaQueryList))
   await mount()
-  const list = get('.rd-list')!
+  const list = get('.radar-split-cards')!
+  const remembered = get('[data-row="7"] [data-radar-open]')!
+  act(() => remembered.focus())
   list.scrollTop = 3200
   await act(async () => list.dispatchEvent(new Event('scroll')))
   await click('[aria-label="Show map"]')
   await click('[aria-label="Show list"]')
   expect(list.scrollTop).toBe(3200)
-  expect(Number((document.activeElement as HTMLElement).dataset.row)).toBeGreaterThanOrEqual(26)
+  expect(document.activeElement).toBe(remembered)
 })
 
 const register = { kind: 'register', url: 'https://sites.example/item/7', locator: 'Entry 7', origin_id: 'Catalog 7' }
@@ -368,4 +376,83 @@ it('shows earlier citations as read-only when a candidate is on hold', async () 
   expect(host.querySelectorAll(review + ' a')).toHaveLength(1)
   expect(get(review + ' a')?.getAttribute('href')).toBe(register.url)
   expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('restores the original split pane, stats, AI notice and responsive card columns', async () => {
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(private callback: (entries: { contentRect: { width: number } }[]) => void) {}
+    observe() { this.callback([{ contentRect: { width: 1000 } }]) }
+    disconnect() {}
+  })
+  await mount()
+  expect(get('.lyra-discoveries-filters .radar-filter-toggle')?.getAttribute('aria-expanded')).toBe('false')
+  expect(get('.page-stats-bar')?.textContent).toContain('41 mapped')
+  expect(get('.radar-split-view .radar-split-map #pins')).toBeTruthy()
+  expect(get('.radar-split-cards .ai-notice-banner')).toBeTruthy()
+  expect(host.querySelectorAll('.lyra-discoveries-grid > .lyra-discoveries-column')).toHaveLength(3)
+  expect(get('.lyra-discovery-card [data-radar-open]')).toBeTruthy()
+  expect(get('.radar-globe-toggle')?.textContent).toContain('Hide globe')
+  await click('.radar-globe-toggle')
+  expect(get('.radar-split-view.globe-collapsed')).toBeTruthy()
+  expect(get('#pins')).toBeNull()
+  await click('.radar-globe-toggle')
+  expect(get('#pins')?.textContent).toBe('41')
+})
+
+it('pages locally, keeps the full globe, and reveals a deep link or a pin outside the first page', async () => {
+  history.replaceState(null, '', '#item=' + rows[46].id)
+  await mount()
+  expect(get('[data-row="46"] [data-radar-open]')?.getAttribute('aria-pressed')).toBe('true')
+  await click('[aria-label="Close details"]')
+  expect(document.activeElement).toBe(get('[data-row="46"] [data-radar-open]'))
+  await click('[aria-label="Previous results"]')
+  expect(get('[data-row="0"]')).toBeTruthy()
+  expect(get('#pins')?.textContent).toBe('41')
+  await click('#pins')
+  expect(get('[data-row="40"] [data-radar-open]')?.getAttribute('aria-pressed')).toBe('true')
+  expect(get('[role=dialog]')?.textContent).toContain('Temple 40')
+  expect(fetch).toHaveBeenCalledTimes(3)
+})
+
+it('moves the keyboard focus across card pages and back to the first result', async () => {
+  await mount()
+  const move = async (key: string) => {
+    await act(async () => document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })))
+  }
+  act(() => get('[data-row="0"] [data-radar-open]')!.focus())
+  await move('End')
+  expect(document.activeElement).toBe(get('[data-row="47"] [data-radar-open]'))
+  await move('Home')
+  expect(document.activeElement).toBe(get('[data-row="0"] [data-radar-open]'))
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('synchronizes hover in both directions and keeps viewport filtering opt-in', async () => {
+  await mount(rows.slice(0, 3))
+  const point = get('#pins')!
+  const card = get('[data-row="0"]')!
+  await act(async () => point.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
+  expect(card.classList.contains('is-hovered')).toBe(true)
+  await act(async () => point.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })))
+  expect(card.classList.contains('is-hovered')).toBe(false)
+  await act(async () => card.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
+  expect(point.dataset.highlight).toBe(rows[0].id)
+  await click('#view-north')
+  expect(host.querySelectorAll('[data-radar-id]')).toHaveLength(3)
+  await click('.rd-map-tools button[aria-pressed=false]')
+  expect(host.querySelectorAll('[data-radar-id]')).toHaveLength(1)
+  expect(point.textContent).toBe('3')
+  await click('.radar-globe-toggle')
+  await click('.rd-saved .news-page-chip.active')
+  expect(host.querySelectorAll('[data-radar-id]')).toHaveLength(3)
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('leaves the sweep off for visitors requesting reduced motion', async () => {
+  vi.mocked(matchMedia).mockImplementation(query => ({
+    matches: query.includes('reduced-motion'), addEventListener() {}, removeEventListener() {},
+  } as unknown as MediaQueryList))
+  await mount(rows.slice(0, 3))
+  expect(get('#pins')?.dataset.scan).toBe('false')
+  expect(get('.rd-map-tools')?.textContent).not.toContain('scan')
 })
