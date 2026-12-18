@@ -61,6 +61,7 @@ RUN /opt/venv/bin/pip uninstall -y pip setuptools wheel && \
 # Copy application code
 COPY api/ ./api/
 COPY pipeline/ ./pipeline/
+COPY data/boundaries/countries.geojson ./data/boundaries/
 COPY scripts/ ./scripts/
 # Copy Seshat polity data (used by Lyra agent for empire knowledge)
 COPY ancient-nerds-map/src/data/seshat/ ./ancient-nerds-map/src/data/seshat/

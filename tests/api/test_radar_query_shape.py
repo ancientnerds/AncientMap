@@ -72,7 +72,7 @@ class TestEvidenceJoin:
         """2026-09-24: `... IN (<raw>, <corrected>)` planned as a nested loop over
         every card x every news item (1.57 M comparisons, 2.0 s of a cold 2.3 s
         /radar/list). An equality on one key is a hash join."""
-        join = LIST_SQL.split("JOIN news_items ni ON")[1].split("JOIN news_videos")[0]
+        join = LIST_SQL.split("JOIN news_items ni ON")[1].split("JOIN contrib owner")[0]
         assert join.strip() == "lower(trim(ni.site_name_extracted)) = ck.name_key"
 
     def test_evidence_is_left_joined_so_a_card_without_videos_survives(self):

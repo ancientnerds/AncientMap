@@ -24,6 +24,8 @@ SITE_OWNED_CASCADE_TABLES = {
     "card_stats",
     "site_external_ids",
     "research_paper_sites",
+    "radar_evidence_events",
+    "radar_publications",
 }
 
 

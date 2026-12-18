@@ -101,7 +101,6 @@ EXEMPT: dict[str, str] = {
     "api/routes/proposals.py::merge_proposal": "founder review: merge into an existing row",
     "api/routes/radar.py::merge_into_site": "founder review: merge into an existing row",
     # --- matching: a retired site must stay matchable, or it is proposed again ---------
-    "api/routes/radar.py::_find_nearest_an_sites_batch": _MATCHING,
     "api/routes/contributions.py::get_lyra_stats": (
         "size of Lyra's matching knowledge base - retired rows are part of it"
     ),

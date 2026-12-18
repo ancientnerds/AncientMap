@@ -5,6 +5,9 @@ ancient-nerds-map/node_modules
 ancient-nerds-map/dist
 ancient-nerds-map/dist-old
 data
+!data/boundaries/countries.geojson
+.worktrees
+output/private-candidate
 *.pyc
 __pycache__
 .env

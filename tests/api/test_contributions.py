@@ -201,15 +201,16 @@ def test_public_radar_map_stats_and_direct_links_never_expose_original_submissio
     db = MagicMock()
     monkeypatch.setattr(radar, "cache_get", MagicMock(return_value=None))
     monkeypatch.setattr(radar, "cache_set", MagicMock())
+    db.execute.return_value.scalar_one.return_value = 41
     radar.get_radar_map_data(db)
     assert "WHERE uc.source = 'lyra'" in str(db.execute.call_args.args[0])
-    radar.cache_get.assert_called_once_with("radar:public:map")
+    radar.cache_get.assert_called_once_with("radar:public:map:v2:41")
     item_sql = radar._build_radar_query(radar._VISIBLE_CLAUSE, "c.id", single_id=True)
     assert "WHERE uc.source = 'lyra'" in item_sql
     assert "uc.source = 'user'" not in item_sql
     radar.get_radar_stats(db)
-    assert "WHERE uc.source = 'lyra'" in str(db.execute.call_args_list[1].args[0])
-    radar.cache_get.assert_called_with("radar:public:stats")
+    assert "WHERE uc.source = 'lyra'" in str(db.execute.call_args_list[-2].args[0])
+    radar.cache_get.assert_called_with("radar:public:stats:v2:41")
 
 
 def test_parallel_frontend_events_lock_the_account_before_reading_progress(monkeypatch):

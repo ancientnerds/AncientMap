@@ -59,6 +59,7 @@ RUN /opt/venv/bin/pip uninstall -y pip setuptools wheel && \
 
 # Copy application code
 COPY pipeline/ ./pipeline/
+COPY data/boundaries/countries.geojson ./data/boundaries/
 
 # Set ownership
 RUN chown -R appuser:appgroup /app

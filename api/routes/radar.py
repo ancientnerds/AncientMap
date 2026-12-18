@@ -8,25 +8,46 @@ A candidate is a place named in our own content that is not in the curated
 enrichment: the external row supplies coordinates and metadata the curated set
 still lacks. `data_sources` and `external_sources` on each item say which.
 
-Shows enriched, promoted ("added") and rejected items. `matched` (resolved to a
-curated site) and `not_a_site` are excluded.
+Only founders see rejections and the original community submissions.
 """
 
 import json
 import logging
 import uuid
 from datetime import UTC, datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, HttpUrl, model_validator
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from api.cache import cache_delete_pattern, cache_get, cache_set
 from api.services.jwt_auth import FOUNDER_ROLE_ID, get_optional_user, require_founder
+from api.services.radar_feed import (
+    LOCK_CANDIDATE,
+    PROPOSAL_VERSION,
+    RADAR_VERSION,
+    current_revision,
+    evidence_refs,
+    lock_review,
+    mirror_review,
+    position_guard,
+    public_position,
+    public_sites,
+    published_item,
+    require_no_hold,
+    summaries,
+)
 from api.services.rate_limiter import RateLimiter, get_client_ip
 from api.services.site_promotion import insert_promoted_site
 from pipeline.database import DiscordUser, get_db
+from pipeline.lyra.radar_policy import (
+    duplicate_groups,
+    news_item_ids,
+    review_fingerprint,
+    sources_verified,
+)
 from pipeline.utils.public_sites import not_retired
 from pipeline.utils.text import categorize_period, normalize_name
 
@@ -111,6 +132,12 @@ class PromoteOverrides(BaseModel):
     period_end: int | None = None
     description: str | None = None
 
+    @model_validator(mode="after")
+    def require_coordinate_pair(self):
+        if (self.lat is None) != (self.lon is None):
+            raise ValueError("Supply both coordinates together.")
+        return self
+
 
 def _review_entry(action: str, username: str, **extra) -> dict:
     return {
@@ -131,9 +158,9 @@ def _build_video_refs(videos_json: list[dict] | None) -> list[dict]:
         vid = v.get("video_id")
         if vid and vid not in seen:
             seen.add(vid)
-            ts = v.get("timestamp_seconds") or 0
+            ts = v.get("timestamp_seconds")
             deep_url = f"https://www.youtube.com/watch?v={vid}"
-            if ts > 0:
+            if ts is not None and ts >= 0:
                 deep_url += f"&t={ts}s"
             videos.append(
                 {
@@ -177,11 +204,9 @@ def _find_nearest_an_sites_batch(
     if not coords:
         return {}
 
-    delta = max_km / 111.0
-
     # Build parameterized VALUES rows: (:idx_0, :lat_0, :lon_0), ...
     value_fragments = []
-    params: dict = {"delta": delta, "max_km": max_km}
+    params: dict = {"radius": max_km * 1000}
     for i, (_, lat, lon) in enumerate(coords):
         value_fragments.append(f"(:idx_{i}, :lat_{i}, :lon_{i})")
         params[f"idx_{i}"] = i
@@ -199,16 +224,11 @@ def _find_nearest_an_sites_batch(
             c.idx,
             us.id::text AS an_site_id,
             us.name,
-            SQRT(POW((c.clat - us.lat) * 111.0, 2)
-               + POW((c.clon - us.lon) * 111.0 * COS(RADIANS(c.clat)), 2)) AS dist_km
-        FROM candidates c
-        JOIN unified_sites us
-          ON us.source_id = 'ancient_nerds'
-         AND us.lat BETWEEN c.clat - :delta AND c.clat + :delta
-         AND us.lon BETWEEN c.clon - :delta AND c.clon + :delta
-        WHERE SQRT(POW((c.clat - us.lat) * 111.0, 2)
-                 + POW((c.clon - us.lon) * 111.0 * COS(RADIANS(c.clat)), 2)) <= :max_km
-        ORDER BY c.idx, dist_km
+            ST_Distance(us.geom::geography, ST_SetSRID(ST_MakePoint(c.clon,c.clat),4326)::geography)/1000 AS dist_km
+        FROM candidates c JOIN unified_sites us ON us.source_id='ancient_nerds'
+         AND ST_DWithin(us.geom::geography, ST_SetSRID(ST_MakePoint(c.clon,c.clat),4326)::geography,:radius)
+         AND {not_retired("us")}
+        ORDER BY c.idx, dist_km, us.id
     """),
         params,
     ).fetchall()
@@ -227,34 +247,47 @@ def _find_nearest_an_sites_batch(
 
 # Even after approval this table holds the contributor's original text. Only
 # the published community site contains the founder's corrections.
-_PUBLIC_RADAR = "uc.source = 'lyra'"
+_PUBLIC_RADAR = """uc.source = 'lyra' AND uc.enrichment_status IN ('enriched', 'promoted')
+AND uc.status IS DISTINCT FROM 'rejected'
+AND NOT EXISTS (SELECT FROM site_proposals denied WHERE denied.contribution_id=uc.id AND denied.status='rejected')
+AND (uc.enrichment_status='enriched' OR EXISTS (
+    SELECT FROM radar_visible_sites s WHERE s.id=uc.promoted_site_id
+))"""
+_HOLD = "EXISTS (SELECT FROM radar_location_holds h WHERE h.contribution_id=uc.id AND h.resolved_at IS NULL)"
 
 
 @router.get("/map")
 def get_radar_map_data(db: Session = Depends(get_db)):
     """Lightweight endpoint for map pins — just coords + display fields."""
-    cache_key = "radar:public:map"
+    cache_key = "radar:public:map:v2:" + current_revision(db)
     cached = cache_get(cache_key)
     if cached:
         return cached
 
     rows = db.execute(
         text(f"""
-        SELECT uc.id::text, uc.source, COALESCE(uc.corrected_name, uc.name) AS display_name,
+        SELECT uc.id::text, uc.source, COALESCE(pub.name,uc.corrected_name, uc.name) AS display_name,
                COALESCE(uc.enrichment_status, 'pending') AS enrichment_status,
-               uc.country, uc.site_type, uc.period_name, uc.period_start, uc.lat, uc.lon,
-               uc.description, uc.wikipedia_url, uc.thumbnail_url, uc.wikidata_id,
+               COALESCE(pub.country,uc.country) AS country, COALESCE(pub.site_type,uc.site_type) AS site_type,
+               COALESCE(pub.period_name,uc.period_name) AS period_name,COALESCE(pub.period_start,uc.period_start) AS period_start,
+               COALESCE(pub.lat,uc.lat) AS lat,COALESCE(pub.lon,uc.lon) AS lon,
+               COALESCE(pub.description,uc.description) AS description, uc.wikipedia_url, uc.thumbnail_url, uc.wikidata_id,
                {_score_sql("uc")} AS enrichment_score,
-               uc.mention_count
-        FROM user_contributions uc
+               uc.mention_count, {_HOLD} AS location_hold
+        FROM user_contributions uc LEFT JOIN radar_visible_sites pub ON pub.id=uc.promoted_site_id
         WHERE {_PUBLIC_RADAR}
           AND COALESCE(uc.enrichment_status, 'pending') NOT IN ('matched', 'not_a_site', 'failed')
-          AND uc.lat IS NOT NULL AND uc.lon IS NOT NULL
+          AND (pub.id IS NOT NULL OR (uc.lat IS NOT NULL AND uc.lon IS NOT NULL))
         LIMIT 5000
     """)
     ).fetchall()
 
-    result = [dict(r._mapping) for r in rows]
+    result = []
+    for row in rows:
+        item = dict(row._mapping)
+        if public_position(item)[0] is not None:
+            item.pop("location_hold", None)
+            result.append(item)
     cache_set(cache_key, result, ttl=CACHE_TTL)
     return result
 
@@ -272,7 +305,12 @@ _STATUS_CLAUSES = {
 
 
 def _build_radar_query(
-    status_clause: str, order_clause: str, single_id: bool = False, *, founder: bool = False
+    status_clause: str,
+    order_clause: str,
+    single_id: bool = False,
+    *,
+    founder: bool = False,
+    summary: bool = False,
 ) -> str:
     """The one radar item query. /list pages it; /item/{id} fetches one row.
 
@@ -280,36 +318,55 @@ def _build_radar_query(
     shape of card than the list is how the two panes drift apart.
     """
     id_filter = "AND uc.id = CAST(:contribution_id AS uuid)" if single_id else ""
-    pagination = "" if single_id else "LIMIT :limit OFFSET :offset"
+    pagination = "" if single_id or summary else "LIMIT :limit OFFSET :offset"
     sources = "uc.source IN ('lyra', 'user')" if founder else _PUBLIC_RADAR
+    details = """jsonb_agg(DISTINCT jsonb_build_object(
+        'video_id',ni.video_id, 'channel_name',nc.name, 'timestamp_seconds',ni.timestamp_seconds,
+        'news_id',ni.id, 'published_at',nv.published_at, 'facts',ni.facts,'site_id',ni.site_id,
+        'verified',radar_citable(ni)
+          AND EXISTS (SELECT FROM radar_visible_sites approved WHERE approved.id=ni.site_id)
+    )) AS videos, jsonb_agg(ni.facts) FILTER (WHERE ni.facts IS NOT NULL) AS all_facts"""
+    if summary:
+        details = "NULL AS videos, NULL AS all_facts"
+
+    # Legacy contribution links and pages must use the final, approved fields.
+    def field(name):
+        if founder or summary:
+            return f"uc.{name}"
+        return f"CASE WHEN approved.id IS NULL THEN uc.{name} ELSE approved.{name} END AS {name}"
+
     return f"""
         WITH contrib AS (
             SELECT
                 uc.id,
+                uc.promoted_site_id, {RADAR_VERSION if founder else "NULL"} AS review_version,
+                {_HOLD} AS location_hold,
                 uc.source,
                 uc.source_url,
                 uc.name,
-                uc.corrected_name,
+                {"uc.corrected_name" if founder or summary else "COALESCE(approved.name,uc.corrected_name) AS corrected_name"},
                 uc.enrichment_status,
+                uc.status AS submission_status,
                 uc.mention_count,
-                uc.country,
-                uc.site_type,
-                uc.period_name,
-                uc.period_start,
-                uc.period_end,
-                uc.thumbnail_url,
+                {field("country")},
+                {field("site_type")},
+                {field("period_name")},
+                {field("period_start")},
+                {field("period_end")},
+                {field("thumbnail_url")},
                 uc.wikipedia_url,
                 uc.enrichment_data,
                 uc.created_at,
-                uc.lat,
-                uc.lon,
-                uc.description,
+                {field("lat")},
+                {field("lon")},
+                {field("description")},
                 uc.wikidata_id,
                 {_score_sql("uc")} AS computed_score
             FROM user_contributions uc
+            {"" if founder or summary else "LEFT JOIN radar_visible_sites approved ON approved.id=uc.promoted_site_id"}
             WHERE {sources}
               AND {status_clause}
-              AND uc.mention_count >= :min_mentions
+              AND COALESCE(uc.mention_count,0) >= :min_mentions
               {id_filter}
         ),
         -- Match on the raw name AND the AI-corrected one. The pipeline keys
@@ -328,27 +385,54 @@ def _build_radar_query(
             UNION
             SELECT id, lower(trim(COALESCE(corrected_name, name))) FROM contrib
         ),
+        name_owners AS (
+            SELECT id,lower(trim(name)) AS name_key FROM user_contributions WHERE source='lyra'
+            UNION
+            SELECT id,lower(trim(corrected_name)) FROM user_contributions WHERE source='lyra' AND corrected_name IS NOT NULL
+        ),
+        -- A legacy name join is just an unconfirmed hint. Never attach an
+        -- ambiguous mention to two namesakes or override an explicit link.
+        explicit_links AS (
+            SELECT x.id, j.v::integer AS news_id
+            FROM user_contributions x CROSS JOIN LATERAL jsonb_array_elements_text(
+                CASE WHEN jsonb_typeof(x.enrichment_data->'news_item_ids')='array'
+                     THEN x.enrichment_data->'news_item_ids' ELSE '[]'::jsonb END
+            ) AS j(v) WHERE j.v ~ '^[1-9][0-9]{{0,8}}$' AND x.source='lyra'
+        ),
+        links AS (
+            SELECT ck.id, ni.id AS news_id
+            FROM contrib_keys ck
+            JOIN news_items ni ON lower(trim(ni.site_name_extracted)) = ck.name_key
+            JOIN contrib owner ON owner.id=ck.id
+            WHERE owner.source='lyra' AND ni.site_id IS NULL
+              AND NOT EXISTS (SELECT FROM name_owners o WHERE o.name_key=ck.name_key AND o.id<>ck.id)
+              AND NOT EXISTS (SELECT FROM explicit_links x WHERE x.news_id=ni.id)
+            UNION
+            SELECT c.id, n.id FROM contrib c JOIN news_items n ON n.site_id=c.promoted_site_id
+            UNION
+            SELECT x.id, x.news_id FROM explicit_links x JOIN news_items n ON n.id=x.news_id
+            WHERE (n.site_id IS NULL OR EXISTS (SELECT FROM unified_sites ext WHERE ext.id=n.site_id
+                AND {not_retired("ext")} AND ext.source_id NOT IN ('ancient_nerds','lyra','ancient_nerds_community'))) AND NOT EXISTS (
+                SELECT FROM explicit_links alt WHERE alt.news_id=x.news_id AND alt.id<>x.id
+            )
+        ),
         video_agg AS (
             SELECT
                 ck.id AS contrib_id,
-                jsonb_agg(DISTINCT jsonb_build_object(
-                    'video_id', ni.video_id,
-                    'channel_name', nc.name,
-                    'timestamp_seconds', ni.timestamp_seconds
-                )) AS videos,
-                jsonb_agg(ni.facts) FILTER (WHERE ni.facts IS NOT NULL) AS all_facts,
+                {details},
                 COUNT(DISTINCT ni.video_id) AS unique_videos,
                 COUNT(DISTINCT nc.id) AS unique_channels,
                 MAX(ni.created_at) AS last_mentioned,
                 (ARRAY_AGG(ni.screenshot_url ORDER BY ni.created_at DESC) FILTER (WHERE ni.screenshot_url IS NOT NULL))[1] AS latest_screenshot_url,
                 AVG(ni.significance) FILTER (WHERE ni.significance IS NOT NULL) AS avg_significance,
                 MODE() WITHIN GROUP (ORDER BY ni.news_category) FILTER (WHERE ni.news_category IS NOT NULL) AS top_news_category,
-                BOOL_OR(ni.speculative_tag IS NOT NULL) AS is_speculative,
+                BOOL_OR(ni.speculative_tag IS NOT NULL OR ni.news_category='speculative') AS is_speculative,
                 (ARRAY_AGG(ni.speculative_tag) FILTER (WHERE ni.speculative_tag IS NOT NULL))[1] AS speculative_tag
-            FROM contrib_keys ck
-            JOIN news_items ni ON lower(trim(ni.site_name_extracted)) = ck.name_key
+            FROM links ck
+            JOIN news_items ni ON ni.id=ck.news_id
             JOIN news_videos nv ON nv.id = ni.video_id
             JOIN news_channels nc ON nc.id = nv.channel_id
+            {"" if founder else "WHERE ni.post_text IS NOT NULL AND ni.significance >= 2 AND ni.news_category IS DISTINCT FROM 'unverified'"}
             GROUP BY ck.id
             -- No HAVING here: a predicate inside this CTE cannot filter the
             -- outer LEFT JOIN, it only deletes the group, which silently
@@ -359,6 +443,8 @@ def _build_radar_query(
             COUNT(*) OVER() AS _total_count,
             c.id::text,
             c.source,
+            c.review_version, c.promoted_site_id::text AS site_id, c.location_hold, c.created_at,
+            c.submission_status,
             c.source_url,
             COALESCE(c.corrected_name, c.name) AS display_name,
             CASE WHEN c.corrected_name IS NOT NULL AND c.corrected_name != c.name
@@ -376,7 +462,8 @@ def _build_radar_query(
             c.lon,
             c.description,
             c.wikidata_id,
-            c.enrichment_data,
+            {"NULL AS enrichment_data" if summary else "c.enrichment_data"},
+            (SELECT p.aliases FROM site_proposals p WHERE p.contribution_id=c.id AND p.status IN ('new','needs_decision') ORDER BY p.id LIMIT 1) AS aliases,
             COALESCE(va.unique_videos, 0) AS unique_videos,
             COALESCE(va.unique_channels, 0) AS unique_channels,
             c.mention_count,
@@ -397,8 +484,11 @@ def _build_radar_query(
     """
 
 
-def _row_to_item(row) -> dict:
+def _row_to_item(row, *, founder=False) -> dict:
     enrichment_status = row.enrichment_status
+    lat, lon, conflict = public_position(row._mapping)
+    if founder:
+        lat, lon = row.lat, row.lon
 
     rejection_reason = None
     if enrichment_status == "rejected" and row.enrichment_data:
@@ -475,10 +565,30 @@ def _row_to_item(row) -> dict:
         "top_news_category": getattr(row, "top_news_category", None),
         "is_speculative": getattr(row, "is_speculative", False),
         "speculative_tag": getattr(row, "speculative_tag", None),
-        "ai_reasoning": ai_reasoning,
+        "ai_reasoning": ai_reasoning if founder else None,
         "wikipedia_url": row.wikipedia_url,
-        "lat": row.lat,
-        "lon": row.lon,
+        "lat": lat,
+        "lon": lon,
+        "location_conflict": conflict,
+        **(
+            {
+                "review_version": row.review_version,
+                "source_review_eligible": bool(
+                    row.source == "lyra"
+                    and row.submission_status == "pending"
+                    and not conflict
+                    and not row.is_speculative
+                    and row.enrichment_status == "enriched"
+                    and news_item_ids(row.enrichment_data or {})
+                    and not _identity_blocked(row.enrichment_data or {})
+                ),
+                "reviewed_sources": (row.enrichment_data or {}).get("verified_sources", []),
+            }
+            if founder
+            else {}
+        ),
+        "site_id": row.site_id,
+        "evidence": evidence_refs(row.videos),
         "description": row.description,
         "wikidata_id": row.wikidata_id,
         "mention_count": row.mention_count,
@@ -487,7 +597,7 @@ def _row_to_item(row) -> dict:
         "unique_videos": row.unique_videos,
         "unique_channels": row.unique_channels,
         "last_mentioned": row.last_mentioned.isoformat() if row.last_mentioned else None,
-        "external_sources": external_sources,
+        "external_sources": external_sources if founder else [],
         "confidence": confidence,
         "data_sources": data_sources,
         "commons_url": commons_url,
@@ -543,6 +653,7 @@ def get_radar(
     if founder:
         http_response.headers["Cache-Control"] = "private, no-store"
     else:
+        cache_key += ":v2:" + current_revision(db)
         cached = cache_get(cache_key)
         if cached:
             return cached
@@ -570,7 +681,7 @@ def get_radar(
     ).fetchall()
 
     total_count = contrib_rows[0]._total_count if contrib_rows else 0
-    page_items = _attach_nearby(db, [_row_to_item(row) for row in contrib_rows])
+    page_items = _attach_nearby(db, [_row_to_item(row, founder=founder) for row in contrib_rows])
     if founder:
         for item, row in zip(page_items, contrib_rows, strict=True):
             if row.source == "user":
@@ -590,7 +701,12 @@ def get_radar(
 
 
 @router.get("/item/{contribution_id}")
-def get_radar_item(contribution_id: str, db: Session = Depends(get_db)):
+def get_radar_item(
+    contribution_id: str,
+    response: Response,
+    db: Session = Depends(get_db),
+    user: DiscordUser | None = Depends(get_optional_user),
+):
     """One radar candidate, in the same shape /list returns.
 
     The map loads every candidate with coordinates while the list holds one
@@ -598,18 +714,128 @@ def get_radar_item(contribution_id: str, db: Session = Depends(get_db)):
     nothing at all — silently, for 412 of 436 dots on first load.
     """
     _require_uuid(contribution_id, 404, "Contribution not found")
+    founder = bool(user and FOUNDER_ROLE_ID in (user.roles or []))
+    response.headers["Vary"] = "Authorization"
+    response.headers["Cache-Control"] = "private, no-store"
     row = db.execute(
-        text(_build_radar_query(_VISIBLE_CLAUSE, "c.id", single_id=True)),
+        text(_build_radar_query(_VISIBLE_CLAUSE, "c.id", single_id=True, founder=founder)),
         {
             "contribution_id": contribution_id,
-            "min_mentions": 1,
+            "min_mentions": 0,
             "news_category": "all",
             "hide_speculative": False,
         },
     ).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Contribution not found")
-    return _attach_nearby(db, [_row_to_item(row)])[0]
+        items = public_sites(db, contribution_id)
+        if not items:
+            raise HTTPException(status_code=404, detail="Contribution not found")
+        return published_item(items[0])
+    item = _row_to_item(row, founder=founder)
+    if founder and row.source == "user":
+        item["submission_source"] = row.source_url
+    return _attach_nearby(db, [item])[0]
+
+
+@router.get("/revision")
+def get_revision(response: Response, db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "no-store"
+    return {"revision": current_revision(db)}
+
+
+@router.get("/index")
+def get_index(response: Response, db: Session = Depends(get_db)):
+    """Complete small visitor index. Detail and media are fetched on demand."""
+    version = get_revision(response, db)["revision"]
+    key = f"radar:public:index:{version}"
+    cached = cache_get(key)
+    if cached:
+        return cached
+    rows = db.execute(
+        text(_build_radar_query(_STATUS_CLAUSES["enriched"], "c.id", summary=True)),
+        {"min_mentions": 0, "news_category": "all", "hide_speculative": False},
+    ).fetchall()
+    result = {"revision": version, "items": summaries(rows, public_sites(db))}
+    cache_set(key, result, ttl=CACHE_TTL)
+    return result
+
+
+@router.get("/globe")
+def get_globe(response: Response, db: Session = Depends(get_db)):
+    import os
+
+    version = get_revision(response, db)["revision"]
+    sites = [] if os.environ.get("RADAR_GLOBE_ENABLED") == "0" else public_sites(db, globe=True)
+    return {"revision": version, "sites": sites, "updated_at": datetime.now(UTC).isoformat()}
+
+
+@router.get("/sites/{site_id}/evidence")
+def site_evidence(site_id: str, response: Response, db: Session = Depends(get_db)):
+    _require_uuid(site_id, 404, "Site not found")
+    version = get_revision(response, db)["revision"]
+    sites = public_sites(db, site_id)
+    return {
+        "revision": version,
+        "published_at": sites[0]["published_at"] if sites else None,
+        "evidence": evidence_refs(sites[0]["evidence"]) if sites else [],
+    }
+
+
+REVIEW_SQL = f"""
+WITH cases AS (
+    SELECT p.id::text, 'proposal' AS kind, p.name, p.status, p.country, p.lat,p.lon,
+        array_remove(coalesce(p.aliases,ARRAY[]::text[]) || ARRAY[p.resolved_label,c.name,c.corrected_name],NULL) AS aliases,
+        coalesce(p.wikidata_qid,c.wikidata_id) AS wikidata_id,p.evidence_count,p.first_seen_at AS created_at,
+        (p.site_type IS NOT NULL AND length(p.description)>=50) AS core_fields,
+        p.contribution_id,{PROPOSAL_VERSION} AS review_version,
+        coalesce(c.enrichment_data ?| ARRAY['identity_conflict','ambiguous','duplicate_suspected'],false) AS blocked
+    FROM site_proposals p LEFT JOIN user_contributions c ON c.id=p.contribution_id
+    WHERE p.place_class='site'
+    UNION ALL
+    SELECT c.id::text,'radar',COALESCE(c.corrected_name,c.name),c.enrichment_status,c.country,c.lat,c.lon,
+        ARRAY[c.name],c.wikidata_id,c.mention_count,c.created_at,
+        (c.site_type IS NOT NULL AND length(c.description)>=50),c.id,c.xmin::text,
+        coalesce(c.enrichment_data ?| ARRAY['identity_conflict','ambiguous','duplicate_suspected'],false)
+    FROM user_contributions c
+    WHERE c.source IN ('lyra','user') AND c.enrichment_status IN ('enriched','promoted','rejected','dismissed')
+      AND NOT EXISTS (SELECT FROM site_proposals p WHERE p.contribution_id=c.id AND p.place_class='site')
+)
+SELECT cases.*,h.contribution_id IS NOT NULL AS location_hold
+FROM cases LEFT JOIN radar_location_holds h ON h.contribution_id=cases.contribution_id AND h.resolved_at IS NULL
+ORDER BY cases.created_at, cases.id
+"""
+
+
+@router.get("/review-index")
+def get_review_index(
+    response: Response, db: Session = Depends(get_db), _user: DiscordUser = Depends(require_founder)
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Vary"] = "Authorization"
+    items = [dict(row._mapping) for row in db.execute(text(REVIEW_SQL)).fetchall()]
+    related: dict[str, set[str]] = {}
+    for group in duplicate_groups(items):
+        for key in group:
+            related.setdefault(key, set()).update(group - {key})
+    for item in items:
+        lat, _, conflict = public_position(item)
+        item["related"] = sorted(related.get(item["id"], []))
+        item["conflict"] = conflict
+        item["ready"] = bool(
+            item["status"] in ("new", "enriched")
+            and not item.get("blocked")
+            and item.get("core_fields")
+            and item.get("evidence_count")
+            and item.get("country")
+            and lat is not None
+            and not item["related"]
+        )
+    return {"items": items}
+
+
+def check_version(row, version):
+    if row._mapping.get("review_version") is not None and row._mapping["review_version"] != version:
+        raise HTTPException(409, "The reviewed version changed. Reload this case.")
 
 
 @router.get("/stats")
@@ -617,7 +843,7 @@ def get_radar_stats(db: Session = Depends(get_db)):
     """
     Get summary stats for the radar page header.
     """
-    cache_key = "radar:public:stats"
+    cache_key = "radar:public:stats:v2:" + current_revision(db)
     cached = cache_get(cache_key)
     if cached:
         return cached
@@ -677,12 +903,96 @@ def bust_radar_cache(_user: DiscordUser = Depends(require_founder)):
     return {"cleared": count}
 
 
+class Citation(BaseModel):
+    kind: Literal["register", "scholarly", "other"]
+    url: HttpUrl
+    locator: str = Field(min_length=1, max_length=500)
+    origin_id: str = Field(min_length=1, max_length=300)
+
+
+class SourceReview(BaseModel):
+    confirmed: Literal[True]
+    sources: list[Citation] = Field(min_length=1, max_length=2)
+
+
+def _identity_blocked(data):
+    return any(
+        data.get(k)
+        for k in (
+            "identity_conflict",
+            "ambiguous",
+            "duplicate_suspected",
+            "rejected_match",
+            "location_conflict",
+            "speculative_tag",
+        )
+    )
+
+
+@router.post("/{contribution_id}/sources")
+def review_sources(
+    contribution_id: str,
+    body: SourceReview,
+    review_version: str,
+    user: DiscordUser = Depends(require_founder),
+    db: Session = Depends(get_db),
+):
+    """Attest the specific sources reviewed. The hourly worker rechecks every gate."""
+    _require_uuid(contribution_id, 404, "Contribution not found")
+    lock_review(db)
+    row = db.execute(text(LOCK_CANDIDATE), {"id": contribution_id}).fetchone()
+    if not row:
+        raise HTTPException(404, "Contribution not found")
+    check_version(row, review_version)
+    item = dict(row._mapping)
+    data = dict(item.get("enrichment_data") or {})
+    if (
+        item.get("source") != "lyra"
+        or item.get("status") != "pending"
+        or item.get("enrichment_status") != "enriched"
+        or item.get("promoted_site_id")
+        or not news_item_ids(data)
+        or _identity_blocked(data)
+    ):
+        raise HTTPException(409, "This case requires individual review.")
+    position_guard(db, item, contribution_id)
+    version = review_fingerprint(item)
+    reviewed_at = datetime.now(UTC).isoformat()
+    citations = [
+        dict(
+            c.model_dump(mode="json"),
+            verified=True,
+            reliable=True,
+            verified_by=user.username,
+            reviewed_at=reviewed_at,
+            review_fingerprint=version,
+        )
+        for c in body.sources
+    ]
+    if data.get("verified_sources"):
+        data.setdefault("verified_sources_history", []).append(data["verified_sources"])
+    data["verified_sources"] = citations
+    if not sources_verified({**item, "enrichment_data": data}):
+        raise HTTPException(
+            422,
+            "Use one scholarly or register entry, or two independent sources with specific locators.",
+        )
+    db.execute(
+        text("UPDATE user_contributions SET enrichment_data=CAST(:data AS jsonb) WHERE id=:id"),
+        {"data": json.dumps(data), "id": contribution_id},
+    )
+    db.commit()
+    cache_delete_pattern("radar:*")
+    return {"success": True}
+
+
 @router.post("/{contribution_id}/promote")
 def promote_to_db(
     contribution_id: str,
     overrides: PromoteOverrides | None = None,
     user: DiscordUser = Depends(require_founder),
     db: Session = Depends(get_db),
+    review_version: str | None = None,
 ):
     """
     Promote an enriched radar item into unified_sites (founders only).
@@ -693,13 +1003,12 @@ def promote_to_db(
     """
     _require_uuid(contribution_id, 404, "Contribution not found")
 
+    lock_review(db)
     # Fetch the contribution
-    row = db.execute(
-        text("SELECT * FROM user_contributions WHERE id = :id FOR UPDATE"),
-        {"id": contribution_id},
-    ).fetchone()
+    row = db.execute(text(LOCK_CANDIDATE), {"id": contribution_id}).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Contribution not found")
+    check_version(row, review_version)
 
     item = dict(row._mapping)
 
@@ -737,6 +1046,8 @@ def promote_to_db(
     if effective.get("period_start") is not None:
         period_name = categorize_period(effective["period_start"])
 
+    if source_id == "lyra":
+        position_guard(db, effective, contribution_id)
     new_site_id = insert_promoted_site(
         db,
         name=display_name,
@@ -757,6 +1068,7 @@ def promote_to_db(
         edited_by="radar_promote",
     )
 
+    mirror_review(db, contribution_id, "approved", user, new_site_id)
     # UPDATE the contribution: status + audit entry (overrides recorded, not applied)
     enrichment_data = dict(item.get("enrichment_data") or {})
     enrichment_data["review"] = _review_entry(
@@ -778,6 +1090,8 @@ def promote_to_db(
     # Bust caches
     cache_delete_pattern("radar:*")
     cache_delete_pattern("sites:*")
+    cache_delete_pattern("api:sources:*")
+    cache_delete_pattern("search:*")
 
     return {"success": True, "site_id": str(new_site_id)}
 
@@ -787,6 +1101,7 @@ def dismiss_contribution(
     contribution_id: str,
     user: DiscordUser = Depends(require_founder),
     db: Session = Depends(get_db),
+    review_version: str | None = None,
 ):
     """
     Founder-reject a radar candidate (founders only).
@@ -796,14 +1111,11 @@ def dismiss_contribution(
     'dismissed' is excluded from the pipeline work query.
     """
     _require_uuid(contribution_id, 404, "Contribution not found")
-    row = db.execute(
-        text(
-            "SELECT enrichment_status, enrichment_data FROM user_contributions WHERE id = :id FOR UPDATE"
-        ),
-        {"id": contribution_id},
-    ).fetchone()
+    lock_review(db)
+    row = db.execute(text(LOCK_CANDIDATE), {"id": contribution_id}).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Contribution not found")
+    check_version(row, review_version)
 
     if row.enrichment_status != "enriched":
         raise HTTPException(
@@ -812,6 +1124,7 @@ def dismiss_contribution(
         )
 
     enrichment_data = dict(row.enrichment_data or {})
+    mirror_review(db, contribution_id, "rejected", user)
     enrichment_data["review"] = _review_entry("dismiss", user.username)
     db.execute(
         text("""
@@ -838,6 +1151,7 @@ def merge_into_site(
     body: MergeRequest,
     user: DiscordUser = Depends(require_founder),
     db: Session = Depends(get_db),
+    review_version: str | None = None,
 ):
     """
     Merge a radar candidate into an existing unified_sites row (founders only).
@@ -847,15 +1161,11 @@ def merge_into_site(
     """
     _require_uuid(contribution_id, 404, "Contribution not found")
     _require_uuid(body.site_id, 422, "Invalid site_id format")
-    row = db.execute(
-        text("""
-        SELECT name, corrected_name, enrichment_status, enrichment_data
-        FROM user_contributions WHERE id = :id FOR UPDATE
-    """),
-        {"id": contribution_id},
-    ).fetchone()
+    lock_review(db)
+    row = db.execute(text(LOCK_CANDIDATE), {"id": contribution_id}).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Contribution not found")
+    check_version(row, review_version)
 
     if row.enrichment_status != "enriched":
         raise HTTPException(
@@ -870,6 +1180,8 @@ def merge_into_site(
     if not site:
         raise HTTPException(status_code=404, detail="Target site not found")
 
+    require_no_hold(db, contribution_id)
+    mirror_review(db, contribution_id, "merged", user, body.site_id)
     # Store candidate name(s) as aliases (idempotent per normalized name)
     aliases = {row.name}
     if row.corrected_name:

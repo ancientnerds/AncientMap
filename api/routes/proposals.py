@@ -23,7 +23,7 @@ import json
 import logging
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -34,8 +34,10 @@ from api.routes.radar import (
     _apply_overrides,
     _missing_core_fields,
     _require_uuid,
+    check_version,
 )
 from api.services.jwt_auth import require_founder
+from api.services.radar_feed import PROPOSAL_VERSION, lock_review, position_guard, require_no_hold
 from api.services.site_promotion import insert_promoted_site
 from pipeline.database import DiscordUser, get_db
 from pipeline.lyra.site_key import site_key_sql
@@ -43,7 +45,14 @@ from pipeline.normalizers.dates import VIKING_SUBJECT_QIDS, viking_subjects
 from pipeline.utils.text import categorize_period
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
+
+
+def private(response: Response):
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Vary"] = "Authorization"
+
+
+router = APIRouter(dependencies=[Depends(private)])
 
 STATUSES = (
     "new",
@@ -60,18 +69,30 @@ _ORDER = """
     ORDER BY (p.prior_verdict IS NOT NULL) ASC,
              (p.lat IS NOT NULL) DESC,
              array_length(string_to_array(NULLIF(p.corpus_kinds, ''), ','), 1) DESC NULLS LAST,
-             p.evidence_count DESC, p.first_seen_at ASC
+             p.evidence_count DESC, p.first_seen_at ASC, p.id ASC
 """
 
 
-def _row_to_item(session: Session, row) -> dict:
-    ev = session.execute(
-        text("""SELECT corpus, source_pk, mentioned_as, quote, locator, footnotes
-                FROM site_proposal_evidence WHERE proposal_id = :id ORDER BY id"""),
-        {"id": row.id},
-    ).fetchall()
+def _evidence(db, ids):
+    groups: dict[str, list] = {}
+    if ids:
+        rows = db.execute(
+            text("""SELECT proposal_id, corpus, source_pk, mentioned_as, quote, locator, footnotes
+            FROM site_proposal_evidence WHERE proposal_id=ANY(CAST(:ids AS uuid[])) ORDER BY proposal_id,id"""),
+            {"ids": ids},
+        ).fetchall()
+        for row in rows:
+            groups.setdefault(str(row.proposal_id), []).append(row)
+    return groups
+
+
+def _row_to_item(session: Session, row, evidence=None) -> dict:
+    if evidence is None:
+        evidence = _evidence(session, [str(row.id)])
+    ev = evidence.get(str(row.id), [])
     return {
         "id": str(row.id),
+        "review_version": row.review_version,
         "name": row.name,
         "aliases": list(row.aliases or []),
         "status": row.status,
@@ -146,7 +167,7 @@ def list_proposals(
     """`review` = new + needs_decision, the two statuses awaiting a human."""
     where = "p.status IN ('new', 'needs_decision')" if status == "review" else "p.status = :status"
     rows = db.execute(
-        text(f"""SELECT COUNT(*) OVER() AS _total, p.* FROM site_proposals p
+        text(f"""SELECT COUNT(*) OVER() AS _total,{PROPOSAL_VERSION} AS review_version, p.* FROM site_proposals p
                  WHERE {where} AND p.place_class = 'site' {_ORDER} LIMIT :limit OFFSET :offset"""),
         {"status": status, "limit": limit, "offset": offset},
     ).fetchall()
@@ -155,8 +176,9 @@ def list_proposals(
             "SELECT status, COUNT(*) AS n FROM site_proposals WHERE place_class = 'site' GROUP BY status"
         )
     ).fetchall()
+    evidence = _evidence(db, [str(row.id) for row in rows])
     return {
-        "items": [_row_to_item(db, r) for r in rows],
+        "items": [_row_to_item(db, r, evidence) for r in rows],
         "total_count": rows[0]._total if rows else 0,
         "counts": {r.status: r.n for r in counts},
     }
@@ -171,18 +193,31 @@ def get_proposal(
     return _row_to_item(db, _load(db, proposal_id))
 
 
-def _load(db: Session, proposal_id: str):
+def _load(db: Session, proposal_id: str, *, lock=False):
     _require_uuid(proposal_id, 404, "Proposal not found")
+    if lock:
+        lock_review(db)
     row = db.execute(
-        text("SELECT * FROM site_proposals WHERE id = :id"), {"id": proposal_id}
+        text(
+            f"SELECT p.*,{PROPOSAL_VERSION} AS review_version FROM site_proposals p WHERE p.id = :id"
+            + (" FOR UPDATE" if lock else "")
+        ),
+        {"id": proposal_id},
     ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Proposal not found")
+    if lock and row.contribution_id:
+        state = db.execute(
+            text("SELECT enrichment_status FROM user_contributions WHERE id=:cid FOR UPDATE"),
+            {"cid": row.contribution_id},
+        ).scalar()
+        if state in ("promoted", "dismissed", "matched"):
+            raise HTTPException(409, "This linked candidate has already been decided.")
     return row
 
 
 def _require_open(row) -> None:
-    if row.status in ("approved", "merged"):
+    if row.status not in ("new", "needs_decision"):
         raise HTTPException(status_code=409, detail=f"Already {row.status}")
 
 
@@ -236,12 +271,14 @@ def approve_proposal(
     overrides: PromoteOverrides | None = None,
     user: DiscordUser = Depends(require_founder),
     db: Session = Depends(get_db),
+    review_version: str | None = None,
 ):
     """Approve into unified_sites. source_id='lyra' per the owner's decision
     (2026-09-14: keep the radar tier as is for now). Founder-merged aliases
     become unified_site_names rows of type 'alias'."""
-    row = _load(db, proposal_id)
+    row = _load(db, proposal_id, lock=True)
     _require_open(row)
+    check_version(row, review_version)
     vikings = viking_subjects((row.wikidata_qid,))
     if vikings:
         # D58 (owner, 2026-10-24): "L'Anse aux Meadows stays out (Viking subject)"
@@ -267,6 +304,7 @@ def approve_proposal(
     period_name = effective.get("period_name")
     if effective.get("period_start") is not None:
         period_name = categorize_period(effective["period_start"])
+    position_guard(db, effective, row.contribution_id)
     site_id = insert_promoted_site(
         db,
         name=name,
@@ -300,6 +338,8 @@ def approve_proposal(
     db.commit()
     cache_delete_pattern("radar:*")
     cache_delete_pattern("sites:*")
+    cache_delete_pattern("api:sources:*")
+    cache_delete_pattern("search:*")
     return {"success": True, "site_id": str(site_id)}
 
 
@@ -309,20 +349,23 @@ def merge_proposal(
     site_id: str,
     user: DiscordUser = Depends(require_founder),
     db: Session = Depends(get_db),
+    review_version: str | None = None,
 ):
     """The candidate IS an existing site: record the name(s) as aliases.
 
     This and `same-as` are the only paths by which a candidate name ever
     enters unified_site_names, and both are explicit human decisions.
     """
-    row = _load(db, proposal_id)
+    row = _load(db, proposal_id, lock=True)
     _require_open(row)
+    check_version(row, review_version)
     _require_uuid(site_id, 422, "Invalid site_id")
     site = db.execute(
         text("SELECT id, name FROM unified_sites WHERE id = :sid"), {"sid": site_id}
     ).fetchone()
     if not site:
         raise HTTPException(status_code=404, detail="Target site not found")
+    require_no_hold(db, row.contribution_id)
     for alias in [row.name, *(row.aliases or [])]:
         _insert_alias(db, site_id, alias)
     _stamp(db, proposal_id, "merged", user, merged_into_site_id=site_id)
@@ -338,6 +381,8 @@ def same_as(
     other_id: str,
     user: DiscordUser = Depends(require_founder),
     db: Session = Depends(get_db),
+    review_version: str | None = None,
+    other_version: str | None = None,
 ):
     """Two proposals name one place ("SU Site" is "Mogollon Village").
 
@@ -347,10 +392,12 @@ def same_as(
     """
     if proposal_id == other_id:
         raise HTTPException(status_code=422, detail="A proposal cannot be merged into itself")
-    row = _load(db, proposal_id)
-    other = _load(db, other_id)
+    row = _load(db, proposal_id, lock=True)
+    other = _load(db, other_id, lock=True)
     _require_open(row)
+    check_version(row, review_version)
     _require_open(other)
+    check_version(other, other_version)
     db.execute(
         text("""
         INSERT INTO site_proposal_evidence
@@ -389,7 +436,8 @@ def same_as(
         evidence_count=0,
         corpus_kinds="",
     )
-    _mirror_contribution(db, other, enrichment_status="matched")
+    if row.contribution_id and other.contribution_id != row.contribution_id:
+        _mirror_contribution(db, other, enrichment_status="matched")
     db.commit()
     return {"success": True, "aliases": new_aliases}
 
@@ -404,9 +452,11 @@ def reject_proposal(
     body: RejectBody | None = None,
     user: DiscordUser = Depends(require_founder),
     db: Session = Depends(get_db),
+    review_version: str | None = None,
 ):
-    row = _load(db, proposal_id)
+    row = _load(db, proposal_id, lock=True)
     _require_open(row)
+    check_version(row, review_version)
     _stamp(db, proposal_id, "rejected", user, review_notes=(body.note if body else None))
     # 'dismissed', not 'rejected': the radar pipeline re-processes 'rejected'
     # rows and would resurrect the card (see radar.py::dismiss_contribution).

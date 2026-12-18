@@ -63,7 +63,8 @@ _CASCADE_FKS_ONTO_SITES = """
       AND rc.delete_rule = 'CASCADE'
       AND tc.table_name NOT IN (
           'unified_site_names', 'site_content_links', 'wiki_images', 'card_stats',
-          'site_external_ids', 'research_paper_sites')
+          'site_external_ids', 'research_paper_sites',
+          'radar_evidence_events', 'radar_publications')
 """
 
 # The rewrite loops over exactly the rows the check counts: one query, two uses, so the check

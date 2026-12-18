@@ -450,7 +450,7 @@ def test_saved_sites_lists_hide_retired_sites(route):
 def test_radar_curated_count_excludes_retired_sites():
     from api.routes import radar
 
-    db = RecordingSession({"FROM user_contributions": [None]})
+    db = RecordingSession({"FROM user_contributions": [None], "FROM radar_revision": [1]})
     with patch.object(radar, "cache_get", return_value=None), patch.object(radar, "cache_set"):
         radar.get_radar_stats(db=db)
     assert SHOWN in db.statement_with("FROM unified_sites WHERE source_id = 'ancient_nerds'")
