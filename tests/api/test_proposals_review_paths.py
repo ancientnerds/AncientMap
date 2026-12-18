@@ -11,6 +11,9 @@
 """
 
 import inspect
+from unittest.mock import MagicMock
+
+from sqlalchemy.dialects import postgresql
 
 from api.routes import proposals
 from pipeline.lyra.site_key import site_key_sql
@@ -61,3 +64,25 @@ def test_pipeline_never_writes_aliases():
 
 def test_queue_demotes_prior_machine_verdicts():
     assert "(p.prior_verdict IS NOT NULL) ASC" in proposals._ORDER
+
+
+def test_proposal_version_is_shared_and_only_decisions_lock_the_row():
+    db = MagicMock()
+    db.execute.return_value.fetchone.return_value.contribution_id = None
+    proposal_id = "00000000-0000-0000-0000-000000000001"
+
+    def compiled(call):
+        return call.args[0].compile(dialect=postgresql.dialect())
+
+    proposals.list_proposals("approved", 10, 0, None, db)
+    queue = compiled(db.execute.call_args_list[0])
+    assert "approved" in queue.params.values()
+    assert "FOR UPDATE" not in str(queue)
+    for lock in (False, True):
+        proposals._load(db, proposal_id, lock=lock)
+        detail = compiled(db.execute.call_args)
+        assert proposal_id in detail.params.values()
+        assert proposal_id not in str(detail)
+        assert str(detail).endswith("FOR UPDATE") is lock
+        for statement in (queue, detail):
+            assert proposals.PROPOSAL_VERSION + " AS review_version" in str(statement)

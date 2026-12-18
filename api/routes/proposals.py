@@ -25,7 +25,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
-from sqlalchemy import text
+from sqlalchemy import func, literal_column, select, text
 from sqlalchemy.orm import Session
 
 from api.cache import cache_delete_pattern
@@ -39,7 +39,7 @@ from api.routes.radar import (
 from api.services.jwt_auth import require_founder
 from api.services.radar_feed import PROPOSAL_VERSION, lock_review, position_guard, require_no_hold
 from api.services.site_promotion import insert_promoted_site
-from pipeline.database import DiscordUser, get_db
+from pipeline.database import DiscordUser, SiteProposal, get_db
 from pipeline.lyra.site_key import site_key_sql
 from pipeline.normalizers.dates import VIKING_SUBJECT_QIDS, viking_subjects
 from pipeline.utils.text import categorize_period
@@ -65,8 +65,10 @@ STATUSES = (
     "not_a_place",
 )
 
+_P = SiteProposal.__table__.alias("p")
+_REVIEW = select(_P, literal_column(PROPOSAL_VERSION).label("review_version"))
 _ORDER = """
-    ORDER BY (p.prior_verdict IS NOT NULL) ASC,
+             (p.prior_verdict IS NOT NULL) ASC,
              (p.lat IS NOT NULL) DESC,
              array_length(string_to_array(NULLIF(p.corpus_kinds, ''), ','), 1) DESC NULLS LAST,
              p.evidence_count DESC, p.first_seen_at ASC, p.id ASC
@@ -165,11 +167,15 @@ def list_proposals(
     db: Session = Depends(get_db),
 ):
     """`review` = new + needs_decision, the two statuses awaiting a human."""
-    where = "p.status IN ('new', 'needs_decision')" if status == "review" else "p.status = :status"
+    status_filter = (
+        _P.c.status.in_(("new", "needs_decision")) if status == "review" else _P.c.status == status
+    )
     rows = db.execute(
-        text(f"""SELECT COUNT(*) OVER() AS _total,{PROPOSAL_VERSION} AS review_version, p.* FROM site_proposals p
-                 WHERE {where} AND p.place_class = 'site' {_ORDER} LIMIT :limit OFFSET :offset"""),
-        {"status": status, "limit": limit, "offset": offset},
+        _REVIEW.add_columns(func.count().over().label("_total"))
+        .where(status_filter, _P.c.place_class == "site")
+        .order_by(text(_ORDER))
+        .limit(limit)
+        .offset(offset)
     ).fetchall()
     counts = db.execute(
         text(
@@ -195,15 +201,11 @@ def get_proposal(
 
 def _load(db: Session, proposal_id: str, *, lock=False):
     _require_uuid(proposal_id, 404, "Proposal not found")
+    query = _REVIEW.where(_P.c.id == proposal_id)
     if lock:
         lock_review(db)
-    row = db.execute(
-        text(
-            f"SELECT p.*,{PROPOSAL_VERSION} AS review_version FROM site_proposals p WHERE p.id = :id"
-            + (" FOR UPDATE" if lock else "")
-        ),
-        {"id": proposal_id},
-    ).fetchone()
+        query = query.with_for_update()
+    row = db.execute(query).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Proposal not found")
     if lock and row.contribution_id:
