@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { filterReviews, type ReviewCase } from './radarQueue'
+import PageStatsBar from './layout/PageStatsBar'
 import { config } from '../config'
 import { formatCoord } from '../utils/formatters'
 import { SiteBadges, CountryFlag, CopyButton } from './metadata'
@@ -465,7 +466,13 @@ export default function ProposalsReview({ token, isFounder, onViewSite, onNaviga
         </div>
         <input type="search" className="radar-modal-input" placeholder="Name, alias, country or Wikidata ID"
                aria-label="Search review cases" value={search} onChange={e => { setSearch(e.target.value); setLimit(50) }} />
-        <p aria-live="polite">{matches.length} cases</p>
+        <div aria-live="polite">
+          <PageStatsBar items={[
+            { value: matches.length, label: matches.length === 1 ? 'case' : 'cases' },
+            { value: matches.filter(c => c.conflict).length, label: 'disputed', sep: '·' },
+            { value: matches.filter(c => c.ready).length, label: 'ready for review', sep: '·' },
+          ]} />
+        </div>
         {matches.slice(0, limit).map(c => (
           <div key={c.id} style={{ borderBottom:'1px solid #ffffff20', padding:'6px 0' }}>
             <button className="radar-merge-result" onClick={() => open(c)}>
