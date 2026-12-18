@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 
 from sqlalchemy import text as sql
 
+from pipeline.lyra.radar_policy import site_name
 from pipeline.lyra.site_key import site_key_sql
 from pipeline.lyra.site_matcher import _is_same_name
 from pipeline.utils.country_lookup import normalize_country
@@ -368,8 +369,10 @@ def _auto_skip(hit: Hit, cand: Candidate) -> bool:
 
 def adjudicate(session, cands: list[Candidate]) -> dict[int, Verdict]:
     """Run the ladder for a batch. Returns {candidate.idx: Verdict}."""
+    out = {c.idx: Verdict("needs_decision") for c in cands if not site_name(c.name)}
+    cands = [c for c in cands if c.idx not in out]
     if not cands:
-        return {}
+        return out
     by_idx = {c.idx: c for c in cands}
     r0 = _r0(session, cands)
     r1 = _r1(session, cands)
@@ -403,12 +406,15 @@ def adjudicate(session, cands: list[Candidate]) -> dict[int, Verdict]:
         hits[idx].append(h)
 
     external: dict[int, dict] = {}
+    ambiguous_external = set()
     for idx, r in r3:
         if idx in external:
+            if external[idx]["site_id"] != r["site_id"]:
+                ambiguous_external.add(idx)
+                external[idx]["enrich"] = False
             continue
         cand = by_idx[idx]
-        near = r.get("distance_m") is not None and r["distance_m"] <= G2_MAX_KM * 1000
-        country_ok = bool(cand.country) and not _countries_disagree(cand.country, r["site_country"])
+        hit = mk("external", idx, r, None)
         external[idx] = {
             "site_id": r["site_id"],
             "source_id": r["source_id"],
@@ -418,20 +424,27 @@ def adjudicate(session, cands: list[Candidate]) -> dict[int, Verdict]:
             "lon": r["site_lon"],
             "site_type": r["site_type"],
             "via": r["via"],
-            "enrich": bool(near or country_ok or r["via"] == "qid"),
+            "enrich": _auto_skip(hit, cand),
         }
 
-    out: dict[int, Verdict] = {}
     for c in cands:
         hs = hits[c.idx]
         trace = [h.trace() for h in hs]
         ext = external.get(c.idx)
 
+        # A first row, source priority or a shared QID cannot settle homonyms.
+        viable = {h.site_id for h in hs if h.killed_by is None}
+        if len(viable) > 1 or c.idx in ambiguous_external:
+            if ext:
+                ext["enrich"] = False
+            out[c.idx] = Verdict("needs_decision", None, None, trace, ext)
+            continue
+
         # R0: exactly one curated site with a same-name confirmation.
         r0_sites = {h.site_id: h for h in hs if h.rung == "R0"}
         if len(r0_sites) == 1:
             h = next(iter(r0_sites.values()))
-            if h.same_name or (c.enwiki_title and _is_same_name(c.enwiki_title, h.site_name)):
+            if _auto_skip(h, c):
                 out[c.idx] = Verdict("have_it", h.site_id, h.site_name, trace, ext)
                 continue
             out[c.idx] = Verdict("needs_decision", h.site_id, h.site_name, trace, ext)
@@ -444,10 +457,9 @@ def adjudicate(session, cands: list[Candidate]) -> dict[int, Verdict]:
         r1_hits = [h for h in hs if h.rung == "R1"]
         if r1_hits:
             h = r1_hits[0]
-            if not _countries_disagree(c.country, h.site_country):
+            if _auto_skip(h, c):
                 out[c.idx] = Verdict("have_it", h.site_id, h.site_name, trace, ext)
             else:
-                h.killed_by = "G1_country"
                 out[c.idx] = Verdict("needs_decision", h.site_id, h.site_name, trace, ext)
             continue
 

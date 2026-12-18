@@ -25,8 +25,9 @@ from pipeline.lyra.prospector.corpus import StoryUnit, story_text
 from pipeline.lyra.prospector.mentions import Mention
 from pipeline.lyra.prospector.pipeline import EvidenceRef, Prefill
 from pipeline.lyra.prospector.resolve import Resolution
+from pipeline.lyra.radar_policy import duplicate_ids, location_conflict, news_item_ids, site_name
 from pipeline.normalizers.dates import label_scope
-from pipeline.utils.text import clean_llm_name, normalize_name
+from pipeline.utils.text import normalize_name
 
 logger = logging.getLogger(__name__)
 
@@ -56,26 +57,42 @@ def load_radar_units(session) -> list[RadarUnit]:
         sql("""
         SELECT id::text AS id, name, corrected_name, enrichment_status, wikidata_id,
                lat, lon, country, site_type, period_start, period_end,
-               description, thumbnail_url, wikipedia_url
-        FROM user_contributions
+               description, thumbnail_url, wikipedia_url,
+               enrichment_data->'news_item_ids' AS news_item_ids,
+               EXISTS (SELECT 1 FROM radar_location_holds h
+                       WHERE h.contribution_id=c.id AND h.resolved_at IS NULL) AS held,
+               enrichment_data ?| ARRAY['identity_conflict','ambiguous','location_conflict',
+                                          'duplicate_suspected'] AS disputed
+        FROM user_contributions c
         WHERE source = 'lyra' AND promoted_site_id IS NULL
+          AND status = 'pending' AND reviewed_at IS NULL
           AND enrichment_status IN ('enriched', 'rejected')
         ORDER BY created_at
         """)
     ).fetchall()
+    collisions = duplicate_ids(r._mapping for r in rows)
     units: list[RadarUnit] = []
     for r in rows:
-        name = clean_llm_name(r.corrected_name) or clean_llm_name(r.name)
-        if not name:
+        # prepare() groups by normalized name. Never combine cases that the
+        # Radar queue must present separately for a founder's decision.
+        name = site_name(r.corrected_name) or site_name(r.name)
+        if (
+            not name
+            or r.id in collisions
+            or r.held
+            or r.disputed
+            or location_conflict(r.lat, r.lon, r.country)
+        ):
             continue
         items = session.execute(
             sql("""
             SELECT id, video_id, timestamp_seconds, headline, summary, facts
             FROM news_items
-            WHERE lower(trim(site_name_extracted)) IN (lower(trim(:a)), lower(trim(:b)))
+            WHERE id = ANY(:ids) AND speculative_tag IS NULL
+              AND news_category IS DISTINCT FROM 'unverified'
             ORDER BY created_at
             """),
-            {"a": r.name, "b": r.corrected_name or r.name},
+            {"ids": news_item_ids(r._mapping)},
         ).fetchall()
         units.append(
             RadarUnit(

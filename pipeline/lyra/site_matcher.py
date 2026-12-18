@@ -17,7 +17,15 @@ from pipeline.database import (
     UserContribution,
     get_session,
 )
+from pipeline.lyra.radar_policy import (
+    location_conflict,
+    news_item_ids,
+    site_name,
+    valid_pair,
+    within_10km,
+)
 from pipeline.lyra.site_key import site_key_sql
+from pipeline.utils.country_lookup import normalize_country
 from pipeline.utils.text import (
     categorize_period,
     extract_period_from_text,
@@ -28,10 +36,10 @@ from pipeline.utils.text import (
 logger = logging.getLogger(__name__)
 
 # Module-level cache for lyra contribution lookup (built once per match_sites_for_pending_items call)
-_lyra_contrib_cache: dict[str, UserContribution] | None = None
+_lyra_contrib_cache: dict[str, list[UserContribution]] | None = None
 
 
-def _build_lyra_contrib_cache(session: Session) -> dict[str, UserContribution]:
+def _build_lyra_contrib_cache(session: Session) -> dict[str, list[UserContribution]]:
     """Build a normalize_name → UserContribution lookup for all lyra contributions."""
     all_lyra = (
         session.query(UserContribution)
@@ -40,20 +48,12 @@ def _build_lyra_contrib_cache(session: Session) -> dict[str, UserContribution]:
         )
         .all()
     )
-    cache: dict[str, UserContribution] = {}
+    cache: dict[str, list[UserContribution]] = {}
     for contrib in all_lyra:
-        key = normalize_name(contrib.corrected_name or contrib.name)
-        if key and key not in cache:
-            cache[key] = contrib
+        for key in {normalize_name(contrib.name), normalize_name(contrib.corrected_name or "")}:
+            if key:
+                cache.setdefault(key, []).append(contrib)
     return cache
-
-
-def _find_lyra_contribution(session: Session, normalized: str) -> UserContribution | None:
-    """Find an existing lyra contribution by normalized name."""
-    global _lyra_contrib_cache
-    if _lyra_contrib_cache is None:
-        _lyra_contrib_cache = _build_lyra_contrib_cache(session)
-    return _lyra_contrib_cache.get(normalized)
 
 
 def _load_source_priority(session: Session) -> dict[str, int]:
@@ -162,6 +162,9 @@ def _match_site_ids(session: Session, extracted_name: str) -> set:
     ' ', '')` has no functional index and costs a parallel sequential scan of
     1.76M rows — measured at ~125 ms per lookup on prod.
     """
+    extracted_name = site_name(extracted_name)
+    if not extracted_name:
+        return set()
     exact = session.execute(
         text(f"""
         WITH k AS (SELECT {_KEY_SQL} AS key)
@@ -193,6 +196,7 @@ def _find_site_by_name(
     extracted_name: str,
     matchable_sources: list[str],
     source_priority: dict[str, int],
+    ambiguous: set | None = None,
 ) -> UnifiedSite | None:
     """Try to find a single matching UnifiedSite for an extracted site name.
 
@@ -201,7 +205,7 @@ def _find_site_by_name(
     1.5. Spaceless match on unified_sites.name_normalized
     2. Exact match on unified_site_names.name_normalized (alternate names)
     2.5. Spaceless match on unified_site_names.name_normalized
-    If multiple results, prefer curated sources (lowest priority number).
+    Multiple sites sharing a key need review, regardless of source priority.
 
     Steps 2/2.5 treat every unified_site_names row as authoritative evidence,
     so only name types that are themselves authoritative may live in that
@@ -215,7 +219,7 @@ def _find_site_by_name(
     wrong site name ("Jiahu" → "Kahu-Jo-Darro"). Writer and rows removed
     2026-09-14; do not reintroduce a memoized fuzzy match here.
     """
-    normalized = normalize_name(extracted_name)
+    normalized = normalize_name(site_name(extracted_name) or "")
     if not normalized or len(normalized) < 3:
         return None
     # The blocklist holds plain ASCII country and region names, so the Python
@@ -223,9 +227,6 @@ def _find_site_by_name(
     if normalized in _GENERIC_NAME_BLOCKLIST:
         return None
 
-    # Collect ALL candidates from both primary names and alternate names, then
-    # pick the best by source priority, so a low-priority primary-name hit
-    # never wins over a curated alternate-name hit.
     site_ids = _match_site_ids(session, extracted_name)
     if not site_ids:
         return None
@@ -236,18 +237,9 @@ def _find_site_by_name(
         .filter(UnifiedSite.id.in_(site_ids), UnifiedSite.source_id.in_(matchable_sources))
         .all()
     }
-    if not combined:
-        return None
-    if len(combined) == 1:
-        return list(combined.values())[0]
-    return _pick_best_match(list(combined.values()), source_priority)
-
-
-def _pick_best_match(
-    matches: list[UnifiedSite], source_priority: dict[str, int]
-) -> UnifiedSite | None:
-    """Pick the best match from multiple candidates, preferring lowest priority (most curated)."""
-    return min(matches, key=lambda m: source_priority.get(m.source_id, 99))
+    if len(combined) > 1 and ambiguous is not None:
+        ambiguous.update(combined)
+    return next(iter(combined.values())) if len(combined) == 1 else None
 
 
 def _is_same_name(extracted: str, canonical: str) -> bool:
@@ -258,7 +250,7 @@ def _is_same_name(extracted: str, canonical: str) -> bool:
     "Osirion"). Anything else is two different places and must not drive a
     rewrite of published text.
     """
-    a, b = normalize_name(extracted), normalize_name(canonical)
+    a, b = normalize_name(site_name(extracted) or ""), normalize_name(site_name(canonical) or "")
     if not a or not b:
         return False
     if a in b or b in a:
@@ -398,9 +390,27 @@ def match_sites_for_pending_items() -> int:
             item.site_match_tried = True
 
         for item in items:
+            if not site_name(item.site_name_extracted):
+                item.site_match_tried = True
+                continue
+            ambiguous: set = set()
             site = _find_site_by_name(
-                session, item.site_name_extracted, matchable_sources, source_priority
+                session, item.site_name_extracted, matchable_sources, source_priority, ambiguous
             )
+            metadata = _extract_topic_metadata(session, item) if item.video_id else {}
+            if site and item.video_id:
+                country = metadata.get("country")
+                if (
+                    country
+                    and site.country
+                    and normalize_country(country) != normalize_country(site.country)
+                ) or location_conflict(site.lat, site.lon, country or site.country):
+                    ambiguous.add(site.id)
+            if ambiguous or metadata.get("ambiguous"):
+                # The text matcher must never pick a winner after an exact-key tie.
+                _upsert_lyra_suggestion(session, item, ambiguous=True)
+                item.site_match_tried = True
+                continue
             found = _link_by_text(item, site, text_matcher)
             if found:
                 matched += 1
@@ -487,12 +497,18 @@ def recount_mentions(session: Session) -> int:
             items_by_name.setdefault(key, set()).add(item_id)
 
     changed = 0
-    for contrib in session.query(UserContribution).filter(UserContribution.source == "lyra"):
+    for contrib in session.query(UserContribution).filter(
+        UserContribution.source == "lyra",
+        text("""NOT EXISTS (SELECT 1 FROM radar_location_holds h
+                WHERE h.contribution_id=user_contributions.id AND h.resolved_at IS NULL)"""),
+    ):
         keys = {normalize_name(contrib.name), normalize_name(contrib.corrected_name or "")}
         matched: set = set()
         for key in keys:
             if key:
                 matched |= items_by_name.get(key, set())
+        if "news_item_ids" in (contrib.enrichment_data or {}):
+            matched.intersection_update(news_item_ids(contrib.enrichment_data))
         if contrib.mention_count != len(matched):
             contrib.mention_count = len(matched)
             changed += 1
@@ -508,119 +524,191 @@ def _extract_topic_metadata(session: Session, item: NewsItem) -> dict:
     if not video or not video.summary_json:
         return {}
 
-    topics = video.summary_json.get("key_topics", [])
-    for topic in topics:
-        primary_site = topic.get("primary_site")
-        if not primary_site or not isinstance(primary_site, dict):
+    topics = []
+    for topic in video.summary_json.get("key_topics", []):
+        if not isinstance(topic, dict):
             continue
-        # Match by site name
-        if primary_site.get("name") and normalize_name(primary_site["name"]) == normalize_name(
-            item.site_name_extracted
-        ):
-            raw_period = primary_site.get("period")
-            period_start = extract_period_from_text(raw_period) if raw_period else None
-            return {
-                "country": primary_site.get("country"),
-                "site_type": primary_site.get("site_type"),
-                "period_name": categorize_period(period_start)
-                if period_start is not None
-                else raw_period,
-                "period_start": period_start,
-            }
-    return {}
+        primary = topic.get("primary_site")
+        if not isinstance(primary, dict):
+            continue
+        name = site_name(primary.get("name"))
+        if name and normalize_name(name) == normalize_name(item.site_name_extracted):
+            topics.append(topic)
+    if not topics:
+        return {}
+    if len(topics) > 1:
+        topics = [
+            t
+            for t in topics
+            if item.timestamp_range and t.get("timestamp_range") == item.timestamp_range
+        ]
+        if len(topics) != 1:
+            return {"ambiguous": True}
+    primary = topics[0]["primary_site"]
+    period = primary.get("period")
+    start = extract_period_from_text(period) if period else None
+    return {
+        "country": primary.get("country"),
+        "site_type": primary.get("site_type"),
+        "period_name": categorize_period(start) if start is not None else period,
+        "period_start": start,
+    }
 
 
 def _upsert_lyra_suggestion(
     session: Session,
     item: NewsItem,
     matched_site: UnifiedSite | None = None,
+    *,
+    ambiguous: bool = False,
 ) -> None:
-    """Upsert site name into user_contributions for curation.
-
-    When matched_site is provided (external source match), copies metadata
-    from the matched site into the contribution using a fill-if-missing pattern.
-    """
-    normalized = normalize_name(item.site_name_extracted)
-    if not normalized or len(normalized) < 3:
+    """Anchor a candidate to actual item IDs, retaining timestamps on NewsItem."""
+    global _lyra_contrib_cache
+    normalized = normalize_name(site_name(item.site_name_extracted) or "")
+    if not normalized or len(normalized) < 3 or item.id is None:
         return
-
+    if _lyra_contrib_cache is None:
+        _lyra_contrib_cache = _build_lyra_contrib_cache(session)
+    candidates = _lyra_contrib_cache.get(normalized, [])
     metadata = _extract_topic_metadata(session, item)
+    ambiguous_topic = metadata.pop("ambiguous", False)
+    country = metadata.get("country") or (matched_site.country if matched_site else None)
 
-    # Match using normalize_name() on both sides. func.lower() alone would miss
-    # diacritic/parenthetical differences (e.g. "Göbekli Tepe (Turkey)" vs "gobekli tepe").
-    # Use corrected_name if available, falling back to name.
-    existing = _find_lyra_contribution(session, normalized)
-
-    if existing:
-        # mention_count is not incremented here — recount_mentions() derives it
-        # from news_items at the end of the cycle. Incrementing double-counted
-        # every item that a status reset sent through matching a second time.
-        # Update metadata if we have better data now
-        if metadata.get("country") and not existing.country:
-            existing.country = metadata["country"]
-        if metadata.get("site_type") and not existing.site_type:
-            existing.site_type = metadata["site_type"]
-        if metadata.get("period_name") and not existing.period_name:
-            existing.period_name = metadata["period_name"]
-        if metadata.get("period_start") is not None and existing.period_start is None:
-            existing.period_start = metadata["period_start"]
-        # Enrich from matched external site (fill-if-missing)
-        if matched_site:
-            fill_contrib_from_site(existing, matched_site)
+    for candidate in candidates:
+        if item.id in news_item_ids(candidate.enrichment_data or {}):
+            return  # A retry cannot override a decision or count the same evidence twice.
+    compatible = [
+        c
+        for c in candidates
+        if not country
+        or not c.country
+        or normalize_country(c.country) == normalize_country(country)
+    ]
+    if len(compatible) == 1 and not ambiguous_topic:
+        contrib = compatible[0]
+        if (
+            contrib.status not in (None, "pending")
+            or contrib.reviewed_at
+            or contrib.promoted_site_id
+            or contrib.enrichment_status in ("matched", "rejected", "not_a_site", "dismissed")
+        ):
+            return
+        if (
+            contrib.id
+            and session.execute(
+                text("""
+            SELECT EXISTS (SELECT 1 FROM radar_location_holds
+                           WHERE contribution_id=:id AND resolved_at IS NULL)
+        """),
+                {"id": contrib.id},
+            ).scalar_one()
+            is not False
+        ):
+            return
+        if contrib.enrichment_status == "enriched" and not ambiguous:
+            contrib.enrichment_status = "pending"
     else:
         contrib = UserContribution(
-            name=item.site_name_extracted,
-            source="lyra",
-            mention_count=1,
-            description=item.headline,
-            country=metadata.get("country"),
-            site_type=metadata.get("site_type"),
-            period_name=metadata.get("period_name"),
-            period_start=metadata.get("period_start"),
-            source_url=f"https://www.youtube.com/watch?v={item.video_id}"
-            if item.video_id
-            else None,
+            name=item.site_name_extracted, source="lyra", status="pending", mention_count=1
         )
-        # Enrich from matched external site (fill-if-missing)
-        if matched_site:
-            fill_contrib_from_site(contrib, matched_site)
         session.add(contrib)
-        # Add to cache so subsequent items in the same cycle find it
-        if _lyra_contrib_cache is not None:
-            _lyra_contrib_cache[normalized] = contrib
+        _lyra_contrib_cache.setdefault(normalized, []).append(contrib)
+
+    data = dict(contrib.enrichment_data or {})
+    data["news_item_ids"] = sorted({*news_item_ids(data), item.id})
+    if ambiguous or ambiguous_topic or len(compatible) > 1 or len(candidates) > 1:
+        data["ambiguous"] = True
+    if item.speculative_tag:
+        data["speculative_tag"] = item.speculative_tag
+    contrib.enrichment_data = data
+    values = {
+        **metadata,
+        "name": item.site_name_extracted,
+        "description": item.headline,
+        "source_url": f"https://www.youtube.com/watch?v={item.video_id}" if item.video_id else None,
+    }
+    if len(data["news_item_ids"]) == 1:
+        record_fields(contrib, f"news_item:{item.id}", ["name"])
+    if data.get("identity_conflict"):
+        return
+    fill_fields(contrib, values, f"news_item:{item.id}")
+    if matched_site and not data.get("ambiguous"):
+        fill_contrib_from_site(contrib, matched_site)
 
 
-_GENERIC_TYPES = {"Archaeological Site", "Ruin", "Unknown", None, ""}
+def record_fields(contrib: UserContribution, origin: str, fields) -> None:
+    """Assign a fresh JSON value so SQLAlchemy observes each provenance change."""
+    data = dict(contrib.enrichment_data or {})
+    origins = dict(data.get("field_sources") or {})
+    for field in fields:
+        if getattr(contrib, field) is not None:
+            origins[field] = origin
+        else:
+            origins.pop(field, None)
+    contrib.enrichment_data = {**data, "field_sources": origins}
+
+
+def fill_fields(contrib: UserContribution, values: dict, origin: str) -> None:
+    changed = []
+    for field, value in values.items():
+        if value is not None and value != "" and getattr(contrib, field) in (None, ""):
+            setattr(contrib, field, value)
+            changed.append(field)
+    if changed:
+        record_fields(contrib, origin, changed)
+
+
+def conflicts_with(contrib: UserContribution, country, lat, lon, qid=None) -> bool:
+    """Never use a country lookup to repair a disagreement between two sources."""
+    return bool(
+        (
+            country
+            and contrib.country
+            and normalize_country(country) != normalize_country(contrib.country)
+        )
+        or (qid and contrib.wikidata_id and qid != contrib.wikidata_id)
+        or location_conflict(contrib.lat, contrib.lon, contrib.country or country)
+        or location_conflict(lat, lon, country or contrib.country)
+        or (
+            valid_pair(lat, lon)
+            and valid_pair(contrib.lat, contrib.lon)
+            and not within_10km(lat, lon, contrib.lat, contrib.lon)
+        )
+    )
 
 
 def fill_contrib_from_site(contrib: UserContribution, site: UnifiedSite) -> None:
-    """Copy metadata from a matched site into a contribution (fill-if-missing).
-
-    Canonical fill function — used by both site_matcher and site_identifier.
-    """
-    if not contrib.country and site.country:
-        contrib.country = site.country
-    if site.site_type:
-        if not contrib.site_type or contrib.site_type in _GENERIC_TYPES:
-            contrib.site_type = site.site_type
-        # Never downgrade: if contrib has specific type, keep it even if site has generic
-    if not contrib.period_name and site.period_name:
-        contrib.period_name = site.period_name
-    if contrib.period_start is None and site.period_start is not None:
-        contrib.period_start = site.period_start
-    if not contrib.lat and site.lat:
-        contrib.lat = site.lat
-    if not contrib.lon and site.lon:
-        contrib.lon = site.lon
-    if not contrib.description and site.description:
-        contrib.description = site.description
-    if not contrib.thumbnail_url and site.thumbnail_url:
-        contrib.thumbnail_url = site.thumbnail_url
-    if not contrib.wikipedia_url and site.source_url:
-        url = site.source_url
-        if "wikidata.org" in url:
-            qid_match = re.search(r"Q\d+", url)
-            if qid_match and not contrib.wikidata_id:
-                contrib.wikidata_id = qid_match.group()
-        elif "wikipedia.org" in url:
-            contrib.wikipedia_url = url
+    """Only copy fields from one identified match. Coordinates are indivisible."""
+    data = dict(contrib.enrichment_data or {})
+    previous = data.get("matched_site_id") or (data.get("db_match") or {}).get("site_id")
+    url = site.source_url or ""
+    raw = site.raw_data or {}
+    qid = raw.get("wikidata_id") or (raw.get("wikidata") or {}).get("qid")
+    if not qid and "wikidata.org" in url and (match := re.search(r"Q\d+", url)):
+        qid = match.group()
+    if (
+        not site.id
+        or (previous and previous != str(site.id))
+        or data.get("identity_conflict")
+        or conflicts_with(contrib, site.country, site.lat, site.lon, qid)
+    ):
+        contrib.enrichment_data = {**data, "identity_conflict": True}
+        return
+    contrib.enrichment_data = {**data, "matched_site_id": str(site.id)}
+    fields = (
+        "country",
+        "site_type",
+        "period_name",
+        "period_start",
+        "period_end",
+        "description",
+        "thumbnail_url",
+    )
+    values = {field: getattr(site, field) for field in fields}
+    if contrib.lat is None and contrib.lon is None and valid_pair(site.lat, site.lon):
+        values.update(lat=site.lat, lon=site.lon)
+    if qid:
+        values["wikidata_id"] = qid
+    if "wikipedia.org" in url:
+        values["wikipedia_url"] = url
+    fill_fields(contrib, values, f"site:{site.id}")

@@ -130,7 +130,7 @@ class StoryUnit:
     @property
     def locator(self) -> str:
         url = f"https://www.youtube.com/watch?v={self.video_id}"
-        return f"{url}&t={self.timestamp_seconds}s" if self.timestamp_seconds else url
+        return f"{url}&t={self.timestamp_seconds}s" if self.timestamp_seconds is not None else url
 
 
 def story_text(headline: str | None, summary: str | None, facts: list | None) -> str:

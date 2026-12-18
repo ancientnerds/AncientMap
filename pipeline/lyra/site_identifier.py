@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
 import urllib.parse
 import uuid
@@ -34,17 +35,28 @@ from pipeline.lyra.config import (
     _get_settings,
     call_api,
 )
+from pipeline.lyra.radar_policy import (
+    automatic_eligibility,
+    duplicate_ids,
+    news_item_ids,
+    review_fingerprint,
+    valid_pair,
+)
+from pipeline.lyra.radar_policy import site_name as usable_name
 from pipeline.lyra.site_key import site_key_sql
-from pipeline.lyra.site_matcher import _match_site_ids, fill_contrib_from_site
+from pipeline.lyra.site_matcher import (
+    _match_site_ids,
+    conflicts_with,
+    fill_contrib_from_site,
+    record_fields,
+)
 from pipeline.lyra.site_researcher import research_site
 from pipeline.normalizers.dates import LABEL_OUT_OF_SCOPE, LABEL_QUESTION, label_scope
 from pipeline.normalizers.site_type import normalize_site_type
-from pipeline.utils.country_lookup import lookup_country, normalize_country
 from pipeline.utils.http import fetch_with_retry
 from pipeline.utils.text import (
     categorize_period,
     clean_description,
-    clean_llm_name,
     extract_period_from_text,
     normalize_name,
 )
@@ -60,7 +72,19 @@ _MIGRATION_FLAG_PREFIXES = ("v", "fix_")
 def _set_enrichment_data(contribution: UserContribution, data: dict) -> None:
     """Set enrichment_data while preserving one-time migration flags."""
     old = contribution.enrichment_data or {}
-    flags = {k: v for k, v in old.items() if k.startswith(_MIGRATION_FLAG_PREFIXES)}
+    durable = {
+        "news_item_ids",
+        "field_sources",
+        "matched_site_id",
+        "identity_conflict",
+        "verified_sources",
+        "location_conflict",
+        "duplicate_suspected",
+        "ambiguous",
+        "speculative_tag",
+        "rejected_match",
+    }
+    flags = {k: v for k, v in old.items() if k.startswith(_MIGRATION_FLAG_PREFIXES) or k in durable}
     contribution.enrichment_data = {**flags, **data}
 
 
@@ -219,6 +243,9 @@ def identify_and_enrich_sites(settings: LyraSettings) -> int:
         logger.warning("No LLM API key — skipping site identification")
         return 0
 
+    # Reviewed records are reconsidered separately, even if the facts have not
+    # changed. Never hold the publication lock across an AI or HTTP request.
+    _promote_ready(settings)
     processed = 0
     system_prompt = PROMPT_PATH.read_text(encoding="utf-8")
     pick_entity_prompt = PICK_ENTITY_PROMPT_PATH.read_text(encoding="utf-8")
@@ -230,9 +257,15 @@ def identify_and_enrich_sites(settings: LyraSettings) -> int:
             session.query(UserContribution)
             .filter(
                 UserContribution.source == "lyra",
-                UserContribution.enrichment_status.in_(
-                    ["pending", "enriched", "enriching", "rejected", "failed"]
-                ),
+                UserContribution.status == "pending",
+                UserContribution.reviewed_at.is_(None),
+                UserContribution.enrichment_status.in_(["pending", "enriching", "failed"]),
+                text("""NOT EXISTS (SELECT 1 FROM radar_location_holds h
+                         WHERE h.contribution_id = user_contributions.id AND h.resolved_at IS NULL)
+                    AND user_contributions.enrichment_data ? 'news_item_ids'
+                    AND NOT (user_contributions.enrichment_data ?| ARRAY[
+                        'ambiguous', 'identity_conflict', 'location_conflict', 'duplicate_suspected'
+                    ])"""),
                 UserContribution.promoted_site_id.is_(None),
             )
             .order_by(
@@ -241,7 +274,8 @@ def identify_and_enrich_sites(settings: LyraSettings) -> int:
                     (UserContribution.enrichment_status == "failed", 1),
                     else_=2,
                 ),
-                UserContribution.mention_count.desc(),
+                UserContribution.created_at,
+                UserContribution.id,
             )
             .limit(settings.max_identifications_per_cycle)
             .all()
@@ -313,12 +347,24 @@ def _process_single(
     2. Code searches DB for match (pg_trgm fuzzy)
     3. If DB match:
        - AN Originals/promoted → status=matched (hidden from Radar)
-       - External source → status=enriched (visible on Radar, metadata from all matching sources)
+       - External source → status=enriched (visible on Radar, metadata from the verified source)
     4. If no DB match → search Wikidata for enrichment → Radar candidate
        Wikidata path extracts metadata (period, site_type) from Wikipedia text
 
     Returns True if the contribution was meaningfully updated.
     """
+    data = contribution.enrichment_data or {}
+    if (
+        not usable_name(contribution.name)
+        or contribution.promoted_site_id
+        or contribution.reviewed_at
+        or contribution.status != "pending"
+        or data.get("ambiguous")
+        or data.get("identity_conflict")
+        or not news_item_ids(data)
+    ):
+        return False
+
     # Aggregate facts from all related NewsItems
     facts, video_contexts, transcript_segments = _aggregate_facts(session, contribution)
     facts_hash = _compute_facts_hash(facts, video_contexts)
@@ -336,19 +382,6 @@ def _process_single(
             f"  [{contribution.name}] Skipping — facts unchanged (status={contribution.enrichment_status})"
         )
         return False
-
-    # Inject rejection context so AI avoids the same bad match
-    if contribution.enrichment_status == "rejected" and contribution.enrichment_data:
-        rejected = contribution.enrichment_data.get("rejected_match", {})
-        if rejected:
-            rejection_note = (
-                f"PREVIOUSLY REJECTED: Site '{rejected.get('site_name', '?')}' in "
-                f"{rejected.get('site_country', '?')} was rejected because video facts "
-                f"indicate {rejected.get('contribution_country', '?')}. "
-                f"Do NOT re-match this site."
-            )
-            facts.append(rejection_note)
-            logger.info(f"  [{contribution.name}] Injected rejection context")
 
     contribution.enrichment_status = "enriching"
     contribution.last_facts_hash = facts_hash
@@ -381,29 +414,15 @@ def _process_single(
         if review_result:
             identification = review_result
 
-    # Handle not-a-site
-    if not identification.get("is_site", True):
-        # Guard: if the LLM said not-a-site but still provided a site_name,
-        # it identified the real site but misunderstood the is_site question.
-        # Override to is_site=true and continue processing.
-        if identification.get("site_name"):
-            logger.info(
-                f"  [{contribution.name}] LLM said not-a-site but provided "
-                f"site_name='{identification['site_name']}' — overriding to is_site=true"
-            )
-            identification["is_site"] = True
-        else:
-            contribution.enrichment_status = "not_a_site"
-            _set_enrichment_data(contribution, {"identification": identification})
-            logger.info(
-                f"  [{contribution.name}] Not a site: {identification.get('reasoning', '')}"
-            )
-            return True
+    if identification.get("is_site") is not True:
+        contribution.enrichment_status = "not_a_site"
+        _set_enrichment_data(contribution, {"identification": identification})
+        return True
 
     # clean_llm_name() drops the "null"/"unknown" placeholders the model returns
     # instead of omitting site_name — untreated they became the card title AND
     # the string this function searches the DB for two lines below.
-    corrected_name = clean_llm_name(identification.get("site_name")) or ""
+    corrected_name = usable_name(identification.get("site_name")) or ""
     confidence = identification.get("confidence", "unknown")
     logger.info(
         f"  [{contribution.name}] Identified as '{corrected_name}' (confidence: {confidence})"
@@ -411,7 +430,12 @@ def _process_single(
 
     # Store corrected name when AI fixed the caption garbling
     if corrected_name and corrected_name.lower().strip() != contribution.name.lower().strip():
+        if contribution.corrected_name and normalize_name(
+            contribution.corrected_name
+        ) != normalize_name(corrected_name):
+            return _hold_match(contribution, identification)
         contribution.corrected_name = corrected_name
+        record_fields(contribution, "identification", ["corrected_name"])
 
     # Step 2: Code searches DB with corrected name
     search_name = corrected_name or contribution.name
@@ -539,6 +563,7 @@ def _process_single(
     # that match records in our 20,000+ site DB from 25+ academic sources.
     if research.pre_research and research.pre_research.get("alternative_names"):
         for alt_name in research.pre_research["alternative_names"]:
+            alt_name = usable_name(alt_name)
             if not alt_name or alt_name.lower().strip() == search_name.lower().strip():
                 continue
             alt_candidates = _fetch_db_candidates(
@@ -637,39 +662,11 @@ def _process_single(
             pick_entity_prompt,
             extract_metadata_prompt,
         )
-        # Pre-research data used only for search names, not field population
-
-        # Step 6: GeoNames coordinate fallback — if Wikidata enrichment
-        # lacked coordinates, use GeoNames results from the research step
-        if contribution.lat is None and research.all_candidates.get("geonames"):
-            geo_best = research.all_candidates["geonames"][0]
-            if geo_best.get("lat") and geo_best.get("lon"):
-                contribution.lat = geo_best["lat"]
-                contribution.lon = geo_best["lon"]
-                logger.info(
-                    f"  [{contribution.name}] GeoNames coord fallback: "
-                    f"({geo_best['lat']}, {geo_best['lon']})"
-                )
-                if not contribution.country:
-                    contribution.country = lookup_country(contribution.lat, contribution.lon)
-
-        # Step 7: Synthetic description if still empty
-        if not contribution.description:
-            contribution.description = _generate_synthetic_description(
-                search_name,
-                contribution.site_type,
-                contribution.country,
-                contribution.period_name,
-            )
-
-        # Re-score after gap-fill
-        contribution.score = _compute_score(contribution)
+        # Never borrow coordinates from an unrelated GeoNames search result.
         contribution.enrichment_data = {
             **(contribution.enrichment_data or {}),
             "research": research.to_dict(),
         }
-        _maybe_promote(session, contribution, search_name, settings)
-        # Wikidata aliases stored inside _handle_wikidata_match after promotion
         return result
 
     # If research found a GeoNames or Wikipedia match but no Wikidata QID
@@ -747,16 +744,21 @@ def _aggregate_facts(
 ) -> tuple[list[str], list[dict], list[str]]:
     """Aggregate facts, video context, and transcript segments for a candidate.
 
-    Uses func.lower() for matching — same approach as site_matcher._upsert_lyra_suggestion
-    which stores names via func.lower(UserContribution.name). Do NOT use normalize_name()
-    here because that strips diacritics/parentheses which func.lower() does not.
-
-    Returns (facts, video_contexts, transcript_segments).
+    Names alone cannot establish identity. Preserve the original item and video;
+    statements about another place with the same spelling must not leak in.
     """
-    name_lower = contribution.name.lower().strip()
+    data = contribution.enrichment_data or {}
     items = (
-        session.query(NewsItem).filter(func.lower(NewsItem.site_name_extracted) == name_lower).all()
+        session.query(NewsItem)
+        .filter(NewsItem.id.in_(news_item_ids(data)), NewsItem.speculative_tag.is_(None))
+        .order_by(NewsItem.id)
+        .all()
     )
+    items = [
+        item
+        for item in items
+        if not item.site_id or str(item.site_id) == data.get("matched_site_id")
+    ]
 
     all_facts: list[str] = []
     video_contexts = []
@@ -831,6 +833,9 @@ def _fetch_db_candidates(
     session: Session, name: str, limit: int = 10, threshold: float = 0.35
 ) -> list[dict]:
     """Fetch top DB candidate matches via pg_trgm fuzzy matching."""
+    name = usable_name(name)
+    if not name:
+        return []
     normalized = normalize_name(name)
     if not normalized or len(normalized) < 3:
         return []
@@ -1617,7 +1622,7 @@ def _check_spatial_an_match(
     lat: float,
     lon: float,
     site_name: str,
-    threshold_km: float = 2.0,
+    threshold_km: float = 10.0,
     name_similarity: float = 0.3,
 ) -> UnifiedSite | None:
     """Find AN Originals site within threshold_km whose name also matches.
@@ -1626,38 +1631,33 @@ def _check_spatial_an_match(
     false matches between nearby but unrelated sites (e.g. Sacsayhuamán
     vs Kusilluchayoc in Cusco).
     """
-    delta = threshold_km / 111.0
-    normalized = normalize_name(site_name)
-    if not normalized or len(normalized) < 3:
+    normalized = normalize_name(usable_name(site_name) or "")
+    if not normalized or not valid_pair(lat, lon):
         return None
 
-    try:
-        with session.begin_nested():
-            row = session.execute(
-                text("""
-                SELECT us.id
-                FROM unified_sites us
-                JOIN unified_site_names usn ON usn.site_id = us.id
-                WHERE us.source_id = 'ancient_nerds'
-                  AND us.lat BETWEEN :lat_min AND :lat_max
-                  AND us.lon BETWEEN :lon_min AND :lon_max
-                  AND word_similarity(:name, usn.name_normalized) >= :threshold
-                ORDER BY word_similarity(:name, usn.name_normalized) DESC
-                LIMIT 1
-                """),
-                {
-                    "lat_min": lat - delta,
-                    "lat_max": lat + delta,
-                    "lon_min": lon - delta,
-                    "lon_max": lon + delta,
-                    "name": normalized,
-                    "threshold": name_similarity,
-                },
-            ).first()
-    except Exception as e:
-        logger.warning(f"Spatial+name match query failed for '{site_name}': {e}")
-        return None
-
+    # PostGIS geography uses metres and correctly crosses the antimeridian.
+    # A query error is not evidence that the site does not already exist.
+    row = session.execute(
+        text("""
+            SELECT us.id
+            FROM unified_sites us
+            LEFT JOIN unified_site_names usn ON usn.site_id = us.id
+            WHERE us.source_id IN ('ancient_nerds', 'lyra')
+              AND ST_DWithin(
+                    ST_SetSRID(ST_MakePoint(us.lon, us.lat),4326)::geography,
+                    ST_SetSRID(ST_MakePoint(:lon,:lat),4326)::geography, :metres)
+              AND greatest(word_similarity(:name, usn.name_normalized),
+                           word_similarity(:name, us.name_normalized)) >= :threshold
+            LIMIT 1
+        """),
+        {
+            "lat": lat,
+            "lon": lon,
+            "metres": threshold_km * 1000,
+            "name": normalized,
+            "threshold": name_similarity,
+        },
+    ).first()
     if row:
         return session.get(UnifiedSite, row.id)
     return None
@@ -1671,7 +1671,7 @@ def _check_name_an_match(session: Session, site_name: str) -> UnifiedSite | None
     loses the names it folds differently (audit 2026-09-25 M10). `normalize_name` only gates the
     length, as `_find_site_by_name` does.
     """
-    normalized = normalize_name(site_name)
+    normalized = normalize_name(usable_name(site_name) or "")
     if not normalized or len(normalized) < 3:
         return None
     site_ids = _match_site_ids(session, site_name)
@@ -1716,6 +1716,7 @@ def _store_wikidata_aliases(
         return 0
     stored = 0
     for alt in wikidata_names:
+        alt = usable_name(alt)
         if not alt or len(alt) < 3:
             continue
         inserted = session.execute(
@@ -1733,6 +1734,21 @@ def _store_wikidata_aliases(
     return stored
 
 
+def _hold_match(contribution, identification, **evidence) -> bool:
+    """Preserve both alternatives for review without changing the existing fields."""
+    contribution.enrichment_status = "enriched"
+    _set_enrichment_data(
+        contribution,
+        {
+            "identification": identification,
+            "identity_conflict": True,
+            **evidence,
+        },
+    )
+    contribution.score = _compute_score(contribution)
+    return True
+
+
 def _handle_db_match(
     session: Session,
     contribution: UserContribution,
@@ -1747,7 +1763,7 @@ def _handle_db_match(
     """Handle a DB match: link NewsItems to the matched site.
 
     AN Originals / promoted matches → hidden ("matched", not a Radar item).
-    External source matches → visible ("enriched", Radar card with metadata from all matching sources).
+    External source matches → visible ("enriched", Radar card with metadata from the verified source).
     """
     if promoted_ids is None:
         promoted_ids = set()
@@ -1764,191 +1780,57 @@ def _handle_db_match(
         contribution.enrichment_status = "failed"
         return False
 
-    # Post-match verification: use LLM to confirm the match is correct.
-    # This replaces brittle mechanical country-name comparison with an LLM
-    # that understands geography, alternate names, and context.
-    # Always verify when the site has a country — the LLM call is cheap
-    # and a wrong match (e.g. Canusium instead of La Marmotta) is expensive.
-    if site.country:
-        correct, reasoning = _verify_db_match(
-            settings,
-            contribution.name,
-            site.name,
-            site.country,
-            facts,
-            contribution.country,
+    # Fuzzy searches propose alternatives. Only a single, exact-key identity
+    # may supply fields or a link. Never reassign existing reviewed site IDs.
+    name = contribution.corrected_name or contribution.name
+    ids = _match_site_ids(session, name)
+    other_ids = _match_site_ids(session, contribution.name) if name != contribution.name else set()
+    if (
+        ids != {site_uuid}
+        or other_ids - ids
+        or conflicts_with(contribution, site.country, site.lat, site.lon)
+    ):
+        return _hold_match(contribution, identification, proposed_match=db_candidate)
+    correct, reason = _verify_db_match(
+        settings, contribution.name, site.name, site.country, facts, contribution.country
+    )
+    if correct is not True:
+        return _hold_match(
+            contribution, identification, rejected_match={**db_candidate, "reason": reason}
         )
-        if not correct:
-            logger.warning(
-                f"  [{contribution.name}] Match rejected by LLM: "
-                f"'{site.name}' [{site.country}] — {reasoning}"
-            )
-            # Try remaining candidates before giving up
-            if all_candidates:
-                tried_ids = {site_id_str}
-                for alt in all_candidates:
-                    alt_id = alt.get("site_id")
-                    if alt_id in tried_ids:
-                        continue
-                    tried_ids.add(alt_id)
-                    alt_site = session.get(UnifiedSite, uuid.UUID(alt_id)) if alt_id else None
-                    if not alt_site or not alt_site.country:
-                        continue
-                    ok, alt_reason = _verify_db_match(
-                        settings,
-                        contribution.name,
-                        alt_site.name,
-                        alt_site.country,
-                        facts,
-                        contribution.country,
-                    )
-                    if ok:
-                        logger.info(
-                            f"  [{contribution.name}] Fallback candidate accepted: "
-                            f"'{alt_site.name}' [{alt_site.country}] — {alt_reason}"
-                        )
-                        db_candidate = alt
-                        site = alt_site
-                        site_id_str = alt_id
-                        break
-                else:
-                    # All candidates rejected
-                    contribution.enrichment_status = "rejected"
-                    _set_enrichment_data(
-                        contribution,
-                        {
-                            "rejected_match": {
-                                "site_id": str(site.id),
-                                "site_name": site.name,
-                                "site_country": site.country,
-                                "contribution_country": contribution.country or "(unknown)",
-                                "reason": "llm_match_rejected",
-                                "llm_reasoning": reasoning,
-                                "identification": identification,
-                            },
-                        },
-                    )
-                    return False
-            else:
-                contribution.enrichment_status = "rejected"
-                _set_enrichment_data(
-                    contribution,
-                    {
-                        "rejected_match": {
-                            "site_id": str(site.id),
-                            "site_name": site.name,
-                            "site_country": site.country,
-                            "contribution_country": contribution.country or "(unknown)",
-                            "reason": "llm_match_rejected",
-                            "llm_reasoning": reasoning,
-                            "identification": identification,
-                        },
-                    },
-                )
-                return False
 
-    # Copy base metadata from matched site (fills all missing fields including
-    # period_start, wikipedia_url, and description)
     fill_contrib_from_site(contribution, site)
-
-    # Resolve country from coordinates if still missing
-    if contribution.lat and contribution.lon and not contribution.country:
-        contribution.country = lookup_country(contribution.lat, contribution.lon)
-
-    # Update all related NewsItems to point to this site.
-    # If the matched site is AN Originals, also overwrite items that were
-    # previously linked to an external source (GeoNames, OSM, etc.) so the
-    # card always points to the AN entry.
-    name_lower = contribution.name.lower().strip()
-    is_an = site.source_id == "ancient_nerds"
-    site_filter = (
-        NewsItem.site_id.is_(None)
-        if not is_an
-        else or_(
+    data = contribution.enrichment_data or {}
+    if data.get("identity_conflict"):
+        return _hold_match(contribution, identification, proposed_match=db_candidate)
+    anchored = news_item_ids(data)
+    if anchored:
+        session.query(NewsItem).filter(
+            NewsItem.id.in_(anchored),
             NewsItem.site_id.is_(None),
-            NewsItem.site_id != site.id,
-        )
+            NewsItem.speculative_tag.is_(None),
+            NewsItem.radar_verified.is_(True),
+        ).update({NewsItem.site_id: site.id}, synchronize_session="fetch")
+
+    curated = site.source_id == "ancient_nerds" or site.id in promoted_ids
+    contribution.enrichment_status = "matched" if curated else "enriched"
+    _set_enrichment_data(
+        contribution,
+        {
+            "identification": identification,
+            "db_match": db_candidate,
+            "external_sources": []
+            if curated
+            else [
+                {
+                    "source_id": site.source_id,
+                    "site_id": str(site.id),
+                    "name": site.name,
+                    "source_url": site.source_url,
+                }
+            ],
+        },
     )
-    updated = (
-        session.query(NewsItem)
-        .filter(
-            func.lower(NewsItem.site_name_extracted) == name_lower,
-            site_filter,
-        )
-        .update(
-            {NewsItem.site_id: site.id},
-            synchronize_session="fetch",
-        )
-    )
-
-    # Prefer AN Originals / promoted candidate if present anywhere in the list
-    an_candidate = None
-    for cand in all_candidates or []:
-        try:
-            cand_uuid = uuid.UUID(cand["site_id"])
-        except (ValueError, TypeError):
-            continue
-        if cand["source"] == "ancient_nerds" or cand_uuid in promoted_ids:
-            an_candidate = cand
-            break
-
-    if an_candidate and an_candidate["site_id"] != db_candidate["site_id"]:
-        # Re-link NewsItems to the AN/promoted site instead
-        an_site = session.get(UnifiedSite, uuid.UUID(an_candidate["site_id"]))
-        if an_site:
-            fill_contrib_from_site(contribution, an_site)
-            session.query(NewsItem).filter(
-                func.lower(NewsItem.site_name_extracted) == name_lower,
-            ).update({NewsItem.site_id: an_site.id}, synchronize_session="fetch")
-            db_candidate = an_candidate
-            site_uuid = uuid.UUID(an_candidate["site_id"])
-
-    # Branch: AN Originals or promoted → hidden ("matched"); external source → visible ("enriched")
-    if db_candidate["source"] == "ancient_nerds" or site_uuid in promoted_ids:
-        contribution.enrichment_status = "matched"
-        _set_enrichment_data(
-            contribution, {"identification": identification, "db_match": db_candidate}
-        )
-        logger.info(
-            f"DB match (AN/promoted): '{contribution.name}' -> '{site.name}' ({updated} items linked)"
-        )
-    else:
-        # External source match — visible on Radar, enriched with metadata from ALL matching sources
-        # Merge metadata from all external candidates (best similarity first, fill gaps)
-        external_sources = []
-        for cand in all_candidates or []:
-            try:
-                cand_uuid = uuid.UUID(cand["site_id"])
-            except (ValueError, TypeError):
-                continue
-            if cand["source"] == "ancient_nerds" or cand_uuid in promoted_ids:
-                continue
-            cand_site = session.get(UnifiedSite, cand_uuid)
-            if cand_site:
-                fill_contrib_from_site(contribution, cand_site)
-                external_sources.append(
-                    {
-                        "source_id": cand["source"],
-                        "site_id": cand["site_id"],
-                        "name": cand["name"],
-                        "source_url": cand_site.source_url,
-                    }
-                )
-
-        contribution.enrichment_status = "enriched"
-        _set_enrichment_data(
-            contribution,
-            {
-                "identification": identification,
-                "db_match": db_candidate,
-                "external_sources": external_sources,
-            },
-        )
-        logger.info(
-            f"DB match (external: {db_candidate['source']}): '{contribution.name}' -> "
-            f"'{site.name}' ({updated} items linked, {len(external_sources)} ext sources)"
-        )
-
     contribution.score = _compute_score(contribution)
     return True
 
@@ -1963,7 +1845,7 @@ def _handle_wikidata_match(
     extract_metadata_prompt: str | None = None,
 ) -> bool:
     """Handle Wikidata match: enrich from Wikidata/Wikipedia, possibly promote."""
-    site_name = identification.get("site_name", contribution.name)
+    site_name = usable_name(identification.get("site_name")) or contribution.name
 
     # Filter candidates with Wikipedia pages, pick best
     qids = [c["qid"] for c in wikidata_candidates]
@@ -1980,160 +1862,123 @@ def _handle_wikidata_match(
         pick_entity_prompt,
     )
 
-    # Step 5: Relax Wikipedia gate — if no candidates have Wikipedia,
-    # still use the first QID for structured Wikidata enrichment
-    if not best_qid and wikidata_candidates:
-        best_qid = wikidata_candidates[0]["qid"]
-        logger.info(
-            f"  [{site_name}] No Wikipedia candidates — using {best_qid} for structured enrichment only"
-        )
+    if (
+        not best_qid
+        or best_qid not in qids
+        or (contribution.wikidata_id and contribution.wikidata_id != best_qid)
+    ):
+        return _hold_match(contribution, identification, proposed_qids=qids)
 
-    enrichment = {}
-    if best_qid:
-        contribution.wikidata_id = best_qid
-        enrichment = _enrich_from_wikidata(best_qid)
+    enrichment = _enrich_from_wikidata(best_qid)
+    if not enrichment or conflicts_with(
+        contribution,
+        enrichment.get("country"),
+        enrichment.get("lat"),
+        enrichment.get("lon"),
+        best_qid,
+    ):
+        return _hold_match(contribution, identification, proposed_wikidata=enrichment)
+    fields = (
+        "wikidata_id",
+        "site_type",
+        "period_start",
+        "period_end",
+        "period_name",
+        "country",
+        "wikipedia_url",
+        "description",
+        "thumbnail_url",
+        "lat",
+        "lon",
+    )
+    before = {field: getattr(contribution, field) for field in fields}
+    contribution.wikidata_id = best_qid
 
-        # Step 3: Apply P31 (instance-of) → site_type mapping
-        if enrichment.get("instance_of") and not contribution.site_type:
-            resolved_type = _resolve_site_type_from_p31(enrichment["instance_of"])
-            if resolved_type:
-                contribution.site_type = resolved_type
-                logger.info(f"  [{site_name}] P31 resolved site_type: {resolved_type}")
+    # Step 3: Apply P31 (instance-of) → site_type mapping
+    if enrichment.get("instance_of") and not contribution.site_type:
+        resolved_type = _resolve_site_type_from_p31(enrichment["instance_of"])
+        if resolved_type:
+            contribution.site_type = resolved_type
+            logger.info(f"  [{site_name}] P31 resolved site_type: {resolved_type}")
 
-        # Step 4: Apply P580/P582 date properties
-        # Wikidata dates are authoritative — always override AI/video guesses
-        for time_key in ("inception_time", "start_time"):
-            parsed_year = _parse_wikidata_time(enrichment.get(time_key, ""))
-            if parsed_year is not None:
+    # Step 4: Apply P580/P582 date properties
+    for time_key in ("inception_time", "start_time"):
+        parsed_year = _parse_wikidata_time(enrichment.get(time_key, ""))
+        if parsed_year is not None and contribution.period_start is None:
+            contribution.period_start = parsed_year
+            contribution.period_name = categorize_period(parsed_year)
+            break
+    if enrichment.get("end_time"):
+        parsed_end = _parse_wikidata_time(enrichment["end_time"])
+        if parsed_end is not None and contribution.period_end is None:
+            contribution.period_end = parsed_end
+
+    # Step 4: Apply country from QID resolution
+    if enrichment.get("country") and not contribution.country:
+        contribution.country = enrichment["country"]
+
+    wiki_title = enrichment.get("wikipedia_title")
+    if wiki_title:
+        wiki_data = _fetch_wikipedia_summary(wiki_title)
+        enrichment.update({"wikipedia": wiki_data})
+        contribution.wikipedia_url = contribution.wikipedia_url or enrichment.get("wikipedia_url")
+
+        if wiki_data.get("description"):
+            contribution.description = clean_description(wiki_data["description"])
+        if wiki_data.get("thumbnail_url") and not enrichment.get("thumbnail_url"):
+            enrichment["thumbnail_url"] = wiki_data["thumbnail_url"]
+
+        # Extract period + site_type from Wikipedia text via LLM
+        wiki_text = wiki_data.get("description", "")
+        if len(wiki_text) < 200:
+            lead_text = _fetch_wikipedia_lead(wiki_title)
+            if lead_text:
+                wiki_text = lead_text
+
+        if wiki_text:
+            metadata = _extract_metadata_from_wikipedia(
+                settings.model_identify, site_name, wiki_text, extract_metadata_prompt
+            )
+            if metadata:
                 if (
-                    contribution.period_start is not None
-                    and contribution.period_start != parsed_year
+                    metadata.get("period")
+                    and metadata["period"] != "Unknown"
+                    and contribution.period_start is None
                 ):
-                    logger.info(
-                        f"  [{site_name}] Wikidata {time_key} overriding period_start: "
-                        f"{contribution.period_start} → {parsed_year}"
-                    )
-                contribution.period_start = parsed_year
-                contribution.period_name = categorize_period(parsed_year)
-                logger.info(f"  [{site_name}] Wikidata {time_key} → period_start={parsed_year}")
-                break
-        if enrichment.get("end_time"):
-            parsed_end = _parse_wikidata_time(enrichment["end_time"])
-            if parsed_end is not None and contribution.period_end is None:
-                contribution.period_end = parsed_end
-
-        # Step 4: Apply country from QID resolution
-        if enrichment.get("country") and not contribution.country:
-            contribution.country = enrichment["country"]
-
-        wiki_title = enrichment.get("wikipedia_title")
-        if wiki_title:
-            wiki_data = _fetch_wikipedia_summary(wiki_title)
-            enrichment.update({"wikipedia": wiki_data})
-            contribution.wikipedia_url = enrichment.get("wikipedia_url")
-
-            if wiki_data.get("description"):
-                contribution.description = clean_description(wiki_data["description"])
-            if wiki_data.get("thumbnail_url") and not enrichment.get("thumbnail_url"):
-                enrichment["thumbnail_url"] = wiki_data["thumbnail_url"]
-
-            # Extract period + site_type from Wikipedia text via LLM
-            wiki_text = wiki_data.get("description", "")
-            if len(wiki_text) < 200:
-                lead_text = _fetch_wikipedia_lead(wiki_title)
-                if lead_text:
-                    wiki_text = lead_text
-
-            if wiki_text:
-                metadata = _extract_metadata_from_wikipedia(
-                    settings.model_identify, site_name, wiki_text, extract_metadata_prompt
-                )
-                if metadata:
-                    if (
-                        metadata.get("period")
-                        and metadata["period"] != "Unknown"
-                        and contribution.period_start is None
-                    ):
-                        period_start = extract_period_from_text(metadata["period"])
-                        if period_start is not None:
-                            contribution.period_start = period_start
-                            contribution.period_name = categorize_period(period_start)
-                    if (
-                        metadata.get("site_type")
-                        and metadata["site_type"] != "Unknown"
-                        and not contribution.site_type
-                    ):
-                        contribution.site_type = normalize_site_type(metadata["site_type"])
+                    period_start = extract_period_from_text(metadata["period"])
+                    if period_start is not None:
+                        contribution.period_start = period_start
+                        contribution.period_name = categorize_period(period_start)
+                if (
+                    metadata.get("site_type")
+                    and metadata["site_type"] != "Unknown"
+                    and not contribution.site_type
+                ):
+                    contribution.site_type = normalize_site_type(metadata["site_type"])
 
     _validate_period_start(contribution)
 
-    # Apply coordinates
-    if enrichment.get("lat") and enrichment.get("lon"):
+    if (
+        contribution.lat is None
+        and contribution.lon is None
+        and valid_pair(enrichment.get("lat"), enrichment.get("lon"))
+    ):
         contribution.lat = enrichment["lat"]
         contribution.lon = enrichment["lon"]
-
-    # Dedup: check if an AN Originals site matches (spatial+name, then name-only)
-    an_match = None
-    if contribution.lat is not None and contribution.lon is not None:
-        an_match = _check_spatial_an_match(session, contribution.lat, contribution.lon, site_name)
-    if not an_match:
-        an_match = _check_name_an_match(session, site_name)
-    if an_match:
-        # LLM verification: don't blindly trust fuzzy/spatial matches
-        an_ok, an_reason = _verify_db_match(
-            settings,
-            site_name,
-            an_match.name,
-            an_match.country,
-            None,
-            contribution.country,
-        )
-        if not an_ok:
-            logger.info(
-                f"  [{site_name}] AN dedup match '{an_match.name}' rejected by LLM: {an_reason}"
-            )
-            an_match = None
-    if an_match:
-        logger.info(
-            f"  [{site_name}] Verified AN match '{an_match.name}' — matching instead of enriching"
-        )
-        contribution.enrichment_status = "matched"
-        fill_contrib_from_site(contribution, an_match)
-        _set_enrichment_data(
-            contribution,
-            {
-                "identification": identification,
-                "wikidata": enrichment,
-                "an_match": {
-                    "an_site_id": str(an_match.id),
-                    "an_site_name": an_match.name,
-                },
-            },
-        )
-        contribution.score = _compute_score(contribution)
-        # Store Wikidata aliases for the matched AN site too
-        if enrichment.get("wikidata_names"):
-            _store_wikidata_aliases(
-                session, an_match.id, enrichment["wikidata_names"], an_match.name
-            )
-        return True
-
-    # Country from coordinates (not AI)
-    if contribution.lat and contribution.lon and not contribution.country:
-        contribution.country = lookup_country(contribution.lat, contribution.lon)
-
-    # Apply thumbnail
-    if enrichment.get("thumbnail_url"):
+    if enrichment.get("thumbnail_url") and not contribution.thumbnail_url:
         contribution.thumbnail_url = enrichment["thumbnail_url"]
 
-    # Step 7: Synthetic description when Wikipedia text is missing
-    if not contribution.description:
-        contribution.description = _generate_synthetic_description(
-            site_name,
-            contribution.site_type,
-            contribution.country,
-            contribution.period_name,
-        )
+    changed = [key for key, old in before.items() if getattr(contribution, key) != old]
+    record_fields(contribution, f"wikidata:{best_qid}", changed)
+    if wiki_title:
+        wiki_fields = {"description", "wikipedia_url"}
+        if wiki_data.get("thumbnail_url") == contribution.thumbnail_url:
+            wiki_fields.add("thumbnail_url")
+        if not (enrichment.get("start_time") or enrichment.get("inception_time")):
+            wiki_fields.update(["period_start", "period_name"])
+        if not enrichment.get("instance_of"):
+            wiki_fields.add("site_type")
+        record_fields(contribution, f"wikipedia:{wiki_title}", wiki_fields.intersection(changed))
 
     # Store full enrichment data
     _set_enrichment_data(
@@ -2151,19 +1996,6 @@ def _handle_wikidata_match(
         f"Enriched '{contribution.name}': score={contribution.score}, "
         f"wikidata={contribution.wikidata_id}, coords=({contribution.lat}, {contribution.lon})"
     )
-
-    # Promote if score is high enough and has coordinates
-    _maybe_promote(session, contribution, site_name, settings)
-
-    # Store Wikidata aliases for the promoted site (if promoted)
-    if contribution.promoted_site_id:
-        if enrichment.get("wikidata_names"):
-            _store_wikidata_aliases(
-                session,
-                contribution.promoted_site_id,
-                enrichment["wikidata_names"],
-                site_name,
-            )
 
     return True
 
@@ -2212,81 +2044,14 @@ def _handle_ai_enriched_site(
     settings: LyraSettings,
 ) -> bool:
     """Handle a site enriched from AI research (no external DB match)."""
-    # Apply pre-research knowledge
-    # Pre-research data used only for search names, not field population
-
-    # Apply GeoNames coordinates from best_match if available
+    # Unverified alternatives stay in the research record. A name alone
+    # cannot authorize borrowing the first candidate's location or identity.
     if research and research.best_match:
         bm = research.best_match
-        if bm.get("lat") and bm.get("lon") and contribution.lat is None:
-            contribution.lat = bm["lat"]
-            contribution.lon = bm["lon"]
-        if bm.get("country") and not contribution.country:
-            contribution.country = bm["country"]
-        if bm.get("wikipedia_url") and not contribution.wikipedia_url:
-            wp_url = bm["wikipedia_url"]
-            if not wp_url.startswith("http"):
-                wp_url = f"https://{wp_url}"
-            if "wikidata.org" in wp_url:
-                qid_match = re.search(r"Q\d+", wp_url)
-                if qid_match and not contribution.wikidata_id:
-                    contribution.wikidata_id = qid_match.group()
-            elif "wikipedia.org" in wp_url:
-                contribution.wikipedia_url = wp_url
-
-    # Resolve country from coordinates if still missing
-    if contribution.lat and contribution.lon and not contribution.country:
-        contribution.country = lookup_country(contribution.lat, contribution.lon)
-
-    # Dedup: check if an AN Originals site matches (spatial+name, then name-only)
-    an_match = None
-    if contribution.lat is not None and contribution.lon is not None:
-        an_match = _check_spatial_an_match(session, contribution.lat, contribution.lon, search_name)
-    if not an_match:
-        an_match = _check_name_an_match(session, search_name)
-    if an_match:
-        # LLM verification: don't blindly trust fuzzy/spatial matches
-        an_ok, an_reason = _verify_db_match(
-            settings,
-            search_name,
-            an_match.name,
-            an_match.country,
-            None,
-            contribution.country,
-        )
-        if not an_ok:
-            logger.info(
-                f"  [{contribution.name}] AN dedup match '{an_match.name}' rejected by LLM: {an_reason}"
-            )
-            an_match = None
-    if an_match:
-        logger.info(
-            f"  [{contribution.name}] Verified AN match '{an_match.name}' — matching instead of enriching"
-        )
-        contribution.enrichment_status = "matched"
-        fill_contrib_from_site(contribution, an_match)
-        _set_enrichment_data(
-            contribution,
-            {
-                "identification": identification,
-                "research": research.to_dict() if research else None,
-                "an_match": {
-                    "an_site_id": str(an_match.id),
-                    "an_site_name": an_match.name,
-                },
-            },
-        )
-        contribution.score = _compute_score(contribution)
-        return True
-
-    # Step 7: Synthetic description when no source provided one
-    if not contribution.description:
-        contribution.description = _generate_synthetic_description(
-            search_name,
-            contribution.site_type,
-            contribution.country,
-            contribution.period_name,
-        )
+        if conflicts_with(
+            contribution, bm.get("country"), bm.get("lat"), bm.get("lon"), bm.get("qid")
+        ):
+            return _hold_match(contribution, identification, research=research.to_dict())
 
     _set_enrichment_data(
         contribution,
@@ -2304,9 +2069,55 @@ def _handle_ai_enriched_site(
         f"coords=({contribution.lat}, {contribution.lon})"
     )
 
-    _maybe_promote(session, contribution, search_name, settings)
-
     return True
+
+
+def _refresh_publication_caches() -> None:
+    """Lyra runs separately from FastAPI. Only Redis is shared between workers."""
+    import redis
+
+    url = os.environ.get("REDIS_URL")
+    if not url:
+        logger.warning("Publication committed without a shared Redis cache")
+        return
+    try:
+        with redis.from_url(url, socket_timeout=3, socket_connect_timeout=3) as client:
+            for pattern in ("radar:*", "sites:*", "api:sources:*", "search:*"):
+                cursor = 0
+                while True:
+                    cursor, keys = client.scan(cursor, match=pattern, count=100)
+                    if keys:
+                        client.delete(*keys)
+                    if not cursor:
+                        break
+    except (redis.RedisError, ValueError):
+        logger.warning("Publication committed, shared cache refresh failed")
+
+
+def _promote_ready(settings: LyraSettings) -> None:
+    """Source review may arrive after identification. No HTTP work under the lock."""
+    published = False
+    with get_session() as session:
+        ready = (
+            session.query(UserContribution)
+            .filter(
+                UserContribution.source == "lyra",
+                UserContribution.status == "pending",
+                UserContribution.enrichment_status == "enriched",
+                UserContribution.promoted_site_id.is_(None),
+                UserContribution.reviewed_at.is_(None),
+                UserContribution.score >= max(100, settings.min_score_for_promotion),
+                text("user_contributions.enrichment_data ? 'verified_sources'"),
+            )
+            .order_by(UserContribution.created_at, UserContribution.id)
+            .all()
+        )
+        for candidate in ready:
+            _maybe_promote(session, candidate, candidate.corrected_name or candidate.name, settings)
+            published |= candidate.promoted_site_id is not None
+            session.flush()
+    if published:
+        _refresh_publication_caches()
 
 
 def _maybe_promote(
@@ -2316,7 +2127,7 @@ def _maybe_promote(
     settings: LyraSettings,
 ) -> None:
     """Promote a contribution to unified_sites if it meets the threshold."""
-    if contribution.score < settings.min_score_for_promotion:
+    if (contribution.score or 0) < max(100, settings.min_score_for_promotion):
         return
 
     identification = (contribution.enrichment_data or {}).get("identification", {})
@@ -2350,58 +2161,60 @@ def _maybe_promote(
         )
         return
 
-    # Audit-style quality checks before promotion
-
-    # 1. Normalize site_type to canonical form
-    if contribution.site_type:
-        contribution.site_type = normalize_site_type(contribution.site_type)
-
-    # 2. Ensure period_name consistency
-    if contribution.period_start is not None:
-        contribution.period_name = categorize_period(contribution.period_start)
-
-    # 3. Verify country matches coordinates
-    geo_country = lookup_country(contribution.lat, contribution.lon)
-    if geo_country and contribution.country:
-        if normalize_country(contribution.country) != normalize_country(geo_country):
-            logger.warning(
-                f"  [{contribution.name}] Country mismatch at promotion: "
-                f"'{contribution.country}' vs geo '{geo_country}' — using geo"
-            )
-            contribution.country = geo_country
-    elif geo_country and not contribution.country:
-        contribution.country = geo_country
-
-    # 4. Spatial+name dedup against AN Originals (with LLM verification)
-    an_match = _check_spatial_an_match(
-        session, contribution.lat, contribution.lon, contribution.name
-    )
-    if an_match:
-        an_ok, an_reason = _verify_db_match(
-            settings,
-            contribution.name,
-            an_match.name,
-            an_match.country,
-            None,
-            contribution.country,
+    def eligible():
+        return not automatic_eligibility(
+            vars(contribution), duplicate=False, threshold=settings.min_score_for_promotion
         )
-        if not an_ok:
-            logger.info(
-                f"  [{contribution.name}] AN dedup match '{an_match.name}' rejected by LLM: {an_reason}"
-            )
-            an_match = None
-    if an_match:
-        logger.info(
-            f"  [{contribution.name}] Verified AN match '{an_match.name}' — matching instead of promoting"
-        )
-        contribution.enrichment_status = "matched"
-        fill_contrib_from_site(contribution, an_match)
+
+    if not eligible() or _compute_score(contribution) != 100:
+        return
+    version = review_fingerprint(vars(contribution))
+    session.execute(text("SELECT pg_advisory_xact_lock(52425032)"))
+    session.refresh(contribution, with_for_update=True)
+    if (
+        version != review_fingerprint(vars(contribution))
+        or not eligible()
+        or site_name != (contribution.corrected_name or contribution.name)
+    ):
         return
 
+    held = session.execute(
+        text("""
+        SELECT EXISTS (
+            SELECT 1 FROM radar_location_holds
+            WHERE contribution_id = :id AND resolved_at IS NULL
+            UNION ALL
+            SELECT 1 FROM site_proposals WHERE contribution_id = :id AND (
+                status <> 'new' OR reviewed_at IS NOT NULL OR promoted_site_id IS NOT NULL
+                OR merged_into_site_id IS NOT NULL OR an_site_id IS NOT NULL
+                OR (wikidata_qid IS NOT NULL AND wikidata_qid <> :qid)
+            )
+        )
+    """),
+        {"id": contribution.id, "qid": contribution.wikidata_id},
+    ).scalar_one()
+    if held is not False:
+        return
+
+    for name in {site_name, contribution.name}:
+        if _match_site_ids(session, name) or _check_spatial_an_match(
+            session, contribution.lat, contribution.lon, name
+        ):
+            logger.info("Radar duplicate requires review for %s", contribution.id)
+            return
     site_id = _promote_to_unified_sites(session, contribution, site_name)
     if site_id:
         contribution.promoted_site_id = site_id
         contribution.enrichment_status = "promoted"
+        session.flush()
+        session.execute(
+            text("""
+            UPDATE site_proposals SET status='approved', promoted_site_id=:site_id,
+                reviewed_by='lyra_auto', reviewed_at=now(), updated_at=now()
+            WHERE contribution_id=:id AND status='new' AND reviewed_at IS NULL
+        """),
+            {"id": contribution.id, "site_id": site_id},
+        )
         logger.info(f"Promoted '{contribution.name}' to unified_sites ({site_id})")
 
 
@@ -2474,32 +2287,63 @@ def _promote_to_unified_sites(
 
     Returns the new site ID, or None on failure.
     """
-    # Check for duplicate: same name within lyra source
-    normalized = normalize_name(site_name)
-    existing = (
-        session.query(UnifiedSite)
-        .filter(
-            UnifiedSite.source_id == "lyra",
-            UnifiedSite.name_normalized == normalized,
-        )
+    # All checks run under the same advisory lock used by manual publication.
+    # An existing record is never returned as though it had just been created.
+    qid = contribution.wikidata_id
+    if session.execute(
+        text("""
+        SELECT 1 FROM site_external_ids WHERE kind = 'wikidata_qid' AND value = :qid
+        UNION ALL
+        SELECT 1 FROM unified_sites
+        WHERE (source_id = 'wikidata' AND source_record_id = :qid)
+           OR raw_data->'wikidata'->>'qid' = :qid OR raw_data->>'wikidata_id' = :qid
+           OR (source_id = 'lyra' AND source_record_id = :record)
+        LIMIT 1
+    """),
+        {"qid": qid, "record": f"lyra-{contribution.id}"},
+    ).first():
+        return None
+
+    rows = session.execute(
+        text("""
+        SELECT id, name, corrected_name, wikidata_id, NULL::text[] AS aliases
+        FROM user_contributions WHERE source = 'lyra'
+        UNION ALL
+        SELECT id, name, resolved_label, wikidata_qid, aliases
+        FROM site_proposals WHERE contribution_id IS DISTINCT FROM :id
+    """),
+        {"id": contribution.id},
+    ).mappings()
+    if str(contribution.id) in duplicate_ids(rows):
+        return None
+
+    anchors = news_item_ids(contribution.enrichment_data or {})
+    items = (
+        session.query(NewsItem)
+        .filter(NewsItem.id.in_(anchors))
+        .order_by(NewsItem.id)
+        .with_for_update()
         .all()
     )
+    if not anchors or [item.id for item in items] != anchors:
+        return None
+    if any(
+        item.site_id
+        or item.speculative_tag
+        or item.radar_verified is not True
+        or item.news_category == "unverified"
+        or not item.video_id
+        or item.timestamp_seconds is None
+        or item.timestamp_seconds < 0
+        or normalize_name(item.site_name_extracted or "")
+        not in {normalize_name(site_name), normalize_name(contribution.name)}
+        for item in items
+    ):
+        return None
 
-    for ex in existing:
-        # Same name AND within ~50km = duplicate (handles "Temple of Apollo" in different locations)
-        if contribution.lat and contribution.lon and ex.lat and ex.lon:
-            lat_diff = abs(contribution.lat - ex.lat)
-            lon_diff = abs(contribution.lon - ex.lon)
-            if lat_diff < 0.5 and lon_diff < 0.5:  # ~50km at mid-latitudes
-                logger.info(
-                    f"Site '{site_name}' already exists near ({ex.lat}, {ex.lon}) as lyra source"
-                )
-                return ex.id
-        else:
-            # No coords to compare — treat same name as duplicate
-            logger.info(f"Site '{site_name}' already exists in unified_sites as lyra source")
-            return ex.id
-
+    normalized = session.execute(
+        text(f"SELECT {site_key_sql(':name')}"), {"name": site_name}
+    ).scalar_one()
     site_id = uuid.uuid4()
     source_record_id = f"lyra-{contribution.id}"
 
@@ -2519,6 +2363,7 @@ def _promote_to_unified_sites(
         name_normalized=normalized,
         lat=contribution.lat,
         lon=contribution.lon,
+        geom=func.ST_SetSRID(func.ST_MakePoint(contribution.lon, contribution.lat), 4326),
         site_type=contribution.site_type,
         period_start=contribution.period_start,
         period_end=contribution.period_end,
@@ -2527,7 +2372,8 @@ def _promote_to_unified_sites(
         description=contribution.description,
         thumbnail_url=contribution.thumbnail_url,
         source_url=contribution.wikipedia_url,
-        raw_data=contribution.enrichment_data,
+        # Do not publish private reviewer data, model reasoning or rejected guesses.
+        raw_data={"wikidata": {"qid": qid}, "news_item_ids": anchors},
         parent_site_id=parent_site_id,
     )
     session.add(site)
@@ -2543,7 +2389,9 @@ def _promote_to_unified_sites(
     )
 
     # Add alternate name if contribution name differs
-    contrib_normalized = normalize_name(contribution.name)
+    contrib_normalized = session.execute(
+        text(f"SELECT {site_key_sql(':name')}"), {"name": contribution.name}
+    ).scalar_one()
     if contrib_normalized != normalized:
         session.add(
             UnifiedSiteName(
@@ -2557,15 +2405,8 @@ def _promote_to_unified_sites(
     # Flush so the new UnifiedSite + names exist in DB before the UPDATE below
     session.flush()
 
-    # Update all related NewsItems to point to the new site
-    name_lower = contribution.name.lower().strip()
-    session.query(NewsItem).filter(
-        func.lower(NewsItem.site_name_extracted) == name_lower,
-        NewsItem.site_id.is_(None),
-    ).update(
-        {NewsItem.site_id: site_id},
-        synchronize_session="fetch",
-    )
+    for item in items:
+        item.site_id = site_id
 
     # Update source_meta record count
     session.query(SourceMeta).filter(SourceMeta.id == "lyra").update(

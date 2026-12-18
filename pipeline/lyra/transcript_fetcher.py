@@ -5,6 +5,7 @@ import logging
 import re
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import text
 from youtube_transcript_api import YouTubeTranscriptApi
 from youtube_transcript_api.proxies import GenericProxyConfig, WebshareProxyConfig
 
@@ -63,7 +64,7 @@ def _build_ytt_api(settings: LyraSettings) -> YouTubeTranscriptApi:
 SKIP_TITLE_KEYWORDS = ["trailer", "premiere", "teaser", "promo"]
 
 
-def get_recent_videos(channel: NewsChannel, lookup_days: int, api_key: str) -> list[dict]:
+def get_recent_videos(channel: NewsChannel, lookup_days: int, api_key: str) -> list[dict] | None:
     """Fetch recent videos using the YouTube Data API v3 playlistItems endpoint.
 
     Derives the channel's "uploads" playlist ID from the channel ID
@@ -75,28 +76,47 @@ def get_recent_videos(channel: NewsChannel, lookup_days: int, api_key: str) -> l
     uploads_playlist_id = "UU" + channel.id[2:]
     cutoff = datetime.now(UTC) - timedelta(days=lookup_days)
 
+    entries = []
+    params = {
+        "playlistId": uploads_playlist_id,
+        "part": "snippet",
+        "maxResults": 50,
+        "key": api_key,
+    }
+    tokens = set()
     try:
-        resp = fetch_with_retry(
-            "https://www.googleapis.com/youtube/v3/playlistItems",
-            params={
-                "playlistId": uploads_playlist_id,
-                "part": "snippet",
-                "maxResults": 15,
-                "key": api_key,
-            },
-        )
-        data = resp.json()
-    except Exception as e:
-        logger.warning(f"YouTube API playlist fetch failed for {channel.name}: {e}")
-        return []
+        while True:
+            resp = fetch_with_retry(
+                "https://www.googleapis.com/youtube/v3/playlistItems", params=params
+            )
+            data = resp.json()
+            if "error" in data or not isinstance(data.get("items"), list):
+                raise ValueError("Invalid playlist response")
+            page = data["items"]
+            entries.extend(page)
+            token = data.get("nextPageToken")
+            if not token or not page:
+                break
+            if token in tokens:
+                raise ValueError("Repeated playlist page")
+            tokens.add(token)
+            oldest = page[-1].get("snippet", {}).get("publishedAt")
+            if oldest and datetime.fromisoformat(oldest.replace("Z", "+00:00")) < cutoff:
+                break
+            params = {**params, "pageToken": token}
+    except Exception as exc:
+        # Never log a request URL containing the YouTube API key.
+        logger.warning("Playlist failed for channel %s (%s)", channel.id, type(exc).__name__)
+        return None
 
     videos = []
-    for item in data.get("items", []):
+    seen = set()
+    for item in entries:
         snippet = item.get("snippet", {})
         video_id = snippet.get("resourceId", {}).get("videoId")
         title = snippet.get("title", "")
 
-        if not video_id or not title:
+        if not video_id or not title or video_id in seen:
             continue
 
         # Parse ISO 8601 publishedAt
@@ -124,6 +144,7 @@ def get_recent_videos(channel: NewsChannel, lookup_days: int, api_key: str) -> l
             or f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
         )
 
+        seen.add(video_id)
         videos.append(
             {
                 "id": video_id,
@@ -292,6 +313,19 @@ def _fetch_metadata_youtube_api(video_id: str, api_key: str) -> dict | None:
     }
 
 
+def _checkpoint(session, channel_id, attempted_at, status: str, *, success: bool) -> None:
+    """Commit this timestamp and the discovered video IDs atomically."""
+    session.execute(
+        text("""
+        UPDATE news_channels SET radar_last_attempt_at = :attempt,
+            radar_fetch_status = :status,
+            radar_last_success_at = CASE WHEN :success THEN :attempt ELSE radar_last_success_at END
+        WHERE id = :channel AND (radar_last_attempt_at IS NULL OR radar_last_attempt_at <= :attempt)
+    """),
+        {"channel": channel_id, "attempt": attempted_at, "status": status, "success": success},
+    )
+
+
 def fetch_new_videos(settings: LyraSettings) -> int:
     """Fetch new videos from all enabled channels and store transcripts in DB.
 
@@ -299,19 +333,34 @@ def fetch_new_videos(settings: LyraSettings) -> int:
     """
     from pipeline.lyra.channels import get_enabled_channels
 
+    channels = get_enabled_channels()
     if not settings.youtube_api_key:
         logger.error("LYRA_YOUTUBE_API_KEY is not configured")
+        with get_session() as session:
+            for channel in channels:
+                _checkpoint(session, channel.id, datetime.now(UTC), "skipped", success=False)
         return 0
-
-    channels = get_enabled_channels()
     total_new = 0
 
     for channel in channels:
-        videos = get_recent_videos(channel, settings.lookup_days, settings.youtube_api_key)
-        if not videos:
-            continue
-
+        attempted_at = datetime.now(UTC)
         with get_session() as session:
+            last_success = session.execute(
+                text("SELECT radar_last_success_at FROM news_channels WHERE id = :id"),
+                {"id": channel.id},
+            ).scalar_one_or_none()
+        days = settings.lookup_days
+        if last_success:
+            days = max(days, (attempted_at - last_success).days + 1)
+        videos = get_recent_videos(channel, days, settings.youtube_api_key)
+        before = total_new
+        with get_session() as session:
+            if videos is None:
+                _checkpoint(session, channel.id, attempted_at, "failed", success=False)
+                continue
+            if not videos:
+                _checkpoint(session, channel.id, attempted_at, "empty", success=True)
+                continue
             # Get already-processed video IDs
             existing_ids = {
                 v.id
@@ -322,15 +371,22 @@ def fetch_new_videos(settings: LyraSettings) -> int:
 
             new_videos = [v for v in videos if v["id"] not in existing_ids]
             if not new_videos:
+                _checkpoint(session, channel.id, attempted_at, "empty", success=True)
                 continue
 
             # Data-API prefilter BEFORE any watch-page goes through the proxy
             # (~0.3 MB Webshare traffic per fetch_transcript call): shorts,
             # private/members-only IDs and unaired premieres never reach the
             # proxy. None = API failure -> unfiltered old behavior.
-            batch_meta = _fetch_videos_metadata_batch(
-                [v["id"] for v in new_videos], settings.youtube_api_key
-            )
+            batch_meta = {}
+            for offset in range(0, len(new_videos), 50):
+                chunk = _fetch_videos_metadata_batch(
+                    [v["id"] for v in new_videos[offset : offset + 50]], settings.youtube_api_key
+                )
+                if chunk is None:
+                    batch_meta = None
+                    break
+                batch_meta.update(chunk)
 
             for video_info in new_videos:
                 meta = batch_meta.get(video_info["id"]) if batch_meta is not None else None
@@ -466,6 +522,14 @@ def fetch_new_videos(settings: LyraSettings) -> int:
                 session.add(video)
                 total_new += 1
                 logger.info(f"  -> {status} ({duration:.1f} min)" if duration else f"  -> {status}")
+
+            _checkpoint(
+                session,
+                channel.id,
+                attempted_at,
+                "ok" if total_new > before else "skipped",
+                success=True,
+            )
 
     logger.info(f"Fetched {total_new} new videos total")
     return total_new

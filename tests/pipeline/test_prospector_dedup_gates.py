@@ -35,6 +35,25 @@ DF = {
 }
 
 
+def test_homonyms_and_shared_qids_always_require_a_decision(monkeypatch):
+    from pipeline.lyra.prospector import dedup
+
+    row = {
+        "site_id": "a",
+        "site_name": "Agora",
+        "site_country": "Greece",
+        "source_id": "ancient_nerds",
+        "kind": "qid",
+    }
+    for rung in ("_r0", "_r1", "_r2", "_r3", "_token_df"):
+        monkeypatch.setattr(dedup, rung, lambda *_: [])
+    for rung in ("_r0", "_r1"):
+        monkeypatch.setattr(dedup, rung, lambda *_: [(0, row), (0, {**row, "site_id": "b"})])
+        verdict = dedup.adjudicate(None, [Candidate(0, "Agora", country="Greece")])[0]
+        assert verdict.verdict == "needs_decision"
+        monkeypatch.setattr(dedup, rung, lambda *_: [])
+
+
 def hit(cand_name, site_name, site_country, distance_m, signal=0.6, rung="N1_trgm"):
     return Hit(
         rung=rung,

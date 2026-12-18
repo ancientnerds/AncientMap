@@ -16,6 +16,7 @@ from pipeline.lyra.config import (
     call_api,
 )
 from pipeline.lyra.minimax_shared import _coerce_to_schema
+from pipeline.lyra.radar_policy import site_name as usable_name
 from pipeline.lyra.story_language import story_script_bleed
 from pipeline.lyra.transcript_fetcher import extract_transcript_segment, parse_timestamp_to_seconds
 
@@ -383,9 +384,16 @@ def summarize_video(
 
     # Save summary JSON and create news items
     with get_session() as session:
-        db_video = session.get(NewsVideo, video.id)
+        db_video = session.get(NewsVideo, video.id, with_for_update=True)
         if not db_video:
             return False
+        # The video and all topics are written atomically. A retry or competing
+        # worker must preserve item IDs, original timestamps and editorial links.
+        existing = session.query(NewsItem.id).filter(NewsItem.video_id == video.id).all()
+        if existing:
+            if db_video.status == "transcribed":
+                db_video.status = "summarized"
+            return True
 
         db_video.summary_json = summary_data
         db_video.status = "summarized"
@@ -421,7 +429,9 @@ def summarize_video(
             if primary_site and isinstance(primary_site, dict):
                 confidence = primary_site.get("confidence", "")
                 if confidence in ("high", "medium") and primary_site.get("name"):
-                    site_name = primary_site["name"][:500]
+                    site_name = usable_name(primary_site["name"])
+                    if site_name:
+                        site_name = site_name[:500]
 
             # Extract raw transcript segment around the topic timestamp
             transcript_segment = None

@@ -58,7 +58,7 @@ def test_nested_item_dicts_are_dropped_from_facts() -> None:
     assert _coerce_to_schema(NESTED_ITEM_FACTS, _FACTS_SCHEMA) == []
 
 
-def _run_summarize(monkeypatch, topics: list) -> tuple:
+def _run_summarize(monkeypatch, topics: list, existing=()) -> tuple:
     from pipeline.lyra import summarizer
 
     monkeypatch.setattr(summarizer, "_check_relevance", lambda *a, **kw: True)
@@ -68,6 +68,7 @@ def _run_summarize(monkeypatch, topics: list) -> tuple:
 
     session = MagicMock()
     session.get.return_value = MagicMock()
+    session.query.return_value.filter.return_value.all.return_value = list(existing)
     cm = MagicMock()
     cm.__enter__.return_value = session
     cm.__exit__.return_value = False
@@ -86,6 +87,16 @@ def _run_summarize(monkeypatch, topics: list) -> tuple:
 
     result = summarizer.summarize_video(video, settings)
     return result, session
+
+
+def test_summary_retry_preserves_item_and_site_ids(monkeypatch):
+    from pipeline.database import NewsItem
+
+    old = NewsItem(id=99, video_id="vid123", timestamp_seconds=0)
+    result, session = _run_summarize(monkeypatch, [GOOD_TOPIC], existing=[old])
+    assert result is True
+    session.add.assert_not_called()
+    assert old.id == 99 and old.timestamp_seconds == 0
 
 
 def test_all_garbage_topics_fails_video(monkeypatch) -> None:

@@ -25,6 +25,7 @@ from pipeline.lyra.prospector.dedup import Candidate, adjudicate, gate_country
 from pipeline.lyra.prospector.mentions import Mention
 from pipeline.lyra.prospector.propose import add_evidence, upsert_proposal
 from pipeline.lyra.prospector.resolve import Resolution, ResolverBudget, resolve_names
+from pipeline.lyra.radar_policy import site_name
 from pipeline.utils.text import normalize_name
 
 logger = logging.getLogger(__name__)
@@ -83,6 +84,8 @@ def prepare(
     prefill = prefill or {}
     groups: dict[str, list[tuple[Mention, EvidenceRef]]] = defaultdict(list)
     for m, ref in pairs:
+        if not site_name(m.name):
+            continue
         groups[normalize_name(m.name)].append((m, ref))
 
     reps: dict[str, Mention] = {}
@@ -150,6 +153,9 @@ def write(session, p: Prepared) -> dict[str, int]:
             contribution_id=pre.contribution_id,
             prior_verdict=pre.prior_verdict,
         )
+        if pid is None:
+            counts["needs_decision"] += 1
+            continue
         add_evidence(session, pid, items)
         counts[verdicts[i].verdict if i in verdicts else "new"] += 1
 
@@ -167,6 +173,9 @@ def write(session, p: Prepared) -> dict[str, int]:
             ),
             period_phrase=None,
         )
+        if pid is None:
+            counts["needs_decision"] += 1
+            continue
         add_evidence(session, pid, p.groups[key])
         counts["not_a_place"] += 1
     return dict(counts)

@@ -25,8 +25,10 @@ from sqlalchemy import text as sql
 
 from pipeline.lyra.prospector.dedup import Verdict, gate_country
 from pipeline.lyra.prospector.resolve import Resolution
+from pipeline.lyra.radar_policy import location_conflict, valid_pair, within_10km
 from pipeline.lyra.site_key import site_key_sql
 from pipeline.normalizers.dates import LABEL_IN_SCOPE, LABEL_OUT_OF_SCOPE
+from pipeline.utils.country_lookup import normalize_country
 from pipeline.utils.text import categorize_period, clean_description
 
 if TYPE_CHECKING:
@@ -96,8 +98,9 @@ def upsert_proposal(
     period_phrase: str | None,
     contribution_id: str | None = None,
     prior_verdict: str | None = None,
-) -> uuid.UUID:
-    """Create or update the proposal for `name`. Returns its id."""
+) -> uuid.UUID | None:
+    """Return no ID when evidence cannot safely attach to the existing proposal."""
+    session.execute(sql("SELECT pg_advisory_xact_lock(52425032)"))
     country = gate_country(res.country if res else None, country_in_text)
     name_key = _name_key(session, name)
     resolved = res is not None and res.verdict == "resolved"
@@ -112,8 +115,15 @@ def upsert_proposal(
     if resolved and res.has_point:
         lat, lon, precision = res.lat, res.lon, res.coord_precision
         rung = res.path if res.path == "contribution" else "wikidata_p625"
-    elif ext and ext.get("enrich") and ext.get("lat") is not None:
+    elif ext and ext.get("enrich") and valid_pair(ext.get("lat"), ext.get("lon")):
         lat, lon, rung = ext["lat"], ext["lon"], f"external:{ext['source_id']}"
+
+    stated = gate_country(None, country_in_text)
+    if status in ("new", "have_it") and (
+        location_conflict(lat, lon, country)
+        or (stated and country and normalize_country(country) != normalize_country(stated))
+    ):
+        status = "needs_decision"
 
     site_type = (res.site_type if res else None) or (
         ext.get("site_type") if ext and ext.get("enrich") else None
@@ -171,13 +181,45 @@ def upsert_proposal(
     else:
         pid = existing
         current = session.execute(
-            sql("SELECT status FROM site_proposals WHERE id = :id"), {"id": pid}
-        ).scalar()
+            sql("""
+            SELECT status,name_key,contribution_id,wikidata_qid,enwiki_title,country,lat,lon
+            FROM site_proposals WHERE id = :id FOR UPDATE
+        """),
+            {"id": pid},
+        ).fetchone()
+        if (
+            current.name_key != name_key
+            or (
+                current.contribution_id
+                and contribution_id
+                and str(current.contribution_id) != str(contribution_id)
+            )
+            or (current.wikidata_qid and qid and current.wikidata_qid != qid)
+            or (current.enwiki_title and enwiki and current.enwiki_title != enwiki)
+            or (
+                current.country
+                and country
+                and normalize_country(country) != normalize_country(current.country)
+            )
+            or (
+                valid_pair(current.lat, current.lon)
+                and valid_pair(lat, lon)
+                and not within_10km(current.lat, current.lon, lat, lon)
+            )
+        ):
+            if current.status not in HUMAN_STATUSES:
+                session.execute(
+                    sql("""UPDATE site_proposals SET status='needs_decision',
+                    updated_at=now() WHERE id=:id"""),
+                    {"id": pid},
+                )
+            return None
+        if current.status in HUMAN_STATUSES:
+            return pid
         sets = ", ".join(f"{k} = {_bind(k)}" for k in fields)
-        status_set = "" if current in HUMAN_STATUSES else ", status = :status"
         session.execute(
             sql(
-                f"UPDATE site_proposals SET {sets}{status_set}, "
+                f"UPDATE site_proposals SET {sets}, status = :status, "
                 f"contribution_id = COALESCE(contribution_id, :contribution_id), "
                 f"updated_at = NOW() WHERE id = :id"
             ),

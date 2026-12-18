@@ -192,6 +192,16 @@ class TestVerification:
         assert verified == 1
         assert item.post_text == "Corrected post."
         assert item.verified_at is not None
+        assert item.radar_verified is True
+
+    def test_only_a_positive_result_qualifies_as_a_radar_citation(self, monkeypatch):
+        for level in ("VERIFY_AS_IS", "SKIP", "REJECT", "UNKNOWN", "MODIFY"):
+            item = _item(1, "Headline", post_text="Original post.")
+            item.radar_verified = True
+            item.timestamp_seconds = 0
+            self._run(monkeypatch, {"verification_level": level, "timestamp": "00:17"}, item)
+            assert item.radar_verified is (level == "VERIFY_AS_IS")
+            assert item.timestamp_seconds == 0
 
     def test_contaminated_modification_is_not_applied_and_the_item_stays_unverified(
         self, monkeypatch, caplog

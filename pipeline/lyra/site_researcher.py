@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from pipeline.lyra.config import LyraAPIError, LyraSettings, call_api
+from pipeline.lyra.radar_policy import site_name
 from pipeline.utils.http import fetch_with_retry
 from pipeline.utils.text import normalize_transliteration
 
@@ -113,6 +114,9 @@ def research_site(
     Always returns a ResearchResult (never None).
     """
     result = ResearchResult()
+    name = site_name(name)
+    if not name:
+        return result
 
     # Step 1: LLM pre-research
     result.pre_research = _pre_research(name, settings, facts, video_contexts)
@@ -121,6 +125,7 @@ def research_site(
     search_names = [name]
     if result.pre_research and result.pre_research.get("alternative_names"):
         for alt in result.pre_research["alternative_names"]:
+            alt = site_name(alt)
             if alt and alt.lower().strip() != name.lower().strip() and alt not in search_names:
                 search_names.append(alt)
     search_names = search_names[: settings.max_research_names]
@@ -232,6 +237,7 @@ def _search_all_sources(
         "geonames": [],
     }
 
+    names = [name for raw in names if (name := site_name(raw))]
     for name in names:
         all_candidates["wikidata"].extend(_search_wikidata(name))
         all_candidates["wikipedia"].extend(_search_wikipedia_opensearch(name))

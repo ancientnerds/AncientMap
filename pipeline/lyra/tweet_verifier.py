@@ -258,6 +258,9 @@ def verify_video_posts(
         verified = 0
         skipped = 0
         for item in items:
+            # verified_at is the processing checkpoint, including SKIP and REJECT.
+            # A public Radar citation also needs a positive transcript verdict.
+            item.radar_verified = False
             result = verify_single_post(
                 item,
                 video.transcript_text,
@@ -333,9 +336,16 @@ def verify_video_posts(
                         f"Modified post for item {item.id}: {mod.get('changes_explained', '')}"
                     )
 
-            # Update timestamp if verification found a more precise one
+            elif level != "VERIFY_AS_IS":
+                skipped += 1
+                continue
+
+            item.radar_verified = level == "VERIFY_AS_IS" or (
+                level == "MODIFY" and bool(modified.strip())
+            )
+            # Never overwrite an original timestamp, including the first second.
             ts = result.get("timestamp")
-            if ts:
+            if ts and item.radar_verified and item.timestamp_seconds is None:
                 secs = parse_timestamp_to_seconds(ts)
                 if secs is not None:
                     item.timestamp_seconds = secs
@@ -646,6 +656,7 @@ def apply_web_verdict(item: NewsItem, result: dict[str, Any], *, withdraw_on_rej
         if not withdraw_on_reject:
             return "reject_held"
         logger.info(f"Web verify unverified item {item.id}: {result.get('reason', '')}")
+        item.radar_verified = False
         item.news_category = "unverified"
         item.significance = 1
         return "rejected"

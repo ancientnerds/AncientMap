@@ -68,6 +68,12 @@ class _FakeQuery:
 class _FakeSession:
     def __init__(self) -> None:
         self.added: list = []
+        self.checkpoints: list = []
+
+    def execute(self, query, params):
+        if "UPDATE news_channels" in str(query):
+            self.checkpoints.append(params["status"])
+        return SimpleNamespace(scalar_one_or_none=lambda: None)
 
     def query(self, *args, **kwargs):
         return _FakeQuery()
@@ -121,6 +127,15 @@ def test_missing_from_data_api_skips_without_proxy(monkeypatch) -> None:
     assert total == 0
     assert len(session.added) == 1
     assert session.added[0].status == "skipped"
+    assert session.checkpoints == ["skipped"]
+
+
+def test_playlist_checkpoint_records_failures_and_empty_results_separately(monkeypatch):
+    session, _, _ = _setup(monkeypatch, batch_result={})
+    for response in (None, []):
+        monkeypatch.setattr(tf, "get_recent_videos", lambda *_, response=response: response)
+        tf.fetch_new_videos(_settings())
+    assert session.checkpoints == ["failed", "empty"]
 
 
 def test_short_video_skips_without_proxy(monkeypatch) -> None:
