@@ -970,6 +970,10 @@ class NewsItem(Base):
 
     # Pipeline efficiency tracking
     verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # verified_at also marks SKIP and REJECT. Only affirmative reviews can be evidence.
+    radar_verified: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     screenshot_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     # RAG enrichment fields
