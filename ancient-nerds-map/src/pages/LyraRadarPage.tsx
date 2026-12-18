@@ -1,41 +1,20 @@
-/**
- * LyraRadarPage — site candidates for the curated set, awaiting a decision.
- * Accessed via /radar.html (separate Vite entry point).
- *
- * A candidate is a place named in our own content that is not in the curated
- * ancient_nerds set. Most of them DO exist under one of the bulk external
- * sources; that is enrichment (coordinates, metadata), not a duplicate, and
- * the "Sources" chips on each card say which. Items already resolved to a
- * curated site (`matched`) and non-sites are excluded entirely.
- */
-
-import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
+import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { config } from '../config'
 import { formatCoord, timeAgo } from '../utils/formatters'
 import { SiteBadges, CountryFlag, CopyButton } from '../components/metadata'
 import { SOURCE_CONFIG } from '../constants/colors'
 import { SitePopupOverlay } from '../components/SitePopupOverlay'
 import PageHeader from '../components/layout/PageHeader'
-import PageStatsBar from '../components/layout/PageStatsBar'
-import type { StatItem } from '../components/layout/PageStatsBar'
 import AiNoticeBanner from '../components/layout/AiNoticeBanner'
 import { useAuth } from '../contexts/AuthContext'
 import LazyImage from '../components/LazyImage'
 import type { SiteData } from '../data/sites'
+import { ApproveModal, MergeModal } from '../components/RadarReviewModals'
+import RadarDiscover, { RadarSources, type Evidence } from './RadarDiscover'
 import './LyraRadarPage.css'
 
 const LyraProfileModal = lazy(() => import('../components/LyraProfileModal'))
-const RadarMap = lazy(() => import('../components/RadarMap'))
 const ProposalsReview = lazy(() => import('../components/ProposalsReview'))
-import type { RadarMapItem } from '../components/RadarMap'
-import { ApproveModal, MergeModal } from '../components/RadarReviewModals'
-
-interface VideoReference {
-  video_id: string
-  channel_name: string
-  timestamp_seconds: number
-  deep_url: string
-}
 
 interface ExternalSource {
   source_id: string
@@ -46,6 +25,8 @@ interface ExternalSource {
 
 interface RadarItem {
   id: string
+  review_version: string
+  location_conflict?: boolean
   submission_source?: string | null
   display_name: string
   original_name: string | null
@@ -66,7 +47,7 @@ interface RadarItem {
   wikidata_id: string | null
   mention_count: number
   facts: string[]
-  videos: VideoReference[]
+  evidence: Evidence[]
   unique_videos: number
   unique_channels: number
   last_mentioned: string | null
@@ -91,29 +72,10 @@ interface RadarResponse {
   has_more: boolean
 }
 
-interface RadarStats {
-  total_radar: number
-  enriched_count: number
-  rejected_count: number
-  added_count: number
-  curated_sites: number
-}
-
-type StatusFilter = 'all' | 'enriched' | 'added' | 'rejected'
-
 /** Narrowest a review card may get. Drives both the column count and the CSS
  *  min-width, so the two can never disagree (they did: the grid divided by 300
  *  while nothing stopped a column from rendering at 34px). */
 const MIN_COLUMN_PX = 320
-/** How far the card pane must scroll before the globe collapses. */
-const GLOBE_HIDE_SCROLL_PX = 80
-
-function formatTimestamp(seconds: number): string {
-  if (!seconds || seconds <= 0) return ''
-  const m = Math.floor(seconds / 60)
-  const s = seconds % 60
-  return `${m}:${s.toString().padStart(2, '0')}`
-}
 
 function StatusPill({ status }: { status: string }) {
   let label: string
@@ -298,8 +260,6 @@ function RadarCard({ item, onViewSite, onApprove, onDismiss, onMerge, priority =
   onDismiss?: (id: string) => void
   onMerge?: (id: string, siteId: string) => Promise<string | null>
 }) {
-  const [factsExpanded, setFactsExpanded] = useState(false)
-  const [videosExpanded, setVideosExpanded] = useState(false)
   const [sourcesExpanded, setSourcesExpanded] = useState(false)
   const [showApprove, setShowApprove] = useState(false)
   const [showMerge, setShowMerge] = useState(false)
@@ -314,6 +274,7 @@ function RadarCard({ item, onViewSite, onApprove, onDismiss, onMerge, priority =
 
       {/* 1. Name — full width */}
       <div className="lyra-discovery-name-block">
+        {item.location_conflict && <span className="rd-warning">Location disputed</span>}
         <h3 className="lyra-discovery-name">
           {item.display_name}
           <CopyButton text={item.display_name} title="Copy site name" size={14} />
@@ -542,627 +503,200 @@ function RadarCard({ item, onViewSite, onApprove, onDismiss, onMerge, priority =
         </div>
       )}
 
-      {/* 9. Facts — collapsed by default */}
-      {item.facts.length > 0 && (
-        <div className="lyra-collapsible">
-          <button
-            className="lyra-collapsible-header"
-            onClick={() => setFactsExpanded(!factsExpanded)}
-          >
-            <span className="lyra-collapsible-arrow">{factsExpanded ? '\u25BE' : '\u25B8'}</span>
-            Facts ({item.facts.length})
-          </button>
-          {factsExpanded && (
-            <div className="lyra-discovery-facts">
-              {item.facts.map((fact, i) => (
-                <div key={i} className="lyra-discovery-fact">{fact}</div>
-              ))}
-            </div>
-          )}
-        </div>
+      {(item.evidence.length > 0 || item.facts.length > 0) && (
+        <details className="rd-detail-body rd-review-evidence">
+          <summary>Evidence and leads · {item.unique_videos} videos</summary>
+          <RadarSources item={item} />
+        </details>
       )}
-
-      {/* 10. Videos — collapsed by default */}
-      {item.videos.length > 0 && (
-        <div className="lyra-collapsible">
-          <button
-            className="lyra-collapsible-header"
-            onClick={() => setVideosExpanded(!videosExpanded)}
-          >
-            <span className="lyra-collapsible-arrow">{videosExpanded ? '\u25BE' : '\u25B8'}</span>
-            Videos ({item.unique_videos} from {item.unique_channels} channel{item.unique_channels !== 1 ? 's' : ''})
-          </button>
-          {videosExpanded && (
-            <div className="lyra-discovery-videos">
-              {item.videos.map((v) => (
-                <a
-                  key={v.video_id}
-                  href={v.deep_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="lyra-discovery-video-chip"
-                  title={v.channel_name}
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
-                  </svg>
-                  <span className="lyra-video-channel">{v.channel_name}</span>
-                  {v.timestamp_seconds > 0 && (
-                    <span className="lyra-video-timestamp">{formatTimestamp(v.timestamp_seconds)}</span>
-                  )}
-                </a>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
     </div>
   )
 }
 
-export default function LyraRadarPage() {
-  const [loadedItems, setItems] = useState<RadarItem[]>([])
+type View = 'proposals' | 'radar' | 'discover'
+function currentView(): View {
+  if (location.hash === '#radar') return 'radar'
+  if (location.hash === '#discover' || location.hash.startsWith('#item=')) return 'discover'
+  return 'proposals'
+}
+
+function useProtectedRadar<T>(path: string | null, token: string, version: number) {
+  const [data, setData] = useState<{ path: string; version: number; value: T } | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, retry] = useState(0)
+  useEffect(() => {
+    setFailed(false)
+    setData(null)
+    if (!path) return
+    const controller = new AbortController()
+    const { signal } = controller
+    fetch(config.api.baseUrl + '/radar/' + path, {
+      headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal,
+    }).then(response => {
+      if (!response.ok) throw new Error('HTTP ' + response.status)
+      return response.json()
+    }).then(value => {
+      if (!signal.aborted) setData({ path, version, value })
+    }).catch(() => { if (!signal.aborted) setFailed(true) })
+    return () => controller.abort()
+  }, [path, token, version, attempt])
+  return {
+    value: data && data.path === path && data.version === version ? data.value : null,
+    fallback: failed ? <p role="alert">Could not load radar. <button onClick={() => retry(n => n + 1)}>Retry</button></p> : <p>Loading…</p>,
+  }
+}
+
+function FounderQueues({ token, view }: { token: string; view: 'proposals' | 'radar' }) {
+  const pane = useRef<HTMLDivElement>(null)
+  const [columns, setColumns] = useState(1)
+  const [site, setSite] = useState<SiteData | null>(null)
+  const [candidateId, open] = useState<string | null>(null)
+  const [version, reload] = useState(0)
+  const [message, setMessage] = useState('')
+  const [filters, setFilters] = useState({
+    status: 'enriched', min_mentions: '0', sort_by: 'score', news_category: 'all', hide_speculative: 'false',
+  })
   const [page, setPage] = useState(1)
-  const [hasMore, setHasMore] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [showLyraProfile, setShowLyraProfile] = useState(false)
-  const [selectedSite, setSelectedSite] = useState<SiteData | null>(null)
-  const [stats, setStats] = useState<RadarStats | null>(null)
-  const [minMentions, setMinMentions] = useState(0)
-  const [sortBy, setSortBy] = useState<'score' | 'mentions' | 'recency'>('score')
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('enriched')
-  const [categoryFilter, setCategoryFilter] = useState('all')
-  const [hideSpeculative, setHideSpeculative] = useState(false)
-  const sentinelRef = useRef<HTMLDivElement>(null)
-  const gridRef = useRef<HTMLDivElement>(null)
-  const cardsPaneRef = useRef<HTMLDivElement>(null)
-  const [showScrollTop, setShowScrollTop] = useState(false)
-  const [globeHiddenByScroll, setGlobeHiddenByScroll] = useState(false)
-  const [globePinned, setGlobePinned] = useState(false)
-  // The map (Mapbox: ~1 MB of script, then its tiles) waits for the first page
-  // of cards: on a phone it competed with the list and the first thumbnail,
-  // the page's largest paint (radar LCP p75 5.6 s on phones, 2026-09-26).
-  const [firstPageSettled, setFirstPageSettled] = useState(false)
-  const showGlobe = globePinned || !globeHiddenByScroll
-  // 'radar' = the YouTube-fed queue; 'proposals' = the prospector's queue
-  // (papers/stories, dedup-adjudicated). Founder-only on the API side.
-  // Founders land on the proposals queue (one queue since the radar backlog
-  // was absorbed into it); #radar opens the map-and-history view.
-  const [requestedView, setView] = useState<'radar' | 'proposals'>(
-    () => (window.location.hash === '#radar' ? 'radar' : 'proposals')
-  )
-  const [filtersExpanded, setFiltersExpanded] = useState(false)
-  const [columnCount, setColumnCount] = useState(1)
-  const [allRadarMapItems, setAllRadarMapItems] = useState<RadarItem[]>([])
-  const [highlightedCardId, setHighlightedCardId] = useState<string | null>(null)
-  const [pinnedItem, setPinnedItem] = useState<RadarItem | null>(null)
-  const radarMapFetched = useRef(false)
+  const params = new URLSearchParams({ page: String(page), page_size: '50', ...filters })
+  const list = useProtectedRadar<RadarResponse>(view === 'radar' ? 'list?' + params : null, token, version)
+  const candidate = useProtectedRadar<RadarItem>(candidateId ? 'item/' + encodeURIComponent(candidateId) : null, token, version)
 
-  // Auth (founder role check)
-  const { user, token } = useAuth()
-  const isFounder = !!user?.is_founder
-  const reviewToken = isFounder ? token : null
-  const items = reviewToken ? loadedItems : loadedItems.filter(item => item.source !== 'user')
-  const latestListRequest = useRef(0)
-  // A visitor who lands on #proposals is not a founder: show them the radar,
-  // not an "access required" message where the list used to be.
-  const view = requestedView === 'proposals' && isFounder ? 'proposals' : 'radar'
-  const hoverTimeoutRef = useRef<number>(0)
-
-  const handleMapHover = useCallback((id: string | null) => {
-    clearTimeout(hoverTimeoutRef.current)
-    if (id) {
-      setHighlightedCardId(id)
-    } else {
-      hoverTimeoutRef.current = window.setTimeout(() => setHighlightedCardId(null), 300)
-    }
-  }, [])
-
-  // The map holds every candidate with coordinates; the list holds one page.
-  // Scrolling to the card only works when it happens to be loaded, so fall
-  // back to fetching the item — otherwise the click is a silent no-op, which
-  // it was for 412 of 436 dots on first load.
-  const handleMapPin = useCallback((id: string | null) => {
-    if (!id) {
-      setPinnedItem(null)
-      return
-    }
-    const cardEl = document.querySelector(`[data-radar-id="${CSS.escape(id)}"]`)
-    if (cardEl) {
-      setPinnedItem(null)
-      cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      setHighlightedCardId(id)
-      return
-    }
-    fetch(`${config.api.baseUrl}/radar/item/${id}`)
-      .then(r => (r.ok ? r.json() : null))
-      .then(d => setPinnedItem(d))
-      .catch(() => setPinnedItem(null))
-  }, [])
-
-  // Mirror EVERY list filter, not just status — otherwise the panes show
-  // different populations and a dot can exist with no reachable card.
-  const mapFilterFn = useCallback((item: RadarMapItem) => {
-    if (item.mention_count < minMentions) return false
-    if (statusFilter === 'all') return true
-    if (statusFilter === 'rejected') {
-      return item.enrichment_status === 'rejected' || item.enrichment_status === 'dismissed'
-    }
-    const mapped = statusFilter === 'added' ? 'promoted' : statusFilter
-    return item.enrichment_status === mapped
-  }, [statusFilter, minMentions])
-
-  const authPost = useCallback(async (path: string, body?: unknown): Promise<Response> => {
-    return fetch(`${config.api.baseUrl}${path}`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      },
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      setColumns(Math.max(1, Math.floor((entry.contentRect.width + 12) / (MIN_COLUMN_PX + 12))))
     })
-  }, [token])
-
-  const refreshStats = useCallback(() => {
-    fetch(`${config.api.baseUrl}/radar/stats`)
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d) setStats(d) })
-      .catch(() => {})
-  }, [])
-
-  const handleApprove = useCallback(async (itemId: string, overrides: Record<string, unknown>): Promise<string | null> => {
-    if (!token) return 'Not authenticated'
-    try {
-      const resp = await authPost(`/radar/${itemId}/promote`, Object.keys(overrides).length ? overrides : undefined)
-      if (!resp.ok) {
-        const data = await resp.json().catch(() => ({ detail: `HTTP ${resp.status}` }))
-        const detail = data.detail
-        return typeof detail === 'object' && detail?.message ? detail.message : String(detail || resp.statusText)
-      }
-      setItems(prev => prev.map(it =>
-        it.id === itemId ? { ...it, enrichment_status: 'promoted' } : it
-      ))
-      refreshStats()
-      return null
-    } catch (e) {
-      return e instanceof Error ? e.message : 'Network error'
-    }
-  }, [token, authPost, refreshStats])
-
-  const handleDismiss = useCallback(async (itemId: string) => {
-    if (!token) return
-    try {
-      const resp = await authPost(`/radar/${itemId}/dismiss`)
-      if (!resp.ok) {
-        const data = await resp.json().catch(() => ({ detail: `HTTP ${resp.status}` }))
-        alert(`Dismiss failed: ${data.detail || resp.statusText}`)
-        return
-      }
-      setItems(prev => prev.map(it =>
-        it.id === itemId ? { ...it, enrichment_status: 'dismissed' } : it
-      ))
-      refreshStats()
-    } catch (e) {
-      alert(`Dismiss failed: ${e instanceof Error ? e.message : 'Network error'}`)
-    }
-  }, [token, authPost, refreshStats])
-
-  const handleMerge = useCallback(async (itemId: string, siteId: string): Promise<string | null> => {
-    if (!token) return 'Not authenticated'
-    try {
-      const resp = await authPost(`/radar/${itemId}/merge`, { site_id: siteId })
-      if (!resp.ok) {
-        const data = await resp.json().catch(() => ({ detail: `HTTP ${resp.status}` }))
-        return String(data.detail || resp.statusText)
-      }
-      setItems(prev => prev.map(it =>
-        it.id === itemId ? { ...it, enrichment_status: 'matched' } : it
-      ))
-      refreshStats()
-      return null
-    } catch (e) {
-      return e instanceof Error ? e.message : 'Network error'
-    }
-  }, [token, authPost, refreshStats])
-
-  // The page root is height:100vh/overflow:hidden, so `window` never scrolls —
-  // the card pane is the only scroller. Both the scroll-to-top button and the
-  // globe collapse hang off it.
-  useEffect(() => {
-    const pane = cardsPaneRef.current
-    if (!pane) return
-    const onScroll = () => {
-      setShowScrollTop(pane.scrollTop > 400)
-      setGlobeHiddenByScroll(pane.scrollTop > GLOBE_HIDE_SCROLL_PX)
-    }
-    pane.addEventListener('scroll', onScroll, { passive: true })
-    return () => pane.removeEventListener('scroll', onScroll)
-  }, [])
-
-  const fetchRadar = useCallback(async (
-    pageNum: number,
-    append: boolean = false,
-    mentions: number = minMentions,
-    sort: string = sortBy,
-    statusParam: string = statusFilter,
-    catParam: string = categoryFilter,
-    specParam: boolean = hideSpeculative
-  ) => {
-    const requestId = ++latestListRequest.current
-    try {
-      setLoading(true)
-      setError(null)
-      // page_size=100 (the API max): the review queue is ~420 items, and each
-      // page costs one rate-limited request.
-      const url = `${config.api.baseUrl}/radar/list?page=${pageNum}&page_size=100&min_mentions=${mentions}&sort_by=${sort}&status=${statusParam}&news_category=${catParam}&hide_speculative=${specParam}`
-      const resp = await fetch(url, reviewToken
-        ? { headers: { Authorization: `Bearer ${reviewToken}` }, cache: 'no-store' }
-        : undefined)
-      if (!resp.ok) {
-        throw new Error(resp.status === 429
-          ? 'Too many requests — the list refreshes in under a minute.'
-          : `HTTP ${resp.status}`)
-      }
-      const data: RadarResponse = await resp.json()
-      if (requestId !== latestListRequest.current) return
-      setItems(prev => append ? [...prev, ...data.items] : data.items)
-      setHasMore(data.has_more)
-      setPage(pageNum)
-    } catch (e) {
-      if (requestId === latestListRequest.current) setError(e instanceof Error ? e.message : 'Failed to load')
-    } finally {
-      if (requestId === latestListRequest.current) {
-        setLoading(false)
-        setFirstPageSettled(true)
-      }
-    }
-  }, [minMentions, sortBy, statusFilter, categoryFilter, hideSpeculative, reviewToken])
-
-  // Initial load & filter changes
-  useEffect(() => {
-    fetchRadar(1)
-  }, [fetchRadar])
-
-  // Fetch stats
-  useEffect(() => {
-    fetch(`${config.api.baseUrl}/radar/stats`)
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d) setStats(d) })
-      .catch(() => {})
-  }, [])
-
-  // Fetch all radar items for map (once on mount)
-  useEffect(() => {
-    if (radarMapFetched.current) return
-    radarMapFetched.current = true
-    fetch(`${config.api.baseUrl}/radar/map`)
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        if (Array.isArray(data)) setAllRadarMapItems(data.map((d: Partial<RadarItem>) => ({
-          id: d.id ?? '',
-          source: d.source ?? null,
-          display_name: d.display_name ?? '',
-          enrichment_status: d.enrichment_status ?? 'pending',
-          enrichment_score: d.enrichment_score ?? 0,
-          country: d.country ?? null,
-          site_type: d.site_type ?? null,
-          period_name: d.period_name ?? null,
-          period_start: d.period_start ?? null,
-          period_end: d.period_end ?? null,
-          lat: d.lat ?? null,
-          lon: d.lon ?? null,
-          mention_count: d.mention_count ?? 0,
-          description: d.description ?? null,
-          wikipedia_url: d.wikipedia_url ?? null,
-          thumbnail_url: d.thumbnail_url ?? null,
-          screenshot_url: d.screenshot_url ?? null,
-          wikidata_id: d.wikidata_id ?? null,
-          original_name: null,
-          rejection_reason: null,
-          facts: [],
-          videos: [],
-          external_sources: [],
-          unique_videos: 0,
-          unique_channels: 0,
-          last_mentioned: null,
-          confidence: null,
-          data_sources: [],
-          commons_url: null,
-          nearby_an_site: null,
-          avg_significance: null,
-          top_news_category: null,
-          is_speculative: false,
-          speculative_tag: null,
-          ai_reasoning: null,
-        })))
-      })
-      .catch(() => {})
-  }, [])
-
-  // Infinite scroll
-  useEffect(() => {
-    if (!sentinelRef.current || !hasMore || loading) return
-    const observer = new IntersectionObserver(
-      entries => {
-        if (entries[0].isIntersecting && hasMore && !loading) {
-          fetchRadar(page + 1, true, minMentions, sortBy, statusFilter, categoryFilter, hideSpeculative)
-        }
-      },
-      { rootMargin: '200px' }
-    )
-    observer.observe(sentinelRef.current)
+    observer.observe(pane.current!)
     return () => observer.disconnect()
-  }, [hasMore, loading, page, fetchRadar, minMentions, sortBy, statusFilter, categoryFilter, hideSpeculative])
-
-  // Auto-detect column count for card grid. The map pane's width is pure CSS
-  // now — deriving it from the container height used to starve this grid.
-  useEffect(() => {
-    const el = gridRef.current
-    if (!el) return
-    const ro = new ResizeObserver(([entry]) => {
-      const w = entry.contentRect.width
-      setColumnCount(Math.max(1, Math.floor(w / MIN_COLUMN_PX)))
-    })
-    ro.observe(el)
-    return () => ro.disconnect()
   }, [])
 
-  const handleMinMentionsChange = (value: number) => {
-    setMinMentions(value)
-    setItems([])
-    setPage(1)
-    setHasMore(false)
+  async function decide(item: RadarItem, action: 'dismiss' | 'promote' | 'merge', body?: object): Promise<string | null> {
+    try {
+      if (!item.review_version) return 'Missing review version. Reload the page before reviewing.'
+      const path = '/radar/' + encodeURIComponent(item.id) + '/' + action + '?review_version=' + encodeURIComponent(item.review_version)
+      const response = await fetch(config.api.baseUrl + path, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        body: body && JSON.stringify(body),
+      })
+      if (!response.ok && response.status !== 409) {
+        const { detail } = await response.json().catch(() => ({}))
+        return String(detail?.message || detail || 'HTTP ' + response.status)
+      }
+      setMessage(response.status === 409 ? 'This candidate changed. The queue has been refreshed. Review it again.' : '')
+      open(null)
+      reload(n => n + 1)
+      return null
+    } catch (e) {
+      return e instanceof Error ? e.message : 'Network error'
+    }
   }
 
-  const handleSortChange = (value: 'score' | 'mentions' | 'recency') => {
-    setSortBy(value)
-    setItems([])
-    setPage(1)
-    setHasMore(false)
+  function card(item: RadarItem, priority = false) {
+    return <RadarCard key={item.id} item={item} priority={priority} onViewSite={setSite}
+      onApprove={(_, overrides) => decide(item, 'promote', Object.keys(overrides).length ? overrides : undefined)}
+      onMerge={(_, siteId) => decide(item, 'merge', { site_id: siteId })}
+      onDismiss={async () => {
+        const error = await decide(item, 'dismiss')
+        if (error) window.alert(error)
+      }} />
   }
 
-  const handleStatusChange = (value: StatusFilter) => {
-    setStatusFilter(value)
-    setItems([])
+  function filter(key: keyof typeof filters, value: string) {
     setPage(1)
-    setHasMore(false)
+    setFilters(previous => ({ ...previous, [key]: value }))
   }
 
   return (
+    <>
+      {message && <div role="alert" className="rd-message">{message}<button onClick={() => setMessage('')}>Dismiss</button></div>}
+      <div className="radar-split-cards" ref={pane} style={{ ['--radar-column-width' as string]: MIN_COLUMN_PX + 'px' }}>
+        <AiNoticeBanner />
+        {view === 'proposals' ? (
+          <Suspense fallback={<p>Loading review queue…</p>}>
+            <ProposalsReview key={version} token={token} isFounder onViewSite={setSite} columnCount={columns} onNavigateRadar={open} />
+          </Suspense>
+        ) : (
+          <>
+            <div className="rd-filters">
+              <label>Status<select value={filters.status} onChange={e => filter('status', e.target.value)}>
+                <option value="enriched">To review</option><option value="added">Added</option>
+                <option value="rejected">Rejected</option><option value="all">All</option>
+              </select></label>
+              <label>Sort by<select value={filters.sort_by} onChange={e => filter('sort_by', e.target.value)}>
+                <option value="score">Completeness</option><option value="mentions">Mentions</option>
+                <option value="recency">Recent</option>
+              </select></label>
+              <label>Min. mentions<select value={filters.min_mentions} onChange={e => filter('min_mentions', e.target.value)}>
+                {[0, 2, 3, 5, 10].map(n => <option key={n}>{n}</option>)}
+              </select></label>
+              <label>Category<select value={filters.news_category} onChange={e => filter('news_category', e.target.value)}>
+                <option value="all">All</option>
+                {Object.keys(CATEGORY_GROUPS).map(key => <option key={key} value={key}>{key.replace(/_/g, ' ')}</option>)}
+              </select></label>
+              <label className="rd-check"><input type="checkbox" checked={filters.hide_speculative === 'true'}
+                onChange={e => filter('hide_speculative', String(e.target.checked))} />Hide speculative</label>
+            </div>
+            {list.value ? <>
+              <div className="rd-pagination">
+                <button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
+                Page {page} · {list.value.total_count} results
+                <button disabled={!list.value.has_more} onClick={() => setPage(page + 1)}>Next</button>
+              </div>
+              <div className="lyra-discoveries-grid">
+                {Array.from({ length: columns }, (_, column) => (
+                  <div key={column} className="lyra-discoveries-column">
+                    {list.value!.items.filter((_, i) => i % columns === column).map((item, row) => card(item, !row))}
+                  </div>
+                ))}
+              </div>
+            </> : list.fallback}
+          </>
+        )}
+      </div>
+      {candidateId && (
+        <div className="rd-review-overlay" role="dialog" aria-label="Review candidate"
+          onKeyDown={e => { if (e.key === 'Escape' && !site && !e.defaultPrevented) open(null) }}>
+          <div className="rd-review-body">
+            <button autoFocus className="rd-close" onClick={() => open(null)}>Close ×</button>
+            {candidate.value ? card(candidate.value, true) : candidate.fallback}
+          </div>
+        </div>
+      )}
+      {site && <SitePopupOverlay site={site} onClose={() => setSite(null)} />}
+    </>
+  )
+}
+
+export default function LyraRadarPage() {
+  const [profile, showProfile] = useState(false)
+  const [view, setView] = useState(currentView)
+  const { user, token } = useAuth()
+  const founderToken = user?.is_founder ? token : null
+  useEffect(() => {
+    const change = () => setView(currentView())
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [])
+
+  return (
     <div className="lyra-discoveries-page">
-      {/* Header */}
-      <PageHeader
-        speechBubble="Places named in our own content that aren't in the curated site database yet"
-        onAvatarClick={() => setShowLyraProfile(true)}
-        currentPage="radar"
-      >
+      <PageHeader currentPage="radar" speechBubble="New places and evidence from Lyra’s video research"
+        onAvatarClick={() => showProfile(true)}>
         <span className="page-header-title">Radar</span>
       </PageHeader>
-
-
-
-      {/* Filter bar — collapsed by default */}
-      <div className="lyra-discoveries-filters">
-        <button className="radar-filter-toggle" onClick={() => setFiltersExpanded(v => !v)}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-          Filters
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ transform: filtersExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}><path d="M6 9l6 6 6-6"/></svg>
-        </button>
-        {filtersExpanded && <>
-            <div className="lyra-filter-group">
-              <span className="lyra-discoveries-filter-label">Status:</span>
-              <div className="lyra-discoveries-filter-chips">
-                {/* No 'Pending' chip: match and identify run in the same hourly
-                    cycle, so no contribution is ever read in that state. */}
-                {([['enriched', 'To review'], ['added', 'Added'], ['rejected', 'Rejected'], ['all', 'All']] as const).map(([val, label]) => (
-                  <button
-                    key={val}
-                    className={`news-page-chip${statusFilter === val ? ' active' : ''}`}
-                    onClick={() => handleStatusChange(val)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="lyra-filter-group">
-              <span className="lyra-discoveries-filter-label">Min. mentions:</span>
-              <div className="lyra-discoveries-filter-chips">
-                {[0, 2, 3, 5, 10].map(n => (
-                  <button
-                    key={n}
-                    className={`news-page-chip${minMentions === n ? ' active' : ''}`}
-                    onClick={() => handleMinMentionsChange(n)}
-                  >
-                    {n === 0 ? 'Any' : `${n}+`}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="lyra-filter-group">
-              <span className="lyra-discoveries-filter-label">Sort by:</span>
-              <div className="lyra-discoveries-filter-chips">
-                <button
-                  className={`news-page-chip${sortBy === 'score' ? ' active' : ''}`}
-                  onClick={() => handleSortChange('score')}
-                >
-                  Score
-                </button>
-                <button
-                  className={`news-page-chip${sortBy === 'mentions' ? ' active' : ''}`}
-                  onClick={() => handleSortChange('mentions')}
-                >
-                  Mentions
-                </button>
-                <button
-                  className={`news-page-chip${sortBy === 'recency' ? ' active' : ''}`}
-                  onClick={() => handleSortChange('recency')}
-                >
-                  Recent
-                </button>
-              </div>
-            </div>
-            <div className="lyra-filter-group">
-              <span className="lyra-discoveries-filter-label">Category:</span>
-              <div className="lyra-discoveries-filter-chips">
-                {(['all', 'excavation', 'artifact', 'dating', 'remote_sensing', 'architecture'] as const).map(val => (
-                  <button key={val}
-                    className={`news-page-chip${categoryFilter === val ? ' active' : ''}`}
-                    onClick={() => { setCategoryFilter(val); setItems([]); setPage(1); setHasMore(false) }}>
-                    {val === 'all' ? 'All' : val.replace(/_/g, ' ')}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="lyra-filter-group">
-              <button
-                className={`news-page-chip${hideSpeculative ? ' active' : ''}`}
-                onClick={() => { setHideSpeculative(v => !v); setItems([]); setPage(1); setHasMore(false) }}>
-                Hide speculative
-              </button>
-            </div>
-        </>}
-      </div>
-
-      {/* Stats bar */}
-      {stats && (
-        <PageStatsBar items={[
-          { value: stats.enriched_count, label: 'to review' } as StatItem,
-          { value: stats.added_count, label: 'added', sep: '·' } as StatItem,
-          { value: stats.rejected_count, label: 'rejected', sep: '·' } as StatItem,
-          { value: stats.curated_sites, label: 'curated sites', sep: '·' } as StatItem,
-        ]} />
+      {founderToken && (
+        <nav className="rd-founder-tabs" aria-label="Radar sections">
+          {([['proposals', 'Review queue'], ['radar', 'Radar history'], ['discover', 'Discover']] as const).map(([key, title]) =>
+            <button key={key} aria-pressed={key === view} onClick={() => {
+              history.replaceState(null, '', '#' + key)
+              setView(key)
+            }}>{title}</button>)}
+        </nav>
       )}
-
-      <div className={`radar-split-view${showGlobe ? '' : ' globe-collapsed'}`}>
-        {/* LEFT: Map pane. Unmounted when collapsed so RadarMap's cleanup runs
-            and its requestAnimationFrame sweep stops burning a CPU core. */}
-        <div className="radar-split-map">
-          {showGlobe && firstPageSettled && (
-            <Suspense fallback={<div style={{ width: '100%', height: '100%' }} />}>
-              <RadarMap items={allRadarMapItems} highlightId={highlightedCardId}
-                        filterFn={mapFilterFn}
-                        onHoverItem={handleMapHover} onPinItem={handleMapPin}>
-                {pinnedItem && (
-                  <div className="radar-map-card-overlay pinned">
-                    <button
-                      className="radar-map-card-close"
-                      onClick={() => setPinnedItem(null)}
-                      aria-label="Close"
-                    >
-                      &times;
-                    </button>
-                    <RadarCard item={pinnedItem} onViewSite={setSelectedSite}
-                               onApprove={isFounder ? handleApprove : undefined}
-                               onDismiss={isFounder ? handleDismiss : undefined}
-                               onMerge={isFounder ? handleMerge : undefined} />
-                  </div>
-                )}
-              </RadarMap>
-            </Suspense>
-          )}
-        </div>
-
-        {/* RIGHT: Card list */}
-        <div
-          className="radar-split-cards"
-          ref={cardsPaneRef}
-          style={{ ['--radar-column-width' as string]: `${MIN_COLUMN_PX}px` }}
-        >
-          <button
-            className="radar-globe-toggle"
-            onClick={() => {
-              const next = !showGlobe
-              setGlobePinned(next)
-              setGlobeHiddenByScroll(!next)
-            }}
-            title={showGlobe ? 'Hide the globe and widen the review list' : 'Show the globe'}
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="2" y1="12" x2="22" y2="12" />
-              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-            </svg>
-            {showGlobe ? 'Hide globe' : 'Show globe'}
-          </button>
-          {isFounder && (
-            <span className="radar-view-toggle">
-              {([['radar', 'Radar'], ['proposals', 'Proposals']] as const).map(([val, label]) => (
-                <button key={val} className={`news-page-chip${view === val ? ' active' : ''}`}
-                        onClick={() => { setView(val); window.location.hash = val === 'radar' ? '#radar' : '#proposals' }}>
-                  {label}
-                </button>
-              ))}
-            </span>
-          )}
-
-          <AiNoticeBanner />
-
-          {view === 'proposals' && (
-            <Suspense fallback={<div className="news-page-loading">Loading…</div>}>
-              <ProposalsReview token={token} isFounder={isFounder} onViewSite={setSelectedSite} columnCount={columnCount} />
-            </Suspense>
-          )}
-          {view === 'radar' && (<>
-          {error && (
-            <div className="news-page-error">
-              {error}
-              <button onClick={() => fetchRadar(1)}>Retry</button>
-            </div>
-          )}
-
-          {!error && items.length === 0 && !loading && (
-            <div className="news-page-empty">No radar items yet. Lyra is still watching...</div>
-          )}
-
-          <div className="lyra-discoveries-grid" ref={gridRef}>
-            {Array.from({ length: columnCount }, (_, colIdx) => (
-              <div key={colIdx} className="lyra-discoveries-column">
-                {items.filter((_, i) => i % columnCount === colIdx).map((item, row) => (
-                  <div key={item.id} data-radar-id={item.id}
-                       onMouseEnter={() => setHighlightedCardId(item.id)}
-                       onMouseLeave={() => setHighlightedCardId(null)}>
-                    <RadarCard item={item} onViewSite={setSelectedSite} priority={row === 0}
-                               onApprove={isFounder ? handleApprove : undefined}
-                               onDismiss={isFounder ? handleDismiss : undefined}
-                               onMerge={isFounder ? handleMerge : undefined} />
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-
-          {loading && <div className="news-page-loading">Loading...</div>}
-          <div ref={sentinelRef} style={{ height: 1 }} />
-          </>)}
-        </div>
-      </div>
-
-      {/* Scroll to top button */}
-      {showScrollTop && (
-        <button
-          className="lyra-scroll-top"
-          onClick={() => cardsPaneRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
-          aria-label="Scroll to top"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M12 19V5M5 12l7-7 7 7" />
-          </svg>
-        </button>
-      )}
-
-      {showLyraProfile && (
-        <Suspense fallback={null}>
-          <LyraProfileModal onClose={() => setShowLyraProfile(false)} />
-        </Suspense>
-      )}
-
-      {selectedSite && (
-        <SitePopupOverlay site={selectedSite} onClose={() => setSelectedSite(null)} />
-      )}
-
+      {founderToken && view !== 'discover'
+        ? <FounderQueues key={view} token={founderToken} view={view} />
+        : <RadarDiscover />}
+      {profile && <Suspense fallback={null}><LyraProfileModal onClose={() => showProfile(false)} /></Suspense>}
     </div>
   )
 }

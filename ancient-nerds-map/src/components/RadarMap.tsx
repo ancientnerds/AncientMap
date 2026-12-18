@@ -1,16 +1,9 @@
-/**
- * RadarMap - Mapbox 2D map showing Lyra radar sites as colored dots.
- * A scan line sweeps around the globe (longitude-based); dots glow when hit.
- * Dots are colored by period (age) matching the main globe's color scheme.
- * Hover calls onHoverItem, click calls onPinItem (parent renders the card).
- */
-
-import { useEffect, useRef } from 'react'
-import type { ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import { MAPBOX } from '../config/mapboxConstants'
 import { applyDarkTealTheme, setupDarkFog } from '../utils/mapboxTheme'
+import { shouldSweep, sweepIndex, sweptIds } from './radarSweep'
 
 export interface RadarMapItem {
   id: string
@@ -23,337 +16,228 @@ export interface RadarMapItem {
   lat: number | null
   lon: number | null
   mention_count: number
+  event_kind: 'new_place' | 'new_evidence'
 }
 
 interface RadarMapProps {
   items: RadarMapItem[]
-  highlightId?: string | null
-  filterFn?: (item: RadarMapItem) => boolean
-  onHoverItem?: (id: string | null) => void
-  onPinItem?: (id: string | null) => void
-  children?: ReactNode
-}
-
-const SWEEP_MS = 12000 // 12 seconds per full rotation
-const GLOW_MS = 1200
-
-/** Power curve so 75% = yellow, 85% = yellow-green, 95%+ = green — matches LyraRadarPage scoreColor */
-function scoreToColor(pct: number): string {
-  const hue = Math.round(Math.pow(pct / 100, 2.5) * 120)
-  return `hsl(${hue}, 72%, 55%)`
+  highlightId: string | null
+  selectedId: string | null
+  scan: boolean
+  onHoverItem: (id: string | null) => void
+  onPinItem: (id: string) => void
+  onViewport: (ids: Set<string>) => void
 }
 
 function buildGeoJSON(items: RadarMapItem[]): GeoJSON.FeatureCollection {
   return {
     type: 'FeatureCollection',
-    features: items
-      .filter(it => it.lat != null && it.lon != null)
-      .map(it => ({
-        type: 'Feature' as const,
-        geometry: {
-          type: 'Point' as const,
-          coordinates: [it.lon!, it.lat!],
-        },
-        properties: {
-          id: it.id,
-          name: it.display_name,
-          status: it.enrichment_status,
-          score: it.enrichment_score,
-          color: scoreToColor(it.enrichment_score),
-        },
-      })),
+    features: items.map(it => ({
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [it.lon!, it.lat!] },
+      properties: {
+        id: it.id, name: it.display_name,
+        color: it.event_kind === 'new_place' ? '#58e1ce' : '#f7be68',
+      },
+    })),
   }
 }
 
-/** Convert longitude (-180..180) to 0..360 for wrap-safe comparisons */
-function lonToDeg(lon: number): number {
-  return lon < 0 ? lon + 360 : lon
+const SOURCE = 'radar-sites'
+const DOTS = 'radar-dots'
+const LINE = 'radar-sweep'
+const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
+
+function animateSweep(map: mapboxgl.Map, index: ReturnType<typeof sweepIndex>) {
+  const ring = map.getSource(LINE) as mapboxgl.GeoJSONSource
+  let frame = 0
+  let previous = 0
+  let angle = 0
+  const glows = new Map<string, number>()
+
+  function tick(now: number) {
+    frame = requestAnimationFrame(tick)
+    if (previous && now - previous < 40) return
+    // Do not catch up an entire sweep after tab suspension.
+    const delta = previous ? Math.min(150, now - previous) : 0
+    previous = now
+    const next = angle + delta * 360 / 12000
+    const lon = next % 180
+    ring.setData({
+      type: 'MultiLineString',
+      coordinates: [[[lon, -85], [lon, 85]], [[lon - 180, -85], [lon - 180, 85]]],
+    } as GeoJSON.MultiLineString)
+    for (const id of sweptIds(index, angle, next)) {
+      map.setFeatureState({ source: SOURCE, id }, { glow: true })
+      glows.set(id, window.setTimeout(() => {
+        map.removeFeatureState({ source: SOURCE, id }, 'glow')
+        glows.delete(id)
+      }, 1200))
+    }
+    angle = next % 180
+  }
+
+  frame = requestAnimationFrame(tick)
+  return () => {
+    cancelAnimationFrame(frame)
+    glows.forEach(timer => clearTimeout(timer))
+    if (map.style && map.getSource(SOURCE)) {
+      glows.forEach((_, id) => map.removeFeatureState({ source: SOURCE, id }, 'glow'))
+      ring.setData(EMPTY)
+    }
+  }
 }
 
-export default function RadarMap({ items, highlightId, filterFn, onHoverItem, onPinItem, children }: RadarMapProps) {
+export default function RadarMap({ items, selectedId, highlightId, scan, onHoverItem, onPinItem, onViewport }: RadarMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const mapRef = useRef<mapboxgl.Map | null>(null)
-  const scanAnimRef = useRef<number>(0)
-  const glowTimers = useRef<Map<string, number>>(new Map())
-  const hoverPopupRef = useRef<mapboxgl.Popup | null>(null)
-  const hoverTimerRef = useRef<number>(0)
-  const prevScanDegRef = useRef(0)
-  const filteredItems = filterFn ? items.filter(filterFn) : items
-  const geojsonRef = useRef<GeoJSON.FeatureCollection>(buildGeoJSON(filteredItems))
-  const onHoverItemRef = useRef(onHoverItem)
-  const onPinItemRef = useRef(onPinItem)
-  onHoverItemRef.current = onHoverItem
-  onPinItemRef.current = onPinItem
-
-  geojsonRef.current = buildGeoJSON(filteredItems)
+  const [map, setMap] = useState<mapboxgl.Map | null>(null)
+  const [failed, setFailed] = useState(!MAPBOX.ACCESS_TOKEN)
+  const [visible, setVisible] = useState(true)
+  const [hidden, setHidden] = useState(document.hidden)
+  const [reduce, setReduce] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const data = useMemo(() => buildGeoJSON(items), [items])
+  const index = useMemo(() => sweepIndex(items), [items])
+  const callbacks = useRef({ onHoverItem, onPinItem, onViewport })
+  callbacks.current = { onHoverItem, onPinItem, onViewport }
 
   useEffect(() => {
-    if (!containerRef.current || !MAPBOX.ACCESS_TOKEN) return
-
-    mapboxgl.accessToken = MAPBOX.ACCESS_TOKEN
-
-    const map = new mapboxgl.Map({
-      container: containerRef.current,
-      style: 'mapbox://styles/mapbox/dark-v11',
-      projection: 'globe',
-      zoom: 2,
-      center: [20, 30],
-      interactive: true,
-      attributionControl: true,
-      logoPosition: 'bottom-right',
-    })
-
-    map.on('load', () => {
-      setupDarkFog(map)
-      applyDarkTealTheme(map)
-      mapRef.current = map
-
-      // ── Radar sites ──
-      map.addSource('radar-sites', {
-        type: 'geojson',
-        data: geojsonRef.current,
-        promoteId: 'id',
+    const node = containerRef.current
+    if (!node || !MAPBOX.ACCESS_TOKEN) return
+    let m: mapboxgl.Map
+    try {
+      m = new mapboxgl.Map({
+        container: node, accessToken: MAPBOX.ACCESS_TOKEN,
+        style: 'mapbox://styles/mapbox/dark-v11', projection: 'globe',
+        zoom: 1.1, center: [20, 25], logoPosition: 'bottom-right',
       })
-
-      map.addLayer({
-        id: 'radar-glow',
-        type: 'circle',
-        source: 'radar-sites',
-        paint: {
-          'circle-radius': ['case', ['boolean', ['feature-state', 'glow'], false], 14, 0],
-          'circle-color': ['get', 'color'],
-          'circle-opacity': ['case', ['boolean', ['feature-state', 'glow'], false], 0.35, 0],
-          'circle-blur': 1,
-        },
+    } catch { setFailed(true); return }
+    const media = matchMedia('(prefers-reduced-motion: reduce)')
+    const updateMotion = () => setReduce(media.matches)
+    const updateHidden = () => setHidden(document.hidden)
+    const resize = new ResizeObserver(() => { if (node.clientWidth && node.clientHeight) m.resize() })
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting))
+    observer.observe(node)
+    resize.observe(node)
+    media.addEventListener('change', updateMotion)
+    document.addEventListener('visibilitychange', updateHidden)
+    let tooltip: mapboxgl.Popup | undefined
+    let active: string | null = null
+    const timer = window.setTimeout(() => setFailed(true), 15000)
+    m.on('load', () => {
+      clearTimeout(timer)
+      setFailed(false)
+      setupDarkFog(m)
+      applyDarkTealTheme(m)
+      m.addSource(SOURCE, { type: 'geojson', data: EMPTY, promoteId: 'id' })
+      m.addSource(LINE, { type: 'geojson', data: EMPTY })
+      m.addLayer({
+        id: LINE, type: 'line', source: LINE,
+        paint: { 'line-color': '#67e2d3', 'line-opacity': 0.6, 'line-width': 1.5 },
       })
-
-      map.addLayer({
-        id: 'radar-dots',
-        type: 'circle',
-        source: 'radar-sites',
-        paint: {
-          'circle-radius': ['case', ['boolean', ['feature-state', 'glow'], false], 7, 5],
-          'circle-color': ['get', 'color'],
-          'circle-opacity': 0.85,
-        },
+      const bright: mapboxgl.ExpressionSpecification = ['any',
+        ['boolean', ['feature-state', 'active'], false], ['boolean', ['feature-state', 'glow'], false]]
+      m.addLayer({
+        id: 'radar-glow', type: 'circle', source: SOURCE,
+        paint: { 'circle-radius': ['case', bright, 16, 0], 'circle-color': ['get', 'color'],
+          'circle-opacity': 0.5, 'circle-blur': 1 },
       })
-
-      // ── Scan ring (two opposite meridians = full great circle) ──
-      const emptyRing: GeoJSON.Feature = {
-        type: 'Feature',
-        geometry: {
-          type: 'MultiLineString',
-          coordinates: [[[0, -85], [0, 85]], [[180, -85], [180, 85]]],
-        },
-        properties: {},
-      }
-
-      map.addSource('scan-line', { type: 'geojson', data: emptyRing })
-
-      // Ring glow (wide + blurry)
-      map.addLayer({
-        id: 'scan-line-glow',
-        type: 'line',
-        source: 'scan-line',
-        paint: { 'line-color': 'rgba(78, 205, 196, 0.25)', 'line-width': 6, 'line-blur': 4 },
-      }, 'radar-glow')
-
-      // Ring bright (thin + sharp)
-      map.addLayer({
-        id: 'scan-line-bright',
-        type: 'line',
-        source: 'scan-line',
-        paint: { 'line-color': 'rgba(78, 205, 196, 0.7)', 'line-width': 1.5 },
-      }, 'radar-glow')
-
-      // ── Interaction ──
-      map.on('mouseenter', 'radar-dots', (e) => {
-        map.getCanvas().style.cursor = 'pointer'
+      m.addLayer({
+        id: DOTS, type: 'circle', source: SOURCE,
+        paint: { 'circle-radius': ['case', bright, 7, 4], 'circle-color': ['get', 'color'],
+          'circle-stroke-width': ['case', ['boolean', ['feature-state', 'active'], false], 2, 0.8],
+          'circle-stroke-color': ['case', ['boolean', ['feature-state', 'active'], false], '#fff', '#08171b'] },
+      })
+      m.on('mousemove', DOTS, e => {
+        const feature = e.features?.[0]
+        const id = feature?.properties?.id
+        if (!id || id === active || !feature) return
+        active = id
+        callbacks.current.onHoverItem(id)
+        m.getCanvas().style.cursor = 'pointer'
+        tooltip?.remove()
+        tooltip = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, offset: 12, className: 'radar-dot-tooltip' })
+          .setLngLat((feature.geometry as GeoJSON.Point).coordinates as [number, number])
+          .setText(feature.properties?.name || '').addTo(m)
+      })
+      m.on('mouseleave', DOTS, () => {
+        active = null
+        callbacks.current.onHoverItem(null)
+        m.getCanvas().style.cursor = ''
+        tooltip?.remove()
+      })
+      m.on('click', DOTS, e => {
         const id = e.features?.[0]?.properties?.id
-        const name = e.features?.[0]?.properties?.name
-        if (id) onHoverItemRef.current?.(id)
-
-        // Show tooltip after 200ms
-        clearTimeout(hoverTimerRef.current)
-        if (name && e.features?.[0]) {
-          const coords = (e.features[0].geometry as GeoJSON.Point).coordinates.slice() as [number, number]
-          hoverTimerRef.current = window.setTimeout(() => {
-            hoverPopupRef.current?.remove()
-            hoverPopupRef.current = new mapboxgl.Popup({
-              closeButton: false,
-              closeOnClick: false,
-              offset: 12,
-              maxWidth: 'none',
-              className: 'radar-dot-tooltip',
-            })
-              .setLngLat(coords)
-              .setHTML(`<span>${name}</span>`)
-              .addTo(map)
-          }, 200)
-        }
+        if (id) callbacks.current.onPinItem(id)
       })
-
-      map.on('mouseleave', 'radar-dots', () => {
-        map.getCanvas().style.cursor = ''
-        onHoverItemRef.current?.(null)
-        clearTimeout(hoverTimerRef.current)
-        hoverPopupRef.current?.remove()
-        hoverPopupRef.current = null
-      })
-
-      map.on('click', (e) => {
-        const features = map.queryRenderedFeatures(e.point, { layers: ['radar-dots'] })
-        if (features.length > 0) {
-          const id = features[0].properties?.id
-          if (id) onPinItemRef.current?.(id)
-        } else {
-          onPinItemRef.current?.(null)
-        }
-      })
-
-      startScan()
+      setMap(m)
     })
-
-    map.scrollZoom.enable()
-    map.dragPan.enable()
-    map.doubleClickZoom.enable()
-
-    const resizeObserver = new ResizeObserver(() => map.resize())
-    resizeObserver.observe(containerRef.current)
-
-    function startScan() {
-      let sweepStart = performance.now()
-      prevScanDegRef.current = 0
-
-      const tick = (now: number) => {
-        if (!mapRef.current) return
-        const m = mapRef.current
-        // The browser already suspends rAF in a hidden tab, but a re-entry
-        // would otherwise replay the whole elapsed sweep in one frame.
-        if (document.hidden) {
-          sweepStart = now
-          scanAnimRef.current = requestAnimationFrame(tick)
-          return
-        }
-        const progress = ((now - sweepStart) % SWEEP_MS) / SWEEP_MS
-
-        // 0-360 degree space → -180..180 longitude
-        const scanDeg = progress * 360
-        const scanLon = scanDeg <= 180 ? scanDeg : scanDeg - 360
-        const oppLon = scanLon > 0 ? scanLon - 180 : scanLon + 180
-
-        // Update scan ring (two opposite meridians)
-        const lineSrc = m.getSource('scan-line') as mapboxgl.GeoJSONSource
-        if (lineSrc) {
-          lineSrc.setData({
-            type: 'Feature',
-            geometry: {
-              type: 'MultiLineString',
-              coordinates: [
-                [[scanLon, -85], [scanLon, 85]],
-                [[oppLon, -85], [oppLon, 85]],
-              ],
-            },
-            properties: {},
-          })
-        }
-
-        // Hit detection — check both the primary and opposite meridian
-        const prevDeg = prevScanDegRef.current
-        const oppScanDeg = (scanDeg + 180) % 360
-        const oppPrevDeg = (prevDeg + 180) % 360
-
-        for (const feat of geojsonRef.current.features) {
-          const lon = (feat.geometry as GeoJSON.Point).coordinates[0]
-          const siteDeg = lonToDeg(lon)
-          const id = feat.properties!.id as string
-
-          // Primary line
-          let hit = scanDeg >= prevDeg
-            ? siteDeg >= prevDeg && siteDeg < scanDeg
-            : siteDeg >= prevDeg || siteDeg < scanDeg
-
-          // Opposite line
-          if (!hit) {
-            hit = oppScanDeg >= oppPrevDeg
-              ? siteDeg >= oppPrevDeg && siteDeg < oppScanDeg
-              : siteDeg >= oppPrevDeg || siteDeg < oppScanDeg
-          }
-
-          if (hit && !glowTimers.current.has(id)) {
-            m.setFeatureState({ source: 'radar-sites', id }, { glow: true })
-            glowTimers.current.set(id, window.setTimeout(() => {
-              if (mapRef.current) {
-                mapRef.current.setFeatureState({ source: 'radar-sites', id }, { glow: false })
-              }
-              glowTimers.current.delete(id)
-            }, GLOW_MS))
-          }
-        }
-
-        prevScanDegRef.current = scanDeg
-        scanAnimRef.current = requestAnimationFrame(tick)
-      }
-
-      scanAnimRef.current = requestAnimationFrame(tick)
-    }
-
     return () => {
-      cancelAnimationFrame(scanAnimRef.current)
-      glowTimers.current.forEach(t => clearTimeout(t))
-      glowTimers.current.clear()
-      clearTimeout(hoverTimerRef.current)
-      hoverPopupRef.current?.remove()
-      resizeObserver.disconnect()
-      mapRef.current = null
-      map.remove()
+      clearTimeout(timer)
+      media.removeEventListener('change', updateMotion)
+      document.removeEventListener('visibilitychange', updateHidden)
+      resize.disconnect()
+      observer.disconnect()
+      tooltip?.remove()
+      m.remove()
     }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
-    const map = mapRef.current
-    if (!map || !map.isStyleLoaded()) return
-    const source = map.getSource('radar-sites') as mapboxgl.GeoJSONSource
-    if (source) source.setData(geojsonRef.current)
-  }, [items, filterFn]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const prevHighlightRef = useRef<string | null>(null)
+    if (!map) return
+    const source = map.getSource(SOURCE) as mapboxgl.GeoJSONSource
+    source.setData(data)
+    // The scan line mutates its own source, so never wait for the whole map to go idle.
+    let pending = true
+    const invalidate = () => { pending = true }
+    const report = () => {
+      if (!pending || !map.getContainer().clientWidth || !map.isSourceLoaded(SOURCE)) return
+      pending = false
+      const points = map.queryRenderedFeatures({ layers: [DOTS] })
+      callbacks.current.onViewport(new Set(points.map(point => point.properties?.id as string)))
+    }
+    const loaded = (e: mapboxgl.MapSourceDataEvent) => { if (e.sourceId === SOURCE) invalidate() }
+    map.on('sourcedata', loaded)
+    map.on('moveend', invalidate)
+    map.on('render', report)
+    return () => {
+      map.off('sourcedata', loaded)
+      map.off('moveend', invalidate)
+      map.off('render', report)
+    }
+  }, [map, data])
 
   useEffect(() => {
-    const map = mapRef.current
-    if (!map || !map.isStyleLoaded()) return
-
-    // Clear previous highlight
-    if (prevHighlightRef.current) {
-      map.setFeatureState(
-        { source: 'radar-sites', id: prevHighlightRef.current },
-        { glow: false }
-      )
+    if (!map || !selectedId) return
+    const item = items.find(row => row.id === selectedId)
+    if (item) {
+      // Keep the selected point in the uncovered area beside the desktop detail pane.
+      const width = map.getContainer().clientWidth
+      const offset = !matchMedia('(max-width: 768px)').matches && width > 520 ? -195 : 0
+      map.easeTo({ center: [item.lon!, item.lat!], offset: [offset, 0], duration: reduce ? 0 : 450 })
     }
+  }, [map, selectedId, items, reduce])
 
-    // Set new highlight
-    if (highlightId) {
-      map.setFeatureState(
-        { source: 'radar-sites', id: highlightId },
-        { glow: true }
-      )
+  useEffect(() => {
+    const id = highlightId ?? selectedId
+    if (!map || !id) return
+    map.setFeatureState({ source: SOURCE, id }, { active: true })
+    return () => {
+      if (map.style && map.getSource(SOURCE)) map.removeFeatureState({ source: SOURCE, id }, 'active')
     }
+  }, [map, highlightId, selectedId])
 
-    prevHighlightRef.current = highlightId ?? null
-  }, [highlightId])
+  useEffect(() => {
+    if (!map || !index.length || !shouldSweep(scan, reduce, hidden, visible)) return
+    return animateSweep(map, index)
+  }, [map, scan, reduce, hidden, visible, index])
 
   return (
     <div className="radar-map-container">
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+      {failed && <p className="radar-map-unavailable">Map unavailable. Explore the results in the list.</p>}
       <div className="radar-map-legend">
-        <div className="radar-map-legend-title">Enrichment Score</div>
-        <div className="radar-map-legend-bar" />
-        <div className="radar-map-legend-labels">
-          <span>0%</span>
-          <span>100%</span>
-        </div>
+        <span className="rd-place">● New place</span> <span className="rd-evidence">● New evidence</span>
       </div>
-      {children}
     </div>
   )
 }
