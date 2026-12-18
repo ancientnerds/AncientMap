@@ -261,3 +261,108 @@ it('preserves scroll position and restores the keyboard focus when leaving the m
   expect(list.scrollTop).toBe(3200)
   expect(Number((document.activeElement as HTMLElement).dataset.row)).toBeGreaterThanOrEqual(26)
 })
+
+const register = { kind: 'register', url: 'https://sites.example/item/7', locator: 'Entry 7', origin_id: 'Catalog 7' }
+const paper = { kind: 'scholarly', url: 'https://journal.example/23', locator: 'Page 23', origin_id: 'Article 23' }
+const review = '.rd-source-review'
+async function reviewCandidate(overrides: object = {}) {
+  auth.founder = true
+  await mount(rows, async () => Response.json({
+    ...detail(rows[0]), source: 'lyra', review_version: 'v/1', location_hold: false, source_review_eligible: true,
+    data_sources: [], videos: [], external_sources: [], ...overrides,
+  }))
+  await click('#review')
+}
+async function setField(name: string, value: string) {
+  const field = get(review + ' [name="' + name + '"]')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, value)
+    field.dispatchEvent(new Event(field instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }))
+  })
+}
+async function fillReference(index: number, ref: typeof register) {
+  await setField('url' + index, ref.url)
+  await setField('locator' + index, ref.locator)
+  await setField('origin_id' + index, ref.origin_id)
+}
+
+it.each([
+  { source: 'user' }, { enrichment_status: 'rejected' }, { enrichment_status: 'promoted' },
+  { location_conflict: true }, { location_hold: true }, { source_review_eligible: false },
+  { review_version: null }, { site_id: rows[1].id }, { source_review_eligible: undefined }, { is_speculative: true },
+])('withholds source review for ineligible records %j', async overrides => {
+  await reviewCandidate(overrides)
+  expect(get('.lyra-discovery-card')).toBeTruthy()
+  expect(get(review + ' form')).toBeNull()
+  expect(get(review + ' summary')).toBeNull()
+})
+
+it.each([register, paper])('requires explicit founder confirmation before saving one $kind reference', async ref => {
+  await reviewCandidate({ reviewed_sources: [register] })
+  await click(review + ' summary')
+  expect(get(review + ' a')?.getAttribute('href')).toBe(register.url)
+  expect(get(review)?.textContent).toContain(register.locator)
+  expect(get(review)?.textContent).toContain('automatic review')
+  await setField('kind', ref.kind)
+  await fillReference(0, ref)
+  expect(get(review + ' button[type=submit]')?.hasAttribute('disabled')).toBe(true)
+  await click(review + ' input[type=checkbox]')
+  await click(review + ' button[type=submit]')
+  expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining('/radar/' + rows[0].id + '/sources?review_version=v%2F1'), expect.objectContaining({
+    method: 'POST', headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirmed: true, sources: [ref] }),
+  }))
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(host.textContent).toContain('Sources saved')
+  expect(localStorage.length).toBe(0)
+})
+
+it('requires distinct publications and links, resets consent on edits and refreshes stale source reviews', async () => {
+  await reviewCandidate()
+  await click(review + ' summary')
+  await setField('kind', 'other')
+  await fillReference(0, register)
+  await fillReference(1, { ...paper, origin_id: '  CATALOG 7 ' })
+  const submit = review + ' button[type=submit]'
+  const check = review + ' input[type=checkbox]'
+  await click(check)
+  expect(get(submit)?.hasAttribute('disabled')).toBe(true)
+  await setField('origin_id1', paper.origin_id)
+  expect((get(check) as HTMLInputElement).checked).toBe(false)
+  await setField('url1', 'http://sites.example/item/7/#second')
+  await click(check)
+  expect(get(submit)?.hasAttribute('disabled')).toBe(true)
+  await setField('url1', 'javascript:void(0)')
+  await click(check)
+  expect(get(submit)?.hasAttribute('disabled')).toBe(true)
+  await setField('url1', paper.url)
+  await click(check)
+  vi.mocked(fetch).mockResolvedValueOnce(new Response('', { status: 409 }))
+  await click(submit)
+  expect(fetch).toHaveBeenLastCalledWith(expect.stringContaining('/sources?review_version='), expect.objectContaining({
+    body: JSON.stringify({ confirmed: true, sources: [register, paper].map(ref => ({ ...ref, kind: 'other' })) }),
+  }))
+  expect(get('[role=alert]')?.textContent).toContain('changed')
+  expect(get(review)).toBeNull()
+})
+
+it('keeps entered sources on a non-conflict validation error', async () => {
+  await reviewCandidate()
+  await click(review + ' summary')
+  await fillReference(0, register)
+  await click(review + ' input[type=checkbox]')
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ detail: 'Check the entry' }, { status: 422 }))
+  await click(review + ' button[type=submit]')
+  expect(get(review + ' [role=alert]')?.textContent).toContain('Check the entry')
+  expect((get(review + ' [name=url0]') as HTMLInputElement).value).toBe(register.url)
+})
+
+it('shows earlier citations as read-only when a candidate is on hold', async () => {
+  await reviewCandidate({ location_hold: true, reviewed_sources: [register, { ...paper, url: 'javascript:alert(1)' }] })
+  await click(review + ' summary')
+  expect(get(review + ' form')).toBeNull()
+  expect(get(review)?.textContent).toContain(paper.origin_id)
+  expect(host.querySelectorAll(review + ' a')).toHaveLength(1)
+  expect(get(review + ' a')?.getAttribute('href')).toBe(register.url)
+  expect(fetch).toHaveBeenCalledTimes(1)
+})

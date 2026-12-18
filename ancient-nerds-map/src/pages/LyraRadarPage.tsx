@@ -11,6 +11,7 @@ import LazyImage from '../components/LazyImage'
 import type { SiteData } from '../data/sites'
 import { ApproveModal, MergeModal } from '../components/RadarReviewModals'
 import RadarDiscover, { RadarSources, type Evidence } from './RadarDiscover'
+import RadarSourceReview, { type ReviewedSource } from './RadarSourceReview'
 import './LyraRadarPage.css'
 
 const LyraProfileModal = lazy(() => import('../components/LyraProfileModal'))
@@ -26,6 +27,10 @@ interface ExternalSource {
 interface RadarItem {
   id: string
   review_version: string
+  source_review_eligible?: boolean
+  reviewed_sources?: ReviewedSource[]
+  location_hold?: boolean
+  site_id?: string | null
   location_conflict?: boolean
   submission_source?: string | null
   display_name: string
@@ -252,7 +257,7 @@ function DbSourceBadge({ source }: { source: string | null }) {
   )
 }
 
-function RadarCard({ item, onViewSite, onApprove, onDismiss, onMerge, priority = false }: {
+function RadarCard({ item, onViewSite, onApprove, onDismiss, onMerge, onSaveSources, priority = false }: {
   item: RadarItem
   /** A card of the first row: its thumbnail is on screen at load and is the
    *  page's largest paint, so it loads at once and ahead of the rest. */
@@ -260,6 +265,7 @@ function RadarCard({ item, onViewSite, onApprove, onDismiss, onMerge, priority =
   onViewSite?: (site: SiteData) => void
   onApprove?: (id: string, overrides: Record<string, unknown>) => Promise<string | null>
   onDismiss?: (id: string) => void
+  onSaveSources?: (sources: ReviewedSource[]) => Promise<string | null>
   onMerge?: (id: string, siteId: string) => Promise<string | null>
 }) {
   const [sourcesExpanded, setSourcesExpanded] = useState(false)
@@ -420,6 +426,8 @@ function RadarCard({ item, onViewSite, onApprove, onDismiss, onMerge, priority =
       {/* 8. Score breakdown */}
       <ScoreBreakdown item={item} />
 
+      <RadarSourceReview existing={item.reviewed_sources ?? []} onSave={onSaveSources} />
+
       {/* 8a. Founder review actions — any enriched item */}
       {item.enrichment_status === 'enriched' && onApprove && onDismiss && onMerge && (
         <div className="radar-review-actions">
@@ -555,6 +563,7 @@ function FounderQueues({ token, view }: { token: string; view: 'proposals' | 'ra
   const [candidateId, open] = useState<string | null>(null)
   const [version, reload] = useState(0)
   const [message, setMessage] = useState('')
+  const [saved, setSaved] = useState(false)
   const [filters, setFilters] = useState({
     status: 'enriched', min_mentions: '0', sort_by: 'score', news_category: 'all', hide_speculative: 'false',
   })
@@ -571,7 +580,7 @@ function FounderQueues({ token, view }: { token: string; view: 'proposals' | 'ra
     return () => observer.disconnect()
   }, [])
 
-  async function decide(item: RadarItem, action: 'dismiss' | 'promote' | 'merge', body?: object): Promise<string | null> {
+  async function decide(item: RadarItem, action: 'dismiss' | 'promote' | 'merge' | 'sources', body?: object): Promise<string | null> {
     try {
       if (!item.review_version) return 'Missing review version. Reload the page before reviewing.'
       const path = '/radar/' + encodeURIComponent(item.id) + '/' + action + '?review_version=' + encodeURIComponent(item.review_version)
@@ -580,11 +589,18 @@ function FounderQueues({ token, view }: { token: string; view: 'proposals' | 'ra
         headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
         body: body && JSON.stringify(body),
       })
-      if (!response.ok && response.status !== 409) {
+      if (!response.ok) {
         const { detail } = await response.json().catch(() => ({}))
-        return String(detail?.message || detail || 'HTTP ' + response.status)
+        if (response.status !== 409) {
+          if (Array.isArray(detail)) return detail.map(issue => issue.msg).join(' · ') || 'Check the submitted fields.'
+          return String(detail?.message || detail || 'HTTP ' + response.status)
+        }
+        setSaved(false)
+        setMessage((typeof detail === 'string' ? detail : 'This candidate changed.') + ' Refreshing the queue.')
+      } else {
+        setSaved(action === 'sources')
+        setMessage(action === 'sources' ? 'Sources saved for automatic review.' : '')
       }
-      setMessage(response.status === 409 ? 'This candidate changed. The queue has been refreshed. Review it again.' : '')
       open(null)
       reload(n => n + 1)
       return null
@@ -594,7 +610,11 @@ function FounderQueues({ token, view }: { token: string; view: 'proposals' | 'ra
   }
 
   function card(item: RadarItem, priority = false) {
-    return <RadarCard key={item.id} item={item} priority={priority} onViewSite={setSite}
+    const canReviewSources = item.source_review_eligible === true && item.source === 'lyra' &&
+      item.enrichment_status === 'enriched' && item.review_version && !item.site_id &&
+      item.location_conflict === false && !item.location_hold && !item.is_speculative
+    return <RadarCard key={item.id + '/' + item.review_version} item={item} priority={priority} onViewSite={setSite}
+      onSaveSources={canReviewSources ? sources => decide(item, 'sources', { confirmed: true, sources }) : undefined}
       onApprove={(_, overrides) => decide(item, 'promote', Object.keys(overrides).length ? overrides : undefined)}
       onMerge={(_, siteId) => decide(item, 'merge', { site_id: siteId })}
       onDismiss={async () => {
@@ -610,7 +630,7 @@ function FounderQueues({ token, view }: { token: string; view: 'proposals' | 'ra
 
   return (
     <>
-      {message && <div role="alert" className="rd-message">{message}<button onClick={() => setMessage('')}>Dismiss</button></div>}
+      {message && <div role={saved ? 'status' : 'alert'} className="rd-message">{message}<button onClick={() => setMessage('')}>Dismiss</button></div>}
       <div className="radar-split-cards" ref={pane} style={{ ['--radar-column-width' as string]: MIN_COLUMN_PX + 'px' }}>
         <AiNoticeBanner />
         {view === 'proposals' ? (

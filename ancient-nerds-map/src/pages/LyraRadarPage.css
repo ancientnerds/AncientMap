@@ -1276,6 +1276,37 @@
 .rd-globe-link { display: block; margin-block: 8px; }
 
 /* Private queue and review dialog */
+.rd-message[role=status] { color: var(--rd-teal); background: #0c3032; }
+.rd-source-review {
+  padding: 11px 0;
+  margin-bottom: 12px;
+  border-block: 1px solid var(--rd-line);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.rd-source-review summary { cursor: pointer; font-weight: 600; color: var(--rd-teal); }
+.rd-source-review a { color: var(--rd-teal); }
+.rd-source-review ul { margin: 8px 0; padding-left: 18px; }
+.rd-source-review form, .rd-source-review fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  min-width: 0;
+  margin: 10px 0 0;
+}
+
+.rd-source-review fieldset { margin: 0; border: 0; padding: 0; }
+.rd-source-review legend { color: var(--rd-teal); margin-bottom: 6px; }
+.rd-source-review .radar-modal-input { min-width: 0; color-scheme: dark; }
+.rd-source-review select { background: var(--rd-panel); }
+.rd-source-review p { margin: 0; }
+.rd-citation-confirm { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.rd-citation-confirm input { accent-color: var(--rd-teal); flex: none; margin: 2px 0; width: 16px; height: 16px; }
+.rd-source-review .lyra-promote-btn { margin: 0; min-height: 38px; justify-content: center; }
+.rd-source-review .lyra-promote-btn:disabled { opacity: .5; cursor: default; }
+
 .rd-review-evidence { padding: 10px 0; font-size: 13px; }
 .proposals-review { max-width: 1000px; margin: auto; }
 .proposals-review > .radar-modal-input { margin-top: 12px; }
