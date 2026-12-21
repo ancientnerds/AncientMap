@@ -332,3 +332,10 @@ Orchestrator decisions under D158 (2026-11-12, owner away; the owner may overtur
 
 Still the owner's own: reject the L'Anse aux Meadows proposal 01e29c6e in the Radar (D97; status `new` on 2026-11-10),
 the trademark ownership with Matt (D94), the GSC exports (D91), disk C: (23 GB free on 2026-11-10; D135).
+
+### 2026-12-21 (Claude Code session, Opus 5.6)
+
+| # | question | decision |
+| --- | --- | --- |
+| D159 | The model of every role (D157: Opus 5.5). On 2026-12-21 the owner switched the session to Opus 5.6, and its answering agents run on it | **Opus 5.6** (owner: "ich brauch opus 5.6!", "los jetzt ich brauch das modell"). Asked whether the card roles should move as D159, the owner answered with the order of D160; the move of every role was then announced and not objected to. Every role answers on `claude-opus-5-6` from now on, by an owner move like D153 and D157, with no calibration (D154 stands). Answers recorded on Opus 5.5, Fable, Sonnet and Haiku keep their stamp and stay valid; the public AI disclosure names Opus 5.6. |
+| D160 | Scope and pace (the owner has Claude quota left) | **Rework everything that is missing, unclear or wrong at the visible curated sites, with fleets as parallel as possible, while disk C: and the laptop's RAM stay clean** (owner: "ich hab zuviel claude kontingent übrig. können wir die ancientnerds db sites nochmal überarbeiten? also da wo noch unklarheiten oder fehlende einträge sind oder fehler! Ich brauch maximale parallele agenten flotten und der speicherpaltz auf c muss aufgeräumt bleiben genauso wie ram auslastung am laptop. ultracode"). Orchestrator's reading: this lifts the pause of 2026-11-13, the WN stop after the two failed pilots of December, D147 and everything D158 dropped, wherever an entry is missing, unclear or wrong. It does not lift the checks, the journalled write path, D5 with D47 (a card is cleared only when it is proven wrong), D136 for dating, or the decisions of 2026-12-18 on the 14 card values and the 43 heroes without an author. |
