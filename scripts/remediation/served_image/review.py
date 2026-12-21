@@ -19,13 +19,17 @@ settled as closing rows for `goal_status.py close`.
 
 The chain runs once per finished block of the review, whose file keeps every earlier row. A finding
 is asked once: `asked_before` reads the runs beside this one, and `REVIEW_NOT_ASKED.jsonl` names
-what they made of it.
+what they made of it. The 47 heroes of D15 (`derive-sites`) follow the same rule (`old_verdicts`).
+
+The review names one part of a site that is about another place. When that part is the picture, the
+rest agrees and the picture does not wait: its record says `closes: [picture, identity]`, and what
+settles the picture closes both findings.
 """
 
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -40,11 +44,13 @@ from served_image import vision as V
 
 #: The files of a review run (`site_review/run.py`) this module reads.
 REVIEW_FILE = "REVIEW.jsonl"
-SNAPSHOT_FILE = "SNAPSHOT.jsonl"
+ROUNDS_FILE = "ROUNDS.jsonl"
 NOT_ASKED_FILE = "REVIEW_NOT_ASKED.jsonl"
 OUTCOMES_FILE = "REVIEW_OUTCOMES.jsonl"
 
-ASPECT = "picture"
+ASPECT, IDENTITY = "picture", "identity"
+#: What the outcome of a picture closes when the identity finding of its site is about it alone.
+BOTH = (ASPECT, IDENTITY)
 WRONG, UNCLEAR = "wrong", V.UNCLEAR
 FIRST_STAGE, SECOND_STAGE = "site-review", "served-check"
 #: What each reason of a review's `wrong` picture says in the check's words.
@@ -68,54 +74,114 @@ def _by_site(rows: Sequence[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
     return {str(row["site_id"]): row for row in rows}
 
 
-def read_review(review: Path) -> tuple[list[dict[str, Any]], dict[str, Mapping[str, Any]]]:
-    """The review's row of each site - its latest round - and the read its questions were made of."""
+def read_review(review: Path) -> list[dict[str, Any]]:
+    """The review's row of each site: its latest round."""
     latest: dict[str, dict[str, Any]] = {}
     for row in read_jsonl(review / REVIEW_FILE):
         known = latest.get(row["site_id"])
         if known is None or row["round"] > known["round"]:
             latest[row["site_id"]] = row
-    return list(latest.values()), _by_site(read_jsonl(review / SNAPSHOT_FILE))
+    return list(latest.values())
+
+
+def read_snapshots(review: Path, rows: Sequence[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
+    """The site of each review row as its own round read it. A review has a read per number, and a
+    later round may have asked from a later one, which says nothing of the picture judged here."""
+    read_of = {entry["round"]: entry["snapshot"] for entry in read_jsonl(review / ROUNDS_FILE)}
+    asked: dict[str, set[str]] = {}
+    for row in rows:
+        asked.setdefault(read_of[row["round"]], set()).add(str(row["site_id"]))
+    return {
+        str(site["site_id"]): site
+        for name, sites in asked.items()
+        for site in read_jsonl(review / name)
+        if site["site_id"] in sites
+    }
+
+
+def _only_the_picture(identity: Mapping[str, Any]) -> bool:
+    """Whether the review doubts the identity of a site for its picture alone."""
+    return identity["status"] in (WRONG, UNCLEAR) and identity["part"] == ASPECT
+
+
+def _picture_finding(aspects: Mapping[str, Any]) -> Mapping[str, Any]:
+    """What the review says of the picture; when it said so under identity alone, that."""
+    found, identity = aspects[ASPECT], aspects[IDENTITY]
+    if found["status"] in (WRONG, UNCLEAR) or not _only_the_picture(identity):
+        return found
+    return {
+        "status": identity["status"],
+        "why": "other_place",
+        "seen": None,
+        "detail": identity["detail"],
+    }
 
 
 def identity_open(
     rows: Sequence[Mapping[str, Any]], ledger: Sequence[Mapping[str, Any]]
 ) -> set[str]:
     """The sites whose identity the review calls wrong or unclear, without a ledger row
-    (`goal_status.py close`) that settled it after the review: they get no new picture."""
+    (`goal_status.py close`) that settled it after the review: they get no new picture. A site whose
+    picture alone is of another place is not one of them: another picture is what settles it."""
     settled: dict[str, datetime] = {}
     for line in ledger:
-        if line["aspect"] == "identity" and line["outcome"] in SETTLES_IDENTITY:
+        if line["aspect"] == IDENTITY and line["outcome"] in SETTLES_IDENTITY:
             at, sid = datetime.fromisoformat(line["at"]), str(line["site_id"])
             settled[sid] = max(at, settled.get(sid, at))
     waiting = set()
     for row in rows:
         sid, reviewed = str(row["site_id"]), datetime.fromisoformat(row["at"])
-        doubted = row["aspects"]["identity"]["status"] in (WRONG, UNCLEAR)
+        identity = row["aspects"][IDENTITY]
+        doubted = identity["status"] in (WRONG, UNCLEAR) and not _only_the_picture(identity)
         if doubted and not (sid in settled and settled[sid] > reviewed):
             waiting.add(sid)
     return waiting
 
 
-def asked_before(run: Path, review: Path) -> dict[tuple[str, int], str]:
-    """`(site id, review round) -> what became of it` for the findings of this review that the other
-    runs beside `run` took up: asked there, or listed as the owner's own link."""
-    source = review.resolve().as_posix()
-    out: dict[tuple[str, int], str] = {}
+def _taken_up(run: Path) -> Iterator[tuple[dict[str, Any], str]]:
+    """The pictures the other runs beside `run` took up, with what became of each: asked there, or
+    listed as the owner's own link."""
     for other in sorted(p for p in run.resolve().parent.iterdir() if p != run.resolve()):
         if not (other / NOT_ASKED_FILE).is_file():
             continue
         checks = _by_site(read_jsonl(other / V.CHECK)) if (other / V.CHECK).exists() else {}
         heroes = other / RC.HEROES_FILE
         for row in read_jsonl(heroes) if heroes.exists() else ():
-            if row.get("review") == source:
-                check = checks.get(row["site_id"])
-                result = "no answer imported yet" if check is None else V.review_result(check)
-                out[(row["site_id"], row["review_round"])] = f"{other.name}: {result}"
+            check = checks.get(row["site_id"])
+            result = "no answer imported yet" if check is None else V.review_result(check)
+            yield row, f"{other.name}: {result}"
         for row in read_jsonl(other / NOT_ASKED_FILE):
-            if row.get("review") == source and row["reason"] == OWNER_LINK:
-                out[(row["site_id"], row["review_round"])] = f"{other.name}: listed for the owner"
-    return out
+            if row["reason"] == OWNER_LINK:
+                yield row, f"{other.name}: listed for the owner"
+
+
+def asked_before(run: Path, review: Path) -> dict[tuple[str, int], str]:
+    """`(site id, review round) -> what became of it` for the findings of this review that the other
+    runs beside `run` took up."""
+    source = review.resolve().as_posix()
+    return {
+        (row["site_id"], row["review_round"]): result
+        for row, result in _taken_up(run)
+        if row.get("review") == source
+    }
+
+
+def old_verdicts(
+    run: Path, heroes: Sequence[Mapping[str, Any]], identity_open: Collection[str]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The heroes of D15 to ask, and those not asked. Its verdict of 2026-09-30 is a first one only
+    for a picture no run beside `run` took up: one a run has just confirmed would go on one answer."""
+    taken = {row["image_id"]: result for row, result in _taken_up(run)}
+    ask, left = [], []
+    for hero in heroes:
+        record = {**hero, "closes": [ASPECT]}
+        if hero["image_id"] in taken:
+            left.append(record | {"reason": ASKED, "result": taken[hero["image_id"]]})
+        elif hero["site_id"] in identity_open:
+            left.append(record | {"reason": IDENTITY_OPEN})
+        else:
+            ask.append(record)
+    return ask, left
 
 
 def _served(state: ST.State, sid: str) -> ST.Served:
@@ -148,7 +214,7 @@ def pictures_to_ask(
     asked = asked or {}
     heroes, left = [], []
     for row in sorted(rows, key=lambda r: str(r["site_id"])):
-        sid, found = str(row["site_id"]), row["aspects"][ASPECT]
+        sid, found = str(row["site_id"]), _picture_finding(row["aspects"])
         if found["status"] not in (WRONG, UNCLEAR):
             continue
         why = found["why"]
@@ -164,6 +230,7 @@ def pictures_to_ask(
             "basis": found.get("detail") or found.get("quote"),
             "answered_by": row["by"],
             "model": row["model"],
+            "closes": list(BOTH) if _only_the_picture(row["aspects"][IDENTITY]) else [ASPECT],
         }
         if (sid, row["round"]) in asked:
             result = asked[(sid, row["round"])]
@@ -212,8 +279,10 @@ def unsettled(state: ST.State, first: Path) -> tuple[list[dict[str, Any]], list[
     row the page fell back on that only one of the two replacement agents denied. A site that
     changed since - or whose chunk is not applied yet - is not asked."""
     judged = ("verdict", "basis", "answered_by", "model")
+    checks = _checks(first)
+    closes = {row["site_id"]: row["closes"] for row in read_jsonl(first / RC.HEROES_FILE)}
     found: list[tuple[dict[str, Any], str | None]] = []
-    for check in _checks(first):
+    for check in checks:
         if V.review_result(check) == V.UNSETTLED:
             served = check["served"]
             record = {
@@ -230,8 +299,9 @@ def unsettled(state: ST.State, first: Path) -> tuple[list[dict[str, Any]], list[
             record |= {"stage": V.STAGE_REPLACE, "shows": None}
             found.append((record | {k: row[k] for k in judged}, None))
     heroes, left = [], []
-    for record, url in sorted(found, key=lambda pair: pair[0]["site_id"]):
-        sid = record["site_id"]
+    for picture, url in sorted(found, key=lambda pair: pair[0]["site_id"]):
+        sid = picture["site_id"]
+        record = picture | {"closes": closes[sid]}
         if sid not in state.sites:
             left.append(record | {"reason": NOT_SHOWN})
         elif not _is_picture(_served(state, sid), record["image_id"], url):
@@ -269,25 +339,28 @@ def outcomes(
 
     `applied` are the chunks written to production: a replaced or removed picture is closed by the
     journal stamp of its chunk. A site left without a picture is still a gap to `goal_status.py`,
-    which reads production: only the search (D17) or the owner's list closes that. A run whose
+    which reads production: only the search (D17) or the owner's list closes that. An identity
+    finding that is about the picture alone gets the picture's row as its own (`closes`). A run whose
     derivation found no picture to ask has no check and no plan: only its list is closed."""
     asked = (run / RC.HEROES_FILE).is_file()
     checks = _by_site(_checks(run)) if asked else {}
     planned = read_jsonl(run / PL.CHUNKS / PL.EXPECTED) if asked else []
     fallen_back = _fallen_back_on(run) if asked else {}
+    closes = {r["site_id"]: r["closes"] for r in read_jsonl(run / RC.HEROES_FILE)} if asked else {}
     stamp_of = {sid: chunk.run_stamp for chunk in applied for sid in chunk.sites}
     rows, still = [], Counter[str]()
 
     def close(sid: str, outcome: str, by: str, evidence: dict[str, str]) -> None:
-        rows.append(
+        rows.extend(
             {
                 "site_id": sid,
-                "aspect": ASPECT,
+                "aspect": aspect,
                 "outcome": outcome,
                 "evidence": evidence,
                 "by": by,
                 "at": now,
             }
+            for aspect in closes[sid]
         )
 
     judged = {"path": (run / V.CHECK).resolve().as_posix()}
@@ -312,6 +385,7 @@ def outcomes(
             close(sid, "fixed", check["answered_by"], {"run_stamp": stamp_of[sid]})
     for row in read_jsonl(run / NOT_ASKED_FILE):
         if row["reason"] == OWNER_LINK:
+            closes[row["site_id"]] = row["closes"]
             close(row["site_id"], "owner", row["answered_by"], listed)
         elif row["reason"] != ASKED:  # that run's own outcomes close it
             still[row["reason"]] += 1

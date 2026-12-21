@@ -30,9 +30,12 @@ thumbnail only; 128 with an uncredited Commons thumbnail only (D59); 47 live her
 - One fresh agent per batch; the brief is its whole prompt. Web stages: at most 3 agents over all
   lanes. Picture stages without web: at most 6.
 - No new picture for a site whose identity is open (GOAL section 2). Open is a site whose identity the
-  review calls wrong or unclear while `$LEDGER` holds no later `fixed` or `confirmed` row for it.
-  `derive-review` (part A) works that out itself; part C takes the same list from `identity-open`.
-  Leave `--ledger $LEDGER` out of both only while that file does not exist: then every such site is open.
+  review calls wrong or unclear while `$LEDGER` holds no later `fixed` or `confirmed` row for it. One
+  exception: when the review names the picture as the only part that is about another place
+  (`"part": "picture"`), the picture does not wait, and what part A makes of it closes both findings.
+  `derive-review` and `derive-sites` (part A) work that out themselves; part C takes the same list from
+  `identity-open`. Leave `--ledger $LEDGER` out of all three only while that file does not exist: then
+  every such site is open.
 - Every wave starts with a spot check: 10 of 100 written pictures are looked at by an agent outside
   the lane. Below 95 % right the lane stops.
 - `REFUSED: ...` is never repaired by deleting a record. Record files are written once.
@@ -118,8 +121,9 @@ has asked this finding`, with its result). A result `no answer imported yet` nam
 finished: finish it, or delete its directory and derive again.
 
 After the last block run it once for D15: `derive-sites` then names only the heroes of that list that
-are still live. A run directory must be named `served-image-<date>` with one letter or `-name` behind
-it: the name is the journal stamp.
+are still live and that no run beside `$S` took up; those and the sites with an open identity are listed
+in `REVIEW_NOT_ASKED.jsonl`. A run directory must be named `served-image-<date>` with one letter or
+`-name` behind it: the name is the journal stamp.
 
 ```bash
 S=output/remediation/served_image/served-image-<date>-review1
@@ -130,7 +134,7 @@ HS=output/remediation/handoff/served-image-<date>-review1
 | --- | --- | --- |
 | A1 | `$PY $SI read --run-dir $S` | prints sites and images |
 | A2 | `$PY $SI derive-review --run-dir $S --review $REVIEW --import $IMPORT --ledger $LEDGER` | prints `sites`, `first_verdicts`, `not_asked` by reason. `"sites": 0` writes no `SITES.txt`: go to A16, without `--chunk` |
-| A2 for D15 | `$PY $SI derive-sites --run-dir $S --verdicts-run $S0930`, run name `...-os47`; then A3 to A15 as they stand (population `review`: `recheck` would move a hero on one answer), and A17 when `EXPECTED.jsonl` holds `removed` | `"heroes": 47` at most |
+| A2 for D15 | `$PY $SI derive-sites --run-dir $S --verdicts-run $S0930 --review $REVIEW --ledger $LEDGER`, run name `...-os47`; then A3 to A17 as they stand (population `review`: `recheck` would move a hero on one answer) | `"heroes": 47` at most, `not_asked` by reason. `"heroes": 0` = nothing left to do |
 | A3 | `refresh $S/SITES.txt` | `exit 0 0`: the offsite copy holds every file of these sites |
 | A4 | `$PY $SI precheck --run-dir $S --sites $S/SITES.txt` | `PRECHECK.jsonl` |
 | A5 | `$PY $SI context --run-dir $S --import $IMPORT --wiki-cache $WIKI` | one Wikipedia request per site |
@@ -144,8 +148,8 @@ HS=output/remediation/handoff/served-image-<date>-review1
 | A13 | agent loop on `$HS-confirm` (web; never an agent that answered a `replace-` batch), then `$PY $SI import-confirm --run-dir $S` | `CONFIRM.jsonl` |
 | A14 | `$PY $SI plan --run-dir $S`, then `$PY $SI prune-pictures --run-dir $S --handoff $HS-replace` and the same with `--handoff $HS-confirm` (each only when its export asked something) | `chunks/`, `chunks/STAYS.jsonl`; the candidate pictures are gone. `has no second one` = A12, A13 are missing |
 | A15 | per chunk: section 6.2, then `$PY $SI accept --run-dir $S --chunk $S/chunks/chunk-001` | exit 0 = 0 deviations |
-| A16 | `$PY $SI review-outcomes --run-dir $S --chunk $S/chunks/chunk-001` (one `--chunk` per accepted chunk) | `REVIEW_OUTCOMES.jsonl`; prints `closing` and `open` |
-| A16b | `$PY $R/goal_status.py close --from $S/REVIEW_OUTCOMES.jsonl` (built on `build/2026-12-21-review`, needs that merge; the rows have the shape it reads) | `appended`; one row it cannot prove = nothing is appended |
+| A16 | `$PY $SI review-outcomes --run-dir $S --chunk $S/chunks/chunk-001` (one `--chunk` per accepted chunk) | `REVIEW_OUTCOMES.jsonl`: a row for the picture and, where the identity finding is about the picture alone, the same row for `identity`; prints `closing` and `open` |
+| A16b | `$PY $R/goal_status.py close --from $S/REVIEW_OUTCOMES.jsonl` (the rows have the shape it reads) | `appended`; one row it cannot prove = nothing is appended |
 | A17 | when A16 prints `one verdict against ...`: a new run (`...-review1b`): A1, then `$PY $SI derive-second --run-dir ${S}b --first-run $S`, then A3 to A16 | the first run's answer is the first verdict, another agent's the second. Only after A15: before it the page still shows the old picture |
 
 `image <id>: ... refresh the offsite copy` in A6 or A9: that file is missing or has another size than

@@ -19,7 +19,7 @@ a checker gets beyond the picture, and names the files a swap must not offer aga
 
     run.py read          --run-dir R
     run.py precheck      --run-dir R --harvest H --sites R/SITES.txt   (see run.py)
-    run.py derive-sites  --run-dir R --verdicts-run served-image-2026-09-30
+    run.py derive-sites  --run-dir R --verdicts-run served-image-2026-09-30 --review REVIEWDIR
     run.py context       --run-dir R --verdicts-run served-image-2026-09-30 --import FILE
 """
 

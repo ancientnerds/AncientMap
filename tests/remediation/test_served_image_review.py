@@ -45,9 +45,18 @@ OWNER = {
 
 
 def _found(
-    sid: str, picture_id: int | None, status: str, why: str | None, n: int = 1, identity: str = "ok"
+    sid: str,
+    picture_id: int | None,
+    status: str,
+    why: str | None,
+    n: int = 1,
+    identity: str = "ok",
+    part: str = "article",
 ) -> dict:
     """One row of `REVIEW.jsonl`, with the keys this lane reads of it."""
+    doubt = {"status": identity}
+    if identity != "ok":
+        doubt |= {"part": part, "detail": f"the {part} is of another place"}
     entry: dict[str, Any] = {"status": status}
     if why is not None:
         entry |= {"why": why, "seen": "a street with parked cars", "detail": "no ruin"}
@@ -58,13 +67,27 @@ def _found(
         "by": "site_reviewer:r1-001",
         "model": "claude-opus-5-6",
         "picture_id": picture_id,
-        "aspects": {"picture": entry, "identity": {"status": identity}},
+        "aspects": {"picture": entry, "identity": doubt},
     }
 
 
-def _snapshot() -> dict[str, dict[str, Any]]:
+def _snapshot(hotlink: str = RELIEF) -> dict[str, dict[str, Any]]:
     shown = {sid: {"site_id": sid, "picture": {"url": None}} for sid in (THASOS, HABU, BARE)}
-    return shown | {HOTLINK: {"site_id": HOTLINK, "picture": {"url": RELIEF}}}
+    nothing = {NOTHING: {"site_id": NOTHING, "picture": None}}
+    return shown | nothing | {HOTLINK: {"site_id": HOTLINK, "picture": {"url": hotlink}}}
+
+
+def _write_review(folder: Path, rows: list[dict[str, Any]], *reads: dict[str, Any]) -> Path:
+    """The files of a site review as `site_review/run.py` leaves them: round n asked from read n."""
+    folder.mkdir(exist_ok=True)
+    (folder / "REVIEW.jsonl").write_text(ST.jsonl_text(rows), encoding="utf-8")
+    rounds = []
+    for n, read in enumerate(reads, start=1):
+        name = f"SNAPSHOT-{n}.jsonl"
+        (folder / name).write_text(ST.jsonl_text(read.values()), encoding="utf-8")
+        rounds.append({"round": n, "snapshot": name})
+    (folder / "ROUNDS.jsonl").write_text(ST.jsonl_text(rounds), encoding="utf-8")
+    return folder
 
 
 # ============================================================================= the derivation
@@ -186,6 +209,34 @@ class TestWhatIsAskedAgain:
         assert RV.identity_open(rows, []) == {THASOS, HABU, BARE}
         assert RV.identity_open(rows, ledger) == {HABU, BARE}
 
+    def test_an_identity_that_only_the_picture_breaks_does_not_wait(self, tmp_path: Path) -> None:
+        """Record, article and item agree: the picture's own write is what closes the finding."""
+        state = TS.write_read(tmp_path / "run")
+        rows = [
+            _found(THASOS, 1, "wrong", "other_place", identity="wrong", part="picture"),
+            _found(HABU, 10, "wrong", "other_place", identity="wrong", part="article"),
+            _found(BARE, 20, "wrong", "other_place"),
+        ]
+        waiting = RV.identity_open(rows, [])
+        assert waiting == {HABU}
+        heroes, left = RV.pictures_to_ask(state, rows, _snapshot(), OWNER, waiting)
+        assert {h["site_id"]: h["closes"] for h in heroes} == {
+            THASOS: ["picture", "identity"],
+            BARE: ["picture"],
+        }
+        assert [(r["site_id"], r["closes"]) for r in left] == [(HABU, ["picture"])]
+
+    def test_a_picture_only_the_identity_finding_names_is_asked_too(self, tmp_path: Path) -> None:
+        rows = [
+            _found(THASOS, 1, "ok", None, identity="wrong", part="picture"),
+            _found(BARE, 20, "ok", None, identity="unclear", part="picture"),
+        ]
+        heroes, _ = self._derive(tmp_path, rows)
+        assert {h["site_id"]: (h["verdict"], h["basis"]) for h in heroes} == {
+            THASOS: ("other_site", "the picture is of another place"),
+            BARE: ("unclear", "the picture is of another place"),
+        }
+
     def test_a_finding_of_an_earlier_block_is_not_asked_again(self, tmp_path: Path) -> None:
         """The review confirmed by run 1 stays confirmed: REVIEW.jsonl keeps its row, and a second
         question would remove the picture on the first agent that denies it."""
@@ -225,12 +276,30 @@ class TestWhatIsAskedAgain:
             _found(THASOS, 1, "ok", None, 2),
             _found(THASOS, 1, "wrong", "other_place", 1),
         ]
-        (tmp_path / "REVIEW.jsonl").write_text(ST.jsonl_text(rows), encoding="utf-8")
-        (tmp_path / "SNAPSHOT.jsonl").write_text(
-            ST.jsonl_text(_snapshot().values()), encoding="utf-8"
+        review = _write_review(tmp_path / "review", rows, _snapshot(), _snapshot())
+        assert [r["round"] for r in RV.read_review(review)] == [2]
+
+    def test_a_picture_is_compared_with_the_read_of_its_own_round(self, tmp_path: Path) -> None:
+        """Round 2 asked Habu alone, from a later read: it says nothing of the picture round 1
+        judged at the hotlink site."""
+        rows = [
+            _found(HOTLINK, None, "wrong", "other_place", 1),
+            _found(HABU, 10, "wrong", "other_place", 1),
+            _found(HABU, 10, "unclear", "unreadable", 2),
+        ]
+        review = _write_review(
+            tmp_path / "review", rows, _snapshot(), _snapshot("https://e.org/later.jpg")
         )
-        latest, snapshot = RV.read_review(tmp_path)
-        assert [r["round"] for r in latest] == [2] and set(snapshot) == set(_snapshot())
+        latest = RV.read_review(review)
+        snapshot = RV.read_snapshots(review, latest)
+        assert set(snapshot) == {HOTLINK, HABU}
+        assert snapshot[HOTLINK]["picture"]["url"] == RELIEF
+        state = TS.write_read(tmp_path / "run")
+        heroes, left = RV.pictures_to_ask(state, latest, snapshot, OWNER)
+        assert left == [] and {h["site_id"]: h["review_round"] for h in heroes} == {
+            HOTLINK: 1,
+            HABU: 2,
+        }
 
     def test_without_a_picture_to_ask_the_list_is_written_all_the_same(
         self, tmp_path: Path
@@ -337,7 +406,8 @@ def _review_run(
         for sid in first
     }
     ST.write_text_once(run / RV.NOT_ASKED_FILE, "")
-    ST.write_text_once(run / RC.HEROES_FILE, ST.jsonl_text({"site_id": sid} for sid in first))
+    heroes = ({"site_id": sid, "closes": ["picture"]} for sid in first)
+    ST.write_text_once(run / RC.HEROES_FILE, ST.jsonl_text(heroes))
     V.export_check(
         run, handoff, state, PC.load_prechecks(run / "PRECHECK.jsonl"), pictures,
         population=V.REVIEW, sites=list(first), context=context,
@@ -588,6 +658,13 @@ class TestTheSecondReplacementAnswer:
 
 
 # =============================================================================== the outcomes
+def _closes_identity(run: Path, sid: str) -> None:
+    """The run's hero record of a site whose identity only the picture breaks."""
+    rows = V.read_jsonl(run / RC.HEROES_FILE)
+    text = ST.jsonl_text(r | {"closes": list(RV.BOTH)} if r["site_id"] == sid else r for r in rows)
+    (run / RC.HEROES_FILE).write_text(text, encoding="utf-8")
+
+
 class TestTheClosingRows:
     def _planned(self, tmp_path: Path) -> tuple[Path, Path]:
         run, pictures, _ = _review_run(
@@ -604,7 +681,12 @@ class TestTheClosingRows:
         (run / RV.NOT_ASKED_FILE).write_text(
             ST.jsonl_text(
                 [
-                    {"site_id": HOTLINK, "reason": RV.OWNER_LINK, "answered_by": "site_reviewer:b"},
+                    {
+                        "site_id": HOTLINK,
+                        "reason": RV.OWNER_LINK,
+                        "answered_by": "site_reviewer:b",
+                        "closes": ["picture"],
+                    },
                     {"site_id": NOTHING, "reason": RV.CHANGED, "answered_by": "site_reviewer:b"},
                 ]
             ),
@@ -628,6 +710,27 @@ class TestTheClosingRows:
         confirmed = rows[HABU]["evidence"]
         assert confirmed["quote"] in Path(confirmed["path"]).read_text(encoding="utf-8")
         assert Path(rows[HOTLINK]["evidence"]["path"]).name == RV.NOT_ASKED_FILE
+
+    def test_the_pictures_outcome_closes_the_identity_finding_that_names_it(
+        self, tmp_path: Path
+    ) -> None:
+        run, _ = self._planned(tmp_path)
+        for sid in (THASOS, HABU, BARE):
+            _closes_identity(run, sid)
+        listed = {"site_id": HOTLINK, "reason": RV.OWNER_LINK, "answered_by": "site_reviewer:b"}
+        (run / RV.NOT_ASKED_FILE).write_text(
+            ST.jsonl_text([listed | {"closes": list(RV.BOTH)}]), encoding="utf-8"
+        )
+        RV.write_outcomes(run, [run / PL.CHUNKS / "chunk-001"])
+        rows = V.read_jsonl(run / RV.OUTCOMES_FILE)
+        by = {(r["site_id"], r["aspect"]): r for r in rows}
+        assert set(by) == {(s, a) for s in (THASOS, HABU, HOTLINK) for a in RV.BOTH}
+        for sid in (THASOS, HABU, HOTLINK):
+            assert by[(sid, "identity")] == by[(sid, "picture")] | {"aspect": "identity"}
+
+        # Klopot is unsettled: the second run closes both, so its record says so
+        heroes, _ = RV.unsettled(ST.load_read(run / "READ.json"), run)
+        assert [(h["site_id"], h["closes"]) for h in heroes] == [(BARE, ["picture", "identity"])]
 
     def test_a_run_that_asked_nothing_still_closes_the_owners_links(self, tmp_path: Path) -> None:
         state = TS.write_read(tmp_path / "run")
@@ -670,7 +773,7 @@ def test_the_command_line_derives_from_the_review_and_from_a_first_run(
 ) -> None:
     run, _, _ = _review_run(tmp_path, {BARE: "unclear"}, {BARE: "other_site"})
     PL.write_plan(run)
-    second, review, source = tmp_path / "second", tmp_path / "review", tmp_path / "import.geojson"
+    second, source = tmp_path / "second", tmp_path / "import.geojson"
     TS.write_read(second)
     assert RN.main(["derive-second", "--run-dir", str(second), "--first-run", str(run)]) == 0
     assert json.loads(capsys.readouterr().out)["first_verdicts"] == {"other_site": 1}
@@ -678,21 +781,18 @@ def test_the_command_line_derives_from_the_review_and_from_a_first_run(
 
     third = tmp_path / "third"
     TS.write_read(third)
-    review.mkdir()
-    (review / "REVIEW.jsonl").write_text(
-        ST.jsonl_text(
-            [
-                _found(THASOS, 1, "wrong", "other_place", identity="wrong"),
-                _found(HABU, 10, "wrong", "other_place", identity="unclear"),
-                _found(TS.RETIRED_SITE, 99, "ok", None, identity="wrong"),
-            ]
-        ),
-        encoding="utf-8",
+    review = _write_review(
+        tmp_path / "review",
+        [
+            _found(THASOS, 1, "wrong", "other_place", identity="wrong"),
+            _found(HABU, 10, "wrong", "other_place", identity="unclear"),
+            _found(TS.RETIRED_SITE, 99, "ok", None, identity="wrong"),
+        ],
+        _snapshot() | {TS.RETIRED_SITE: {"site_id": TS.RETIRED_SITE, "picture": {"url": None}}},
     )
     ledger, waiting = tmp_path / "LEDGER.jsonl", tmp_path / "IDENTITY_OPEN.txt"
     settled = {"site_id": THASOS, "aspect": "identity", "outcome": "fixed", "at": ANSWERED}
     ledger.write_text(ST.jsonl_text([settled]), encoding="utf-8")
-    (review / "SNAPSHOT.jsonl").write_text(ST.jsonl_text(_snapshot().values()), encoding="utf-8")
     feature = {
         "geometry": {"coordinates": [0.0, 0.0]},
         "properties": {"Title": "Elsewhere", "Source": "https://e.org/x", "Images": None},
@@ -706,6 +806,43 @@ def test_the_command_line_derives_from_the_review_and_from_a_first_run(
     assert waiting.read_text(encoding="utf-8").split() == sorted([THASOS, HABU])
     assert RN.main([*words, "--ledger", str(ledger)]) == 0
     assert waiting.read_text(encoding="utf-8").split() == [HABU]
+
+
+def _verdicts_of_2026_09_30(folder: Path, *image_ids: tuple[str, int]) -> Path:
+    folder.mkdir()
+    rows = [TR._check_row(sid, image_id, "other_site") for sid, image_id in image_ids]
+    (folder / V.CHECK).write_text(ST.jsonl_text(rows), encoding="utf-8")
+    (folder / V.REPLACE).write_text("", encoding="utf-8")
+    return folder
+
+
+def test_d15_leaves_out_what_a_review_run_asked_and_what_waits_for_its_identity(
+    tmp_path: Path,
+) -> None:
+    """The verdict of 2026-09-30 would count as the first one again, and one further answer would
+    move a picture this campaign has just confirmed."""
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    (tmp_path / "one").mkdir()
+    done, _, _ = _review_run(tmp_path / "one", {HABU: "other_site"}, {HABU: "depicts"})
+    (done / RC.HEROES_FILE).write_text(
+        ST.jsonl_text([{"site_id": HABU, "image_id": 10, "closes": ["picture"]}]), encoding="utf-8"
+    )
+    done.rename(runs / "served-image-2026-12-22-review1")
+    old = _verdicts_of_2026_09_30(tmp_path / "old", (THASOS, 1), (HABU, 10), (BARE, 20))
+    rows = [_found(BARE, 20, "ok", None, identity="wrong")]
+    review = _write_review(tmp_path / "review", rows, _snapshot())
+
+    run = runs / "served-image-2026-12-23-os47"
+    TS.write_read(run)
+    got = RN.cmd_derive_sites(run, old, review, None)
+    assert got["sites"] == 1 and RC.read_sites(run / RC.SITES_FILE) == [THASOS]
+    left = {r["site_id"]: r for r in V.read_jsonl(run / RV.NOT_ASKED_FILE)}
+    assert {sid: r["reason"] for sid, r in left.items()} == {
+        HABU: RV.ASKED,
+        BARE: RV.IDENTITY_OPEN,
+    }
+    assert left[HABU]["result"] == f"served-image-2026-12-22-review1: {V.SHOWS_SITE}"
 
 
 def test_a_chunk_that_does_not_exist_is_refused_by_name(

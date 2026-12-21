@@ -895,7 +895,8 @@ def test_the_command_derives_the_population_from_the_two_stages_of_a_run(tmp_pat
         encoding="utf-8",
     )
     (old / V.REPLACE).write_text(ST.jsonl_text([]), encoding="utf-8")
-    assert SR.cmd_derive_sites(run, old)["sites"] == 1
+    (tmp_path / "REVIEW.jsonl").write_text("", encoding="utf-8")
+    assert SR.cmd_derive_sites(run, old, tmp_path, None)["sites"] == 1
     assert RC.read_sites(run / RC.SITES_FILE) == [THASOS]
 
 

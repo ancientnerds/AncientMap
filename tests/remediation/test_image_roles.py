@@ -490,9 +490,7 @@ class TestThePrefilter:
         SG.import_answers(run, handoff, PF.SPEC)
         got = PF.judged(SG.read_results(run, PF.SPEC))
         assert [r["survives"] for r in got] == [True, False]
-        assert (
-            RO.role(PF.SPEC.role).model == "claude-opus-5-5"
-        )  # D103 Haiku to Sonnet, D118 to Opus
+        assert RO.role(PF.SPEC.role).model == "claude-opus-5-5"  # D103 Haiku to Sonnet, D118 to Opus
 
 
 # ========================================================================== depicts

@@ -2302,8 +2302,10 @@ The commands in order are in `output/remediation/final-2026-12-21/drivers/images
   owner's own 2025 link stays and is listed. `review-outcomes` writes the closing rows. The other
   pictures of such a site are judged twice too: `export-confirm` hands the replacement question to
   a second agent, and `plan._twice_denied` acts only on what both say (`chunks/STAYS.jsonl` lists
-  the rows that stay by name). A finding is asked once over all runs (`review.asked_before`), and a
-  site whose identity the review doubts waits (`review.identity_open`).
+  the rows that stay by name). A finding is asked once over all runs (`review.asked_before`; for the
+  heroes of D15 `review.old_verdicts`), and a site whose identity the review doubts waits
+  (`review.identity_open`) - unless the picture is the only part of another place: then its outcome
+  closes the identity finding too.
 * **The search** (`candidate_search/search.py`): the geotag route runs for every point, sourced or
   not (the reason says which); up to 6 names of the item in its aliases and other languages; the
   lead and page images of up to 8 other Wikipedias.

@@ -32,9 +32,12 @@
     run.py accept         --run-dir R --chunk R/chunks/chunk-NNN
                                                read-only: every site of the chunk serves what the
                                                plan says; exit 0 only with 0 deviations
-    run.py derive-sites   --run-dir R --verdicts-run V
+    run.py derive-sites   --run-dir R --verdicts-run V --review REVIEWDIR
+                          [--ledger FILE]
                                                D15: the live heroes the run V judged other_site ->
-                                               R/OTHER_SITE_HEROES.jsonl, R/SITES.txt
+                                               R/OTHER_SITE_HEROES.jsonl, R/SITES.txt, and
+                                               R/REVIEW_NOT_ASKED.jsonl: those a review run beside
+                                               R took up and those whose identity is open
     run.py context        --run-dir R --import GEOJSON --wiki-cache DIR
                                                D15: the recheck's context per hero ->
                                                R/CONTEXT.jsonl (production read-only, Wikipedia)
@@ -48,7 +51,8 @@
                                                has asked
     run.py identity-open  --run-dir R --review REVIEWDIR [--ledger FILE] --out FILE
                                                the sites R shows whose identity the review doubts
-                                               and no `fixed` or `confirmed` row settled since
+                                               (for more than their picture) and no `fixed` or
+                                               `confirmed` row settled since
     run.py export-confirm --run-dir R --handoff H-confirm
                                                a review run: the replacement questions once more,
                                                for a second agent (then brief, check-answer,
@@ -192,19 +196,27 @@ def cmd_export_replace(
     )
 
 
-def cmd_derive_sites(run: Path, verdicts_run: Path) -> dict[str, Any]:
+def _identity_open(rows: list[dict[str, Any]], ledger: Path | None) -> set[str]:
+    return RV.identity_open(rows, [] if ledger is None else read_jsonl(ledger))
+
+
+def cmd_derive_sites(
+    run: Path, verdicts_run: Path, review: Path, ledger: Path | None
+) -> dict[str, Any]:
     state = ST.load_read(run / READ)
     heroes = RC.other_site_heroes(
         state, read_jsonl(verdicts_run / V.CHECK), read_jsonl(verdicts_run / V.REPLACE)
     )
-    return RC.write_derivation(run, heroes)
+    waiting = _identity_open(RV.read_review(review), ledger)
+    return RV.write_derivation(run, *RV.old_verdicts(run, heroes, waiting))
 
 
 def cmd_derive_review(run: Path, review: Path, source: Path, ledger: Path | None) -> dict[str, Any]:
     state = ST.load_read(run / READ)
     owner_links = IH.join_import(state, IH.read_import(source))
-    rows, snapshot = RV.read_review(review)
-    waiting = RV.identity_open(rows, [] if ledger is None else read_jsonl(ledger))
+    rows = RV.read_review(review)
+    snapshot = RV.read_snapshots(review, rows)
+    waiting = _identity_open(rows, ledger)
     asked = RV.asked_before(run, review)
     return RV.write_derivation(
         run, *RV.pictures_to_ask(state, rows, snapshot, owner_links, waiting, asked), review
@@ -214,9 +226,8 @@ def cmd_derive_review(run: Path, review: Path, source: Path, ledger: Path | None
 def cmd_identity_open(run: Path, review: Path, ledger: Path | None, out: Path) -> dict[str, Any]:
     """A list the driver makes anew before each stage: it shrinks as identities are settled."""
     state = ST.load_read(run / READ)
-    rows, _ = RV.read_review(review)
-    closed = [] if ledger is None else read_jsonl(ledger)
-    sites = sorted(RV.identity_open(rows, closed) & set(state.sites))
+    rows = RV.read_review(review)
+    sites = sorted(_identity_open(rows, ledger) & set(state.sites))
     out.write_text("".join(f"{sid}\n" for sid in sites), encoding="utf-8", newline="\n")
     return {"reviewed": len(rows), "identity_open": len(sites)}
 
@@ -307,7 +318,7 @@ def main(argv: list[str] | None = None) -> int:
             "different role is refused, and with none given that role applies",
         )
     commands["derive-sites"].add_argument("--verdicts-run", required=True, type=Path)
-    for name in ("derive-review", "identity-open"):
+    for name in ("derive-review", "identity-open", "derive-sites"):
         commands[name].add_argument(
             "--review", required=True, type=Path, help="the site review's run directory"
         )
@@ -374,7 +385,7 @@ def main(argv: list[str] | None = None) -> int:
                 cmd_export_replace(run, args.handoff, args.harvest, args.claimed_only, args.sites)
             )
         elif args.command == "derive-sites":
-            _print(cmd_derive_sites(run, args.verdicts_run))
+            _print(cmd_derive_sites(run, args.verdicts_run, args.review, args.ledger))
         elif args.command == "derive-review":
             _print(cmd_derive_review(run, args.review, args.source, args.ledger))
         elif args.command == "identity-open":
