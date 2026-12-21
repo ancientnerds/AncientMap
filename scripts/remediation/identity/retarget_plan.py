@@ -10,9 +10,10 @@ finishing a stage before the next dependent lane starts (`CHAIN`):
    key through `qid_repair.render_split(removals=True)`, steps run by `l5.links` with this lane's
    `step_wave`; the journal identity is `<wave>_d13-links-001`. A target without an item or an
    English article (D83) loses the town's row of that kind, and its `source_url` is the scholarly
-   page, never an English Wikipedia article (the refresh would write the row back). The row is then
-   not one item's any more, so the key of its new name takes the place of the item where the plan
-   asks whether another site already is that place.
+   page, never an English Wikipedia article (the refresh would write the row back). The plan asks
+   whether another site already is that place by the item **and by the key of the new name**: one
+   answer may have found the item and another not, and a rename the next step refuses would leave the
+   new ids under the town's name.
 2. **name** - `retarget-name-<wave>` (`mechanical/identity_lanes.py`): the name and its key, the
    key computed by Postgres. It is planned **after the link step landed** (`plan-names` refuses a
    site whose links have not): its premise is the external ids as the database prints them, so the
@@ -182,8 +183,8 @@ def read_live(
     *,
     names: bool,
 ) -> Live:
-    """The live read of a phase: the links phase needs the sites and the holders of the new items;
-    the names phase also the keys of the new names, who holds them, and the sites' name rows."""
+    """The live read of a phase: the sites and the holders of the new items; with `names` also the
+    keys of the new names, who holds them, and the sites' name rows."""
     sites = {str(r["site_id"]): r for r in reader(live_sites_sql(site_ids))}
     item_holders: dict[str, list[Mapping[str, Any]]] = {}
     for row in reader(L5P.holders_sql(list(new_items))) if new_items else []:
@@ -214,13 +215,6 @@ def target_links(target: Mapping[str, Any]) -> dict[str, list[str]]:
         kind: [] if target[cell]["value"] is None else [target[cell]["value"]]
         for kind, cell in zip(LINK_KINDS, ("qid", "enwiki_title"), strict=True)
     }
-
-
-def new_names_without_item(decisions: Mapping[str, Mapping[str, Any]]) -> list[str]:
-    """The new names of the targets without an item (D83): their match keys stand in for the item
-    when the link plan asks who already is that place."""
-    targets = [d["data"]["target"] for d in decisions.values()]
-    return sorted({t["name"]["value"] for t in targets if t["qid"]["value"] is None})
 
 
 # ------------------------------------------------------------------------------------ the links
@@ -280,9 +274,10 @@ def build_links(
     live: Live,
 ) -> LinkPlan:
     """A pure function of the decisions, the question's contexts and the live read. A site whose
-    state moved since it was asked, whose links are not one row of each kind, or whose new item (or,
-    without one, the key of whose new name) another visible record carries or another site of the wave
-    is given is skipped with its reason."""
+    state moved since it was asked, whose links are not one row of each kind, or whose new item or new
+    name's key another visible record carries or another site of the wave is given is skipped with its
+    reason. A name that does not change is asked about only without an item: the item tells the site
+    from its namesake."""
     plan = LinkPlan()
 
     def skip(sid: str, reason: str, note: str) -> None:
@@ -295,12 +290,12 @@ def build_links(
             }
         )
 
-    def place(target: Mapping[str, Any]) -> str:
-        return target["qid"]["value"] or live.keys[target["name"]["value"]]
-
-    planned: dict[str, list[str]] = {}
+    items: dict[str, list[str]] = {}
+    keys: dict[str, list[str]] = {}
     for sid, decision in decisions.items():
-        planned.setdefault(place(decision["data"]["target"]), []).append(sid)
+        target = decision["data"]["target"]
+        items.setdefault(target["qid"]["value"], []).append(sid)
+        keys.setdefault(live.keys[target["name"]["value"]], []).append(sid)
     for sid in sorted(decisions):
         decision = decisions[sid]
         if decision["status"] != DECIDED:
@@ -335,22 +330,32 @@ def build_links(
             skip(sid, "links-not-one-each", f"stored links {links}: one row of a kind at most")
             continue
         target = decision["data"]["target"]
-        item = place(target)
-        by_name = target["qid"]["value"] is None
-        holders = live.key_holders if by_name else live.item_holders
-        others = [h for h in holders.get(item, []) if str(h["site_id"]) != sid]
-        if others:
-            named = ", ".join(f"{h['name']} ({h['site_id']})" for h in others)
-            reason = "name-key-taken" if by_name else "item-carried-by-another-site"
-            skip(sid, reason, f"{item} is {named}'s")
-            continue
-        twins = [t for t in planned[item] if t != sid]
-        if twins:
-            skip(
-                sid,
-                "item-planned-for-another-site",
-                f"{item} is decided for {', '.join(sorted(twins))} too - one site or two is D14's",
-            )
+        item, name = target["qid"]["value"], target["name"]["value"]
+        places = []  # (what stands for the place, who bears it now, who is given it, the reasons)
+        if item is not None:
+            places.append(
+                (item, live.item_holders, items,
+                 "item-carried-by-another-site", "item-planned-for-another-site")
+            )  # fmt: skip
+        if item is None or name != now["name"]:
+            places.append(
+                (live.keys[name], live.key_holders, keys,
+                 "name-key-taken", "name-planned-for-another-site")
+            )  # fmt: skip
+        refusal = None
+        for value, holders, planned, taken, twice in places:
+            others = [h for h in holders.get(value, []) if str(h["site_id"]) != sid]
+            twins = [t for t in planned[value] if t != sid]
+            if others:
+                named = ", ".join(f"{h['name']} ({h['site_id']})" for h in others)
+                refusal = taken, f"{value} is {named}'s"
+            elif twins:
+                named = ", ".join(sorted(twins))
+                refusal = twice, f"{value} is decided for {named} too - one site or two is D14's"
+            if refusal is not None:
+                break
+        if refusal is not None:
+            skip(sid, *refusal)
             continue
         second = rechecks[sid]
         for kind, cell in (("wikidata_qid", "qid"), ("enwiki_title", "enwiki_title")):

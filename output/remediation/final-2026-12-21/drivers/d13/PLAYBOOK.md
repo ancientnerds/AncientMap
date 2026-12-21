@@ -45,7 +45,9 @@ $PY scripts/remediation/site_review/run.py findings --run $REVIEW --aspect ident
 cat $D/REVIEW_IDS.txt >> $D/EXTRA.txt
 ```
 
-Discovery, once for all identity lanes; nobody runs it again until this lane's last wave is accepted:
+Discovery, once for all identity lanes; nobody runs it again until this lane's last wave is accepted. It must
+be read with this branch's `export.py`: the question shows the whole description (`description_full`), which an
+older `EXPORT.jsonl` does not hold.
 
 ```bash
 cp $RUN/EXPORT.jsonl $RUN/IDENTITY_FUNNEL.jsonl $RUN/COUNTS.json $D/basis-before/
@@ -112,20 +114,39 @@ $PY $I/run.py --lane retarget export-reask --stage retarget-web --handoff $H-web
 What the answer may say (contract `d13-v2`): KEEP, RETARGET, RETIRE, MERGE, and for each of them
 `modern_text`: one clause of the stored description that is about the modern place, or null. A RETARGET may
 have `qid` and `enwiki_title` null. Then the name is the one the `source_url` page gives, that page is a
-scholarly one (no wiki, OpenStreetMap or GeoNames), and a quote on a scholarly page is the coordinate pair
-itself, within 1 km of the values given. An English article always needs its item. An item without an article
-needs its own coordinates (P625).
+scholarly one (no wiki, map database, travel or social page), and a quote on a scholarly page is the coordinate
+pair itself, within 1 km of the values given; the re-check is shown that quote with its page and asked about it.
+An English article always needs its item. An item without an article needs its own coordinates (P625), and is
+held when its Wikidata entry links an English article (a sitelink marked as a redirect is none). A target's name
+is always in Latin letters; an item without such a name takes the one of the `source_url` page.
+
+`modern_text` is asked about the whole stored description, not the 600 characters the other identity lanes see.
 
 ## 3. The lists of `result` (`$L/`)
 
 | file | who takes it |
 | --- | --- |
 | `RESULT.jsonl` | every asked site with verdict and state |
-| `RETIRE_LIST.jsonl` | the retirement input of builder `write` (two agreeing answers, D162): `{site_id, verdict, reason, first, second}`, each half with `answer_path`, `url`, `quote` |
+| `RETIRE_LIST.jsonl` | `mechanical/scope_agree.py` (two agreeing answers, D162), the commands below: `{site_id, verdict, reason, first, second}`, each half with `answer_path`, `url`, `quote` |
 | `MERGE_LIST.jsonl` | the duplicate lane (`identity/dup_judge.py`); nothing is merged here |
 | `MODERN_TEXT.jsonl` | records that stay (KEEP, or a change the re-check rejected) with a text about the modern place: lane WC on these ids, and the image re-check |
 | `OWNER_LIST.jsonl` | rejected, held, waiting and skipped sites; `owner_list_final.py` requires it again |
 | `WAVE_SKIPS.jsonl` | what a wave could not write, with the reason |
+
+The confirmed retirements are written with the reader of builder `write` (branch
+`build/2026-12-21-write`, merged first). `RW` is a wave label no other scope plan uses (no directory
+`output/remediation/mechanical_scope_window/$RW` yet); a file holds at most 100 sites. A line whose two answers do
+not agree, or whose quote is gone from its page, is in `SKIPPED.jsonl` of that directory and goes on the owner list.
+
+```bash
+RW=2026-12-22
+M=scripts/remediation/mechanical
+$PY $M/scope_agree.py plan --wave $RW --file $L/RETIRE_LIST.jsonl    # read-only; fetches the cited pages
+for s in emit rehearse probe-guards apply rehearse-rollback; do
+  $SLOT --stamp ${RW}_mechanical-scope-window -- $PY $M/apply.py --lane scope-window-$RW --$s || break
+done
+$PY $M/scope_owner.py verify --wave $RW                             # read-only; 0 deviations
+```
 
 ## 4. One wave: links, name, alias
 
@@ -145,7 +166,10 @@ $PY $I/run.py --lane retarget chain-done --wave $W --stage-name links --stamp ${
 - `--sites` lists the wave's sites less those of `$L/waves/$W/LINKS_SKIPPED.jsonl`; leave `--sites` out only
   when nothing was skipped.
 - A target without an item or article loses the town's row of that kind; its `source_url` becomes the
-  scholarly page. `name-key-taken` in the link skips means another shown site already has that name.
+  scholarly page.
+- The link skips `name-key-taken` (another shown site already has the new name) and
+  `name-planned-for-another-site` (another site of the wave gets it) hold for a target with an item too: nothing
+  of the site is written, the pair is a duplicate question (D14) and stands in `WAVE_SKIPS.jsonl`.
 - `probe-guards` now picks a planned site with an English Wikipedia `source_url` and stored links, or another
   curated one; the SELECT the old playbook ran before it is no longer needed.
 - Exit 1, 3 or 7: nothing was written. Exit 4, 5 or 6 of `apply`: never apply again, read the journal.

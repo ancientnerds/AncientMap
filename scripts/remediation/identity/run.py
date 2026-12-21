@@ -440,16 +440,13 @@ def cmd_retarget(args: argparse.Namespace, run: Path) -> int:
     if command == "step":
         commands = retarget_plan.link_commands(args.wave)
         return commands[args.step_command](args.step)
-    reader = read_only_reader()
+    live = retarget_plan.read_live(ids, items, names, read_only_reader(), names=True)
     if command == "plan-links":
-        by_name = retarget_plan.new_names_without_item(decisions)
-        live = retarget_plan.read_live(ids, items, by_name, reader, names=bool(by_name))
         plan = retarget_plan.build_links(decisions, rechecks, asked, live)
         out = retarget_plan.write_links(run, args.wave, plan)
         _print({"links": len(plan.links), "sites": len({c.site_id for c in plan.links}),
                 "skipped": len(plan.skipped), "step": None if out is None else str(out)})  # fmt: skip
         return 0
-    live = retarget_plan.read_live(ids, items, names, reader, names=True)
     if command == "chain-done":
         unfinished = None
         if args.stage_name in retarget_plan.READ_BACK_STAGES:

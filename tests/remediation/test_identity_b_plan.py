@@ -100,7 +100,9 @@ def landed_row(**over: Any) -> dict[str, Any]:
 
 
 def live(*rows: dict[str, Any], **over: Any) -> RP.Live:
-    base: dict[str, Any] = {"item_holders": {}, "keys": {}, "key_holders": {}, "name_rows": {}}
+    base: dict[str, Any] = {
+        "item_holders": {}, "keys": {"Kydonia": KEY_NEW}, "key_holders": {}, "name_rows": {},
+    }  # fmt: skip
     base.update(over)
     return RP.Live({r["site_id"]: r for r in rows}, **base)
 
@@ -176,7 +178,7 @@ class TestTheLiveRead:
 
         return read
 
-    def test_the_links_phase_reads_the_sites_and_the_holders_only(self) -> None:
+    def test_a_read_without_names_reads_the_sites_and_the_holders_only(self) -> None:
         sent: list[str] = []
         got = RP.read_live([CHANIA], ["Q200"], ["Kydonia"], self.reader(sent), names=False)
         assert len(sent) == 2 and got.item_holders["Q200"][0]["site_id"] == OTHER
@@ -292,6 +294,33 @@ class TestTheLinks:
             asked=asked,
         )  # fmt: skip
         assert plan.links == [] and plan.skipped[0]["reason"] == "item-planned-for-another-site"
+
+    def test_a_new_name_another_site_bears_stops_the_links_of_a_target_with_an_item_too(
+        self,
+    ) -> None:
+        taken = {KEY_NEW: [{"site_id": OTHER, "name": "Kydonia"}]}
+        plan = self.build(live_row(), key_holders=taken)
+        assert plan.links == [] and plan.skipped[0]["reason"] == "name-key-taken"
+        bears = live_row(name="Kydonia", name_normalized=KEY_NEW)
+        plan = self.build(bears, asked={CHANIA: context(name="Kydonia")}, key_holders=taken)
+        assert plan.skipped == [], "its name does not change: the links make no new namesake"
+
+    @pytest.mark.parametrize("second", ["no item", "another item"])
+    def test_two_sites_of_a_wave_are_not_given_one_name(self, second: str) -> None:
+        twin = {**(d83_decision() if second == "no item" else web_decision()), "site_id": OTHER}
+        if second == "another item":
+            twin["data"]["target"]["qid"]["value"] = "Q201"
+        decisions = {CHANIA: web_decision(), OTHER: twin}
+        plan = RP.build_links(
+            decisions, dict.fromkeys(decisions, RECHECKS[CHANIA]),
+            {s: context(site_id=s) for s in decisions}, live(live_row(), live_row(site_id=OTHER)),
+        )  # fmt: skip
+        assert plan.links == []
+        assert [(s["site_id"], s["reason"]) for s in plan.skipped] == [
+            (CHANIA, "name-planned-for-another-site"),
+            (OTHER, "name-planned-for-another-site"),
+        ]
+        assert OTHER in plan.skipped[0]["note"]
 
     def test_an_undecided_site_stops_the_plan(self) -> None:
         stale = {CHANIA: {**web_decision(), "status": R.HELD}}
@@ -740,7 +769,7 @@ class TestATargetWithoutAnItem:
         )  # fmt: skip
         assert [c.kind for c in plan.links] == ["source_url"]
 
-    def test_the_new_name_s_key_stands_in_for_the_item(self) -> None:
+    def test_a_name_another_site_bears_stops_it_even_when_the_record_bears_it_too(self) -> None:
         taken = {KEY_NEW: [{"site_id": OTHER, "name": "Kydonia"}]}
         plan = self.build(live_row(), key_holders=taken)
         assert plan.links == [] and plan.skipped[0]["reason"] == "name-key-taken"
@@ -748,11 +777,11 @@ class TestATargetWithoutAnItem:
         assert self.build(live_row(), key_holders=mine).skipped == []
         twins = {CHANIA: d83_decision(), OTHER: {**d83_decision(), "site_id": OTHER}}
         plan = self.build(live_row(), twins)
-        assert "item-planned-for-another-site" in {s["reason"] for s in plan.skipped}
-
-    def test_only_the_names_without_an_item_are_keyed_for_the_links(self) -> None:
-        assert RP.new_names_without_item(DECISIONS) == []
-        assert RP.new_names_without_item({CHANIA: d83_decision()}) == ["Kydonia"]
+        assert "name-planned-for-another-site" in {s["reason"] for s in plan.skipped}
+        bears = live_row(name="Kydonia", name_normalized=KEY_NEW)
+        plan = RP.build_links({CHANIA: d83_decision()}, RECHECKS, {CHANIA: context(name="Kydonia")},
+                              live(bears, key_holders=taken))  # fmt: skip
+        assert plan.skipped[0]["reason"] == "name-key-taken", "no item tells it from its namesake"
 
     def test_the_name_follows_once_the_rows_are_gone(self) -> None:
         def names(row: dict[str, Any]) -> NW.NamePlan:

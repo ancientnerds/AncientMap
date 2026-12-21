@@ -31,10 +31,15 @@ and rules are kept as they were. A new context carries `CONTRACT` (`d13-v2`), wh
 * **D83**: `qid` and `enwiki_title` may be null. An ancient site without either is named and placed by
   quotes: its `source_url` is the scholarly page, a name quote comes from that page, and the
   coordinate quote states the point (`fields.answers.quote_point_km`), because no P625 stands behind
-  it. An item without an article keeps the item (O20); its P625 must hold the point. Wikimedia, its
-  mirrors, OpenStreetMap and GeoNames are no such source (`NOT_SCHOLARLY`).
-* **`modern_text`**, for every verdict: a clause of the stored description that is about the modern
-  place, or null. A record that is kept with such a text goes to the text and picture lanes.
+  it. An item without an article keeps the item (O20); its P625 must hold the point, and an item whose
+  own entry links an English article is held (a sitelink with a redirect badge, as Astibo's to the
+  modern town of Štip, is no article). Wikimedia, its mirrors and the map
+  databases are no such source (`NOT_SCHOLARLY`).
+* a target's **name is in Latin letters**: it is the site's public name. An item that has none takes
+  the name of the scholarly page.
+* **`modern_text`**, for every verdict: a clause of the stored description (shown whole, not the
+  export's first 600 characters) that is about the modern place, or null. A record that is kept with
+  such a text goes to the text and picture lanes.
 * **`lead`**: what the offline site review said about the record's identity (`load_leads`), shown as
   a lead and never to the re-check.
 
@@ -75,10 +80,12 @@ from fields.answers import quote_point_km  # noqa: E402
 from fields.rule import FORBIDDEN_FAMILIES  # noqa: E402
 from l5 import decide as L5D  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
+from phase3.fetch_stage import REDIRECT_BADGES  # noqa: E402
 
 from identity import answers as A  # noqa: E402
 from identity import common, export  # noqa: E402
 from identity.funnel import LISTED  # noqa: E402
+from identity.names_triage import is_latin  # noqa: E402
 from identity.prompts import (  # noqa: E402
     cache_entries,
     cache_section,
@@ -105,7 +112,11 @@ VERDICTS = (KEEP, RETARGET, RETIRE, MERGE)
 CONTRACT = "d13-v2"
 #: The source families that are no scholarly page: a target without an English article may not take
 #: its `source_url` from them, one without an item may not take its point from them either.
-NOT_SCHOLARLY = FORBIDDEN_FAMILIES | {"wikimedia", "openstreetmap.org", "geonames.org"}
+#: The re-check is shown the page and asked about it: this list is what a machine can refuse.
+NOT_SCHOLARLY = FORBIDDEN_FAMILIES | {
+    "wikimedia", "openstreetmap.org", "geonames.org", "mapcarta.com", "wikimapia.org", "latitude.to",
+    "maplandia.com", "latlong.net", "gps-coordinates.net", "tripadvisor.com", "facebook.com",
+}  # fmt: skip
 CONFIRM, REJECT = "CONFIRM", "REJECT"
 RECHECK_VERDICTS = (CONFIRM, REJECT)
 ENWIKI = "https://en.wikipedia.org/wiki/"
@@ -186,7 +197,7 @@ def site_context(
         "source_url": row["source_url"],
         "scope_status": row["scope_status"],
         "description_lane": row["description_lane"],
-        "description": row["description"],
+        "description": row["description_full"],
         "description_chars": row["description_chars"],
         "qids": list(ext.get("wikidata_qid", [])),
         "enwiki": list(ext.get("enwiki_title", [])),
@@ -405,16 +416,20 @@ proves that the item is this place.
 3. enwiki_title: the exact title of an English Wikipedia article about exactly the ancient site - \
 not a redirect, not a disambiguation page, not a section of another article. Cite \
 https://en.wikipedia.org/wiki/<Title> and quote a sentence that names the site. The article's \
-Wikidata item must be the qid you give. null when there is no such article.
+Wikidata item must be the qid you give. null when there is no such article. An "enwiki" sitelink in the \
+item's entry is one, unless that title only redirects.
 4. name: with an article, the English label or an English alias of the item, or the article's title \
 (a bracketed qualifier such as "(Roman fort)" may be left off). With an item and no article, a label \
-or alias of the item. Without an item, the name the source_url page gives the site, quoted from that \
-page. The quote holds the name word for word.
+or alias of the item in any language, the English one where it has one. Without an item, or when the \
+item has no name in Latin letters, the name the source_url page gives the site, quoted from that page. \
+It is the public name on an English map: always in Latin letters, the English or usual transliterated \
+form. The quote holds the name word for word.
 5. source_url: the article's URL, or another page about exactly the ancient site. Without an article \
 it is the best scholarly page about exactly the site: an excavation report, a heritage register, a \
-museum or university page, a paper; never a Wikipedia, Wikidata or Commons page, a copy of one, \
-OpenStreetMap or GeoNames. If it is an English Wikipedia URL, its title is the enwiki_title you give. \
-It is not the record's current source_url. Quote that page.
+museum or university page, a paper; never a Wikipedia, Wikidata or Commons page, a copy of one, a map \
+or coordinate database (OpenStreetMap, GeoNames, Mapcarta), a travel or a social page. If it is an \
+English Wikipedia URL, its title is the enwiki_title you give. It is not the record's current \
+source_url. Quote that page.
 6. coordinates: decimal degrees of the ancient site, within {max_km} km of the stored point. Quote a \
 page that states them. Without an item every quote is the coordinate pair alone as the page prints it, \
 no other words in it (decimal degrees, or degrees and minutes with their N/S and E/W letters), within \
@@ -692,6 +707,11 @@ def parse_target(data: Any, ctx: Mapping[str, Any]) -> Target:
             raise AnswerError(f"target.enwiki_title: a quote cites {article_url(title.value)}")
     if len(name.value) > NAME_CHARS:
         raise AnswerError(f"target.name: longer than {NAME_CHARS} characters")
+    if _is_new(ctx) and not is_latin(name.value):
+        raise AnswerError(
+            f"target.name: {name.value!r} is not in Latin letters - give the English or usual "
+            "transliterated form"
+        )
     if not any(Q.normalise(name.value) in Q.normalise(q["quote"]) for q in name.quotes):
         raise AnswerError("target.name: a quote holds the name word for word")
     if url.value == ctx["source_url"]:
@@ -770,7 +790,8 @@ def _metres(lat: float, lon: float, other_lat: float, other_lon: float) -> float
 def attested_names(entity: Mapping[str, Any], title: str | None) -> set[str]:
     """The names a target may take: the English label and aliases of its item, and its article's
     title with and without a bracketed qualifier (L5's rule for a rename). An item without an article
-    (`title` None, D83) often has no English label: its label and aliases in any language."""
+    (`title` None, D83) often has no English label: its label and aliases in any language that are in
+    Latin letters."""
     names = {
         v["value"] for code, v in entity["labels"].items() if title is None or L5D.is_english(code)
     } | {
@@ -779,7 +800,9 @@ def attested_names(entity: Mapping[str, Any], title: str | None) -> set[str]:
         if title is None or L5D.is_english(code)
         for a in values
     }
-    return names if title is None else names | {title, L5D.QUALIFIER.sub("", title)}
+    if title is None:
+        return {n for n in names if is_latin(n)}
+    return names | {title, L5D.QUALIFIER.sub("", title)}
 
 
 def _quotes_found(
@@ -838,6 +861,13 @@ def check_target(
     if title is not None:
         cells["enwiki_title"]["note"] = L5D.article_check(title, env.titles, item)
     entity = L5D.entity_page(env.library, item, "target.qid")
+    if title is None and (own := (entity.get("sitelinks") or {}).get("enwiki")):
+        if not REDIRECT_BADGES.keys() & set(own["badges"]):
+            raise Hold(
+                f"target.enwiki_title: {item}'s own entry names the English article "
+                f"{own['title']!r} - give it, or another item when it is not about the site"
+            )
+        cells["enwiki_title"]["note"] += f"; {item} links {own['title']!r}, a redirect"
     record = claims_record(entity)
     proofs = []
     if record["p625"] is not None:
@@ -860,15 +890,20 @@ def check_target(
     cells["qid"]["note"] = (
         f"{item} ({record['en_label']!r}): {what} {metres:.0f} m from the point given"
     )
-    if Q.normalise(target.name.value) not in {
-        Q.normalise(n) for n in attested_names(entity, title)
-    }:
-        shown = ", ".join(repr(n) for n in sorted(attested_names(entity, title))[:8])
+    attested = attested_names(entity, title)
+    page = target.source_url.value
+    if not attested and A.cites(target.name.quotes, page):  # only an item without an article (D83)
+        cells["name"]["note"] = (
+            f"{target.name.value!r} is the name {page} gives; {item} has no name in Latin letters"
+        )
+    elif Q.normalise(target.name.value) in {Q.normalise(n) for n in attested}:
+        cells["name"]["note"] = f"{target.name.value!r} is a name of {item}"
+    else:
+        shown = ", ".join(repr(n) for n in sorted(attested)[:8])
         raise Hold(
             f"target.name: {target.name.value!r} is no English label or alias of {item} and no "
             f"title of {title!r} ({shown or 'none'})"
         )
-    cells["name"]["note"] = f"{target.name.value!r} is a name of {item}"
     others = [
         h for h in holders.get(item, []) if h["site_id"] != sid and h["scope_status"] != "retired"
     ]
@@ -978,7 +1013,10 @@ def _proposal_text(proposal: Mapping[str, Any]) -> str:
         c = target["coordinates"]
         lines.append(f"  target.coordinates: {c['lat']}, {c['lon']}  ({c['note']})")
         facts = proposal["facts"]
-        if target["qid"]["value"] is not None:
+        if target["qid"]["value"] is None:
+            # no P625 stands behind the point: the reviewer judges the page it is quoted from
+            lines += [f'  the point is quoted: "{q["quote"]}" - {q["url"]}' for q in c["quotes"]]
+        else:
             lines.append(
                 f"  the item's own label and description: {facts['label']!r}, "
                 f"{facts['description']!r}; its P625: {facts['p625']}"
@@ -990,8 +1028,15 @@ def _proposal_text(proposal: Mapping[str, Any]) -> str:
 #: What the re-check of a D83 target is asked on top: the proposal says that something does not exist.
 D83_QUESTION = (
     " The proposal says that the ancient site has no {missing} of its own: search for one under the "
-    "site's names, and answer REJECT with its id or title when you find one. Is the source_url a "
-    "scholarly page about exactly this site, and does it give this name?"
+    "site's names, and answer REJECT with its id or title when you find one (a title that redirects to "
+    "another article is none). Is the source_url a "
+    "scholarly page about exactly this site, and does it give this name? Is the name the English or "
+    "usual transliterated form?"
+)
+#: On top of it for a target without an item, whose point rests on a quote alone.
+POINT_QUESTION = (
+    " Is the page the point is quoted from a scholarly one - no map mirror, no coordinate database - "
+    "and does it give that point for this site?"
 )
 
 
@@ -1000,10 +1045,10 @@ def _recheck_question(proposal: Mapping[str, Any]) -> str:
     target = proposal["target"]
     if target is None or target["enwiki_title"]["value"] is not None:
         return question
-    missing = "English Wikipedia article"
+    missing, point = "English Wikipedia article", ""
     if target["qid"]["value"] is None:
-        missing = "Wikidata item and no " + missing
-    return question + D83_QUESTION.format(missing=missing)
+        missing, point = "Wikidata item and no " + missing, POINT_QUESTION
+    return question + D83_QUESTION.format(missing=missing) + point
 
 
 def render_recheck(ctx: Mapping[str, Any], earlier: str | None = None) -> str:

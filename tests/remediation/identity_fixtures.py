@@ -73,6 +73,7 @@ def site(**over: Any) -> dict[str, Any]:
         "label_open_question": False,
     }
     row.update(over)
+    row.setdefault("description_full", row["description"])
     return row
 
 

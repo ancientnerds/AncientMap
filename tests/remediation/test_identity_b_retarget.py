@@ -47,16 +47,26 @@ def q(url: str, text: str) -> dict[str, str]:
 
 
 def context(**over: Any) -> dict[str, Any]:
+    ctx = context_of()
+    ctx.update(over)
+    return ctx
+
+
+def context_of(**columns: Any) -> dict[str, Any]:
+    """The context of an exported row with these columns."""
     row = site(
-        id=CHANIA,
-        name="Chania",
-        country="Greece",
-        site_type="City/town/settlement",
-        lat=35.5135,
-        lon=24.0180,
-        source_url=WP + "Chania",
-        description="Chania is a city on the island of Crete, Greece.",
-        description_chars=48,
+        **{
+            "id": CHANIA,
+            "name": "Chania",
+            "country": "Greece",
+            "site_type": "City/town/settlement",
+            "lat": 35.5135,
+            "lon": 24.0180,
+            "source_url": WP + "Chania",
+            "description": "Chania is a city on the island of Crete, Greece.",
+            "description_chars": 48,
+            **columns,
+        }
     )
     funnel = {
         "tier": "A+rx",
@@ -68,7 +78,7 @@ def context(**over: Any) -> dict[str, Any]:
     }
     cache = [{"lang": "en", "title": "Chania", "path": "C:/cache/en/abc.json"}]
     candidates = [{"id": OTHER, "name": "Kydonia", "why": "70 m away", "metres": 70.0}]
-    ctx = RT.site_context(
+    return RT.site_context(
         row,
         funnel,
         {"wikidata_qid": ["Q100"], "enwiki_title": ["Chania"]},
@@ -76,8 +86,6 @@ def context(**over: Any) -> dict[str, Any]:
         cache,
         "2026-10-08 20:35:11+00",
     )
-    ctx.update(over)
-    return ctx
 
 
 def target(**over: Any) -> dict[str, Any]:
@@ -837,6 +845,8 @@ class TestATargetWithoutAnItem:
             "https://www.wikidata.org/wiki/Q5",
             "https://commons.wikimedia.org/wiki/Category:Kydonia",
             "https://www.openstreetmap.org/node/1",
+            "https://mapcarta.com/1234",
+            "https://wikimapia.org/1234",
         ],
     )
     def test_a_wiki_or_a_map_database_is_no_scholarly_page(self, page: str) -> None:
@@ -890,9 +900,65 @@ class TestATargetWithoutAnItem:
         )
         assert got.status == R.HELD and "is not proven at the coordinates given" in got.reason
 
-    def test_its_label_in_any_language_attests_the_name(self) -> None:
-        ent = {"labels": {"tr": {"value": "Höyük"}, "en": {"value": "Mound"}},
-               "aliases": {"de": [{"value": "Hügel"}]}}  # fmt: skip
+    def test_an_item_whose_own_entry_names_an_english_article_is_held(
+        self, paper: Q.Library
+    ) -> None:
+        def got(*badges: str) -> R.Outcome:
+            link = {"site": "enwiki", "title": "Kydonia", "badges": list(badges)}
+            store(paper.pages, ENT.format("Q200"),
+                  entity("Q200", "Kydonia", 35.519, 24.015, enwiki=link),
+                  content_type="application/json")  # fmt: skip
+            data = answer(target=d83(qid=target()["qid"]))
+            return decide(data, Q.Library(REPO, paper.pages), titles={})
+
+        article = got("Q17437796")  # a featured article
+        assert article.status == R.HELD
+        assert "names the English article 'Kydonia'" in article.reason
+        redirect = got("Q70893996")
+        assert redirect.status == R.DECIDED, redirect.reason
+        assert "links 'Kydonia', a redirect" in redirect.data["target"]["enwiki_title"]["note"]
+
+    @pytest.mark.parametrize("item", [True, False])
+    def test_a_name_in_another_script_is_no_public_name(self, item: bool) -> None:
+        arabic = "كيدونيا"
+        page = ENT.format("Q200") if item else PAPER
+        over = {"qid": target()["qid"]} if item else {}
+        named = {"value": arabic, "quotes": [q(page, arabic)]}
+        with pytest.raises(R.AnswerError, match="target.name: .* Latin letters"):
+            parse(answer(target=d83(name=named, **over)))
+        for plain in ("Höyük", "ʿAin Ghazal 2"):
+            named = {"value": plain, "quotes": [q(PAPER, plain)]}
+            assert parse(answer(target=d83(name=named))).target.name.value == plain
+
+    def test_an_item_without_a_latin_name_takes_the_one_of_the_scholarly_page(
+        self, paper: Q.Library
+    ) -> None:
+        arabic = "كيدونيا"
+
+        def got(labels: dict[str, str], **over: Any) -> R.Outcome:
+            store(paper.pages, ENT.format("Q200"),
+                  entity("Q200", "", 35.519, 24.015, labels=labels),
+                  content_type="application/json")  # fmt: skip
+            shown = {
+                "value": "Q200",
+                "quotes": [q(ENT.format("Q200"), next(iter(labels.values())))],
+            }
+            data = answer(target=d83(qid=shown, **over))
+            return decide(data, Q.Library(REPO, paper.pages), titles={})
+
+        good = got({"ar": arabic})
+        assert good.status == R.DECIDED, good.reason
+        note = good.data["target"]["name"]["note"]
+        assert PAPER in note and "Q200 has no name in Latin letters" in note
+        other = got({"ar": arabic, "tr": "Hanya Höyük"})
+        assert other.status == R.HELD and "'Hanya Höyük'" in other.reason
+        elsewhere = {"value": "Chania", "quotes": [q(WP + "Chania", "Chania is a city")]}
+        assert got({"ar": arabic}, name=elsewhere).status == R.HELD
+
+    def test_its_latin_label_in_any_language_attests_the_name(self) -> None:
+        ent = {"labels": {"tr": {"value": "Höyük"}, "en": {"value": "Mound"},
+                          "ar": {"value": "كيدونيا"}},
+               "aliases": {"de": [{"value": "Hügel"}], "el": [{"value": "Κυδωνία"}]}}  # fmt: skip
         assert RT.attested_names(ent, None) == {"Höyük", "Mound", "Hügel"}
         assert RT.attested_names(ent, "Mound (Crete)") == {"Mound", "Mound (Crete)"}
 
@@ -909,9 +975,12 @@ class TestATargetWithoutAnItem:
         assert "has no Wikidata item and no English Wikipedia article of its own" in none
         assert "target.qid: none  (no Wikidata item of its own (D83))" in none
         assert "the item's own label" not in none
+        assert f'  the point is quoted: "{PAPER_POINT}" - {PAPER}' in none
+        assert "Is the page the point is quoted from a scholarly one" in none
         mixed = asked(answer(target=d83(qid=target()["qid"])))
         assert "has no English Wikipedia article of its own" in mixed
         assert "the item's own label and description: 'Kydonia'" in mixed
+        assert "the point is quoted" not in mixed
         assert "of its own: search" not in asked(answer())
 
 
@@ -932,6 +1001,14 @@ class TestTheModernText:
             parse(answer("KEEP", modern_text="a port with a harbour"))
         with pytest.raises(R.AnswerError, match="modern_text"):
             parse(answer("KEEP", modern_text="a port"), context(description=None))
+
+    def test_the_question_shows_the_whole_description(self) -> None:
+        text = "Chania is a city. " + "x" * 600 + " It has 100,000 inhabitants."
+        ctx = context_of(description=text[:600], description_full=text, description_chars=len(text))
+        shown = RT.render_web(ctx)
+        assert text in shown and f"first {len(text)} of {len(text)} characters" in shown
+        clause = "It has 100,000 inhabitants."
+        assert parse(answer("KEEP", modern_text=clause), ctx).modern_text == clause
 
     def test_the_records_that_stay_are_listed_for_the_text_and_image_lanes(self) -> None:
         def web(verdict: str, modern: str | None) -> dict[str, Any]:
