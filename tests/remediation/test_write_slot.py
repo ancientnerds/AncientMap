@@ -2,7 +2,8 @@
 production write wait or stop, is a dead holder named and never cleared silently, and does nothing
 run in the night window or without today's restore drill?
 
-The clock and the drill report are replaced; every command is a real child process.
+The clock, the drill report and the server's open transactions are replaced; every command is a real
+child process. The slot needs a Windows job object, so the module runs on the workstation only.
 """
 
 from __future__ import annotations
@@ -10,11 +11,17 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import psutil
 import pytest
+
+if sys.platform != "win32":
+    pytest.skip("the write slot needs a Windows job object", allow_module_level=True)
 
 REPO = Path(__file__).resolve().parents[2]
 for _path in (REPO, REPO / "scripts" / "remediation"):
@@ -32,7 +39,8 @@ PY = sys.executable
 def slot(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(S, "campaign_dir", lambda: tmp_path)
     monkeypatch.setattr(S, "utcnow", lambda: NOON)
-    monkeypatch.setattr(S, "read_drill", lambda: GOOD)
+    monkeypatch.setattr(S, "read_drill", lambda: GOOD.strip())
+    monkeypatch.setattr(S, "open_transactions", list)
     monkeypatch.setattr(S, "POLL_SECONDS", 0.05)
     return tmp_path
 
@@ -54,6 +62,25 @@ def hold(folder: Path, pid: int, created: float, **more: Any) -> None:
         "at": "2026-12-21T11:00:00+00:00", "processes": [[pid, created]], **more,
     }  # fmt: skip
     (folder / S.SLOT).write_text(json.dumps(record), encoding="utf-8")
+
+
+def driver(folder: Path) -> str:
+    """The command line's code over `folder`, for a slot process of its own (`python -c`)."""
+    return (
+        "import sys, datetime as d; from pathlib import Path\n"
+        f"sys.path[:0] = [{str(REPO)!r}, {str(REPO / 'scripts' / 'remediation')!r}]\n"
+        "import write_slot as S\n"
+        f"S.campaign_dir = lambda: Path({str(folder)!r})\n"
+        "S.utcnow = lambda: d.datetime(2026, 12, 21, 12, tzinfo=d.UTC)\n"
+        "S.read_drill = lambda: S.GOOD_VERDICT; S.POLL_SECONDS = 0.02\n"
+    )
+
+
+def until(holds: Callable[[], object], seconds: float = 30) -> None:
+    deadline = time.monotonic() + seconds
+    while not holds():
+        assert time.monotonic() < deadline, "it never happened"
+        time.sleep(0.05)
 
 
 def dead_pid() -> int:
@@ -118,17 +145,11 @@ class TestTheHeldSlot:
 
     def test_two_callers_at_once_never_overlap(self, slot: Path) -> None:
         """Real processes over one folder: every start is followed by its own end."""
-        driver = (
-            "import sys, datetime as d; from pathlib import Path\n"
-            f"sys.path[:0] = [{str(REPO)!r}, {str(REPO / 'scripts' / 'remediation')!r}]\n"
-            "import write_slot as S\n"
-            f"S.campaign_dir = lambda: Path({str(slot)!r})\n"
-            "S.utcnow = lambda: d.datetime(2026, 12, 21, 12, tzinfo=d.UTC)\n"
-            "S.read_drill = lambda: S.GOOD_VERDICT; S.POLL_SECONDS = 0.02\n"
+        code = driver(slot) + (
             "sys.exit(S.main(['--owner', sys.argv[1], '--stamp', 's', '--wait', '60', '--',"
             " sys.executable, '-c', 'import time; time.sleep(0.2)']))"
         )
-        callers = [subprocess.Popen([PY, "-c", driver, name]) for name in ("a", "b", "c")]
+        callers = [subprocess.Popen([PY, "-c", code, name]) for name in ("a", "b", "c")]
         assert [caller.wait(timeout=80) for caller in callers] == [0, 0, 0]
         rows = log(slot)
         assert [row["event"] for row in rows] == ["start", "end"] * 3
@@ -151,15 +172,6 @@ class TestADeadHolder:
         assert ask(PY, "-c", "pass") == S.EXIT_REFUSED
         assert S.main(["--owner", "cards", "--clear-dead"]) == 0
 
-    def test_a_holder_whose_command_still_runs_is_not_dead(self, slot: Path) -> None:
-        """The slot process was killed, its write goes on: never cleared under it."""
-        hold(slot, dead_pid(), 1.0)
-        record = json.loads((slot / S.SLOT).read_text(encoding="utf-8"))
-        record["processes"].append(list(S.identity_of_this_process()))
-        (slot / S.SLOT).write_text(json.dumps(record), encoding="utf-8")
-        assert S.main(["--owner", "cards", "--clear-dead"]) == S.EXIT_REFUSED
-        assert (slot / S.SLOT).exists()
-
     def test_clear_dead_frees_the_slot_and_leaves_the_record(
         self, slot: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
@@ -180,6 +192,96 @@ class TestADeadHolder:
     def test_clear_dead_takes_no_command(self, slot: Path) -> None:
         with pytest.raises(SystemExit):
             S.main(["--owner", "cards", "--clear-dead", "--", PY, "-c", "pass"])
+
+    def test_clear_dead_waits_for_what_the_server_still_runs(
+        self, slot: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        hold(slot, dead_pid(), 1.0)
+        monkeypatch.setattr(S, "open_transactions", lambda: ["pid 7 since 12:00: UPDATE x"])
+        assert S.main(["--owner", "cards", "--clear-dead"]) == S.EXIT_REFUSED
+        assert "UPDATE x" in capsys.readouterr().err
+        assert (slot / S.SLOT).exists() and log(slot) == []
+
+    def test_a_server_that_does_not_answer_clears_nothing(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def lost(*_a: Any, **_k: Any) -> Any:
+            raise S.OutcomeUnknown("x")
+
+        monkeypatch.setattr(S, "send", lost)
+        with pytest.raises(S.SlotError, match="60 s"):
+            S.open_transactions()
+        failed = subprocess.CompletedProcess([], 255, "", "connection refused")
+        monkeypatch.setattr(S, "send", lambda *a, **k: failed)
+        with pytest.raises(S.SlotError, match="connection refused"):
+            S.open_transactions()
+
+    def test_a_second_clearing_never_frees_the_slot_of_a_new_holder(
+        self, slot: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Two callers saw the same dead holder; before the second clears, the first has cleared
+        and a third holds the slot."""
+        hold(slot, dead_pid(), 1.0)
+        third = {**json.loads((slot / S.SLOT).read_text(encoding="utf-8")), "id": "third",
+                 "owner": "fields", "processes": [S.identity_of_this_process()]}  # fmt: skip
+
+        def the_others_go_first() -> list[str]:
+            monkeypatch.setattr(S, "open_transactions", list)
+            S.clear_dead(slot, "first")
+            assert S.take(slot, third) is None
+            return []
+
+        monkeypatch.setattr(S, "open_transactions", the_others_go_first)
+        assert S.main(["--owner", "second", "--clear-dead"]) == S.EXIT_REFUSED
+        assert "fields" in capsys.readouterr().err
+        assert json.loads((slot / S.SLOT).read_text(encoding="utf-8"))["id"] == "third"
+        assert [(row["event"], row["owner"]) for row in log(slot)] == [("cleared-dead", "first")]
+
+
+class TestWhatTheCommandStarts:
+    """The write is a grandchild of the slot (bash starts python, python starts ssh)."""
+
+    def start(self, slot: Path, command_waits: bool) -> tuple[subprocess.Popen[bytes], int]:
+        """A slot process whose command starts a grandchild; the grandchild's process number."""
+        write = (
+            "import os, pathlib, time; p = pathlib.Path('.'); "
+            "(p / 'tmp').write_text(str(os.getpid())); os.replace('tmp', 'pid')\n"
+            "for _ in range(600):\n    time.sleep(0.05)\n    if (p / 'go').exists(): break\n"
+            "(p / 'written').write_text('x')"
+        )
+        command = (
+            f"import subprocess, sys; g = subprocess.Popen([sys.executable, '-c', {write!r}]); "
+            f"{'g.wait(); ' if command_waits else ''}sys.exit(7)"
+        )
+        code = driver(slot) + (
+            "sys.exit(S.main(['--owner', 'cards', '--stamp', 's', '--', sys.executable, '-c',"
+            f" {command!r}]))"
+        )
+        holder = subprocess.Popen([PY, "-c", code], cwd=slot)
+        until((slot / "pid").exists)
+        return holder, int((slot / "pid").read_text())
+
+    def test_no_write_outlives_a_killed_slot(self, slot: Path) -> None:
+        holder, write = self.start(slot, command_waits=True)
+        slot_pid = json.loads((slot / S.SLOT).read_text(encoding="utf-8"))["processes"][0][0]
+        psutil.Process(slot_pid).kill()
+        holder.wait(timeout=30)
+        until(lambda: not psutil.pid_exists(write), 10)
+        assert not (slot / "written").exists()
+        assert S.main(["--owner", "cards", "--clear-dead"]) == 0
+
+    def test_the_slot_is_held_until_what_the_command_left_behind_has_ended(
+        self, slot: Path
+    ) -> None:
+        holder, write = self.start(slot, command_waits=False)
+        time.sleep(1)  # the command itself ended long ago
+        assert psutil.pid_exists(write)
+        assert ask(PY, "-c", "pass") == S.EXIT_REFUSED
+        assert [row["event"] for row in log(slot)] == ["start"]
+        (slot / "go").touch()
+        assert holder.wait(timeout=30) == 7
+        assert (slot / "written").exists() and not (slot / S.SLOT).exists()
+        assert [row["event"] for row in log(slot)] == ["start", "end"]
 
 
 class TestTheNightWindow:
@@ -215,7 +317,7 @@ class TestTheNightWindow:
 
 class TestTheRestoreDrill:
     @pytest.mark.parametrize(
-        "report", ["", "VERDICT: FAILED - do not proceed.\n", GOOD + "VERDICT: FAILED\n"]
+        "report", ["", "VERDICT: FAILED - do not proceed.", GOOD + "VERDICT: FAILED"]
     )
     def test_no_good_verdict_today_refuses_and_frees_the_slot(
         self, slot: Path, monkeypatch: pytest.MonkeyPatch, report: str
@@ -224,20 +326,43 @@ class TestTheRestoreDrill:
         assert ask(PY, "-c", "pass") == S.EXIT_REFUSED
         assert log(slot) == [] and not (slot / S.SLOT).exists()
 
+    @pytest.mark.parametrize(
+        ("found", "script"),
+        [(S.NO_REPORT, "00_restore_drill.sh"), (S.NO_DUMP, "DO_DRILL=1 ./00_backup_and_drill.sh")],
+    )
+    def test_a_missing_drill_names_the_script_that_mends_it(
+        self,
+        slot: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        found: str,
+        script: str,
+    ) -> None:
+        monkeypatch.setattr(S, "read_drill", lambda: found)
+        assert ask(PY, "-c", "pass") == S.EXIT_REFUSED
+        assert script in capsys.readouterr().err
+        assert log(slot) == [] and not (slot / S.SLOT).exists()
+
     def test_the_verdict_is_the_one_the_drill_script_prints(self) -> None:
         script = REPO / "scripts" / "remediation" / "00_restore_drill.sh"
         assert f'echo "{S.GOOD_VERDICT}"' in script.read_text(encoding="utf-8")
 
-    def test_a_report_that_does_not_exist_reads_as_none_and_a_dead_server_raises(
+    def test_the_report_is_read_and_a_server_that_does_not_answer_refuses(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         def answer(code: int, out: str = "", err: str = ""):  # type: ignore[no-untyped-def]
             return lambda *a, **k: subprocess.CompletedProcess(a, code, out, err)
 
+        def silent(*a: Any, **k: Any) -> Any:
+            raise subprocess.TimeoutExpired("ssh", 60)
+
         monkeypatch.setattr(S.subprocess, "run", answer(0, S.NO_REPORT + "\n"))
-        assert S.read_drill() == ""
+        assert S.read_drill() == S.NO_REPORT
         monkeypatch.setattr(S.subprocess, "run", answer(0, GOOD))
-        assert S.read_drill() == GOOD
+        assert S.read_drill() == GOOD.strip()
+        monkeypatch.setattr(S.subprocess, "run", silent)
+        with pytest.raises(S.SlotError, match="60 s"):
+            S.read_drill()
         monkeypatch.setattr(S.subprocess, "run", answer(255, "", "connection timed out"))
         with pytest.raises(S.SlotError, match="connection timed out"):
             S.read_drill()
