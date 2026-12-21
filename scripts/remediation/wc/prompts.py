@@ -119,9 +119,8 @@ Answer ONLY these sentences again. A page that failed to fetch stays failed: use
 
 #: What every brief says of the shared Wikipedia cache (`{wiki_cache}`: the repo-relative directory
 #: of `output/remediation/final-2026-10-08/wiki_cache`, filled once by one serial fetcher). The
-#: agents read the site's Wikipedia text from disk and fetch every other source live, one request at
-#: a time: four or more parallel fetchers got the office IP throttled (403/429) on 2026-10-07, and
-#: a throttled fetch is no finding. The cache is a reading aid only: code checks every quote against
+#: agents read the site's Wikipedia text from disk and every other source through the machine's one page
+#: store (`web_rules.POLITENESS`); a throttled fetch is no finding. The cache is a reading aid only: code checks every quote against
 #: the live page it fetches itself. A brief is printed for the agent and is no part of an exported
 #: prompt, so a change here makes no answer stale.
 #:
@@ -171,7 +170,7 @@ if it were the only one.
 Read ONLY your prompt files: {handoff}/{batch}/MANIFEST.jsonl lists them, one JSON line per \
 question with its "label" (the site id) and its "prompt_path" (relative to {handoff}). Open no \
 other file of the repository (the Wikipedia cache named below is the one exception) - no other batch, nothing else under output/ or docs/, no database, \
-no git history. Your evidence is your own web research (WebSearch, WebFetch), as each prompt says. \
+no git history. Your evidence is your own web research (WebSearch, web_store.py read), as each prompt says. \
 Run every command below from the repository root, {repo}.
 
 {wiki_cache_note}
@@ -284,7 +283,7 @@ refuses a verifier whose name checked or verified the site before.
 Read ONLY your prompt files: {handoff}/{batch}/MANIFEST.jsonl lists them, one JSON line per \
 question with its "label" (the site id) and its "prompt_path" (relative to {handoff}). Open no \
 other file of the repository (the Wikipedia cache named below is the one exception) - no other batch, nothing else under output/ or docs/, no database, \
-no git history. Your evidence is your own web research (WebSearch, WebFetch). Run every command \
+no git history. Your evidence is your own web research (WebSearch, web_store.py read). Run every command \
 below from the repository root, {repo}.
 
 {wiki_cache_note}

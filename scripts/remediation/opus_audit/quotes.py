@@ -32,7 +32,8 @@ source's readings (`Source.texts`), and the reading that held it is recorded:
 
 **A verdict counts** only when it has at least one quote and every quote is found.
 
-URLs are fetched once each (`collect`), with the project's User-Agent, following redirects, and
+URLs are fetched once each (`collect`) through the shared page store (`web_store.py`, the client of
+`http_client`), with the project's User-Agent, following redirects, and
 kept under `pages/<sha256 of the URL>.body` (the raw bytes) beside `pages/<sha256>.json` (the URL,
 status, final URL, Content-Type, time, size and sha256 of the body). A URL written with `&amp;` where
 `&` was meant is the same URL: it is fetched and keyed as `&`, and the quote's record says so.
@@ -73,8 +74,6 @@ from pipeline.utils.http import is_public_http_url  # noqa: E402 - Lyra's own SS
 HEADERS = {"User-Agent": USER_AGENT}
 #: Seconds between two requests to one host. A chosen courtesy, not a measured limit.
 PACE_SECONDS = 1.0
-#: The whole request, redirects included, may take this long before it is a failed fetch.
-TIMEOUT_SECONDS = 60.0
 #: Production. The audit does not touch it, and a page of the database under audit is no evidence.
 PRODUCTION_HOSTS = frozenset({"ancientnerds.com", "www.ancientnerds.com"})
 
@@ -338,7 +337,10 @@ def collect(
 
     `client` is an `httpx.Client` (`http_client`) or any object with the same `get(url)` whose
     response has `status_code`, `url`, `headers` and `content`; `errors` are the exceptions its
-    failed fetch raises (lane WC fetches with `requests`, `wc/answers.Client`)."""
+    failed fetch raises. A client that is `paced` (`web_store.StoreClient`) waits in the machine's
+    queue itself, so no pause is added here to a page the store holds."""
+    if getattr(client, "paced", False):
+        pace = 0.0
     counts = {"fetched": 0, "cached": 0, "not fetched": 0}
     last: dict[str, float] = {}
     for url in sorted({canonical_url(u)[0] for u in urls}):
@@ -397,13 +399,10 @@ def page_index(urls: Iterable[str], pages: Path) -> list[dict[str, Any]]:
 
 
 def http_client(user_agent: str = USER_AGENT) -> httpx.Client:
-    """The audit's client. A caller that asks the web under its own name passes its User-Agent
-    (lane WB's pilot judge: `AncientMapRemediation/1.0 (research)`, no personal data)."""
-    return httpx.Client(
-        headers={**HEADERS, "User-Agent": user_agent},
-        follow_redirects=True,
-        timeout=TIMEOUT_SECONDS,
-    )
+    """The checks' client: the shared page store and the machine's one queue (`web_store.py`)."""
+    from web_store import StoreClient  # it reads a page with this module
+
+    return StoreClient(user_agent)
 
 
 # ------------------------------------------------------------------------------ the check

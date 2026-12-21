@@ -173,7 +173,7 @@ the only one.
 Read ONLY your prompt files: {handoff}/{batch}/MANIFEST.jsonl lists them, one JSON line per \
 question with its "label" (the site id) and its "prompt_path" (relative to {handoff}). Open no \
 other file of the repository (the Wikipedia cache named below is the one exception) - no other batch, nothing else under output/ or docs/, no database, \
-no git history. Your evidence is your own web research (WebSearch, WebFetch), as each prompt says. \
+no git history. Your evidence is your own web research (WebSearch, web_store.py read), as each prompt says. \
 Run every command below from the repository root, {repo}.
 
 {wiki_cache_note}

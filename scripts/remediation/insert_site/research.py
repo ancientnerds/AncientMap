@@ -843,6 +843,7 @@ def _read_attempts(run: Path) -> list[dict[str, Any]]:
                 f"{len(check.malformed)} malformed, {len(check.orphans)} orphan answer(s) - every "
                 "answer is validated before anything is imported"
             )
+        sha256 = {line["label"]: line["prompt_sha256"] for line in OH.manifest(handoff)}
         for batch_id, labels in sorted(record["batches"].items()):
             for qid in labels:
                 asked = record["asked"][qid]
@@ -858,7 +859,11 @@ def _read_attempts(run: Path) -> list[dict[str, Any]]:
                     record["exported_at"],
                 )
                 answer = OH.read_answer(
-                    handoff, batch_id=batch_id, stage=STAGE, label=qid, prompt=prompt
+                    handoff,
+                    batch_id=batch_id,
+                    stage=STAGE,
+                    label=qid,
+                    prompt=WR.as_asked(prompt, sha256[qid]),
                 )
                 problem = HO.role_problem(RULE, answer)
                 if problem is not None:

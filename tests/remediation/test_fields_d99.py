@@ -147,6 +147,33 @@ class TestTheSources:
         assert D99.article_url("hr", "Sisak (grad)") == "https://hr.wikipedia.org/wiki/Sisak_(grad)"
 
 
+class TestTheBundle:
+    def test_every_site_gets_its_file_and_a_refused_one_is_named(self, tmp_path: Path) -> None:
+        harvest = tmp_path / "harvest"
+        harvest.mkdir()
+        (harvest / D99.H.SITES_FILE).write_text(
+            "".join(
+                json.dumps(dict.fromkeys(D99.H.SITE_KEYS) | {"site_id": site_id}) + "\n"
+                for site_id in ("a", "b")
+            ),
+            encoding="utf-8",
+        )
+
+        def render(site_id: str, *, harvest: Path, sites: dict[str, object]) -> str:
+            assert set(sites) == {"a", "b"}
+            if site_id == "b":
+                raise D99.D99Error("b: its article is not in the cache")
+            return "=== the sources of a"
+
+        out = tmp_path / "out"
+        done = D99.bundle(["a", "b"], out, harvest=harvest, render=render)
+        assert (done["written"], done["refused"]) == (1, 1)
+        assert (out / "a.txt").read_text(encoding="utf-8") == "=== the sources of a\n"
+        assert not (out / "b.txt").exists()
+        record = json.loads((out / "BUNDLE.json").read_text(encoding="utf-8"))
+        assert record["refused"] == {"b": "b: its article is not in the cache"}
+
+
 class TestTheBrief:
     def test_a_d99_run_is_told_its_start_is_empty_and_not_the_recheck_warning(
         self, tmp_path: Path

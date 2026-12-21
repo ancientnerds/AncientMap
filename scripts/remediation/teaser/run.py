@@ -2278,7 +2278,7 @@ _ROLE_FIX = {
 }
 #: Added to the brief of a web agent (a verifier, the pilot's judge, the adversarial reviewer): the
 #: site's Wikipedia text is cached once for all lanes (`wiki_cache/INDEX.jsonl`), the other pages are
-#: fetched live, and Wikimedia throttles this office IP at four parallel readers (memory 2026-10-07).
+#: read through the machine's one page store (`web_rules.POLITENESS`).
 #: The cached article is where the card came from, so for these roles it is a reading aid and never
 #: the confirmation (`web_rules.VERIFIER_RULE`: calibration teaser-2026-10-09, where no verifier
 #: searched outside it and 17 of 20 known contradictions were only on other pages).
@@ -2391,9 +2391,6 @@ def role_brief(run: Path, spec: Spec, record: Mapping[str, Any], batch_id: str) 
 
 #: The agents that may read the web: the verifier, the pilot's judge and the adversarial reviewer.
 WEB_KINDS = ("verifier", "judge", "adversary")
-#: A web agent reads at most this many pages at the same time (Wikimedia throttles this office IP
-#: from four parallel readers).
-MAX_PARALLEL_WEB = 3
 
 
 def agent_jobs(run: Path, handoff: Path) -> list[dict[str, Any]]:
@@ -2418,7 +2415,7 @@ def agent_jobs(run: Path, handoff: Path) -> list[dict[str, Any]]:
             "model": fixed["model"],
             "effort": fixed["effort"],
             "questions": len(members),
-            "max_parallel": MAX_PARALLEL_WEB if web else None,
+            "max_parallel": WR.MAX_PARALLEL_WEB if web else None,
             "brief": role_brief(run, spec, record, batch_id),
         }
         for batch_id, members in sorted(record["batches"].items())

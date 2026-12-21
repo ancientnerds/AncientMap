@@ -11,7 +11,7 @@ project's site), for one quote and one URL:
     ./.venv/Scripts/python.exe scripts/remediation/quote_check.py --url URL --quote-file Q.txt
     ./.venv/Scripts/python.exe scripts/remediation/quote_check.py --url URL --quote "the words"
 
-One request, with the lanes' User-Agent. It prints one JSON object - `ok`, `outcome` (`found`,
+At most one request, through the shared page store (`web_store.py`). It prints one JSON object - `ok`, `outcome` (`found`,
 `not found`, `source refused`, `fetch failed`, ...) and, for a quote that is not found, `hint`: the
 longest start of the quote the page does hold and what the page says next, so a quote copied
 inexactly can be corrected from the page. Exit 0 when the quote is found, 1 when not, 2 for a
@@ -40,6 +40,7 @@ for _path in (ROOT, ROOT / "scripts" / "remediation"):
 import research_web  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 from wc.answers import url_problem  # noqa: E402 - lane WC's source rule, by code
+from web_queue import WikimediaThrottled  # noqa: E402
 
 #: What a hint shows of the page after the part of the quote it holds.
 HINT_CHARS = 120
@@ -121,7 +122,11 @@ def main(argv: Iterable[str] | None = None) -> int:
         tempfile.TemporaryDirectory() as tmp,
         Q.http_client(research_web.USER_AGENT) as client,
     ):
-        result = self_check(args.url, quote, client, Path(tmp) / "pages")
+        try:
+            result = self_check(args.url, quote, client, Path(tmp) / "pages")
+        except WikimediaThrottled as exc:
+            print(f"REFUSED: {exc}", file=sys.stderr)
+            return 2
     print(json.dumps(result, ensure_ascii=False, indent=1, sort_keys=True))
     return 0 if result["ok"] else 1
 

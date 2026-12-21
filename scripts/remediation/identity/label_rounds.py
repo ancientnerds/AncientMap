@@ -36,6 +36,7 @@ for _root in (str(_HERE.parents[3]), str(_HERE.parents[1])):
 import calibrate_claude as CC  # noqa: E402
 import opus_handoff as OH  # noqa: E402
 import roles as RO  # noqa: E402
+import web_rules as WR  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 
 from identity import common  # noqa: E402
@@ -361,6 +362,7 @@ def read_answers(
             f"{len(check.malformed)} malformed, {len(check.orphans)} orphan(s)) - run "
             "`opus_handoff.py validate` and have the questions answered first"
         )
+    asked = {line["label"]: line["prompt_sha256"] for line in OH.manifest(handoff)}
     answers: dict[str, OH.Answer] = {}
     for batch_id, labels in record.batches.items():
         for label in labels:
@@ -369,7 +371,7 @@ def read_answers(
                 batch_id=batch_id,
                 stage=stage,
                 label=label,
-                prompt=prompt_of(label, record.earlier.get(label)),
+                prompt=WR.as_asked(prompt_of(label, record.earlier.get(label)), asked[label]),
             )
     return answers
 

@@ -208,8 +208,7 @@ TRUNCATION_MARKER = (
 
 #: The User-Agent this client sends, re-exported under this module's own name so the string is
 #: visible where the request is built. `census.fetch.USER_AGENT` is the project's one spelling of
-#: it: `AncientNerdsSiteAudit/1.0 (https://ancientnerds.com; database audit;
-#: ancient.nerds@protonmail.com)` - a named client, a real site and a contact address.
+#: it (`research_web.USER_AGENT` since 2026-12-21) - a named client and a real site, no mailbox.
 #:
 #: Why this is pinned here: overpass-api.de answers a request it will not serve with 89 bytes of
 #: plain text (`output/remediation/phase3_pilot/evidence/Didnauri%2Foverpass_shiraki.txt`):
@@ -217,7 +216,7 @@ TRUNCATION_MARKER = (
 #:     Please include a meaningful User-Agent string with your requests to avoid rate-limiting.
 #:
 #: The pilot's own client did send one (`http_get.py:UA`, `AncientMap-Phase3-Pilot/1.0
-#: (https://github.com/ancientnerds; martin@example.invalid)`) and still got that body - with
+#: (https://github.com/ancientnerds; <a mailbox>)`) and still got that body - with
 #: **HTTP 429** from `overpass.kumi.systems` (`fetch_log.jsonl`, 2026-09-20T22:22:35), i.e. it is
 #: this service's rate-limit body, not proof of a missing header. "Meaningful" is the service's
 #: word and no source states what satisfies it: whether the runner's own string is accepted is

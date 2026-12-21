@@ -21,10 +21,10 @@ additions. A page that is not a Wikipedia page and shares a run of 25 words with
 description is a copy of our own text (`licences.is_mirror`, the Phase-4 mirror rule), and a quote on
 it does not count. And the quote's title, which the citation list publishes, must stand in the page's
 text (its heading, whitespace and case aside): a title the page does not carry does not count
-either, so no invented or garbled title reaches a citation. The fetcher is
-`requests` with the User-Agent `AncientMapRemediation/1.0 (research)` (no personal data in any
-request): measured on 2026-09-26, httpx with that User-Agent is answered 403 by en/de.wikipedia.org,
-britannica.com and whc.unesco.org, which answer requests 200 (`FETCH_MEASURED`).
+either, so no invented or garbled title reaches a citation. The fetcher is the shared page store
+(`web_store.py`), which asks over `requests`: measured on 2026-09-26, httpx with the bare User-Agent
+`AncientMapRemediation/1.0 (research)` was answered 403 by en/de.wikipedia.org, britannica.com and
+whc.unesco.org, which answered requests 200 (`FETCH_MEASURED`).
 
 **A write answer** (`parse_write`, lane WN, 2026-10-01) is one JSON object `{site_id, sentences, note}`
 where each sentence is `{text, quotes, note}`: 2 to 6 sentences an agent wrote for a site that has no
@@ -61,7 +61,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
-import requests
+import httpx
 
 _HERE = Path(__file__).resolve()
 REPO = _HERE.parents[3]
@@ -70,6 +70,7 @@ for _root in (str(REPO), str(REPO / "scripts" / "remediation")):
         sys.path.insert(0, _root)
 
 import research_web  # noqa: E402
+import web_store  # noqa: E402
 from acceptance.answers import AnswerError, Quote, check_quotes, load_object  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 from phase4 import licences, wc4  # noqa: E402 - Phase 4's deny list and mirror rule; lane WC
@@ -143,23 +144,16 @@ DENIED = "denied source"
 
 
 # ------------------------------------------------------------------------------ the fetcher
-class Client:
-    """What `opus_audit/quotes.collect` needs of a client - `get(url)` with `status_code`, `url`,
-    `headers` and `content` - over `requests`, every GET bounded by the quote check's timeout."""
+class Client(web_store.StoreClient):
+    """The lane's client: the shared page store and the machine's one queue, over `requests` for the
+    hosts of `FETCH_MEASURED` (`web_queue.RequestsWire`)."""
 
     def __init__(self) -> None:
-        self.session = requests.Session()
-        self.session.headers.update({"User-Agent": USER_AGENT})
-
-    def get(self, url: str) -> requests.Response:
-        return self.session.get(url, timeout=Q.TIMEOUT_SECONDS, allow_redirects=True)
-
-    def close(self) -> None:
-        self.session.close()
+        super().__init__(USER_AGENT)
 
 
 #: The errors a failed fetch raises: `collect` records them as the page's failure.
-FETCH_ERRORS = (requests.RequestException,)
+FETCH_ERRORS = (httpx.HTTPError,)
 
 
 # ------------------------------------------------------------------------------ the shapes

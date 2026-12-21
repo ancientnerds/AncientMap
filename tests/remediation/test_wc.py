@@ -763,7 +763,7 @@ def test_a_found_quote_whose_title_the_page_does_not_carry_does_not_count(tmp_pa
 def test_the_fetcher_speaks_with_the_projects_user_agent_and_no_personal_data() -> None:
     client = A.Client()
     try:
-        assert client.session.headers["User-Agent"] == research_web.USER_AGENT
+        assert client.headers["User-Agent"] == research_web.USER_AGENT
     finally:
         client.close()
     assert "@" not in A.USER_AGENT
@@ -841,16 +841,19 @@ def test_a_failed_fetch_is_recorded_and_its_quote_does_not_count(tmp_path: Path)
 #: state not checked for destruction, a figure not checked against other measures, an attribution not
 #: checked against the literature, UNSUPPORTED after too narrow a search, a definite phrase not traced
 #: to its antecedent); the brief carries a check against each. The re-seals are wc-pj-1o2/2o2.
+#: CHECK_BRIEF, VERIFY_BRIEF and both WIKI_CACHE_NOTEs re-pinned 2026-12-21: an agent reads every page
+#: through the machine's page store (`web_rules.POLITENESS`) and no longer with curl or WebFetch. A
+#: brief is no part of an exported prompt: no answer goes stale.
 PINS = {
     "CHECK_QUESTION": "7a7bec8e58f53f5e2f65f6c90ac02ecc345bab6da60cbd6ef78cd4ff9de971c7",
     "REASK_BLOCK": "e1c324db3e2571e70c42bf31f6d5594524014eec67ac0093b9afb0901c92960d",
-    "CHECK_BRIEF": "8a779ead21e737b91aad81e15cf4853a9f23f86f050c118f5221626aa62466dc",
+    "CHECK_BRIEF": "89fea196348c45e4a051e7d3ee1f4f1b25bb3190d3d49635722eccb0295182a4",
     "VERIFY_QUESTION": "f2f88204af84597a7ce792bfb364b8d67c696a6c83c0d47814c050a024dc5a82",
-    "VERIFY_BRIEF": "a74b7213caceb2cbcc373429dad4f6a1ec42a0e89d1acce8773ceac7f7c06d0d",
+    "VERIFY_BRIEF": "3fa008a8d68e5bed939b6a67389f22e02d47b9af913d1adf27b4654f1ce730be",
     "JUDGE_QUESTION": "cfedf7e933a6a7ab7214e71ac7597049dd006c5e5e5dbe0f62dc064666baefdb",
     "JUDGE_BRIEF": "b6f16823792ad9d590ad48a0809ef4e2258871be6d5db33101c520e9421f55fe",
-    "WIKI_CACHE_NOTE": "f3bcd218d96ac2a764f33854083ca1f1c2d5df36576c3fac821869b39f1b00ee",
-    "WIKI_CACHE_NOTE_WRITER": "746aa07c4f69f99ee1f7c19c91ccfffb7ea5ad427bc282479f9be71bb05fec1d",
+    "WIKI_CACHE_NOTE": "e893cc47bca85e03ef13e85d1e98b0fba8642f5585f2a4a87fe8b3859b0b7713",
+    "WIKI_CACHE_NOTE_WRITER": "04d0be54a731818e44768e50f3101c4f56bcba2758263cff4553ad400a9d72ad",
 }
 
 

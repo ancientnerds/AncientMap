@@ -518,6 +518,7 @@ def test_the_research_round_asks_one_question_per_candidate(screened: dict[str, 
         and "--answered-by sonnet-dispute-ds-0001" in text
     )
     assert "Opus" not in text
+    assert "web_store.py read --url" in text and "curl -A" not in text
 
 
 def test_check_answer_reports_the_shape_and_the_quotes_of_each_position(

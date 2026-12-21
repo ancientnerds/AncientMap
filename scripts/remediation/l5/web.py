@@ -21,11 +21,11 @@ from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 import httpx
+import research_web
 
 from pipeline.lyra.prospector.wiki import BATCH, WIKIPEDIA_API, _parse_query
 
-USER_AGENT = "AncientMapRemediation/1.0 (research; https://ancientnerds.com)"
-TIMEOUT_SECONDS = 60.0
+USER_AGENT = research_web.USER_AGENT
 
 #: The query `resolve_titles` sends (pipeline.lyra.prospector.wiki), parameter for parameter.
 QUERY = {
@@ -42,9 +42,8 @@ Resolver = Callable[[list[str]], dict[str, dict[str, Any]]]
 
 
 def client() -> httpx.Client:
-    return httpx.Client(
-        headers={"User-Agent": USER_AGENT}, follow_redirects=True, timeout=TIMEOUT_SECONDS
-    )
+    """The shared page store and the machine's one queue (`web_store.py`)."""
+    return research_web.client()
 
 
 def resolution(record: Any) -> dict[str, Any]:
