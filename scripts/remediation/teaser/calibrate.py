@@ -36,7 +36,7 @@ cards of the production export and a file of vetted shorts-v1 cards (`--base-car
               `teaser-gold/ADJUDICATION.json` (`verified_cards`: clean, disputed, contradicted).
     standing  how a role's verdict stands: passed, or released (a release that still rests on what
               it was made on). Refused otherwise - this is what a gate asks. A role an owner move
-              without calibration put on its model (D153, D157) has no verdict (D154): it
+              without calibration put on its model (D153, D157, D159) has no verdict (D154): it
               stands by that decision, and `standing` says so (`roles.owner_standing`).
 
     T=scripts/remediation/teaser/calibrate.py     D=output/remediation/calibration/teaser-<id>
@@ -2035,7 +2035,7 @@ def standing(run_dir: Path, role: str) -> dict[str, str]:
     failed verdict with a tier move, a held one without a release and a role without a verdict do
     not stand.
 
-    A role that stands by the owner's decision (`roles.owner_standing`: D153 and D157 moved it
+    A role that stands by the owner's decision (`roles.owner_standing`: D153, D157 and D159 moved it
     with no calibration, D154) has no verdict in `run_dir` or anywhere else: the answer is
     that decision, in words, with no `calibration_id`."""
     by_owner = RO.owner_standing(role)

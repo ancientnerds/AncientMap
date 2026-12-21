@@ -24,7 +24,8 @@ for _path in (REPO / "output" / "remediation" / "tools", REPO / "scripts" / "rem
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-from wc import answers as A  # noqa: E402 - scripts/remediation is on sys.path by wc_fixtures
+import opus_handoff as OH  # noqa: E402 - scripts/remediation is on sys.path by wc_fixtures
+from wc import answers as A  # noqa: E402
 from wc import enrich as E  # noqa: E402
 from wc import prompts_enrich as PE  # noqa: E402
 
@@ -326,7 +327,31 @@ def test_a_text_an_earlier_write_made_and_a_fable_write_changed_names_both() -> 
     ):
         assert WC4.union_ai_system(earlier, fable) == both == WC4.union_ai_system(fable, earlier)
         assert "anthropic/claude-fable-5-2" in both
-    # every pair of accepted disclosures has a union, and it is an accepted disclosure
+
+
+def test_a_text_an_earlier_write_made_and_an_opus_5_6_write_changed_names_both() -> None:
+    """Owner decision D159 (2026-12-21): the write that changes a text is Opus 5.6's, whoever
+    wrote it before. The union names the earlier models and Opus 5.6 - a MiniMax text too, for
+    which no earlier string names Opus 5.6 - and is the same string whichever write comes first."""
+    new = M.ai_system_for([OH.OPUS_5_6_MODEL])
+    for earlier, both in (
+        (new, new),
+        (M.AI_SYSTEM_OPUS, M.ai_system_for([OH.OPUS_MODEL, OH.OPUS_5_6_MODEL])),  # of 2026-09
+        (M.AI_SYSTEM_CLAUDE_OPUS, M.ai_system_for([OH.OPUS_MODEL, OH.OPUS_5_6_MODEL])),
+        (M.AI_SYSTEM_CLAUDE_FABLE, M.ai_system_for([OH.FABLE_MODEL, OH.OPUS_5_6_MODEL])),
+        (
+            M.AI_SYSTEM_CLAUDE,
+            M.ai_system_for([OH.OPUS_MODEL, OH.SONNET_MODEL, OH.OPUS_5_6_MODEL]),
+        ),
+        (M.AI_SYSTEM, M.AI_SYSTEM_OPUS_5_6),  # a lane-WN text a MiniMax agent wrote
+        (M.AI_SYSTEM_FABLE, M.AI_SYSTEM_OPUS_5_6_FABLE),
+        (M.AI_SYSTEM_OPUS_5_6, M.AI_SYSTEM_OPUS_5_6),
+    ):
+        assert WC4.union_ai_system(earlier, new) == both == WC4.union_ai_system(new, earlier)
+        assert "anthropic/claude-opus-5-6" in both
+
+
+def test_every_pair_of_accepted_disclosures_has_an_accepted_union() -> None:
     for one in M.AI_SYSTEMS:
         for other in M.AI_SYSTEMS:
             assert WC4.union_ai_system(one, other) in M.AI_SYSTEMS

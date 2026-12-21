@@ -1,14 +1,14 @@
-"""Owner moves without calibration: owner decisions D153 and D154 of 2026-11-10 and D157 of
-2026-11-11, on the role registry as it is.
+"""Owner moves without calibration: owner decisions D153 and D154 of 2026-11-10, D157 of 2026-11-11
+and D159 of 2026-12-21, on the role registry as it is.
 
 D153: every role answers on `claude-fable-5-2`; D157 (the Fable quota is used up): every role answers
-on `claude-opus-5-5`. D154: no calibration is run - a role stands on the model by the owner's
-decision, with no verdict of its own. Both are one kind of record (`roles.UNCALIBRATED_DECISIONS`):
-an owner move per role, with no evidence and with `at`, the time it took effect. `roles.py` holds the
-rules that follow (`owner_standing` with `standing_problem`, `answer_problem` through `model_at`,
-`model_now` through `run_model_at`); every gate and every brief asks them. These tests prove the
-rules, each gate that asks the first one, the recorder, and a run that began before either decision
-going on with Opus.
+on `claude-opus-5-5`; D159: every role answers on `claude-opus-5-6`. D154: no calibration is run - a
+role stands on the model by the owner's decision, with no verdict of its own. All three are one kind
+of record (`roles.UNCALIBRATED_DECISIONS`): an owner move per role, with no evidence and with `at`,
+the time it took effect. `roles.py` holds the rules that follow (`owner_standing` with
+`standing_problem`, `answer_problem` through `model_at`, `model_now` through `run_model_at`); every
+gate and every brief asks them. These tests prove the rules, each gate that asks the first one, the
+recorder, and a run that began before any of the decisions going on with Opus 5.6.
 
 The history of the registry up to D153 and the calibration machinery are proven on the registry as
 it stood until then (`conftest.registry_until_d153`, `test_roles.py`, `test_calibrate_claude.py`).
@@ -62,14 +62,19 @@ from tests.remediation.test_wc import _run as wc_run  # noqa: E402
 from tests.remediation.wc_fixtures import wiki_cache  # noqa: E402,F401
 
 FABLE = "claude-fable-5-2"
-OPUS = "claude-opus-5-5"
-STANDING = "owner decision D157 (no calibration on claude-opus-5-5: D154)"
+OPUS_5_5 = "claude-opus-5-5"
+#: The model of every role now (D159).
+OPUS = "claude-opus-5-6"
+STANDING = "owner decision D159 (no calibration on claude-opus-5-6: D154)"
 D153_AT = "2026-11-10T20:55:24+00:00"
 D157_AT = "2026-11-11T16:27:38+00:00"
-#: Three times an answer can have been recorded at: before D153, between the two, after D157.
+D159_AT = "2026-12-21T21:15:15+00:00"
+#: Four times an answer can have been recorded at: before D153, between D153 and D157 (Fable),
+#: between D157 and D159 (Opus 5.5), after D159 (Opus 5.6).
 BEFORE = "2026-11-10T20:00:00+00:00"
 BETWEEN = "2026-11-11T10:00:00+00:00"
-AFTER = "2026-11-11T18:00:00+00:00"
+UNDER_D157 = "2026-11-11T18:00:00+00:00"
+AFTER = "2026-12-22T08:00:00+00:00"
 #: Where D153 found each role: (the model it answered on until then, its effort). The registry of
 #: `test_roles.D6`, written out again on purpose: these are the stamps of the answers on record.
 UNTIL_D153 = {
@@ -104,14 +109,16 @@ def test_every_role_is_registered_to_opus_at_the_effort_it_had() -> None:
     assert RO.FABLE == FABLE and RO.NO_CALIBRATION_DECISION == "D154"
     assert {d: (m["to"], m["at"]) for d, m in RO.UNCALIBRATED_DECISIONS.items()} == {
         "D153": (FABLE, D153_AT),
-        "D157": (OPUS, D157_AT),
+        "D157": (OPUS_5_5, D157_AT),
+        "D159": (OPUS, D159_AT),
     }
     assert RO.ROLELESS_MODEL == OPUS
+    assert OH.ANSWER_MODELS[OPUS] == "anthropic/claude-opus-5-6 (Claude Code agent)"
     assert OH.ANSWER_MODELS[FABLE] == "anthropic/claude-fable-5-2 (Claude Code agent)"
     assert OH.NEW_ANSWER_MODELS[0] == OPUS  # the briefs' first offer
 
 
-@pytest.mark.parametrize("decision", ["D153", "D157"])
+@pytest.mark.parametrize("decision", ["D153", "D157", "D159"])
 def test_each_role_got_there_by_an_owner_move_of_its_own_under_each_decision(
     decision: str,
 ) -> None:
@@ -129,33 +136,46 @@ def test_each_role_got_there_by_an_owner_move_of_its_own_under_each_decision(
         if decision == "D153":
             assert (move["from"], move["to"]) == (UNTIL_D153[name][0], FABLE)
             assert "only Fable 5.2" in move["reason"]
+        elif decision == "D157":
+            assert (move["from"], move["to"]) == (FABLE, OPUS_5_5)
+            assert "go on with Opus 5.5" in move["reason"]
         else:
-            assert (move["from"], move["to"]) == (FABLE, OPUS)
+            assert (move["from"], move["to"]) == (OPUS_5_5, OPUS)
+            assert "Opus 5.6" in move["reason"]
             assert RO.last_move(name) == move
-            assert RO.owner_tail(name) == (RO.owner_move(name, "D153"), move)
+            assert RO.owner_tail(name) == (
+                RO.owner_move(name, "D153"),
+                RO.owner_move(name, "D157"),
+                move,
+            )
     RO.check_applied_escalations(RO.APPLIED_ESCALATIONS, RO.ROLES)
     RO.check_settled_tier_moves(RO.SETTLED_TIER_MOVES, RO.APPLIED_ESCALATIONS, RO.ROLES)
 
 
-def test_the_d157_moves_close_the_chain() -> None:
-    moves = [m for m in RO.APPLIED_ESCALATIONS if m.get("decision") == "D157"]
+def test_the_d159_moves_close_the_chain() -> None:
+    moves = [m for m in RO.APPLIED_ESCALATIONS if m.get("decision") == "D159"]
     assert RO.APPLIED_ESCALATIONS[-len(moves) :] == tuple(moves)  # appended, nothing after them
 
 
-def test_fable_is_on_no_tier_and_opus_is_the_top() -> None:
+def test_fable_and_opus_5_6_are_on_no_tier_and_opus_5_5_is_the_top() -> None:
+    """No tier move starts from a model an owner decision put the roles on without a calibration
+    and none leads to it: a verdict that fails there is held for the owner."""
     with pytest.raises(RO.RoleError, match="'claude-fable-5-2' is on no tier"):
         RO.next_tier(FABLE)
     with pytest.raises(RO.RoleError, match="no higher tier than claude-opus-5-5"):
+        RO.next_tier(OPUS_5_5)
+    with pytest.raises(RO.RoleError, match="'claude-opus-5-6' is on no tier"):
         RO.escalation("card_writer", calibration_id="cal-x", reason="failed")
+    assert not {FABLE, OPUS} & {*RO.ESCALATION, *RO.ESCALATION.values()}
 
 
-def owner_move(which: str = "D157", **over: object) -> dict[str, object]:
+def owner_move(which: str = "D159", **over: object) -> dict[str, object]:
     move: dict[str, object] = dict(RO.owner_move("operator", which) or {})
     move.update(over)
     return move
 
 
-@pytest.mark.parametrize("decision", ["D153", "D157"])
+@pytest.mark.parametrize("decision", ["D153", "D157", "D159"])
 def test_a_move_without_calibration_rests_on_none_and_may_not_name_one(decision: str) -> None:
     """D154: no calibration is run. The move's evidence is empty and must be - naming one would
     claim a measurement nobody made -, it ends at the decision's model and carries the decision's
@@ -175,6 +195,11 @@ def test_a_move_without_calibration_rests_on_none_and_may_not_name_one(decision:
         RO._check_owner_move(no_time)
     with pytest.raises(RO.RoleError, match="carries exactly"):
         RO._check_owner_move(owner_move(decision, decision="D36"))  # a time, no evidence
+    ordinary = owner_move(decision, decision="D36")
+    del ordinary["at"]
+    with pytest.raises(RO.RoleError, match="carries exactly"):
+        RO._check_owner_move(ordinary)  # no time, and still no evidence
+    RO._check_owner_move({**ordinary, "evidence": ("scripted_dry_run",)})
     with pytest.raises(RO.RoleError, match="carries exactly"):
         RO._check_owner_move(owner_move(decision, evidence=None))
     with pytest.raises(RO.RoleError, match="carries exactly"):
@@ -194,27 +219,31 @@ def test_the_timed_moves_of_a_role_follow_each_other_in_time() -> None:
         RO.check_uncalibrated_decisions(
             {
                 "D153": {"to": FABLE, "at": D157_AT, "why": "x"},
-                "D157": {"to": OPUS, "at": D153_AT, "why": "y"},
+                "D157": {"to": OPUS_5_5, "at": D153_AT, "why": "y"},
             }
         )
     with pytest.raises(RO.RoleError, match="carries no time zone"):
         RO.check_uncalibrated_decisions(
-            {"D157": {"to": OPUS, "at": "2026-11-11T16:00", "why": "y"}}
+            {"D157": {"to": OPUS_5_5, "at": "2026-11-11T16:00", "why": "y"}}
         )
 
 
-def test_a_registry_edit_without_its_d157_move_is_refused() -> None:
-    """The ROLES edit and its record go together, as for every move before: Opus in the registry
-    without the D157 move, and the move without the edit, are both refused at import."""
+def test_a_registry_edit_without_its_d159_move_is_refused() -> None:
+    """The ROLES edit and its record go together, as for every move before: Opus 5.6 in the
+    registry without the D159 move, and the move without the edit, are both refused at import."""
     without = tuple(
         m
         for m in RO.APPLIED_ESCALATIONS
-        if not (m["role"] == "card_writer" and m.get("decision") == "D157")
+        if not (m["role"] == "card_writer" and m.get("decision") == "D159")
     )
-    with pytest.raises(RO.RoleError, match="card_writer is registered to claude-opus-5-5"):
+    with pytest.raises(
+        RO.RoleError,
+        match="card_writer is registered to claude-opus-5-6, but its applied moves end at "
+        "claude-opus-5-5",
+    ):
         RO.check_applied_escalations(without, RO.ROLES)
-    unmoved = {**RO.ROLES, "operator": RO.Role("operator", FABLE, "low", "x")}
-    with pytest.raises(RO.RoleError, match="operator is registered to claude-fable-5-2"):
+    unmoved = {**RO.ROLES, "operator": RO.Role("operator", OPUS_5_5, "low", "x")}
+    with pytest.raises(RO.RoleError, match="operator is registered to claude-opus-5-5"):
         RO.check_applied_escalations(RO.APPLIED_ESCALATIONS, unmoved)
     wrong_start = (*without, owner_move(role="card_writer", **{"from": "claude-sonnet-5-5"}))
     with pytest.raises(RO.RoleError, match="does not start where the last one ended"):
@@ -224,7 +253,7 @@ def test_a_registry_edit_without_its_d157_move_is_refused() -> None:
 def test_a_settlement_is_held_to_where_its_roles_stood_until_d153() -> None:
     """The settled tier moves record the tier chain, which D153 ended: `adversarial` stayed on
     Sonnet and `card_adversarial` took its card context on Opus. A D153 move that started somewhere
-    else would say the settled role had moved after all; D157 changes nothing of that."""
+    else would say the settled role had moved after all; D157 and D159 change nothing of that."""
     moved = tuple(
         {**m, "from": "claude-opus-5-5"}
         if m["role"] == "adversarial" and m.get("decision") == "D153"
@@ -247,10 +276,10 @@ def test_a_role_stands_by_the_owners_latest_decision_in_words(name: str) -> None
         "role": name,
         "model": OPUS,
         "standing": STANDING,
-        "owner_decision": "D157",
+        "owner_decision": "D159",
         "since": D153_AT,
     }
-    assert record["standing"] == RO.owner_standing_text("D157")
+    assert record["standing"] == RO.owner_standing_text("D159")
     assert CC.PASSED not in record.values() and CC.RELEASED not in record["standing"]
     assert "calibration_id" not in record
 
@@ -263,6 +292,7 @@ def test_the_standing_covers_the_answers_recorded_since_it_began(name: str) -> N
     assert problem is not None and "before the role's owner standing began" in problem
     assert RO.standing_problem(name, D153_AT) is None
     assert RO.standing_problem(name, BETWEEN) is None
+    assert RO.standing_problem(name, UNDER_D157) is None
     assert RO.standing_problem(name, AFTER) is None
 
 
@@ -273,7 +303,7 @@ def test_an_unregistered_role_stands_by_nothing() -> None:
         RO.model_now("writer", "claude-opus-5-5")
 
 
-def test_a_role_moved_again_after_d157_stands_by_its_calibration_again(
+def test_a_role_moved_again_after_d159_stands_by_its_calibration_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The decisions cover a role only while its last move is one of them: a later owner move with
@@ -295,7 +325,8 @@ def test_a_role_moved_again_after_d157_stands_by_its_calibration_again(
     assert RO.owner_tail("card_writer") == () and RO.owner_standing("card_writer") is None
     assert RO.owner_standing("hook_rater") is not None  # the others are untouched
     assert RO.model_now("card_writer", OPUS) == OPUS  # a run is moved by the tail only
-    assert RO.answer_problem("card_writer:w", OH.OPUS_MODEL, answered_at=AFTER) is not None
+    assert RO.answer_problem("card_writer:w", OH.OPUS_5_6_MODEL, answered_at=AFTER) is not None
+    assert RO.answer_problem("card_writer:w", OH.OPUS_MODEL, answered_at=UNDER_D157) is None
     assert RO.answer_problem("card_writer:w", OH.FABLE_MODEL, answered_at=BETWEEN) is None
     with pytest.raises(RO.RoleError, match="does not stand by an owner decision"):
         RO.standing_problem("card_writer", AFTER)
@@ -319,13 +350,13 @@ def test_the_fields_wave_gate_names_the_decision_and_needs_no_verdict(tmp_path: 
             "role": "field_researcher",
             "comparison": "fields-decided",
             "standing": STANDING,
-            "owner_decision": "D157",
+            "owner_decision": "D159",
         },
         {
             "role": "adversarial",
             "comparison": "adv-known-truth",
             "standing": STANDING,
-            "owner_decision": "D157",
+            "owner_decision": "D159",
         },
     ]
 
@@ -360,7 +391,7 @@ def test_the_image_lanes_gate_names_the_decision_for_every_slot(tmp_path: Path) 
         ("adversarial", "image_adversarial"),
     ]
     assert {line["standing"] for line in lines} == {STANDING}
-    assert all(line["owner_decision"] == "D157" and line["model"] == OPUS for line in lines)
+    assert all(line["owner_decision"] == "D159" and line["model"] == OPUS for line in lines)
 
 
 def test_the_identity_gates_name_the_decision_and_ask_no_calibration_id(tmp_path: Path) -> None:
@@ -372,7 +403,7 @@ def test_the_identity_gates_name_the_decision_and_ask_no_calibration_id(tmp_path
         "role": "web_verifier",
         "model": OPUS,
         "standing": STANDING,
-        "owner_decision": "D157",
+        "owner_decision": "D159",
         "since": D153_AT,
         "calibration_id": None,
         "agreement": None,
@@ -413,16 +444,20 @@ def test_every_gate_still_refuses_a_role_that_stands_by_no_decision(tmp_path: Pa
 # ------------------------------------------------------------------------------ rule 2: the stamps
 @pytest.mark.parametrize("name", ROLE_NAMES)
 def test_each_stamp_is_valid_in_its_own_window_only(name: str) -> None:
-    """D153 and D157: "answers recorded earlier keep their stamp and stay valid" - the stamp of the
-    model the role stood on when the answer was recorded, and no other: the earlier model's before
-    D153, Fable's between the decisions, Opus's from D157 on."""
+    """D153, D157 and D159: "answers recorded earlier keep their stamp and stay valid" - the stamp of
+    the model the role stood on when the answer was recorded, and no other: the earlier model's
+    before D153, Fable's from D153 on, Opus 5.5's from D157 on, Opus 5.6's from D159 on."""
     earlier = OH.ANSWER_MODELS[UNTIL_D153[name][0]]
     by = f"{name}:agent-1"
     window = {
         BEFORE: earlier,
+        D153_AT: OH.FABLE_MODEL,
         BETWEEN: OH.FABLE_MODEL,
-        AFTER: OH.OPUS_MODEL,
         D157_AT: OH.OPUS_MODEL,
+        UNDER_D157: OH.OPUS_MODEL,
+        "2026-12-21T21:15:14+00:00": OH.OPUS_MODEL,  # the last second before D159
+        D159_AT: OH.OPUS_5_6_MODEL,
+        AFTER: OH.OPUS_5_6_MODEL,
     }
     for when, valid in window.items():
         assert RO.answer_problem(by, valid, answered_at=when) is None, when
@@ -434,12 +469,17 @@ def test_each_stamp_is_valid_in_its_own_window_only(name: str) -> None:
 
 
 def test_a_new_answer_under_an_earlier_model_is_refused_whatever_wrote_it() -> None:
-    """The review finding on 2bc9aab: an earlier model's stamp was taken at any time. An Opus answer
-    of the card verifier recorded while it stood on Fable, and a Fable one recorded after D157, are
-    neither the role's - whichever recorder path wrote them."""
+    """The review finding on 2bc9aab: an earlier model's stamp was taken at any time. An Opus 5.5
+    answer of the card verifier recorded while it stood on Fable or after D159, a Fable one recorded
+    after D157 and an Opus 5.6 one recorded before D159 are none of them the role's - whichever
+    recorder path wrote them."""
     by = "card_web_verifier:x"
     assert RO.answer_problem(by, OH.OPUS_MODEL, answered_at=BEFORE) is None
     assert RO.answer_problem(by, OH.OPUS_MODEL, answered_at=BETWEEN) is not None
+    assert RO.answer_problem(by, OH.OPUS_MODEL, answered_at=UNDER_D157) is None
+    assert RO.answer_problem(by, OH.OPUS_MODEL, answered_at=AFTER) is not None
+    assert RO.answer_problem(by, OH.OPUS_5_6_MODEL, answered_at=UNDER_D157) is not None
+    assert RO.answer_problem(by, OH.FABLE_MODEL, answered_at=UNDER_D157) is not None
     assert RO.answer_problem(by, OH.FABLE_MODEL, answered_at=AFTER) is not None
     assert RO.answer_problem("web_verifier:x", OH.SONNET_MODEL, answered_at=AFTER) is not None
     with pytest.raises(RO.RoleError, match="carries no time zone"):
@@ -448,11 +488,11 @@ def test_a_new_answer_under_an_earlier_model_is_refused_whatever_wrote_it() -> N
 
 @pytest.mark.parametrize("name", ROLE_NAMES)
 def test_a_new_answer_of_a_role_can_only_be_opus(name: str) -> None:
-    """The recorder's check takes Opus only, and the strict stamp check (a calibration's fresh
-    answers) takes Opus's stamp only."""
+    """The recorder's check takes Opus 5.6 only, and the strict stamp check (a calibration's fresh
+    answers) takes its stamp only - not Opus 5.5's, the model of every role until D159."""
     RO.require_model(name, OPUS)
-    RO.require_stamp(name, OH.OPUS_MODEL)
-    for earlier in {UNTIL_D153[name][0], FABLE} - {OPUS}:
+    RO.require_stamp(name, OH.OPUS_5_6_MODEL)
+    for earlier in {UNTIL_D153[name][0], FABLE, OPUS_5_5}:
         with pytest.raises(RO.RoleError, match=f"role {name} is registered to {OPUS}, not"):
             RO.require_model(name, earlier)
         with pytest.raises(RO.RoleError, match=f"role {name} is registered to {OPUS}"):
@@ -461,13 +501,16 @@ def test_a_new_answer_of_a_role_can_only_be_opus(name: str) -> None:
 
 @pytest.mark.parametrize("name", ROLE_NAMES)
 def test_a_candidate_trial_cannot_take_a_model_an_owner_move_took_the_role_from(name: str) -> None:
+    """The refusal names the latest decision that took the role from the model: D159 for Opus 5.5,
+    on which a role stood under D157 whatever it had stood on before D153."""
     earlier = UNTIL_D153[name][0]
-    for taken, decision in ((earlier, "D153"), (FABLE, "D157")):
-        if taken == OPUS:
-            continue  # the registered model is no candidate either
+    taken_by = {earlier: "D153", FABLE: "D157", OPUS_5_5: "D159"}
+    for taken, decision in taken_by.items():
         with pytest.raises(RO.RoleError, match=f"owner decision {decision} took {name} from"):
             RO.candidate_model(name, taken)
-    for other in set(OH.NEW_ANSWER_MODELS) - {earlier, FABLE, OPUS}:
+    with pytest.raises(RO.RoleError, match=f"{OPUS} is the registered model of {name}"):
+        RO.candidate_model(name, OPUS)
+    for other in set(OH.NEW_ANSWER_MODELS) - {*taken_by, OPUS}:
         assert RO.candidate_model(name, other) == other
 
 
@@ -492,14 +535,14 @@ def _run(argv: list[str]) -> subprocess.CompletedProcess[str]:
 
 
 def test_the_recorder_takes_an_opus_answer_of_the_card_verifier(tmp_path: Path) -> None:
-    """The command the briefs of wave a2's open verify batches print."""
+    """The command the briefs of a run's open verify batches print."""
     root, text = _recorder(tmp_path)
     done = _run(_answer_argv(root, text, "--model", OPUS, "--role", "card_web_verifier"))
     assert done.returncode == 0, done.stderr
     stored = json.loads(
         (root / OH.answer_relpath("verify-001", "verify", "site-1")).read_text("utf-8")
     )
-    assert stored["model"] == OH.OPUS_MODEL
+    assert stored["model"] == OH.OPUS_5_6_MODEL
     assert stored["answered_by"] == "card_web_verifier:teaser-verify-001"
     assert (
         RO.answer_problem(stored["answered_by"], stored["model"], answered_at=stored["answered_at"])
@@ -508,12 +551,12 @@ def test_the_recorder_takes_an_opus_answer_of_the_card_verifier(tmp_path: Path) 
     assert OH.validate(root).ok
 
 
-@pytest.mark.parametrize("model", [FABLE, "claude-sonnet-5-5", "claude-haiku-5-5"])
+@pytest.mark.parametrize("model", [OPUS_5_5, FABLE, "claude-sonnet-5-5", "claude-haiku-5-5"])
 def test_the_recorder_refuses_a_new_answer_of_a_role_on_any_other_model(
     tmp_path: Path, model: str
 ) -> None:
-    """A wrong-model new answer: Fable was this role's model until D157, and is refused like the
-    others - nothing is written."""
+    """A wrong-model new answer: Fable was this role's model until D157 and Opus 5.5 until D159, and
+    both are refused like the others - nothing is written."""
     root, text = _recorder(tmp_path)
     refused = _run(_answer_argv(root, text, "--model", model, "--role", "card_web_verifier"))
     assert refused.returncode == 2
@@ -521,17 +564,18 @@ def test_the_recorder_refuses_a_new_answer_of_a_role_on_any_other_model(
     assert not (root / OH.answer_relpath("verify-001", "verify", "site-1")).exists()
 
 
+@pytest.mark.parametrize(("model", "decision"), [(FABLE, "D157"), (OPUS_5_5, "D159")])
 def test_the_recorder_refuses_a_candidate_trial_of_a_model_the_role_was_moved_from(
-    tmp_path: Path,
+    tmp_path: Path, model: str, decision: str
 ) -> None:
     root, text = _recorder(tmp_path)
     refused = _run(
         _answer_argv(
-            root, text, "--model", FABLE, "--role", "card_web_verifier", "--candidate-model", FABLE
+            root, text, "--model", model, "--role", "card_web_verifier", "--candidate-model", model
         )
     )
     assert refused.returncode == 2
-    assert "owner decision D157 took card_web_verifier from claude-fable-5-2" in refused.stderr
+    assert f"owner decision {decision} took card_web_verifier from {model}" in refused.stderr
     assert not (root / OH.answer_relpath("verify-001", "verify", "site-1")).exists()
 
 
@@ -551,8 +595,10 @@ def test_a_run_that_recorded_an_earlier_model_goes_on_with_opus(name: str) -> No
     earlier = UNTIL_D153[name][0]
     assert RO.model_now(name, earlier) == OPUS
     assert RO.model_now(name, FABLE) == OPUS
+    assert RO.model_now(name, OPUS_5_5) == OPUS
+    assert RO.model_now(name, OPUS) == OPUS
     # a run that recorded a model the role was not moved from is not what the decisions moved
-    for other in set(OH.NEW_ANSWER_MODELS) - {earlier, FABLE, OPUS}:
+    for other in set(OH.NEW_ANSWER_MODELS) - {earlier, FABLE, OPUS_5_5, OPUS}:
         assert RO.model_now(name, other) == other
         assert RO.run_model_at(name, other, BETWEEN) == other
 
@@ -562,14 +608,20 @@ def test_a_run_takes_each_model_in_its_window(name: str) -> None:
     earlier = UNTIL_D153[name][0]
     assert RO.run_model_at(name, earlier, BEFORE) == earlier
     assert RO.run_model_at(name, earlier, BETWEEN) == FABLE
+    assert RO.run_model_at(name, earlier, UNDER_D157) == OPUS_5_5
     assert RO.run_model_at(name, earlier, AFTER) == OPUS
     assert RO.run_model_at(name, FABLE, BETWEEN) == FABLE
+    assert RO.run_model_at(name, FABLE, UNDER_D157) == OPUS_5_5
     assert RO.run_model_at(name, FABLE, AFTER) == OPUS
+    # a run that began under D157 recorded Opus 5.5, whatever the role had stood on before D153
+    assert RO.run_model_at(name, OPUS_5_5, UNDER_D157) == OPUS_5_5
+    assert RO.run_model_at(name, OPUS_5_5, D159_AT) == OPUS
+    assert RO.run_model_at(name, OPUS_5_5, AFTER) == OPUS
 
 
 def wave_before_d153(tmp_path: Path) -> Path:
     """A shorts-v1 run whose RUN.json fixed its roles before D153, as wave a2's does (every role of
-    the card lane on Opus then): selected as any run, then recorded with the earlier models."""
+    the card lane on Opus 5.5 then): selected as any run, then recorded with the earlier models."""
     run = make_run(tmp_path, NAMES)
     record = json.loads((run / "RUN.json").read_text(encoding="utf-8"))
     assert {entry["model"] for entry in record["roles"].values()} == {OPUS}
@@ -580,12 +632,13 @@ def wave_before_d153(tmp_path: Path) -> Path:
     return run
 
 
-def wave_under_d153(tmp_path: Path) -> Path:
-    """A shorts-v1 run selected between D153 and D157: every role recorded on Fable."""
+def wave_recorded_on(tmp_path: Path, model: str) -> Path:
+    """A shorts-v1 run that recorded every role on `model`: Fable for one selected between D153 and
+    D157, Opus 5.5 for one selected between D157 and D159."""
     run = make_run(tmp_path, NAMES)
     record = json.loads((run / "RUN.json").read_text(encoding="utf-8"))
     for entry in record["roles"].values():
-        entry["model"] = FABLE
+        entry["model"] = model
     R.write_json(run / "RUN.json", record)
     return run
 
@@ -622,42 +675,47 @@ def answer_verify(run: Path, handoff: Path, models: dict[str, tuple[str, str]]) 
 
 
 class TestAWaveThatBeganBeforeD153:
-    """Wave a2 (`wb-shorts-wave-a2-2026-10-24`), stage `verify`: about 250 answers stamped Opus,
-    some stamped Fable under D153, and the questions still open when D157 came."""
+    """Wave a2 (`wb-shorts-wave-a2-2026-10-24`), stage `verify`: about 250 answers stamped Opus 5.5,
+    some stamped Fable under D153, and the questions still open when D157 came; and a run like it
+    whose last questions are still open when D159 comes."""
 
     def test_the_open_batches_are_briefed_with_opus(self, tmp_path: Path) -> None:
         run = wave_before_d153(tmp_path)
-        handoff = until_verify(run, tmp_path, OPUS, BEFORE)
+        handoff = until_verify(run, tmp_path, OPUS_5_5, BEFORE)
         jobs = R.agent_jobs(run, handoff)
         assert {(job["role"], job["model"], job["effort"]) for job in jobs} == {
             ("card_web_verifier", OPUS, "high")
         }
         for job in jobs:
             assert (
-                "**card_web_verifier**: your model is **claude-opus-5-5**, effort high"
+                "**card_web_verifier**: your model is **claude-opus-5-6**, effort high"
                 in (job["brief"])
             )
-            assert "--role card_web_verifier --model claude-opus-5-5" in job["brief"]
-            assert FABLE not in job["brief"]
+            assert "--role card_web_verifier --model claude-opus-5-6" in job["brief"]
+            assert FABLE not in job["brief"] and OPUS_5_5 not in job["brief"]
             assert R.brief(run, handoff, job["batch_id"]) == job["brief"]
         assert R.role_now(run, "card_web_verifier") == {"model": OPUS, "effort": "high"}
         assert R.run_roles(run)["card_web_verifier"]["model"] == "claude-opus-5-5"  # as recorded
 
-    def test_a_run_under_d153_is_briefed_with_opus(self, tmp_path: Path) -> None:
-        run = wave_under_d153(tmp_path)
+    @pytest.mark.parametrize("recorded", [FABLE, OPUS_5_5])
+    def test_a_run_under_d153_or_d157_is_briefed_with_opus(
+        self, tmp_path: Path, recorded: str
+    ) -> None:
+        run = wave_recorded_on(tmp_path, recorded)
         assert R.role_now(run, "card_writer") == {"model": OPUS, "effort": "high"}
-        assert R.run_roles(run)["card_writer"]["model"] == FABLE  # as recorded
+        assert R.run_roles(run)["card_writer"]["model"] == recorded  # as recorded
 
     def test_a_round_answered_by_opus_then_fable_then_opus_imports(self, tmp_path: Path) -> None:
-        """validate and import accept the mixed round; each card discloses exactly the models its
-        own answers carry, and the write path takes every disclosure."""
+        """validate and import accept the mixed round, one answer from each window: Opus 5.5 before
+        D153, Fable under it, Opus 5.5 under D157, Opus 5.6 since D159. Each card discloses exactly
+        the models its own answers carry, and the write path takes every disclosure."""
         run = wave_before_d153(tmp_path)
-        handoff = until_verify(run, tmp_path, OPUS, BEFORE)
+        handoff = until_verify(run, tmp_path, OPUS_5_5, BEFORE)
         first, second, third, fourth = NAMES
         models = {
-            sid(first): (OPUS, BEFORE),
+            sid(first): (OPUS_5_5, BEFORE),
             sid(second): (FABLE, BETWEEN),
-            sid(third): (FABLE, BETWEEN),
+            sid(third): (OPUS_5_5, UNDER_D157),
             sid(fourth): (OPUS, AFTER),
         }
         answer_verify(run, handoff, models)
@@ -667,37 +725,48 @@ class TestAWaveThatBeganBeforeD153:
         R.outcomes(run)
         rows = {r["site_id"]: r for r in R.read_outcomes(run)}
         assert {r["status"] for r in rows.values()} == {R.ACCEPTED}
-        for name in (first, fourth):
+        for name in (first, third):
             prov = CP.validate(rows[sid(name)]["provenance"])
             assert set(prov["models"].values()) == {OH.OPUS_MODEL}
             assert prov["ai_system"] == M.AI_SYSTEM_CLAUDE_OPUS
-        for name in (second, third):
+        for name, verified_by, disclosed in (
+            (second, OH.FABLE_MODEL, M.AI_SYSTEM_CLAUDE_OPUS_FABLE),
+            (
+                fourth,
+                OH.OPUS_5_6_MODEL,
+                "Claude Opus (Anthropic): anthropic/claude-opus-5-5 and "
+                "anthropic/claude-opus-5-6 (Claude Code agents), an-sites-remediation-2026-12",
+            ),
+        ):
             prov = CP.validate(rows[sid(name)]["provenance"])
             assert prov["models"] == {
                 "write": OH.OPUS_MODEL,
                 "rate": OH.OPUS_MODEL,
                 "check": OH.OPUS_MODEL,
-                "verify": OH.FABLE_MODEL,
+                "verify": verified_by,
             }
-            assert prov["ai_system"] == M.AI_SYSTEM_CLAUDE_OPUS_FABLE
+            assert prov["ai_system"] == disclosed
             written = MT.new_raw_data({}, rows[sid(name)])
             assert written is not None
-            assert written[CP.CARD_PROVENANCE_KEY]["ai_system"] == M.AI_SYSTEM_CLAUDE_OPUS_FABLE
+            assert written[CP.CARD_PROVENANCE_KEY]["ai_system"] == disclosed
 
     @pytest.mark.parametrize(
         ("model", "at"),
         [
             ("claude-sonnet-5-5", BETWEEN),
             ("claude-haiku-5-5", AFTER),
-            (OPUS, BETWEEN),  # Opus while the role stood on Fable
-            (FABLE, AFTER),  # Fable after D157
+            (OPUS_5_5, BETWEEN),  # Opus while the role stood on Fable
+            (FABLE, UNDER_D157),  # Fable after D157
+            (OPUS, UNDER_D157),  # Opus 5.6 before D159
+            (OPUS_5_5, AFTER),  # Opus 5.5 after D159
+            (FABLE, AFTER),
         ],
     )
     def test_an_answer_out_of_its_window_stops_the_import(
         self, tmp_path: Path, model: str, at: str
     ) -> None:
         run = wave_before_d153(tmp_path)
-        handoff = until_verify(run, tmp_path, OPUS, BEFORE)
+        handoff = until_verify(run, tmp_path, OPUS_5_5, BEFORE)
         models = {sid(n): (OPUS, AFTER) for n in NAMES}
         models[sid(NAMES[0])] = (model, at)
         answer_verify(run, handoff, models)
@@ -706,8 +775,12 @@ class TestAWaveThatBeganBeforeD153:
         ):
             R.import_stage(run, "verify", fit=T.fit, client=judge_client(), pace=0)
 
-    def test_a_run_that_begins_on_opus_takes_no_fable_answer(self, tmp_path: Path) -> None:
-        """A run selected since D157 records Opus for every role and refuses a Fable answer."""
+    @pytest.mark.parametrize("model", [FABLE, OPUS_5_5])
+    def test_a_run_that_begins_on_opus_takes_no_earlier_models_answer(
+        self, tmp_path: Path, model: str
+    ) -> None:
+        """A run selected since D159 records Opus 5.6 for every role and refuses a Fable answer and an
+        Opus 5.5 one."""
         run = make_run(tmp_path, NAMES)
         assert {entry["model"] for entry in R.run_roles(run).values()} == {OPUS}
         handoff = tmp_path / "handoff-write"
@@ -718,8 +791,8 @@ class TestAWaveThatBeganBeforeD153:
         for batch_id, members in record["batches"].items():
             for site_id in members:
                 put_at(handoff, "write", batch_id, site_id, answers[site_id], "card_writer",
-                       FABLE, AFTER)  # fmt: skip
-        with pytest.raises(R.RunError, match="role card_writer is recorded as claude-opus-5-5"):
+                       model, AFTER)  # fmt: skip
+        with pytest.raises(R.RunError, match="role card_writer is recorded as claude-opus-5-6"):
             R.import_stage(run, "write", fit=T.fit)
 
     def test_a_card_only_opus_answered_discloses_opus_alone(self, tmp_path: Path) -> None:
@@ -731,13 +804,13 @@ class TestAWaveThatBeganBeforeD153:
         R.outcomes(run)
         for row in R.read_outcomes(run):
             prov = CP.validate(row["provenance"])
-            assert set(prov["models"].values()) == {OH.OPUS_MODEL}
+            assert set(prov["models"].values()) == {OH.OPUS_5_6_MODEL}
             assert (
                 prov["ai_system"]
-                == M.AI_SYSTEM_CLAUDE_OPUS
+                == M.CLAUDE_DISCLOSURES[frozenset({OH.OPUS_5_6_MODEL})]
                 == (
-                    "Claude Opus (Anthropic): anthropic/claude-opus-5-5 (Claude Code agent), "
-                    "an-sites-remediation-2026-10"
+                    "Claude Opus (Anthropic): anthropic/claude-opus-5-6 (Claude Code agent), "
+                    "an-sites-remediation-2026-12"
                 )
             )
             assert MT.new_raw_data({}, row) is not None
@@ -756,22 +829,26 @@ def _answer(role: str, stamp: str, at: str = AFTER, **over: Any) -> OH.Answer:
 
 def test_lane_wc_briefs_opus_and_takes_each_answer_in_its_window(tmp_path: Path) -> None:
     """Lane WC reads role, model and agent family from the registry at every brief, so an open
-    round (`defects-2026-10-02`) is briefed with Opus; its import takes the Opus answers given
-    before D153, the Fable ones given under it and the Opus ones that finish it, and no other."""
+    round (`defects-2026-10-02`) is briefed with Opus 5.6; its import takes the Opus 5.5 answers
+    given before D153, the Fable ones given under it, the Opus 5.5 ones given under D157 and the
+    Opus 5.6 ones that finish it, and no other."""
     run, handoff = wc_run(tmp_path)
     text = WC.brief(run, handoff, "wc-0002")
     assert "You are Opus checker wc-0002" in text
-    assert "--model claude-opus-5-5 --role fact_checker" in text
+    assert "--model claude-opus-5-6 --role fact_checker" in text
     assert "--answered-by opus-check-r1-wc-0002" in text
-    assert FABLE not in text and "claude-sonnet-5-5" not in text
+    assert FABLE not in text and "claude-sonnet-5-5" not in text and OPUS_5_5 not in text
     for role in (WC.ROLE_CHECK, WC.ROLE_VERIFY, WC.ROLE_JUDGE, WC.ROLE_ADVERSARIAL):
         WC._require_role(_answer(role, OH.OPUS_MODEL, BEFORE), role_name=role, where="here")
         WC._require_role(_answer(role, OH.FABLE_MODEL, BETWEEN), role_name=role, where="here")
-        WC._require_role(_answer(role, OH.OPUS_MODEL, AFTER), role_name=role, where="here")
+        WC._require_role(_answer(role, OH.OPUS_MODEL, UNDER_D157), role_name=role, where="here")
+        WC._require_role(_answer(role, OH.OPUS_5_6_MODEL, AFTER), role_name=role, where="here")
         with pytest.raises(WC.WcRunError, match=f"role {role} is registered to {OPUS}"):
             WC._require_role(_answer(role, OH.SONNET_MODEL), role_name=role, where="here")
         with pytest.raises(WC.WcRunError, match=f"role {role} is registered to {OPUS}"):
             WC._require_role(_answer(role, OH.FABLE_MODEL), role_name=role, where="here")
+        with pytest.raises(WC.WcRunError, match=f"role {role} is registered to {OPUS}"):
+            WC._require_role(_answer(role, OH.OPUS_MODEL), role_name=role, where="here")
         with pytest.raises(WC.WcRunError, match="answered by MiniMax"):
             WC._require_role(_answer(role, OH.MINIMAX_MODEL), role_name=role, where="here")
 
@@ -779,15 +856,17 @@ def test_lane_wc_briefs_opus_and_takes_each_answer_in_its_window(tmp_path: Path)
 def test_the_enrichment_takes_its_writers_answers_in_their_windows() -> None:
     E.require_role(_answer(E.WRITER_ROLE, OH.SONNET_MODEL, BEFORE), E.WRITER_ROLE, "here")
     E.require_role(_answer(E.WRITER_ROLE, OH.FABLE_MODEL, BETWEEN), E.WRITER_ROLE, "here")
-    E.require_role(_answer(E.WRITER_ROLE, OH.OPUS_MODEL, AFTER), E.WRITER_ROLE, "here")
-    with pytest.raises(E.EnrichError, match="role enrich_writer is registered to"):
-        E.require_role(_answer(E.WRITER_ROLE, OH.OPUS_MODEL, BEFORE), E.WRITER_ROLE, "here")
+    E.require_role(_answer(E.WRITER_ROLE, OH.OPUS_MODEL, UNDER_D157), E.WRITER_ROLE, "here")
+    E.require_role(_answer(E.WRITER_ROLE, OH.OPUS_5_6_MODEL, AFTER), E.WRITER_ROLE, "here")
+    for at in (BEFORE, AFTER):
+        with pytest.raises(E.EnrichError, match="role enrich_writer is registered to"):
+            E.require_role(_answer(E.WRITER_ROLE, OH.OPUS_MODEL, at), E.WRITER_ROLE, "here")
 
 
 def test_the_identity_stages_take_each_answer_in_its_window() -> None:
     """The web verifier and the shared adversarial answered on Sonnet until D153, the pilot judge
-    on Opus: each stage takes its role's earlier stamp before D153, Fable's under it, Opus's after
-    D157, and still no other."""
+    on Opus: each stage takes its role's earlier stamp before D153, Fable's under it, Opus 5.5's
+    under D157, Opus 5.6's after D159, and still no other."""
     for role, earlier, other in (
         ("web_verifier", OH.SONNET_MODEL, OH.HAIKU_MODEL),
         ("adversarial", OH.SONNET_MODEL, OH.HAIKU_MODEL),
@@ -795,6 +874,9 @@ def test_the_identity_stages_take_each_answer_in_its_window() -> None:
     ):
         assert LR.role_problem(_answer(role, earlier, BEFORE), [role]) is None
         assert LR.role_problem(_answer(role, OH.FABLE_MODEL, BETWEEN), [role]) is None
-        assert LR.role_problem(_answer(role, OH.OPUS_MODEL, AFTER), [role]) is None
-        assert f"is registered to {OPUS}" in str(LR.role_problem(_answer(role, other), [role]))
+        assert LR.role_problem(_answer(role, OH.OPUS_MODEL, UNDER_D157), [role]) is None
+        assert LR.role_problem(_answer(role, OH.OPUS_5_6_MODEL, AFTER), [role]) is None
+        for stamp in (other, OH.OPUS_MODEL, OH.FABLE_MODEL):
+            problem = str(LR.role_problem(_answer(role, stamp), [role]))
+            assert f"is registered to {OPUS}" in problem, stamp
         assert "MiniMax" in str(LR.role_problem(_answer(role, OH.MINIMAX_MODEL), [role]))

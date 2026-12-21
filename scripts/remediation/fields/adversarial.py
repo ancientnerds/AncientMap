@@ -680,7 +680,7 @@ def brief(adv: Path, handoff: Path, batch_id: str) -> str:
         adv=HO._shown(adv),
         stage=STAGE,
         # the model the role answers with now: the current one for a round exported before an
-        # owner move without calibration (D153, D157) took the role from the model the round
+        # owner move without calibration (D153, D157, D159) took the role from the model the round
         # recorded (`roles.model_now`)
         model=RO.model_now(ROLE, record["model"]),
         role=ROLE,

@@ -1348,7 +1348,8 @@ When every question of the batch is recorded, report how many answers you record
 #: What differs between the rules' briefs: who answers, where the evidence comes from, what a field
 #: nobody can source is, and the model id the answer is recorded with: the current model of the
 #: lanes' researcher role (`RECHECK_MODEL`, the registry's `field_researcher`), never written out -
-#: an owner move (D153, D157) would otherwise leave a brief naming a model the recorder refuses.
+#: an owner move (D153, D157, D159) would otherwise leave a brief naming a model the recorder
+#: refuses.
 #: (Owner decision 2026-10-01 had every answering agent of WD3 on Sonnet 5.5; WD1's agents named
 #: what they ran as.)
 BRIEF_PARTS = {
@@ -1483,8 +1484,8 @@ def brief(run: Path, handoff: Path, batch_id: str) -> str:
         parts["role"] = "researcher"
         if rule.name in RULE_ROLE:
             # the model the rule's role answers with now: the current one for a round exported
-            # before an owner move without calibration (D153, D157) took the role from the model
-            # the round recorded (`roles.model_now`)
+            # before an owner move without calibration (D153, D157, D159) took the role from the
+            # model the round recorded (`roles.model_now`)
             parts["model"] = RO.model_now(RULE_ROLE[rule.name], record["model"])
     if is_d99_run(run):
         parts["evidence"] = _swap(parts["evidence"], D99_REPLACED_EVIDENCE, D99_EVIDENCE)

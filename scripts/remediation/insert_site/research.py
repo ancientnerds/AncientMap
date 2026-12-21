@@ -812,8 +812,8 @@ def brief(run: Path, handoff: Path, batch_id: str) -> str:
         run=run.resolve().as_posix(),
         stage=STAGE,
         # the model the round's role answers with now: the current one for a round exported before
-        # an owner move without calibration (D153, D157) took the role from the model the round
-        # recorded (`roles.model_now`)
+        # an owner move without calibration (D153, D157, D159) took the role from the model the
+        # round recorded (`roles.model_now`)
         model=RO.model_now(record["role"], record["model"]),
         role=record["role"],
     )

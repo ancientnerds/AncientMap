@@ -9,11 +9,11 @@ hash in `tests/remediation/test_enrich.py`. The verifier's and the judge's rules
 WC ones, derived by exact replacement from `prompts.py` where the sentence is the same, so a change
 of the old template is an `ImportError`, never a silent drift.
 
-The briefs record each answer with `--role` and the role's registered model (`roles.ROLES`, owner
-decision D6): the writer runs as `enrich_writer` (Sonnet 5.5, high; a role of its own since
-2026-10-09, when `field_researcher` moved to Opus and the lane's writing was not measured there), the
-verifier as `web_verifier` (Sonnet 5.5, high) and the pilot's judge as `pilot_judge` (Opus 5.5,
-xhigh); the import refuses an answer that names another role (`enrich.require_role`).
+The briefs record each answer with `--role` and the role's registered model (`roles.ROLES`; Opus 5.6
+for every role since owner decision D159): the writer runs as `enrich_writer` (high; a role of its own
+since 2026-10-09, when `field_researcher` moved to Opus and the lane's writing was not measured
+there), the verifier as `web_verifier` (high) and the pilot's judge as `pilot_judge` (xhigh); the
+import refuses an answer that names another role (`enrich.require_role`).
 """
 
 from __future__ import annotations

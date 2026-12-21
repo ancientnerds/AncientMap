@@ -195,8 +195,8 @@ class TestTheBrief:
         HO.export(run, tmp_path / "h-r0")
         text = HO.brief(run, tmp_path / "h-r0", "wd5-r0-b0001")
         assert "handoff.py wiki-text --label <label>" in text
-        # the registry's model for the role, as it is: Opus since owner decision D157
-        assert "--model claude-opus-5-5 --role field_researcher" in text
+        # the registry's model for the role, as it is: Opus 5.6 since owner decision D159
+        assert "--model claude-opus-5-6 --role field_researcher" in text
         assert "403 and 429 are a throttle, never a finding" in text
 
     def test_the_older_lanes_briefs_name_no_role_and_no_cache(self, tmp_path: Path) -> None:
@@ -204,7 +204,7 @@ class TestTheBrief:
         HO.export(run, tmp_path / "h-r0")
         text = HO.brief(run, tmp_path / "h-r0", "wd4-r0-b0001")
         assert "--role" not in text and "wiki-text" not in text
-        assert "--model claude-opus-5-5 --text-file" in text
+        assert "--model claude-opus-5-6 --text-file" in text
 
 
 # ------------------------------------------------------------------------------ carried cells

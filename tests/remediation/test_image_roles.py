@@ -38,7 +38,7 @@ from image_roles import wiki_cache as WC  # noqa: E402
 from served_image import state as ST  # noqa: E402
 from served_image import vision as V  # noqa: E402
 
-NOW = "2026-11-12T03:00:00+00:00"  # after D157: the registry's model answers
+NOW = "2026-12-22T03:00:00+00:00"  # after D159: the registry's model answers
 
 
 @functools.cache

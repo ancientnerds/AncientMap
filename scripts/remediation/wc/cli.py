@@ -2784,7 +2784,7 @@ def pilot_approval(plans: Sequence[Path]) -> list[dict[str, str]]:
     run may itself be a judged pilot, named after the plain one). Everything else is as above, for
     each. A lane-E pilot is approved only once the writer stands as well (`enrich.writer_standing`:
     by its calibration, `enrich.require_writer_calibration` read from `enrich.CALIBRATION_ROOT`, or
-    by owner decision D157/D154 - the approval records which)."""
+    by owner decision D159/D154 - the approval records which)."""
     if not plans:
         raise WcRunError("no WC plan named")
     approvals: list[dict[str, str]] = []

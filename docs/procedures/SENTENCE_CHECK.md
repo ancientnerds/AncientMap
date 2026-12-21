@@ -1159,13 +1159,13 @@ shown sites, the retirements (Baltic Sea Anomaly, Yonaguni, the Bosnian pyramids
 D50 (owner, 2026-10-19)**: the six (`mechanical.lane.D50_DISPUTED_SITES`) return as disputed sites, so the
 dispute screen, the repair passes and lane E ask them although retired (`disputes.screened`, `cli.hidden`), and
 the scope lane shows them again only once their description is a lane-E dispute enrichment
-(`WD2_SERVED_IMAGE_AND_SCOPE.md` 2.2). Models are D6's:
-the writer runs as the role `enrich_writer` (Sonnet 5.5, high), the verifier as `web_verifier` (Sonnet 5.5, high),
-the pilot's judge as `pilot_judge` (Opus 5.5, xhigh), the dispute's adjudicator as `adversarial` (Opus 5.5, high).
+(`WD2_SERVED_IMAGE_AND_SCOPE.md` 2.2). Every role answers on Opus 5.6 since owner decision D159 (2026-12-21,
+`roles.ROLES`; no calibration is run for it: D154): the writer runs as the role `enrich_writer` (high), the verifier
+as `web_verifier` (high), the pilot's judge as `pilot_judge` (xhigh), the dispute's adjudicator as `adversarial` (high).
 The writer rode on `field_researcher` (D6's web research role) until 2026-10-09, when that role moved to Opus after
 `fr-general-001` failed on Sonnet; the writing was never measured on Opus, so it has a role of its own
-(`roles.ROLES["enrich_writer"]`: Sonnet 5.5 high, calibration set `enrich-writer`). The dispute researcher still runs
-as `field_researcher` and so, since that day, as Opus. No MiniMax answer is ever counted (section 14.6).
+(`roles.ROLES["enrich_writer"]`: Sonnet 5.5 high until D153, calibration set `enrich-writer`). The dispute researcher
+still runs as `field_researcher`. No MiniMax answer is ever counted (section 14.6).
 
 ### 14.1 The population
 
@@ -1407,21 +1407,22 @@ The prompts of the earlier runs are untouched (`prompts.py`, `prompts_sonnet.py`
   dropped when the text becomes lane E (lane WB writes the new card).
 - The numbers (thin = 300 characters, 3 facts, 220-character hook, 450 characters in all, the 12-word rule against the
   existing text) are design numbers; the pilot measures them. Expect a hook yield of 35 to 55 %, not 100 %.
-- Roles: the description writer is the role `enrich_writer` (Sonnet 5.5, high; calibration set `enrich-writer`, threshold
-  sealed with the calibration); the dispute researcher runs as `field_researcher` (the model of the registry: Opus since
-  the tier move of 2026-10-09) and its brief calls the agent by that model.
+- Roles: the description writer is the role `enrich_writer` (high; calibration set `enrich-writer`, threshold sealed with
+  the calibration), the dispute researcher runs as `field_researcher`; both answer on the model of the registry (Opus 5.6
+  since D159), and the researcher's brief calls the agent by that model.
 - The dispute screen's recall is measured on eleven names, ten of which it flags; it needs the categories fetched.
 - The static export, Qdrant and IndexNow follow every description write; this package runs none of them.
 
 ## 15. Lane WC by role (the final repair, 2026-10-09; worktree `p2-wc`)
 
 Owner decisions D6, D10, D22, D25 of 2026-10-08 (`output/remediation/OWNER_DECISIONS_2026-10-08.md`),
-master plan X6 (`final-2026-10-08/MASTER_PLAN.md`), workstream map `plans/descriptions.md`. Claude only:
-the check rounds and lane WN's write round are the **fact checker's** (`roles.ROLES`: Opus 5.5, high, since the
-tier move of wc-fc-1 on 2026-10-24, 15.2), the verification rounds `verify` and `verify2` of every run kind but
-lane E's are **lane WC's own web verifier's**, `wc_web_verifier` (Opus 5.5, high, since 2026-10-24, 15.2; lane E's
-verification stays the shared `web_verifier`'s, Sonnet 5.5, `cli.verify_role`), the judge the **pilot judge's**
-(Opus 5.5, xhigh), the adversarial second check the **adversarial** role's (Sonnet 5.5, high, since D36). Lane
+master plan X6 (`final-2026-10-08/MASTER_PLAN.md`), workstream map `plans/descriptions.md`. Claude only, and since
+owner decision D159 (2026-12-21) Opus 5.6 for every role (`roles.ROLES`; no calibration is run for it, D154: 15.2 and
+15.2a are the record of October 2026): the check rounds and lane WN's write round are the **fact checker's** (high),
+the verification rounds `verify` and `verify2` of every run kind but lane E's are **lane WC's own web verifier's**,
+`wc_web_verifier` (high, a role of its own since 2026-10-24, 15.2; lane E's verification stays the shared
+`web_verifier`'s, high, `cli.verify_role`), the judge the **pilot judge's** (xhigh), the adversarial second check
+**lane WC's own**, `wc_adversarial` (high, since D134 of 2026-11-07; the shared `adversarial` until then). Lane
 WN's writer is the fact checker too: no writer role is registered. A MiniMax answer is never ground truth.
 
 ### 15.1 What the code does now

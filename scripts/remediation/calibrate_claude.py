@@ -5,9 +5,10 @@ already and is measured against them. The bar is O18's: at least the sealed shar
 agreement, every question answered, and 0 false sources. The threshold is **sealed before the run**;
 a role that fails moves up one tier (Haiku to Sonnet to Opus) and is calibrated again.
 
-Owner decisions D153 (2026-11-10, Fable 5.2) and D157 (2026-11-11, Opus 5.5) moved every role
-with no calibration run (D154): such a role stands by the owner's decision (`roles.owner_standing`), which `require_passed`
-asks before it looks for a verdict. The steps below stay for a role that is moved again.
+Owner decisions D153 (2026-11-10, Fable 5.2), D157 (2026-11-11, Opus 5.5) and D159 (2026-12-21,
+Opus 5.6) moved every role with no calibration run (D154): such a role stands by the owner's
+decision (`roles.owner_standing`), which `require_passed` asks before it looks for a verdict. The
+steps below stay for a role that is moved again.
 
 This is `mcode_driver`'s calibration without its `mcode exec` transport: the copy, the registered
 calibration run and the comparison are `mcode_driver.copy_for_calibration`,
@@ -758,8 +759,8 @@ def require_passed(root: Path, needs: Iterable[tuple[str, str]]) -> list[dict[st
     decided it), so that the caller can say so in its output.
 
     A role that stands by the owner's decision (`roles.owner_standing`: an owner move without
-    calibration, D153/D157 under D154) has no verdict to find: its need is met by that decision and
-    its line says so (`standing` is `roles.owner_standing_text`, with no `calibration_id`)."""
+    calibration, D153/D157/D159 under D154) has no verdict to find: its need is met by that decision
+    and its line says so (`standing` is `roles.owner_standing_text`, with no `calibration_id`)."""
     seals = _seals(root)
     verdicts_dir = root / VERDICTS_DIR
     candidates = [

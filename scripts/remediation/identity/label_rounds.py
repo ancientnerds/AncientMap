@@ -301,7 +301,7 @@ def check_calibrated(
     and whose registry entry is unchanged since the seal. An answer of a role without one counts
     for nothing, so the import stops before it reads a page or writes a decision.
 
-    A role that stands by the owner's decision (`roles.owner_standing`: D153 and D157 moved it
+    A role that stands by the owner's decision (`roles.owner_standing`: D153, D157 and D159 moved it
     with no calibration, D154) has no verdict and needs no id. Returns how each role stands,
     in role order: that decision in words, or its passed calibration."""
     base = CC.CALIBRATION_ROOT if root is None else root

@@ -453,8 +453,8 @@ def require_writer_calibration(root: Path) -> str:
 def writer_standing(root: Path) -> dict[str, str]:
     """How the writer role stands for the approval of a lane-E pilot, as the approval records it.
 
-    By the owner's decision when `roles.owner_standing` says so (D153 and D157 moved the role with
-    no calibration, D154): `{"writer_standing": <that decision, in words>}` - there is
+    By the owner's decision when `roles.owner_standing` says so (D153, D157 and D159 moved the role
+    with no calibration, D154): `{"writer_standing": <that decision, in words>}` - there is
     no verdict whose sha256 could be named. Otherwise by its calibration:
     `{"calibration_sha256": ...}` of the passed verdict (`require_writer_calibration`), or
     `EnrichError`."""

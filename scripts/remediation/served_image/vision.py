@@ -1032,9 +1032,10 @@ def check_answer(run: Path, handoff: Path, batch_id: str, label: str, text: str)
 
 
 #: The model the answering agents of this lane run as when a brief names no role: the model the
-#: latest owner move without calibration put every role on (`roles.ROLELESS_MODEL`: Opus 5.5 since
-#: D157, Fable 5.2 under D153, Sonnet 5.5 before - the `image_depicts` role of D6). It must
-#: be one `opus_handoff.NEW_ANSWER_MODELS`, or the recording command of the brief would be refused.
+#: latest owner move without calibration put every role on (`roles.ROLELESS_MODEL`: Opus 5.6 since
+#: D159, Opus 5.5 under D157, Fable 5.2 under D153, Sonnet 5.5 before - the `image_depicts` role of
+#: D6). It must be one of `opus_handoff.NEW_ANSWER_MODELS`, or the recording command of the brief
+#: would be refused.
 #: The answers of 2026-09-30 keep their Sonnet stamp and the MiniMax ones of 2026-10-03 to
 #: 2026-10-07 stay valid for reading.
 ANSWER_MODEL = RO.ROLELESS_MODEL

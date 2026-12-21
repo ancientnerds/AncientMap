@@ -1136,14 +1136,18 @@ mechanical problem is not rated; a round with no clean variant fails with the pr
 
 | role | stages | model, effort |
 | --- | --- | --- |
-| `card_writer` | write, rewrite1, rewrite2, rewrite-v | Opus 5.5 high |
-| `hook_rater` | rate, rate1, rate2 | Opus 5.5 medium |
-| `card_fact_checker` | check, check1, check2, check-v | Opus 5.5 high |
-| `card_web_verifier` | verify, verify2 | Opus 5.5 high |
-| `pilot_judge` | judge | Opus 5.5 xhigh |
-| `card_adversarial` | adversarial (re-check run only) | Opus 5.5 high |
+| `card_writer` | write, rewrite1, rewrite2, rewrite-v | Opus 5.6 high |
+| `hook_rater` | rate, rate1, rate2 | Opus 5.6 medium |
+| `card_fact_checker` | check, check1, check2, check-v | Opus 5.6 high |
+| `card_web_verifier` | verify, verify2 | Opus 5.6 high |
+| `pilot_judge` | judge | Opus 5.6 xhigh |
+| `card_adversarial` | adversarial (re-check run only) | Opus 5.6 high |
 
-The models are those of `roles.ROLES` on 2026-10-24. Owner decision D36 had put the writer, the rater
+The models are those of `roles.ROLES` since owner decision D159 (2026-12-21): Opus 5.6 for every
+role, after D157 (2026-11-11, Opus 5.5) and D153 (2026-11-10, Fable 5.2). No calibration is run for
+them (D154): a role stands by the owner's decision, and `calibrate.py standing` prints it.
+
+How the roles stood on 2026-10-24, before those moves: owner decision D36 had put the writer, the rater
 and the adversarial reviewer on Sonnet; the hook rater moved up to Opus after it failed
 teaser-2026-10-10, and D46 (2026-10-19) moved the writer back to Opus. D40, scoped to this lane by
 D45, gave the card lane checkers of its own on Opus (`card_fact_checker`, `card_web_verifier`), and on
@@ -1152,7 +1156,7 @@ failed the card calibration on Sonnet (teaser-2026-10-10, 0.7907 of 0.9, tier mo
 move is recorded as settled by the new role (`roles.SETTLED_TIER_MOVES`; `run.py escalate` refuses it)
 instead of moving the shared role. The shared `fact_checker` (lane WC), `web_verifier` (identity,
 lane E, image identity) and `adversarial` (lane WD5, identity, the image lanes; it passed adv-truth-002
-on Sonnet) stay on Sonnet. A calibration sealed before 2026-10-17 names the shared checkers, one sealed
+on Sonnet) stayed on Sonnet. A calibration sealed before 2026-10-17 names the shared checkers, one sealed
 before 2026-10-24 the shared `adversarial`: neither stands for the card roles.
 
 The run records the registry's models in `RUN.json["roles"]` at its start. The import refuses an
@@ -1217,9 +1221,9 @@ current. The Shorts description's AI note is built from the card's `ai_system`
 
 `run.py seed-live --run R --provenance-run wb-cardgap-2026-10-07` records every live card of that run
 as the seeded `write` stage of a `recheck-v1` run (`model` = MiniMax's stamp: the gap run's every
-answer was MiniMax's). `check` (`card_fact_checker`, Opus 5.5 high, the v1 checker prompt; one canary
-per batch), `verify` (`card_web_verifier`, Opus 5.5 high, the v1 judge prompt) and `adversarial`
-(`card_adversarial`, Opus 5.5 high; it may check the web; the checker's claim map and the verifier's
+answer was MiniMax's). `check` (`card_fact_checker`, Opus 5.6 high, the v1 checker prompt; one canary
+per batch), `verify` (`card_web_verifier`, Opus 5.6 high, the v1 judge prompt) and `adversarial`
+(`card_adversarial`, Opus 5.6 high; it may check the web; the checker's claim map and the verifier's
 evidence are in its prompt) follow - the card lane's own roles (9.2), never the shared Sonnet ones; the
 run records them in `RUN.json["roles"]` at `seed-live`, and the import refuses an answer of any other
 role or stamp. A card that passes all three is `confirmed` and stands; any failure clears it
@@ -1247,8 +1251,8 @@ $K jobs --run-dir $D --runs $RUNS --export $R/wb-ws-2026-09-27-01/EXPORT.jsonl \
     --base-cards $C/teaser-base-2026-10-10/BASE.jsonl
 $K export --run-dir $D --role card_adversarial --handoff output/remediation/handoff/cal-teaser-2026-10-24-card_adversarial
 $K agents --run-dir $D --role card_adversarial     # 50 cases, 7 web batches of 8, at most 3 at once
-#   one fresh Opus 5.5 high agent per job; each runs the job's brief and records with
-#   opus_handoff.py answer --role card_adversarial --model claude-opus-5-5
+#   one fresh Opus 5.6 high agent per job; each runs the job's brief and records with
+#   opus_handoff.py answer --role card_adversarial --model claude-opus-5-6
 $PY scripts/remediation/opus_handoff.py validate --dir output/remediation/handoff/cal-teaser-2026-10-24-card_adversarial
 $K evaluate --run-dir $D --role card_adversarial   # VERDICT-card_adversarial.json, written once
 $K standing --run-dir $D --role card_adversarial   # what the re-check asks before the stage

@@ -740,23 +740,25 @@ def test_answer_with_a_role_records_the_role_in_answered_by(tmp_path: Path) -> N
     text.write_text("VERDICT: SUPPORTED\n", encoding="utf-8")
 
     done = _run(
-        _answer_argv(tmp_path, text, "--model", "claude-opus-5-5", "--role", "enrich_writer")
+        _answer_argv(tmp_path, text, "--model", "claude-opus-5-6", "--role", "enrich_writer")
     )
 
     assert done.returncode == 0, done.stderr
     stored = _stored(tmp_path)
     assert stored["answered_by"] == "enrich_writer:agent-7"
-    assert stored["model"] == OH.OPUS_MODEL
+    assert stored["model"] == OH.OPUS_5_6_MODEL
     assert set(stored) == OH.ANSWER_KEYS  # the frozen shape did not grow
 
 
-@pytest.mark.parametrize("model", ["claude-fable-5-2", "claude-sonnet-5-5", "claude-haiku-5-5"])
+@pytest.mark.parametrize(
+    "model", ["claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-5-5", "claude-haiku-5-5"]
+)
 def test_answer_with_a_role_refuses_a_model_that_is_not_the_registered_one(
     tmp_path: Path, model: str
 ) -> None:
-    """Since D157 the registered model of every role is Opus: the recorder refuses every other
-    model for a role's new answer - Fable too, on which it answered under D153, and Sonnet, on
-    which this role answered until then."""
+    """Since D159 the registered model of every role is Opus 5.6: the recorder refuses every other
+    model for a role's new answer - Opus 5.5 too, on which it answered under D157, Fable, on which
+    it answered under D153, and Sonnet, on which this role answered until then."""
     _handoff_with_a_question(tmp_path)
     text = tmp_path / "a.txt"
     text.write_text("VERDICT: SUPPORTED\n", encoding="utf-8")
@@ -764,7 +766,7 @@ def test_answer_with_a_role_refuses_a_model_that_is_not_the_registered_one(
     refused = _run(_answer_argv(tmp_path, text, "--model", model, "--role", "enrich_writer"))
 
     assert refused.returncode == 2
-    assert "role enrich_writer is registered to claude-opus-5-5" in refused.stderr
+    assert "role enrich_writer is registered to claude-opus-5-6" in refused.stderr
     assert f"not {model}" in refused.stderr
     assert not (tmp_path / OH.answer_relpath("batch-0001", "check", "site-1")).exists()
 
@@ -833,7 +835,8 @@ def test_a_candidate_trial_answer_needs_a_role(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("model", "candidate", "message"),
     [
-        ("claude-opus-5-5", "claude-opus-5-5", "is the registered model of web_verifier"),
+        ("claude-opus-5-6", "claude-opus-5-6", "is the registered model of web_verifier"),
+        ("claude-opus-5-5", "claude-opus-5-5", "owner decision D159 took web_verifier from"),
         ("claude-fable-5-2", "claude-fable-5-2", "owner decision D157 took web_verifier from"),
         ("claude-sonnet-5-5", "claude-sonnet-5-5", "owner decision D153 took web_verifier from"),
         ("claude-sonnet-5-5", "claude-haiku-5-5", "is not the candidate model claude-haiku-5-5"),

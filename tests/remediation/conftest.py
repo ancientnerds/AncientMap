@@ -52,14 +52,14 @@ def _registry_of_the_test(request: pytest.FixtureRequest) -> Iterator[None]:
 def registry_until_d153(_registry_of_the_test: None) -> Mapping[str, RO.Role]:
     """The role registry as it stood until owner decision D153 (2026-11-10) put every role on
     Fable: each role on the `from` of its D153 move, and the applied moves without the owner moves
-    without calibration (D153, D157).
+    without calibration (D153, D157, D159).
 
     The calibration machinery - a tier move after a failed verdict, the hold at the top tier, a
     release, a candidate trial, a seal bound to a role's entry - and a stamp refused between two
-    roles' models can only be exercised on a registry whose roles stand on different tiers. Fable
-    is on none, D157's Opus is the top tier, and D154 runs no calibration on either. A test of that
+    roles' models can only be exercised on a registry whose roles stand on different tiers. D153's
+    Fable and D159's Opus 5.6 are on none, and D154 runs no calibration on either. A test of that
     machinery asks for this fixture, so the machinery stays proven for a role that is moved again; a
-    test of what D153, D154 and D157 changed uses the registry as it is.
+    test of what D153, D154, D157 and D159 changed uses the registry as it is.
 
     The registry is rebuilt from the chain itself (`roles.APPLIED_ESCALATIONS`), never from a second
     list here, and it is held to the same two checks `roles.py` runs at import. A subprocess a test

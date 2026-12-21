@@ -460,23 +460,25 @@ class TestTheRounds:
         with pytest.raises(RS.ResearchError, match="already"):
             RS.export(run, tmp_path / "h-r0b")
         brief = RS.brief(run, handoff, batch)
-        # the registry's model for the role, as it is: Opus since owner decision D157
-        assert "--role field_researcher" in brief and "--model claude-opus-5-5" in brief
+        # the registry's model for the role, as it is: Opus 5.6 since owner decision D159
+        assert "--role field_researcher" in brief and "--model claude-opus-5-6" in brief
 
     def test_a_round_exported_before_d153_is_briefed_with_opus(self, run: Path, tmp_path) -> None:
         """Round 5 of d57-2026-11-05 was exported on 2026-11-07 and recorded Sonnet, the role's
-        model until owner decision D153: its open questions are answered by Fable, and the brief
-        names the model the recorder takes (`roles.model_now`)."""
+        model until owner decision D153: its open questions are answered by Opus 5.6 since D159, and
+        the brief names the model the recorder takes (`roles.model_now`) - as for a round exported
+        under D157, which recorded Opus 5.5."""
         handoff, batch = self._export(run, tmp_path)
         [record] = RS.read_rounds(run)
-        assert record["model"] == "claude-opus-5-5"
-        C.write_jsonl(run / RS.ROUNDS_FILE, [{**record, "model": "claude-sonnet-5-5"}])
-        brief = RS.brief(run, handoff, batch)
-        assert "--model claude-opus-5-5 --role field_researcher" in brief
-        assert "claude-sonnet-5-5" not in brief
+        assert record["model"] == "claude-opus-5-6"
+        for recorded in ("claude-sonnet-5-5", "claude-opus-5-5"):
+            C.write_jsonl(run / RS.ROUNDS_FILE, [{**record, "model": recorded}])
+            brief = RS.brief(run, handoff, batch)
+            assert "--model claude-opus-5-6 --role field_researcher" in brief
+            assert recorded not in brief
         # a round that recorded a model the role was not moved from keeps what it recorded
-        C.write_jsonl(run / RS.ROUNDS_FILE, [{**record, "model": "claude-opus-5-5"}])
-        assert "--model claude-opus-5-5 --role field_researcher" in RS.brief(run, handoff, batch)
+        C.write_jsonl(run / RS.ROUNDS_FILE, [{**record, "model": "claude-haiku-5-5"}])
+        assert "--model claude-haiku-5-5 --role field_researcher" in RS.brief(run, handoff, batch)
 
     def test_check_answer_reports_per_field(self, run: Path, tmp_path: Path) -> None:
         handoff, batch = self._export(run, tmp_path)
@@ -567,7 +569,7 @@ class TestTheRounds:
         }
         OH.write_answer(
             handoff, batch_id="rv", stage="plan-review", label="s001", text=json.dumps(text),
-            answered_by=RO.answered_by("pilot_judge", "rv"), model=OH.OPUS_MODEL,
+            answered_by=RO.answered_by("pilot_judge", "rv"), model=OH.OPUS_5_6_MODEL,
         )  # fmt: skip
         return handoff / OH.answer_relpath("rv", "plan-review", "s001")
 

@@ -290,8 +290,8 @@ class TestTheExportAndTheBrief:
         HO.export(run, tmp_path / "h-r0")
         text = HO.brief(run, tmp_path / "h-r0", "wd3-r0-b0001")
         assert "You are researcher wd3-r0-b0001 of the WD3 structured-field fill" in text
-        # the default is the lanes' researcher role's current model (D157: Opus), never written out
-        assert "--model claude-opus-5-5 --text-file" in text and "--stage wd3" in text
+        # the default is the lanes' researcher role's current model (D159: Opus 5.6), never written out
+        assert "--model claude-opus-5-6 --text-file" in text and "--stage wd3" in text
         assert "claude-sonnet-5-5" not in text and 'source is "unresolved"' in text
         assert "Sonnet researcher" not in text
         assert "Never ancientnerds.com" in text

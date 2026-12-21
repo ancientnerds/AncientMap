@@ -36,8 +36,9 @@ has no passed verdict, or whose verdict was reached under another registry entry
 not the lane's own, or that was sealed without a bar of 0 false writes (`WRITE_VERDICTS`): a role
 that has not passed is not a role to write from (D6). `import_round` refuses an answer given before
 the verdict was decided: the calibration comes first, not after. Since owner decisions D153 and D154
-of 2026-11-10 (Fable 5.2) and D157 of 2026-11-11 (Opus 5.5) every role is moved without a
-calibration: such a role stands by the owner's decision (`roles.owner_standing`), which
+of 2026-11-10 (Fable 5.2), D157 of 2026-11-11 (Opus 5.5) and D159 of 2026-12-21 (Opus 5.6) every
+role is moved without a calibration: such a role stands by the owner's decision
+(`roles.owner_standing`), which
 `require_calibration` asks first and returns in words; it has no verdict, so no calibration id is
 named. The standing covers only the answers recorded since the role's first such move
 (`roles.standing_problem`): an earlier answer was written on a model that stood by a calibration
@@ -481,8 +482,8 @@ def require_calibration(
     stage), and the seal must hold the bar of 0 false writes over `WRITE_VERDICTS`, which the
     verdict met.
 
-    A role that stands by the owner's decision (`roles.owner_standing`: D153 and D157 moved it with
-    no calibration, D154) has no verdict: what is returned is that decision in words, with no
+    A role that stands by the owner's decision (`roles.owner_standing`: D153, D157 and D159 moved it
+    with no calibration, D154) has no verdict: what is returned is that decision in words, with no
     calibration id, no agreement and no `decided_at`; `since` is when the standing began, and
     `import_round` holds every answer to it (`roles.standing_problem`). Any other role needs its
     `calibration_id`."""

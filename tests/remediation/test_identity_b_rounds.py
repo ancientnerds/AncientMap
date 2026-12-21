@@ -33,10 +33,12 @@ from tests.remediation.identity_b_fixtures import (  # noqa: E402
 )
 
 PAGE = "https://example.org/page"
-#: An answer recorded before owner decision D153, one under it (Fable) and one after D157 (Opus).
+#: An answer recorded before owner decision D153, one under it (Fable), one under D157 (Opus 5.5)
+#: and one after D159 (Opus 5.6).
 BEFORE_D153 = "2026-11-10T12:00:00+00:00"
 UNDER_D153 = "2026-11-11T10:00:00+00:00"
-AFTER_D157 = "2026-11-11T18:00:00+00:00"
+UNDER_D157 = "2026-11-11T18:00:00+00:00"
+AFTER_D159 = "2026-12-22T01:30:00+00:00"
 
 
 def render(ctx: dict[str, Any], earlier: str | None) -> str:
@@ -500,16 +502,24 @@ class TestTheCalibrationGate:
         with pytest.raises(R.RoundError, match=match):
             self.gate(tmp_path, "w")
 
+    @pytest.mark.parametrize(
+        ("models", "at"),
+        [
+            ((OH.FABLE_MODEL, OH.OPUS_MODEL), (UNDER_D153, UNDER_D157)),
+            ((OH.OPUS_MODEL, OH.OPUS_5_6_MODEL), (UNDER_D157, AFTER_D159)),
+        ],
+        ids=["fable-then-opus-5.5", "opus-5.5-then-opus-5.6"],
+    )
     def test_a_role_that_stands_by_the_owners_decision_imports_without_a_calibration(
-        self, out: Path, tmp_path: Path
+        self, out: Path, tmp_path: Path, models: tuple[str, str], at: tuple[str, str]
     ) -> None:
-        """D153/D154 and D157: the web verifier stands by the owner's decision - there is no
+        """D153/D154, D157 and D159: the web verifier stands by the owner's decision - there is no
         calibration id to name and no verdict time an answer could precede. An open round holds the
-        Fable answers given under D153 and the Opus ones that finish it after D157: both are the
+        answers given under one decision and those that finish it under the next: both are the
         role's, and each decision keeps the stamp of the answer it rests on."""
         record = R.export_round(out, SPEC, tmp_path / "h1", questions(), now=lambda: NOW)
-        stamps = dict(zip(sorted(record.batches), (OH.FABLE_MODEL, OH.OPUS_MODEL), strict=True))
-        times = dict(zip(sorted(record.batches), (UNDER_D153, AFTER_D157), strict=True))
+        stamps = dict(zip(sorted(record.batches), models, strict=True))
+        times = dict(zip(sorted(record.batches), at, strict=True))
         for batch_id, [site] in record.batches.items():
             OH.write_answer(
                 tmp_path / "h1", batch_id=batch_id, stage=SPEC.stage, label=site,
@@ -518,8 +528,8 @@ class TestTheCalibrationGate:
                 now=lambda batch_id=batch_id: times[batch_id],
             )  # fmt: skip
         verdict = R.require_calibration(tmp_path / "no-calibration", None, SPEC.role, "toy-web")
-        assert verdict["standing"] == RO.owner_standing_text("D157")
-        assert verdict["owner_decision"] == "D157"
+        assert verdict["standing"] == RO.owner_standing_text("D159")
+        assert verdict["owner_decision"] == "D159"
         assert (verdict["calibration_id"], verdict["agreement"], verdict["decided_at"]) == (
             None,
             None,
@@ -541,7 +551,7 @@ class TestTheCalibrationGate:
         by a calibration this gate did not ask: the import stops, nothing is decided."""
         record = R.export_round(out, SPEC, tmp_path / "h1", questions(), now=lambda: NOW)
         stamps = dict(zip(sorted(record.batches), (OH.SONNET_MODEL, OH.OPUS_MODEL), strict=True))
-        times = dict(zip(sorted(record.batches), (BEFORE_D153, AFTER_D157), strict=True))
+        times = dict(zip(sorted(record.batches), (BEFORE_D153, UNDER_D157), strict=True))
         for batch_id, [site] in record.batches.items():
             OH.write_answer(
                 tmp_path / "h1", batch_id=batch_id, stage=SPEC.stage, label=site,
@@ -565,7 +575,7 @@ class TestTheCalibrationGate:
         answer_all(tmp_path / "h1", record, SPEC, yes)
         with pytest.raises(R.RoundError, match="2 answer.s. were given before the calibration"):
             R.import_round(
-                out, SPEC, "r1", decided_at="2026-11-12T02:00:01+00:00", http=FakeClient,
+                out, SPEC, "r1", decided_at="2026-12-22T02:00:01+00:00", http=FakeClient,
                 resolver=resolver_of({}), now=lambda: NOW, pace=0,
             )  # fmt: skip
         assert not (out / R.DECISIONS_FILE).exists()

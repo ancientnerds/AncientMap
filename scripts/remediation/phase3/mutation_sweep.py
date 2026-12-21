@@ -4543,6 +4543,12 @@ BCASES_REVIEW_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     ),
 ]
 P4_MODEL = "scripts/remediation/phase4/model4.py"
+#: The accepted disclosures of `phase4/model4.py`, as written there.
+P4_AI_SYSTEMS = (
+    "AI_SYSTEMS = frozenset(\n    {\n        AI_SYSTEM_OPUS,\n        AI_SYSTEM,\n"
+    "        AI_SYSTEM_FABLE,\n        AI_SYSTEM_OPUS_5_6,\n        AI_SYSTEM_OPUS_5_6_FABLE,\n"
+    "        *CLAUDE_DISCLOSURES.values(),\n    }\n)\n"
+)
 P4_INIT = "scripts/remediation/phase4/__init__.py"
 P4_MODEL_TEST = "tests/remediation/test_phase4_model.py"
 #: The Phase-4/5 contracts (WB-00): every guard in `phase4/model4.py` and the package shim, each with
@@ -4695,7 +4701,7 @@ PHASE4_MODEL_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "p4 model: a provenance already in production is refused",
         P4_MODEL,
-        "AI_SYSTEMS = frozenset({AI_SYSTEM_OPUS, AI_SYSTEM, AI_SYSTEM_FABLE, *CLAUDE_DISCLOSURES.values()})\n",
+        P4_AI_SYSTEMS,
         "AI_SYSTEMS = frozenset({AI_SYSTEM})  # mutant\n",
         P4_MODEL_TEST,
         "test_a_provenance_accepts_each_disclosed_ai_system",
@@ -16514,8 +16520,8 @@ MODEL_STAMP_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "claude roles: a new answer may name the MiniMax model again",
         OPUS_HANDOFF,
-        'NEW_ANSWER_MODELS: tuple[str, ...] = (\n    "claude-opus-5-5",\n    "claude-sonnet-5-5",\n'
-        '    "claude-haiku-5-5",\n    "claude-fable-5-2",\n)\n',
+        'NEW_ANSWER_MODELS: tuple[str, ...] = (\n    "claude-opus-5-6",\n    "claude-opus-5-5",\n'
+        '    "claude-sonnet-5-5",\n    "claude-haiku-5-5",\n    "claude-fable-5-2",\n)\n',
         "NEW_ANSWER_MODELS: tuple[str, ...] = tuple(ANSWER_MODELS)  # mutant\n",
         OPUS_HANDOFF_TEST,
         "test_a_new_answer_may_name_only_the_claude_ids",
@@ -16675,7 +16681,7 @@ MODEL_STAMP_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "claude disclosure (D56): the new exact strings are not accepted",
         P4_MODEL,
-        "AI_SYSTEMS = frozenset({AI_SYSTEM_OPUS, AI_SYSTEM, AI_SYSTEM_FABLE, *CLAUDE_DISCLOSURES.values()})\n",
+        P4_AI_SYSTEMS,
         "AI_SYSTEMS = frozenset({AI_SYSTEM_OPUS, AI_SYSTEM, AI_SYSTEM_CLAUDE, AI_SYSTEM_CLAUDE_HAIKU})  # mutant\n",
         P4_MODEL_TEST,
         "test_a_provenance_accepts_each_disclosed_ai_system",
@@ -16691,9 +16697,8 @@ MODEL_STAMP_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "claude disclosure: the Haiku-naming string is not accepted",
         P4_MODEL,
-        "AI_SYSTEMS = frozenset({AI_SYSTEM_OPUS, AI_SYSTEM, AI_SYSTEM_FABLE, *CLAUDE_DISCLOSURES.values()})\n",
-        "AI_SYSTEMS = frozenset({AI_SYSTEM_OPUS, AI_SYSTEM, AI_SYSTEM_FABLE, "
-        "*CLAUDE_DISCLOSURES.values()} - {AI_SYSTEM_CLAUDE_HAIKU})  # mutant\n",
+        P4_AI_SYSTEMS,
+        P4_AI_SYSTEMS.replace("    }\n)\n", "    }\n    - {AI_SYSTEM_CLAUDE_HAIKU}  # mutant\n)\n"),
         P4_MODEL_TEST,
         "test_a_provenance_accepts_each_disclosed_ai_system",
     ),

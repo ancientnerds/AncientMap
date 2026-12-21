@@ -26,9 +26,10 @@ import roles as RO  # noqa: E402
 from identity import rounds as R  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 
-NOW = "2026-11-12T02:00:00+00:00"
+#: After owner decision D159: `answer_all` stamps an answer with the registry's current model.
+NOW = "2026-12-22T02:00:00+00:00"
 #: When a test calibration was decided: before `NOW`, the time its answers are given.
-DECIDED_AT = "2026-11-12T01:00:00+00:00"
+DECIDED_AT = "2026-12-22T01:00:00+00:00"
 ENT = "https://www.wikidata.org/wiki/Special:EntityData/{}.json"
 WP = "https://en.wikipedia.org/wiki/"
 

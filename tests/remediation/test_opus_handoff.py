@@ -71,6 +71,7 @@ def _read(root: Path, prompt: str = PROMPT) -> OH.Answer:
 
 
 def test_every_answer_names_the_one_pinned_opus_model() -> None:
+    """`OPUS_MODEL` stays Opus 5.5's stamp: the answers recorded on it name it (D159)."""
     assert OH.OPUS_MODEL == "anthropic/claude-opus-5-5 (Claude Code agent)"
     assert "deepseek" not in OH.OPUS_MODEL.lower()
 
@@ -80,13 +81,16 @@ def test_the_answer_models_are_opus_sonnet_haiku_and_the_recorded_minimax() -> N
     5.5. Owner decision 2026-10-03: MiniMax Code (`mcode`, `MiniMax-M3.1-Flash-Preview`) replaces
     Claude Code, so an answer may name that model too. Owner decision D6 of 2026-10-08: Claude only
     again, with Haiku 5.5 for the cheap roles. Owner decision D153 of 2026-11-10: Fable 5.2 for
-    every role from then on. The five stamps are pinned; an answer recorded before stays valid, so
-    the Opus, Sonnet and Haiku entries stay beside Fable's and the MiniMax entry stays for reading."""
+    every role; D157 of 2026-11-11: Opus 5.5; D159 of 2026-12-21: Opus 5.6 for every role from then
+    on. The six stamps are pinned; an answer recorded before stays valid, so the Opus 5.5, Sonnet,
+    Haiku and Fable entries stay beside Opus 5.6's and the MiniMax entry stays for reading."""
+    assert OH.OPUS_5_6_MODEL == "anthropic/claude-opus-5-6 (Claude Code agent)"
     assert OH.SONNET_MODEL == "anthropic/claude-sonnet-5-5 (Claude Code agent)"
     assert OH.HAIKU_MODEL == "anthropic/claude-haiku-5-5 (Claude Code agent)"
     assert OH.FABLE_MODEL == "anthropic/claude-fable-5-2 (Claude Code agent)"
     assert OH.MINIMAX_MODEL == "minimax/MiniMax-M3.1-Flash-Preview (MiniMax Code agent)"
     assert dict(OH.ANSWER_MODELS) == {
+        "claude-opus-5-6": OH.OPUS_5_6_MODEL,
         "claude-opus-5-5": OH.OPUS_MODEL,
         "claude-sonnet-5-5": OH.SONNET_MODEL,
         "claude-haiku-5-5": OH.HAIKU_MODEL,
@@ -94,6 +98,7 @@ def test_the_answer_models_are_opus_sonnet_haiku_and_the_recorded_minimax() -> N
         "MiniMax-M3.1-Flash-Preview": OH.MINIMAX_MODEL,
     }
     assert dict(OH.ANSWER_FAMILIES) == {
+        "claude-opus-5-6": "opus",
         "claude-opus-5-5": "opus",
         "claude-sonnet-5-5": "sonnet",
         "claude-haiku-5-5": "haiku",
@@ -104,11 +109,12 @@ def test_the_answer_models_are_opus_sonnet_haiku_and_the_recorded_minimax() -> N
 
 def test_a_new_answer_may_name_only_the_claude_ids() -> None:
     """D6: new answers are Claude's. The MiniMax id stays in `ANSWER_MODELS` so the answers already
-    recorded can be read and validated, but nothing new may name it. D157: Opus first - it is the
-    model of every role again, and the registry holds a role's answer to it; the other ids stay for
-    the applied moves (D153's Fable among them), a candidate trial and the stamps a reader counts as
-    Claude's."""
+    recorded can be read and validated, but nothing new may name it. D159: Opus 5.6 first - it is
+    the model of every role, and the registry holds a role's answer to it; the other ids stay for
+    the applied moves (D153's Fable and D157's Opus 5.5 among them), a candidate trial and the
+    stamps a reader counts as Claude's."""
     assert OH.NEW_ANSWER_MODELS == (
+        "claude-opus-5-6",
         "claude-opus-5-5",
         "claude-sonnet-5-5",
         "claude-haiku-5-5",
@@ -119,7 +125,15 @@ def test_a_new_answer_may_name_only_the_claude_ids() -> None:
 
 
 @pytest.mark.parametrize(
-    "stamp", [OH.OPUS_MODEL, OH.SONNET_MODEL, OH.HAIKU_MODEL, OH.FABLE_MODEL, OH.MINIMAX_MODEL]
+    "stamp",
+    [
+        OH.OPUS_5_6_MODEL,
+        OH.OPUS_MODEL,
+        OH.SONNET_MODEL,
+        OH.HAIKU_MODEL,
+        OH.FABLE_MODEL,
+        OH.MINIMAX_MODEL,
+    ],
 )
 def test_each_answer_model_stamp_is_written_read_and_validated(tmp_path: Path, stamp: str) -> None:
     _export(tmp_path)
@@ -432,7 +446,8 @@ def test_the_cli_validates_and_answers(tmp_path: Path) -> None:
 def test_the_cli_offers_the_claude_models_and_refuses_minimax(tmp_path: Path) -> None:
     """D6 (2026-10-08): `--model` offers exactly `NEW_ANSWER_MODELS`. A MiniMax Code run can no longer
     record a new answer, however the recorded ones stay readable (the stamp tests above). D153
-    (2026-11-10): the answering agents run as Fable 5.2, and the recorder stamps them so."""
+    (2026-11-10): the answering agents run as Fable 5.2, and the recorder stamps them so. D159
+    (2026-12-21): they run as Opus 5.6, and the recorder stamps them so, not as Opus 5.5."""
     _export(tmp_path)
     text = tmp_path / "answer.txt"
     text.write_text("VERDICT: CORRECT - Ötzi\n", encoding="utf-8")
@@ -484,4 +499,19 @@ def test_the_cli_offers_the_claude_models_and_refuses_minimax(tmp_path: Path) ->
     assert fable.returncode == 0, fable.stderr
     assert (
         _read(tmp_path).model == OH.FABLE_MODEL == "anthropic/claude-fable-5-2 (Claude Code agent)"
+    )
+
+    _answer_file(tmp_path).unlink()
+    opus = subprocess.run(
+        [*argv, "--model", "claude-opus-5-6"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert opus.returncode == 0, opus.stderr
+    assert (
+        _read(tmp_path).model
+        == OH.OPUS_5_6_MODEL
+        == "anthropic/claude-opus-5-6 (Claude Code agent)"
     )

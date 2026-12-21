@@ -422,7 +422,9 @@ def _recheck_run(
     V.export_check(
         run, handoff, state, pre, pictures, population=V.RECHECK, sites=SITES, context=ctx
     )
-    model = OH.ANSWER_MODELS[RO.role(role).model] if role else OH.OPUS_MODEL
+    # stamped with the model the role stood on when it answered (`roles.model_at`)
+    at = "2026-10-09T03:00:00+00:00"
+    model = OH.ANSWER_MODELS[RO.model_at(role, at)] if role else OH.OPUS_MODEL
     for line in OH.manifest(handoff):
         OH.write_answer(
             handoff,
@@ -432,7 +434,7 @@ def _recheck_run(
             text=_answer(verdicts[line["label"]]),
             answered_by=f"{role}:{line['batch_id']}" if role else line["batch_id"],
             model=model,
-            now=lambda: "2026-10-09T03:00:00+00:00",
+            now=lambda: at,
         )
     V.import_stage(run, V.STAGE_CHECK, role)
     return run, pictures, handoff
@@ -544,7 +546,7 @@ class TestTheRestrictedStages:
                 text=_answer("depicts"),
                 answered_by=f"image_adversarial:{line['batch_id']}",
                 model=OH.ANSWER_MODELS[RO.role("image_adversarial").model],
-                now=lambda: "2026-11-12T03:00:00+00:00",  # after D157: Opus answers
+                now=lambda: "2026-12-22T03:00:00+00:00",  # after D159: Opus 5.6 answers
             )
         assert V.RECHECK_PROMPT_ID == "served-check-v4"
         assert V.import_stage(run, V.STAGE_CHECK)["answers"] == len(SITES)
@@ -638,9 +640,9 @@ class TestTheRole:
         state = ST.load_read(run / "READ.json")
         V.export_check(run, handoff, state, PC.load_prechecks(run / "PRECHECK.jsonl"), pictures)
         legacy = V.brief(run, handoff, "check-001")
-        # no role, the lane's own model: Opus since owner decision D157 (Fable under D153, Sonnet
-        # until then)
-        assert "running as claude-opus-5-5." in legacy and "--role" not in legacy
+        # no role, the lane's own model: Opus 5.6 since owner decision D159 (Opus 5.5 under D157,
+        # Fable under D153, Sonnet until then)
+        assert "running as claude-opus-5-6." in legacy and "--role" not in legacy
 
     def test_a_recheck_export_records_its_role(self, tmp_path: Path) -> None:
         run, _, _ = _recheck_run(

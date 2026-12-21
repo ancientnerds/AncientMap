@@ -246,11 +246,51 @@ AI_SYSTEM_FABLE = (
     "anthropic/claude-sonnet-5-5, anthropic/claude-fable-5-2, "
     "minimax/MiniMax-M3.1-Flash-Preview, an-sites-remediation-2026-11"
 )
+#: Owner decision D159, 2026-12-21: every role answers on Opus 5.6. A write rests on Opus 5.6
+#: answers alone or beside any set of the earlier Claude stamps (a run that began before, a text an
+#: earlier write made): sixteen further sets, each named by the one string `_claude_disclosure`
+#: builds in the grammar of the strings above - each family once, each model id, tagged with the
+#: month they were first written. `_CLAUDE_FAMILIES` holds the order in which a string names them.
+_CLAUDE_FAMILIES: tuple[tuple[str, str], ...] = (
+    (OH.OPUS_MODEL, "Claude Opus"),
+    (OH.OPUS_5_6_MODEL, "Claude Opus"),
+    (OH.SONNET_MODEL, "Claude Sonnet"),
+    (OH.HAIKU_MODEL, "Claude Haiku"),
+    (OH.FABLE_MODEL, "Claude Fable"),
+)
+
+
+def _listed(names: Sequence[str]) -> str:
+    """`a`, `a and b`, `a, b and c`."""
+    return " and ".join(part for part in (", ".join(names[:-1]), names[-1]) if part)
+
+
+def _claude_disclosure(stamps: frozenset[str], tag: str) -> str:
+    """The disclosure that names exactly the Claude models of `stamps`, in the published grammar."""
+    named = [(stamp, family) for stamp, family in _CLAUDE_FAMILIES if stamp in stamps]
+    families = list(dict.fromkeys(family for _, family in named))
+    ids = [stamp.removesuffix(" (Claude Code agent)") for stamp, _ in named]
+    agents = "agent" if len(ids) == 1 else "agents"
+    return f"{_listed(families)} (Anthropic): {_listed(ids)} (Claude Code {agents}), {tag}"
+
+
+#: The counterparts of `AI_SYSTEM` and `AI_SYSTEM_FABLE` for a text a MiniMax agent took part in
+#: before 2026-10-08 that an Opus 5.6 answer now changes or checks again.
+AI_SYSTEM_OPUS_5_6 = (
+    "Claude (Anthropic) and MiniMax M3.1 Flash (MiniMax): anthropic/claude-opus-5-5, "
+    "anthropic/claude-opus-5-6, anthropic/claude-sonnet-5-5, "
+    "minimax/MiniMax-M3.1-Flash-Preview, an-sites-remediation-2026-12"
+)
+AI_SYSTEM_OPUS_5_6_FABLE = (
+    "Claude (Anthropic) and MiniMax M3.1 Flash (MiniMax): anthropic/claude-opus-5-5, "
+    "anthropic/claude-opus-5-6, anthropic/claude-sonnet-5-5, anthropic/claude-fable-5-2, "
+    "minimax/MiniMax-M3.1-Flash-Preview, an-sites-remediation-2026-12"
+)
 #: The disclosure of each set of Claude stamps a write can rest on (D56): every non-empty subset of
 #: Opus, Sonnet, Haiku and (D153, D157) Fable, each named by the one string that names exactly its
 #: models. Opus and Sonnet keep `AI_SYSTEM_CLAUDE`, Opus, Sonnet and Haiku `AI_SYSTEM_CLAUDE_HAIKU`
-#: (both in production).
-CLAUDE_DISCLOSURES: Mapping[frozenset[str], str] = MappingProxyType(
+#: (both in production). `CLAUDE_DISCLOSURES` adds the sets with Opus 5.6 (D159) to these fifteen.
+_DISCLOSED_UNTIL_D159: Mapping[frozenset[str], str] = MappingProxyType(
     {
         frozenset({OH.OPUS_MODEL}): AI_SYSTEM_CLAUDE_OPUS,
         frozenset({OH.SONNET_MODEL}): AI_SYSTEM_CLAUDE_SONNET,
@@ -277,19 +317,54 @@ CLAUDE_DISCLOSURES: Mapping[frozenset[str], str] = MappingProxyType(
         ): AI_SYSTEM_CLAUDE_OPUS_SONNET_HAIKU_FABLE,
     }
 )
+#: The disclosure of every non-empty subset of the five Claude stamps: the fifteen sets above, each
+#: string unchanged, and Opus 5.6 alone or beside each of them.
+CLAUDE_DISCLOSURES: Mapping[frozenset[str], str] = MappingProxyType(
+    {
+        **_DISCLOSED_UNTIL_D159,
+        **{
+            earlier | {OH.OPUS_5_6_MODEL}: _claude_disclosure(
+                earlier | {OH.OPUS_5_6_MODEL}, "an-sites-remediation-2026-12"
+            )
+            for earlier in (frozenset(), *_DISCLOSED_UNTIL_D159)
+        },
+    }
+)
 #: Every disclosure a validator accepts: the strings already in production (provenances re-read by
 #: audits, accepts and plans) and every string `ai_system_for` can return. A validator accepts
-#: exactly these eighteen: the nine of D56 and the nine that name Fable.
-AI_SYSTEMS = frozenset({AI_SYSTEM_OPUS, AI_SYSTEM, AI_SYSTEM_FABLE, *CLAUDE_DISCLOSURES.values()})
+#: exactly these thirty-six: the nine of D56, the nine D153 added and the eighteen of D159.
+AI_SYSTEMS = frozenset(
+    {
+        AI_SYSTEM_OPUS,
+        AI_SYSTEM,
+        AI_SYSTEM_FABLE,
+        AI_SYSTEM_OPUS_5_6,
+        AI_SYSTEM_OPUS_5_6_FABLE,
+        *CLAUDE_DISCLOSURES.values(),
+    }
+)
 #: The stamps each accepted disclosure names - what two writes' union is built from
 #: (`wc4.union_ai_system`). `AI_SYSTEM_OPUS` names Opus as `AI_SYSTEM_CLAUDE_OPUS` does; the combined
-#: `AI_SYSTEM` names the three models it lists, `AI_SYSTEM_FABLE` its four.
+#: `AI_SYSTEM` names the three models it lists, `AI_SYSTEM_FABLE` and `AI_SYSTEM_OPUS_5_6` their
+#: four, `AI_SYSTEM_OPUS_5_6_FABLE` its five.
 DISCLOSED_STAMPS: Mapping[str, frozenset[str]] = MappingProxyType(
     {
         AI_SYSTEM_OPUS: frozenset({OH.OPUS_MODEL}),
         AI_SYSTEM: frozenset({OH.OPUS_MODEL, OH.SONNET_MODEL, OH.MINIMAX_MODEL}),
         AI_SYSTEM_FABLE: frozenset(
             {OH.OPUS_MODEL, OH.SONNET_MODEL, OH.FABLE_MODEL, OH.MINIMAX_MODEL}
+        ),
+        AI_SYSTEM_OPUS_5_6: frozenset(
+            {OH.OPUS_MODEL, OH.OPUS_5_6_MODEL, OH.SONNET_MODEL, OH.MINIMAX_MODEL}
+        ),
+        AI_SYSTEM_OPUS_5_6_FABLE: frozenset(
+            {
+                OH.OPUS_MODEL,
+                OH.OPUS_5_6_MODEL,
+                OH.SONNET_MODEL,
+                OH.FABLE_MODEL,
+                OH.MINIMAX_MODEL,
+            }
         ),
         **{system: stamps for stamps, system in CLAUDE_DISCLOSURES.items()},
     }
@@ -301,7 +376,8 @@ def ai_system_for(stamps: Iterable[str]) -> str:
     (`opus_handoff.ANSWER_MODELS` values): the combined `AI_SYSTEM` when any was MiniMax's (the
     text then rests on a MiniMax judgement; D6/D44 admit no new MiniMax answer, so this re-derives
     only a write a MiniMax agent took part in before 2026-10-08) - `AI_SYSTEM_FABLE` when a Fable
-    answer stands beside it, since `AI_SYSTEM` names no Fable - else the string of
+    answer stands beside it, since `AI_SYSTEM` names no Fable, `AI_SYSTEM_OPUS_5_6` when an Opus 5.6
+    answer does, `AI_SYSTEM_OPUS_5_6_FABLE` when both do - else the string of
     `CLAUDE_DISCLOSURES` that names exactly the Claude models that answered (owner decision D56).
     No stamp, or one no handoff answer carries, is refused - the disclosure is never guessed."""
     named = frozenset(stamps)
@@ -312,6 +388,8 @@ def ai_system_for(stamps: Iterable[str]) -> str:
         raise ValueError(
             f"ai_system_for: {sorted(unknown)!r} is no stamp of opus_handoff.ANSWER_MODELS"
         )
+    if OH.MINIMAX_MODEL in named and OH.OPUS_5_6_MODEL in named:
+        return AI_SYSTEM_OPUS_5_6_FABLE if OH.FABLE_MODEL in named else AI_SYSTEM_OPUS_5_6
     if OH.MINIMAX_MODEL in named:
         return AI_SYSTEM_FABLE if OH.FABLE_MODEL in named else AI_SYSTEM
     return CLAUDE_DISCLOSURES[named]

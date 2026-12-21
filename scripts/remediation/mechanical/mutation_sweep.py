@@ -15436,19 +15436,21 @@ CASES += WD5X_CASES
 
 
 # ---------------- owner moves without calibration: decisions D153 and D154 (2026-11-10, every role
-# on Fable 5.2) and D157 (2026-11-11, every role on Opus 5.5), each an owner move per role that rests
-# on no calibration and records when it took effect (`roles.UNCALIBRATED_DECISIONS`); a role stands
-# by the decision (`roles.owner_standing`, held to its window by `standing_problem`), an answer's
-# stamp is the model its role stood on when it was recorded (`roles.answer_problem`, `model_at`) and
-# a run that began before goes on with the current model (`roles.model_now`, `run_model_at`). Every
-# label starts with "d153:", so the group runs on its own: `mutation_sweep.py d153:`. The guards
-# `roles.py` runs at import (the chain, the settlements, the decision table) have no case here: a
-# mutant of one stops the import of every test, which proves nothing about any.
+# on Fable 5.2), D157 (2026-11-11, every role on Opus 5.5) and D159 (2026-12-21, every role on Opus
+# 5.6), each an owner move per role that rests on no calibration and records when it took effect
+# (`roles.UNCALIBRATED_DECISIONS`); a role stands by the decision (`roles.owner_standing`, held to
+# its window by `standing_problem`), an answer's stamp is the model its role stood on when it was
+# recorded (`roles.answer_problem`, `model_at`) and a run that began before goes on with the current
+# model (`roles.model_now`, `run_model_at`). The labels start with "d153:" (the rules, and what D153
+# added) or "d159:" (what D159 added: the stamp, its disclosures, the hero review), so the group
+# runs on its own: `mutation_sweep.py d153: d159:`. The guards `roles.py` runs at import (the chain,
+# the settlements, the decision table) have no case here: a mutant of one stops the import of every
+# test, which proves nothing about any.
 FABLE_TESTS = "tests/remediation/test_roles_fable.py"
 SHORTS_NOTE_TESTS = "tests/pipeline/video/test_shorts.py"
 P4_MODEL_PY = REPO / "scripts/remediation/phase4/model4.py"
 REMEDIATION = REPO / "scripts/remediation"
-_D153_STANDS = "test_a_role_moved_again_after_d157_stands_by_its_calibration_again"
+_D153_STANDS = "test_a_role_moved_again_after_d159_stands_by_its_calibration_again"
 _D153_NO_DECISION = "test_no_role_stood_by_an_owner_decision_before_d153"
 _D153_MOVE = "test_a_move_without_calibration_rests_on_none_and_may_not_name_one"
 _D153_STAMP = "test_each_stamp_is_valid_in_its_own_window_only"
@@ -15458,6 +15460,13 @@ _D153_IDENTITY = "test_the_identity_gates_name_the_decision_and_ask_no_calibrati
 _D153_GATES = "test_every_gate_still_refuses_a_role_that_stands_by_no_decision"
 _D153_MIXED = "test_a_round_answered_by_opus_then_fable_then_opus_imports"
 _D153_FOR = "test_ai_system_for_names_fable_alone_or_beside_the_earlier_models"
+_D159_FOR = "test_ai_system_for_names_opus_5_6_alone_or_beside_the_earlier_models"
+#: The accepted disclosures of `phase4/model4.py`, as written there.
+_AI_SYSTEMS = (
+    "AI_SYSTEMS = frozenset(\n    {\n        AI_SYSTEM_OPUS,\n        AI_SYSTEM,\n"
+    "        AI_SYSTEM_FABLE,\n        AI_SYSTEM_OPUS_5_6,\n        AI_SYSTEM_OPUS_5_6_FABLE,\n"
+    "        *CLAUDE_DISCLOSURES.values(),\n    }\n)"
+)
 D153_CASES: list[Case] = [
     # ---- roles.py: the move
     guard(
@@ -15678,8 +15687,8 @@ D153_CASES: list[Case] = [
     Case(
         "d153: the hero review takes a Fable answer",
         REMEDIATION / "served_image" / "hero_review.py",
-        "REVIEW_MODELS = (REVIEW_MODEL, OH.FABLE_MODEL)",
-        "REVIEW_MODELS = (REVIEW_MODEL,)",
+        "REVIEW_MODELS = (REVIEW_MODEL, OH.FABLE_MODEL, OH.OPUS_5_6_MODEL)",
+        "REVIEW_MODELS = (REVIEW_MODEL, OH.OPUS_5_6_MODEL)",
         "test_a_fable_review_imports_as_an_opus_one_does",
         "tests/remediation/test_hero_review.py",
     ),
@@ -15726,9 +15735,8 @@ D153_CASES: list[Case] = [
     Case(
         "d153: the Fable disclosures are not accepted",
         P4_MODEL_PY,
-        "AI_SYSTEMS = frozenset({AI_SYSTEM_OPUS, AI_SYSTEM, AI_SYSTEM_FABLE, "
-        "*CLAUDE_DISCLOSURES.values()})",
-        "AI_SYSTEMS = frozenset({AI_SYSTEM_OPUS, AI_SYSTEM, "
+        _AI_SYSTEMS,
+        "AI_SYSTEMS = frozenset({AI_SYSTEM_OPUS, AI_SYSTEM, AI_SYSTEM_OPUS_5_6, "
         '*(s for s in CLAUDE_DISCLOSURES.values() if "fable" not in s)})',
         "test_a_provenance_accepts_each_disclosed_ai_system",
         "tests/remediation/test_phase4_model.py",
@@ -15740,6 +15748,81 @@ D153_CASES: list[Case] = [
         '_CLAUDE_ID = re.compile(r"claude-(opus|sonnet|haiku)-(\\d+)-(\\d+)")',
         "test_the_teaser_note_names_claude_fable",
         SHORTS_NOTE_TESTS,
+    ),
+    # ---- D159: the window of Opus 5.6
+    Case(
+        "d159: the roles moved a day later than they did",
+        ROLES_PY,
+        '"at": "2026-12-21T21:15:15+00:00",',
+        '"at": "2026-12-22T21:15:15+00:00",',
+        "test_each_stamp_is_valid_in_its_own_window_only",
+        FABLE_TESTS,
+    ),
+    # ---- the stamp
+    Case(
+        "d159: an Opus 5.6 answer is stamped as an Opus 5.5 one",
+        OPUS_HANDOFF,
+        'OPUS_5_6_MODEL = "anthropic/claude-opus-5-6 (Claude Code agent)"',
+        'OPUS_5_6_MODEL = "anthropic/claude-opus-5-5 (Claude Code agent)"',
+        "test_the_cli_offers_the_claude_models_and_refuses_minimax",
+        "tests/remediation/test_opus_handoff.py",
+    ),
+    Case(
+        "d159: the Opus 5.6 stamp is not one of the accepted models",
+        OPUS_HANDOFF,
+        '        "claude-opus-5-6": OPUS_5_6_MODEL,\n',
+        "",
+        "test_the_cli_offers_the_claude_models_and_refuses_minimax",
+        "tests/remediation/test_opus_handoff.py",
+    ),
+    Case(
+        "d159: an Opus 5.6 answer is labelled by another family",
+        OPUS_HANDOFF,
+        '        "claude-opus-5-6": "opus",\n',
+        '        "claude-opus-5-6": "fable",\n',
+        "test_the_answer_models_are_opus_sonnet_haiku_and_the_recorded_minimax",
+        "tests/remediation/test_opus_handoff.py",
+    ),
+    Case(
+        "d159: the hero review takes an Opus 5.6 answer",
+        REMEDIATION / "served_image" / "hero_review.py",
+        "REVIEW_MODELS = (REVIEW_MODEL, OH.FABLE_MODEL, OH.OPUS_5_6_MODEL)",
+        "REVIEW_MODELS = (REVIEW_MODEL, OH.FABLE_MODEL)",
+        "test_an_opus_5_6_review_imports_as_an_opus_5_5_one_does",
+        "tests/remediation/test_hero_review.py",
+    ),
+    # ---- the disclosure
+    Case(
+        "d159: a MiniMax text an Opus 5.6 answer changed discloses no Opus 5.6",
+        P4_MODEL_PY,
+        "        return AI_SYSTEM_OPUS_5_6_FABLE if OH.FABLE_MODEL in named else AI_SYSTEM_OPUS_5_6",
+        "        return AI_SYSTEM_FABLE if OH.FABLE_MODEL in named else AI_SYSTEM",
+        _D159_FOR,
+        "tests/remediation/test_phase4_model.py",
+    ),
+    Case(
+        "d159: a write of several models discloses one of them too few",
+        P4_MODEL_PY,
+        '    ids = [stamp.removesuffix(" (Claude Code agent)") for stamp, _ in named]',
+        '    ids = [stamp.removesuffix(" (Claude Code agent)") for stamp, _ in named[:4]]',
+        "test_each_claude_disclosure_names_exactly_the_models_that_answered",
+        "tests/remediation/test_phase4_model.py",
+    ),
+    Case(
+        "d159: an Opus 5.6 write beside an earlier one names Claude Opus twice",
+        P4_MODEL_PY,
+        "    families = list(dict.fromkeys(family for _, family in named))",
+        "    families = [family for _, family in named]",
+        _D159_FOR,
+        "tests/remediation/test_phase4_model.py",
+    ),
+    Case(
+        "d159: the Opus 5.6 disclosures of a Claude write are not accepted",
+        P4_MODEL_PY,
+        _AI_SYSTEMS,
+        _AI_SYSTEMS.replace("*CLAUDE_DISCLOSURES.values()", "*_DISCLOSED_UNTIL_D159.values()"),
+        "test_a_provenance_accepts_each_disclosed_ai_system",
+        "tests/remediation/test_phase4_model.py",
     ),
 ]
 CASES += D153_CASES

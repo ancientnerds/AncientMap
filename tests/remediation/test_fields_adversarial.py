@@ -417,19 +417,21 @@ class TestTheRounds:
     def test_a_round_exported_before_d153_is_briefed_with_opus(
         self, adv: Path, tmp_path: Path
     ) -> None:
-        """The re-check's role is on Fable since owner decision D153. A round exported today records
-        Fable; one exported before recorded Sonnet, the role's model until then, and its open
-        batches are briefed with the model the recorder takes now (`roles.model_now`)."""
+        """The re-check's role is on Opus 5.6 since owner decision D159. A round exported today
+        records it; one exported before D153 recorded Sonnet, the role's model until then, one under
+        D153 Fable and one under D157 Opus 5.5, and the open batches of each are briefed with the
+        model the recorder takes now (`roles.model_now`)."""
         AD.export(adv, tmp_path / "h-r0")
         [record] = AD.read_rounds(adv)
-        assert record["model"] == "claude-opus-5-5"
-        assert "--model claude-opus-5-5 --role adversarial" in AD.brief(
+        assert record["model"] == "claude-opus-5-6"
+        assert "--model claude-opus-5-6 --role adversarial" in AD.brief(
             adv, tmp_path / "h-r0", "adv-r0-b0001"
         )
-        HO._write_jsonl(adv / AD.ROUNDS_FILE, [{**record, "model": "claude-sonnet-5-5"}])
-        earlier = AD.brief(adv, tmp_path / "h-r0", "adv-r0-b0001")
-        assert "--model claude-opus-5-5 --role adversarial" in earlier
-        assert "claude-sonnet-5-5" not in earlier
+        for recorded in ("claude-sonnet-5-5", "claude-fable-5-2", "claude-opus-5-5"):
+            HO._write_jsonl(adv / AD.ROUNDS_FILE, [{**record, "model": recorded}])
+            earlier = AD.brief(adv, tmp_path / "h-r0", "adv-r0-b0001")
+            assert "--model claude-opus-5-6 --role adversarial" in earlier
+            assert recorded not in earlier
 
     def test_check_answer_names_the_shape_problem(self, adv: Path, tmp_path: Path) -> None:
         AD.export(adv, tmp_path / "h-r0")

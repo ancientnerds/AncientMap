@@ -38,8 +38,9 @@ registered that model: until then the digest does not match the registry and eve
 
 **Owner moves without calibration** (`UNCALIBRATED_DECISIONS`). An owner decision can put every
 role on one model and, by owner decision D154 of 2026-11-10, run no calibration on it: D153
-(2026-11-10, "only Fable 5.2": `claude-fable-5-2`) and D157 (2026-11-11, the Fable quota used up:
-`claude-opus-5-5`). Each role then has an owner move of its own under that decision
+(2026-11-10, "only Fable 5.2": `claude-fable-5-2`), D157 (2026-11-11, the Fable quota used up:
+`claude-opus-5-5`) and D159 (2026-12-21, the owner's sessions and their agents run Opus 5.6:
+`claude-opus-5-6`). Each role then has an owner move of its own under that decision
 (`_uncalibrated_move`): it rests on no calibration (its `evidence` is empty, and must be), keeps the
 role's effort, ends at the decision's model and records `at`, the time the registry took the move.
 The role's trailing run of such moves (`owner_tail`) is what one rule set reads, each rule stated
@@ -76,7 +77,8 @@ import opus_handoff as OH
 
 #: Effort levels the harness offers a role.
 EFFORTS = frozenset({"low", "medium", "high", "xhigh"})
-#: Model id -> the model id one tier up. Opus has none.
+#: Model id -> the model id one tier up. Opus 5.5 has none, and Opus 5.6 (owner decision D159) is on
+#: no tier, as Fable is: nothing moves a role up from it, a failing verdict would be held.
 ESCALATION: Mapping[str, str] = MappingProxyType(
     {
         "claude-haiku-5-5": "claude-sonnet-5-5",
@@ -93,9 +95,10 @@ NO_CALIBRATION_DECISION = "D154"
 #: The owner decisions that moved every role without a calibration (D154), oldest first: the
 #: decision -> the model it put every role on, the time the move took effect (`at`, copied into each
 #: move) and why. D153's `at` is its registry commit 2bc9aab; D157's is the commit that recorded the
-#: decision (1bece71) - the Fable quota was used up before it, so no Fable answer follows it. An
-#: answer recorded before `at` keeps the earlier model's stamp; one recorded at or after it carries
-#: the new model's (`model_at`).
+#: decision (1bece71) - the Fable quota was used up before it, so no Fable answer follows it; D159's
+#: is the commit that recorded the decision (cb38841) - the last Opus 5.5 answer is of 2026-12-16,
+#: so none follows it. An answer recorded before `at` keeps the earlier model's stamp; one recorded
+#: at or after it carries the new model's (`model_at`).
 UNCALIBRATED_DECISIONS: Mapping[str, Mapping[str, str]] = MappingProxyType(
     {
         "D153": MappingProxyType(
@@ -110,6 +113,13 @@ UNCALIBRATED_DECISIONS: Mapping[str, Mapping[str, str]] = MappingProxyType(
                 "to": "claude-opus-5-5",
                 "at": "2026-11-11T16:27:38+00:00",
                 "why": "the Fable 5.2 quota is used up, go on with Opus 5.5 (owner, 2026-11-11)",
+            }
+        ),
+        "D159": MappingProxyType(
+            {
+                "to": "claude-opus-5-6",
+                "at": "2026-12-21T21:15:15+00:00",
+                "why": "the owner's sessions and their agents run Opus 5.6 (owner, 2026-12-21)",
             }
         ),
     }
@@ -152,21 +162,22 @@ def _registry(*roles: Role) -> Mapping[str, Role]:
 #: D6, role by role. The calibration sets are named in `output/remediation/final-2026-10-08/plans/infra.md`
 #: 3.1c; `calibrate_claude.py seal` binds a role to the concrete cases of its pool.
 ROLES: Mapping[str, Role] = _registry(
-    # Opus 5.5 since owner decision D157 of 2026-11-11 (the Fable quota was used up), Fable 5.2
-    # before it since D153 of 2026-11-10 - every role, each by an owner move of its own under each
-    # decision (`APPLIED_ESCALATIONS`), effort and pool unchanged, and with no calibration on either
-    # (D154, `owner_standing`). The comments below tell how each role came to stand where D153
-    # found it: on the `from` of its D153 move, the model its earlier answers are stamped with.
+    # Opus 5.6 since owner decision D159 of 2026-12-21, Opus 5.5 before it since D157 of 2026-11-11
+    # (the Fable quota was used up), Fable 5.2 before that since D153 of 2026-11-10 - every role,
+    # each by an owner move of its own under each decision (`APPLIED_ESCALATIONS`), effort and pool
+    # unchanged, and with no calibration on any of them (D154, `owner_standing`). The comments below
+    # tell how each role came to stand where D153 found it: on the `from` of its D153 move, the
+    # model its earlier answers are stamped with; "Opus" in them is Opus 5.5.
     # Sonnet since owner decision D36 of 2026-10-09 (`APPLIED_ESCALATIONS`, owner moves): the weekly
     # quota stood at 69 % after one day, and the calibrations measured no Opus advantage. Where a
     # role stood on Opus before that, the tier move up is the earlier record of its chain.
     # Opus since owner decision D46 of 2026-10-19: on Sonnet the checker passed 23 of 39 first
     # drafts of pilot wb-shorts-pilot-2026-10-18 (59 %, gate 70 %); the second pilot measures Opus.
-    Role("card_writer", "claude-opus-5-5", "high", "wb_cards_accepted"),
+    Role("card_writer", "claude-opus-5-6", "high", "wb_cards_accepted"),
     # Effort xhigh from 2026-10-09 (at medium it failed teaser-2026-10-09, hook_pairs ordered right
     # 0.7902 of a required 1.0), medium again on Sonnet under D36. Sonnet failed teaser-2026-10-10
     # (0.8601), so the D6 rule moves it up one tier to Opus, calibrated again in teaser-2026-10-18.
-    Role("hook_rater", "claude-opus-5-5", "medium", "design_run_hand_drawn_60"),
+    Role("hook_rater", "claude-opus-5-6", "medium", "design_run_hand_drawn_60"),
     # Sonnet failed teaser-2026-10-09b (tier move to Opus), Opus showed no gain in teaser-2026-10-09c;
     # D36 put the role back on Sonnet. It answers lane WC only (the check rounds of every WC run kind
     # and lane WN's write round, `wc/cli.py check_role`), and on Sonnet it failed lane WC's own
@@ -175,43 +186,43 @@ ROLES: Mapping[str, Role] = _registry(
     # tier rule) applies the tier move of wc-fc-1 (`APPLIED_ESCALATIONS`); wc-fc-2 named the same
     # move. A move, not a new role: no other lane answers as `fact_checker`. Calibrated again on Opus
     # (wc-fc-1o, -2o, -3o) before its next answer.
-    Role("fact_checker", "claude-opus-5-5", "high", "wb_check_verify_opus"),
+    Role("fact_checker", "claude-opus-5-6", "high", "wb_check_verify_opus"),
     # The shared web verifier: identity, lane E (`wc/prompts_enrich.VERIFIER_ROLE`) and image
     # identity, each calibrated on its own pools (D45). Lane WC's verification has its own role,
     # `wc_web_verifier`, since the WC calibrations wc-wv-1/2 failed it (`SETTLED_TIER_MOVES`).
-    Role("web_verifier", "claude-opus-5-5", "high", "wb_check_verify_opus"),
+    Role("web_verifier", "claude-opus-5-6", "high", "wb_check_verify_opus"),
     # The card lane's own checkers. Owner decision D40 (after teaser-2026-10-10, in which no Sonnet
     # checker passed and the Haiku trial was weaker) put the card checks on Opus; D45 (2026-10-17)
     # scoped it to the card lane, so `fact_checker` (lane WC) and `web_verifier` (identity, lane E,
     # image identity) stayed on Sonnet then (lane WC's own calibrations moved `fact_checker` on
     # 2026-10-24, see above). New roles, not moves: they are calibrated before first use.
-    Role("card_fact_checker", "claude-opus-5-5", "high", "wb_check_verify_opus"),
-    Role("card_web_verifier", "claude-opus-5-5", "high", "wb_check_verify_opus"),
+    Role("card_fact_checker", "claude-opus-5-6", "high", "wb_check_verify_opus"),
+    Role("card_web_verifier", "claude-opus-5-6", "high", "wb_check_verify_opus"),
     # Lane WC's own web verifier: the verification rounds `verify` and `verify2` of every WC run kind
     # but lane E's (plain, site-list, WN, the D10 re-check, the defect runs; `wc/cli.py verify_role`).
     # As `web_verifier` it failed lane WC's calibrations on Sonnet (wc-wv-1 0.8193 and wc-wv-2 0.8986
     # of a sealed 0.95, tier moves to Opus); following D45 the WC context gets a role of its own on
     # Opus (D51/D6: a failing role moves up) instead of moving the shared one. A new role, not a
     # move: it is calibrated on the WC verify pools (wc-wv-1o, wc-wv-2o) before its first answer.
-    Role("wc_web_verifier", "claude-opus-5-5", "high", "wc_verify_rounds"),
+    Role("wc_web_verifier", "claude-opus-5-6", "high", "wc_verify_rounds"),
     # Sonnet failed fr-general-001 at 0.8636 (tier move to Opus); Opus reached 0.871 in
     # fr-general-002; D36 puts the role back on Sonnet under a release of fr-general-001.
-    Role("field_researcher", "claude-opus-5-5", "high", "wd1_wd3_rounds_and_bp_set"),
+    Role("field_researcher", "claude-opus-5-6", "high", "wd1_wd3_rounds_and_bp_set"),
     # The description writer of lane E (`wc/prompts_enrich.py`). It rode on `field_researcher` until
     # that role moved to Opus: the lane's writing was never measured on Opus and stays on Sonnet,
     # under a calibration set of its own, sealed as `enrich-writer`.
-    Role("enrich_writer", "claude-opus-5-5", "high", "enrich-writer"),
+    Role("enrich_writer", "claude-opus-5-6", "high", "enrich-writer"),
     # D36: it re-checks every wd5 write, so it is calibrated on Sonnet before use. The shared role of
     # the fields, identity and image lanes (D45, D51: it passed adv-truth-002 on Sonnet, 0.96); it no
     # longer reviews cards - see `card_adversarial` and `SETTLED_TIER_MOVES`.
-    Role("adversarial", "claude-opus-5-5", "high", "opus_audit_934"),
+    Role("adversarial", "claude-opus-5-6", "high", "opus_audit_934"),
     # The card lane's own adversarial reviewer: the last stage of the D10 re-check of the cards
     # another model wrote (contract recheck-v1). As `adversarial` it failed the card calibration on
     # Sonnet (teaser-2026-10-10, 0.7907 of 0.9, tier move to Opus) and on Opus before the contradiction
     # rule and DISPUTED were tuned in (teaser-2026-10-09c, 0.72). Following D45 the card context gets
     # a role of its own on Opus (D51/D6: a failing role moves up) instead of moving the shared one; a
     # new role, not a move: it is calibrated on the 50 card cases before its first answer.
-    Role("card_adversarial", "claude-opus-5-5", "high", "wb_check_verify_opus"),
+    Role("card_adversarial", "claude-opus-5-6", "high", "wb_check_verify_opus"),
     # Lane WC's own adversarial second check (`wc/cli.py export --adversarial`, D25b): a description
     # sentence a later web check reported contradicted and that the check and the verifier both kept
     # (Leominster eebdcbf3 and the other defects_kept of defects-a1-2026-11-06). The shared
@@ -220,7 +231,7 @@ ROLES: Mapping[str, Role] = _registry(
     # own instead of moving the shared one, which stays on Sonnet for the fields and identity lanes.
     # A new role, not a move: it is calibrated on WC's adjudicated defect checks
     # (`wc/calibration.py`, kind `adversarial`) before its first answer.
-    Role("wc_adversarial", "claude-opus-5-5", "high", "wc_defect_adversarial"),
+    Role("wc_adversarial", "claude-opus-5-6", "high", "wc_defect_adversarial"),
     # Owner decision D103 (2026-11-06) applies the tier moves of the failed image calibration
     # image-roles-v1 (2026-10-25): the prefilter moves from Haiku to Sonnet (photo agreement 0.9167
     # of 0.92, depicts-capable recall 0.9265 of 0.98), the depicts judge from Sonnet to Opus
@@ -230,19 +241,19 @@ ROLES: Mapping[str, Role] = _registry(
     # at Opus first (the probe, 0.9267 and 0.9167 on v2's flawed gold; 10 of its 17 drops a
     # picture of a surviving kind judged not usable, which v2's kind gold does not label) and the
     # tier move v2 named is applied: Opus low, calibrated on the clean kind gold image-roles-v3p.
-    Role("image_prefilter", "claude-opus-5-5", "low", "image_kind_135"),
-    Role("image_depicts", "claude-opus-5-5", "medium", "gallery_audit_calibration_opus"),
+    Role("image_prefilter", "claude-opus-5-6", "low", "image_kind_135"),
+    Role("image_depicts", "claude-opus-5-6", "medium", "gallery_audit_calibration_opus"),
     # The image lane's own hero re-check (D15's served-image recheck, D17 C3, the D10 re-check of the
     # MiniMax picks). As the shared `adversarial` it failed image-roles-v1 on Sonnet (agreement 0.86
     # of 0.95, tier move to Opus); following D45 the image context gets a role of its own on Opus
     # (D51/D103: a failing role moves up) instead of moving the shared one, which stays on Sonnet for
     # the fields and identity lanes. A new role, not a move: it is calibrated on the 200 re-check
     # cases of image-roles-v1 (image-roles-v2) before its first answer.
-    Role("image_adversarial", "claude-opus-5-5", "high", "image_roles_recheck_200"),
-    Role("code_builder", "claude-opus-5-5", "high", None),
-    Role("code_review", "claude-opus-5-5", "high", None),
-    Role("pilot_judge", "claude-opus-5-5", "xhigh", "canaries_10"),
-    Role("operator", "claude-opus-5-5", "low", "scripted_dry_run"),
+    Role("image_adversarial", "claude-opus-5-6", "high", "image_roles_recheck_200"),
+    Role("code_builder", "claude-opus-5-6", "high", None),
+    Role("code_review", "claude-opus-5-6", "high", None),
+    Role("pilot_judge", "claude-opus-5-6", "xhigh", "canaries_10"),
+    Role("operator", "claude-opus-5-6", "low", "scripted_dry_run"),
 )
 
 
@@ -485,6 +496,26 @@ APPLIED_ESCALATIONS: tuple[Mapping[str, Any], ...] = (
     _uncalibrated_move("D157", "code_review", FABLE, "high"),
     _uncalibrated_move("D157", "pilot_judge", FABLE, "xhigh"),
     _uncalibrated_move("D157", "operator", FABLE, "low"),
+    # Owner decision D159 of 2026-12-21: every role, in the order of `ROLES`, from Opus 5.5 to 5.6.
+    _uncalibrated_move("D159", "card_writer", "claude-opus-5-5", "high"),
+    _uncalibrated_move("D159", "hook_rater", "claude-opus-5-5", "medium"),
+    _uncalibrated_move("D159", "fact_checker", "claude-opus-5-5", "high"),
+    _uncalibrated_move("D159", "web_verifier", "claude-opus-5-5", "high"),
+    _uncalibrated_move("D159", "card_fact_checker", "claude-opus-5-5", "high"),
+    _uncalibrated_move("D159", "card_web_verifier", "claude-opus-5-5", "high"),
+    _uncalibrated_move("D159", "wc_web_verifier", "claude-opus-5-5", "high"),
+    _uncalibrated_move("D159", "field_researcher", "claude-opus-5-5", "high"),
+    _uncalibrated_move("D159", "enrich_writer", "claude-opus-5-5", "high"),
+    _uncalibrated_move("D159", "adversarial", "claude-opus-5-5", "high"),
+    _uncalibrated_move("D159", "card_adversarial", "claude-opus-5-5", "high"),
+    _uncalibrated_move("D159", "wc_adversarial", "claude-opus-5-5", "high"),
+    _uncalibrated_move("D159", "image_prefilter", "claude-opus-5-5", "low"),
+    _uncalibrated_move("D159", "image_depicts", "claude-opus-5-5", "medium"),
+    _uncalibrated_move("D159", "image_adversarial", "claude-opus-5-5", "high"),
+    _uncalibrated_move("D159", "code_builder", "claude-opus-5-5", "high"),
+    _uncalibrated_move("D159", "code_review", "claude-opus-5-5", "high"),
+    _uncalibrated_move("D159", "pilot_judge", "claude-opus-5-5", "xhigh"),
+    _uncalibrated_move("D159", "operator", "claude-opus-5-5", "low"),
 )
 _ESCALATION_KEYS = frozenset({"role", "from", "to", "calibration_id", "reason"})
 _OWNER_KEYS = frozenset({"kind", "role", "from", "to", "effort", "decision", "reason", "evidence"})
@@ -772,7 +803,7 @@ def last_move(name: str) -> Mapping[str, Any] | None:
     return found[-1] if found else None
 
 
-# ------------------------------------------- owner moves without calibration (D153, D154, D157)
+# ------------------------------------- owner moves without calibration (D153, D154, D157, D159)
 def _time(value: str) -> datetime:
     """An ISO 8601 time with a zone (`answered_at`, a move's `at`), or `RoleError`."""
     try:
@@ -966,9 +997,10 @@ def answer_problem(answered_by_value: str, stamp: str, *, answered_at: str) -> s
 
     Its stamp must be the stamp of the model the role stood on when it was recorded (`model_at`):
     an answer the role gave before an owner move without calibration carries the stamp of the
-    model it answered on until then and stays valid (D153, D157: "answers recorded earlier keep
-    their stamp"); one recorded at or after the move carries the new model's, whatever recorded it
-    (`opus_handoff.py answer --role` or `--candidate-model`, or an `answered_by` written by hand)."""
+    model it answered on until then and stays valid (D153, D157, D159: "answers recorded earlier
+    keep their stamp"); one recorded at or after the move carries the new model's, whatever recorded
+    it (`opus_handoff.py answer --role` or `--candidate-model`, or an `answered_by` written by
+    hand)."""
     name = role_of(answered_by_value)
     if name is None:
         return None

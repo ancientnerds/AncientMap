@@ -148,6 +148,21 @@ def test_a_fable_review_imports_as_an_opus_one_does(tmp_path: Path) -> None:
     assert record["accepted_sites"] == 1 and record["chunks"] == 1
 
 
+def test_an_opus_5_6_review_imports_as_an_opus_5_5_one_does(tmp_path: Path) -> None:
+    """Owner decision D159 (2026-12-21): every answer is Opus 5.6's from then on, so a review
+    answered since carries that stamp; `emit` takes it as a Claude answer stamp's."""
+    run = _planned_run(tmp_path)
+    handoff = tmp_path / "handoff"
+    HR.export(run, handoff, _pictures(tmp_path))
+    _answer_all(handoff, run, model="claude-opus-5-6")
+    out = HR.import_review(run, handoff)
+    assert out["accept"] == 1 and out["veto"] == 0
+    [line] = HM._jsonl(run / HR.REVIEW_FILE)
+    assert line["by"] == OH.OPUS_5_6_MODEL
+    record = HM.emit(run, run / HR.REVIEW_FILE)
+    assert record["accepted_sites"] == 1 and record["chunks"] == 1
+
+
 def test_a_veto_passes_through_to_vetoed(tmp_path: Path) -> None:
     run = _planned_run(tmp_path)
     handoff = tmp_path / "handoff"

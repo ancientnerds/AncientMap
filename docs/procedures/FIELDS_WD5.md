@@ -16,9 +16,13 @@ replaces a stored value only where the journal says nobody sourced it, clears a 
 
 | role (`roles.ROLES`) | model, effort | does | calibrated on |
 |---|---|---|---|
-| `field_researcher` | **Sonnet 5.5 high** (Opus from the tier move of 2026-10-09, `fr-general-001` failed, to the owner move D36 of the same day, see 3.0b) | answers the questions; recorded `--role field_researcher` | `fr-general-001` (released under D36) and `fr-bp-001` (passed 0.92); the Opus runs `-002` stay as the comparison |
-| `adversarial` | **Sonnet 5.5 high** (Opus until D36) | tries to break every cell the plan would write | `adv-truth-002` (the 50 cells of `adv-truth-001`, answered by Sonnet; `-001` was Opus and no longer binds) |
-| `operator` | Haiku 5.5 low | runs the scripted steps (no judgement) | a scripted dry run (`scripted_dry_run`), not in this file |
+| `field_researcher` | **Opus 5.6 high** (D159; Sonnet 5.5 until D153, but for Opus from the tier move of 2026-10-09, `fr-general-001` failed, to the owner move D36 of the same day, see 3.0b) | answers the questions; recorded `--role field_researcher` | `fr-general-001` (released under D36) and `fr-bp-001` (passed 0.92); the Opus runs `-002` stay as the comparison |
+| `adversarial` | **Opus 5.6 high** (D159; Sonnet 5.5 from D36 to D153, Opus until D36) | tries to break every cell the plan would write | `adv-truth-002` (the 50 cells of `adv-truth-001`, answered by Sonnet; `-001` was Opus and no longer binds) |
+| `operator` | Opus 5.6 low (D159; Haiku 5.5 until D153) | runs the scripted steps (no judgement) | a scripted dry run (`scripted_dry_run`), not in this file |
+
+Owner decision D159 (2026-12-21) put every role on Opus 5.6, after D157 (2026-11-11, Opus 5.5) and D153 (2026-11-10,
+Fable 5.2). No calibration is run for these moves (D154): a role stands by the owner's decision, and the role
+calibrations of this file are the record of October 2026.
 
 **An answer is the role's or it is not imported.** `handoff.py import` refuses (by name, nothing written) an answer
 of a wd5 run whose `answered_by` names no `field_researcher:` role or whose stamp is not the registry's model for the
@@ -27,8 +31,8 @@ role; `adversarial.py import` does the same for `adversarial`. A tier move after
 held to those records when `roles.py` is imported), sealed and calibrated again - the recording command of every brief
 names the role, and the model of the wd5 brief, the pools' round and the dispute and enrichment briefs is read from the
 registry, never written out again. The lane E description writer is **not** the field researcher: it is the role
-`enrich_writer` (Sonnet 5.5 high, calibration set `enrich-writer`, sealed as `enrich-writer`), so the move did not
-change it.
+`enrich_writer` (Sonnet 5.5 high until D153, calibration set `enrich-writer`, sealed as `enrich-writer`), so the move did
+not change it.
 
 ## 2. The pieces added to the foundation
 
@@ -173,9 +177,9 @@ Agents: one per batch B of `$CR/<id>/`, a fresh agent running as the role's mode
 
 - `fr-general-002`, `fr-bp-002`: `$PY $F/handoff.py brief --run $CR/<id>-run --handoff $CR/<id> --batch-id B`. The
   general pool is WD1's own question, whose brief leaves the model open: the agent records with `--model
-  claude-opus-5-5 --role field_researcher` (the BP brief says so itself, from the registry);
+  claude-opus-5-6 --role field_researcher` (the BP brief says so itself, from the registry);
 - `adv-truth-001`: `$PY $F/adversarial.py brief --adv $CR/adv-truth-001-run --handoff $CR/adv-truth-001 --batch-id B`
-  (records with `--model claude-opus-5-5 --role adversarial`).
+  (records with `--model claude-opus-5-6 --role adversarial`).
 
 Then, with every question answered:
 
@@ -235,7 +239,7 @@ H=output/remediation/handoff/fields-wd5
 
 ## 5. The rounds and the re-check
 
-**5.1 Pilot** (80 sites, Sonnet high, `field_researcher`; at most 3 agents, 403 and 429 are a throttle, never a finding):
+**5.1 Pilot** (80 sites, Opus 5.6 high, `field_researcher`; at most 3 agents, 403 and 429 are a throttle, never a finding):
 
 ```bash
 $PY $F/handoff.py export --run $W5P --handoff $H-pilot-r0
@@ -255,7 +259,7 @@ answers: the batches are by country; the order D12/D20 name (caves, geology, roc
 Americas first) is a property of the writes, not of the answers.
 
 **5.3 The Opus re-check** of every `replace` and a seeded tenth of the `keep`s, for each run once its last round is
-imported (the pilot first). Opus 5.5 high, `adversarial`:
+imported (the pilot first). Opus 5.6 high, `adversarial`:
 
 ```bash
 ADV=$W5P/adv                                     # and $W5/adv

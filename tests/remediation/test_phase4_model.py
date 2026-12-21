@@ -468,11 +468,22 @@ def test_the_disclosed_ai_systems_are_the_claude_ones_and_the_combined_one() -> 
         "an-sites-remediation-2026-10"
     )
     assert M.AI_SYSTEMS == frozenset(
-        {M.AI_SYSTEM_OPUS, M.AI_SYSTEM, M.AI_SYSTEM_FABLE, *M.CLAUDE_DISCLOSURES.values()}
+        {
+            M.AI_SYSTEM_OPUS,
+            M.AI_SYSTEM,
+            M.AI_SYSTEM_FABLE,
+            M.AI_SYSTEM_OPUS_5_6,
+            M.AI_SYSTEM_OPUS_5_6_FABLE,
+            *M.CLAUDE_DISCLOSURES.values(),
+        }
     )
-    # the nine of D56 and, since owner decision D153 (2026-11-10), the nine that name Fable
-    assert len(M.AI_SYSTEMS) == 18
-    assert len([s for s in M.AI_SYSTEMS if "claude-fable-5-2" in s]) == 9
+    # the nine of D56, since owner decision D153 (2026-11-10) the nine that name Fable, and since
+    # D159 (2026-12-21) the eighteen that name Opus 5.6, nine of them beside Fable
+    assert len(M.AI_SYSTEMS) == 36
+    since_d159 = {s for s in M.AI_SYSTEMS if "claude-opus-5-6" in s}
+    assert len(since_d159) == 18
+    assert len([s for s in since_d159 if "claude-fable-5-2" in s]) == 9
+    assert len([s for s in M.AI_SYSTEMS - since_d159 if "claude-fable-5-2" in s]) == 9
     assert M.AI_SYSTEM_OPUS == f"Claude Opus (Anthropic): {MS.MODEL}, an-sites-remediation-2026-09"
     assert MS.MODEL == "anthropic/claude-opus-5-5 (Claude Code agent)"
     assert OH.SONNET_MODEL.split(" (")[0] in M.AI_SYSTEM and "claude-opus-5-5" in M.AI_SYSTEM
@@ -598,16 +609,83 @@ def test_ai_system_for_names_fable_alone_or_beside_the_earlier_models() -> None:
     assert "claude-fable-5-2" not in M.AI_SYSTEM  # which is why it is not returned for such a set
     for stamps, system in M.CLAUDE_DISCLOSURES.items():
         assert (OH.FABLE_MODEL in stamps) == ("claude-fable-5-2" in system), system
-        assert system.endswith("2026-11") == (OH.FABLE_MODEL in stamps), system
+        # the tag is the month a string was first written: D159's strings carry December's
+        if OH.OPUS_5_6_MODEL in stamps:
+            assert system.endswith("2026-12"), system
+        else:
+            assert system.endswith("2026-11") == (OH.FABLE_MODEL in stamps), system
 
 
-def test_every_stamp_set_d157_can_leave_has_a_truthful_disclosure() -> None:
-    """D157 (2026-11-11): every role answers on Opus again, after D153's Fable. A write can now rest
-    on Opus alone, Fable alone, Opus beside Fable (a run that began under D153 and was finished
-    after D157), each beside the earlier Sonnet or Haiku answers, and beside a MiniMax answer of a
-    text touched before D6. Every such set has one string, and it names each Claude model of the
-    set and no Claude model outside it (the MiniMax strings name the models they always named)."""
-    claude = (OH.OPUS_MODEL, OH.SONNET_MODEL, OH.HAIKU_MODEL, OH.FABLE_MODEL)
+def test_ai_system_for_names_opus_5_6_alone_or_beside_the_earlier_models() -> None:
+    """Owner decision D159 (2026-12-21): every role answers on Opus 5.6, and the answers recorded
+    before keep their stamp. A write only Opus 5.6 answered names it alone; a run that began under
+    D157 names both Opus versions under the one family name; a text a MiniMax agent took part in
+    names Opus 5.6 too, which neither combined string before did. Copied here, not read from
+    `model4`: what a write discloses is pinned verbatim."""
+    assert M.ai_system_for(iter([OH.OPUS_5_6_MODEL, OH.OPUS_5_6_MODEL])) == (
+        "Claude Opus (Anthropic): anthropic/claude-opus-5-6 (Claude Code agent), "
+        "an-sites-remediation-2026-12"
+    )
+    assert M.ai_system_for([OH.OPUS_MODEL, OH.OPUS_MODEL, OH.OPUS_5_6_MODEL]) == (
+        "Claude Opus (Anthropic): anthropic/claude-opus-5-5 and anthropic/claude-opus-5-6 "
+        "(Claude Code agents), an-sites-remediation-2026-12"
+    )
+    assert M.ai_system_for({OH.FABLE_MODEL, OH.SONNET_MODEL, OH.OPUS_5_6_MODEL}) == (
+        "Claude Opus, Claude Sonnet and Claude Fable (Anthropic): anthropic/claude-opus-5-6, "
+        "anthropic/claude-sonnet-5-5 and anthropic/claude-fable-5-2 (Claude Code agents), "
+        "an-sites-remediation-2026-12"
+    )
+    assert M.ai_system_for([OH.OPUS_5_6_MODEL, OH.MINIMAX_MODEL]) == M.AI_SYSTEM_OPUS_5_6
+    assert M.AI_SYSTEM_OPUS_5_6 == (
+        "Claude (Anthropic) and MiniMax M3.1 Flash (MiniMax): anthropic/claude-opus-5-5, "
+        "anthropic/claude-opus-5-6, anthropic/claude-sonnet-5-5, "
+        "minimax/MiniMax-M3.1-Flash-Preview, an-sites-remediation-2026-12"
+    )
+    assert (
+        M.ai_system_for([OH.OPUS_5_6_MODEL, OH.FABLE_MODEL, OH.MINIMAX_MODEL])
+        == M.AI_SYSTEM_OPUS_5_6_FABLE
+    )
+    assert M.AI_SYSTEM_OPUS_5_6_FABLE == (
+        "Claude (Anthropic) and MiniMax M3.1 Flash (MiniMax): anthropic/claude-opus-5-5, "
+        "anthropic/claude-opus-5-6, anthropic/claude-sonnet-5-5, anthropic/claude-fable-5-2, "
+        "minimax/MiniMax-M3.1-Flash-Preview, an-sites-remediation-2026-12"
+    )
+
+
+def test_the_opus_5_6_strings_are_built_in_the_published_grammar() -> None:
+    """The sets with Opus 5.6 are built by `_claude_disclosure`, the fifteen earlier ones are
+    literals. Asked for the eight sets D153 added, the builder gives those literals back."""
+    under_d153 = {
+        stamps: system
+        for stamps, system in M.CLAUDE_DISCLOSURES.items()
+        if OH.FABLE_MODEL in stamps and OH.OPUS_5_6_MODEL not in stamps
+    }
+    assert len(under_d153) == 8
+    for stamps, system in under_d153.items():
+        assert M._claude_disclosure(stamps, "an-sites-remediation-2026-11") == system
+
+
+def test_every_stamp_set_the_owner_moves_can_leave_has_a_truthful_disclosure() -> None:
+    """D157 (2026-11-11): every role answers on Opus 5.5 again, after D153's Fable; D159
+    (2026-12-21): on Opus 5.6. A write can now rest on Opus 5.6 alone, on Opus 5.5 or Fable alone,
+    on several of them (a run that began under one decision and was finished under a later one),
+    each beside the earlier Sonnet or Haiku answers, and beside a MiniMax answer of a text touched
+    before D6. Every such set has one string, and it names each Claude model of the set and no
+    Claude model outside it (the MiniMax strings name the models they always named, and beside
+    them the Fable and the Opus 5.6 of the set)."""
+    claude = (
+        OH.OPUS_MODEL,
+        OH.OPUS_5_6_MODEL,
+        OH.SONNET_MODEL,
+        OH.HAIKU_MODEL,
+        OH.FABLE_MODEL,
+    )
+    beside_minimax = {  # (Opus 5.6, Fable) in the set -> the string
+        (False, False): M.AI_SYSTEM,
+        (False, True): M.AI_SYSTEM_FABLE,
+        (True, False): M.AI_SYSTEM_OPUS_5_6,
+        (True, True): M.AI_SYSTEM_OPUS_5_6_FABLE,
+    }
     ids = {stamp: stamp.split(" ")[0] for stamp in claude}
     for size in range(1, len(claude) + 1):
         for chosen in itertools.combinations(claude, size):
@@ -616,16 +694,19 @@ def test_every_stamp_set_d157_can_leave_has_a_truthful_disclosure() -> None:
             for stamp in claude:
                 assert (ids[stamp] in system) == (stamp in chosen), (chosen, system)
             assert M.DISCLOSED_STAMPS[system] == frozenset(chosen)
+            newer = (OH.OPUS_5_6_MODEL in chosen, OH.FABLE_MODEL in chosen)
             with_minimax = M.ai_system_for((*chosen, OH.MINIMAX_MODEL))
-            assert with_minimax == (M.AI_SYSTEM_FABLE if OH.FABLE_MODEL in chosen else M.AI_SYSTEM)
+            assert with_minimax == beside_minimax[newer]
             assert "minimax/MiniMax-M3.1-Flash-Preview" in with_minimax
+            named = (ids[OH.OPUS_5_6_MODEL] in with_minimax, ids[OH.FABLE_MODEL] in with_minimax)
+            assert named == newer
     assert M.ai_system_for([OH.OPUS_MODEL]) == M.AI_SYSTEM_CLAUDE_OPUS
     assert M.ai_system_for([OH.FABLE_MODEL, OH.OPUS_MODEL]) == M.AI_SYSTEM_CLAUDE_OPUS_FABLE
 
 
 def test_the_fable_strings_leave_every_earlier_disclosure_as_it_was() -> None:
-    """Production holds the earlier strings: adding Fable rebinds none of them, and no earlier set
-    of stamps derives another string than it did."""
+    """Production holds the earlier strings: adding Fable and then Opus 5.6 rebinds none of them,
+    and no earlier set of stamps derives another string than it did."""
     assert M.ai_system_for([OH.OPUS_MODEL]) == (
         "Claude Opus (Anthropic): anthropic/claude-opus-5-5 (Claude Code agent), "
         "an-sites-remediation-2026-10"
@@ -657,41 +738,52 @@ def test_the_all_opus_disclosure_is_not_the_corrected_2026_09_string() -> None:
     assert {M.AI_SYSTEM_OPUS, M.AI_SYSTEM_CLAUDE_OPUS} <= M.AI_SYSTEMS
 
 
+#: Every set of Claude stamps before D159, and what the parametrized test calls it.
+CLAUDE_SETS_UNTIL_D159: dict[str, set[str]] = {
+    "opus": {OH.OPUS_MODEL},
+    "sonnet": {OH.SONNET_MODEL},
+    "haiku": {OH.HAIKU_MODEL},
+    "opus+sonnet": {OH.OPUS_MODEL, OH.SONNET_MODEL},
+    "opus+haiku": {OH.OPUS_MODEL, OH.HAIKU_MODEL},
+    "sonnet+haiku": {OH.SONNET_MODEL, OH.HAIKU_MODEL},
+    "all-three": {OH.OPUS_MODEL, OH.SONNET_MODEL, OH.HAIKU_MODEL},
+    "fable": {OH.FABLE_MODEL},
+    "opus+fable": {OH.OPUS_MODEL, OH.FABLE_MODEL},
+    "sonnet+fable": {OH.SONNET_MODEL, OH.FABLE_MODEL},
+    "haiku+fable": {OH.HAIKU_MODEL, OH.FABLE_MODEL},
+    "opus+sonnet+fable": {OH.OPUS_MODEL, OH.SONNET_MODEL, OH.FABLE_MODEL},
+    "opus+haiku+fable": {OH.OPUS_MODEL, OH.HAIKU_MODEL, OH.FABLE_MODEL},
+    "sonnet+haiku+fable": {OH.SONNET_MODEL, OH.HAIKU_MODEL, OH.FABLE_MODEL},
+    "all-four": {OH.OPUS_MODEL, OH.SONNET_MODEL, OH.HAIKU_MODEL, OH.FABLE_MODEL},
+}
+#: The same with Opus 5.6: alone, and beside each set above.
+CLAUDE_SETS_SINCE_D159: dict[str, set[str]] = {
+    "opus-5.6": {OH.OPUS_5_6_MODEL},
+    **{f"{name}+opus-5.6": {*s, OH.OPUS_5_6_MODEL} for name, s in CLAUDE_SETS_UNTIL_D159.items()},
+}
+
+
 @pytest.mark.parametrize(
     "stamps",
-    [
-        {OH.OPUS_MODEL},
-        {OH.SONNET_MODEL},
-        {OH.HAIKU_MODEL},
-        {OH.OPUS_MODEL, OH.SONNET_MODEL},
-        {OH.OPUS_MODEL, OH.HAIKU_MODEL},
-        {OH.SONNET_MODEL, OH.HAIKU_MODEL},
-        {OH.OPUS_MODEL, OH.SONNET_MODEL, OH.HAIKU_MODEL},
-        {OH.FABLE_MODEL},
-        {OH.OPUS_MODEL, OH.FABLE_MODEL},
-        {OH.SONNET_MODEL, OH.FABLE_MODEL},
-        {OH.HAIKU_MODEL, OH.FABLE_MODEL},
-        {OH.OPUS_MODEL, OH.SONNET_MODEL, OH.FABLE_MODEL},
-        {OH.OPUS_MODEL, OH.HAIKU_MODEL, OH.FABLE_MODEL},
-        {OH.SONNET_MODEL, OH.HAIKU_MODEL, OH.FABLE_MODEL},
-        {OH.OPUS_MODEL, OH.SONNET_MODEL, OH.HAIKU_MODEL, OH.FABLE_MODEL},
-    ],
-    ids=[
-        "opus", "sonnet", "haiku", "opus+sonnet", "opus+haiku", "sonnet+haiku", "all-three",
-        "fable", "opus+fable", "sonnet+fable", "haiku+fable", "opus+sonnet+fable",
-        "opus+haiku+fable", "sonnet+haiku+fable", "all-four",
-    ],
-)  # fmt: skip
+    [*CLAUDE_SETS_UNTIL_D159.values(), *CLAUDE_SETS_SINCE_D159.values()],
+    ids=[*CLAUDE_SETS_UNTIL_D159, *CLAUDE_SETS_SINCE_D159],
+)
 def test_each_claude_disclosure_names_exactly_the_models_that_answered(stamps: set[str]) -> None:
-    """D56 for every Claude set (since D153 the sets with Fable too): the derived string names each
-    answering model and no other, and `DISCLOSED_STAMPS` reads the same set back out of it (what a
-    union of two writes is built from)."""
+    """D56 for every Claude set (since D153 the sets with Fable too, since D159 those with Opus
+    5.6): the derived string names each answering model and no other, and `DISCLOSED_STAMPS` reads
+    the same set back out of it (what a union of two writes is built from)."""
     system = M.ai_system_for(stamps)
     named = {
         stamp.split(" (")[0]
-        for stamp in (OH.OPUS_MODEL, OH.SONNET_MODEL, OH.HAIKU_MODEL, OH.FABLE_MODEL)
+        for stamp in (
+            OH.OPUS_MODEL,
+            OH.OPUS_5_6_MODEL,
+            OH.SONNET_MODEL,
+            OH.HAIKU_MODEL,
+            OH.FABLE_MODEL,
+        )
     }
-    assert len(M.CLAUDE_DISCLOSURES) == 15  # every non-empty subset of the four
+    assert len(M.CLAUDE_DISCLOSURES) == 31  # every non-empty subset of the five
     for model in named:
         assert (model in system) == any(s.startswith(model) for s in stamps), (model, system)
     assert "minimax" not in system.lower()
@@ -707,6 +799,12 @@ def test_every_accepted_disclosure_names_its_stamps() -> None:
     )
     assert M.DISCLOSED_STAMPS[M.AI_SYSTEM_FABLE] == frozenset(
         {OH.OPUS_MODEL, OH.SONNET_MODEL, OH.FABLE_MODEL, OH.MINIMAX_MODEL}
+    )
+    assert M.DISCLOSED_STAMPS[M.AI_SYSTEM_OPUS_5_6] == frozenset(
+        {OH.OPUS_MODEL, OH.OPUS_5_6_MODEL, OH.SONNET_MODEL, OH.MINIMAX_MODEL}
+    )
+    assert M.DISCLOSED_STAMPS[M.AI_SYSTEM_OPUS_5_6_FABLE] == frozenset(
+        {OH.OPUS_MODEL, OH.OPUS_5_6_MODEL, OH.SONNET_MODEL, OH.FABLE_MODEL, OH.MINIMAX_MODEL}
     )
     for system, stamps in M.DISCLOSED_STAMPS.items():
         for stamp in stamps:
@@ -738,6 +836,18 @@ def test_the_shorts_note_names_exactly_the_models_of_each_new_disclosure() -> No
         "AI-generated by Claude Opus 5.5, Claude Sonnet 5.5, Claude Fable 5.2 (Anthropic); "
         "MiniMax M3.1 Flash (MiniMax) from"
     ) in teaser_note(M.AI_SYSTEM_FABLE)
+    # D159: a card Opus 5.6 wrote, checked and verified, one a wave began on Opus 5.5, and a card a
+    # MiniMax agent took part in that Opus 5.6 checked again
+    assert "AI-generated by Claude Opus 5.6 (Anthropic) from" in teaser_note(
+        M.ai_system_for([OH.OPUS_5_6_MODEL])
+    )
+    assert "AI-generated by Claude Opus 5.5, Claude Opus 5.6 (Anthropic) from" in teaser_note(
+        M.ai_system_for([OH.OPUS_MODEL, OH.OPUS_5_6_MODEL])
+    )
+    assert (
+        "AI-generated by Claude Opus 5.5, Claude Opus 5.6, Claude Sonnet 5.5 (Anthropic); "
+        "MiniMax M3.1 Flash (MiniMax) from"
+    ) in teaser_note(M.AI_SYSTEM_OPUS_5_6)
 
 
 @pytest.mark.parametrize(
@@ -793,6 +903,20 @@ def test_ai_system_for_refuses_no_stamp_and_a_stamp_no_handoff_records(stamps: l
         "Claude (Anthropic) and MiniMax M3.1 Flash (MiniMax): anthropic/claude-opus-5-5, "
         "anthropic/claude-sonnet-5-5, anthropic/claude-fable-5-2, "
         "minimax/MiniMax-M3.1-Flash-Preview, an-sites-remediation-2026-11",
+        # owner decision D159 (2026-12-21): Opus 5.6 alone, beside an earlier model, beside MiniMax
+        "Claude Opus (Anthropic): anthropic/claude-opus-5-6 (Claude Code agent), "
+        "an-sites-remediation-2026-12",
+        "Claude Opus (Anthropic): anthropic/claude-opus-5-5 and anthropic/claude-opus-5-6 "
+        "(Claude Code agents), an-sites-remediation-2026-12",
+        "Claude Opus and Claude Fable (Anthropic): anthropic/claude-opus-5-5, "
+        "anthropic/claude-opus-5-6 and anthropic/claude-fable-5-2 (Claude Code agents), "
+        "an-sites-remediation-2026-12",
+        "Claude (Anthropic) and MiniMax M3.1 Flash (MiniMax): anthropic/claude-opus-5-5, "
+        "anthropic/claude-opus-5-6, anthropic/claude-sonnet-5-5, "
+        "minimax/MiniMax-M3.1-Flash-Preview, an-sites-remediation-2026-12",
+        "Claude (Anthropic) and MiniMax M3.1 Flash (MiniMax): anthropic/claude-opus-5-5, "
+        "anthropic/claude-opus-5-6, anthropic/claude-sonnet-5-5, anthropic/claude-fable-5-2, "
+        "minimax/MiniMax-M3.1-Flash-Preview, an-sites-remediation-2026-12",
     ],
 )
 def test_a_provenance_accepts_each_disclosed_ai_system(system: str) -> None:
