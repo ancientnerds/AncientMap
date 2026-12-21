@@ -49,7 +49,9 @@ more. Undo runs the other way: the card lane's `ROLLBACK.sql` first, then the pr
 `sNNN/PLAN.md`, `sNNN/SKIPPED.jsonl`, `sNNN/export.jsonl` (the read-only production read the step
 was planned from), `sNNN/prov/` and `sNNN/card/` (each lane's `PLAN.jsonl`, `ROLLBACK.sql`, and after
 `apply.py --emit` its `APPLY.sql`), `ACCEPTED/step-NNN.json` and `REVERTED/step-NNN.json`. A step is
-**closed** by either record. `plan --step N` refuses while step N-1 is not closed; `accept --step N`
+**closed** by either record. A site a step listed `judge-not-clean` is planned again once a later
+`judge-import` of its run made the verdict clean (a page that had refused the machine answered), unless a
+later step wrote the site meanwhile (`recovered`). `plan --step N` refuses while step N-1 is not closed; `accept --step N`
 re-reads production (read-only) and records the acceptance only at 0 deviations, and never for a
 step closed as undone. A step that was undone (its `ROLLBACK.sql` files run) - after its acceptance
 or before it - or planned and never applied, is closed by `close-reverted --step N` on production's
@@ -560,8 +562,8 @@ D50_CLEAR_FINDING = (
 #: The run such a clear lives in, directly under `RUNS`: `d50-card-clear-<wave>`.
 D50_CLEAR_RUN = re.compile(r"^d50-card-clear-\d{4}-\d{2}-\d{2}[a-z]?\Z")
 REFUSAL_MEANING = {
-    KEPT: "the site keeps its card: its chain failed or its writer declined its thin description "
-    "(owner decision D5) - nothing is written, nothing is cleared",
+    KEPT: "the site keeps its card: its chain failed, its writer declined its thin description or a "
+    "truth check did not prove it wrong (owner decision D5) - nothing is written, nothing is cleared",
     CONFIRMED: "a re-check run confirmed the live card: it stands (owner decision D10)",
     CARD_CHANGED: "a re-check clear judged another card than the live one (a newer card was "
     "written after the run seeded it): the live card is not cleared on the old verdict",
@@ -956,20 +958,50 @@ def run_name(value: str) -> str:
     return resolved.name
 
 
+def recovered(
+    run: str,
+    outcomes: Sequence[Mapping[str, Any]],
+    steps: Sequence[Mapping[str, Any]],
+    skipped: Mapping[int, Mapping[str, str]],
+    judged: Mapping[str, Mapping[str, Any]] | None,
+    undone: frozenset[int] = frozenset(),
+) -> frozenset[str]:
+    """The sites of the run whose last step listed them `judge-not-clean` although the run's judge
+    verdict is clean now: a later `judge-import` read a page that had refused the machine before.
+    `skipped` is each step's listed sites with the reason (`read_skipped`). A site a later step wrote
+    - another run's card, or a clear - is not among them: this outcome is older than that write."""
+    by_site = {o["site_id"]: o for o in outcomes}
+    standing = [step for step in steps if step["step"] not in undone]
+    last: dict[str, int] = {}
+    for step in standing:
+        if step["run"] == run:
+            for site in step["outcomes"]:
+                last[site] = max(step["step"], last.get(site, 0))
+    found = set()
+    for site, number in last.items():
+        if skipped.get(number, {}).get(site) != JUDGE_NOT_CLEAN:
+            continue
+        written_since = any(s["step"] > number and site in s["sites"] for s in standing)
+        if not written_since and judge_problem(by_site[site], judged) is None:
+            found.add(site)
+    return frozenset(found)
+
+
 def next_outcomes(
     run: str,
     outcomes: Sequence[Mapping[str, Any]],
     steps: Sequence[Mapping[str, Any]],
     undone: frozenset[int] = frozenset(),
+    again: frozenset[str] = frozenset(),
 ) -> list[Mapping[str, Any]]:
     """The run's outcomes no earlier step planned - a step closed as undone (`undone`) plans
-    nothing - in site order, at most 100."""
+    nothing - and the ones to plan once more (`again`, `recovered`), in site order, at most 100."""
     done = {
         site
         for step in steps
         if step["run"] == run and step["step"] not in undone
         for site in step["outcomes"]
-    }
+    } - again
     return [o for o in sorted(outcomes, key=lambda o: o["site_id"]) if o["site_id"] not in done][
         :MAX_SITES
     ]
@@ -1024,6 +1056,19 @@ def _read_defects(run: str) -> dict[str, frozenset[str]]:
     return {site: frozenset(shas) for site, shas in found.items()}
 
 
+def read_skipped(steps: Sequence[Mapping[str, Any]], root: Path) -> dict[int, dict[str, str]]:
+    """Each step's listed sites with the reason, from its `SKIPPED.jsonl` - only of the steps that
+    listed a site `judge-not-clean`, the one reason that can end (`recovered`)."""
+    return {
+        step["step"]: {
+            row["site_id"]: row["reason"]
+            for row in read_jsonl(root / step_name(step["step"]) / "SKIPPED.jsonl")
+        }
+        for step in steps
+        if JUDGE_NOT_CLEAN in step["skipped"]
+    }
+
+
 def plan_step(
     run: str,
     step: int,
@@ -1045,7 +1090,11 @@ def plan_step(
             "`close-reverted` after an undo)"
         )
     undone = frozenset(s["step"] for s in steps if reverted(s["step"], root))
-    todo = next_outcomes(run, _read_outcomes(run) if outcomes is None else outcomes, steps, undone)
+    if outcomes is None:
+        outcomes, judged, defects = _read_outcomes(run), _read_judged(run), _read_defects(run)
+    of_run = [s for s in steps if s["run"] == run]
+    again = recovered(run, outcomes, steps, read_skipped(of_run, root), judged, undone)
+    todo = next_outcomes(run, outcomes, steps, undone, again)
     if not todo:
         raise PlanError(f"run {run}: every outcome is planned")
     out = root / step_name(step)
@@ -1060,8 +1109,8 @@ def plan_step(
         live,
         journal,
         built_at=datetime.now(UTC).isoformat(),
-        judged=_read_judged(run) if outcomes is None else judged,
-        defects=_read_defects(run) if outcomes is None else defects,
+        judged=judged,
+        defects=defects,
     )
     out.mkdir(parents=True)
     (out / "export.jsonl").write_text(text, encoding="utf-8", newline="\n")
@@ -1077,11 +1126,13 @@ def plan_step(
         lanes[kind] = {"lane": lane_plan.lane.name, "cells": len(lane_plan.changes)}
     write_skipped_jsonl(plan.card, out / "SKIPPED.jsonl")
     write_step_md(plan, out / "PLAN.md")
+    planned_again = [o["site_id"] for o in todo if o["site_id"] in again]
     record = {
         "step": step,
         "run": run,
         "outcomes": [o["site_id"] for o in todo],
         "sites": list(plan.sites),
+        **({"recovered": planned_again} if planned_again else {}),
         "planned_at": datetime.now(UTC).isoformat(timespec="seconds"),
         **lanes,
         "skipped": dict(sorted(Counter(v.reason for v in plan.skipped).items())),

@@ -27,7 +27,7 @@ from teaser import run as R  # noqa: E402
 
 from pipeline.utils import card_provenance as CP  # noqa: E402
 from tests.remediation import teaser_cases as T  # noqa: E402
-from tests.remediation.test_mechanical_teaser import export_for, live, outcome  # noqa: E402
+from tests.remediation.test_mechanical_teaser import closed, export_for, live, outcome  # noqa: E402
 
 #: A nameless card for Skara Brae, and the version-3 provenance of it.
 NAMELESS = (
@@ -352,6 +352,67 @@ class TestTheJudgeGatesEveryCard:
     def test_the_gate_holds_only_for_accepted_version_3_cards(self) -> None:
         kept = outcome(status=W.KEPT, reason="thin-declined", card=None, provenance=None)
         assert W.classify(kept, live(), {}, "wb-test", None).reason == W.KEPT
+
+
+class TestAnOutcomeWhoseJudgeBecameClean:
+    """An outcome a step listed `judge-not-clean` is planned again once a later `judge-import` made
+    its verdict clean (a page that had refused the machine was read)."""
+
+    RUN = "wb-shorts-test"
+
+    def unclean(self, row: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        judged = clean_judge(row)
+        judged[row["site_id"]]["claims"][0].update(proven=False)
+        return judged
+
+    def plan(self, root: Path, step: int, judged: dict[str, dict[str, Any]]) -> dict[str, Any]:
+        lives = [live(T.SKARA, country="Scotland")]
+        return W.plan_step(
+            self.RUN,
+            step,
+            read=lambda _sql: export_for(lives),
+            root=root,
+            outcomes=[shorts_outcome()],
+            judged=judged,
+        )
+
+    def listed(self, tmp_path: Path) -> Path:
+        root = tmp_path / "mechanical_teaser"
+        record = self.plan(root, 1, self.unclean(shorts_outcome()))
+        assert record["skipped"] == {W.JUDGE_NOT_CLEAN: 1} and "recovered" not in record
+        closed(root, 1)
+        return root
+
+    def test_it_is_planned_again_and_then_no_more(self, tmp_path: Path) -> None:
+        root = self.listed(tmp_path)
+        record = self.plan(root, 2, clean_judge(shorts_outcome()))
+        assert record["outcomes"] == record["recovered"] == record["sites"] == [T.SKARA]
+        assert record["card"]["cells"] == 1 and record["skipped"] == {}
+        closed(root, 2)
+        with pytest.raises(W.PlanError, match="every outcome is planned"):
+            self.plan(root, 3, clean_judge(shorts_outcome()))
+
+    def test_a_verdict_that_is_still_not_clean_plans_nothing(self, tmp_path: Path) -> None:
+        root = self.listed(tmp_path)
+        with pytest.raises(W.PlanError, match="every outcome is planned"):
+            self.plan(root, 2, self.unclean(shorts_outcome()))
+
+    def test_a_site_another_run_wrote_since_is_not_recovered(self) -> None:
+        row = shorts_outcome()
+        first = {"step": 1, "run": self.RUN, "outcomes": [T.SKARA], "sites": []}
+        later = {"step": 2, "run": "wb-other", "outcomes": [T.SKARA], "sites": [T.SKARA]}
+        skipped = {1: {T.SKARA: W.JUDGE_NOT_CLEAN}}
+        judged = clean_judge(row)
+        assert W.recovered(self.RUN, [row], [first], skipped, judged) == {T.SKARA}
+        assert W.recovered(self.RUN, [row], [first, later], skipped, judged) == frozenset()
+        undone = frozenset({2})
+        assert W.recovered(self.RUN, [row], [first, later], skipped, judged, undone) == {T.SKARA}
+
+    def test_another_reason_is_not_recovered(self) -> None:
+        row = shorts_outcome()
+        first = {"step": 1, "run": self.RUN, "outcomes": [T.SKARA], "sites": []}
+        skipped = {1: {T.SKARA: W.CARD_CHANGED}}
+        assert not W.recovered(self.RUN, [row], [first], skipped, clean_judge(row))
 
 
 class TestADescriptionDefectHoldsTheCard:

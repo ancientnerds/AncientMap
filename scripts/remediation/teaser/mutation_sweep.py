@@ -81,6 +81,9 @@ def rel(label: str, needle: str, test: str) -> Case:
 
 ROLES = REMEDIATION / "roles.py"
 T_ROLES = "tests/remediation/test_roles.py"
+T_REOPEN = "tests/remediation/test_teaser_reopen.py"
+T_PLANNER = "tests/remediation/test_mechanical_teaser_shorts.py"
+PLANNER = REMEDIATION / "mechanical/teaser.py"
 
 
 def adv(label: str, path: Path, old: str, new: str, test: str, testfile: str) -> Case:
@@ -199,8 +202,65 @@ D131_CASES: list[Case] = [
 ]
 
 
+def reopen(label: str, path: Path, needle: str, test: str, testfile: str = T_REOPEN) -> Case:
+    """A guard of the campaign of 2026-12-21."""
+    return guard(f"teaser reopen: {label}", path, needle, test, testfile)
+
+
+REOPEN_CASES: list[Case] = [
+    reopen(
+        "a finding is of the live card",
+        RUN,
+        '    if row["card"] != finding["card"]:',
+        "test_a_finding_on_a_card_that_is_no_longer_live_is_dropped_and_named",
+    ),
+    Case(
+        "teaser reopen: a wrong claim does not come back",
+        SHORTS_V1,
+        "        if states_claim(card, claim)",
+        "        if False",
+        "test_the_same_words_are_a_mechanical_problem",
+        T_REOPEN,
+    ),
+    reopen(
+        "a refused run has finished its judge round",
+        RUN,
+        '            if site_id not in judged or judged[site_id]["card"] != row["card"]:',
+        "test_a_run_whose_judge_did_not_answer_is_refused",
+    ),
+    reopen(
+        "a contradiction without its quote clears nothing",
+        RUN,
+        "        if not proven_contradictions(judged):",
+        "test_without_a_proven_second_one_it_stays_too",
+    ),
+    reopen(
+        "a card that can be replaced is not truth-checked",
+        RUN,
+        "    if irreplaceable(row, refusals) is None:",
+        "test_only_a_card_no_new_card_can_replace",
+    ),
+    reopen(
+        "a verdict that became clean is planned again",
+        PLANNER,
+        "        if not written_since and judge_problem(by_site[site], judged) is None:",
+        "test_it_is_planned_again_and_then_no_more",
+        T_PLANNER,
+    ),
+    Case(
+        "teaser reopen: a new run keeps no unproven claim",
+        RUN,
+        "SHORTS_MAX_UNPROVEN = 0",
+        "SHORTS_MAX_UNPROVEN = 1",
+        "test_a_new_run_records_the_limit_and_sends_the_card_to_the_rewrite",
+        T_REOPEN,
+    ),
+]
+
+
 CASES: list[Case] = [
     *D131_CASES,
+    *REOPEN_CASES,
     # ------------------------------------------------------------------ the claims floor
     g(
         "a verifier's answer needs the claims floor",

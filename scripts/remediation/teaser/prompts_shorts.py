@@ -421,18 +421,64 @@ VERIFY_WRITER_FORMAT = (
 )
 
 
+#: Rule 3 of the rewrite after a failed verification, by how many claims without a proving quote the
+#: run's contract lets a card keep (`run.Spec.max_unproven`): 1 in every run selected before
+#: 2026-12-21, whose exported questions this text is part of; 0 in the runs since (in waves a1 and a2
+#: the judge cleared 18 of the 73 cards that kept one unproven claim, and 243 of the 333 others).
+UNPROVEN_RULES: Mapping[int, str] = {
+    1: (
+        "3. At most one claim of the new card may be one the web check could not prove, and "
+        "never its identity-bearing claim (the detail that makes the card this site and no "
+        "other). Prefer the facts the web check proved.\n"
+    ),
+    0: (
+        "3. No claim of the new card may be one the web check could not prove: the new verifier "
+        "looks up every claim again, and one claim without a page that proves it fails the card. "
+        "Drop every claim listed as NOT PROVEN and build the card on the facts the web check "
+        "proved.\n"
+    ),
+}
+
+
+def _refuted_list(site: SV.ShortsBasis) -> str:
+    return "\n".join(f"- {claim}" for claim in site.refuted)
+
+
+def refuted_block(site: SV.ShortsBasis) -> str:
+    """What the checker is told of the claims the site review called wrong on the site's live card
+    (`ShortsBasis.refuted`): the new card may not bring one back in other words. Nothing for every
+    other site, whose question stays byte for byte as it was."""
+    if not site.refuted:
+        return ""
+    return (
+        "\nKNOWN WRONG CLAIMS. A review of the card this site had before found these claims "
+        f"wrong:\n{_refuted_list(site)}\nThe card above must state none of them, in these words "
+        "or in others. If it states one, the verdict is FAIL even where a sentence of the "
+        'description says the same, and "reasons" names the claim.\n'
+    )
+
+
 def verify_rewrite_prompt(
     site: SV.ShortsBasis,
     card: str,
     contradicted: Sequence[Mapping[str, Any]],
     unproven: Sequence[Mapping[str, Any]],
     disputed: Sequence[Mapping[str, Any]] = (),
+    *,
+    max_unproven: int = 1,
 ) -> str:
     """The one rewrite after a failed web verification: the writer's rules, the card, every claim
     the verifier found contradicted (page, quote, whether the machine found the quote), disputed
-    (reputable sources disagree) or could not prove, and the web facts (`site.web`) a contradicted
-    claim may be corrected with."""
+    (reputable sources disagree) or could not prove, the claims the site review called wrong
+    (`site.refuted`) and the web facts (`site.web`) a contradicted claim may be corrected with.
+    `max_unproven` is the run's limit (`UNPROVEN_RULES`)."""
     not_proven = "\n".join(f"- {claim['claim']}" for claim in unproven) or "(none)"
+    known_wrong = (
+        "KNOWN WRONG - a review of the site's earlier card found these claims wrong; the new card "
+        f"states none of them, in any words:\n{_refuted_list(site)}\n\n"
+        if site.refuted
+        else ""
+    )
     return (
         f"{PURPOSE}\n\nThe card below was accepted by a checker - every claim of it is in the "
         "site's description - but an independent check against pages on the web did not verify "
@@ -444,6 +490,7 @@ def verify_rewrite_prompt(
         f"CONTRADICTED - a page says otherwise:\n{P._contradicted(contradicted)}\n\n"
         f"{P.disputed_block(disputed)}"
         f"NOT PROVEN - the web check found no page that proves these:\n{not_proven}\n\n"
+        f"{known_wrong}"
         "WHAT THE NEW CARD MUST DO\n"
         "1. Drop every contradicted claim, or correct it. Correct a claim only with a fact that a "
         "sentence of the description or a WEB FACT states, its numbers written as that sentence "
@@ -454,9 +501,7 @@ def verify_rewrite_prompt(
         "something else, or somewhere else, may be about a namesake. If that claim is "
         "contradicted, say it only as the description says it - the new verifier decides - or "
         "drop it.\n"
-        "3. At most one claim of the new card may be one the web check could not prove, and "
-        "never its identity-bearing claim (the detail that makes the card this site and no "
-        "other). Prefer the facts the web check proved.\n"
+        f"{UNPROVEN_RULES[max_unproven]}"
         "4. For each contradicted claim above, in its order, name the sentence of the description "
         "that states it, or null if no sentence does: this lists the description's own errors for "
         "their repair.\n"
@@ -572,7 +617,7 @@ def checker_prompt(site: SV.ShortsBasis, card: str, anchors: Sequence[str] = ())
         "a flight over the globe and the site's name is spoken only after it. The card was "
         "written by someone else from the site's published description; it may claim nothing the "
         f"description does not say.\n\nTHE SITE\n{_site_block(site)}\n\nTHE CARD\n{card}\n"
-        f"{shown_anchors}{present}\nYOUR TASK\n"
+        f"{shown_anchors}{present}{refuted_block(site)}\nYOUR TASK\n"
         "1. List EVERY claim the card makes: each fact, number, date, period, name, place, "
         "material, size, function and use; every superlative or ranking; and every statement or "
         "implication that something is unknown, unexplained, unsolved or mysterious. Split "

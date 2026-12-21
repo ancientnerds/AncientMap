@@ -5411,7 +5411,7 @@ TEASER_CASES: list[Case] = [
             ),
             (
                 "a site asked before is not asked again",
-                '        elif earlier.get(row["site_id"]) == CP.text_sha256(row["description"]):',
+                '        elif not known and earlier.get(site_id) == CP.text_sha256(row["description"]):',
                 "        elif False:",
                 "test_a_site_asked_before_is_asked_again_only_after_its_description_moved",
             ),
@@ -5530,14 +5530,14 @@ TEASER_CASES: list[Case] = [
         for label, old, new, test in (
             (
                 "verify: at most one claim without a proving quote",
-                "    if len(unproven) > CP.MAX_UNPROVEN_CLAIMS or not proves(claims[0]):",
+                "    if len(unproven) > max_unproven or not proves(claims[0]):",
                 "    if not proves(claims[0]):",
                 "test_two_unproven_claims_are_too_many",
             ),
             (
                 "verify: never the central claim without one",
-                "    if len(unproven) > CP.MAX_UNPROVEN_CLAIMS or not proves(claims[0]):",
-                "    if len(unproven) > CP.MAX_UNPROVEN_CLAIMS:",
+                "    if len(unproven) > max_unproven or not proves(claims[0]):",
+                "    if len(unproven) > max_unproven:",
                 "test_the_central_claim_is_never_unproven",
             ),
             (
@@ -12102,7 +12102,7 @@ TEASER_SHORTS_CASES: list[Case] = [
         for label, needle, test in (
             (
                 "a run names a known contract",
-                "    if value not in (SHORTS, RECHECK):",
+                "    if value not in (SHORTS, RECHECK, TRUTH):",
                 "test_an_unknown_contract_is_refused",
             ),
             (
@@ -12398,8 +12398,8 @@ TEASER_SHORTS_CASES: list[Case] = [
             ),
             (
                 "a failed shorts site keeps its card",
-                '"status": KEPT if spec.name == SHORTS else CLEARED,\n                    "reason": state.reason,',
-                '"status": CLEARED,\n                    "reason": state.reason,',
+                '"status": KEPT if spec.name == SHORTS else state.status,\n                    "reason": state.reason,',
+                '"status": state.status,\n                    "reason": state.reason,',
                 "test_a_site_whose_chain_fails_keeps_its_card_it_is_never_cleared",
             ),
             (

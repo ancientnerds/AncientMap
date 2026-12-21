@@ -1682,5 +1682,10 @@ class TestTheCommandLine:
         assert "--contract" in select and "shorts-v1" in select
 
     def test_every_stage_of_every_contract_is_a_command_line_choice(self) -> None:
-        assert set(R.ALL_STAGES) == {*R.STAGES, *R.SHORTS_SPEC.stages, *R.RECHECK_SPEC.stages}
+        assert set(R.ALL_STAGES) == {
+            *R.STAGES,
+            *R.SHORTS_SPEC.stages,
+            *R.RECHECK_SPEC.stages,
+            *R.TRUTH_SPEC.stages,
+        }
         assert R.ALL_STAGES.count("verify") == 1
