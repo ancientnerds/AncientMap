@@ -62,6 +62,7 @@ for _path in (ROOT / "scripts" / "remediation", _HERE.parent):
 import persist_verdicts as pv  # noqa: E402
 from hero_repair.apply import LABEL_RE, one_hero_invariant_sql  # noqa: E402
 from mechanical.apply import OPEN_SESSIONS_SQL, PSQL_SCRIPT_ERROR  # noqa: E402
+from mechanical.lane import TRANSACTION_BOUNDS  # noqa: E402
 from mechanical.plan import UUID_RE  # noqa: E402
 from persist_verdicts import OutcomeUnknown  # noqa: E402
 from prod_write import pin_line  # noqa: E402
@@ -595,7 +596,7 @@ def render_statement(chunk: Chunk, *, rollback: bool = False) -> str:
 -- UPDATE and its journal row are one statement. This file holds no DELETE and no UPDATE.
 \\set ON_ERROR_STOP on
 BEGIN;
-
+{TRANSACTION_BOUNDS}
 CREATE TEMP TABLE {PLAN_TABLE} (
     seq         INTEGER PRIMARY KEY,
     table_name  TEXT NOT NULL,
@@ -794,7 +795,10 @@ def _read(path: Path) -> str:
 
 
 def check_delivered(directory: Path) -> Chunk:
-    """The files on disk are exactly what the plan renders, or nothing is sent. Offline."""
+    """The files on disk are exactly what the plan renders, or nothing is sent. Offline.
+
+    A chunk emitted before 2026-12-21 carries no `TRANSACTION_BOUNDS`: its files are the rendered
+    ones without those two lines, and they stay provable and undoable as delivered."""
     chunk = load_chunk(directory)
     digest = chunk_digest(header(chunk), records(chunk))
     for name, rollback in (("APPLY.sql", False), ("ROLLBACK.sql", True)):
@@ -805,7 +809,8 @@ def check_delivered(directory: Path) -> Chunk:
         pin = pv.DIGEST_RE.search(text)
         if pin is None or pin.group(1) != digest:
             raise ChunkError(f"{path} is not pinned to this plan (plan sha256 {digest})")
-        if text != render_statement(chunk, rollback=rollback):
+        rendered = render_statement(chunk, rollback=rollback)
+        if text not in (rendered, rendered.replace(TRANSACTION_BOUNDS, "", 1)):
             raise ChunkError(
                 f"{path} is not the statement its plan renders - edited or stale; refusing to send"
             )

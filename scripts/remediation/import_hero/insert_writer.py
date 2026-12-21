@@ -105,7 +105,10 @@ def load_chunk(directory: Path) -> IN.InsertChunk:
 
 
 def check_delivered(directory: Path) -> IN.InsertChunk:
-    """The files on disk are exactly what the plan renders, or nothing is sent. Offline."""
+    """The files on disk are exactly what the plan renders, or nothing is sent. Offline.
+
+    A chunk written before 2026-12-21 carries no `TRANSACTION_BOUNDS`: its files are the rendered
+    ones without those two lines, and they stay provable and undoable as delivered."""
     chunk = load_chunk(directory)
     for name, kind in (("APPLY.sql", "apply"), ("ROLLBACK.sql", "rollback")):
         path = directory / name
@@ -122,7 +125,7 @@ def check_delivered(directory: Path) -> IN.InsertChunk:
             if kind == "apply"
             else IN.render_rollback(chunk.inserts, chunk.run_stamp, digest=chunk.digest)
         )
-        if text != rendered:
+        if text not in (rendered, rendered.replace(IN.TRANSACTION_BOUNDS, "", 1)):
             raise InsertChunkError(
                 f"{path} is not the statement its plan renders - edited or stale; refusing to send"
             )

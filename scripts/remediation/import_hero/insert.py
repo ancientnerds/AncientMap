@@ -59,6 +59,7 @@ for _path in (ROOT, ROOT / "scripts" / "remediation", _HERE.parent.parent):
 
 from candidate_search import population as PP  # noqa: E402
 from hero_repair.thumbnail import local_path  # noqa: E402
+from mechanical.lane import TRANSACTION_BOUNDS  # noqa: E402
 from served_image import state as ST  # noqa: E402
 
 from import_hero import verify as IV  # noqa: E402
@@ -695,7 +696,7 @@ def render_apply(
 -- disagrees with the data cannot be committed, and a rolled-back statement leaves nothing behind.
 \\set ON_ERROR_STOP on
 BEGIN;
-
+{TRANSACTION_BOUNDS}
 CREATE TEMP TABLE _ih_insert (
 {_temp_columns()}
 ) ON COMMIT DROP;
@@ -862,7 +863,7 @@ def render_rollback(inserts: Sequence[Insert], run_stamp: str, *, digest: str) -
 -- the statement cannot delete a row somebody else created.
 \\set ON_ERROR_STOP on
 BEGIN;
-
+{TRANSACTION_BOUNDS}
 CREATE TEMP TABLE _ih_uninsert (
     seq               INTEGER PRIMARY KEY,
     site_id           UUID NOT NULL,

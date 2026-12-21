@@ -74,6 +74,7 @@ if str(ROOT / "scripts" / "remediation") not in sys.path:
 #: 2026-09-22 - moved there from this module so the mechanical lanes use the same code. The UUID
 #: pattern is the mechanical lanes' own, imported rather than copied.
 from archive_old_renders import historical_shorts  # noqa: E402
+from mechanical.lane import TRANSACTION_BOUNDS  # noqa: E402
 from mechanical.plan import UUID_RE  # noqa: E402
 from prod_write import DIGEST_RE, SSH_HOST, OutcomeUnknown, jsonl_lines, send  # noqa: E402
 
@@ -1148,7 +1149,7 @@ def render_apply(
 -- The write and its journal row commit together, so the audit trail cannot disagree with the data.
 \\set ON_ERROR_STOP on
 BEGIN;
-
+{TRANSACTION_BOUNDS}
 {render_plan_table(write, state)}
 
 DO $$
@@ -1267,7 +1268,7 @@ def render_rollback(
 -- The rollback is itself journalled, so it cannot be mistaken for an untracked edit.
 \\set ON_ERROR_STOP on
 BEGIN;
-
+{TRANSACTION_BOUNDS}
 CREATE TEMP TABLE _kind_plan (
     image_id    BIGINT PRIMARY KEY,
     site_id     UUID NOT NULL,
