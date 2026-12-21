@@ -66,6 +66,7 @@ for _root in (str(REPO), str(REPO / "scripts" / "remediation")):
     if _root not in sys.path:
         sys.path.insert(0, _root)
 
+from opus_audit import quotes as Q  # noqa: E402 - the one text normalisation of a quote check
 from phase4.scope4 import numerals  # noqa: E402 - the numeral reading of v1
 from phase4.sentences import names_in  # noqa: E402 - Phase 4's name fold, whole words
 from phase4.subject_gate import fold  # noqa: E402
@@ -327,6 +328,14 @@ class ShortsBasis(C.Basis):
     #: D132): `(card, reasons)` pairs, shown to every writer of the site as earlier cards that were
     #: not accepted. Empty for every other site, whose questions stay byte for byte as they were.
     redo: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    #: The claims of the live card the site review found contradicted or of another place (`run.py
+    #: select --findings`): no new card of the site may state one (`refuted_problems`,
+    #: `prompts_shorts.refuted_block`).
+    refuted: tuple[str, ...] = ()
+    #: The claims of the live card that say more than their source, each with the source's words. The
+    #: right repair keeps the claim and adds the hedge, so no mechanical rule may refuse its words
+    #: (`prompts_shorts.overstated_block`).
+    overstated: tuple[tuple[str, str], ...] = ()
 
     @property
     def shorts_eligible(self) -> bool:
@@ -354,9 +363,12 @@ def shorts_basis(
     pool_images: int,
     image_titles: Sequence[str],
     redo: Sequence[tuple[str, Sequence[str]]] = (),
+    refuted: Sequence[str] = (),
+    overstated: Sequence[Sequence[str]] = (),
 ) -> ShortsBasis:
     """The shorts-v1 basis of one site: the v1 basis (`contract.basis`) plus its names and images,
-    and the owner's findings on its live card when it is written again (`redo`)."""
+    the earlier cards of the site with their findings when it is written again (`redo`) and the
+    claims of its live card the site review found false (`refuted`) or overstated (`overstated`)."""
     base = C.basis(
         site_id=site_id, name=name, country=country, description=description, alt_names=alt_names
     )
@@ -371,6 +383,8 @@ def shorts_basis(
         pool_images=pool_images,
         image_titles=tuple(image_titles),
         redo=tuple((card, tuple(reasons)) for card, reasons in redo),
+        refuted=tuple(refuted),
+        overstated=tuple((claim, quote) for claim, quote in overstated),
     )
 
 
@@ -635,6 +649,23 @@ def reserve_problems(
     return found
 
 
+def states_claim(text: str, claim: str) -> bool:
+    """Whether `text` says `claim` in these very words: whole words, whatever the case, the
+    whitespace (`quotes.normalise`) and the punctuation the claim ends in."""
+    wanted = Q.normalise(claim).casefold().strip(" .,;:!?…")
+    return re.search(rf"(?<!\w){re.escape(wanted)}(?!\w)", Q.normalise(text).casefold()) is not None
+
+
+def refuted_problems(card: str, site: ShortsBasis) -> list[str]:
+    """The claims the site review found false (`refuted`) that `card` states word for word. The same
+    claim in other words is the checker's (`prompts_shorts.refuted_block`)."""
+    return [
+        f"refuted: the site review found this claim of the live card wrong: {claim!r} - leave it out"
+        for claim in site.refuted
+        if states_claim(card, claim)
+    ]
+
+
 def problems_shorts(
     card: str,
     site: ShortsBasis,
@@ -666,6 +697,7 @@ def problems_shorts(
     found += _opener_problems(s1)
     found += _address_marks(card)
     found += _claim_word_problems(card, site.description)
+    found += refuted_problems(card, site)
     found += _caption_problems(card, site, fit)
     found += anchor_problems(card, anchors, site)
     found += reserve_problems(reserve, basis, site)
