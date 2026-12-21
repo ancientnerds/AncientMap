@@ -135,8 +135,8 @@ and keeps it, prompts and verdicts alike.
   not come back: in its own words the mechanical check refuses it (`shorts_v1.refuted_problems`), in
   other words the checker is told to (`prompts_shorts.refuted_block`). A claim that only says more
   than its source (`OVERSTATED_WHY`) may come back with the source's hedge, never as a settled fact:
-  writer, rewriter and checker are shown the quote (`prompts_shorts.overstated_block`). A finding on a card that is no
-  longer live is dropped and named in `RUN.json["findings"]["not_live"]`.
+  writer, rewriter and checker are shown the quote (`prompts_shorts.overstated_block`). A finding on
+  a card that is no longer live is dropped and named in `RUN.json["findings"]["not_live"]`.
 * `--refused-run R0`: the last card that run refused for the site - the chain's or the judge's
   refusal - with the findings, as another earlier card (`refused_drafts`).
 * `--hold FILE`: the sites no card run may take now (identity open, text being replaced), one id per
@@ -825,8 +825,9 @@ def select_rows(
     `findings` (`read_review`) are the site review's findings on live cards: a site with one is a
     candidate even when its card is current or an earlier run asked it with this description.
     `drafts` (`refused_drafts`) are the cards earlier runs refused; `earlier` leaves out what those
-    runs asked of the site (`earlier_sites`). Both are carried in the row like a `redo` entry, the live card first. `hold`
-    (`read_holds`) names the sites no card run may take now; it wins over everything else.
+    runs asked of the site (`earlier_sites`). Both are carried in the row like a `redo` entry, the
+    live card first. `hold` (`read_holds`) names the sites no card run may take now; it wins over
+    everything else.
     """
     redo = dict(redo or {})
     if redo and contract != SHORTS:
@@ -1035,7 +1036,7 @@ def refused_drafts(run: Path) -> dict[str, Refusal]:
 def _refusals(runs: Sequence[Path]) -> dict[str, list[Refusal]]:
     """The refusals of several runs (`refused_drafts`), by site in the order the runs are named. A
     run named twice is refused: its sites would count as refused twice (`REFUSED_TWICE`)."""
-    resolved = [_resolve(run) for run in runs]
+    resolved = [_resolve(run).resolve() for run in runs]
     twice = sorted({_shown(run) for run in resolved if resolved.count(run) > 1})
     if twice:
         raise RunError(f"--refused-run: named twice: {', '.join(twice)}")
@@ -1086,8 +1087,9 @@ def earlier_sites(
 ) -> dict[str, str]:
     """Every site asked in the given runs of `contract`, with the description sha256 it was asked
     with - but not by a run whose refused draft of it the writers are now given (`refusals`): what
-    another run asked, one still in progress included, stays asked. A run of another contract is refused, never skipped: what a v1 run asked, a shorts-v1 run
-    asks again, so a v1 (or a re-check) run does not belong to a shorts-v1 `--exclude-run`."""
+    another run asked, one still in progress included, stays asked. A run of another contract is
+    refused, never skipped: what a v1 run asked, a shorts-v1 run asks again, so a v1 (or a re-check)
+    run does not belong to a shorts-v1 `--exclude-run`."""
     asked: dict[str, str] = {}
     for run in runs:
         other = contract_of(_resolve(run))
@@ -1096,9 +1098,10 @@ def earlier_sites(
                 f"--exclude-run {run} is a run of contract {other}, not {contract}: only runs of "
                 "the contract being selected are excluded"
             )
-        for site in read_jsonl(_resolve(run) / "SITES.jsonl"):
+        asked_run = _resolve(run).resolve()
+        for site in read_jsonl(asked_run / "SITES.jsonl"):
             known = refusals.get(site["site_id"], ())
-            if not any(r.run == _resolve(run) and r.draft is not None for r in known):
+            if not any(r.run == asked_run and r.draft is not None for r in known):
                 asked[site["site_id"]] = site["desc_sha256"]
     return asked
 

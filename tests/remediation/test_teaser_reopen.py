@@ -260,7 +260,13 @@ class TestAWrongClaimDoesNotComeBack:
         assert site.refuted == () and site.overstated == ((WRONG_CLAIM, HEDGED),)
         ((_, (reason,)),) = site.redo
         assert HEDGED in reason and "settled fact" in reason and "Do not repeat it" not in reason
-        answer = {sid(MP): draft_of(f"perhaps {WRONG_CLAIM}"), sid(HUACA): variants_json(HUACA)}
+        hedged = json.loads(variants_json(MP))
+        hedged["variants"][0]["card"] = (
+            "Bones found here show that most people living in this Inca citadel were immigrants. "
+            f"Perhaps {WRONG_CLAIM} held burials around its precisely shaped stone blocks."
+        )
+        hedged["variants"][0].update(basis=["S2", "S3", "S5"], reserve=["S4"])
+        answer = {sid(MP): json.dumps(hedged), sid(HUACA): variants_json(HUACA)}
         step(run, tmp_path, "write", answer)
         assert reason in prompt_of(run, tmp_path, "write")
         assert R.stage_records(run)["write"][sid(MP)]["variants"][0]["problems"] == []

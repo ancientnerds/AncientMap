@@ -50,8 +50,9 @@ more. Undo runs the other way: the card lane's `ROLLBACK.sql` first, then the pr
 was planned from), `sNNN/prov/` and `sNNN/card/` (each lane's `PLAN.jsonl`, `ROLLBACK.sql`, and after
 `apply.py --emit` its `APPLY.sql`), `ACCEPTED/step-NNN.json` and `REVERTED/step-NNN.json`. A step is
 **closed** by either record. A site a step listed `judge-not-clean` is planned again once a later
-`judge-import` of its run made the verdict clean (a page that had refused the machine answered), unless a
-later step wrote the site meanwhile (`recovered`). `plan --step N` refuses while step N-1 is not closed; `accept --step N`
+`judge-import` of its run made the verdict clean (a page that had refused the machine answered),
+unless a later step wrote the site meanwhile (`recovered`).
+`plan --step N` refuses while step N-1 is not closed; `accept --step N`
 re-reads production (read-only) and records the acceptance only at 0 deviations, and never for a
 step closed as undone. A step that was undone (its `ROLLBACK.sql` files run) - after its acceptance
 or before it - or planned and never applied, is closed by `close-reverted --step N` on production's

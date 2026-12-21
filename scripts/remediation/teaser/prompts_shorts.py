@@ -491,8 +491,8 @@ def verify_rewrite_prompt(
     """The one rewrite after a failed web verification: the writer's rules, the card, every claim
     the verifier found contradicted (page, quote, whether the machine found the quote), disputed
     (reputable sources disagree) or could not prove, the claims the site review found false
-    (`site.refuted`) or overstated (`site.overstated`) and the web facts (`site.web`) a contradicted claim may be corrected with.
-    `max_unproven` is the run's limit (`UNPROVEN_RULES`)."""
+    (`site.refuted`) or overstated (`site.overstated`) and the web facts (`site.web`) a contradicted
+    claim may be corrected with. `max_unproven` is the run's limit (`UNPROVEN_RULES`)."""
     not_proven = "\n".join(f"- {claim['claim']}" for claim in unproven) or "(none)"
     known_wrong = (
         "KNOWN WRONG - a review of the site's earlier card found these claims wrong; the new card "

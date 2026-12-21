@@ -657,8 +657,8 @@ def states_claim(text: str, claim: str) -> bool:
 
 
 def refuted_problems(card: str, site: ShortsBasis) -> list[str]:
-    """The claims the site review found false (`refuted`) that `card` states word for word. The same claim in
-    other words is the checker's (`prompts_shorts.refuted_block`)."""
+    """The claims the site review found false (`refuted`) that `card` states word for word. The same
+    claim in other words is the checker's (`prompts_shorts.refuted_block`)."""
     return [
         f"refuted: the site review found this claim of the live card wrong: {claim!r} - leave it out"
         for claim in site.refuted

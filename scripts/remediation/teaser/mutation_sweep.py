@@ -247,7 +247,7 @@ REOPEN_CASES: list[Case] = [
     Case(
         "teaser reopen: a refused draft lifts only its own run's exclusion",
         RUN,
-        "r.run == _resolve(run) and r.draft is not None",
+        "r.run == asked_run and r.draft is not None",
         "r.draft is not None",
         "test_a_site_another_excluded_run_asks_now_is_not_asked_twice",
         T_REOPEN,
