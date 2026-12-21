@@ -41,6 +41,8 @@ WAVES = IDENTITY / "waves.py"
 SCOPE_JUDGE = IDENTITY / "scope_judge.py"
 NAMES_JUDGE = IDENTITY / "names_judge.py"
 PLAN_FILES = IDENTITY / "plan_files.py"
+SCOPE_AGREE = REPO / "scripts/remediation/mechanical/scope_agree.py"
+SCOPE_WINDOW = IDENTITY / "scope_window.py"
 VERIFY = IDENTITY / "verify.py"
 CALIBRATION = IDENTITY / "calibration.py"
 RUN = IDENTITY / "run.py"
@@ -60,6 +62,8 @@ T_RUN = T + "test_identity_b_run.py"
 T_RETARGET = T + "test_identity_b_retarget.py"
 T_SCOPE = T + "test_identity_b_scope.py"
 T_NAMES = T + "test_identity_b_names.py"
+T_AGREE = T + "test_mechanical_scope_agree.py"
+T_SCOPE_POPULATION = T + "test_identity_scope_parents.py"
 T_PLAN = T + "test_identity_b_plan.py"
 T_FILES = T + "test_identity_b_files.py"
 T_LANES = T + "test_identity_b_lanes.py"
@@ -2036,6 +2040,78 @@ CASES: list[Case] = [
         '            skips, ""',
         "test_a_site_whose_entry_moved_is_asked_again_re_checked_again_and_written_in_a_new_wave",
         T_RUN,
+    ),
+    Case(
+        "d162 agree: a split is written",
+        SCOPE_AGREE,
+        "        if differs := disagreement(pair):",
+        "        if False and (differs := disagreement(pair)):",
+        "test_a_split_goes_to_the_owner_and_not_into_the_plan",
+        T_AGREE,
+    ),
+    Case(
+        "d162 agree: a confirmation of any proposal counts",
+        SCOPE_AGREE,
+        '    if f"(verdict {pair.verdict})" not in pair.second.prompt:',
+        "    if False:",
+        "test_a_confirmation_of_another_verdict_does_not_agree",
+        T_AGREE,
+    ),
+    Case(
+        "d162 agree: an entry that moved is retired",
+        SCOPE_AGREE,
+        "        if changed := moved(pair, now):",
+        "        if False and (changed := moved(pair, now)):",
+        "test_a_site_that_is_not_the_one_judged_is_skipped",
+        T_AGREE,
+    ),
+    Case(
+        "d162 agree: a quote is not looked for",
+        SCOPE_AGREE,
+        "        if not found:",
+        "        if False:",
+        "test_a_quote_its_page_does_not_hold_is_skipped",
+        T_AGREE,
+    ),
+    Case(
+        "d162 agree: the answer need not carry the quote",
+        SCOPE_AGREE,
+        '    if {"url": row["url"], "quote": row["quote"]} not in data["quotes"]:',
+        "    if False:",
+        "test_a_row_the_answers_do_not_carry_stops_the_plan",
+        T_AGREE,
+    ),
+    Case(
+        "d162 agree: one answerer agrees with itself",
+        SCOPE_AGREE,
+        "        if first.answer.answered_by == second.answer.answered_by:",
+        "        if False:",
+        "test_one_agent_does_not_agree_with_itself",
+        T_AGREE,
+    ),
+    Case(
+        "d162 agree: a start inside the window retires",
+        SCOPE_AGREE,
+        "start <= cutoff:",
+        "False:",
+        "test_a_start_inside_the_window_never_retires",
+        T_AGREE,
+    ),
+    Case(
+        "d162 scope: an unread journal passes",
+        SCOPE_WINDOW,
+        "    if unread:",
+        "    if False:",
+        "test_a_site_whose_journal_was_not_read_is_refused",
+        T_SCOPE_POPULATION,
+    ),
+    Case(
+        "d162 scope: the re-check's quotes stay out of the evidence",
+        SCOPE_JUDGE,
+        '                for q in second["data"]["quotes"]\n',
+        "                for q in ()\n",
+        "test_the_quotes_of_both_readers_are_in_the_evidence",
+        T_SCOPE,
     ),
 ]
 

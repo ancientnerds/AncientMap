@@ -198,6 +198,21 @@ class TestTheQuestion:
             "DUPLICATE", ""
         )
 
+    def test_a_pair_of_the_site_review_is_asked_with_its_distance_and_no_verdict(self) -> None:
+        exported = export_of([site(id=A_ID, name="Banias"), site(id=B_ID, name="Paneas")])
+        [cluster], _ = dup_clusters.build_review(exported, [(A_ID, B_ID)])
+        text = J._why(cluster, {A_ID: "Banias", B_ID: "Paneas"})
+        assert text == (
+            "  - Banias, Paneas: 0 m apart, a review of every record asked whether they are one place"
+        )
+
+    def test_the_run_directory_can_be_named(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        with pytest.raises(FileNotFoundError) as caught:
+            J.main(["--run-dir", str(tmp_path / "review-run"), "decisions"])
+        assert "review-run" in str(caught.value)
+
     def test_a_reask_carries_why_the_earlier_answer_was_held(self) -> None:
         text = J.verdict_prompt(CLUSTER, CTX, "a quote does not count")
         assert (

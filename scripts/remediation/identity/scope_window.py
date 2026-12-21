@@ -38,16 +38,28 @@ column's origin and is not `recheck_d10`. A period written by the Phase-3 field 
 (`fields-wd3`, `fields-wd4`) is `recheck_d10`: those waves were partly answered by MiniMax with no
 recorded release, and the owner's D10 re-checks them before any of them decides a retirement.
 
+**A run on the site review's findings** (O31, D162): `--sites FILE` (one site id per line) makes the
+population exactly those sites, each with the group `site_review` beside the ones it has anyway: a
+record that may be no site, or lie outside the scope, is asked the D20 question and its adversarial
+re-check like every other, and the reviewer's finding is not shown to the reader. It gets a run
+directory of its own (`--run-dir`, also of `export.py` and `run.py`), whose export read the period
+journal of the same sites (`export.py --sites`); without that the origin of a date would be unknown,
+and the run is refused.
+
+    export.py --run-dir D --sites FILE && scope_window.py --run-dir D --sites FILE
+    run.py --lane scope-window --run-dir D export --stage scope-window-web --handoff H   (and so on)
+
 Output `SCOPE_WINDOW.jsonl`, sorted by name.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from collections import Counter, defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -64,6 +76,8 @@ from identity import common, export  # noqa: E402
 OUTPUT = "SCOPE_WINDOW.jsonl"
 HADRIANS_WALL_PATH_NAME = "Hadrian's Wall Path"
 ORIGIN_IMPORT = "import"
+#: The group of a site the site review could not place in the scope.
+SITE_REVIEW = "site_review"
 #: The families whose period is re-checked first (D10).
 RECHECK_FAMILIES = ("fields-wd3", "fields-wd4")
 
@@ -115,7 +129,17 @@ def provenance(journal: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]
     return out
 
 
-def build(exported: export.Export) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+def build(
+    exported: export.Export, sites: Collection[str] | None = None
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The records and their counts: the standing population, or exactly `sites` (the site review's,
+    all shown; a D50 site among them is left out and counted)."""
+    if sites is not None:
+        hidden = sorted(set(sites) - {r["id"] for r in exported.shown})
+        if hidden:
+            raise common.IdentityError(
+                f"{len(hidden)} listed site(s) are not shown curated sites: {hidden[:3]}"
+            )
     journal: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
     for entry in exported.period_journal:
         journal[entry["site_id"]].append(entry)
@@ -131,6 +155,9 @@ def build(exported: export.Export) -> tuple[list[dict[str, Any]], dict[str, Any]
     counts: Counter[str] = Counter()
     for row in exported.shown:
         found = groups_of(row)
+        if sites is not None:
+            found = [*found, SITE_REVIEW] if row["id"] in sites else []
+            counts["d50_left_out"] += bool(found) and row["id"] in D50_DISPUTED_SITES
         if not found or row["id"] in D50_DISPUTED_SITES:
             continue
         written = provenance(journal.get(row["id"], []))
@@ -178,13 +205,36 @@ def build(exported: export.Export) -> tuple[list[dict[str, Any]], dict[str, Any]
     return records, out
 
 
+def check_journal_read(run: Path, sites: Collection[str]) -> None:
+    """Refused unless the run's export read the period journal of every listed site."""
+    record = json.loads((run / common.COUNTS_FILE).read_text(encoding="utf-8"))["export"]
+    unread = sorted(set(sites) - set(record.get(export.JOURNAL_SITES, [])))
+    if unread:
+        raise common.IdentityError(
+            f"the export did not read the period journal of {len(unread)} listed site(s) "
+            f"({unread[:3]}): run export.py with the same --run-dir and --sites first"
+        )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="D20 scope window population.")
     parser.add_argument("--root", type=Path, default=None, help="main checkout (default: found)")
+    parser.add_argument("--run-dir", type=Path, default=None, help="the discovery's directory")
+    parser.add_argument(
+        "--sites", type=Path, default=None, help="ask exactly these sites (one id per line)"
+    )
     args = parser.parse_args(argv)
-    run = common.run_dir(args.root)
+    if args.sites is not None and args.run_dir is None:
+        parser.error(
+            "--sites needs --run-dir: a run on the site review's findings never replaces the "
+            "standing discovery"
+        )
+    run = args.run_dir or common.run_dir(args.root)
     exported = export.load_export(run / common.EXPORT_FILE)
-    records, counts = build(exported)
+    sites = None if args.sites is None else common.read_site_ids(args.sites)
+    if sites is not None:
+        check_journal_read(run, sites)
+    records, counts = build(exported, sites)
     common.write_jsonl(run / OUTPUT, records)
     common.record_counts(run, "scope_window", counts)
     print(counts)

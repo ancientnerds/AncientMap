@@ -71,6 +71,45 @@ class TestTheDateTheWindowTests:
         assert scope_window.date_used({"period_start": 1800, "period_end": None}) == 1800
 
 
+class TestTheSitesOfTheReview:
+    def test_the_population_is_exactly_the_listed_sites(self) -> None:
+        listed, other = site(name="Listed"), site(outside_window=True, period_start=1800)
+        late = site(name="Late", outside_window=True, period_start=1700)
+        records, counts = scope_window.build(
+            export_of([listed, other, late], period_journal=[journal(listed["id"])]),
+            [listed["id"], late["id"]],
+        )
+        assert {r["name"]: r["groups"] for r in records} == {
+            "Listed": ["site_review"],
+            "Late": ["outside_window", "site_review"],
+        }
+        assert next(r for r in records if r["name"] == "Listed")["origin"] == "fields-wd3"
+        assert counts["population"] == 2 and counts["group_site_review"] == 2
+
+    def test_a_site_that_is_not_shown_is_refused_and_a_disputed_one_left_out(
+        self, monkeypatch
+    ) -> None:
+        a, b = site(), site()
+        with pytest.raises(common.IdentityError, match="not shown"):
+            scope_window.build(export_of([a]), ["gone"])
+        monkeypatch.setattr(scope_window, "D50_DISPUTED_SITES", frozenset({b["id"]}))
+        records, counts = scope_window.build(export_of([a, b]), [a["id"], b["id"]])
+        assert [r["id"] for r in records] == [a["id"]] and counts["d50_left_out"] == 1
+
+    def test_a_site_whose_journal_was_not_read_is_refused(self, tmp_path) -> None:
+        common.record_counts(tmp_path, "export", {"shown": 1, export.JOURNAL_SITES: ["a"]})
+        scope_window.check_journal_read(tmp_path, ["a"])
+        with pytest.raises(common.IdentityError, match="did not read the period journal"):
+            scope_window.check_journal_read(tmp_path, ["a", "b"])
+        common.record_counts(tmp_path, "export", {"shown": 1})
+        with pytest.raises(common.IdentityError, match="did not read the period journal"):
+            scope_window.check_journal_read(tmp_path, ["a"])
+
+    def test_the_list_never_replaces_the_standing_discovery(self, tmp_path) -> None:
+        with pytest.raises(SystemExit):
+            scope_window.main(["--sites", str(tmp_path / "ids.txt")])
+
+
 class TestThePopulation:
     def test_a_site_inside_the_window_is_not_in_the_population(self) -> None:
         records, counts = scope_window.build(export_of([site(), hadrian()]))

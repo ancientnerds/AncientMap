@@ -395,6 +395,8 @@ def _why(ctx: Mapping[str, Any]) -> str:
         "label_borderline": f"  - it lies in {ctx['country']} and is dated {ctx['date_used']}: the "
         "label, not the region, decides it (see THE LABEL)",
         "calibration": "  - a calibration case: decide as for any entry of the window",
+        "site_review": "  - a review of every entry could not tell whether it belongs on the map: it "
+        "is asked like a pending one",
     }
     lines = [texts[g] for g in ctx["groups"]]
     if ctx["museum_question"]:
@@ -959,6 +961,15 @@ def build(
         evidence.append({"source": who, "url": "handoff", "quote": data["why"]})
         if verdict in RETIRING:
             second = rechecks[sid]
+            evidence += [
+                {
+                    "source": f"{second['answered_by']}: {q['url']}",
+                    "url": q["url"],
+                    "quote": q["quote"],
+                }
+                for q in second["data"]["quotes"]
+                if q["outcome"] == "found"
+            ]
             evidence.append(
                 {"source": second["answered_by"], "url": "handoff", "quote": second["data"]["why"]}
             )

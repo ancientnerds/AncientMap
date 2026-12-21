@@ -269,6 +269,11 @@ def _why(cluster: Mapping[str, Any], names: Mapping[str, str]) -> str:
                 f"  - {sites}: {edge['metres']:.0f} m apart with similar names "
                 f"(similarity {edge['similarity']})"
             )
+        elif edge["kind"] == "review":
+            lines.append(
+                f"  - {sites}: {edge['metres']:.0f} m apart, a review of every record asked whether "
+                "they are one place"
+            )
         else:
             lines.append(
                 f"  - {sites}: flagged by an earlier owner-case list ({edge['metres']:.0f} m)"
@@ -1016,6 +1021,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         stream.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
     ap = argparse.ArgumentParser(description="D14 duplicate verdicts, rechecks and decisions.")
     ap.add_argument("--root", type=Path, default=None, help="main checkout (default: found)")
+    ap.add_argument("--run-dir", type=Path, default=None, help="the discovery's directory")
     sub = ap.add_subparsers(dest="command", required=True)
     for name in ("export", "import"):
         cmd = sub.add_parser(name)
@@ -1047,7 +1053,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     check.add_argument("--text-file", type=Path, required=True)
     sub.add_parser("decisions", help="build DUP_DECISIONS.jsonl from the imported rounds")
     args = ap.parse_args(argv)
-    run = common.run_dir(args.root)
+    run = args.run_dir or common.run_dir(args.root)
     try:
         if args.command == "brief":
             # a brief reads only the round record: no context, so a calibration's gold round is

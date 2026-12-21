@@ -232,6 +232,10 @@ class TestTheQuestion:
         path = context(PATH_, groups=["outside_window", "hadrians_wall_path"])
         assert "a footpath opened in 2003" in SJ.render_web(path)
 
+    def test_a_site_of_the_review_is_asked_without_the_reviewer_s_finding(self) -> None:
+        text = SJ.render_web(context(groups=["site_review"], period_start=-500, date_used=-500))
+        assert "a review of every entry could not tell whether it belongs on the map" in text
+
     def test_a_re_ask_shows_why_and_the_prompt_is_a_pure_function_of_the_context(self) -> None:
         text = SJ.render_web(context(), "quotes: a quote does not count")
         assert "AN EARLIER ANSWER TO THIS QUESTION WAS NOT COUNTED" in text
@@ -600,6 +604,18 @@ class TestThePlan:
         sources = [e["source"] for e in cells["scope_reason"].evidence]
         assert sources == [FORT_PAGE, "web_verifier:r1-b01", "adversarial:r1-b01"]
         assert plan.skipped == [] and plan.sites == [FORT]
+
+    def test_the_quotes_of_both_readers_are_in_the_evidence(self) -> None:
+        second = confirm()
+        second["data"]["quotes"] = [
+            {**q(OTHER_PAGE, OTHER_TEXT), "outcome": "found", "detail": "visible text"}
+        ]
+        plan = build(
+            {FORT: decision_for("OUT_OF_WINDOW")}, {FORT: live_row()}, rechecks={FORT: second}
+        )
+        for cell in plan.changes:
+            quotes = [(e["url"], e["quote"]) for e in cell.evidence]
+            assert (FORT_PAGE, FORT_TEXT) in quotes and (OTHER_PAGE, OTHER_TEXT) in quotes
 
     def test_a_not_a_site_is_retired_with_the_scope_review_s_reason(self) -> None:
         asked = {FORT: context(FORT, scope_status="pending", scope_reason="disputed")}

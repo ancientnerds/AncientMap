@@ -18,6 +18,7 @@ if str(REPO / "scripts" / "remediation") not in sys.path:
     sys.path.insert(0, str(REPO / "scripts" / "remediation"))
 
 import opus_handoff as OH  # noqa: E402
+from identity.rounds import AnswerError  # noqa: E402
 from mechanical import apply as MA  # noqa: E402
 from mechanical import scope_agree as S  # noqa: E402
 from mechanical.lane import resolve_lane  # noqa: E402
@@ -294,7 +295,7 @@ def test_a_row_the_answers_do_not_carry_stops_the_plan(
 ) -> None:
     r = row(tmp_path)
     change(r)
-    with pytest.raises(ValueError, match=message):  # a PlanError or an AnswerError
+    with pytest.raises((PlanError, AnswerError), match=message):
         planned([r])
 
 
