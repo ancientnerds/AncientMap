@@ -144,7 +144,9 @@ def test_two_agreeing_answers_retire_the_site_with_both_quotes_in_the_evidence(
         quotes = [(e["url"], e["quote"]) for e in c["evidence"]]
         assert (ONE["url"], ONE["quote"]) in quotes and (TWO["url"], TWO["quote"]) in quotes
         assert any("D162" in e["source"] for e in c["evidence"])
-        assert any("web:b01" in e["source"] and OH.OPUS_5_6_MODEL in e["source"] for e in c["evidence"])
+        assert any(
+            "web:b01" in e["source"] and OH.OPUS_5_6_MODEL in e["source"] for e in c["evidence"]
+        )
         assert any("adversarial:b01" in e["source"] for e in c["evidence"])
         assert c["premise"] == f"{NAME} | Temple"
     assert (planned.out / "ROLLBACK.sql").exists()

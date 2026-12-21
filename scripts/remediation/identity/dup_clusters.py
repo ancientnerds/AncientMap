@@ -22,7 +22,7 @@ merge lane has to move them.
 
 **A run on the site review's findings** (D162): `--review-pairs FILE` builds the clusters from those
 pairs alone (edge kind `review`), so the 90 clusters judged in November are not asked again. FILE is
-what `site_review/run.py findings --aspect duplicate --status same_place --out FILE` writes, or JSON
+what `site_review/run.py findings --aspect duplicate --status wrong --out FILE` writes, or JSON
 lines `{"a": <site id>, "b": <site id>}`; both sites must be shown. It gets a run directory of its
 own (`--run-dir`, also of `export.py`, `dup_judge.py` and `mechanical/dup_merge.py waves`); the
 retired losers belong to the standing run and are not listed there.

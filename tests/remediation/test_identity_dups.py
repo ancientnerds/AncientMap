@@ -204,7 +204,7 @@ def duplicate_finding(site_id: str, *of: str) -> dict:
         "round": "r1",
         "at": "t",
         "aspect": "duplicate",
-        "status": "same_place",
+        "status": "wrong",
         "coherent": None,
         "detail": None,
         "findings": [{"status": "same_place", "of": o, "detail": "d"} for o in of],
