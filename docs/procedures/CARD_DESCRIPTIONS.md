@@ -1370,11 +1370,17 @@ contract being selected: what a v1 or a re-check run asked, a shorts-v1 run asks
   has a `wrong` or `unclear` claim is a candidate although its card is current or it was asked before,
   and its writers see the live card and the claims as an earlier card that was not accepted, as with
   `--redo`. A claim called `wrong` may not come back: a draft that states it word for word is refused
-  mechanically, and the checker and the rewriter get it as KNOWN WRONG. The latest round of a site
-  counts; a finding on a card that is no longer live is dropped and named (`findings.not_live`).
+  mechanically, and the checker and the rewriter get it as KNOWN WRONG. A claim that only says more
+  than its source (`hedge_lost`, `misleading`, with the quote) is no such ban, because its repair keeps
+  the words: writer, rewriter and checker get the quote, and the claim may come back only as the quote
+  puts it, hedge included. The latest round of a site counts; a finding on a card that is no longer
+  live is dropped and named (`findings.not_live`). Because such a site is asked whatever `--exclude-run`
+  names, the sites of a wave still in progress are kept out with `--hold`.
 - `--refused-run RUN` (repeatable): the last card that finished shorts-v1 run refused - its chain's, or
   one its judge did not find clean - goes to the writers with its findings. The run's judge round must
-  be finished. It asks no site again by itself: a site is asked because no `--exclude-run` names it.
+  be finished, and a run named twice is refused. A site with such a card is asked again although
+  `--exclude-run` names the run that refused it; what another excluded run asked with this description
+  (a wave still in progress) stays `asked-before`.
 - `--hold FILE` (repeatable; one site id per line, a reason may follow it): these sites are listed
   `held` with the reason (without one, the file's name), whatever else asks for them. This is the one
   place that keeps a card run off a site whose text is being replaced or whose identity is open.
@@ -1392,7 +1398,8 @@ machine before. `mechanical/teaser.py plan` then plans an outcome its last step 
 
 A wrong card is replaced where a card run can still write one. The truth check is for the others: a
 site without a final description, one with a thin description (under 300 characters), or one that two
-runs refused (`--refused-run` twice). Every other site of the file is listed `replaceable`.
+different runs refused on the description it has now (name every finished run with `--refused-run`; a
+refusal of an older description does not count). Every other site of the file is listed `replaceable`.
 
 ```bash
 $T seed-truth --run $R --sites SITES.txt [--findings REVIEW.jsonl] [--refused-run RUN ...] [--hold FILE ...]
@@ -1405,7 +1412,8 @@ The first contradiction is the review's `wrong` with its quote, or the verdict o
 and nothing of the first answer. The card is `cleared` (`truth-contradicted`, written by the planner as
 any clear) only when both contradict it with quotes the machine found. Everything else keeps it, with
 the reason: `truth-not-contradicted`, `truth-contradiction-without-quote`,
-`truth-second-judge-does-not-contradict`, `truth-second-contradiction-without-quote`. A claim that is only unproven never clears a card (D5).
+`truth-second-judge-does-not-contradict`, `truth-second-contradiction-without-quote`. A claim that is
+only unproven never clears a card (D5).
 
 ## Retired
 

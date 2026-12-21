@@ -133,7 +133,9 @@ and keeps it, prompts and verdicts alike.
   or unclear. Such a site is asked even when its card is current, and every writer of it sees the
   live card and the findings as an earlier card that was not accepted. A claim called **wrong** may
   not come back: in its own words the mechanical check refuses it (`shorts_v1.refuted_problems`), in
-  other words the checker is told to (`prompts_shorts.refuted_block`). A finding on a card that is no
+  other words the checker is told to (`prompts_shorts.refuted_block`). A claim that only says more
+  than its source (`OVERSTATED_WHY`) may come back with the source's hedge, never as a settled fact:
+  writer, rewriter and checker are shown the quote (`prompts_shorts.overstated_block`). A finding on a card that is no
   longer live is dropped and named in `RUN.json["findings"]["not_live"]`.
 * `--refused-run R0`: the last card that run refused for the site - the chain's or the judge's
   refusal - with the findings, as another earlier card (`refused_drafts`).
@@ -784,15 +786,16 @@ def _refuse_unknown(what: str, ids: Iterable[str], rows: Sequence[Mapping[str, A
 
 def live_card_finding(row: Mapping[str, Any], finding: Mapping[str, Any]) -> dict[str, Any] | None:
     """The site review's finding as an earlier card that was not accepted - the live card, each
-    wrong or unclear claim as a reason, and the claims called wrong - or `None` when the review saw
-    another card than the one the site shows now."""
+    wrong or unclear claim as a reason, the claims called wrong and the overstated ones with their
+    quotes - or `None` when the review saw another card than the one the site shows now."""
     claims = finding["claims"]
     if row["card"] != finding["card"]:
         return None
     return {
         "card": row["card"],
         "reasons": [_review_reason(claim) for claim in claims],
-        "wrong": [claim["claim"] for claim in claims if claim["status"] == WRONG],
+        "wrong": [c["claim"] for c in claims if c["status"] == WRONG and not _overstated(c)],
+        "overstated": [[c["claim"], c["quote"]] for c in claims if _overstated(c)],
     }
 
 
@@ -821,8 +824,8 @@ def select_rows(
 
     `findings` (`read_review`) are the site review's findings on live cards: a site with one is a
     candidate even when its card is current or an earlier run asked it with this description.
-    `drafts` (`refused_drafts`) are the cards earlier runs refused; a site with one is asked again
-    too. Both are carried in the row like a `redo` entry, the live card first. `hold`
+    `drafts` (`refused_drafts`) are the cards earlier runs refused; `earlier` leaves out what those
+    runs asked of the site (`earlier_sites`). Both are carried in the row like a `redo` entry, the live card first. `hold`
     (`read_holds`) names the sites no card run may take now; it wins over everything else.
     """
     redo = dict(redo or {})
@@ -871,7 +874,7 @@ def select_rows(
             continue
         if reason is not None and not (reason == CURRENT and found is not None):
             listing(row, reason, detail)
-        elif not known and earlier.get(site_id) == CP.text_sha256(row["description"]):
+        elif found is None and earlier.get(site_id) == CP.text_sha256(row["description"]):
             listing(row, ASKED_BEFORE, "asked in an earlier run with this description")
         elif sites is not None and row["site_id"] not in sites:
             listing(row, NOT_LISTED, "not in the run's sites file")
@@ -921,6 +924,10 @@ def read_redo(path: Path) -> dict[str, Any]:
 #: The two statuses a finding of the site review (`scripts/remediation/site_review`) has: wrong is
 #: said only with a verbatim quote its recorder found in the site's packet or article.
 WRONG, UNCLEAR = "wrong", "unclear"
+#: Why a claim says more than its source instead of something false (`site_review`'s reasons): the
+#: source's "perhaps" or "about" is missing, or true words leave a false impression. The repair keeps
+#: the claim and adds what the source says, so its words are not banned.
+OVERSTATED_WHY = ("hedge_lost", "misleading")
 
 
 def read_review(path: Path) -> dict[str, dict[str, Any]]:
@@ -945,8 +952,21 @@ def read_review(path: Path) -> dict[str, dict[str, Any]]:
     return found
 
 
+def _overstated(claim: Mapping[str, Any]) -> bool:
+    """Whether a finding is of a claim that may stand as its source puts it: wrong or unclear, for
+    one of `OVERSTATED_WHY`, with the source's words (an unclear one may lack them)."""
+    return claim["why"] in OVERSTATED_WHY and claim.get("quote") is not None
+
+
 def _review_reason(claim: Mapping[str, Any]) -> str:
     """One finding of the site review as the rewrite prompt and the outcomes show it."""
+    if _overstated(claim):
+        return (
+            f"The site review found that this claim says more than its source ({claim['why']}): "
+            f'{claim["claim"]} - {claim["detail"]} The source says: "{claim["quote"]}". Do not state '
+            "it as a settled fact: leave it out, or say it only as that quote puts it, hedge and "
+            "limits included, even where the description has no hedge."
+        )
     if claim["status"] == WRONG:
         return (
             f"The site review found this claim wrong ({claim['why']}): {claim['claim']} - "
@@ -972,17 +992,28 @@ def read_holds(paths: Sequence[Path]) -> dict[str, str]:
     return hold
 
 
-def refused_drafts(run: Path) -> dict[str, dict[str, Any] | None]:
-    """The sites a finished shorts-v1 run asked and gave no card: by site the last card it refused
-    with the findings on it - the chain's last finding (`OUTCOMES.jsonl`), or the judge's on an
-    accepted card it did not clear (`JUDGE.jsonl`, owner decision D53) - and `None` for a site that
-    was declined without a card (a thin description)."""
+@dataclass(frozen=True)
+class Refusal:
+    """A site a finished shorts-v1 run asked and gave no card."""
+
+    run: Path  # resolved
+    #: The description the run asked the site with: a refusal says nothing of a text that came later.
+    desc_sha256: str
+    #: The last card the run refused with the findings on it; `None` for a site that was declined
+    #: without a card (a thin description).
+    draft: dict[str, Any] | None
+
+
+def refused_drafts(run: Path) -> dict[str, Refusal]:
+    """The sites a finished shorts-v1 run asked and gave no card, with the last card it refused: the
+    chain's last finding (`OUTCOMES.jsonl`), or the judge's on an accepted card it did not clear
+    (`JUDGE.jsonl`, owner decision D53)."""
     contract = contract_of(run)
     if contract != SHORTS:
         raise RunError(f"--refused-run {run} is a run of contract {contract}, not {SHORTS}")
     path = run / "JUDGE.jsonl"
     judged = {row["site_id"]: row for row in read_jsonl(path)} if path.exists() else {}
-    found: dict[str, dict[str, Any] | None] = {}
+    found: dict[str, Refusal] = {}
     for row in read_outcomes(run):
         site_id = row["site_id"]
         if row["status"] == ACCEPTED:
@@ -993,18 +1024,25 @@ def refused_drafts(run: Path) -> dict[str, dict[str, Any] | None]:
                 )
             reasons = P.findings_of({"kind": "verify", "claims": judged[site_id]["claims"]})
             if reasons:
-                found[site_id] = {"card": row["card"], "reasons": list(reasons)}
+                draft = {"card": row["card"], "reasons": list(reasons)}
+                found[site_id] = Refusal(run, row["desc_sha256"], draft)
         elif row["reason"] != NO_DESCRIPTION:  # that site was listed, never asked
-            found[site_id] = dict(row["findings"][-1]) if row["findings"] else None
+            draft = dict(row["findings"][-1]) if row["findings"] else None
+            found[site_id] = Refusal(run, row["desc_sha256"], draft)
     return found
 
 
-def _drafts(runs: Sequence[Path]) -> dict[str, list[dict[str, Any] | None]]:
-    """The refusals of several runs (`refused_drafts`), by site in the order the runs are named."""
-    out: dict[str, list[dict[str, Any] | None]] = {}
-    for run in runs:
-        for site_id, draft in refused_drafts(_resolve(run)).items():
-            out.setdefault(site_id, []).append(draft)
+def _refusals(runs: Sequence[Path]) -> dict[str, list[Refusal]]:
+    """The refusals of several runs (`refused_drafts`), by site in the order the runs are named. A
+    run named twice is refused: its sites would count as refused twice (`REFUSED_TWICE`)."""
+    resolved = [_resolve(run) for run in runs]
+    twice = sorted({_shown(run) for run in resolved if resolved.count(run) > 1})
+    if twice:
+        raise RunError(f"--refused-run: named twice: {', '.join(twice)}")
+    out: dict[str, list[Refusal]] = {}
+    for run in resolved:
+        for site_id, refusal in refused_drafts(run).items():
+            out.setdefault(site_id, []).append(refusal)
     return out
 
 
@@ -1041,9 +1079,14 @@ def _site_list(path: Path) -> set[str]:
     return {line.strip() for line in path.read_text("utf-8").splitlines() if line.strip()}
 
 
-def earlier_sites(runs: Sequence[Path], contract: str = V1) -> dict[str, str]:
+def earlier_sites(
+    runs: Sequence[Path],
+    contract: str = V1,
+    refusals: Mapping[str, Sequence[Refusal]] = MappingProxyType({}),
+) -> dict[str, str]:
     """Every site asked in the given runs of `contract`, with the description sha256 it was asked
-    with. A run of another contract is refused, never skipped: what a v1 run asked, a shorts-v1 run
+    with - but not by a run whose refused draft of it the writers are now given (`refusals`): what
+    another run asked, one still in progress included, stays asked. A run of another contract is refused, never skipped: what a v1 run asked, a shorts-v1 run
     asks again, so a v1 (or a re-check) run does not belong to a shorts-v1 `--exclude-run`."""
     asked: dict[str, str] = {}
     for run in runs:
@@ -1054,7 +1097,9 @@ def earlier_sites(runs: Sequence[Path], contract: str = V1) -> dict[str, str]:
                 "the contract being selected are excluded"
             )
         for site in read_jsonl(_resolve(run) / "SITES.jsonl"):
-            asked[site["site_id"]] = site["desc_sha256"]
+            known = refusals.get(site["site_id"], ())
+            if not any(r.run == _resolve(run) and r.draft is not None for r in known):
+                asked[site["site_id"]] = site["desc_sha256"]
     return asked
 
 
@@ -1087,13 +1132,14 @@ def select(
     wanted = None if sites_file is None else _site_list(sites_file)
     redo = None if redo_file is None else read_redo(redo_file)
     findings = {} if findings_file is None else read_review(findings_file)
+    refusals = _refusals(refused)
     drafts = {
-        site_id: [draft for draft in found if draft is not None]
-        for site_id, found in _drafts(refused).items()
+        site_id: [refusal.draft for refusal in found if refusal.draft is not None]
+        for site_id, found in refusals.items()
     }
     selection = select_rows(
         parsed["site"],
-        earlier=earlier_sites(exclude, contract),
+        earlier=earlier_sites(exclude, contract, refusals),
         sites=wanted,
         pilot=pilot,
         basis=basis,
@@ -1202,6 +1248,7 @@ def bases(run: Path) -> dict[str, C.Basis]:
                 image_titles=row["image_titles"],
                 redo=[(entry["card"], entry["reasons"]) for entry in earlier],
                 refuted=[claim for entry in earlier for claim in entry.get("wrong", ())],
+                overstated=[pair for entry in earlier for pair in entry.get("overstated", ())],
             )
             if shorts
             else C.basis(**fields)
@@ -3645,8 +3692,8 @@ def seed_live(
 
 # ------------------------------------------------------------------------------ the truth check
 REPLACEABLE = "replaceable"
-#: From how many card runs that asked a site and gave it no card on it counts as one no new card can
-#: replace.
+#: From how many card runs that asked a site with the description it has now and gave it no card on
+#: it counts as one no new card can replace.
 REFUSED_TWICE = 2
 
 
@@ -3659,7 +3706,7 @@ def irreplaceable(row: Mapping[str, Any], refusals: int) -> str | None:
     if len(row["description"]) < SV.THIN_CHARS:
         return f"thin description: {len(row['description'])} of {SV.THIN_CHARS} characters"
     if refusals >= REFUSED_TWICE:
-        return f"{refusals} card runs refused it"
+        return f"{refusals} card runs refused it on this description"
     return None
 
 
@@ -3741,7 +3788,7 @@ def seed_truth(
         raise RunError(str(exc)) from exc
     wanted, hold = _site_list(sites_file), read_holds(hold_files)
     findings = {} if findings_file is None else read_review(findings_file)
-    refusals = {site_id: len(found) for site_id, found in _drafts(refused).items()}
+    refusals = _refusals(refused)
     _refuse_unknown("listed", wanted, parsed["site"])
     _refuse_unknown("held", hold, parsed["site"])
     sites: list[dict[str, Any]] = []
@@ -3752,7 +3799,8 @@ def seed_truth(
         site_id = row["site_id"]
         if site_id not in wanted:
             continue
-        times = refusals.get(site_id, 0)
+        live = CP.text_sha256(row["description"] or "")
+        times = sum(1 for refusal in refusals.get(site_id, ()) if refusal.desc_sha256 == live)
         why = truth_reason(row, times, hold)
         if why is not None:
             listed.append(_listing(row, *why))

@@ -5411,7 +5411,7 @@ TEASER_CASES: list[Case] = [
             ),
             (
                 "a site asked before is not asked again",
-                '        elif not known and earlier.get(site_id) == CP.text_sha256(row["description"]):',
+                '        elif found is None and earlier.get(site_id) == CP.text_sha256(row["description"]):',
                 "        elif False:",
                 "test_a_site_asked_before_is_asked_again_only_after_its_description_moved",
             ),

@@ -458,6 +458,27 @@ def refuted_block(site: SV.ShortsBasis) -> str:
     )
 
 
+def _overstated_list(site: SV.ShortsBasis) -> str:
+    return "\n".join(f'- {claim} (the source: "{quote}")' for claim, quote in site.overstated)
+
+
+def overstated_block(site: SV.ShortsBasis) -> str:
+    """What the checker is told of the claims of the site's live card that say more than their source
+    (`ShortsBasis.overstated`): the source's hedge is no finding, the claim without it is one.
+    Nothing for every other site."""
+    if not site.overstated:
+        return ""
+    return (
+        "\nCLAIMS THAT SAY MORE THAN THEIR SOURCE. A review of the card this site had before found "
+        "that these claims dropped a hedge of the quoted source or mislead against it:\n"
+        f"{_overstated_list(site)}\nThe card above may state one only as its quote puts it, hedge "
+        "and limits included. Then the sentence that states the claim is its support, and the "
+        "hedge is no finding even where that sentence has none. If the card states one as a "
+        "settled fact, the verdict is FAIL even where a sentence of the description says the "
+        'same, and "reasons" names the claim.\n'
+    )
+
+
 def verify_rewrite_prompt(
     site: SV.ShortsBasis,
     card: str,
@@ -469,14 +490,22 @@ def verify_rewrite_prompt(
 ) -> str:
     """The one rewrite after a failed web verification: the writer's rules, the card, every claim
     the verifier found contradicted (page, quote, whether the machine found the quote), disputed
-    (reputable sources disagree) or could not prove, the claims the site review called wrong
-    (`site.refuted`) and the web facts (`site.web`) a contradicted claim may be corrected with.
+    (reputable sources disagree) or could not prove, the claims the site review found false
+    (`site.refuted`) or overstated (`site.overstated`) and the web facts (`site.web`) a contradicted claim may be corrected with.
     `max_unproven` is the run's limit (`UNPROVEN_RULES`)."""
     not_proven = "\n".join(f"- {claim['claim']}" for claim in unproven) or "(none)"
     known_wrong = (
         "KNOWN WRONG - a review of the site's earlier card found these claims wrong; the new card "
         f"states none of them, in any words:\n{_refuted_list(site)}\n\n"
         if site.refuted
+        else ""
+    )
+    overstated = (
+        "SAY MORE THAN THEIR SOURCE - a review of the site's earlier card found that these claims "
+        "dropped a hedge of the quoted source or mislead against it; the new card leaves each out "
+        "or states it only as its quote puts it, hedge and limits included, even where the "
+        f"description has no hedge:\n{_overstated_list(site)}\n\n"
+        if site.overstated
         else ""
     )
     return (
@@ -490,7 +519,7 @@ def verify_rewrite_prompt(
         f"CONTRADICTED - a page says otherwise:\n{P._contradicted(contradicted)}\n\n"
         f"{P.disputed_block(disputed)}"
         f"NOT PROVEN - the web check found no page that proves these:\n{not_proven}\n\n"
-        f"{known_wrong}"
+        f"{known_wrong}{overstated}"
         "WHAT THE NEW CARD MUST DO\n"
         "1. Drop every contradicted claim, or correct it. Correct a claim only with a fact that a "
         "sentence of the description or a WEB FACT states, its numbers written as that sentence "
@@ -617,7 +646,7 @@ def checker_prompt(site: SV.ShortsBasis, card: str, anchors: Sequence[str] = ())
         "a flight over the globe and the site's name is spoken only after it. The card was "
         "written by someone else from the site's published description; it may claim nothing the "
         f"description does not say.\n\nTHE SITE\n{_site_block(site)}\n\nTHE CARD\n{card}\n"
-        f"{shown_anchors}{present}{refuted_block(site)}\nYOUR TASK\n"
+        f"{shown_anchors}{present}{refuted_block(site)}{overstated_block(site)}\nYOUR TASK\n"
         "1. List EVERY claim the card makes: each fact, number, date, period, name, place, "
         "material, size, function and use; every superlative or ranking; and every statement or "
         "implication that something is unknown, unexplained, unsolved or mysterious. Split "

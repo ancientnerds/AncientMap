@@ -328,9 +328,14 @@ class ShortsBasis(C.Basis):
     #: D132): `(card, reasons)` pairs, shown to every writer of the site as earlier cards that were
     #: not accepted. Empty for every other site, whose questions stay byte for byte as they were.
     redo: tuple[tuple[str, tuple[str, ...]], ...] = ()
-    #: The claims of the live card the site review called wrong (`run.py select --findings`): no new
-    #: card of the site may state one (`refuted_problems`, `prompts_shorts.refuted_block`).
+    #: The claims of the live card the site review found contradicted or of another place (`run.py
+    #: select --findings`): no new card of the site may state one (`refuted_problems`,
+    #: `prompts_shorts.refuted_block`).
     refuted: tuple[str, ...] = ()
+    #: The claims of the live card that say more than their source, each with the source's words. The
+    #: right repair keeps the claim and adds the hedge, so no mechanical rule may refuse its words
+    #: (`prompts_shorts.overstated_block`).
+    overstated: tuple[tuple[str, str], ...] = ()
 
     @property
     def shorts_eligible(self) -> bool:
@@ -359,10 +364,11 @@ def shorts_basis(
     image_titles: Sequence[str],
     redo: Sequence[tuple[str, Sequence[str]]] = (),
     refuted: Sequence[str] = (),
+    overstated: Sequence[Sequence[str]] = (),
 ) -> ShortsBasis:
     """The shorts-v1 basis of one site: the v1 basis (`contract.basis`) plus its names and images,
     the earlier cards of the site with their findings when it is written again (`redo`) and the
-    claims of its live card the site review called wrong (`refuted`)."""
+    claims of its live card the site review found false (`refuted`) or overstated (`overstated`)."""
     base = C.basis(
         site_id=site_id, name=name, country=country, description=description, alt_names=alt_names
     )
@@ -378,6 +384,7 @@ def shorts_basis(
         image_titles=tuple(image_titles),
         redo=tuple((card, tuple(reasons)) for card, reasons in redo),
         refuted=tuple(refuted),
+        overstated=tuple((claim, quote) for claim, quote in overstated),
     )
 
 
@@ -650,7 +657,7 @@ def states_claim(text: str, claim: str) -> bool:
 
 
 def refuted_problems(card: str, site: ShortsBasis) -> list[str]:
-    """The claims the site review called wrong that `card` states word for word. The same claim in
+    """The claims the site review found false (`refuted`) that `card` states word for word. The same claim in
     other words is the checker's (`prompts_shorts.refuted_block`)."""
     return [
         f"refuted: the site review found this claim of the live card wrong: {claim!r} - leave it out"

@@ -58,6 +58,7 @@ LIVE = S.BY_NAME[MP]["live_card"]
 WRONG_CLAIM = "about 104 caves and rock shelters"
 UNCLEAR_CLAIM = "interpreted largely as yanaconas"
 QUOTE = "the burial caves lie well below the ridge"
+HEDGED = "perhaps as many as 104 caves"
 
 
 def claim_row(claim: str, status: str = "ok", **over: Any) -> dict[str, Any]:
@@ -244,6 +245,51 @@ class TestAWrongClaimDoesNotComeBack:
         site = R.bases(run)[sid(MP)]
         assert site.refuted == () and len(site.redo) == 1
 
+    @pytest.mark.parametrize(
+        ("status", "why"),
+        [("wrong", "hedge_lost"), ("unclear", "hedge_lost"), ("wrong", "misleading")],
+    )
+    def test_an_overstated_claim_may_come_back_with_the_sources_hedge(
+        self, tmp_path: Path, status: str, why: str
+    ) -> None:
+        """The repair of a lost hedge keeps the claim's words, so no rule may refuse the words."""
+        lost = claim_row(WRONG_CLAIM, status, why=why, quote=HEDGED, detail="It is an estimate.")
+        path = review_file(tmp_path, review_row(claims=[lost], status=status))
+        run = select(tmp_path, [production_row(MP), production_row(HUACA)], findings_file=path)
+        site = R.bases(run)[sid(MP)]
+        assert site.refuted == () and site.overstated == ((WRONG_CLAIM, HEDGED),)
+        ((_, (reason,)),) = site.redo
+        assert HEDGED in reason and "settled fact" in reason and "Do not repeat it" not in reason
+        answer = {sid(MP): draft_of(f"perhaps {WRONG_CLAIM}"), sid(HUACA): variants_json(HUACA)}
+        step(run, tmp_path, "write", answer)
+        assert reason in prompt_of(run, tmp_path, "write")
+        assert R.stage_records(run)["write"][sid(MP)]["variants"][0]["problems"] == []
+        step(run, tmp_path, "rate", rates(run, [MP, HUACA]))
+        told = prompt_of(run, tmp_path, "check")
+        assert "KNOWN WRONG" not in told
+        assert (
+            PS.overstated_block(site) in told
+            and f'- {WRONG_CLAIM} (the source: "{HEDGED}")' in told
+        )
+        assert "SAY MORE THAN THEIR SOURCE" not in prompt_of(run, tmp_path, "check", HUACA)
+
+    def test_the_rewrite_after_a_failed_verification_is_told_of_an_overstated_claim(
+        self, tmp_path: Path
+    ) -> None:
+        lost = claim_row(WRONG_CLAIM, "wrong", why="hedge_lost", quote=HEDGED)
+        path = review_file(tmp_path, review_row(claims=[lost]))
+        run = select(tmp_path, [production_row(MP)], findings_file=path)
+        to_verify(run, tmp_path, ONE_UNPROVEN)
+        prompt = prompt_of(run, tmp_path, "rewrite-v")
+        assert "SAY MORE THAN THEIR SOURCE" in prompt and "KNOWN WRONG" not in prompt
+        assert f'- {WRONG_CLAIM} (the source: "{HEDGED}")\n' in prompt
+
+    def test_a_claim_about_another_place_is_banned(self, tmp_path: Path) -> None:
+        other = claim_row(WRONG_CLAIM, "wrong", why="other_place")
+        path = review_file(tmp_path, review_row(claims=[other]))
+        site = R.bases(select(tmp_path, [production_row(MP)], findings_file=path))[sid(MP)]
+        assert site.refuted == (WRONG_CLAIM,) and site.overstated == ()
+
     def test_whole_words_only(self) -> None:
         assert R.SV.states_claim("It is the OLDEST fort in\nWales.", "the oldest fort")
         assert not R.SV.states_claim("It is the oldest fortress.", "the oldest fort.")
@@ -319,7 +365,25 @@ class TestTheRefusedDrafts:
             step(run, base, f"check{n}", {sid(MP): check_json("FAIL")})
         R.outcomes(run)
         last = R.read_outcomes(run)[0]["findings"][-1]
-        assert R.refused_drafts(run) == {sid(MP): last} and last["reasons"]
+        assert R.refused_drafts(run)[sid(MP)].draft == last and last["reasons"]
+
+    def test_a_site_another_excluded_run_asks_now_is_not_asked_twice(self, tmp_path: Path) -> None:
+        """A refused draft lifts the exclusion by the run that refused it, by no other."""
+        refused = refused_run(tmp_path, judge=CONTRADICTS)
+        running = make_run(tmp_path / "running", [MP])
+        rows = [production_row(MP), production_row(HUACA)]
+        run = select(tmp_path, rows, refused=[refused], exclude=[refused, running])
+        assert list(R.bases(run)) == [sid(HUACA)]
+        assert listed(run)[sid(MP)]["reason"] == R.ASKED_BEFORE
+
+    def test_a_run_named_twice_is_refused(self, tmp_path: Path) -> None:
+        refused = refused_run(tmp_path, judge=CONTRADICTS)
+        with pytest.raises(R.RunError, match="named twice"):
+            select(
+                tmp_path,
+                [production_row(MP)],
+                refused=[refused, refused / "." / ".." / refused.name],
+            )
 
     def test_a_run_whose_judge_did_not_answer_is_refused(self, tmp_path: Path) -> None:
         run = make_run(tmp_path, [MP])
@@ -535,7 +599,23 @@ class TestWhichCardsAreTruthChecked:
         with pytest.raises(R.RunError, match="no listed site has a card to truth-check"):
             seed(tmp_path / "a", [production_row(MP)], refused=[one])
         run = seed(tmp_path / "b", [production_row(MP)], refused=[one, two])
-        assert R.stage_records(run)["write"][sid(MP)]["irreplaceable"] == "2 card runs refused it"
+        assert R.stage_records(run)["write"][sid(MP)]["irreplaceable"] == (
+            "2 card runs refused it on this description"
+        )
+
+    def test_a_refusal_of_a_replaced_description_does_not_count(self, tmp_path: Path) -> None:
+        one = refused_run(tmp_path / "one", judge=CONTRADICTS)
+        two = refused_run(tmp_path / "two", judge=ONE_UNPROVEN)
+        row = production_row(MP)
+        row["description"] += " Its walls were cleared in 1912."
+        row["provenance_desc_sha256"] = T.sha(row["description"])
+        with pytest.raises(R.RunError, match="no listed site has a card to truth-check"):
+            seed(tmp_path, [row], refused=[one, two])
+
+    def test_one_run_named_twice_is_no_second_refusal(self, tmp_path: Path) -> None:
+        one = refused_run(tmp_path, judge=CONTRADICTS)
+        with pytest.raises(R.RunError, match="named twice"):
+            seed(tmp_path, [production_row(MP)], refused=[one, one])
 
     def test_a_retired_a_held_and_a_cardless_site_are_listed(self, tmp_path: Path) -> None:
         names = [s["name"] for s in S.SAMPLES[:4]]
