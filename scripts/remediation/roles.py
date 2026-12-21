@@ -254,6 +254,12 @@ ROLES: Mapping[str, Role] = _registry(
     Role("code_review", "claude-opus-5-6", "high", None),
     Role("pilot_judge", "claude-opus-5-6", "xhigh", "canaries_10"),
     Role("operator", "claude-opus-5-6", "low", "scripted_dry_run"),
+    # The offline site review of 2026-12-21 (`site_review/run.py`, orchestrator decision O31 under
+    # D160): one reader of the whole record - text, card, picture, fields - against what is on disk.
+    # A new role, registered on the model of D159 after every move: it has no earlier model, so no
+    # move, no owner standing and no pool (D154 runs no calibration). No gate asks for one: its
+    # findings only choose the sites a repair lane asks again, they write nothing.
+    Role("site_reviewer", "claude-opus-5-6", "high", None),
 )
 
 

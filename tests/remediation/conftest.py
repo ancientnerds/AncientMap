@@ -36,9 +36,9 @@ def _registry_of_the_test(request: pytest.FixtureRequest) -> Iterator[None]:
     for move in RO.APPLIED_ESCALATIONS:
         if RO.uncalibrated(move):
             stood.setdefault(move["role"], move["from"])
-    assert set(stood) == set(RO.ROLES), "D153 moved every role"
+    # a role without such a move was registered after the decisions: it did not exist until D153
     roles = MappingProxyType(
-        {name: dataclasses.replace(entry, model=stood[name]) for name, entry in RO.ROLES.items()}
+        {name: dataclasses.replace(RO.ROLES[name], model=was) for name, was in stood.items()}
     )
     RO.check_applied_escalations(moves, roles)
     RO.check_settled_tier_moves(RO.SETTLED_TIER_MOVES, moves, roles)
