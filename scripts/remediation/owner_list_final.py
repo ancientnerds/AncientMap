@@ -17,7 +17,7 @@ lane resolved (`fields/owner_list.py`'s `_shown`), so a worktree would match no 
 
 * **The field runs** (`FIELD_RUNS`: WD3, WD4, wd5 and their pilots and re-asks, the two D99 pilots
   `wd5r/pilot` and `wd5r/pilot2`, the D124 re-ask `d121/d124`; then every listed-point run
-  `wd5-point/<label>`, `field_run_names`), each rebuilt with
+  `wd5-point/<label>`, and the runs of the 2026-12-21 campaign, `field_run_names`), each rebuilt with
   `fields/owner_list.build` - never read from an older `OWNER_LIST.jsonl`, which a later run may have
   answered. A `(site, field)` that several runs asked belongs to the **last** run that asked it: a
   wd5 `keep` closes what WD3 left `unresolved`. The adversarial lists (`<run>/adv/OWNER.jsonl`) are in
@@ -35,8 +35,8 @@ lane resolved (`fields/owner_list.py`'s `_shown`), so a worktree would match no 
   thumbnail, a hero row while the site still measures one of the problems it names
   (`hero_moves.problems_of` on today's row - a later D15 swap or INSERT wave may have answered the
   plan's read), and it names only those. **Every shown site without any picture has to carry a
-  research row** unless D158 cancelled the research. The ones without are always named
-  (`image_none_unresearched`).
+  research row**: the ones without are named (`image_none_unresearched`) and `--final` refuses
+  them.
 * **Production** (`TOPICS`): what stays empty on a shown curated site - no description, no card,
   an old card the shorts-v1 lane kept (D5), no picture, a thumbnail without any gallery row, a small
   hero a larger live row could replace (D48) or one without the credit its licence asks for, no type, no period, a rule-made period, an
@@ -87,12 +87,10 @@ the report (`unregistered`). `--final` refuses while a source is missing, a list
 open field row is still `pending` or a site without a picture carries no research row; without it
 the report names them.
 
-Use `--d158` for the owner's lean close-out. Only absent D13, D17 and D59 lists are reported
-as cancelled. Existing lists still count, including the research requirement if a D17 list
-exists. Without a D17 list the unresearched sites stay open under `image-none`. Use `--dry-run`
-to check the result without writing either file.
+The D13, D17 and D59 lists are required like every other source: D160 (2026-12-21) lifted what D158
+had cancelled. Use `--dry-run` to check the result without writing either file.
 
-    $PY scripts/remediation/owner_list_final.py build [--final] [--d158] [--dry-run]
+    $PY scripts/remediation/owner_list_final.py build [--final] [--dry-run]
 """
 
 from __future__ import annotations
@@ -141,6 +139,9 @@ FIELD_RUNS = (
     "wd5r/pilot2",
     "d121/d124",
 )
+#: The field runs of the campaign of 2026-12-21 (D160), under `fields/`, directly or one level deeper
+#: like the runs above. Read when they exist: which stages the campaign runs is not fixed here.
+CAMPAIGN_RUNS = ("*2026-12-21*", "*/*2026-12-21*")
 CURATED, RETIRED, SHOWN_CONTRACT = "ancient_nerds", "retired", "shorts-v1"
 #: A hero below this is "small", and a row of at least this size can replace it (owner decision
 #: D48 over the census of 2026-10-08: "809 heroes under 1600x900; 433 of the 809 have another live
@@ -160,7 +161,7 @@ OUT_OF_SCOPE: dict[str, str] = {
     ),
     "HUMAN_ONLY_DECISIONS_2026-09-26.md": "the owner's answers to HUMAN_ONLY.md - no open site",
     "OWNER_DECISIONS_2026-10-08.md": (
-        "the decisions D1-D158 and the orchestrator's O1-O30 the topics cite - no open site"
+        "the decisions D1-D164 and the orchestrator's O1-O35 the topics cite - no open site"
     ),
     "teaser/runs/owner-d47-2026-10-19": (
         "the 6 cards D47 cleared: each has no card text now and is listed under `card-empty` "
@@ -260,20 +261,12 @@ def hero_problems(row: Mapping[str, Any], site: Mapping[str, Any]) -> list[str]:
     return [problem for problem in row["problems"] if problem in now]
 
 
-#: D158 cancelled exactly these sources. Match the complete registered paths, never a directory
-#: or a decision prefix (the D20 scope and D48 hero lists remain required).
-D17_LIST = "candidate_search/*/D17_OWNER_LIST.jsonl"
-D158_CANCELLED = {
-    f"{OUT_DIR}/identity/retarget/OWNER_LIST.jsonl": "D158 cancelled D13 retargeting",
-    D17_LIST: "D158 cancelled D17 picture research",
-    "candidate_search/*/D59_OWNER_LIST.jsonl": "D158 cancelled D59 thumbnail research",
-}
 #: The image lanes' lists (owner decisions D17/D82, D59, D48/D49).
 RESEARCH_TOPIC = "image-research-none"
 RUN_LISTS: tuple[RunList, ...] = (
     RunList(
         "images-d17",
-        D17_LIST,
+        "candidate_search/*/D17_OWNER_LIST.jsonl",
         RESEARCH_TOPIC,
         "no usable Commons picture: why the picture research left the site without one",
         "D17/D82",
@@ -632,9 +625,17 @@ def build_field_run(root: Path, name: str) -> tuple[dict[str, Any], set[tuple[st
 
 def field_run_names(root: Path) -> tuple[str, ...]:
     """`FIELD_RUNS`, then the listed-point runs under `root` (`fields/wd5-point/<label>`, by
-    label): each asks a point the runs before it left open, so its answer is the last one."""
-    labels = sorted(p.parent.name for p in (root / "fields" / POINT_RUNS).glob(f"*/{R.RUN_FILE}"))
-    return (*FIELD_RUNS, *(f"{POINT_RUNS}/{label}" for label in labels))
+    label): each asks a point the runs before it left open, so its answer is the last one. Then the
+    campaign's runs (`CAMPAIGN_RUNS`), by name: they ask after all of them."""
+    fields = root / "fields"
+    labels = sorted(p.parent.name for p in (fields / POINT_RUNS).glob(f"*/{R.RUN_FILE}"))
+    before = (*FIELD_RUNS, *(f"{POINT_RUNS}/{label}" for label in labels))
+    campaign = {
+        path.parent.relative_to(fields).as_posix()
+        for pattern in CAMPAIGN_RUNS
+        for path in fields.glob(f"{pattern}/{R.RUN_FILE}")
+    }
+    return (*before, *sorted(campaign - set(before)))
 
 
 def _of_a_field_run(rel: str, runs: Iterable[str]) -> bool:
@@ -853,7 +854,6 @@ def build(
     root: Path = ROOT,
     read: Callable[[str], str] = read_production,
     final: bool = False,
-    d158: bool = False,
     field_run: Callable[[Path, str], tuple[dict[str, Any], set[tuple[str, str]]]] = build_field_run,
 ) -> dict[str, Any]:
     """Every open row and the report around them, from the files and one read-only export."""
@@ -906,31 +906,15 @@ def build(
                 set_aside[f"{run_lane.name}:{key}"] += n
     rows += production_rows(sites.values())
     unregistered = unregistered_lists(root, registered)
-    cancelled: dict[str, str] = {}
-    if d158:
-        cancelled = {path: D158_CANCELLED[path] for path in missing if path in D158_CANCELLED}
-        missing = [path for path in missing if path not in cancelled]
-    unresearched_sites = unresearched(sites.values(), rows)
-    without_reason = unresearched_sites
-    if D17_LIST in cancelled:
-        # A cancelled search is never evidence that no usable picture exists.
-        without_reason = []
-        for row in rows:
-            if row["topic"] == "image-none":
-                row["reason"] += f" (unresearched, {cancelled[D17_LIST]})"
+    without_reason = unresearched(sites.values(), rows)
     # a run's `pending` cell whose value production no longer holds was written by a step the run's
     # files do not show (WD3's 2026-10-04 wave kept no WAVE.json): only an open one is pending
     pending = sum(1 for r in rows if r["state"] == OL.PENDING)
     if final and (missing or unregistered or pending or without_reason):
-        research = (
-            f"{len(unresearched_sites)} unresearched site(s) listed under D158"
-            if D17_LIST in cancelled
-            else f"{len(without_reason)} site(s) without a picture that no picture "
-            f"research lists (first {without_reason[:3]})"
-        )
         raise OwnerListFinalError(
             f"not final: missing {missing}, unregistered {unregistered}, {pending} pending field "
-            f"question(s), {research}"
+            f"question(s), {len(without_reason)} site(s) without a picture that no picture research "
+            f"lists (first {without_reason[:3]})"
         )
     rows.sort(
         key=lambda r: (r["topic"], str(r["country"]), str(r["name"]), r["site_id"], r["source"])
@@ -943,10 +927,9 @@ def build(
         "shown_sites": sum(1 for s in sites.values() if s["scope_status"] != RETIRED),
         "set_aside": dict(sorted(set_aside.items())),
         "missing": missing,
-        "cancelled": cancelled,
         "unregistered": unregistered,
         "run_lists": run_lists,
-        "image_none_unresearched": unresearched_sites,
+        "image_none_unresearched": without_reason,
         "out_of_scope": {k: v for k, v in OUT_OF_SCOPE.items() if (root / k).exists()},
         "hero_sizes": hero_sizes(sites.values()),
         "pending": pending,
@@ -1011,9 +994,6 @@ def render(result: Mapping[str, Any]) -> str:
     if result["out_of_scope"]:
         out += ["", "Owner-facing files this list does not read, and why:", ""]
         out += [f"- `{k}`: {v}" for k, v in result["out_of_scope"].items()]
-    if result["cancelled"]:
-        out += ["", "Sources cancelled under D158", ""]
-        out += [f"- `{path}` — {reason}" for path, reason in result["cancelled"].items()]
     if result["missing"] or result["unregistered"]:
         out += [
             "",
@@ -1032,13 +1012,7 @@ def render(result: Mapping[str, Any]) -> str:
     read_lists = [path for paths in result["run_lists"].values() for path in paths]
     if read_lists:
         out += ["", "Run lists read: " + ", ".join(f"`{path}`" for path in read_lists) + "."]
-    if D17_LIST in result["cancelled"]:
-        out += [
-            "",
-            f"**{len(result['image_none_unresearched'])} unresearched site(s)** remain listed "
-            "under `image-none` because D158 cancelled picture research.",
-        ]
-    elif result["image_none_unresearched"]:
+    if result["image_none_unresearched"]:
         named = ", ".join(f"`{s}`" for s in result["image_none_unresearched"][:20])
         out += [
             "",
@@ -1084,11 +1058,10 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     cmd = sub.add_parser("build")
     cmd.add_argument("--final", action="store_true", help="refuse while a source is not final")
-    cmd.add_argument("--d158", action="store_true", help="apply the D13, D17 and D59 cancellations")
     cmd.add_argument("--dry-run", action="store_true", help="check the list without writing files")
     args = parser.parse_args(argv)
     try:
-        result = build(final=args.final, d158=args.d158)
+        result = build(final=args.final)
     except (OwnerListFinalError, OL.OwnerListError, R.RuleError) as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 1

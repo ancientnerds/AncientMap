@@ -1,0 +1,62 @@
+{
+ "decision": "Owner, 2026-12-18: the 14 cards keep their values. No automatic downgrade because the UNESCO keyword is gone from the text.",
+ "source": "output/private-candidate/2026-12-18/ENTSCHEIDUNGEN.md, on the review output/private-candidate/2026-12-15/research/card-stats/reviews/2026-12-16a (DIFF.json: 56 cells on 14 cards)",
+ "sites": [
+  {
+   "site_id": "0371ed0a-82f5-4578-b7bf-10dc40faf580",
+   "name": "Baalbek"
+  },
+  {
+   "site_id": "70c0458f-b0a0-458e-9755-6b9e39153342",
+   "name": "Cave of Altxerri"
+  },
+  {
+   "site_id": "8c84668c-5362-4b99-84a1-470534b0f02a",
+   "name": "Roman Ruins of Tébessa"
+  },
+  {
+   "site_id": "8ecc6f04-cd18-4293-869d-8a0bd537aa65",
+   "name": "Dilmun Burial Mounds - Dar Kulaib Burial Mound Field"
+  },
+  {
+   "site_id": "8fd7cbfa-01d7-429a-8f97-0592f44ac152",
+   "name": "Thracian Tomb of Sveshtari"
+  },
+  {
+   "site_id": "a212357c-20d5-4919-ad73-ce33af5fc23f",
+   "name": "Miletus Ancient Theatre"
+  },
+  {
+   "site_id": "ad967817-008f-4cb3-9302-e8b0ef460788",
+   "name": "Umm-Jidr Burial Mound Field"
+  },
+  {
+   "site_id": "af8e0293-7e40-45db-986b-b2382e5bc272",
+   "name": "Al Sanea Tomb"
+  },
+  {
+   "site_id": "b06e5cec-35e1-409c-aff9-ed4bfcd30556",
+   "name": "Dilmun Burial Mounds - A'ali West Burial Mound Field"
+  },
+  {
+   "site_id": "b797259e-3000-4217-b0cb-b5ace91112ea",
+   "name": "Holzbrücke Rapperswil-Hurden"
+  },
+  {
+   "site_id": "c4446aa8-4d88-4d40-be5b-129bca6a68aa",
+   "name": "Chipaw Marka"
+  },
+  {
+   "site_id": "c54b1f6c-0870-401c-8857-5b4aac198056",
+   "name": "Bakka Roman Temple"
+  },
+  {
+   "site_id": "c93f25d4-5aa3-46f9-a672-71a2000ce517",
+   "name": "Erdeven"
+  },
+  {
+   "site_id": "f906b412-ef19-4865-91ed-26582ed6a332",
+   "name": "Tomb of King Tongmyong"
+  }
+ ]
+}

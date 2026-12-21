@@ -75,7 +75,11 @@ curated site made every later wave refuse to plan).
    `generate_stats()`'s own filter) - otherwise the row is left as the generator leaves it;
 3. a `card_stats` row exists (the generator would INSERT one; `apply_remediation_change()` only
    updates, so a missing row is reported, not written); 4. the recomputed value differs from the
-   stored one; 5. the new value is not NULL (a lane never clears a column).
+   stored one; 5. the new value is not NULL (a lane never clears a column);
+6. the site is not on the owner's hold list (`--hold FILE`, `load_hold`): a changed cell of a held
+card goes to `SKIPPED.jsonl` with the reason `owner-hold`, so `BASIS.json` names it as refused and
+no later proof compares it (campaign of 2026-12-21; `card_stats_hold.json`: the 14 cards of
+2026-12-18). Give the same file to every later wave: one without it plans the held cells again.
 
 Every cell carries the site's premise - an md5 of every input the recompute read for that site,
 and of every curated `(site_type, period_name)` pair, which `mystery` counts - so the transaction
@@ -147,6 +151,7 @@ from mechanical.lane import (  # noqa: E402
 )
 from mechanical.plan import (  # noqa: E402
     CURATED_SOURCE,
+    UUID_RE,
     Plan,
     PlanError,
     Verdict,
@@ -884,8 +889,39 @@ def _explain(column: str, row: Mapping[str, Any], stats: Mapping[str, Any], comb
     return f"tag_site({row['lat']}, {row['lon']}, period_start {row['period_start']})"
 
 
+@dataclass(frozen=True)
+class Hold:
+    """The cards the owner keeps as they are, and the decision that says so."""
+
+    decision: str
+    source: str
+    sites: Mapping[str, str]  # site id -> name
+
+
+NO_HOLD = Hold("", "", {})
+
+
+def load_hold(path: Path) -> Hold:
+    """`{"decision", "source", "sites": [{"site_id", "name"}]}`, or a refusal."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    sites: dict[str, str] = {}
+    for entry in data["sites"]:
+        site_id = str(entry["site_id"])
+        if UUID_RE.fullmatch(site_id) is None:
+            raise PlanError(f"{path}: {site_id!r} is no site id")
+        if site_id in sites:
+            raise PlanError(f"{path} holds {site_id} twice")
+        sites[site_id] = str(entry["name"])
+    if not sites or not data["decision"].strip() or not data["source"].strip():
+        raise PlanError(f"{path} must name the decision, its source and at least one site")
+    return Hold(data["decision"], data["source"], sites)
+
+
 def classify_cells(
-    export: Export, computed: Mapping[str, Mapping[str, Any]], proof: Proof
+    export: Export,
+    computed: Mapping[str, Mapping[str, Any]],
+    proof: Proof,
+    hold: Hold = NO_HOLD,
 ) -> tuple[list[Verdict], list[Verdict]]:
     """Every changed cell, decided: `(changes, skipped)`."""
     combos = Counter((row["site_type"], row["period_name"]) for row in export.sites)
@@ -965,6 +1001,19 @@ def classify_cells(
             old, new = stored(row, column), stats[column]
             if old == new:
                 continue
+            if row["id"] in hold.sites:
+                skipped.append(
+                    verdict(
+                        False,
+                        column,
+                        "owner-hold",
+                        f"{column} stays {cell_text(column, old)}, the generator computes "
+                        f"{cell_text(column, new)}. {hold.decision} ({hold.source})",
+                        old_value=cell_text(column, old),
+                        new_value=cell_text(column, new),
+                    )
+                )
+                continue
             if new is None:
                 skipped.append(
                     verdict(
@@ -1007,9 +1056,10 @@ def build_card_stats_plan(
     built_at: str,
     generator: Any = None,
     bases: Callable[[str], Mapping[str, Any]] = read_basis_file,
+    hold: Hold = NO_HOLD,
 ) -> CardStatsPlan:
-    """A pure function of the export and the earlier waves' `BASIS.json`: no database, no clock of
-    its own."""
+    """A pure function of the export, the earlier waves' `BASIS.json` and the owner's hold list: no
+    database, no clock of its own."""
     applied = sum(1 for j in export.journal if j["run_stamp"] == lane.run_stamp)
     if applied:
         raise PlanError(
@@ -1017,10 +1067,13 @@ def build_card_stats_plan(
             "and re-planning it would overwrite the BASIS.json and ROLLBACK.sql of that write - "
             "plan the next wave under a label of its own"
         )
+    unknown = sorted(set(hold.sites) - {row["id"] for row in export.sites})
+    if unknown:
+        raise PlanError(f"the hold list names {len(unknown)} site(s) the export lacks: {unknown}")
     check_jsonb_spelling(export.sites)
     proof = prove_the_model(export, generator, bases=bases)
     computed = recompute(export.sites, export.empire_order, generator=generator)
-    changes, skipped = classify_cells(export, computed, proof)
+    changes, skipped = classify_cells(export, computed, proof, hold)
     journalled = {
         str(j["row_pk"])
         for j in export.journal
@@ -1265,6 +1318,13 @@ def main(argv: list[str] | None = None) -> int:
         help="plan from export/: PLAN.jsonl, PLAN.md, SKIPPED.jsonl, BASIS.json, ROLLBACK.sql "
         "(no database)",
     )
+    ap.add_argument(
+        "--hold",
+        type=Path,
+        metavar="FILE",
+        help="the owner's hold list: changed cells of its sites are skipped as owner-hold "
+        "(scripts/remediation/mechanical/card_stats_hold.json; give it to every wave)",
+    )
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     lane = card_stats_lane(args.wave)
@@ -1279,7 +1339,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.write:
             export = load_export(out / "export")
             check_boundaries(export.empire_order)
-            result = build_card_stats_plan(export, lane, built_at=_now())
+            hold = NO_HOLD if args.hold is None else load_hold(args.hold)
+            result = build_card_stats_plan(export, lane, built_at=_now(), hold=hold)
             out.mkdir(parents=True, exist_ok=True)
             write_plan_jsonl(result.plan, out / "PLAN.jsonl")
             write_skipped_jsonl(result.plan, out / "SKIPPED.jsonl")
