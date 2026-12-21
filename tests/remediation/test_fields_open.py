@@ -54,7 +54,7 @@ BUILT = {"url": WIKI, "quote": "The temple was built in 449 BC."}
 
 
 def review(round_no: int = 0, **aspects: Any) -> dict[str, Any]:
-    fine = {"status": "right", "detail": None, "quote": None, "proposed": None}
+    fine = {"status": "ok", "detail": None, "quote": None, "proposed": None}
     named = ("location", "period", "site_type", "source_url")
     return {
         "site_id": SITE,
@@ -208,6 +208,10 @@ class TestWhatIsOpened:
         finding = opened["coordinates"]["finding"]
         assert "'Agora' (Q7)" in finding["text"] and "37.9756, 23.7214" in finding["text"]
         assert finding["quotes"] == [{"url": WIKI, "quote": "37.9756 N 23.7214 E"}]
+        # a place without a Wikidata item (D83) is named as one
+        bare = moved(qid=None, item_label=None, item_description=None)
+        text = bench.opened(referents=[bare])[0]["site_type"]["finding"]["text"]
+        assert "'Temple of Hephaestus' now (no Wikidata item)" in text and "None" not in text
         # a quote found for the old place is no lead for the new one
         assert opened["period_start"]["earlier"] == []
 
@@ -259,6 +263,13 @@ class TestWhatIsOpened:
         HO._write_jsonl(run / C.CLASSIFIED_FILE, [line])
         opened, skipped = bench.opened()
         assert opened == {} and skipped == {"asked-before:period_start": 1}
+        # an answer the re-check rejected is asked once more, and no third time
+        reject = {**said, "adversarial": {"verdict": "reject", "reason": "800 BC is stated"}}
+        HO._write_jsonl(run / HO.DECISIONS_FILE, [reject])
+        assert bench.opened() == ({"period_start": entry}, Counter())
+        again = bench.earlier("wd5s/2026-12-21b", decisions=[reject])
+        HO._write_jsonl(again / C.CLASSIFIED_FILE, [line])
+        assert bench.opened()[0] == {}
         # another reason is another question
         assert list(bench.opened(referents=[moved()])[0]) == list(OF.REFERENT_FIELDS)
 

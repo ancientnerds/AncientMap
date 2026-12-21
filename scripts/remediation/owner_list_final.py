@@ -640,14 +640,11 @@ def field_run_names(root: Path) -> tuple[str, ...]:
     """`FIELD_RUNS`, then the listed-point runs under `root` (`fields/wd5-point/<label>`, by
     label) and the wd5s runs (`fields/wd5s/<label>`, `open_fields.py`): each asks what the runs
     before it left open, so its answer is the last one."""
-    return (
-        *FIELD_RUNS,
-        *(
-            f"{parent}/{path.parent.name}"
-            for parent in (POINT_RUNS, R.OPEN_FIELDS.stage)
-            for path in sorted((root / "fields" / parent).glob(f"*/{R.RUN_FILE}"))
-        ),
-    )
+    labels = sorted(p.parent.name for p in (root / "fields" / POINT_RUNS).glob(f"*/{R.RUN_FILE}"))
+    before = (*FIELD_RUNS, *(f"{POINT_RUNS}/{label}" for label in labels))
+    stage = R.OPEN_FIELDS.stage
+    asked = sorted(p.parent.name for p in (root / "fields" / stage).glob(f"*/{R.RUN_FILE}"))
+    return (*before, *(f"{stage}/{label}" for label in asked))
 
 
 def _of_a_field_run(rel: str, runs: Iterable[str]) -> bool:

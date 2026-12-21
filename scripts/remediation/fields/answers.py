@@ -221,6 +221,7 @@ def _block(
                 f"{field}: {decision} names a period: it carries no value and no quote"
             )
         return FieldAnswer(field, decision, None, (), reasoning)
+
     def year_of(name: str) -> int:
         if banded is None:
             return P.start_year(name, country=country)
@@ -284,7 +285,7 @@ def parse(
     banded: Mapping[str, Any] | None = None,
 ) -> dict[str, FieldAnswer | str]:
     """Each asked field's answer, or the problem that makes it not one. A text that is not the
-    the answer object at all raises `AnswerError`. `country` and `banded` as in `_block`."""
+    answer object at all raises `AnswerError`. `country` and `banded` as in `_block`."""
     data = load_object(text, ANSWER_KEYS)["fields"]
     if not isinstance(data, dict) or set(data) != set(fields):
         shown = sorted(data) if isinstance(data, dict) else type(data).__name__

@@ -16,7 +16,8 @@ takes a list of sites and asks each of them, in one question, every field that i
 * `unsourced-point` - no lane sourced the point and the last pass that asked it kept none.
 
 The name is not asked, and nothing is asked twice: a field an earlier run of this lane decided for
-the same reason (and the same finding) is left out. Quotes that earlier passes found for a field are
+the same reason (and the same finding) is left out - but an answer the re-check rejected is asked once
+more, because the reject often names the better value and cannot write it. Quotes that earlier passes found for a field are
 shown with what became of them; for a record that was moved they are the old place's and are not.
 
 **A point that is no point.** A road, a wall, an aqueduct, a canal or a region has no one point: it is
@@ -59,6 +60,7 @@ from bcases.classify import is_linear_or_areal_class  # noqa: E402
 from mechanical.plan import psql_json_reader  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 
+from fields import adversarial as AD  # noqa: E402
 from fields import answers as A  # noqa: E402
 from fields import classify as C  # noqa: E402
 from fields import handoff as HO  # noqa: E402
@@ -95,6 +97,8 @@ AREA = re.compile(r"\b(region|valley|defen[cs]e line|geographic(al)? area)\b")
 #: Classes that frame a site and say nothing of its shape: a ruined city that is a park has a point.
 FRAMES = re.compile(r"\b(world heritage site|(archaeological|historical) park|grave field)\b")
 EARLIER_SHOWN, EARLIER_CHARS = 5, 400
+#: How often a question is asked when the re-check rejects its answer.
+ASKED_AT_MOST = 2
 
 NAMES_SQL = """\
 SELECT n.site_id::text AS site_id, json_agg(DISTINCT n.name ORDER BY n.name) AS names
@@ -169,7 +173,7 @@ class Inputs:
     decided: Mapping[tuple[str, str], Mapping[str, Any]]
     #: (site, field) -> the quotes found for it, newest first
     quotes: Mapping[tuple[str, str], Sequence[Mapping[str, str]]]
-    #: (site, field, why, finding) an earlier run of this lane decided
+    #: (site, field, why, finding) an earlier run of this lane settled (`_settled`)
     asked: frozenset[tuple[str, str, str, str | None]]
 
 
@@ -202,12 +206,28 @@ def _found_quotes(
                 )
 
 
+def _settled(
+    asked: Mapping[tuple[str, str, str, str | None], Sequence[Mapping[str, Any]]],
+) -> frozenset[tuple[str, str, str, str | None]]:
+    """The questions the runs of this lane need not ask again: each one's decisions, less a question
+    whose only answer the re-check rejected."""
+    return frozenset(
+        question
+        for question, decisions in asked.items()
+        if len(decisions) >= ASKED_AT_MOST or not _rejected(decisions[-1])
+    )
+
+
+def _rejected(decision: Mapping[str, Any]) -> bool:
+    return (decision.get("adversarial") or {}).get("verdict") == AD.REJECT
+
+
 def read_inputs(
     out: Path, *, review: Path | None, referents: Sequence[Path], fields_dir: Path
 ) -> Inputs:
     decided: dict[tuple[str, str], Mapping[str, Any]] = {}
     quotes: dict[tuple[str, str], list[dict[str, str]]] = {}
-    asked: set[tuple[str, str, str, str | None]] = set()
+    asked: dict[tuple[str, str, str, str | None], list[Mapping[str, Any]]] = {}
     runs = history_runs(fields_dir, out)
     for name in runs:
         run = fields_dir / name
@@ -220,11 +240,10 @@ def read_inputs(
             quotes[cell] = [*found, *quotes.get(cell, [])]
         if name.startswith(f"{RULE.stage}/"):
             for site, line in HO.read_classified(run).items():
-                asked |= {
-                    _question(site, field, opened)
-                    for field, opened in line["open"].items()
-                    if (site, field) in rows
-                }
+                for field, opened in line["open"].items():
+                    if (site, field) in rows:
+                        question = _question(site, field, opened)
+                        asked.setdefault(question, []).append(rows[(site, field)])
     return Inputs(
         stored=C.read_stored(out),
         made=POP.read_made(out),
@@ -238,7 +257,7 @@ def read_inputs(
         referents=read_referents(referents),
         decided=decided,
         quotes={cell: _distinct(found) for cell, found in quotes.items()},
-        asked=frozenset(asked),
+        asked=_settled(asked),
     )
 
 
@@ -294,7 +313,9 @@ def review_finding(
 def referent_finding(row: Mapping[str, Any]) -> dict[str, Any]:
     """D13's hand-off as the finding of a question: which place the record names now, with the point
     D13 quoted for it."""
-    item = f"{row['qid'] or 'no item'}: {row['item_label']}, {row['item_description']}"
+    item = "no Wikidata item"
+    if row["qid"] is not None:
+        item = f"{row['qid']}: {row['item_label']}, {row['item_description']}"
     return {
         "source": f"D13 re-target, wave {row['wave']}",
         "text": (

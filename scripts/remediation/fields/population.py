@@ -848,9 +848,7 @@ class Reask:
     why: str = WHY_READER_GAP
 
 
-def check_listed(
-    listed: Mapping[str, str], stored: Mapping[str, Mapping[str, Any]]
-) -> None:
+def check_listed(listed: Mapping[str, str], stored: Mapping[str, Mapping[str, Any]]) -> None:
     """Refuses (every offender named, nothing written) a listed site that is no curated site of the
     export, a retired one and one whose period is not empty now. Who emptied it does not matter: an
     empty cell has no source."""

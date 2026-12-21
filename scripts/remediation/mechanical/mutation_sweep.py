@@ -12951,6 +12951,89 @@ WD5R_CASES: list[Case] = [
 ]
 CASES += WD5R_CASES
 
+
+# ------------------------------------------------------------------ lane wd5s: open and flagged fields
+OPEN_FIELDS = FIELDS / "open_fields.py"
+WD5S_TESTS = "tests/remediation/test_fields_open.py"
+WD5S_WORD_TESTS = "tests/remediation/test_fields_words.py"
+WD5S_CASES: list[Case] = [
+    guard(
+        "wd5s: a finding about a value written since is not used",
+        OPEN_FIELDS,
+        '    if _written_since(site, field, inputs, row["read_at"]):',
+        "test_a_value_written_after_the_review_read_it_is_not_asked",
+        WD5S_TESTS,
+    ),
+    guard(
+        "wd5s: only a wrong location asks the country",
+        OPEN_FIELDS,
+        '    if field == "country" and found["status"] != WRONG:',
+        "test_a_wrong_location_asks_the_country_and_an_unclear_one_does_not",
+        WD5S_TESTS,
+    ),
+    guard(
+        "wd5s: a settled question is not asked again",
+        OPEN_FIELDS,
+        "        if _question(site, field, opened) in inputs.asked:",
+        "test_a_field_this_lane_decided_is_not_asked_again_for_the_same_reason",
+        WD5S_TESTS,
+    ),
+    Case(
+        "wd5s: a rejected answer is asked no third time",
+        OPEN_FIELDS,
+        "        if len(decisions) >= ASKED_AT_MOST or not _rejected(decisions[-1])",
+        "        if not _rejected(decisions[-1])",
+        "test_a_field_this_lane_decided_is_not_asked_again_for_the_same_reason",
+        WD5S_TESTS,
+    ),
+    guard(
+        "wd5s: a road keeps its point",
+        OPEN_FIELDS,
+        "        if reason is not None:",
+        "test_a_road_keeps_its_point_and_is_listed",
+        WD5S_TESTS,
+    ),
+    Case(
+        "wd5s: an emptied cell is not sourced",
+        FIELDS / "population.py",
+        '    sourced = row["new_value"] is not None and row["confidence"] in SOURCED_CONFIDENCE',
+        '    sourced = row["confidence"] in SOURCED_CONFIDENCE',
+        "test_a_cell_a_two_source_lane_emptied_is_not_sourced",
+        WD5S_TESTS,
+    ),
+    Case(
+        "wd5s: only an asked field is replaced",
+        FIELDS / "plan.py",
+        '        return field in line["open"]',
+        "        return True",
+        "test_a_field_the_question_did_not_ask_is_not_replaced",
+        WD5S_TESTS,
+    ),
+    Case(
+        "wd5s: a country and its point agree or neither is written",
+        FIELDS / "plan.py",
+        '    if verdict["agrees"]:',
+        "    if True:",
+        "test_a_country_and_a_point_are_written_together",
+        WD5S_TESTS,
+    ),
+    guard(
+        "wd5s: OpenStreetMap and GeoNames give no point",
+        FIELDS / "answers.py",
+        "        if rule.open_fields and source_family(url) in NO_POINT_SOURCES:",
+        "test_openstreetmap_and_geonames_are_no_source_of_a_point",
+        WD5S_WORD_TESTS,
+    ),
+    guard(
+        "wd5s: a merged type is no answer",
+        FIELDS / "answers.py",
+        "    if target is not None:",
+        "test_a_merged_alias_is_refused_with_its_target",
+        WD5S_WORD_TESTS,
+    ),
+]
+CASES += WD5S_CASES
+
 # ----------------------------------------------- D57 (2026-10-24): the insert lane's guards
 INSERT_SITE = REPO / "scripts/remediation/insert_site"
 INSERT_CANDIDATES = INSERT_SITE / "candidates.py"
@@ -16544,8 +16627,8 @@ P8_CASES: list[Case] = [
     Case(
         "p8 owner: a listed-point run is a field run",
         OWNER_FINAL,
-        '    return (*FIELD_RUNS, *(f"{POINT_RUNS}/{label}" for label in labels))',
-        "    return FIELD_RUNS",
+        '    before = (*FIELD_RUNS, *(f"{POINT_RUNS}/{label}" for label in labels))',
+        "    before = FIELD_RUNS",
         _P8_POINT_RUNS,
         OWNER_FINAL_TESTS,
     ),
