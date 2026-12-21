@@ -34,6 +34,9 @@ order, is `docs/procedures/SENTENCE_CHECK.md`.
     $C leads              --run-dir R --runs-root D ... [--findings F] --out L   # for --wn --leads L
     $C revise-export      --run-dir R2 --from R ... --after verify|judge --handoff H   # the repair
     $C judge-drops        --run-dir R [--apply]          # the judge's drops (O23, O32), then build
+    $C replace-sites      --run-dir R --findings F [--thin] --out LIST   # the texts to replace (O34)
+    $C export --wn --sites LIST --replace LIST.reasons.jsonl ...         # write their new texts
+    $C review-defects     --run-dir R --findings F --out D [--only IDS]  # the review's as defects
 
 **The population** (`population`): every curated site of the read that is not retired (a retired
 D50 site counts as shown here: D50 shows it again once lane E wrote its dispute text, so WC, the
@@ -109,7 +112,10 @@ byte for byte what it was):
   whatever their text is: a March text, a Phase-4 text (`wc4.Marking.PHASE4`: kept or dropped by
   sentence, never trimmed, its provenance the old one filtered to the kept sentences; a text whose
   check keeps every sentence is not written) or a text a check kept before (its record replaced).
-  `defect-sites` builds the list from WB's `DESCRIPTION_DEFECTS.jsonl` of every run;
+  `defect-sites` builds the list from WB's `DESCRIPTION_DEFECTS.jsonl` of every run. Since
+  2026-12-21 a text of lane W or S is asked under decision O33 (`LIST_RULE`, `prompts_pinned`,
+  section 11.4): its pinned article carries it, and a sentence goes only when a source contradicts
+  it, when it is about another place, or when it has lost its referent;
 * `wn` (`export --wn`, owner decision "Neu aus Webquellen", section 12) - lane WN: for each curated
   site without a description, round 1 is a **write** round (stage `write`, batches `wn-NNNN`, the
   question `prompts_sonnet.WRITE_QUESTION`): a Sonnet agent writes 2 to 6 sentences, each on verbatim
@@ -127,7 +133,10 @@ byte for byte what it was):
   Since 2026-12-21 a WN run has a **second contract** (decision O32, `WN_CONTRACT`; section 12.7):
   the questions of `prompts_o32`, one verification round whose doubts go to a **repair run**
   (`revise-export`, `repair.py`) instead of clearing the site, a judge who reads every text, and
-  `judge-drops` as the approval of the plan. A run exported before keeps the first one;
+  `judge-drops` as the approval of the plan. A run exported before keeps the first one. With
+  `--replace` such a run asks sites that **have** a text (decision O34, section 12.8): the old text is
+  a lead, the new one takes its place only when it was judged and holds at least as many sentences
+  as the old one has without a finding (`fewer-than-the-old-text`), and until then the old one stays;
 
 * `wn-enrich` (`export --enrich --sites F`, owner decisions D3, D4 and D21 of 2026-10-08, orchestrator
   decision X1, section 14) - lane E: to each listed site that has a description a Sonnet agent
@@ -193,8 +202,10 @@ from wc import leads as L  # noqa: E402 - what the database had, for the writer 
 from wc import prompts as P  # noqa: E402
 from wc import prompts_enrich as PE  # noqa: E402 - the briefs of lane E's three agents
 from wc import prompts_o32 as P3  # noqa: E402 - the texts of the second contract
+from wc import prompts_pinned as PP  # noqa: E402 - the texts of decision O33 (lanes W and S)
 from wc import prompts_sonnet as P2  # noqa: E402 - the texts added 2026-10-01 (site lists, WN)
 from wc import repair as R  # noqa: E402 - the repair round between verify and judge, and after it
+from wc import review_findings as RV  # noqa: E402 - the offline site review's description findings
 from wc import void as V  # noqa: E402 - `verify-void`: MiniMax verification answers moved aside
 
 STAGE = "check"
@@ -214,6 +225,10 @@ WRITE_PREFIX = "wn"
 #: text judged. A run exported before records none and is contract 1: it is rebuilt from the old
 #: texts, byte for byte, and its pilot stays the gate it was.
 WN_CONTRACT = 2
+#: The rule of a new site-list run for a lane-W or lane-S text, recorded as `rule` in each such site and in
+#: the `POPULATION.json` of a run that asks one (decision O33): the texts of `prompts_pinned`, a drop only for one of
+#: `wc4.PINNED_REASONS`, an objection only on a found quote. A run exported before records none.
+LIST_RULE = "O33"
 DRAFTS_FILE = "DRAFTS.jsonl"
 #: The import's own page store, under the run (the judge's: `<run>/judge/pages/`).
 PAGES_DIR = "pages"
@@ -246,13 +261,22 @@ O32_FILE = "O32.json"
 #: goes to the repair round first; the other reasons are `answers_o32.publish_problem`'s and, after
 #: the judge, `O32_INCOHERENT`.
 O32_EMPTY, O32_TO_REPAIR, O32_INCOHERENT = "empty", "to-repair", "incoherent"
+#: Decision O34: the new text has fewer judged sentences than the stored one has without a finding.
+O32_FEWER = "fewer-than-the-old-text"
+#: Decision O33: a sentence of a lane-W or lane-S text went for a reason that is none of the rule's (its
+#: quotes were not found, a verifier cleared the text): the site is not written.
+UNPROVEN_DROP = "unproven-drop"
 #: Written once into a source run when its sites went into a repair run: which run, which sites.
 REPAIR_FILE = "REPAIR-{after}.json"
 #: The judge's kept verdicts O23 turns into drops, and the reason each becomes.
-O23_DROPS = {
+O23_DROPS: dict[str, str] = {
     "WRONG": wc4.DropReason.JUDGE_WRONG.value,
     "UNSUPPORTED": wc4.DropReason.JUDGE_UNSUPPORTED.value,
+    # an enrichment's open question that no source calls open
+    A.INVENTED: wc4.DropReason.JUDGE_UNSUPPORTED.value,
 }
+#: The kinds of run whose chunks O23 decides: a pilot of theirs is judged whole, a chunk by a sample.
+O23_KINDS = (KIND_WC, KIND_LIST, KIND_ENRICH)
 #: The roles that answer lane WC (`roles.ROLES`, owner decision D6 of 2026-10-08): the check rounds
 #: and lane WN's write round are the fact checker's, the verification rounds lane WC's own web
 #: verifier's (`wc_web_verifier`, since the WC calibrations wc-wv-1/2 of 2026-10-24 failed the shared
@@ -291,6 +315,8 @@ ENRICH_THRESHOLDS = {**J_THRESHOLDS, "hook_invented": 0}
 #: sentences are written nowhere, so the pilot's judge is not asked about them (`cmd_judge_export`).
 DISPUTE_ONE_POSITION, DISPUTE_NO_POSITION = "dispute-one-position", "dispute-no-position"
 DISPUTE_UNWRITTEN = (DISPUTE_ONE_POSITION, DISPUTE_NO_POSITION)
+#: The reasons of `_not_planned` that name what the writer would refuse the outcome for.
+NEVER_WRITTEN = frozenset({UNPROVEN_DROP, *DISPUTE_UNWRITTEN})
 #: A WN pilot's size and its minimum sample (a design number, not an owner decision, measured on
 #: no corpus): the pilot draws 20 sites - or the whole population when it is smaller - and is judged
 #: only if at least half of the drawn sites ended with a text the judge could judge, and as many
@@ -399,21 +425,29 @@ def population(
     earlier: set[str],
     kind: str = KIND_WC,
     only: set[str] | None = None,
+    replace: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
     """The sites to ask, in site-id order (each `{site_id, name, marking, sentences, plan_site}`),
     and every other curated site of the read, by the reason it is not asked. `kind` is the run's
     (`run_kind`); `only` is a site-list run's list (every other site is left out and not listed: the
     list is the population's frame). A staged D57 site (`staged`) is asked by a lane-WN run whose
-    list names it, and is `retired` to every other run."""
+    list names it, and is `retired` to every other run. `replace` (decision O34, a lane-WN run): why
+    each listed site's stored text is replaced (`_read_replacements`); the run then asks the sites
+    that have a text (`_classify_replaced`) and none that has not."""
     asked: list[dict[str, Any]] = []
     listed: dict[str, list[str]] = {}
     for row in sorted(rows, key=lambda row: row["id"]):
         if only is not None and row["id"] not in only:
             continue
         site = plan4.plan_site(plan_row(row), flags=frozenset())
-        reason, marking, sentences = _classify(
-            row, site, excluded=excluded, earlier=earlier, kind=kind, named=only is not None
-        )
+        if replace is not None:
+            reason, marking, sentences = _classify_replaced(
+                row, site, replace[site.site_id], excluded=excluded, earlier=earlier
+            )
+        else:
+            reason, marking, sentences = _classify(
+                row, site, excluded=excluded, earlier=earlier, kind=kind, named=only is not None
+            )
         if reason is not None:
             listed.setdefault(reason, []).append(site.site_id)
             continue
@@ -426,6 +460,14 @@ def population(
         }
         if kind == KIND_ENRICH:
             entry.update(E.entry_extras(site, sentences))
+        if replace is not None:  # the new text has no sentences yet, the old ones are its leads
+            entry["sentences"] = []
+            entry["replace"] = wc4.replaced_record(
+                replace[site.site_id]["reason"],
+                of=len(sentences),
+                flawed=replace[site.site_id]["flawed"],
+            )
+            entry["leads"] = {"old": L.stored_text(sentences), "findings": []}
         asked.append(entry)
     return asked, listed
 
@@ -505,6 +547,57 @@ def _classify_empty(
     return None, wc4.Marking.NONE.value, ()
 
 
+#: One line of a replacement run's reasons (`export --wn --replace`, `replace-sites` writes them).
+REPLACE_KEYS = frozenset({"site_id", "desc_sha256", "reason", "flawed"})
+
+
+def _read_replacements(path: Path, listed: set[str]) -> dict[str, dict[str, Any]]:
+    """Why the text of each listed site is replaced, and which of its sentences have a finding. A row of
+    another site is left out (one file serves every chunk); a listed site without one is refused."""
+    out: dict[str, dict[str, Any]] = {}
+    for number, row in enumerate(read_jsonl(path), start=1):
+        if set(row) != REPLACE_KEYS or not row["reason"] or not isinstance(row["flawed"], list):
+            raise WcRunError(f"{path}:{number}: not a reason to replace a text ({sorted(row)})")
+        if row["site_id"] in out:
+            raise WcRunError(f"{path}:{number}: {row['site_id']} has two rows")
+        if row["site_id"] in listed:
+            out[row["site_id"]] = row
+    missing = sorted(listed - set(out))
+    if missing:
+        raise WcRunError(f"{path}: no reason for {len(missing)} listed site(s) ({missing[:3]}...)")
+    return out
+
+
+def _classify_replaced(
+    row: Mapping[str, Any],
+    site: M.PlanSite,
+    replaced: Mapping[str, Any],
+    *,
+    excluded: set[str],
+    earlier: set[str],
+) -> tuple[str | None, str | None, tuple[str, ...]]:
+    """Decision O34's population: a text of lane L or N, or one under 300 characters of any lane. What
+    no site-list run can read is not replaced either (`_classify`). A longer text copied from an
+    article is repaired sentence by sentence, and a text with more sound sentences than a new one may
+    have would stay in any case."""
+    reason, marking, sentences = _classify(
+        row, site, excluded=excluded, earlier=earlier, kind=KIND_LIST, named=True
+    )
+    if reason is not None:
+        return reason, None, ()
+    if M.text_sha256(str(site.description)) != replaced["desc_sha256"]:
+        return "text-changed-since", None, ()
+    if marking not in REPLACEABLE and not E.is_thin(str(site.description)):
+        return f"{marking}-text", None, ()
+    if len(sentences) - len(replaced["flawed"]) > A2.MAX_SENTENCES:
+        return "too-many-sound-sentences", None, ()
+    return None, marking, sentences
+
+
+#: The markings whose text is replaced whatever its length: lane L's (marked or not) and lane N's.
+REPLACEABLE = frozenset({wc4.Marking.L.value, wc4.Marking.MARCH.value, wc4.Marking.WEB.value})
+
+
 # ------------------------------------------------------------------------------------ the prompts
 def _year(year: int) -> str:
     return f"{-year} BC" if year < 0 else f"AD {year}"
@@ -544,6 +637,36 @@ def _trims(entry: Mapping[str, Any]) -> bool:
     return entry["marking"] != wc4.Marking.PHASE4.value
 
 
+def is_pinned(record: Mapping[str, Any]) -> bool:
+    """Is the asked site (`SITES.jsonl`), or any site of the run (`POPULATION.json`), asked under
+    decision O33 (`LIST_RULE`)?"""
+    return record.get("rule") == LIST_RULE
+
+
+def _pinned_lane(entry: Mapping[str, Any]) -> bool:
+    """A text of lane W or S: its sentences are a pinned article's."""
+    if entry["marking"] != wc4.Marking.PHASE4.value:
+        return False
+    return _provenance(entry["plan_site"]).lane in M.ENRICHABLE_LANES
+
+
+def _provenance(plan_site: Mapping[str, Any]) -> M.Provenance:
+    return M.Provenance.from_dict(plan_site["raw_data"][M.PROVENANCE_KEY])
+
+
+def _pinned_sources(plan_site: Mapping[str, Any]) -> str:
+    """The pinned sources of the text, one line each (`prompts_pinned.RULE`)."""
+    return "".join(
+        PP.SOURCE_LINE.format(url=ref.url, revid=ref.revid, read=ref.rev_timestamp)
+        for ref in _provenance(plan_site).sources
+    )
+
+
+def _has_pinned(run: Path) -> bool:
+    """Does the run ask such a site? (`export` records the rule of a run that does.)"""
+    return is_pinned(json.loads((run / POPULATION_FILE).read_text(encoding="utf-8")))
+
+
 def stored_names(entry: Mapping[str, Any]) -> list[str]:
     """Every name the database has for the site: a digit in one of them is no figure."""
     site = M.PlanSite.from_dict(entry["plan_site"])
@@ -566,7 +689,7 @@ def write_prompt(entry: Mapping[str, Any]) -> str:
         return P3.WRITE_QUESTION.format(
             site=site,
             site_id=entry["site_id"],
-            leads=L.leads_block(entry["leads"]),
+            leads=L.leads_block(entry["leads"]) + L.replaces_block(entry.get("replace")),
             wanted_sentences=A2.WANTED_SENTENCES,
             max_run=A.MAX_SHARED_RUN,
             **limits,
@@ -605,6 +728,17 @@ def check_prompt(
     if failures:
         lines = [f"S{n}: " + "; ".join(failures[str(n)]) for n in asked]
         reask = P.REASK_BLOCK.format(failures="\n".join(lines))
+    if kind == KIND_LIST and is_pinned(entry):
+        return (PP.CHECK_QUESTION_ADVERSARIAL if adversarial else PP.CHECK_QUESTION).format(
+            site=site_block(site),
+            sentences=sentences,
+            reask=reask,
+            asked=_asked_text(asked),
+            site_id=entry["site_id"],
+            origin=PP.ORIGIN,
+            sources=_pinned_sources(entry["plan_site"]),
+            defects=defects_block(entry.get("defects"), neutral=True),
+        )
     if kind == KIND_LIST:
         return (P2.CHECK_QUESTION_ADVERSARIAL if adversarial else P2.CHECK_QUESTION_LISTED).format(
             site=site_block(site),
@@ -874,10 +1008,14 @@ def _defects_of(
     return [dict(claim) for claim in claims]
 
 
-def defects_block(claims: Sequence[Mapping[str, Any]] | None) -> str:
-    """What a later web check reported against the text, as the question puts it (empty without)."""
+def defects_block(claims: Sequence[Mapping[str, Any]] | None, *, neutral: bool = False) -> str:
+    """What a later web check reported against the text, as the question puts it (empty without). Where
+    a claim is the offline site review's, or the text is asked under decision O33 (`neutral`), the
+    question says what was read and by whom, and never that a web check found an error none did."""
     if not claims:
         return ""
+    if neutral or any(claim["stage"] == RV.STAGE for claim in claims):
+        return PP.REVIEW_HEAD + "".join(map(_noted_claim, claims)) + PP.REVIEW_TAIL
     lines = "".join(
         P2.DEFECT_LINE.format(
             where="No single sentence" if claim["sentence"] is None else f"S{claim['sentence']}",
@@ -889,6 +1027,17 @@ def defects_block(claims: Sequence[Mapping[str, Any]] | None) -> str:
         for claim in claims
     )
     return P2.DEFECTS_HEAD + lines + P2.DEFECTS_TAIL
+
+
+def _noted_claim(claim: Mapping[str, Any]) -> str:
+    where = "No single sentence" if claim["sentence"] is None else f"S{claim['sentence']}"
+    if claim["stage"] == RV.STAGE:
+        read = PP.REVIEW_READ.format(quote=claim["quote"]) if claim["quote"] else ""
+        return PP.REVIEW_LINE.format(where=where, claim=claim["claim"], read=read)
+    found = "found" if claim["quote_outcome"] == "found" else "did not find"
+    return PP.WEB_LINE.format(
+        where=where, claim=claim["claim"], url=claim["url"], quote=claim["quote"], found=found
+    )
 
 
 def asserting_standing(row: Mapping[str, Any], record: Mapping[str, Any]) -> list[int]:
@@ -970,6 +1119,8 @@ def cmd_export(
     disputes: Path | None = None,
     leads: Path | None = None,
     wn_contract: int = WN_CONTRACT,
+    replace: Path | None = None,
+    list_rule: str | None = LIST_RULE,
 ) -> dict[str, Any]:
     """Round 1: the population of the run's read, a seeded pilot draw of it, or its first `limit`
     sites in site-id order (a chunk of the mass run: the next chunk names this run in `--after`),
@@ -987,7 +1138,11 @@ def cmd_export(
     (`enrich.classify`); `disputes` (the adjudicated briefs of `disputes.py`, an enrichment only)
     puts each listed site's dispute into its question. A WN run is exported under the second contract
     (`WN_CONTRACT`; the command knows no other, the tests of the finished runs name the first), and
-    `leads` (the file of `leads`) puts what the database had about each site into its question."""
+    `leads` (the file of `leads`) puts what the database had about each site into its question.
+    `replace` (with `wn` and `sites`: the reasons `replace-sites` writes) makes it a replacement run
+    (decision O34): it asks the listed sites that have a text, whose new text takes the old one's place
+    once it is judged. A site-list run is exported under `list_rule` (decision O33, `LIST_RULE`; as for
+    `wn_contract`, only the tests of the finished runs name the old one, `None`)."""
     if (run / SITES_FILE).exists():
         raise WcRunError(f"{run} was exported already: a run has one population")
     if (pilot is None) != (seed is None):
@@ -1004,6 +1159,8 @@ def cmd_export(
         )
     if leads is not None and not (wn and wn_contract == WN_CONTRACT):
         raise WcRunError("--leads is for the writer of a new text: it goes with --wn")
+    if replace is not None and (sites is None or not (wn and wn_contract == WN_CONTRACT)):
+        raise WcRunError("--replace names why each listed text is replaced: --wn --sites F with it")
     if disputes is not None and not enrich:
         raise WcRunError("--disputes names the briefs of an enrichment: it goes with --enrich")
     if limit is not None and (pilot is not None or limit < 1):
@@ -1026,7 +1183,10 @@ def cmd_export(
                 f"{sites}: {len(unknown)} listed site(s) are no curated row of the read "
                 f"({unknown[:3]}...): a list names curated sites only"
             )
-    asked, listed = population(rows, excluded=excluded, earlier=earlier, kind=kind, only=only)
+    replaced = None if replace is None else _read_replacements(replace, only or set())
+    asked, listed = population(
+        rows, excluded=excluded, earlier=earlier, kind=kind, only=only, replace=replaced
+    )
     claims = _read_defects(run, defects, sites) if defects is not None and sites is not None else {}
     for entry in asked:
         if entry["site_id"] in claims:
@@ -1056,7 +1216,14 @@ def cmd_export(
     known = {} if leads is None else L.read_leads(leads, {entry["site_id"] for entry in drawn})
     if second:
         for entry in drawn:
-            entry.update(contract=WN_CONTRACT, leads=known.get(entry["site_id"]))
+            lead = known.get(entry["site_id"])
+            if lead is not None and "replace" in entry and not lead["old"]:
+                lead = {**entry["leads"], "findings": lead["findings"]}
+            entry.update(contract=WN_CONTRACT, leads=lead or entry.get("leads"))
+    if kind == KIND_LIST and list_rule is not None:
+        for entry in drawn:
+            if _pinned_lane(entry):
+                entry["rule"] = list_rule
     RF.write_jsonl(run / SITES_FILE, drawn)
     counts = Counter(entry["marking"] for entry in asked)
     record = {
@@ -1093,6 +1260,10 @@ def cmd_export(
             if leads is None
             else {"path": _shown(leads), "sha256": _sha256(leads), "sites": len(known)}
         )
+    if replace is not None:
+        record["replace"] = {"path": _shown(replace), "sha256": _sha256(replace)}
+    if any(is_pinned(entry) for entry in drawn):
+        record["rule"] = list_rule
     RF.write_json(run / POPULATION_FILE, record)
     questions = [
         (entry["site_id"], list(range(1, len(entry["sentences"]) + 1)), {}) for entry in drawn
@@ -1146,7 +1317,7 @@ def brief(run: Path, handoff: Path, batch_id: str) -> str:
         return PE.ENRICH_BRIEF.format(
             **fields, stage=ENRICH_STAGE, batch_agent=f"{family}-enrich-{batch_id}"
         )
-    return P.CHECK_BRIEF.format(
+    return (PP.CHECK_BRIEF if _has_pinned(run) else P.CHECK_BRIEF).format(
         **fields, stage=STAGE, batch_agent=f"{family}-check-r{record['round']}-{batch_id}"
     )
 
@@ -1179,15 +1350,21 @@ def fetch(
 
 
 def judge_sentences(
-    answers: Sequence[A.SentenceAnswer], library: Q.Library, *, label: str, checked: str
+    answers: Sequence[A.SentenceAnswer],
+    library: Q.Library,
+    *,
+    label: str,
+    checked: str,
+    pinned: bool = False,
 ) -> dict[int, dict[str, Any]]:
     """Each answered sentence: its answer, every quote's outcome, whether it counts and why not.
-    A kept sentence counts when every quote it gives is verified; a DROP counts as given."""
+    A kept sentence counts when every quote it gives is verified; a DROP counts as given - of a text
+    its pinned article carries (`pinned`, decision O33) only when its quotes are found too."""
     out: dict[int, dict[str, Any]] = {}
     for answer in answers:
         outcomes = A.quote_outcomes(label, answer.quotes, library, checked=checked)
         failed = [o for o in outcomes if not o.verified]
-        counted = answer.verdict is wc4.Verdict.DROP or not failed
+        counted = (answer.verdict is wc4.Verdict.DROP and not pinned) or not failed
         out[answer.n] = {
             "answer": answer.to_dict(),
             "quotes": [o.to_dict() for o in outcomes],
@@ -1273,6 +1450,7 @@ def check_answer(
                 sentences=entry["sentences"],
                 asked=_asked(record, label),
                 trims=_trims(entry),
+                pinned=is_pinned(entry),
             )
     except A.AnswerError as exc:
         return False, f"NOT IN SHAPE: {exc}"
@@ -1285,6 +1463,7 @@ def check_answer(
         Q.Library(REPO, pages),
         label=label,
         checked=entry["plan_site"]["description"] or "",
+        pinned=is_pinned(entry),
     )
     lines = []
     for n, result in sorted(judged.items()):
@@ -1467,6 +1646,7 @@ def cmd_import(
                     sentences=entry["sentences"],
                     asked=_asked(record, label),
                     trims=_trims(entry),
+                    pinned=is_pinned(entry),
                 )
             except A.AnswerError as exc:
                 attempt["problem"] = str(exc)
@@ -1487,7 +1667,11 @@ def cmd_import(
             }
         else:
             results = judge_sentences(
-                answers, library, label=label, checked=entry["plan_site"]["description"] or ""
+                answers,
+                library,
+                label=label,
+                checked=entry["plan_site"]["description"] or "",
+                pinned=is_pinned(entry),
             )
         failed = {str(n): [str(r["why"])] for n, r in results.items() if not r["counted"]}
         # a written sentence is never re-asked: it is dropped
@@ -1633,6 +1817,11 @@ class Checked:
         return contract_of(self.entry) == WN_CONTRACT
 
     @property
+    def pinned(self) -> bool:
+        """Decision O33: the text's pinned article carries it, an objection needs a found quote."""
+        return is_pinned(self.entry)
+
+    @property
     def checkers(self) -> set[str]:
         return {attempt["answered_by"] for attempt in self.attempts}
 
@@ -1703,14 +1892,13 @@ def outcome_of(
     site = M.PlanSite.from_dict(entry["plan_site"])
     listed = kind != KIND_WC
     enriching = kind == KIND_ENRICH
-    if judge is not None and enriching:
-        raise WcRunError(f"{site.site_id}: decision O23 is no enrichment's")
     decisions, verification = wc4.apply_verification(
         checked.decisions,
         checked.quotes,
         rounds,
         base=checked.base,
         whole_judged=checked.whole_judged,
+        pinned=checked.pinned,
     )
     if judge is not None:
         decisions = wc4.apply_judge_drops(decisions, judge)
@@ -1740,9 +1928,12 @@ def outcome_of(
             verification,
             run_name=run_name,
             writer=ai_system,
+            judge=judge,
         )
     else:
-        raw = wc4.written_raw_data(site, composed, check, listed=listed)
+        raw = wc4.written_raw_data(
+            site, composed, check, listed=listed, replaced="replace" in entry
+        )
     sentences = []
     for before, decision in zip(checked.decisions, decisions, strict=True):
         result = results.get(decision.n)
@@ -1770,7 +1961,11 @@ def outcome_of(
         KIND_ENRICH: wc4.EVIDENCE_DECISION_ENRICH,
     }.get(kind, wc4.EVIDENCE_DECISION)
     if checked.whole_judged:
-        decision = wc4.EVIDENCE_DECISION_WN2
+        decision = (
+            wc4.EVIDENCE_DECISION_REPLACE if "replace" in entry else wc4.EVIDENCE_DECISION_WN2
+        )
+    if checked.pinned:
+        decision = wc4.EVIDENCE_DECISION_PINNED
     evidence = {
         "group": "WC",
         "decision": decision,
@@ -1788,6 +1983,8 @@ def outcome_of(
     if enriching:
         evidence["marking"] = {**evidence["marking"], "enriched": True}
         evidence[wc4.ENRICH_EVIDENCE_KEY] = E.evidence_detail(entry)
+    if "replace" in entry:
+        evidence["marking"] = {**evidence["marking"], wc4.REPLACED_KEY: dict(entry["replace"])}
     if judge is not None:
         evidence[wc4.JUDGE_KEY] = dict(judge)
     outcome = wc4.WcOutcome(
@@ -1830,7 +2027,7 @@ def cmd_build(run: Path, *, first_batch: int, batch_size: int = wc4.BATCH_SIZE) 
     kind = run_kind(run)
     whole = run_contract(run) == WN_CONTRACT
     o23 = load_o32(run) if whole else load_o23(run)
-    if o23 is not None and not whole and kind not in (KIND_WC, KIND_LIST):
+    if o23 is not None and not whole and kind not in O23_KINDS:
         raise WcRunError(f"{run}: decision O23 is recorded for a {kind} run, which it never names")
     checked = checked_sites(run)
     inputs = _verification_inputs(run)
@@ -1842,6 +2039,7 @@ def cmd_build(run: Path, *, first_batch: int, batch_size: int = wc4.BATCH_SIZE) 
             inputs.get(label, []),
             base=site.base,
             whole_judged=site.whole_judged,
+            pinned=site.pinned,
         )
         if status is None:
             raise WcRunError(
@@ -1873,7 +2071,9 @@ def cmd_build(run: Path, *, first_batch: int, batch_size: int = wc4.BATCH_SIZE) 
         )
         records[label] = record
         problems = wc4.wc_problems(
-            outcome.description, outcome.raw_data, marking=outcome.evidence["marking"]["old"]
+            outcome.description,
+            outcome.raw_data,
+            marking=wc4.written_marking(outcome.evidence["marking"]),
         ) + wc4.evidence_problems(outcome.evidence, outcome.description, outcome.raw_data)
         why_not = (
             whole_judged_why(site, inputs.get(label, []))
@@ -1885,6 +2085,8 @@ def cmd_build(run: Path, *, first_batch: int, batch_size: int = wc4.BATCH_SIZE) 
             why_not = o23["excluded"][label] if whole else O23_EXCLUDED
         if whole:
             problems = _whole_judged_open(problems, planned=why_not is None, judged=o23 is not None)
+        if why_not in NEVER_WRITTEN:
+            problems = []  # what breaks is the reason it is not planned
         if problems:
             raise WcRunError(f"{label}: the outcome breaks the lane's invariants: {problems}")
         if why_not is None:
@@ -1996,12 +2198,22 @@ def whole_judged_why(site: Checked, rounds: Sequence[Mapping[str, Any]]) -> str 
         site.decisions, site.quotes, rounds, whole_judged=True
     )
     problem = A2.publish_problem([str(d.text) for d in decisions if d.kept], site.entry["called"])
+    if problem is None and sum(d.kept for d in decisions) < _sound(site.entry):
+        problem = O32_FEWER
     if "repair" in site.entry:
         return problem
     confirmed = record["status"] == wc4.VerifyStatus.VERIFIED.value and all(
         d.kept for d in decisions
     )
-    return None if confirmed and problem is None else O32_TO_REPAIR
+    if confirmed and problem in (None, O32_FEWER):  # a whole text that is too few has no objection
+        return problem
+    return O32_TO_REPAIR
+
+
+def _sound(entry: Mapping[str, Any]) -> int:
+    """How many judged sentences the site's new text needs beyond `answers_o32.publish_problem`: those
+    of the replaced text without a finding (decision O34), none for a site that had no text."""
+    return wc4.sound_sentences(entry["replace"]) if "replace" in entry else 0
 
 
 def _whole_judged_open(problems: Sequence[str], *, planned: bool, judged: bool) -> list[str]:
@@ -2044,7 +2256,12 @@ def _not_planned(
     whole site stays as it is, its other new sentences included: the verified text is the one
     with the single position in it, and any write would make the text an enriched one, which no
     later run asks (`enrich.classify`, `enriched-before`) - the site could never take its dispute
-    text. Unwritten, a new run asks it again."""
+    text. Unwritten, a new run asks it again. A lane-W or lane-S text (decision O33) that lost a
+    sentence for a reason the rule does not know is `unproven-drop`: it stays as it is."""
+    if outcome.evidence["decision"] == wc4.EVIDENCE_DECISION_PINNED and wc4.pinned_problems(
+        outcome.evidence
+    ):
+        return UNPROVEN_DROP
     if kind == KIND_WN and outcome.description is None:
         return "empty"
     if kind == KIND_ENRICH and outcome.description is None:
@@ -2144,7 +2361,11 @@ def verify_prompt(
     question = P2.VERIFY_QUESTION_WN if kind == KIND_WN else P.VERIFY_QUESTION
     if contract_of(entry) == WN_CONTRACT:
         question = P3.VERIFY_QUESTION
+    pinned: dict[str, str] = {}
+    if is_pinned(entry):
+        question, pinned = PP.VERIFY_QUESTION, {"sources": _pinned_sources(entry["plan_site"])}
     return question.format(
+        **pinned,
         site=site_block(M.PlanSite.from_dict(entry["plan_site"])),
         kept=_kept_lines(kept),
         dropped=_dropped_lines(dropped),
@@ -2168,6 +2389,7 @@ def _asked_again(
             rounds[:index],
             base=site.base,
             whole_judged=site.whole_judged,
+            pinned=site.pinned,
         )
         asked = OH.prompt_sha256(verify_prompt(site.entry, state, site.quotes, kind))
         if asked != given["prompt_sha256"]:
@@ -2205,6 +2427,7 @@ def cmd_verify_export(run: Path, handoff: Path, *, batch_size: int) -> dict[str,
             inputs.get(label, []),
             base=site.base,
             whole_judged=site.whole_judged,
+            pinned=site.pinned,
         )
         if status is not None:
             continue
@@ -2261,7 +2484,8 @@ def verify_brief(run: Path, handoff: Path, batch_id: str) -> str:
     shown = _shown(handoff)
     role_name = verify_role(run)
     second = run_contract(run) == WN_CONTRACT
-    return (P3.VERIFY_BRIEF if second else P.VERIFY_BRIEF).format(
+    first = PP.VERIFY_BRIEF if _has_pinned(run) else P.VERIFY_BRIEF
+    return (P3.VERIFY_BRIEF if second else first).format(
         **_role_fields(role_name),
         batch=batch_id,
         round=record["round"],
@@ -2350,6 +2574,7 @@ def cmd_verify_import(
             earlier.get(label, []),
             base=site.base,
             whole_judged=site.whole_judged,
+            pinned=site.pinned,
         )
         if status is not None or len(derived) != number - 1:
             raise WcRunError(f"{label} is not due at {stage}: its check or verification moved")
@@ -2427,6 +2652,7 @@ def cmd_verify_import(
             [*earlier.get(label, []), given],
             base=site.base,
             whole_judged=site.whole_judged,
+            pinned=site.pinned,
         )
         states["due for verify2" if status is None else status.value] += 1
         rows.append({"site_id": label, **given})
@@ -2460,7 +2686,11 @@ def judge_prompt(final: Mapping[str, Any], site: M.PlanSite, kind: str = KIND_WC
     question = P2.JUDGE_QUESTION_WN if kind == KIND_WN else P.JUDGE_QUESTION
     if final["evidence"]["decision"] in wc4.WHOLE_JUDGED_DECISIONS:
         question = P3.JUDGE_QUESTION
+    pinned: dict[str, str] = {}
+    if final["evidence"]["decision"] == wc4.EVIDENCE_DECISION_PINNED:
+        question, pinned = PP.JUDGE_QUESTION, {"sources": _pinned_sources(site.to_dict())}
     return question.format(
+        **pinned,
         site=site_block(site),
         kept=_kept_lines(kept),
         dropped=_dropped_lines(dropped),
@@ -2585,7 +2815,8 @@ def judge_brief(run: Path, handoff: Path, batch_id: str) -> str:
         raise WcRunError(f"{batch_id} is no batch of {handoff}")
     shown = _shown(handoff)
     second = run_contract(run) == WN_CONTRACT
-    return (P3.JUDGE_BRIEF if second else P.JUDGE_BRIEF).format(
+    first = PP.JUDGE_BRIEF if _has_pinned(run) else P.JUDGE_BRIEF
+    return (P3.JUDGE_BRIEF if second else first).format(
         **_role_fields(ROLE_JUDGE),
         batch=batch_id,
         count=len(record["batches"][batch_id]),
@@ -2882,7 +3113,7 @@ def o23_decision(run: Path) -> dict[str, Any]:
     result = json.loads(result_path.read_text(encoding="utf-8"))
     population = json.loads((run / POPULATION_FILE).read_text(encoding="utf-8"))
     kind = run_kind(run)
-    if kind not in (KIND_WC, KIND_LIST):
+    if kind not in O23_KINDS:
         raise WcRunError(f"{run}: decision O23 names lane WC's chunks, not a {kind} run")
     if population["pilot"] is not None or record.get("sample") is None:
         raise WcRunError(f"{run}: a pilot is judged whole; O23 decides a chunk's sampled judge")
@@ -2906,6 +3137,11 @@ def o23_decision(run: Path) -> dict[str, Any]:
         for item in row["items"]:
             if item["kind"] != "kept":
                 continue
+            if (
+                final["evidence"]["decision"] == wc4.EVIDENCE_DECISION_PINNED
+                and wc4.proven_verdict(item) == wc4.SUPPORTED
+            ):
+                continue  # O33: an objection without a found quote takes nothing from this text
             if item["verdict"] in O23_DROPS:
                 drops[str(kept[item["number"] - 1])] = O23_DROPS[item["verdict"]]
             elif item["verdict"] != wc4.SUPPORTED:
@@ -2990,10 +3226,11 @@ def load_o23(run: Path) -> dict[str, Any] | None:
 
 
 def o32_site(
-    decisions: Sequence[wc4.Decision], row: Mapping[str, Any], called: str | None
+    decisions: Sequence[wc4.Decision], row: Mapping[str, Any], called: str | None, sound: int = 0
 ) -> tuple[dict[int, str], str | None]:
     """Decision O32 over one judged text: the kept sentences the judge (`row` of `JUDGED.jsonl`) did not
-    call SUPPORTED, each with its reason, and why what is left is not published (`None`: it is)."""
+    call SUPPORTED, each with its reason, and why what is left is not published (`None`: it is).
+    `sound`: the sentences without a finding of the text it would replace (`_sound`, O34)."""
     kept = wc4.kept_numbers(decisions)
     drops = {
         kept[item["number"] - 1]: O23_DROPS[item["verdict"]]
@@ -3002,6 +3239,8 @@ def o32_site(
     }
     left = [str(decisions[n - 1].text) for n in kept if n not in drops]
     why = A2.publish_problem(left, called)
+    if why is None and len(left) < sound:
+        why = O32_FEWER
     if why is None and not (row["coherent_without"] if drops else row["coherent"]):
         why = O32_INCOHERENT
     return drops, why
@@ -3011,7 +3250,8 @@ def o32_decision(run: Path) -> dict[str, Any]:
     """Decision O32 for a contract-2 run, computed from the verdict as imported over the plan it
     judged (unchanged since, `plan_sha256`): per judged site - every site of that plan - the kept
     sentences the judge did not call SUPPORTED, and in `excluded` why a site is not written: what is
-    left has fewer than two sentences or none that names the site (`answers_o32.publish_problem`), or
+    left has fewer than two sentences or none that names the site (`answers_o32.publish_problem`), has
+    fewer than the text it would replace has without a finding (`O32_FEWER`, decision O34), or
     does not read as one text (`coherent_without`; `coherent` where nothing is taken out). An
     excluded text goes to the repair round after the judge, once. A DROP_WRONG adds nothing back."""
     round_path, result_path = run / JUDGE_DIR / "ROUND.json", run / JUDGE_DIR / "RESULT.json"
@@ -3038,7 +3278,7 @@ def o32_decision(run: Path) -> dict[str, Any]:
     for label, row in sorted(judged.items()):
         final = finals[label]
         decisions, _ = wc4.decisions_of(final["evidence"])
-        drops, why = o32_site(decisions, row, entries[label]["called"])
+        drops, why = o32_site(decisions, row, entries[label]["called"], _sound(entries[label]))
         if why is not None:
             excluded[label] = why
         sites[label] = {
@@ -3324,6 +3564,8 @@ def _repairable(run: Path, after: str) -> dict[str, tuple[Checked, list[dict[str
                 wc4.kept_numbers(decisions),
                 [d.n for d in decisions if not d.kept],
             )
+        if not objections and O32_FEWER in (why, (o32 or {"excluded": {}})["excluded"].get(label)):
+            continue  # nobody objected to a sentence of it, there is only less of it: the old one stays
         out[label] = (site, objections)
     return out
 
@@ -4041,6 +4283,113 @@ def cmd_minimax_sites(
     return report
 
 
+# ------------------------------------------------------------------------------------ the review's findings
+REASONS_SUFFIX = ".reasons.jsonl"
+
+
+def _review(run: Path, findings: Path) -> tuple[dict[str, Any], dict[str, Any], Counter[str]]:
+    """`(rows by site, findings by site, left out by reason)`: the site review's description findings
+    that hold for the live texts of the run's read (`review_findings.split`)."""
+    rows = {
+        row["id"]: row
+        for row in read_jsonl(run / ROWS_FILE)
+        if not hidden(row) and not wc4.is_empty(row["description"])
+    }
+    sentences: dict[str, Sequence[str]] = {}
+    for site_id, row in rows.items():
+        try:
+            sentences[site_id] = wc4.checked_sentences(row["description"])
+        except wc4.WcError:
+            continue  # `_classify` names it `not-splittable`; the review could not number it either
+    found, skipped = RV.split(findings, sentences)
+    return rows, found, skipped
+
+
+def cmd_replace_sites(
+    run: Path, findings: Path, out: Path, *, thin: bool = False
+) -> dict[str, Any]:
+    """The list and the reasons (`<out>.reasons.jsonl`) of a replacement run (decision O34): every
+    site whose text the site review noted something about and, with `thin`, every other text under
+    300 characters, as far as `_classify_replaced` asks it. The report counts the rest by reason; a
+    `phase4-text` among them goes to a site-list run instead (`review-defects`)."""
+    rows, found, skipped = _review(run, findings)
+    reasons: dict[str, dict[str, Any]] = {}
+    for site_id, row in rows.items():
+        short = E.is_thin(row["description"])
+        if site_id not in found and not (thin and short):
+            continue
+        said = [f"under {E.THIN_CHARS} characters"] if short else []
+        if site_id in found:
+            of = len(wc4.checked_sentences(row["description"]))
+            said = [RV.reason(found[site_id], of), *said]
+        reasons[site_id] = {
+            "site_id": site_id,
+            "desc_sha256": row["description_sha256"],
+            "reason": "; ".join(said),
+            "flawed": RV.flawed(found[site_id]) if site_id in found else [],
+        }
+    asked, listed = population(
+        list(rows.values()),
+        excluded=set(),
+        earlier=set(),
+        kind=KIND_WN,
+        only=set(reasons),
+        replace=reasons,
+    )
+    ids = [entry["site_id"] for entry in asked]
+    path = out.with_name(out.name + REASONS_SUFFIX)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    RF.write_jsonl(path, [reasons[site_id] for site_id in ids])
+    return _write_list(
+        out,
+        ids,
+        {
+            "read": json.loads((run / READ_FILE).read_text(encoding="utf-8")),
+            "findings": {"path": _shown(findings), "sha256": _sha256(findings)},
+            "findings_left_out": dict(sorted(skipped.items())),
+            "thin": thin,
+            "sites": len(ids),
+            "by_marking": dict(sorted(Counter(entry["marking"] for entry in asked).items())),
+            "refused": {why: sorted(refused) for why, refused in sorted(listed.items())},
+            "reasons": {"path": _shown(path), "sha256": _sha256(path)},
+        },
+    )
+
+
+def cmd_review_defects(
+    run: Path, findings: Path, out: Path, *, only: Path | None = None
+) -> dict[str, Any]:
+    """The site review's description findings as `DESCRIPTION_DEFECTS` lines for `defect-sites`
+    (`review_findings.defect_lines`), of the sites `only` lists when it is given."""
+    rows, found, skipped = _review(run, findings)
+    wanted = set(found) if only is None else _ids(only)
+    lines: list[dict[str, Any]] = []
+    markings: Counter[str] = Counter()
+    for site_id in sorted(wanted & set(found)):
+        site = plan4.plan_site(plan_row(rows[site_id]), flags=frozenset())
+        marking = wc4.old_marking(site, listed=True).value
+        markings[marking] += 1
+        lines += RV.defect_lines(
+            found[site_id],
+            name=site.name,
+            marking=marking,
+            desc_sha256=rows[site_id]["description_sha256"],
+        )
+    if not lines:
+        raise WcRunError(f"{findings}: no finding about a live text of this run's read")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    RF.write_jsonl(out, lines)
+    return {
+        "out": _shown(out),
+        "sha256": _sha256(out),
+        "sites": len(wanted & set(found)),
+        "lines": len(lines),
+        "by_marking": dict(sorted(markings.items())),
+        "findings_left_out": dict(sorted(skipped.items())),
+        "listed_without_finding": sorted(wanted - set(found)) if only is not None else [],
+    }
+
+
 # ------------------------------------------------------------------------------------ the CLI
 def _print(payload: Any) -> None:
     print(json.dumps(payload, ensure_ascii=False, indent=1, sort_keys=True))
@@ -4074,6 +4423,8 @@ def build_parser() -> argparse.ArgumentParser:
         ("defect-closure", "what an adversarial second check decided, for the audit log"),
         ("minimax-sites", "a site list: the texts MiniMax answers shaped and that still stand"),
         ("defect-population", "the description-defect population now and the list left to ask"),
+        ("replace-sites", "the list and the reasons of a replacement run (export --wn --replace)"),
+        ("review-defects", "the site review's description findings as DESCRIPTION_DEFECTS lines"),
     ):
         command = sub.add_parser(name, help=text)
         command.add_argument("--run-dir", required=True, type=Path)
@@ -4088,6 +4439,8 @@ def build_parser() -> argparse.ArgumentParser:
             "defect-closure",
             "minimax-sites",
             "defect-population",
+            "replace-sites",
+            "review-defects",
         ):
             command.add_argument("--handoff", required=True, type=Path)
         if name in (
@@ -4131,6 +4484,7 @@ def build_parser() -> argparse.ArgumentParser:
             command.add_argument("--sites", type=Path, default=None)
             command.add_argument("--wn", action="store_true")
             command.add_argument("--leads", type=Path, default=None)
+            command.add_argument("--replace", type=Path, default=None)
             command.add_argument("--enrich", action="store_true")
             command.add_argument("--disputes", type=Path, default=None)
             command.add_argument("--defects", type=Path, default=None)
@@ -4171,6 +4525,13 @@ def build_parser() -> argparse.ArgumentParser:
             command.add_argument("--asked", type=Path, action="append", default=[])
             command.add_argument("--lost", type=Path, action="append", default=[])
             command.add_argument("--out", type=Path, required=True)
+        if name in ("replace-sites", "review-defects"):
+            command.add_argument("--findings", type=Path, required=True)
+            command.add_argument("--out", type=Path, required=True)
+        if name == "replace-sites":
+            command.add_argument("--thin", action="store_true")
+        if name == "review-defects":
+            command.add_argument("--only", type=Path, default=None)
     return parser
 
 
@@ -4198,6 +4559,7 @@ def run_command(args: argparse.Namespace) -> int:
                 enrich=args.enrich,
                 disputes=args.disputes,
                 leads=args.leads,
+                replace=args.replace,
             )
         )
     elif command == "revise-export":
@@ -4281,6 +4643,11 @@ def run_command(args: argparse.Namespace) -> int:
         )
     elif command == "defect-population":
         _print(cmd_defect_population(run, args.defects, args.out, asked=args.asked, lost=args.lost))
+    elif command == "replace-sites":
+        report = cmd_replace_sites(run, args.findings, args.out, thin=args.thin)
+        _print({**report, "refused": {why: len(ids) for why, ids in report["refused"].items()}})
+    elif command == "review-defects":
+        _print(cmd_review_defects(run, args.findings, args.out, only=args.only))
     return 0
 
 

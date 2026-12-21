@@ -143,5 +143,24 @@ def leads_block(leads: Mapping[str, Any] | None) -> str:
     return out
 
 
+def stored_text(sentences: Sequence[str]) -> dict[str, Any]:
+    """The live text as a lead when no run has it on record: its sentences alone."""
+    return {
+        "run": None,
+        "sentences": [
+            {"text": text, "kept": True, "reason": None, "note": None, "quotes": []}
+            for text in sentences
+        ],
+    }
+
+
+def replaces_block(replaced: Mapping[str, Any] | None) -> str:
+    """What a writer is told whose text replaces a stored one (`wc4.replaced_record`), else empty."""
+    if replaced is None:
+        return ""
+    sound = max(wc4.MIN_PUBLISHED, wc4.sound_sentences(replaced))
+    return O32.REPLACES.format(reason=replaced["reason"], sound=sound)
+
+
 def _quote_lines(quotes: Sequence[Mapping[str, str]]) -> str:
     return "".join(f'    quote on record: "{q["quote"]}" - {q["url"]}\n' for q in quotes)

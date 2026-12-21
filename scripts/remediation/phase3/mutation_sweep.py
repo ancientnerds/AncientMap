@@ -23095,7 +23095,7 @@ WC_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "wc cli: a sentence whose quote failed counts",
         WC_CLI,
-        "        counted = answer.verdict is wc4.Verdict.DROP or not failed\n",
+        "        counted = (answer.verdict is wc4.Verdict.DROP and not pinned) or not failed\n",
         "        counted = True  # mutant\n",
         WC_TEST,
         WC_REASK,
@@ -23169,7 +23169,7 @@ WC_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "wc write4: the WC invariants are not asked of the plan",
         P4_WRITE,
-        '            wc4.wc_problems(left, new, marking=marking["old"])\n',
+        "            wc4.wc_problems(left, new, marking=wc4.written_marking(marking))\n",
         "            []  # mutant\n",
         WC_WRITE_TEST,
         WC_PLAN_RULES,
@@ -24014,6 +24014,7 @@ WCR_VOID = "scripts/remediation/wc/void.py"
 WCR_CAL = "scripts/remediation/wc/calibration.py"
 WCR_ROLES_TEST = "tests/remediation/test_wc_roles.py"
 WN_O32_TEST = "tests/remediation/test_wn_o32.py"
+TEXTS2_TEST = "tests/remediation/test_texts2.py"
 WCR_VOID_TEST = "tests/remediation/test_wc_void.py"
 WCR_REPAIRS_TEST = "tests/remediation/test_wc_repairs.py"
 WCR_POPULATION_TEST = "tests/remediation/test_wc_desc_population.py"
@@ -24801,8 +24802,8 @@ WCR_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "o32 cli: a doubted first text goes to the judge without its repair",
         WCR_CLI,
-        "    return None if confirmed and problem is None else O32_TO_REPAIR\n",
-        "    return problem  # mutant\n",
+        "    if confirmed and problem in (None, O32_FEWER):",
+        "    if problem in (None, O32_FEWER):",
         WN_O32_TEST,
         "test_a_doubted_text_is_repaired_and_a_confirmed_one_goes_to_the_judge",
     ),
@@ -24845,6 +24846,87 @@ WCR_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
         "    if not sentences:  # mutant\n",
         WN_O32_TEST,
         "test_a_repaired_text_is_published_and_names_every_answer_that_shaped_it",
+    ),
+    # -- decisions O33 and O34: the pinned article's text, the replaced text (2026-12-22) ---------
+    (
+        "texts2 wc4: fewer judged sentences replace a sound text",
+        WC4_FILE,
+        '    elif evidence["kept"] < sound_sentences(record):\n',
+        '    elif False:  # mutant\n',
+        TEXTS2_TEST,
+        "test_fewer_judged_sentences_than_sound_old_ones_are_refused_by_the_writer",
+    ),
+    (
+        "texts2 cli: a judge may leave less than the old text",
+        WC_CLI,
+        '    if why is None and len(left) < sound:\n',
+        '    if False:  # mutant\n',
+        TEXTS2_TEST,
+        "test_the_old_text_stays_where_the_new_one_has_fewer_sound_sentences",
+    ),
+    (
+        "texts2 cli: a text that moved since is replaced",
+        WC_CLI,
+        '    if M.text_sha256(str(site.description)) != replaced["desc_sha256"]:\n',
+        '    if False:  # mutant\n',
+        TEXTS2_TEST,
+        "test_a_replacement_run_says_why_and_never_guesses",
+    ),
+    (
+        "texts2 write4: the old lane is asked of a replacement",
+        P4_WRITE,
+        '        f"                   CASE CASE WHEN {replaced} THEN \'web\'",\n',
+        '        "                   CASE CASE WHEN false THEN \'web\'",  # mutant\n',
+        TEXTS2_TEST,
+        "test_the_sql_holds_a_replacement_to_lane_n_and_to_a_text",
+    ),
+    (
+        "texts2 wc4: an unproven WRONG drops a pinned sentence",
+        WC4_FILE,
+        '    return WRONG if verdict["verdict"] == WRONG and verdict["quotes_found"] else SUPPORTED\n',
+        '    return WRONG if verdict["verdict"] == WRONG else SUPPORTED  # mutant\n',
+        TEXTS2_TEST,
+        "test_only_a_proven_reason_takes_a_sentence_from_a_pinned_text",
+    ),
+    (
+        "texts2 cli: a contradiction nobody found counts",
+        WC_CLI,
+        '        counted = (answer.verdict is wc4.Verdict.DROP and not pinned) or not failed\n',
+        '        counted = answer.verdict is wc4.Verdict.DROP or not failed  # mutant\n',
+        TEXTS2_TEST,
+        "test_only_a_proven_reason_takes_a_sentence_from_a_pinned_text",
+    ),
+    (
+        "texts2 wc4: any reason drops a pinned sentence",
+        WC4_FILE,
+        '        elif reason not in _PINNED_DROPS:\n',
+        '        elif False:  # mutant\n',
+        TEXTS2_TEST,
+        "test_the_writer_refuses_a_drop_the_rule_does_not_know",
+    ),
+    (
+        "texts2 enrich: a text the judge shortened is unchecked",
+        "scripts/remediation/wc/enrich.py",
+        '            check.verified_sha256 != digest and check.judged is None\n',
+        '            check.verified_sha256 != digest  # mutant\n',
+        TEXTS2_TEST,
+        "test_a_text_the_judge_shortened_is_a_checked_text",
+    ),
+    (
+        "texts2 wc4: one position of a dispute is written",
+        WC4_FILE,
+        '    missing = sorted({DISPUTE_A, DISPUTE_B} - kept)\n',
+        '    missing: list[str] = []  # mutant\n',
+        TEXTS2_TEST,
+        "test_a_judge_who_takes_one_position_takes_the_whole_dispute_text",
+    ),
+    (
+        "texts2 cli: a pinned question claims a web check",
+        WC_CLI,
+        '            defects=defects_block(entry.get("defects"), neutral=True),\n        )\n',
+        '            defects=defects_block(entry.get("defects")),  # mutant\n        )\n',
+        TEXTS2_TEST,
+        "test_a_claim_a_web_check_reported_is_told_as_one_under_the_rule",
     ),
     # ── fix round: the calibration's pass conditions are sealed with its threshold ──────────────
     (
@@ -26038,8 +26120,8 @@ ENRICH_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "enrich wc4: the record's verified text is not the new text",
         ENRICH_WC4,
-        '        verified_sha256=rounds[-1]["text_sha256"],\n    )\n\n\ndef union_ai_system',
-        "        verified_sha256=M.text_sha256(base.text),  # mutant\n    )\n\n\ndef union_ai_system",
+        '        verified_sha256=rounds[-1]["text_sha256"],\n        judged={"decision": O23_DECISION, "dropped": dropped} if dropped else None,\n    )\n\n\ndef union_ai_system',
+        "        verified_sha256=M.text_sha256(base.text),  # mutant\n        judged=None,\n    )\n\n\ndef union_ai_system",
         ENRICH_MODEL_TEST,
         "test_the_built_pair_of_every_base_holds_the_lane_s_invariants",
     ),
@@ -26201,8 +26283,8 @@ ENRICH_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "enrich enrich: an unchecked March text is enriched",
         ENRICH_MODULE,
-        '        if check.desc_sha256 != digest or check.verified_sha256 != digest:\n            return "unchecked-text", None, ()\n',
-        '        if False:  # mutant\n            return "unchecked-text", None, ()\n',
+        "        if check.desc_sha256 != digest or (\n",
+        "        if False and (  # mutant\n",
         ENRICH_MODEL_TEST,
         "test_a_checked_march_text_and_a_lane_n_text_are_asked_under_their_marking",
     ),
@@ -26670,8 +26752,8 @@ ENRICH_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "enrich wc4: the acceptance takes the stored record's writer",
         ENRICH_WC4,
-        '            writer=evidence["checker"],\n        )\n    except (KeyError, TypeError, ValueError) as exc:\n        return [*problems, f"the enrichment record does not read: {exc}"]\n',
-        '            writer=stored.writer,  # mutant\n        )\n    except (KeyError, TypeError, ValueError) as exc:\n        return [*problems, f"the enrichment record does not read: {exc}"]\n',
+        '            writer=evidence["checker"],\n            judge=evidence.get(JUDGE_KEY),\n        )\n    except (KeyError, TypeError, ValueError) as exc:\n        return [*problems, f"the enrichment record does not read: {exc}"]\n',
+        '            writer=stored.writer,  # mutant\n            judge=evidence.get(JUDGE_KEY),\n        )\n    except (KeyError, TypeError, ValueError) as exc:\n        return [*problems, f"the enrichment record does not read: {exc}"]\n',
         ENRICH_MODEL_TEST,
         "test_the_acceptance_holds_the_base_the_writer_and_the_disclosure_to_the_evidence",
     ),

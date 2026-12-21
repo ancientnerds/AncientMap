@@ -836,10 +836,10 @@ def wc_evidence_sql(pks: Sequence[str], stamp_like: str) -> str:
 
 
 def wc_markings(evidence_rows: Sequence[Mapping[str, Any]]) -> dict[str, str]:
-    """Each site's recorded old marking (`marking.old`) from the evidence of its last WC write: what
-    provenance the written text carries (`wc4.wc_problems`, `marking`)."""
+    """Each site's recorded marking from the evidence of its last WC write: what provenance the
+    written text carries (`wc4.written_marking`: `marking.old`, or lane N's for a replacement)."""
     return {
-        str(row["row_pk"]): str(row["evidence"]["marking"]["old"])
+        str(row["row_pk"]): wc4.written_marking(row["evidence"]["marking"])
         for row in sorted(evidence_rows, key=lambda row: row["id"])
     }
 

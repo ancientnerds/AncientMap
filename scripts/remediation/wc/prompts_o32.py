@@ -129,6 +129,16 @@ know where to look, and check each one as if you had never read it)
 LEADS_OLD = "An earlier text of this database, sentence by sentence:\n"
 LEADS_FINDINGS = "What a review of the site's record noted:\n"
 
+#: The same part of the question for a text that replaces one on the page (decision O34).
+REPLACES = """
+YOUR TEXT WOULD REPLACE ONE THAT IS ON THE PAGE NOW ({reason}). It takes its place only if, after both \
+checks, at least {sound} of your sentences stand: that is how many sentences of the old text have no \
+finding, and a visitor must not lose by the change. So look for what is sound in the old text in your own \
+sources and say it, right and in your own words, and set right what is wrong in it. Where your sources \
+carry more than {sound} sentences, write one or two more, within the limit of the rules. A sentence that only fills the count is worse \
+than a shorter text: the old one then stays.
+"""
+
 # ------------------------------------------------------------------ the repair question
 #: One question per site whose text drew an objection. `{after}` says who read it last.
 REVISE_QUESTION = (

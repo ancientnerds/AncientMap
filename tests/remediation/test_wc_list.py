@@ -153,7 +153,7 @@ def _export(run: Path, tmp_path: Path, ids, **kw):
     listing.write_text("".join(f"{i}\n" for i in ids) + "\n", encoding="utf-8")
     return cli.cmd_export(
         run, tmp_path / "h", batch_size=5, exclude=None, after=[], pilot=None, seed=None,
-        sites=listing, **kw,
+        sites=listing, **{"list_rule": None, **kw},
     )  # fmt: skip
 
 

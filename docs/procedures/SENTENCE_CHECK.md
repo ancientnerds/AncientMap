@@ -817,6 +817,28 @@ run's pilot, not a site-list run's"). A list run may itself be a pilot (`export 
 judged by section 4's judge, named after the plain pilot) if a measurement of Phase-4 texts under this
 check is wanted before the rest is written; a list run needs no pilot of its own to be written.
 
+### 11.4 A text of lane W or S is judged on its pinned article (decision O33, 2026-12-21)
+
+Under the questions above a Wikipedia sentence stayed only when a second source supported every claim of it, and
+the agent was told that a web check had found an error, whether one had or not. That kept 32 % of the sentences. A
+list run exported since 2026-12-21 records `rule: O33` per text of lane W or S (and in `POPULATION.json` when it
+asks one) and takes the texts of `wc/prompts_pinned.py` for check, verification, judge and briefs. Every other
+marking, and every run exported before, keeps its questions byte for byte.
+
+- **A sentence goes for three reasons only:** a source contradicts it, it is about another place (`contradicted`,
+  `other-place`: each with a quote), or it has lost its referent (`referent-lost`, no quote). "Unsupported" is no
+  reason; the parser refuses it. A drop whose quote code does not find does not count: it is asked again once,
+  then the sentence is `unverified` and the site is not written.
+- **The verifier and the judge have the same rule**: only a WRONG whose quote code finds takes a sentence; an
+  UNSUPPORTED, or a WRONG on a quote no page holds, is recorded and takes nothing (`wc4.proven_verdict`).
+- **`unproven-drop`** (`SUMMARY.json` `not_planned`): the text would have lost a sentence for a reason the rule does
+  not know, or a verifier cleared it. It stays as it is. The writer and the acceptance ask the same of the evidence
+  (`wc4.pinned_problems`, decision text `wc4.EVIDENCE_DECISION_PINNED`).
+- **The offline review's findings come in as defects:** `review-defects --findings F --out D` writes them as
+  `DESCRIPTION_DEFECTS` lines (stage `site-review`), then `defect-sites` and `export --sites --defects` as in 11.3.
+  The question says that an agent read the text offline without a web check; a line that comes from a web check
+  says so itself. A finding whose sentence is no longer the live one is left out and counted.
+
 ## 12. Lane WN: a description for a site that has none ("Neu aus Webquellen", 2026-10-01)
 
 Owner decision (4): a site left without a description gets a short one that an agent writes **only from
@@ -1131,10 +1153,43 @@ stop. The gate takes the plans as in 12.6, in any order among the WN plans, and 
 written on decision O32`. `judge-import` measures as before and fails only on a judge who is not
 independent.
 
-**What the replacement of an existing text needs** (the next part): `export --wn` asks the sites
-`population` gives for `KIND_WN` (no description); the evidence decision is chosen in `outcome_of`
-(`wc4.WHOLE_JUDGED_DECISIONS` lists the ones read by the O32 rule), the provenance in
-`wc4.written_raw_data` by the marking; `leads` already carries the live text of a site that has one.
+### 12.8 A flawed text is replaced, not patched (decision O34, 2026-12-22)
+
+The chain of 12.7 over sites that **have** a text of lane L or N, or one under 300 characters of any lane. The old text
+stays live until the new one is written; the write is one journalled change old to new.
+
+    $C replace-sites --run-dir $RUNS/$R --findings F [--thin] --out LIST    # LIST, LIST.reasons.jsonl, LIST.report.json
+    $C export --run-dir $RUNS/$R --handoff $H/$R-w --wn --sites LIST --replace LIST.reasons.jsonl [--leads L]
+    #   from here on every command of 12.7, unchanged
+
+- **The reasons** (`{site_id, desc_sha256, reason, flawed}`, one row per listed site) say why the text is replaced and
+  which of its sentences have a finding. `replace-sites` writes them from the site review's description findings
+  (and, with `--thin`, for every other text under 300 characters); another source writes the same four keys.
+- **Refused, by reason:** `text-changed-since` (the reason was written about another text), `phase4-text` and
+  `unclaimed-text` (300 characters and more: a list run repairs them), `too-many-sound-sentences` (more than the
+  eight a new text may have), and what no list run can read (11.1; an enriched text is `enriched-text`).
+- **The bar:** the new text needs at least as many judged sentences as the old one has without a finding, else
+  `fewer-than-the-old-text` and nothing is written. The writer is told the number (`prompts_o32.REPLACES`) and gets the
+  old sentences as leads. Build, `judge-drops`, writer and acceptance ask it (`wc4.replacement_problems`). Such a site,
+  one without a new text and one whose text stays incoherent keep the old text; sentences proven wrong in it are then
+  dropped by a list run (`review-defects --only`, `defect-sites --proven-only`).
+- **What is written:** lane N's provenance and citations over the new text, the check record of the new run in place of
+  the old one, evidence decision `wc4.EVIDENCE_DECISION_REPLACE`, `evidence.marking` = the old marking plus `replaced`
+  (`{reason, of, flawed}`). `wc4.written_marking` is the one place that says which lane the written text is.
+  Invariant 6 holds such a row to lane N, to a description and to a provenance (its expression ran on production's
+  Postgres in a read-only transaction over CTE rows, 18 cases; `pg_throwaway_check.py check_replacement` runs the whole
+  transaction where Docker is up).
+
+Measured 2026-12-21 23:41 UTC, 4,866 visible sites (4,543 with a text, 1,041 of them under 300 characters):
+
+| run | accepted | refused |
+| --- | --- | --- |
+| `export --wn` | 323 | `has-description` 4,543 |
+| `export --wn --replace` | 2,051 (L 1,800, W/S 233, N 14, `march-unmarked` 2, `unclaimed` 2; all 1,041 thin ones among them) | `phase4-text` 2,489, `unclaimed-text` 2, `provenance-misaligned` 1 |
+| `export --sites` | 4,542 (W/S under O33 2,722, L 1,800, N 14, `unclaimed` 4, `march-unmarked` 2) | `no-description` 323, `provenance-misaligned` 1 |
+| `export --enrich --sites` | 4,535 (W/S 2,722, L 1,799, N 14) | `no-description` 323, `no-provenance` 6, `base-not-enrichable` 1, `provenance-misaligned` 1 |
+
+"Accepted" is what the text's state allows with no finding named; a site is still listed for a reason.
 
 ## 13. Gates of the code, what changed, known limits (2026-10-01, worktree `wip/wn`, base `wip/model-stamp`)
 
@@ -1882,6 +1937,14 @@ the final decisions are the verified ones less the drops), `wc4.wc_problems` acc
 verified one only beside a `judged` record, and the transaction's invariant 5 exempts `verified_sha256` only where
 the check record's `judged` and the plan row's `evidence.judge` both name O23. Unsampled sites can still carry a wrong
 sentence the chain missed: the final report gives the judge's measured rate per chunk, not a claim that they are clean.
+
+**Since 2026-12-22 lane E takes O23 too** (a chunk of `export --enrich`; a pilot stays judged whole). An open question
+the judge calls INVENTED goes as `judge-unsupported`; the enrichment record names the drops (`judged`, as the check
+record does) and invariant 5 holds it the same way. A dispute text that loses one of its two positions to the judge is not
+written (`dispute-one-position`), and `wc4.dispute_problems` asks it of the writer and the acceptance as well (D21).
+A text of lane W or S under decision O33 loses only what the judge called WRONG on a quote code found (11.4). And a text
+whose check record names a judge's drops is a checked text: until then lane E refused the 50 of them as
+`unchecked-text`, because its verified text is not the served one (`enrich.classify`).
 
 ### 15.5 The defect sites (D25b): 160 on 2026-10-24
 

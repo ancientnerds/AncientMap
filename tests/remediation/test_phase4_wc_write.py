@@ -511,9 +511,14 @@ def test_a_wc_plan_is_read_strictly(tmp_path: Path) -> None:
 #: O32 (lane WN, every text judged); the two must name the same decision. Run the same way over CTE
 #: rows: plain, O23, O32 with and without drops 0; the record alone, the evidence alone, O32 beside
 #: O23 either way, another decision, a desc_sha256 mismatch, an unjudged text of another sha 1 each.
+#: Re-pinned 2026-12-22 (decision O34): invariant 6 holds the provenance of a row whose recorded marking
+#: names a replaced text to lane N whatever the old marking is, and refuses such a row without a
+#: description or without a provenance. Run the same way over CTE rows, 18 cases: every kind before the
+#: change and each old marking replaced 0; a replaced text with the old lane, without a text, without a
+#: provenance or with another text's hash, lane N without the record, and a clear beside keys 1 each.
 WC_SQL_PINS = {
     "null_tests": "b9ac358501af4a6f50a803ac6d8f24565c5c1ebb85d4403bfdfc4975c8048ea3",
-    "invariants": "14efb06f1430eb2fd7de120a0c6e8ead3d2207eed6f9c5a40afe9f523842708f",
+    "invariants": "25c655e75c4f17da068d82f4610ac8134e611115389f3891148d7ddecc1c7caf",
 }
 
 

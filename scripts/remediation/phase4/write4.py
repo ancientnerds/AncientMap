@@ -705,11 +705,12 @@ def _validate_wc_sites(rows: Sequence[Row4]) -> None:
         # disclosure that marking requires (the review of 2026-09-26: required, not only checked)
         marking = evidence["marking"]
         problems = (
-            wc4.wc_problems(left, new, marking=marking["old"])
+            wc4.wc_problems(left, new, marking=wc4.written_marking(marking))
             + wc4.old_marking_problems(marking, evidence["checked"], old)
             + wc4.disclosure_problems(marking, left, new)
+            + wc4.replacement_problems(evidence, left)
             + wc4.verification_problems(evidence, left)
-            + _phase4_problems(marking["old"], evidence, left, old, new)
+            + _phase4_problems(wc4.written_marking(marking), evidence, left, old, new)
         )
         if problems:
             raise W.WriteRefused(f"{site_id}: " + "; ".join(problems))
@@ -1943,6 +1944,8 @@ def _wc_invariants(label: str) -> list[str]:
         f"(u.raw_data -> (CASE WHEN {enriched} THEN {W._sql_text(wc4.ENRICH_KEY)} "
         f"ELSE {W._sql_text(wc4.CHECK_KEY)} END))"
     )
+    # decision O34: a new text over a stored one is lane N's (`wc4.written_marking`), never a clear
+    replaced = f"(p.evidence -> 'marking') ? {W._sql_text(wc4.REPLACED_KEY)}"
     # decision O23: a text the sampled judge's drops shortened is not the one its verifier confirmed;
     # only a check record that names the O23 drops, beside a plan row whose evidence names O23, is
     # served with a verified_sha256 of its own (COALESCE: a missing key is no exemption). Decision O32
@@ -1968,14 +1971,15 @@ def _wc_invariants(label: str) -> list[str]:
         "",
         "    -- invariant 6 (WC): a provenance beside a checked text hashes it and is the lane the",
         "    -- recorded marking calls for (L for a March text, N for a lane-WN text, the old lane for",
-        "    -- a Phase-4 text, E for an enriched one); a cleared description leaves none of the WC",
-        "    -- keys in raw_data.",
+        "    -- a Phase-4 text, E for an enriched one, N for a text that replaced another, which is",
+        "    -- there and carries it); a cleared description leaves none of the WC keys in raw_data.",
         "    SELECT count(*) INTO bad",
         f"      FROM {PLAN_TABLE} p JOIN unified_sites u ON u.id = p.site_id",
         "     WHERE p.column_name = 'raw_data' AND (",
         "           (u.raw_data ? '_description_provenance' AND (",
         "               (u.raw_data -> '_description_provenance' ->> 'lane') IS DISTINCT FROM",
-        "                   CASE p.evidence -> 'marking' ->> 'old'",
+        f"                   CASE CASE WHEN {replaced} THEN 'web'",
+        "                        ELSE p.evidence -> 'marking' ->> 'old' END",
         "                       WHEN 'none' THEN 'N' WHEN 'web' THEN 'N'",
         "                       WHEN 'phase4' THEN CASE",
         f"                           WHEN {enriched} THEN {W._sql_text(wc4.ENRICHED_LANE)}",
@@ -1985,6 +1989,8 @@ def _wc_invariants(label: str) -> list[str]:
         "                       ELSE 'L' END",
         "               OR (u.raw_data -> '_description_provenance' ->> 'desc_sha256')",
         f"                  IS DISTINCT FROM {digest}))",
+        f"        OR ({replaced} AND (u.description IS NULL",
+        "            OR (u.raw_data ? '_description_provenance') IS NOT TRUE))",
         f"        OR (u.description IS NULL AND u.raw_data ?| ARRAY[{keys}]));",
         *_raise_if(f"{label}: % site(s) break the provenance or clear invariant"),
     ]
@@ -2345,7 +2351,7 @@ def invariant_problems(stored: Mapping[str, Any], rows: Sequence[Row4]) -> list[
     provenance = raw.get(M.PROVENANCE_KEY) if isinstance(raw, dict) else None
     site = stored.get("id")
     if rows and rows[0].group is Group.WC:
-        marking = rows[0].evidence["marking"]["old"]
+        marking = wc4.written_marking(rows[0].evidence["marking"])
         return [
             f"{site}: {problem}"
             for problem in wc4.wc_problems(stored.get("description"), raw, marking=marking)

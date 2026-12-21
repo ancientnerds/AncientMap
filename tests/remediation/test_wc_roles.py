@@ -282,7 +282,7 @@ def _adversarial_export(tmp_path: Path, **change):
     options = {
         "batch_size": 5, "exclude": None, "after": [], "pilot": None, "seed": None,
         "sites": listing, "defects": listing.with_name("list.txt.report.json"),
-        "adversarial": True,
+        "adversarial": True, "list_rule": None,
     }  # fmt: skip
     handoff = tmp_path / "handoff" / "adv-r1"
     return run, handoff, C.cmd_export(run, handoff, **{**options, **change})

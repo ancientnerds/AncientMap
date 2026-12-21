@@ -235,10 +235,13 @@ def _check_quotes(value: Any, where: str) -> tuple[wc4.Quote, ...]:
     return tuple(out)
 
 
-def parse_sentence(item: Any, sentence: str, *, trims: bool = True) -> SentenceAnswer:
+def parse_sentence(
+    item: Any, sentence: str, *, trims: bool = True, pinned: bool = False
+) -> SentenceAnswer:
     """One sentence's answer against the sentence it answers; `AnswerError` names the problem. A text
     that may not be trimmed (`trims` false: a Phase-4 text of a site-list run, whose provenance
-    cannot follow a cut) answers KEEP or DROP only."""
+    cannot follow a cut) answers KEEP or DROP only. `pinned`: a text its pinned article carries,
+    whose sentences are dropped for `wc4.PINNED_REASONS` alone (decision O33)."""
     if not isinstance(item, dict) or set(item) != SENTENCE_KEYS:
         keys = sorted(item) if isinstance(item, dict) else item
         raise AnswerError(f"a sentence answer carries {keys!r}, not {sorted(SENTENCE_KEYS)}")
@@ -256,6 +259,10 @@ def parse_sentence(item: Any, sentence: str, *, trims: bool = True) -> SentenceA
     if verdict is wc4.Verdict.DROP:
         if remove is not None:
             raise AnswerError(f"{where}: a DROP removes nothing (remove is null)")
+        if pinned:
+            return SentenceAnswer(
+                n, verdict, None, _pinned_reason(reason, quotes, where), quotes, note
+            )
         if reason not in [r.value for r in wc4.AGENT_REASONS]:
             raise AnswerError(f"{where}: a DROP's reason is 'contradicted' or 'unsupported'")
         drop = wc4.DropReason(reason)
@@ -288,6 +295,21 @@ def parse_sentence(item: Any, sentence: str, *, trims: bool = True) -> SentenceA
     return SentenceAnswer(n, verdict, remove, None, quotes, note)
 
 
+def _pinned_reason(reason: Any, quotes: Sequence[wc4.Quote], where: str) -> wc4.DropReason:
+    if reason not in [r.value for r in wc4.PINNED_REASONS]:
+        raise AnswerError(
+            f"{where}: the pinned article carries this text - a DROP's reason is 'contradicted', "
+            "'other-place' or 'referent-lost'"
+        )
+    drop = wc4.DropReason(reason)
+    if (drop is not wc4.DropReason.REFERENT_LOST) != bool(quotes):
+        raise AnswerError(
+            f"{where}: 'contradicted' and 'other-place' give the quote that shows it, "
+            "'referent-lost' none"
+        )
+    return drop
+
+
 def parse_check(
     text: str,
     *,
@@ -295,9 +317,10 @@ def parse_check(
     sentences: Sequence[str],
     asked: Sequence[int],
     trims: bool = True,
+    pinned: bool = False,
 ) -> tuple[SentenceAnswer, ...]:
-    """A check answer: the site it names, and exactly the asked sentences, in order (`trims`: see
-    `parse_sentence`)."""
+    """A check answer: the site it names, and exactly the asked sentences, in order (`trims` and
+    `pinned`: see `parse_sentence`)."""
     data = load_object(text, CHECK_KEYS)
     if data["site_id"] != site_id:
         raise AnswerError(f"the answer names site {data['site_id']!r}, the question {site_id}")
@@ -309,7 +332,9 @@ def parse_check(
         raise AnswerError(f"every sentence answer names its number n as an integer: {numbers}")
     if numbers != list(asked):
         raise AnswerError(f"the answer covers sentences {numbers}, the question asks {list(asked)}")
-    return tuple(parse_sentence(item, sentences[item["n"] - 1], trims=trims) for item in items)
+    return tuple(
+        parse_sentence(item, sentences[item["n"] - 1], trims=trims, pinned=pinned) for item in items
+    )
 
 
 # ------------------------------------------------------------------------------ the write answer

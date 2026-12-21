@@ -740,7 +740,8 @@ def test_a_wc_list_run_reads_a_dispute_as_a_reported_claim(
     assert sites.read_text(encoding="utf-8").split() == [EF.SITE_W]
     handoff = tmp_path / "list-h"
     cli.cmd_export(run, handoff, batch_size=5, exclude=None, after=[], pilot=None, seed=None,
-                   sites=sites, defects=sites.with_name(sites.name + ".report.json"))  # fmt: skip
+                   sites=sites, defects=sites.with_name(sites.name + ".report.json"),
+                   list_rule=None)  # fmt: skip
     (manifest,) = OH.manifest(handoff)
     prompt = (handoff / manifest["prompt_path"]).read_text(encoding="utf-8")
     assert "A LATER WEB CHECK REPORTED A CLAIM OF THIS DESCRIPTION CONTRADICTED" in prompt

@@ -191,11 +191,13 @@ def build_list_run(
     first_batch: int = WC4.FIRST_BATCH,
     after: Sequence[Path] = (),
     defect_lines: Sequence[Mapping[str, Any]] = (),
+    list_rule: str | None = None,
 ) -> tuple[Path, Path]:
     """A site-list run end to end (`export --sites`): read, export the listed sites (a pilot that
     draws every one of them, or a chunk), answer the check (`wc_fixtures.record_answers`), import,
-    verify (every kept sentence SUPPORTED), build; a pilot is judged. Returns the run directory and
-    its gate plan."""
+    verify (every kept sentence SUPPORTED), build; a pilot is judged. `list_rule`: the rule for the
+    texts of lanes W and S (`cli.LIST_RULE`; the finished runs had none). Returns the run directory
+    and its gate plan."""
     from wc import cli
 
     run, handoff = root / "runs" / name, root / "handoff" / f"{name}-r1"
@@ -222,7 +224,7 @@ def build_list_run(
     draw = {"pilot": len(asked), "seed": 1} if pilot else {"pilot": None, "seed": None}
     cli.cmd_export(
         run, handoff, batch_size=5, exclude=None, after=list(after), sites=listing,
-        defects=defects, **draw,
+        defects=defects, list_rule=list_rule, **draw,
     )  # fmt: skip
     FX.record_answers(handoff, answers, by="sonnet-check")
     cli.cmd_import(run, handoff, client=FX.FakeClient(), pace=0.0)

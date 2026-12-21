@@ -645,8 +645,9 @@ class FakeDb:
                 raise PsqlError("invariant 5 (WC): the check record's desc_sha256")
             provenance = raw.get(M.PROVENANCE_KEY)
             # the lane the recorded marking calls for (write4._wc_invariants' CASE): N for a lane-WN
-            # text, the old provenance's lane for a Phase-4 text (E for an enriched one), else L
-            marking = row["evidence"]["marking"]["old"]
+            # text and for one that replaces a text (O34), the old provenance's lane for a Phase-4
+            # text (E for an enriched one), else L
+            marking = WC4.written_marking(row["evidence"]["marking"])
             if marking in ("none", "web"):
                 lane = "N"
             elif marking == "phase4":
@@ -663,6 +664,10 @@ class FakeDb:
                 raise PsqlError("invariant 6 (WC): the provenance")
             if site.description is None and WC4.WC_KEYS & raw.keys():
                 raise PsqlError("invariant 6 (WC): a cleared description beside WC keys")
+            if WC4.REPLACED_KEY in row["evidence"]["marking"] and (
+                site.description is None or provenance is None
+            ):
+                raise PsqlError("invariant 6 (WC): a replaced text without its new one")
 
     def _invariants(self, sql: str, rows: list[dict[str, Any]]) -> None:
         if "-- invariant 5 (WC)" in sql or "-- invariant 6 (WC)" in sql:

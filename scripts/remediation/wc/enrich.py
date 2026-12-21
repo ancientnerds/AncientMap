@@ -118,7 +118,11 @@ def classify(
             check = wc4.DescriptionCheck.from_dict(raw.get(wc4.CHECK_KEY))
         except (ValueError, KeyError):
             return "unchecked-text", None, ()
-        if check.desc_sha256 != digest or check.verified_sha256 != digest:
+        # a text the judge shortened keeps the sha256 of the text its verifier confirmed: `judged`
+        # says so, and `DescriptionCheck` holds it to the judge's own drops (O23, O32)
+        if check.desc_sha256 != digest or (
+            check.verified_sha256 != digest and check.judged is None
+        ):
             return "unchecked-text", None, ()
     if site.site_id in excluded:
         return "excluded", None, ()
@@ -367,6 +371,7 @@ def enrichment_parts(
     *,
     run_name: str,
     writer: str,
+    judge: Mapping[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     """The `raw_data` a verified enrichment leaves, or `None` when no sentence was kept."""
     if composed.description is None:
@@ -382,6 +387,7 @@ def enrichment_parts(
         base_check=entry["base_check"],
         verification=verification,
         writer=writer,
+        judge=judge,
     )
     provenance = wc4.enriched_provenance(
         site.raw_data,
