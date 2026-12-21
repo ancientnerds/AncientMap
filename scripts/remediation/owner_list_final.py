@@ -261,10 +261,10 @@ def hero_problems(row: Mapping[str, Any], site: Mapping[str, Any]) -> list[str]:
 
 
 #: D158 cancelled exactly these sources. Match the complete registered paths, never a directory
-#: or a decision prefix (the D20 scope and D48 hero lists remain required).
+#: or a decision prefix (the D20 scope and D48 hero lists remain required). D160 took lane D13 up
+#: again: its list is required.
 D17_LIST = "candidate_search/*/D17_OWNER_LIST.jsonl"
 D158_CANCELLED = {
-    f"{OUT_DIR}/identity/retarget/OWNER_LIST.jsonl": "D158 cancelled D13 retargeting",
     D17_LIST: "D158 cancelled D17 picture research",
     "candidate_search/*/D59_OWNER_LIST.jsonl": "D158 cancelled D59 thumbnail research",
 }

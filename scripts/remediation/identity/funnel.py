@@ -14,7 +14,9 @@ sites are typed City/town/settlement, and some Wikidata items are simply the mun
   type: a site linked to the item of the place around it).
 
 Tiers, best first: `A+rx`, `B+rx`, `A`, `rx`, `B`, `shared_qid`. A site is listed at its best tier
-with the evidence of every signal. The items come from `entities.EntityStore`; a site whose item no
+with the evidence of every signal. A site named by `--extra FILE` (one site id per line: the site
+review's identity findings, town records without an item) that no signal fires on is listed too, last,
+at the tier `listed`. The items come from `entities.EntityStore`; a site whose item no
 root holds is listed in the counts as `entity_missing` (the run fetches them first).
 
 Output `IDENTITY_FUNNEL.jsonl`, one line per site, sorted by tier, then pure opening, then name.
@@ -26,7 +28,7 @@ import argparse
 import re
 import sys
 from collections import Counter, defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -38,7 +40,9 @@ for _root in (str(_HERE.parents[3]), str(_HERE.parents[1])):
 from identity import common, entities, export  # noqa: E402
 
 OUTPUT = "IDENTITY_FUNNEL.jsonl"
-TIERS = ("A+rx", "B+rx", "A", "rx", "B", "shared_qid")
+#: The tier of a site a person or the site review names and no signal fires on.
+LISTED = "listed"
+TIERS = ("A+rx", "B+rx", "A", "rx", "B", "shared_qid", LISTED)
 
 #: A class label that names a settlement (the first cut, as measured 2026-10-08).
 SETTLEMENT = re.compile(
@@ -129,10 +133,15 @@ def tier_of(p31_tier: str | None, opening: bool, shared: bool) -> str | None:
     return None
 
 
+def read_extra(path: Path) -> list[str]:
+    """The site ids of an `--extra` file, one per line, blank lines aside."""
+    return [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
 def build(
-    exported: export.Export, store: entities.EntityStore
+    exported: export.Export, store: entities.EntityStore, extra: Collection[str] = ()
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """The funnel records and their counts."""
+    """The funnel records and their counts; the sites of `extra` are listed whatever their signals."""
     qids = export.qids_by_site(exported.ext_ids)
     enwiki = export.enwiki_by_site(exported.ext_ids)
     holders: dict[str, list[str]] = defaultdict(list)
@@ -140,6 +149,10 @@ def build(
         for qid in listed:
             holders[qid].append(site_id)
     by_id = {row["id"]: row for row in exported.shown}
+    if hidden := sorted(set(extra) - set(by_id)):
+        raise common.IdentityError(
+            f"{len(hidden)} extra site(s) are not shown curated sites: {hidden[:3]}"
+        )
 
     records: list[dict[str, Any]] = []
     counts: Counter[str] = Counter()
@@ -160,7 +173,9 @@ def build(
         opened = OPENING.search(sentence)
         pure = bool(opened) and not OPENING_ARCHAEOLOGICAL.search(sentence)
         sharing = sorted({o for q in qids.get(site_id, []) for o in holders[q]} - {site_id})
-        tier = tier_of(p31_tier, bool(opened), bool(sharing))
+        tier = tier_of(p31_tier, bool(opened), bool(sharing)) or (
+            LISTED if site_id in extra else None
+        )
         counts["p31_" + (p31_tier or "none")] += 1
         counts["opening"] += bool(opened)
         counts["opening_pure"] += pure
@@ -225,6 +240,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="fetch the items the harvest lacks (wbgetentities, 50 per call, 1 request/s) first",
     )
+    parser.add_argument(
+        "--extra",
+        type=Path,
+        default=None,
+        help="site ids to list whatever their signals, one per line (tier `listed`)",
+    )
     args = parser.parse_args(argv)
     run = common.run_dir(args.root)
     exported = export.load_export(run / common.EXPORT_FILE)
@@ -236,7 +257,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             entities.fetch_delta(wanted, common.harvest_dir(args.root), entities.delta_dir(run)),
         )
         store = entities.default_store(args.root)
-    records, counts = build(exported, store)
+    records, counts = build(exported, store, read_extra(args.extra) if args.extra else ())
     common.write_jsonl(run / OUTPUT, records)
     common.record_counts(run, "funnel", counts)
     print(counts)

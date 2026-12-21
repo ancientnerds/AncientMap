@@ -723,7 +723,7 @@ class TestTheBuild:
         self, tmp_path: Path
     ) -> None:
         root = make_root(tmp_path)
-        for path in (F.LANE_LISTS[0].path, RUN_DIRS["images-d17"], RUN_DIRS["images-d59"]):
+        for path in (RUN_DIRS["images-d17"], RUN_DIRS["images-d59"]):
             (root / path).unlink()
         sites = [site(thumbnail_url=None, images=0, hero=None), site(OTHER, images=0, hero=None)]
         build = partial(
@@ -733,7 +733,6 @@ class TestTheBuild:
             build(final=True)
         built = build(final=True, d158=True)
         cancelled = {
-            "final-2026-10-08/identity/retarget/OWNER_LIST.jsonl",
             "candidate_search/*/D17_OWNER_LIST.jsonl",
             "candidate_search/*/D59_OWNER_LIST.jsonl",
         }
@@ -741,18 +740,27 @@ class TestTheBuild:
         assert set(built["cancelled"]) == cancelled
         assert all("D158" in reason for reason in built["cancelled"].values())
         assert built["image_none_unresearched"] == [SITE]
-        assert built["counts"] == {"image-none": 1, "image-thumbnail-only": 1, "scope-undecided": 1}
+        assert built["counts"] == {
+            "identity-not-retargeted": 1, "image-none": 1, "image-thumbnail-only": 1, "scope-undecided": 1
+        }  # fmt: skip
         bare = next(row for row in built["rows"] if row["topic"] == "image-none")
         assert bare["source"] == "production" and bare["state"] == "open"
         assert "D158" in bare["reason"] and "unresearched" in bare["reason"]
         md = F.render(built)
         assert all(path in md for path in cancelled)
         assert "1 unresearched" in md and "final only without them" not in md
+        # D13's list is required again (D160): without it the owner list is not final.
+        lane_list = root / F.LANE_LISTS[0].path
+        kept = lane_list.read_bytes()
+        lane_list.unlink()
+        with pytest.raises(F.OwnerListFinalError, match="identity/retarget/OWNER_LIST.jsonl"):
+            build(final=True, d158=True)
+        lane_list.write_bytes(kept)
         # A standalone Markdown list cannot be dismissed as the rendering of a cancelled source.
-        orphan = (root / F.LANE_LISTS[0].path).with_suffix(".md")
+        orphan = (root / RUN_DIRS["images-d17"]).with_suffix(".md")
         orphan.write_text("New owner review", encoding="utf-8")
         assert build(d158=True)["unregistered"] == [orphan.relative_to(root).as_posix()]
-        with pytest.raises(F.OwnerListFinalError, match="OWNER_LIST.md.*1 unresearched"):
+        with pytest.raises(F.OwnerListFinalError, match="D17_OWNER_LIST.md.*1 unresearched"):
             build(final=True, d158=True)
 
     @pytest.mark.parametrize(

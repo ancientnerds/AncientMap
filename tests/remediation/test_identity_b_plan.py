@@ -7,6 +7,7 @@ sent; the files are written into a temporary run directory and the qid_repair ou
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -218,11 +219,13 @@ class TestTheLinks:
         assert qid.test_id == "D13/wikidata_qid" and qid.confidence == "authoritative"
         assert qid.name == "Kydonia" and qid.site_id == CHANIA
         assert any(
-            "adversarial re-check (r1, adversarial:r1-b01): CONFIRM" in e for e in qid.evidence
+            "adversarial re-check (r1, adversarial:r1-b01, m): CONFIRM" in e for e in qid.evidence
         )
         assert any(
-            e.startswith("D13 reading (r1, web_verifier:r1-b01): qid -> Q200") for e in qid.evidence
+            e.startswith("D13 reading (r1, web_verifier:r1-b01, m): qid -> Q200")
+            for e in qid.evidence
         )
+        assert not re.search("Sonnet|Opus|Fable|Haiku", RP.RESEARCH), "the evidence names the model"
         assert any("machine check: Q200" in e for e in qid.evidence)
 
     def test_a_link_the_site_does_not_hold_yet_is_inserted(self) -> None:
@@ -490,8 +493,7 @@ class TestTheHandoffs:
         assert point["quotes"][0]["quote"] == "35.519 N"
         assert got["description"][0]["enwiki_title"] == "Kydonia"
         assert (
-            "SCOPE4.v3.json" in got["description"][0]["ask"]
-            and "lane WN" in got["description"][0]["ask"]
+            "lane WC" in got["description"][0]["ask"] and "lane WN" in got["description"][0]["ask"]
         )
         assert got["description"][0]["old_description_lane"] == "L"
         assert "Commons category" in got["gallery"][0]["ask"]
@@ -677,3 +679,112 @@ class TestTheReadBack:
     ) -> None:
         (got,) = self.verify(self.landed(**row), rows=rows)
         assert got["state"] == "deviates" and any(match in d for d in got["deviations"]), got
+
+
+# ------------------------------------------------------------------------------ D83
+PAPER = "https://journals.example.edu/kydonia"
+
+
+def d83_decision(**cells: Any) -> dict[str, Any]:
+    """A target with neither an item nor an article, as `check_target` records it."""
+    decision = web_decision()
+    quotes = [q(PAPER, "The Kydonia mound was dug in 1935.")]
+    none = {"value": None, "quotes": [], "note": "none of its own (D83)"}
+    decision["data"]["target"].update(
+        {
+            "name": {"value": "Kydonia", "quotes": quotes, "note": "n"},
+            "qid": none,
+            "enwiki_title": none,
+            "source_url": {"value": PAPER, "quotes": quotes, "note": ""},
+            **cells,
+        }
+    )
+    decision["data"]["facts"].update({"label": None, "description": None, "p625": None})
+    return decision
+
+
+class TestATargetWithoutAnItem:
+    KEYS = {"keys": {"Kydonia": KEY_NEW}}
+
+    def build(self, row: dict[str, Any], decisions: Any = None, **over: Any) -> RP.LinkPlan:
+        decided = decisions or {CHANIA: d83_decision()}
+        return RP.build_links(
+            decided, dict.fromkeys(decided, recheck_decision()),
+            {s: context(site_id=s) for s in decided}, live(row, **{**self.KEYS, **over}),
+        )  # fmt: skip
+
+    def test_the_town_s_rows_go_and_the_source_url_is_the_scholarly_page(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        plan = self.build(live_row())
+        assert plan.skipped == []
+        assert {(c.table, c.kind): (c.old_value, c.new_value) for c in plan.links} == {
+            ("site_external_ids", "wikidata_qid"): ("Q100", None),
+            ("site_external_ids", "enwiki_title"): ("Chania", None),
+            ("unified_sites", "source_url"): (WP + "Chania", PAPER),
+        }
+        gone = next(c for c in plan.links if c.kind == "wikidata_qid")
+        assert gone.evidence[0].startswith("D13 reading (r1, web_verifier:r1-b01, m): qid -> none")
+        assert any(e.startswith(PAPER) for e in gone.evidence), "a removal is quoted too"
+        monkeypatch.setattr(QR, "OUT", tmp_path / "qid_repair")
+        out = RP.write_links(tmp_path / "run", WAVE, plan)
+        assert out is not None and "DELETE FROM site_external_ids" in (out / "APPLY.sql").read_text(
+            "utf-8"
+        )
+        assert len(L5K.delivered(1, RP.step_wave(WAVE))[1]) == 3
+
+    def test_a_kind_the_site_never_held_is_no_change(self) -> None:
+        plan = RP.build_links(
+            {CHANIA: d83_decision()}, RECHECKS, {CHANIA: context(qids=[], enwiki=[])},
+            live(live_row(ext=[]), **self.KEYS),
+        )  # fmt: skip
+        assert [c.kind for c in plan.links] == ["source_url"]
+
+    def test_the_new_name_s_key_stands_in_for_the_item(self) -> None:
+        taken = {KEY_NEW: [{"site_id": OTHER, "name": "Kydonia"}]}
+        plan = self.build(live_row(), key_holders=taken)
+        assert plan.links == [] and plan.skipped[0]["reason"] == "name-key-taken"
+        mine = {KEY_NEW: [{"site_id": CHANIA, "name": "Kydonia"}]}
+        assert self.build(live_row(), key_holders=mine).skipped == []
+        twins = {CHANIA: d83_decision(), OTHER: {**d83_decision(), "site_id": OTHER}}
+        plan = self.build(live_row(), twins)
+        assert "item-planned-for-another-site" in {s["reason"] for s in plan.skipped}
+
+    def test_only_the_names_without_an_item_are_keyed_for_the_links(self) -> None:
+        assert RP.new_names_without_item(DECISIONS) == []
+        assert RP.new_names_without_item({CHANIA: d83_decision()}) == ["Kydonia"]
+
+    def test_the_name_follows_once_the_rows_are_gone(self) -> None:
+        def names(row: dict[str, Any]) -> NW.NamePlan:
+            read = live(row, **self.KEYS, name_rows={CHANIA: [LABEL_ROW]})
+            return RP.build_names({CHANIA: d83_decision()}, RECHECKS, read, WAVE)
+
+        done = landed_row(source_url=PAPER, ext=[], premise="")
+        plan = names(done)
+        assert plan.skipped == [] and {v.column for v in plan.verdicts} == {
+            "name",
+            "name_normalized",
+        }
+        assert {v.premise for v in plan.verdicts} == {""}
+        left = landed_row(source_url=PAPER, ext=[{"kind": "wikidata_qid", "value": "Q100"}])
+        assert names(left).skipped[0]["reason"] == "links-not-landed"
+
+    def test_the_read_back_wants_the_rows_gone(self) -> None:
+        decisions = {CHANIA: d83_decision()}
+        alias = {CHANIA: [{**LABEL_ROW, "name_type": "alias"}]}
+
+        def state(ext: list[dict[str, str]]) -> dict[str, Any]:
+            row = landed_row(source_url=PAPER, ext=ext, name="Kydonia", name_normalized=KEY_NEW)
+            return RP.verify_wave(decisions, ASKED, live(row, **self.KEYS, name_rows=alias), {})[0]
+
+        assert state([])["state"] == "landed"
+        back = state([{"kind": "enwiki_title", "value": "Chania"}])
+        assert back["state"] == "deviates" and "enwiki_title is ['Chania']" in back["deviations"][0]
+
+    def test_its_description_is_lane_wn_s(self) -> None:
+        got = RP.handoff_records({CHANIA: d83_decision()}, ASKED, [CHANIA], WAVE)
+        (text,) = got["description"]
+        assert (text["lane"], text["qid"], text["enwiki_title"]) == ("WN", None, None)
+        assert (
+            RP.handoff_records(DECISIONS, ASKED, [CHANIA], WAVE)["description"][0]["lane"] == "WC"
+        )

@@ -8,7 +8,11 @@ finishing a stage before the next dependent lane starts (`CHAIN`):
    `unified_sites.source_url` in the **same step**: the daily `refresh_site_external_ids` derives the
    ids from `source_url`, so a link change without it is undone. The step is L5's: rows by their full
    key through `qid_repair.render_split(removals=True)`, steps run by `l5.links` with this lane's
-   `step_wave`; the journal identity is `<wave>_d13-links-001`.
+   `step_wave`; the journal identity is `<wave>_d13-links-001`. A target without an item or an
+   English article (D83) loses the town's row of that kind, and its `source_url` is the scholarly
+   page, never an English Wikipedia article (the refresh would write the row back). The row is then
+   not one item's any more, so the key of its new name takes the place of the item where the plan
+   asks whether another site already is that place.
 2. **name** - `retarget-name-<wave>` (`mechanical/identity_lanes.py`): the name and its key, the
    key computed by Postgres. It is planned **after the link step landed** (`plan-names` refuses a
    site whose links have not): its premise is the external ids as the database prints them, so the
@@ -17,8 +21,8 @@ finishing a stage before the next dependent lane starts (`CHAIN`):
    stays searchable, D13).
 4. the **hand-offs** to the lanes that own the rest, each a list of sites that finished the stage
    before: `point_type` (the sourced coordinates and the item's classes: lane wd5, with the relaxed
-   coast guard of D19), `description` (lane W reads the new `enwiki_title`; the pinned scope
-   `SCOPE4.v3.json` must admit the site again or the site goes to WN), `gallery` (the town's
+   coast guard of D19), `description` (a site with an article: lane W or WC on the new
+   `enwiki_title`; a site without one: lane WN), `gallery` (the town's
    pictures are excluded and the new item's Commons category is searched: the image lanes),
    `period` (re-research, D12, only after the referent is settled), `card` (the description's hash
    changed, so every earlier card is stale).
@@ -55,7 +59,8 @@ from mechanical.lane import NAME_FIX_PREMISE_SQL, sql_literal  # noqa: E402
 from identity import common, name_write, retarget, waves  # noqa: E402
 from identity.rounds import now_utc  # noqa: E402
 
-RESEARCH = "D13 re-target 2026-10-08 (web verifier Sonnet, adversarial re-check Opus, quotes machine-checked)"
+#: The models that answered stand in each change's evidence (`_evidence`), never here.
+RESEARCH = "D13 re-target (web answer and adversarial re-check, quotes machine-checked)"
 CONFIDENCE = "authoritative"
 LINK_STEP = 1
 LINK_KINDS = ("wikidata_qid", "enwiki_title")
@@ -203,6 +208,21 @@ def stored_links(ext: Sequence[Mapping[str, Any]]) -> dict[str, list[str]]:
     return out
 
 
+def target_links(target: Mapping[str, Any]) -> dict[str, list[str]]:
+    """The external-id rows a target leaves its site with; none of a kind it has none of (D83)."""
+    return {
+        kind: [] if target[cell]["value"] is None else [target[cell]["value"]]
+        for kind, cell in zip(LINK_KINDS, ("qid", "enwiki_title"), strict=True)
+    }
+
+
+def new_names_without_item(decisions: Mapping[str, Mapping[str, Any]]) -> list[str]:
+    """The new names of the targets without an item (D83): their match keys stand in for the item
+    when the link plan asks who already is that place."""
+    targets = [d["data"]["target"] for d in decisions.values()]
+    return sorted({t["name"]["value"] for t in targets if t["qid"]["value"] is None})
+
+
 # ------------------------------------------------------------------------------------ the links
 @dataclass
 class LinkPlan:
@@ -213,15 +233,17 @@ class LinkPlan:
 def _evidence(decision: Mapping[str, Any], key: str, recheck: Mapping[str, Any]) -> tuple[str, ...]:
     data = decision["data"]
     cell = data["target"][key]
+    # what the target has none of (D83) rests on the page that proves the site instead
+    quotes = (cell if cell["value"] is not None else data["target"]["source_url"])["quotes"]
     lines = [
-        f"D13 reading ({decision['round']}, {decision['answered_by']}): {key} -> {cell['value']}"
-        f" - {data['why']}"
+        f"D13 reading ({decision['round']}, {decision['answered_by']}, {decision['model']}): "
+        f"{key} -> {cell['value'] or 'none'} - {data['why']}"
     ]
-    lines += [f'{q["url"]}: "{q["quote"]}"' for q in cell["quotes"]]
+    lines += [f'{q["url"]}: "{q["quote"]}"' for q in quotes]
     if cell["note"]:
         lines.append(f"machine check: {cell['note']}")
     lines.append(
-        f"adversarial re-check ({recheck['round']}, {recheck['answered_by']}): "
+        f"adversarial re-check ({recheck['round']}, {recheck['answered_by']}, {recheck['model']}): "
         f"{recheck['data']['verdict']} - {recheck['data']['why']}"
     )
     return tuple(lines)
@@ -234,7 +256,7 @@ def _change(
     kind: str,
     cell: str,
     old: str | None,
-    new: str,
+    new: str | None,
 ) -> QR.Change:
     sid, test_id = str(decision["site_id"]), f"D13/{kind}"
     return QR.Change(
@@ -258,8 +280,9 @@ def build_links(
     live: Live,
 ) -> LinkPlan:
     """A pure function of the decisions, the question's contexts and the live read. A site whose
-    state moved since it was asked, whose links are not one row of each kind, or whose new item
-    another visible record carries (or another site of the wave is given) is skipped with its reason."""
+    state moved since it was asked, whose links are not one row of each kind, or whose new item (or,
+    without one, the key of whose new name) another visible record carries or another site of the wave
+    is given is skipped with its reason."""
     plan = LinkPlan()
 
     def skip(sid: str, reason: str, note: str) -> None:
@@ -272,9 +295,12 @@ def build_links(
             }
         )
 
+    def place(target: Mapping[str, Any]) -> str:
+        return target["qid"]["value"] or live.keys[target["name"]["value"]]
+
     planned: dict[str, list[str]] = {}
     for sid, decision in decisions.items():
-        planned.setdefault(decision["data"]["target"]["qid"]["value"], []).append(sid)
+        planned.setdefault(place(decision["data"]["target"]), []).append(sid)
     for sid in sorted(decisions):
         decision = decisions[sid]
         if decision["status"] != DECIDED:
@@ -309,11 +335,14 @@ def build_links(
             skip(sid, "links-not-one-each", f"stored links {links}: one row of a kind at most")
             continue
         target = decision["data"]["target"]
-        item = target["qid"]["value"]
-        others = [h for h in live.item_holders.get(item, []) if str(h["site_id"]) != sid]
+        item = place(target)
+        by_name = target["qid"]["value"] is None
+        holders = live.key_holders if by_name else live.item_holders
+        others = [h for h in holders.get(item, []) if str(h["site_id"]) != sid]
         if others:
             named = ", ".join(f"{h['name']} ({h['site_id']})" for h in others)
-            skip(sid, "item-carried-by-another-site", f"{item} is {named}'s")
+            reason = "name-key-taken" if by_name else "item-carried-by-another-site"
+            skip(sid, reason, f"{item} is {named}'s")
             continue
         twins = [t for t in planned[item] if t != sid]
         if twins:
@@ -327,7 +356,7 @@ def build_links(
         for kind, cell in (("wikidata_qid", "qid"), ("enwiki_title", "enwiki_title")):
             old = links[kind][0] if links[kind] else None
             new = target[cell]["value"]
-            if new != old:
+            if new != old:  # None: the town's row goes and nothing takes its place (D83)
                 plan.links.append(_change(decision, second, QR.TABLE, kind, cell, old, new))
         url = target["source_url"]["value"]
         if url != now["source_url"]:
@@ -387,9 +416,7 @@ def build_names(
             continue
         links = stored_links(now["ext"])
         landed = (
-            links["wikidata_qid"] == [target["qid"]["value"]]
-            and links["enwiki_title"] == [target["enwiki_title"]["value"]]
-            and now["source_url"] == target["source_url"]["value"]
+            links == target_links(target) and now["source_url"] == target["source_url"]["value"]
         )
         if not landed:
             plan.skipped.append(
@@ -437,11 +464,9 @@ def _read_back(
     old name as a row that is no `label`)."""
     links = stored_links(now["ext"])
     parts: dict[str, list[str]] = {stage: [] for stage in READ_BACK_STAGES}
-    for kind, cell in (("wikidata_qid", "qid"), ("enwiki_title", "enwiki_title")):
-        if links[kind] != [target[cell]["value"]]:
-            parts["links"].append(
-                f"{kind} is {links[kind]}, the plan wrote {target[cell]['value']!r}"
-            )
+    for kind, planned in target_links(target).items():
+        if links[kind] != planned:
+            parts["links"].append(f"{kind} is {links[kind]}, the plan wrote {planned}")
     if now["source_url"] != target["source_url"]["value"]:
         parts["links"].append(f"source_url is {now['source_url']!r}")
     new_name = target["name"]["value"]
@@ -520,7 +545,8 @@ def handoff_records(
     sites: Sequence[str],
     wave: str,
 ) -> dict[str, list[dict[str, Any]]]:
-    """The lists the downstream lanes read, for `sites`: one record per site per list."""
+    """The lists the downstream lanes read, for `sites`: one record per site per list. A target
+    without an item or an article (D83) has None there, and its description is lane WN's."""
     out: dict[str, list[dict[str, Any]]] = {stage: [] for stage in HANDOFF_FILES}
     for sid in sorted(sites):
         data, ctx = decisions[sid]["data"], asked[sid]
@@ -553,8 +579,12 @@ def handoff_records(
             {
                 **base,
                 "old_description_lane": ctx["description_lane"],
-                "ask": "lane W reads enwiki_title; the pinned scope SCOPE4.v3.json must admit the "
-                "site again, else lane WN (the stored text has the town as its basis)",
+                "lane": "WN" if base["enwiki_title"] is None else "WC",
+                "ask": "lane WC drops what the stored text says of the town; the site has no English "
+                "article (D83), so lane WN writes the new one"
+                if base["enwiki_title"] is None
+                else "lane WC on the article of enwiki_title; what it cannot write goes to lane WN "
+                "(the stored text has the town as its basis)",
             }
         )
         out["gallery"].append(

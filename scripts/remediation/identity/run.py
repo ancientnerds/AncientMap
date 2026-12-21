@@ -17,6 +17,9 @@ probe-guards, apply, read-back, rehearse-rollback.
     #                   --lane scope-window --stage scope-window-web | scope-window-recheck,
     #                   --lane names --stage name-clean-web | name-clean-recheck | spoken-model)
     $PY $I/run.py --lane L export --stage S --handoff DIR [--pilot N | --sites-file F]
+    #   retarget-web: `--leads FILE` puts the site review's identity findings into the questions
+    #   (site_review/run.py findings --aspect identity --out FILE; its --ids file is funnel.py --extra)
+    $PY $I/run.py --lane retarget export --stage retarget-web --handoff DIR --leads FILE
     $PY $I/run.py --lane L brief --stage S --round r1 --batch-id r1-b01       # the agent's brief
     $PY $I/run.py --lane L check-answer --stage S --round r1 --batch-id B --label SITE --text-file F
     $PY $H validate --dir DIR                        # every question answered, in shape, by the role
@@ -37,7 +40,7 @@ probe-guards, apply, read-back, rehearse-rollback.
     $PY $I/run.py --lane names export --stage name-clean-recheck --handoff DIR --exclude-retarget
 
     # the result and the lists the other lanes read; every wave's skips are in WAVE_SKIPS.jsonl
-    $PY $I/run.py --lane retarget result            # RESULT, RETIRE_LIST, MERGE_LIST, OWNER_LIST
+    $PY $I/run.py --lane retarget result  # RESULT, RETIRE_LIST, MERGE_LIST, OWNER_LIST, MODERN_TEXT
     $PY $I/run.py --lane scope-window result
     $PY $I/run.py --lane names --kind clean result
 
@@ -132,10 +135,15 @@ def stage_def(args: argparse.Namespace, run: Path) -> StageDef:
     lane, stage = args.lane, args.stage
     if (lane, stage) == (retarget.LANE, retarget.WEB):
         exported = export.load_export(run / common.EXPORT_FILE)
+        found = getattr(args, "leads", None)
         return StageDef(
             retarget.web_spec(retarget.holders_of(exported)),
-            lambda: retarget.web_questions(run, root=root),
+            lambda: retarget.web_questions(
+                run, root=root, leads=None if found is None else retarget.load_leads(found)
+            ),
         )
+    if getattr(args, "leads", None) is not None:
+        raise UsageError(f"--leads belongs to {retarget.WEB}: {stage} asks without it")
     if (lane, stage) == (retarget.LANE, retarget.RECHECK):
         spec = retarget.recheck_spec()
         web = R.stage_dir(run, retarget.web_spec({}))
@@ -365,14 +373,11 @@ def cmd_retarget(args: argparse.Namespace, run: Path) -> int:
         asked = R.load_contexts(web_dir)
         final = retarget.final_state(web, second)
         common.write_jsonl(lane_dir / "RESULT.jsonl", final)
-        retire, merge, owner = [], [], []
+        merge, owner = [], []
         for row in final:
             sid, ctx = row["site_id"], asked[row["site_id"]]
             data = web[sid]["data"] if row["verdict"] else None
-            if row["state"] == retarget.FINAL_CONFIRMED and row["verdict"] == retarget.RETIRE:
-                retire.append({"site_id": sid, "name": ctx["name"], "why": data["why"], "quotes": data["quotes"],
-                               "ask": "the scope lane (scope_review): E3 not an archaeological site"})  # fmt: skip
-            elif row["state"] == retarget.FINAL_CONFIRMED and row["verdict"] == retarget.MERGE:
+            if row["state"] == retarget.FINAL_CONFIRMED and row["verdict"] == retarget.MERGE:
                 merge.append({"site_id": sid, "name": ctx["name"], "merge_with": data["merge_with"],
                               "why": data["why"], "quotes": data["quotes"], "ask": "D14: a duplicate"})  # fmt: skip
             elif row["state"] in (
@@ -385,7 +390,18 @@ def cmd_retarget(args: argparse.Namespace, run: Path) -> int:
                               "verdict": row["verdict"], "reason": reason})  # fmt: skip
         skips = _write_wave_skips(lane_dir, lambda w: _retarget_skip_files(run, w))
         owner += _skip_owner_rows(skips, retarget.RETARGET)
+        recheck = retarget.recheck_spec()
+        retire = retarget.retirements(
+            web,
+            second,
+            (
+                lambda d: R.answer_file(web_dir, retarget.web_spec({}), d),
+                lambda d: R.answer_file(R.stage_dir(run, recheck), recheck, d),
+            ),
+        )
+        modern = retarget.modern_texts(final, web, {s: c["name"] for s, c in asked.items()})
         common.write_jsonl(lane_dir / "RETIRE_LIST.jsonl", retire)
+        common.write_jsonl(lane_dir / "MODERN_TEXT.jsonl", modern)
         common.write_jsonl(lane_dir / "MERGE_LIST.jsonl", merge)
         common.write_jsonl(lane_dir / "OWNER_LIST.jsonl", owner)
         states: dict[str, int] = {}
@@ -394,7 +410,7 @@ def cmd_retarget(args: argparse.Namespace, run: Path) -> int:
             states[key] = states.get(key, 0) + 1
         _print({"asked": len(final), "by_verdict_and_state": dict(sorted(states.items())),
                 "retire_list": len(retire), "merge_list": len(merge), "owner_list": len(owner),
-                "wave_skips": len(skips)})  # fmt: skip
+                "modern_text": len(modern), "wave_skips": len(skips)})  # fmt: skip
         return 0
     if command == "wave":
         _print(
@@ -419,14 +435,15 @@ def cmd_retarget(args: argparse.Namespace, run: Path) -> int:
     decisions = {s: every[s] for s in ids}
     rechecks = {s: second[s] for s in ids}
     asked = R.load_contexts(web_dir)
-    items = sorted({d["data"]["target"]["qid"]["value"] for d in decisions.values()})
+    items = sorted({q for d in decisions.values() if (q := d["data"]["target"]["qid"]["value"])})
     names = sorted({d["data"]["target"]["name"]["value"] for d in decisions.values()})
     if command == "step":
         commands = retarget_plan.link_commands(args.wave)
         return commands[args.step_command](args.step)
     reader = read_only_reader()
     if command == "plan-links":
-        live = retarget_plan.read_live(ids, items, [], reader, names=False)
+        by_name = retarget_plan.new_names_without_item(decisions)
+        live = retarget_plan.read_live(ids, items, by_name, reader, names=bool(by_name))
         plan = retarget_plan.build_links(decisions, rechecks, asked, live)
         out = retarget_plan.write_links(run, args.wave, plan)
         _print({"links": len(plan.links), "sites": len({c.site_id for c in plan.links}),
@@ -512,11 +529,15 @@ def _skip_owner_rows(skips: Sequence[dict[str, Any]], verdict: str) -> list[dict
 
 
 def _skipped_sites(run: Path, wave: str) -> dict[str, str]:
-    """The sites a wave's plans left out, with why: the link plan's and the name plan's."""
+    """The sites a wave's plans left out, with why: the link plan's and the name plan's. A skip that
+    leaves nothing to write (`waves.NOTHING_LEFT`: the name already is the planned one) left nothing
+    out - its site goes through the chain and is read back like the others."""
     skipped: dict[str, str] = {}
     for path in _retarget_skip_files(run, wave):
         if path.exists():
             for row in common.read_jsonl(path):
+                if row["reason"] in waves.NOTHING_LEFT:
+                    continue
                 skipped.setdefault(row["site_id"], f"{row['reason']}: {row['note']}")
     return skipped
 
@@ -784,6 +805,12 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "export":
             cmd.add_argument("--pilot", type=int, default=0)
             cmd.add_argument("--sites-file", type=Path, default=None)
+            cmd.add_argument(
+                "--leads",
+                type=Path,
+                default=None,
+                help="retarget-web: the site review's identity findings, one JSON line each",
+            )
             cmd.add_argument(
                 "--exclude-retarget",
                 action="store_true",
