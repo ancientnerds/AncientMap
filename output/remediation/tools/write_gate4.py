@@ -430,10 +430,19 @@ def wc_batches(
         decided = wc_cli.o23_approvals(paths)
     except wc_cli.WcRunError as exc:
         raise SystemExit(str(exc)) from None
-    print(
-        "pilot passed: "
-        + ", ".join(f"{a['run']} (RESULT.json sha256 {a['result_sha256']})" for a in approvals)
-    )
+    piloted = [a for a in approvals if "decision_sha256" not in a]
+    if piloted:
+        print(
+            "pilot passed: "
+            + ", ".join(f"{a['run']} (RESULT.json sha256 {a['result_sha256']})" for a in piloted)
+        )
+    # lane WN's second contract (decision O32): every text judged, the judge's record the approval
+    for a in approvals:
+        if "decision_sha256" in a:
+            print(
+                f"every text judged, written on decision O32: {a['run']} (O32.json sha256 "
+                f"{a['decision_sha256']}, RESULT.json sha256 {a['result_sha256']})"
+            )
     # a chunk whose sampled judge failed, written on the recorded decision O23 (`wc/cli.py
     # judge-drops`): the judge's WRONG and UNSUPPORTED kept sentences dropped, incoherent sites out
     for a in decided:

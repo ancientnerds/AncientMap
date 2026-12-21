@@ -31,6 +31,9 @@ order, is `docs/procedures/SENTENCE_CHECK.md`.
     $C export --sites F   ...                            # a site-list run (kind wc-list)
     $C export --wn        ...                            # lane WN: write the missing descriptions
     $C export --enrich --sites F [--disputes D] ...      # lane E: append sourced sentences
+    $C leads              --run-dir R --runs-root D ... [--findings F] --out L   # for --wn --leads L
+    $C revise-export      --run-dir R2 --from R ... --after verify|judge --handoff H   # the repair
+    $C judge-drops        --run-dir R [--apply]          # the judge's drops (O23, O32), then build
 
 **The population** (`population`): every curated site of the read that is not retired (a retired
 D50 site counts as shown here: D50 shows it again once lane E wrote its dispute text, so WC, the
@@ -121,6 +124,11 @@ byte for byte what it was):
   the scope lane shows it); a WN run without the list, and every other kind of run, lists it
   `retired`.
 
+  Since 2026-12-21 a WN run has a **second contract** (decision O32, `WN_CONTRACT`; section 12.7):
+  the questions of `prompts_o32`, one verification round whose doubts go to a **repair run**
+  (`revise-export`, `repair.py`) instead of clearing the site, a judge who reads every text, and
+  `judge-drops` as the approval of the plan. A run exported before keeps the first one;
+
 * `wn-enrich` (`export --enrich --sites F`, owner decisions D3, D4 and D21 of 2026-10-08, orchestrator
   decision X1, section 14) - lane E: to each listed site that has a description a Sonnet agent
   appends sentences it supports with verbatim quotes - up to three facts for a thin text, at most one
@@ -179,10 +187,14 @@ from phase4 import audit4, plan4, revert4, wc4  # noqa: E402 - the draw, the rea
 from phase4 import model4 as M  # noqa: E402
 
 from wc import answers as A  # noqa: E402
+from wc import answers_o32 as A2  # noqa: E402 - lane WN's second contract (decision O32)
 from wc import enrich as E  # noqa: E402 - lane E (2026-10-09): the enrichment's own pieces
+from wc import leads as L  # noqa: E402 - what the database had, for the writer (O32)
 from wc import prompts as P  # noqa: E402
 from wc import prompts_enrich as PE  # noqa: E402 - the briefs of lane E's three agents
+from wc import prompts_o32 as P3  # noqa: E402 - the texts of the second contract
 from wc import prompts_sonnet as P2  # noqa: E402 - the texts added 2026-10-01 (site lists, WN)
+from wc import repair as R  # noqa: E402 - the repair round between verify and judge, and after it
 from wc import void as V  # noqa: E402 - `verify-void`: MiniMax verification answers moved aside
 
 STAGE = "check"
@@ -197,6 +209,11 @@ ENRICH_PREFIX = E.PREFIX
 WRITTEN_KINDS = frozenset({KIND_WN, KIND_ENRICH})
 WRITE_STAGE = "write"
 WRITE_PREFIX = "wn"
+#: The contract of a new lane-WN run, recorded as `contract` in `POPULATION.json` and in each asked
+#: site (decision O32 of 2026-12-21): the texts of `prompts_o32`, a repair instead of a clear, every
+#: text judged. A run exported before records none and is contract 1: it is rebuilt from the old
+#: texts, byte for byte, and its pilot stays the gate it was.
+WN_CONTRACT = 2
 DRAFTS_FILE = "DRAFTS.jsonl"
 #: The import's own page store, under the run (the judge's: `<run>/judge/pages/`).
 PAGES_DIR = "pages"
@@ -222,6 +239,15 @@ JUDGE_DIR = "judge"
 O23_FILE = "O23.json"
 #: Why a site of an O23 run is not planned: the judge called its kept text incoherent.
 O23_EXCLUDED = "o23-incoherent"
+#: Decision O32's record (`judge-drops` of a contract-2 run): what the judge of every text took, and
+#: which sites it leaves out and why (`o32_decision`).
+O32_FILE = "O32.json"
+#: Why a site of a contract-2 run is not planned: its writer or repairer found nothing, or the text
+#: goes to the repair round first; the other reasons are `answers_o32.publish_problem`'s and, after
+#: the judge, `O32_INCOHERENT`.
+O32_EMPTY, O32_TO_REPAIR, O32_INCOHERENT = "empty", "to-repair", "incoherent"
+#: Written once into a source run when its sites went into a repair run: which run, which sites.
+REPAIR_FILE = "REPAIR-{after}.json"
 #: The judge's kept verdicts O23 turns into drops, and the reason each becomes.
 O23_DROPS = {
     "WRONG": wc4.DropReason.JUDGE_WRONG.value,
@@ -518,8 +544,33 @@ def _trims(entry: Mapping[str, Any]) -> bool:
     return entry["marking"] != wc4.Marking.PHASE4.value
 
 
+def stored_names(entry: Mapping[str, Any]) -> list[str]:
+    """Every name the database has for the site: a digit in one of them is no figure."""
+    site = M.PlanSite.from_dict(entry["plan_site"])
+    return [name for name in (site.name, *site.aliases, site.enwiki_title) if name]
+
+
 def write_prompt(entry: Mapping[str, Any]) -> str:
-    """Lane WN's question about one site: write its description from reputable web pages."""
+    """Lane WN's question about one site: write its description from reputable web pages; in a
+    contract-2 run with the leads of its export, or, in a repair run, the text and its objections."""
+    if contract_of(entry) == WN_CONTRACT:
+        site = site_block(M.PlanSite.from_dict(entry["plan_site"]))
+        limits = {
+            "min_sentences": A2.MIN_SENTENCES,
+            "max_sentences": A2.MAX_SENTENCES,
+            "min_chars": A.MIN_SENTENCE_CHARS,
+            "max_chars": A.MAX_SENTENCE_CHARS,
+        }
+        if "repair" in entry:
+            return R.revise_prompt(entry, site=site, limits=limits)
+        return P3.WRITE_QUESTION.format(
+            site=site,
+            site_id=entry["site_id"],
+            leads=L.leads_block(entry["leads"]),
+            wanted_sentences=A2.WANTED_SENTENCES,
+            max_run=A.MAX_SHARED_RUN,
+            **limits,
+        )
     return P2.WRITE_QUESTION.format(
         site=site_block(M.PlanSite.from_dict(entry["plan_site"])),
         site_id=entry["site_id"],
@@ -582,6 +633,32 @@ def run_kind(run: Path) -> str:
     return record.get("kind", KIND_WC)
 
 
+def contract_of(record: Mapping[str, Any]) -> int:
+    """The contract an asked site (`SITES.jsonl`) or a run (`POPULATION.json`) names; 1 for one
+    exported before there were two."""
+    return int(record.get("contract", 1))
+
+
+def run_contract(run: Path) -> int:
+    return contract_of(json.loads((run / POPULATION_FILE).read_text(encoding="utf-8")))
+
+
+def run_repairs(run: Path) -> str | None:
+    """Which repair the run is (`repair.AFTER`), or `None` for a run that wrote or checked."""
+    record = json.loads((run / POPULATION_FILE).read_text(encoding="utf-8"))
+    return None if record.get("repair") is None else str(record["repair"]["after"])
+
+
+def round_one(run: Path) -> tuple[str, str]:
+    """The stage and batch prefix of the run's round 1 (and of a check run's re-ask)."""
+    if run_repairs(run) is not None:
+        return R.STAGE, R.PREFIX
+    return {
+        KIND_WN: (WRITE_STAGE, WRITE_PREFIX),
+        KIND_ENRICH: (ENRICH_STAGE, ENRICH_PREFIX),
+    }.get(run_kind(run), (STAGE, "wc"))
+
+
 def run_adversarial(run: Path) -> bool:
     """Is the run an adversarial second check (`export --adversarial`)? Its list run's check question
     opens as `prompts_sonnet.ADVERSARIAL_OPENING` and its check answers are the adversarial role's.
@@ -632,6 +709,12 @@ def _agent_family(role_name: str) -> str:
     return OH.ANSWER_FAMILIES[RO.role(role_name).model]
 
 
+def _run_agent(run: Path, role_name: str, batch_id: str) -> str:
+    """A contract-2 agent's name: its run and batch are in it, so no two agents of a text's chain of
+    runs share one (`verify` and `judge` refuse an agent that answered about the text before)."""
+    return f"{_agent_family(role_name)}-{run.name}-{batch_id}"
+
+
 def _require_role(answer: OH.Answer, *, role_name: str, where: str) -> None:
     """An answer enters a lane WC round only as the round's role's, from a Claude model: never a
     MiniMax answer (owner decisions D6 and D10; master plan X6 - `verify-void` moves such an answer
@@ -674,6 +757,8 @@ def read_sites(run: Path) -> dict[str, dict[str, Any]]:
             merged = {**sites[row["site_id"]], "sentences": row["sentences"]}
             if "classes" in row:  # lane E: the class of each appended sentence
                 merged["classes"] = row["classes"]
+            if "drafted" in row:  # contract 2: what the text calls the site, and the whole draft
+                merged["called"], merged["drafted"] = row["called"], row["drafted"]
             sites[row["site_id"]] = merged
     return sites
 
@@ -718,10 +803,7 @@ def _export_round(
     sites = read_sites(run)
     kind = run_kind(run)
     adversarial = run_adversarial(run)
-    stage, prefix = {
-        KIND_WN: (WRITE_STAGE, WRITE_PREFIX),
-        KIND_ENRICH: (ENRICH_STAGE, ENRICH_PREFIX),
-    }.get(kind, (STAGE, "wc"))
+    stage, prefix = round_one(run)
     batches: dict[str, list[str]] = {}
     for start in range(0, len(questions), batch_size):
         batch_id = f"{prefix}-{start // batch_size + 1:04d}"
@@ -886,6 +968,8 @@ def cmd_export(
     adversarial: bool = False,
     enrich: bool = False,
     disputes: Path | None = None,
+    leads: Path | None = None,
+    wn_contract: int = WN_CONTRACT,
 ) -> dict[str, Any]:
     """Round 1: the population of the run's read, a seeded pilot draw of it, or its first `limit`
     sites in site-id order (a chunk of the mass run: the next chunk names this run in `--after`),
@@ -901,7 +985,9 @@ def cmd_export(
     adversarial role answers it (`check_role`). `enrich` (lane E, with `sites`: the listed shown
     sites are the frame) appends sentences to the listed texts that can be enriched
     (`enrich.classify`); `disputes` (the adjudicated briefs of `disputes.py`, an enrichment only)
-    puts each listed site's dispute into its question."""
+    puts each listed site's dispute into its question. A WN run is exported under the second contract
+    (`WN_CONTRACT`; the command knows no other, the tests of the finished runs name the first), and
+    `leads` (the file of `leads`) puts what the database had about each site into its question."""
     if (run / SITES_FILE).exists():
         raise WcRunError(f"{run} was exported already: a run has one population")
     if (pilot is None) != (seed is None):
@@ -916,6 +1002,8 @@ def cmd_export(
         raise WcRunError(
             "--enrich asks the sites of a --sites list, beside neither --wn nor --defects"
         )
+    if leads is not None and not (wn and wn_contract == WN_CONTRACT):
+        raise WcRunError("--leads is for the writer of a new text: it goes with --wn")
     if disputes is not None and not enrich:
         raise WcRunError("--disputes names the briefs of an enrichment: it goes with --enrich")
     if limit is not None and (pilot is not None or limit < 1):
@@ -964,6 +1052,11 @@ def cmd_export(
         drawn = asked[:limit]
     if not drawn:
         raise WcRunError(f"{run}: nothing to ask - the population is empty")
+    second = kind == KIND_WN and wn_contract == WN_CONTRACT
+    known = {} if leads is None else L.read_leads(leads, {entry["site_id"] for entry in drawn})
+    if second:
+        for entry in drawn:
+            entry.update(contract=WN_CONTRACT, leads=known.get(entry["site_id"]))
     RF.write_jsonl(run / SITES_FILE, drawn)
     counts = Counter(entry["marking"] for entry in asked)
     record = {
@@ -993,6 +1086,13 @@ def cmd_export(
         "limit": limit,
         "asked": len(drawn),
     }
+    if second:
+        record["contract"] = WN_CONTRACT
+        record["leads"] = (
+            None
+            if leads is None
+            else {"path": _shown(leads), "sha256": _sha256(leads), "sites": len(known)}
+        )
     RF.write_json(run / POPULATION_FILE, record)
     questions = [
         (entry["site_id"], list(range(1, len(entry["sentences"]) + 1)), {}) for entry in drawn
@@ -1027,6 +1127,14 @@ def brief(run: Path, handoff: Path, batch_id: str) -> str:
         "repo": REPO.as_posix(),
         **_role_fields(role_name, writer=kind in WRITTEN_KINDS),
     }
+    if kind == KIND_WN and run_contract(run) == WN_CONTRACT:
+        repairs = run_repairs(run) is not None
+        return (P3.REVISE_BRIEF if repairs else P3.WRITE_BRIEF).format(
+            **fields,
+            stage=round_one(run)[0],
+            batch_agent=_run_agent(run, role_name, batch_id),
+            min_sentences=A2.MIN_SENTENCES,
+        )
     if kind == KIND_WN:
         return P2.WRITE_BRIEF.format(
             **fields,
@@ -1096,6 +1204,16 @@ def judge_sentences(
     return out
 
 
+def _parse_draft(entry: Mapping[str, Any], text: str) -> A2.Draft:
+    """A contract-2 answer of round 1 as the whole text it gives: a write or a repair answer."""
+    names = stored_names(entry)
+    if "repair" in entry:
+        return A2.parse_revise(
+            text, site_id=entry["site_id"], repair=entry["repair"], stored_names=names
+        )
+    return A2.parse_write(text, site_id=entry["site_id"], stored_names=names)
+
+
 def _asked(record: Mapping[str, Any], label: str) -> list[int]:
     return list(record["asked"][label])
 
@@ -1117,10 +1235,16 @@ def check_answer(
     if label not in record["batches"].get(batch_id, []):
         raise WcRunError(f"{batch_id}/{label} is no question of {handoff}")
     entry = read_sites(run)[label]
-    written: A.WriteAnswer | A.EnrichAnswer | None = None
+    written: A.WriteAnswer | A.EnrichAnswer | A2.Draft | None = None
     kind = run_kind(run)
     try:
-        if kind == KIND_WN:
+        if kind == KIND_WN and contract_of(entry) == WN_CONTRACT:
+            written = _parse_draft(entry, text)
+            parsed = written.as_check()
+            entry = {**entry, "sentences": [sentence.text for sentence in written.sentences]}
+            if not parsed:
+                return True, f"no text: the site stays as it is ({written.note})"
+        elif kind == KIND_WN:
             written = A.parse_write(text, site_id=label)
             parsed = written.as_check()
             entry = {**entry, "sentences": [sentence.text for sentence in written.sentences]}
@@ -1257,7 +1381,8 @@ def cmd_import(
     sites = read_sites(run)
     kind = run_kind(run)
     adversarial = run_adversarial(run)
-    stage = {KIND_WN: WRITE_STAGE, KIND_ENRICH: ENRICH_STAGE}.get(kind, STAGE)
+    stage, _ = round_one(run)
+    contract = run_contract(run)
     parsed: dict[str, tuple[dict[str, Any], tuple[A.SentenceAnswer, ...] | None]] = {}
     drafts: list[dict[str, Any]] = []
     urls: set[str] = set()
@@ -1283,7 +1408,19 @@ def cmd_import(
             "answer_sha256": M.text_sha256(answer.text),
             "problem": None,
         }
-        if kind == KIND_WN:
+        if contract == WN_CONTRACT:
+            # the chain of a repaired text runs over several runs: each answer names its own
+            attempt.update(stage=stage, run=run.name)
+            try:
+                draft = _parse_draft(entry, answer.text)
+            except A.AnswerError as exc:
+                raise WcRunError(
+                    f"{batch_id}/{label}: malformed answer ({exc}) - check-answer refuses it; "
+                    "delete the answer file and have the batch agent answer it again"
+                ) from exc
+            answers = draft.as_check()
+            drafts.append(draft.to_row(label))
+        elif kind == KIND_WN:
             try:
                 written = A.parse_write(answer.text, site_id=label)
             except A.AnswerError as exc:
@@ -1491,6 +1628,11 @@ class Checked:
     quotes: dict[int, list[wc4.Quote]]
 
     @property
+    def whole_judged(self) -> bool:
+        """Decision O32: a verifier's doubt drops the sentence, and the judge reads every text."""
+        return contract_of(self.entry) == WN_CONTRACT
+
+    @property
     def checkers(self) -> set[str]:
         return {attempt["answered_by"] for attempt in self.attempts}
 
@@ -1514,7 +1656,13 @@ def disclosure_of(checked: Checked, verifier_stamps: Iterable[str], kind: str = 
     (`model4.ai_system_for`, owner decision D6)."""
     stage = {KIND_WN: WRITE_STAGE, KIND_ENRICH: ENRICH_STAGE}.get(kind, STAGE)
     stamps = [
-        answer_stamp(attempt["handoff"], attempt["batch_id"], stage, attempt["label"])
+        # a contract-2 attempt names its stage: a repaired text has answers of several stages
+        answer_stamp(
+            attempt["handoff"],
+            attempt["batch_id"],
+            attempt.get("stage", stage),
+            attempt["label"],
+        )
         for attempt in checked.attempts
     ]
     return M.ai_system_for([*stamps, *verifier_stamps])
@@ -1530,7 +1678,9 @@ def checked_sites(run: Path) -> dict[str, Checked]:
         if label not in results:
             raise WcRunError(f"{label} was never answered")
         decisions, quotes = _decisions(entry, results[label])
-        out[label] = Checked(entry, results[label], attempts[label], decisions, quotes)
+        # a repaired text's evidence names every answer that shaped it, from the first draft on
+        lineage = [*entry.get("lineage", ()), *attempts[label]]
+        out[label] = Checked(entry, results[label], lineage, decisions, quotes)
     return out
 
 
@@ -1556,7 +1706,11 @@ def outcome_of(
     if judge is not None and enriching:
         raise WcRunError(f"{site.site_id}: decision O23 is no enrichment's")
     decisions, verification = wc4.apply_verification(
-        checked.decisions, checked.quotes, rounds, base=checked.base
+        checked.decisions,
+        checked.quotes,
+        rounds,
+        base=checked.base,
+        whole_judged=checked.whole_judged,
     )
     if judge is not None:
         decisions = wc4.apply_judge_drops(decisions, judge)
@@ -1615,6 +1769,8 @@ def outcome_of(
         KIND_WN: wc4.EVIDENCE_DECISION_WN,
         KIND_ENRICH: wc4.EVIDENCE_DECISION_ENRICH,
     }.get(kind, wc4.EVIDENCE_DECISION)
+    if checked.whole_judged:
+        decision = wc4.EVIDENCE_DECISION_WN2
     evidence = {
         "group": "WC",
         "decision": decision,
@@ -1672,15 +1828,20 @@ def cmd_build(run: Path, *, first_batch: int, batch_size: int = wc4.BATCH_SIZE) 
     if first_batch < wc4.FIRST_BATCH:
         raise WcRunError(f"--first-batch {first_batch}: the WC block starts at {wc4.FIRST_BATCH}")
     kind = run_kind(run)
-    o23 = load_o23(run)
-    if o23 is not None and kind not in (KIND_WC, KIND_LIST):
+    whole = run_contract(run) == WN_CONTRACT
+    o23 = load_o32(run) if whole else load_o23(run)
+    if o23 is not None and not whole and kind not in (KIND_WC, KIND_LIST):
         raise WcRunError(f"{run}: decision O23 is recorded for a {kind} run, which it never names")
     checked = checked_sites(run)
     inputs = _verification_inputs(run)
     stamps = _verification_stamps(run)
     for label, site in checked.items():
         _, derived, status = wc4.run_verification(
-            site.decisions, site.quotes, inputs.get(label, []), base=site.base
+            site.decisions,
+            site.quotes,
+            inputs.get(label, []),
+            base=site.base,
+            whole_judged=site.whole_judged,
         )
         if status is None:
             raise WcRunError(
@@ -1699,6 +1860,8 @@ def cmd_build(run: Path, *, first_batch: int, batch_size: int = wc4.BATCH_SIZE) 
     for label, site in checked.items():
         entry = site.entry
         judge = None if o23 is None else judge_record(o23, label)
+        if whole and o23 is not None and label not in o23["sites"]:
+            judge = None  # no judge read it: it goes to the repair round, or nothing was written
         outcome, decisions, record = outcome_of(
             site,
             inputs.get(label, []),
@@ -1712,11 +1875,18 @@ def cmd_build(run: Path, *, first_batch: int, batch_size: int = wc4.BATCH_SIZE) 
         problems = wc4.wc_problems(
             outcome.description, outcome.raw_data, marking=outcome.evidence["marking"]["old"]
         ) + wc4.evidence_problems(outcome.evidence, outcome.description, outcome.raw_data)
+        why_not = (
+            whole_judged_why(site, inputs.get(label, []))
+            if whole
+            else _not_planned(kind, entry, outcome, decisions)
+        )
+        if o23 is not None and label in o23["excluded"]:
+            # O23: the judge called the kept text incoherent; O32 records its own reason
+            why_not = o23["excluded"][label] if whole else O23_EXCLUDED
+        if whole:
+            problems = _whole_judged_open(problems, planned=why_not is None, judged=o23 is not None)
         if problems:
             raise WcRunError(f"{label}: the outcome breaks the lane's invariants: {problems}")
-        why_not = _not_planned(kind, entry, outcome, decisions)
-        if o23 is not None and label in o23["excluded"]:
-            why_not = O23_EXCLUDED  # the judge called the kept text incoherent: never written
         if why_not is None:
             outcomes.append(outcome)
         else:
@@ -1813,6 +1983,35 @@ def cmd_build(run: Path, *, first_batch: int, batch_size: int = wc4.BATCH_SIZE) 
     }
     RF.write_json(run / SUMMARY_FILE, summary)
     return summary
+
+
+def whole_judged_why(site: Checked, rounds: Sequence[Mapping[str, Any]]) -> str | None:
+    """Why the text of a contract-2 site does not go to the judge as it stands after its
+    verification, or `None`: nothing was written (`O32_EMPTY`); a first text drew any doubt, so it is
+    repaired first (`O32_TO_REPAIR`); a repaired one is left with too little
+    (`answers_o32.publish_problem`)."""
+    if not site.entry["sentences"]:
+        return O32_EMPTY
+    decisions, record = wc4.apply_verification(
+        site.decisions, site.quotes, rounds, whole_judged=True
+    )
+    problem = A2.publish_problem([str(d.text) for d in decisions if d.kept], site.entry["called"])
+    if "repair" in site.entry:
+        return problem
+    confirmed = record["status"] == wc4.VerifyStatus.VERIFIED.value and all(
+        d.kept for d in decisions
+    )
+    return None if confirmed and problem is None else O32_TO_REPAIR
+
+
+def _whole_judged_open(problems: Sequence[str], *, planned: bool, judged: bool) -> list[str]:
+    """What of a contract-2 outcome's problems stops the build: nothing of a text that is not planned
+    (it is never written), and before the judge's record all but the two that only the judge can
+    settle. The writer is asked the same questions and lets none of them pass."""
+    if not planned:
+        return []
+    waiting = set() if judged else {wc4.UNJUDGED, wc4.NOT_THE_VERIFIED_TEXT}
+    return [problem for problem in problems if problem not in waiting]
 
 
 def _defects_kept(entry: Mapping[str, Any], decisions: Sequence[wc4.Decision]) -> list[dict]:
@@ -1912,7 +2111,8 @@ def _verification_inputs(run: Path, *, before: int | None = None) -> dict[str, l
     row's `site_id`."""
     inputs: dict[str, list[dict]] = {}
     for _, row in _verified_rows(run, before):
-        given = {key: value for key, value in row.items() if key != "site_id"}
+        # `proposed`: contract 2's wordings for the repair round, no part of the record
+        given = {key: value for key, value in row.items() if key not in ("site_id", "proposed")}
         inputs.setdefault(row["site_id"], []).append(given)
     return inputs
 
@@ -1941,7 +2141,10 @@ def verify_prompt(
             entry, decisions, quotes, site=site_block(M.PlanSite.from_dict(entry["plan_site"]))
         )
     kept, dropped = _view(decisions, quotes)
-    return (P2.VERIFY_QUESTION_WN if kind == KIND_WN else P.VERIFY_QUESTION).format(
+    question = P2.VERIFY_QUESTION_WN if kind == KIND_WN else P.VERIFY_QUESTION
+    if contract_of(entry) == WN_CONTRACT:
+        question = P3.VERIFY_QUESTION
+    return question.format(
         site=site_block(M.PlanSite.from_dict(entry["plan_site"])),
         kept=_kept_lines(kept),
         dropped=_dropped_lines(dropped),
@@ -1960,7 +2163,11 @@ def _asked_again(
     review of 2026-09-27)."""
     for index, given in enumerate(rounds):
         state, _, _ = wc4.run_verification(
-            site.decisions, site.quotes, rounds[:index], base=site.base
+            site.decisions,
+            site.quotes,
+            rounds[:index],
+            base=site.base,
+            whole_judged=site.whole_judged,
         )
         asked = OH.prompt_sha256(verify_prompt(site.entry, state, site.quotes, kind))
         if asked != given["prompt_sha256"]:
@@ -1993,7 +2200,11 @@ def cmd_verify_export(run: Path, handoff: Path, *, batch_size: int) -> dict[str,
     due: list[tuple[str, Checked, list[wc4.Decision]]] = []
     for label, site in checked_sites(run).items():
         current, derived, status = wc4.run_verification(
-            site.decisions, site.quotes, inputs.get(label, []), base=site.base
+            site.decisions,
+            site.quotes,
+            inputs.get(label, []),
+            base=site.base,
+            whole_judged=site.whole_judged,
         )
         if status is not None:
             continue
@@ -2049,7 +2260,8 @@ def verify_brief(run: Path, handoff: Path, batch_id: str) -> str:
         raise WcRunError(f"{batch_id} is no batch of {handoff}")
     shown = _shown(handoff)
     role_name = verify_role(run)
-    return P.VERIFY_BRIEF.format(
+    second = run_contract(run) == WN_CONTRACT
+    return (P3.VERIFY_BRIEF if second else P.VERIFY_BRIEF).format(
         **_role_fields(role_name),
         batch=batch_id,
         round=record["round"],
@@ -2060,7 +2272,9 @@ def verify_brief(run: Path, handoff: Path, batch_id: str) -> str:
         run=_shown(run),
         python=Path(sys.executable).as_posix(),
         repo=REPO.as_posix(),
-        batch_agent=f"{_agent_family(role_name)}-wc-{batch_id}",
+        batch_agent=_run_agent(run, role_name, batch_id)
+        if second
+        else f"{_agent_family(role_name)}-wc-{batch_id}",
     )
 
 
@@ -2072,10 +2286,17 @@ def verify_check_answer(
     if label not in record["batches"].get(batch_id, []):
         raise WcRunError(f"{batch_id}/{label} is no question of {handoff}")
     try:
-        A.parse_verify(text, site_id=label, kept=len(record["shown"][label]))
+        _parse_verify(run_contract(run), text, label, len(record["shown"][label]))
     except A.AnswerError as exc:
         return str(exc)
     return None
+
+
+def _parse_verify(contract: int, text: str, label: str, kept: int) -> A2.Verified:
+    """A verifier's answer under the run's contract; the first one proposes no wording."""
+    if contract == WN_CONTRACT:
+        return A2.parse_verify(text, site_id=label, kept=kept)
+    return A2.Verified(A.parse_verify(text, site_id=label, kept=kept), {})
 
 
 def cmd_verify_import(
@@ -2116,13 +2337,19 @@ def cmd_verify_import(
         raise WcRunError(f"{handoff}: the manifest is not the verification round's record")
     sites = checked_sites(run)
     kind = run_kind(run)
+    contract = run_contract(run)
+    proposed: dict[str, dict[int, str]] = {}
     earlier = _verification_inputs(run, before=number)
     parsed: dict[str, tuple[str, dict[str, Any], OH.Answer, A.VerifyAnswer, str]] = {}
     urls: set[str] = set()
     for (batch_id, label), line in sorted(manifest.items()):
         site = sites[label]
         current, derived, status = wc4.run_verification(
-            site.decisions, site.quotes, earlier.get(label, []), base=site.base
+            site.decisions,
+            site.quotes,
+            earlier.get(label, []),
+            base=site.base,
+            whole_judged=site.whole_judged,
         )
         if status is not None or len(derived) != number - 1:
             raise WcRunError(f"{label} is not due at {stage}: its check or verification moved")
@@ -2146,7 +2373,8 @@ def cmd_verify_import(
                 "agent under its own name"
             )
         try:
-            verdict = A.parse_verify(answer.text, site_id=label, kept=len(record["shown"][label]))
+            verified = _parse_verify(contract, answer.text, label, len(record["shown"][label]))
+            verdict, proposed[label] = verified.answer, verified.proposed
         except A.AnswerError as exc:
             raise WcRunError(
                 f"{batch_id}/{label}: malformed answer ({exc}) - verify-check-answer refuses it; "
@@ -2194,10 +2422,16 @@ def cmd_verify_import(
             verdicts[item.verdict] += 1
         site = sites[label]
         _, _, status = wc4.run_verification(
-            site.decisions, site.quotes, [*earlier.get(label, []), given], base=site.base
+            site.decisions,
+            site.quotes,
+            [*earlier.get(label, []), given],
+            base=site.base,
+            whole_judged=site.whole_judged,
         )
         states["due for verify2" if status is None else status.value] += 1
         rows.append({"site_id": label, **given})
+        if contract == WN_CONTRACT:
+            rows[-1]["proposed"] = {str(k): text for k, text in sorted(proposed[label].items())}
     RF.write_jsonl(out, rows)
     return {
         "round": number,
@@ -2223,7 +2457,10 @@ def judge_prompt(final: Mapping[str, Any], site: M.PlanSite, kind: str = KIND_WC
     if kind == KIND_ENRICH:
         return E.judge_prompt(final, site=site_block(site))
     kept, dropped = _judge_view(final)
-    return (P2.JUDGE_QUESTION_WN if kind == KIND_WN else P.JUDGE_QUESTION).format(
+    question = P2.JUDGE_QUESTION_WN if kind == KIND_WN else P.JUDGE_QUESTION
+    if final["evidence"]["decision"] in wc4.WHOLE_JUDGED_DECISIONS:
+        question = P3.JUDGE_QUESTION
+    return question.format(
         site=site_block(site),
         kept=_kept_lines(kept),
         dropped=_dropped_lines(dropped),
@@ -2267,7 +2504,10 @@ def cmd_judge_export(
     that is no pilot: `sample` sites are drawn with `seed` from the sites the chunk will write
     (`planned`; a site a list run does not write is not judged) and only they are asked. The round
     records the draw (`sample`) and so does the result; a pilot is judged whole - its verdict is the
-    gate's approval of the plan - and a sampled verdict approves nothing (`pilot_approval`)."""
+    gate's approval of the plan - and a sampled verdict approves nothing (`pilot_approval`).
+
+    A contract-2 run (decision O32) is judged whole, pilot or not: every site the build planned is
+    asked, and a site that goes to the repair round is not."""
     if (run / JUDGE_DIR / "ROUND.json").exists():
         raise WcRunError(f"{run}: the judge round was exported")
     if (sample is None) != (seed is None):
@@ -2285,6 +2525,15 @@ def cmd_judge_export(
         not_planned = json.loads((run / SUMMARY_FILE).read_text(encoding="utf-8"))["not_planned"]
         unwritten = {label for why in DISPUTE_UNWRITTEN for label in not_planned.get(why, ())}
         labels = [label for label in labels if label not in unwritten]
+    if run_contract(run) == WN_CONTRACT:
+        if sample is not None:
+            raise WcRunError(f"{run}: every text of this run is judged (O32), never a sample")
+        labels = [label for label in labels if finals[label]["planned"]]
+        if not labels:
+            raise WcRunError(
+                f"{run}: no text went through its verification whole - the judge has nothing to "
+                "read, revise-export takes the texts that can be repaired"
+            )
     drawn: dict[str, Any] | None = None
     if sample is not None and seed is not None:
         # a list run's site that is not written (`unchanged`, `defect-kept`) has no new text to judge
@@ -2335,7 +2584,8 @@ def judge_brief(run: Path, handoff: Path, batch_id: str) -> str:
     if batch_id not in record["batches"]:
         raise WcRunError(f"{batch_id} is no batch of {handoff}")
     shown = _shown(handoff)
-    return P.JUDGE_BRIEF.format(
+    second = run_contract(run) == WN_CONTRACT
+    return (P3.JUDGE_BRIEF if second else P.JUDGE_BRIEF).format(
         **_role_fields(ROLE_JUDGE),
         batch=batch_id,
         count=len(record["batches"][batch_id]),
@@ -2345,7 +2595,9 @@ def judge_brief(run: Path, handoff: Path, batch_id: str) -> str:
         python=Path(sys.executable).as_posix(),
         repo=REPO.as_posix(),
         stage=JUDGE_STAGE,
-        batch_agent=f"{_agent_family(ROLE_JUDGE)}-wc-judge-{batch_id}",
+        batch_agent=_run_agent(run, ROLE_JUDGE, batch_id)
+        if second
+        else f"{_agent_family(ROLE_JUDGE)}-wc-judge-{batch_id}",
     )
 
 
@@ -2367,10 +2619,18 @@ def judge_check_answer(
     kept, dropped = _judge_counts(final)
     hooks = E.judge_counts(final)[2] if run_kind(run) == KIND_ENRICH else None
     try:
-        A.parse_judge(text, site_id=label, kept=kept, dropped=dropped, hooks=hooks)
+        _parse_judge(run_contract(run), text, label, kept, dropped, hooks)
     except A.AnswerError as exc:
         return str(exc)
     return None
+
+
+def _parse_judge(
+    contract: int, text: str, label: str, kept: int, dropped: int, hooks: Sequence[int] | None
+) -> A.JudgeAnswer:
+    if contract == WN_CONTRACT:
+        return A2.parse_judge(text, site_id=label, kept=kept, dropped=dropped)
+    return A.parse_judge(text, site_id=label, kept=kept, dropped=dropped, hooks=hooks)
 
 
 def cmd_judge_import(
@@ -2388,12 +2648,18 @@ def cmd_judge_import(
             f"{run}: decision O23 turned this judge's verdict into drops ({O23_FILE}) and the run "
             "was built on it: the judge is never imported again"
         )
+    if (run / JUDGE_DIR / O32_FILE).exists():
+        raise WcRunError(
+            f"{run}: decision O32 is recorded on this judge ({O32_FILE}): the judge is never "
+            "imported again"
+        )
     check = OH.validate(handoff)
     if not check.ok:
         raise WcRunError(f"{handoff}: the judge round does not validate: {check.to_dict()}")
     finals = _finals(run)
     sites = read_sites(run)
     run_of = run_kind(run)
+    contract = run_contract(run)
     workers = {
         wc4.agent_name(attempt["answered_by"])
         for final in finals.values()
@@ -2418,7 +2684,7 @@ def cmd_judge_import(
         else:
             _require_role(answer, role_name=ROLE_JUDGE, where=f"{batch_id}/{label}")
         kept, dropped = _judge_counts(finals[label])
-        parsed = A.parse_judge(answer.text, site_id=label, kept=kept, dropped=dropped, hooks=hooks)
+        parsed = _parse_judge(contract, answer.text, label, kept, dropped, hooks)
         pages = run / JUDGE_DIR / PAGES_DIR
         items = [*parsed.kept, *parsed.dropped]
         fetch([q.url for item in items for q in item.quotes], pages, client=client, pace=pace)
@@ -2446,6 +2712,13 @@ def cmd_judge_import(
                 "items": rows,
             }
         )
+        if contract == WN_CONTRACT:  # and what a repair's evidence names of this answer
+            judged[-1].update(
+                coherent_without=parsed.coherent_without,
+                answered_at=answer.answered_at,
+                prompt_sha256=line["prompt_sha256"],
+                answer_sha256=M.text_sha256(answer.text),
+            )
     if {row["site_id"] for row in judged} != {
         label for labels in record["batches"].values() for label in labels
     }:
@@ -2458,7 +2731,9 @@ def cmd_judge_import(
         else None
     )
     result = {
-        **judge_result(judged, drawn=drawn, hooks=run_of == KIND_ENRICH),
+        **judge_result(
+            judged, drawn=drawn, hooks=run_of == KIND_ENRICH, whole=contract == WN_CONTRACT
+        ),
         "plan_sha256": record["plan_sha256"],
     }
     if record.get("sample") is not None:
@@ -2468,14 +2743,20 @@ def cmd_judge_import(
 
 
 def judge_result(
-    judged: Sequence[Mapping[str, Any]], *, drawn: int | None = None, hooks: bool = False
+    judged: Sequence[Mapping[str, Any]],
+    *,
+    drawn: int | None = None,
+    hooks: bool = False,
+    whole: bool = False,
 ) -> dict[str, Any]:
     """The pilot's measurement and its verdict against `J_THRESHOLDS`. A judge who checked or
     verified a site of the run is not independent: such a site does not count, and the pilot
     cannot pass while one does not. `drawn` (a WN or lane-E pilot: the sites it drew) adds the minimum
     sample (`wn_pilot_minimum`): too few judged texts or kept sentences is a failure, not a pass.
     `hooks` (lane E) adds the "hook invented" count - kept open questions the judge found INVENTED:
-    a pilot passes with none (`ENRICH_THRESHOLDS`)."""
+    a pilot passes with none (`ENRICH_THRESHOLDS`). `whole` (decision O32, every text judged) keeps
+    the measurement and holds it to no threshold: what the judge objects to is taken out or repaired
+    (`judge-drops`), so only a judge who is not independent fails."""
     counted = [row for row in judged if row["independent"]]
     kept = [item for row in counted for item in row["items"] if item["kind"] == "kept"]
     dropped = [item for row in counted for item in row["items"] if item["kind"] == "dropped"]
@@ -2510,6 +2791,13 @@ def judge_result(
         failures.append(
             f"{len(judged) - len(counted)} site(s) judged by a checker or verifier of the run"
         )
+    if whole:
+        return {
+            "measured": measured,
+            "thresholds": None,
+            "failures": failures,
+            "passed": not failures,
+        }
     if drawn is not None:
         need = wn_pilot_minimum(drawn)
         measured["drawn"], measured["minimum"] = drawn, need
@@ -2654,13 +2942,16 @@ def cmd_judge_drops(run: Path, *, apply: bool) -> dict[str, Any]:
     """`judge-drops`: decision O23 for this run (`o23_decision`) - a dry run prints it, `--apply`
     records it once as `judge/O23.json`. Then `build` again: the plan it writes drops the judge's
     WRONG and UNSUPPORTED kept sentences, leaves the incoherent sites out, and names O23 in the
-    evidence of every row; the gate writes that plan on the record instead of on a passed judge."""
-    path = run / JUDGE_DIR / O23_FILE
+    evidence of every row; the gate writes that plan on the record instead of on a passed judge.
+    A contract-2 run (lane WN) takes decision O32 instead (`o32_decision`, `judge/O32.json`): every
+    one needs the record, also where the judge took nothing, because the record is its approval."""
+    whole = run_contract(run) == WN_CONTRACT
+    path = run / JUDGE_DIR / (O32_FILE if whole else O23_FILE)
     if path.exists():
         raise WcRunError(
-            f"{path}: decision O23 is recorded for this run once (written {path.name})"
+            f"{path}: decision {path.stem} is recorded for this run once (written {path.name})"
         )
-    decision = o23_decision(run)
+    decision = o32_decision(run) if whole else o23_decision(run)
     if apply:
         RF.write_json(path, {**decision, "decided_at": RF.now()})
     drops = Counter(r for site in decision["sites"].values() for r in site["drops"].values())
@@ -2672,6 +2963,7 @@ def cmd_judge_drops(run: Path, *, apply: bool) -> dict[str, Any]:
         "sentences_dropped": dict(sorted(drops.items())),
         "excluded": [
             {"site_id": label, "name": decision["sites"][label]["name"]}
+            | ({"why": decision["excluded"][label]} if whole else {})
             for label in decision["excluded"]
         ],
         "failures": decision["failures"],
@@ -2697,6 +2989,98 @@ def load_o23(run: Path) -> dict[str, Any] | None:
     return {**record, "sha256": _sha256(path)}
 
 
+def o32_site(
+    decisions: Sequence[wc4.Decision], row: Mapping[str, Any], called: str | None
+) -> tuple[dict[int, str], str | None]:
+    """Decision O32 over one judged text: the kept sentences the judge (`row` of `JUDGED.jsonl`) did not
+    call SUPPORTED, each with its reason, and why what is left is not published (`None`: it is)."""
+    kept = wc4.kept_numbers(decisions)
+    drops = {
+        kept[item["number"] - 1]: O23_DROPS[item["verdict"]]
+        for item in row["items"]
+        if item["kind"] == "kept" and item["verdict"] != wc4.SUPPORTED
+    }
+    left = [str(decisions[n - 1].text) for n in kept if n not in drops]
+    why = A2.publish_problem(left, called)
+    if why is None and not (row["coherent_without"] if drops else row["coherent"]):
+        why = O32_INCOHERENT
+    return drops, why
+
+
+def o32_decision(run: Path) -> dict[str, Any]:
+    """Decision O32 for a contract-2 run, computed from the verdict as imported over the plan it
+    judged (unchanged since, `plan_sha256`): per judged site - every site of that plan - the kept
+    sentences the judge did not call SUPPORTED, and in `excluded` why a site is not written: what is
+    left has fewer than two sentences or none that names the site (`answers_o32.publish_problem`), or
+    does not read as one text (`coherent_without`; `coherent` where nothing is taken out). An
+    excluded text goes to the repair round after the judge, once. A DROP_WRONG adds nothing back."""
+    round_path, result_path = run / JUDGE_DIR / "ROUND.json", run / JUDGE_DIR / "RESULT.json"
+    if not result_path.exists():
+        raise WcRunError(f"{run}: no imported judge (judge-import writes {result_path.name})")
+    record = json.loads(round_path.read_text(encoding="utf-8"))
+    result = json.loads(result_path.read_text(encoding="utf-8"))
+    _o23_independence(result)
+    if result["plan_sha256"] != _sha256(run / PLAN_FILE):
+        raise WcRunError(
+            f"{run}: {PLAN_FILE} is not the plan the judge judged (RESULT.json plan_sha256): the "
+            "judge's sentence numbers belong to that plan"
+        )
+    finals = _finals(run)
+    entries = read_sites(run)
+    judged = {row["site_id"]: row for row in read_jsonl(run / JUDGE_DIR / "JUDGED.jsonl")}
+    unread = sorted({label for label, f in finals.items() if f["planned"]} ^ set(judged))
+    if unread:
+        raise WcRunError(
+            f"{run}: planned and judged sites differ ({unread}): O32 judges every text"
+        )
+    sites: dict[str, dict[str, Any]] = {}
+    excluded: dict[str, str] = {}
+    for label, row in sorted(judged.items()):
+        final = finals[label]
+        decisions, _ = wc4.decisions_of(final["evidence"])
+        drops, why = o32_site(decisions, row, entries[label]["called"])
+        if why is not None:
+            excluded[label] = why
+        sites[label] = {
+            "name": final["name"],
+            "judge": row["answered_by"],
+            "model": answer_stamp(record["handoff"], row["batch_id"], JUDGE_STAGE, label),
+            "judged_sha256": M.text_sha256(final["description"]),
+            "coherent": row["coherent"],
+            "drops": {str(n): reason for n, reason in sorted(drops.items())},
+        }
+    return {
+        "decision": wc4.O32_DECISION,
+        "run": _shown(run),
+        "result_sha256": _sha256(result_path),
+        "judged_plan_sha256": result["plan_sha256"],
+        "judge_handoff": record["handoff"],
+        "failures": result["failures"],
+        "measured": result["measured"],
+        "sites": sites,
+        "excluded": excluded,
+    }
+
+
+def load_o32(run: Path) -> dict[str, Any] | None:
+    """The run's recorded decision O32 (`judge/O32.json`), or `None`; refused unless it still names
+    the verdict as imported and the plan that was judged."""
+    path = run / JUDGE_DIR / O32_FILE
+    if not path.exists():
+        return None
+    record = json.loads(path.read_text(encoding="utf-8"))
+    result_path = run / JUDGE_DIR / "RESULT.json"
+    if record.get("decision") != wc4.O32_DECISION:
+        raise WcRunError(f"{path}: names {record.get('decision')!r}, not decision O32")
+    if not result_path.exists() or record["result_sha256"] != _sha256(result_path):
+        raise WcRunError(f"{path}: not the judge's verdict as imported (RESULT.json sha256)")
+    result = json.loads(result_path.read_text(encoding="utf-8"))
+    if record["judged_plan_sha256"] != result["plan_sha256"]:
+        raise WcRunError(f"{path}: does not decide this run's judge")
+    _o23_independence(result)
+    return {**record, "sha256": _sha256(path)}
+
+
 def judge_record(o23: Mapping[str, Any], label: str) -> dict[str, Any]:
     """The evidence's O23 record of one site (`wc4.JUDGE_KEY`): every site of the run names the
     decision; a site the judge was shown also its judge, the text's sha256 and its drops."""
@@ -2712,9 +3096,12 @@ def judge_record(o23: Mapping[str, Any], label: str) -> dict[str, Any]:
 
 
 def o23_stamps(o23: Mapping[str, Any] | None, label: str) -> list[str]:
-    """The judge's model stamp where its drops shortened the site's text (the disclosure names it)."""
+    """The judge's model stamp where its drops shortened the site's text (the disclosure names it);
+    under O32 wherever it judged, because the text is published on its word."""
     site = None if o23 is None else o23["sites"].get(label)
-    return [site["model"]] if site is not None and site["drops"] else []
+    if o23 is None or site is None:
+        return []
+    return [site["model"]] if site["drops"] or o23["decision"] == wc4.O32_DECISION else []
 
 
 def o23_summary(o23: Mapping[str, Any], finals: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -2739,15 +3126,16 @@ def _require_o23_plan(plan: Path, o23: Mapping[str, Any]) -> None:
     """A chunk whose sampled judge failed is written on decision O23 only as built on it: every
     outcome of the plan names the recorded decision and exactly its site's drops, and no site the
     judge called incoherent is in it. Everything else the gate asks of the plan stands."""
+    named = o23["decision"][:3]
     for batch in read_jsonl(plan):
         for outcome in batch["outcomes"]:
             label = outcome["site_id"]
             if label in o23["excluded"]:
-                raise WcRunError(f"{plan}: {label} is planned, decision O23 leaves it out")
+                raise WcRunError(f"{plan}: {label} is planned, decision {named} leaves it out")
             if outcome["evidence"].get(wc4.JUDGE_KEY) != judge_record(o23, label):
                 raise WcRunError(
-                    f"{plan}: {label} was not built on the recorded decision O23 "
-                    f"({o23['run']}/{JUDGE_DIR}/{O23_FILE}): build again"
+                    f"{plan}: {label} was not built on the recorded decision {named} "
+                    f"({o23['run']}/{JUDGE_DIR}/{named}.json): build again"
                 )
 
 
@@ -2768,6 +3156,28 @@ def o23_approvals(plans: Sequence[Path]) -> list[dict[str, Any]]:
     return out
 
 
+def _o32_approval(run: Path, plan: Path) -> dict[str, str]:
+    """A contract-2 plan is written on its own record: it was built on `judge/O32.json`, every
+    outcome was judged and none is one the record leaves out. No pilot stands in front of it: a
+    pilot measured what unjudged texts would hold, and here there are none."""
+    o32 = load_o32(run)
+    if o32 is None:
+        raise WcRunError(
+            f"{run}: no decision O32 (judge-drops --apply, then build again): a text of this run is "
+            "written only on the judge's reading of it"
+        )
+    _require_o23_plan(plan, o32)
+    for batch in read_jsonl(plan):
+        for outcome in batch["outcomes"]:
+            if outcome["site_id"] not in o32["sites"]:
+                raise WcRunError(f"{plan}: {outcome['site_id']} was not judged")
+    return {
+        "run": _shown(run),
+        "result_sha256": o32["result_sha256"],
+        "decision_sha256": o32["sha256"],
+    }
+
+
 def pilot_approval(plans: Sequence[Path]) -> list[dict[str, str]]:
     """The pilot verdict every WC plan the gate writes rests on (`write_gate4.wc_batches`; the review
     of 2026-09-26: nothing tied a mass plan to a passed pilot). Each plan is `<run>/WC4.jsonl`. The
@@ -2784,7 +3194,10 @@ def pilot_approval(plans: Sequence[Path]) -> list[dict[str, str]]:
     run may itself be a judged pilot, named after the plain one). Everything else is as above, for
     each. A lane-E pilot is approved only once the writer stands as well (`enrich.writer_standing`:
     by its calibration, `enrich.require_writer_calibration` read from `enrich.CALIBRATION_ROOT`, or
-    by owner decision D159/D154 - the approval records which)."""
+    by owner decision D159/D154 - the approval records which).
+
+    A contract-2 WN plan (decision O32) needs no pilot and approves no other plan: it stands on the
+    judge's reading of each of its texts (`_o32_approval`)."""
     if not plans:
         raise WcRunError("no WC plan named")
     approvals: list[dict[str, str]] = []
@@ -2792,6 +3205,9 @@ def pilot_approval(plans: Sequence[Path]) -> list[dict[str, str]]:
     for plan in plans:
         run = plan.parent
         population = json.loads((run / POPULATION_FILE).read_text(encoding="utf-8"))
+        if contract_of(population) == WN_CONTRACT:
+            approvals.append(_o32_approval(run, plan))
+            continue
         pilot = population["pilot"]
         kind = population.get("kind", KIND_WC)
         which = {KIND_WN: "WN", KIND_ENRICH: "ENRICH"}.get(kind, "WC")
@@ -2858,6 +3274,193 @@ def pilot_approval(plans: Sequence[Path]) -> list[dict[str, str]]:
             )
         approvals.append({"run": _shown(run), "result_sha256": _sha256(path), **calibration})
     return approvals
+
+
+# ------------------------------------------------------------------------------------ the repair
+def _repairable(run: Path, after: str) -> dict[str, tuple[Checked, list[dict[str, Any]]]]:
+    """The sites of a contract-2 run whose text goes to the repair round after its verifier or after
+    its judge, each with every objection to it (`repair`)."""
+    if run_contract(run) != WN_CONTRACT:
+        raise WcRunError(f"{run}: a repair takes the texts of a contract-{WN_CONTRACT} WN run")
+    done = run_repairs(run)
+    if after == R.VERIFY and done is not None:
+        raise WcRunError(f"{run}: is a repair run - its verifier's doubts drop the sentence")
+    if done == R.JUDGE:
+        raise WcRunError(f"{run}: was repaired after its judge already - its texts stay out")
+    marker = run / REPAIR_FILE.format(after=after)
+    if marker.exists():
+        raise WcRunError(f"{run}: its texts went to a repair already ({marker.name})")
+    o32 = load_o32(run) if after == R.JUDGE else None
+    judged = (
+        {}
+        if o32 is None
+        else {row["site_id"]: row for row in read_jsonl(run / JUDGE_DIR / "JUDGED.jsonl")}
+    )
+    inputs = _verification_inputs(run)
+    verified: dict[str, list[dict[str, Any]]] = {}
+    for _, row in _verified_rows(run):
+        verified.setdefault(row["site_id"], []).append(row)
+    out: dict[str, tuple[Checked, list[dict[str, Any]]]] = {}
+    for label, site in checked_sites(run).items():
+        why = whole_judged_why(site, inputs.get(label, []))
+        if why == O32_EMPTY or (why == O32_TO_REPAIR) != (after == R.VERIFY):
+            continue
+        if why is None and o32 is None:
+            raise WcRunError(
+                f"{run}: {label} is planned and no decision O32 is recorded (judge-drops --apply) - "
+                "the repair after the judge takes what the judge objected to"
+            )
+        if why is None and o32 is not None and label not in o32["excluded"]:
+            continue
+        objections = R.code_objections(site.results)
+        for row in verified.get(label, []):
+            objections += R.verify_objections(row)
+        if why is None:
+            decisions, _ = wc4.apply_verification(
+                site.decisions, site.quotes, inputs.get(label, []), whole_judged=True
+            )
+            objections += R.judge_objections(
+                judged[label],
+                wc4.kept_numbers(decisions),
+                [d.n for d in decisions if not d.kept],
+            )
+        out[label] = (site, objections)
+    return out
+
+
+def _lineage(run: Path, site: Checked, label: str) -> list[dict[str, Any]]:
+    """Every answer about a text up to its repair: the ones it was written and repaired by, its
+    verifiers' and its judge's, each with the stage and handoff its answer file lies under."""
+    rows = [(record, row) for record, row in _verified_rows(run) if row["site_id"] == label]
+    judged = run / JUDGE_DIR / "JUDGED.jsonl"
+    if judged.exists():
+        record = json.loads((run / JUDGE_DIR / "ROUND.json").read_text(encoding="utf-8"))
+        record = {**record, "round": 1, "stage": JUDGE_STAGE}
+        rows += [(record, row) for row in read_jsonl(judged) if row["site_id"] == label]
+    return [
+        *site.attempts,
+        *(
+            {
+                "round": record["round"],
+                "stage": record["stage"],
+                "run": run.name,
+                "handoff": record["handoff"],
+                "batch_id": row["batch_id"],
+                "label": label,
+                **{
+                    key: row[key]
+                    for key in ("answered_by", "answered_at", "prompt_sha256", "answer_sha256")
+                },
+                "problem": None,
+            }
+            for record, row in rows
+        ),
+    ]
+
+
+#: What a repair run's site does not take over from its source: the source's own text and question.
+_NOT_CARRIED = frozenset({"sentences", "called", "drafted", "leads", "repair", "lineage"})
+
+
+def cmd_revise_export(
+    run: Path, handoff: Path, *, sources: Sequence[Path], after: str, batch_size: int
+) -> dict[str, Any]:
+    """The repair round (decision O32) as a run of its own: round 1 of `run` asks a fresh agent to
+    settle every objection to each text the runs `sources` left for a repair after their verifier or
+    after their judge (`_repairable`). From here on `run` takes the commands of every lane-WN run.
+    Each source records once where its texts went (`REPAIR-<after>.json`)."""
+    if (run / SITES_FILE).exists():
+        raise WcRunError(f"{run} was exported already: a run has one population")
+    if len({source.resolve() for source in sources}) != len(sources):
+        raise WcRunError("a source run is named twice")
+    entries: dict[str, dict[str, Any]] = {}
+    taken: dict[Path, list[str]] = {}
+    for source in sources:
+        found = _repairable(source, after)
+        taken[source] = sorted(found)
+        twice = sorted(set(found) & set(entries))
+        if twice:
+            raise WcRunError(f"{source}: {twice} go to this repair from another source run too")
+        for label, (site, objections) in found.items():
+            entries[label] = {
+                **{key: value for key, value in site.entry.items() if key not in _NOT_CARRIED},
+                "sentences": [],
+                "repair": R.record(
+                    after=after,
+                    source=source.name,
+                    called=site.entry["called"],
+                    drafted=site.entry["drafted"],
+                    objections=objections,
+                ),
+                "lineage": _lineage(source, site, label),
+            }
+    if not entries:
+        raise WcRunError(
+            f"no text of {[s.name for s in sources]} is left for a repair after {after}"
+        )
+    asked = [entries[label] for label in sorted(entries)]
+    run.mkdir(parents=True, exist_ok=True)
+    RF.write_jsonl(run / SITES_FILE, asked)
+    RF.write_json(
+        run / POPULATION_FILE,
+        {
+            "kind": KIND_WN,
+            "contract": WN_CONTRACT,
+            "repair": {"after": after, "from": [_shown(source) for source in sources]},
+            "read": {
+                source.name: json.loads((source / POPULATION_FILE).read_text(encoding="utf-8"))[
+                    "read"
+                ]
+                for source in sources
+            },
+            "population": len(asked),
+            "asked": len(asked),
+            "adversarial": False,
+            "pilot": None,
+            "limit": None,
+        },
+    )
+    questions = [(entry["site_id"], [], {}) for entry in asked]
+    summary = _export_round(run, handoff, number=1, questions=questions, batch_size=batch_size)
+    for source, labels in taken.items():
+        RF.write_json(
+            source / REPAIR_FILE.format(after=after),
+            {"run": _shown(run), "at": RF.now(), "sites": labels},
+        )
+    objected = Counter(o["verdict"] for e in asked for o in e["repair"]["objections"])
+    return {
+        **summary,
+        "from": {source.name: len(labels) for source, labels in taken.items()},
+        "objections": dict(sorted(objected.items())),
+    }
+
+
+def cmd_leads(
+    run: Path, roots: Sequence[Path], out: Path, *, findings: Path | None = None
+) -> dict[str, Any]:
+    """The file `export --wn --leads` takes: per site of the run's read the last checked text on
+    record in the runs below `roots` with its quotes, and the site review's findings."""
+    live = {row["id"]: row["description"] for row in read_jsonl(run / ROWS_FILE)}
+    finals = sorted(path for root in roots for path in root.glob(f"*/{FINAL_FILE}"))
+    if not finals:
+        raise WcRunError(f"no {FINAL_FILE} below {[str(root) for root in roots]}")
+    old = L.last_texts(finals, live)
+    found = {} if findings is None else L.findings_of(findings, set(live))
+    RF.write_jsonl(
+        out,
+        [
+            {"site_id": label, "old": old.get(label), "findings": found.get(label, [])}
+            for label in sorted(set(old) | set(found))
+        ],
+    )
+    return {
+        "out": _shown(out),
+        "sha256": _sha256(out),
+        "runs": len(finals),
+        "sites": len(set(old) | set(found)),
+        "old_texts": len(old),
+        "with_findings": len(found),
+    }
 
 
 # ------------------------------------------------------------------------------------ the defects
@@ -3308,7 +3911,7 @@ def _text_rounds(run: Path, base: Path) -> list[tuple[str, Path, Mapping[str, Se
     round whose handoff directory is not there stops the command: a list built without it would
     leave out the texts that round's answers shaped, and say nothing."""
     tree = _tree_of(run, base)
-    stage = WRITE_STAGE if run_kind(run) == KIND_WN else STAGE
+    stage = round_one(run)[0] if run_kind(run) == KIND_WN else STAGE
     rounds = [(stage, tree / r["handoff"], r["batches"]) for r in read_rounds(run)]
     rounds += [(r["stage"], tree / r["handoff"], r["batches"]) for r in _verify_rounds(run)]
     for _, handoff, _ in rounds:
@@ -3462,7 +4065,9 @@ def build_parser() -> argparse.ArgumentParser:
         ("judge-brief", "the instruction of one judge batch's Opus agent"),
         ("judge-check-answer", "one judge answer's shape"),
         ("judge-import", "the judge's answers, the measurement and its verdict"),
-        ("judge-drops", "decision O23: a failed sampled judge's drops (dry run unless --apply)"),
+        ("judge-drops", "decision O23 or O32: the judge's drops (dry run unless --apply)"),
+        ("revise-export", "the repair round after the verifier or the judge, a run of its own"),
+        ("leads", "what the database had about each site, for export --wn --leads"),
         ("defect-sites", "a site list from WB's DESCRIPTION_DEFECTS.jsonl files"),
         ("verify-void", "move the MiniMax verification answers aside (dry run unless --apply)"),
         ("defect-kept-sites", "a site list for the adversarial second check of standing claims"),
@@ -3476,6 +4081,7 @@ def build_parser() -> argparse.ArgumentParser:
             "read",
             "build",
             "judge-drops",
+            "leads",
             "defect-sites",
             "verify-void",
             "defect-kept-sites",
@@ -3496,13 +4102,22 @@ def build_parser() -> argparse.ArgumentParser:
         if name in ("check-answer", "verify-check-answer", "judge-check-answer"):
             command.add_argument("--label", required=True)
             command.add_argument("--text-file", required=True, type=Path)
-        if name in ("export", "export-reask", "verify-export", "judge-export"):
+        if name in ("export", "export-reask", "verify-export", "judge-export", "revise-export"):
             command.add_argument(
                 "--batch-size",
                 type=int,
                 default=None,
                 help="sites per batch, recorded in the round (default: the run's first round's, else 10)",
             )
+        if name == "revise-export":
+            command.add_argument(
+                "--from", type=Path, action="append", required=True, dest="sources"
+            )
+            command.add_argument("--after", choices=R.AFTER, required=True)
+        if name == "leads":
+            command.add_argument("--runs-root", type=Path, action="append", required=True)
+            command.add_argument("--findings", type=Path, default=None)
+            command.add_argument("--out", type=Path, required=True)
         if name == "judge-export":
             command.add_argument("--sample", type=int, default=None)
             command.add_argument("--seed", type=int, default=None)
@@ -3515,6 +4130,7 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "export":
             command.add_argument("--sites", type=Path, default=None)
             command.add_argument("--wn", action="store_true")
+            command.add_argument("--leads", type=Path, default=None)
             command.add_argument("--enrich", action="store_true")
             command.add_argument("--disputes", type=Path, default=None)
             command.add_argument("--defects", type=Path, default=None)
@@ -3581,8 +4197,21 @@ def run_command(args: argparse.Namespace) -> int:
                 adversarial=args.adversarial,
                 enrich=args.enrich,
                 disputes=args.disputes,
+                leads=args.leads,
             )
         )
+    elif command == "revise-export":
+        _print(
+            cmd_revise_export(
+                run,
+                args.handoff,
+                sources=args.sources,
+                after=args.after,
+                batch_size=run_batch_size(run, args.batch_size),
+            )
+        )
+    elif command == "leads":
+        _print(cmd_leads(run, args.runs_root, args.out, findings=args.findings))
     elif command == "brief":
         print(brief(run, args.handoff, args.batch_id))
     elif command == "check-answer":
@@ -3668,6 +4297,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         Q.AuditError,
         A.AnswerError,
         V.VoidError,
+        L.LeadsError,
     ) as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         code = 1

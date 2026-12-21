@@ -634,9 +634,11 @@ class FakeDb:
             digest = _sha_or_null(site.description)
             enriched = row["evidence"]["decision"] == WC4.EVIDENCE_DECISION_ENRICH
             check = raw.get(WC4.ENRICH_KEY if enriched else WC4.CHECK_KEY) or {}
-            judged = (check.get(WC4.JUDGED_KEY) or {}).get("decision") == WC4.O23_DECISION and (
-                row["evidence"].get(WC4.JUDGE_KEY) or {}
-            ).get("decision") == WC4.O23_DECISION
+            named = (check.get(WC4.JUDGED_KEY) or {}).get("decision")
+            judged = (
+                named in WC4.JUDGE_DECISIONS
+                and (row["evidence"].get(WC4.JUDGE_KEY) or {}).get("decision") == named
+            )
             if check.get("desc_sha256") != digest or (
                 check.get("verified_sha256") != digest and not judged
             ):

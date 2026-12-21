@@ -1082,6 +1082,60 @@ test_wn_write.py`; the real-Postgres run above). If a written batch is reverted 
 `$G --close-reverted`. A WN text that turns out wrong later is a **site-list run** (section 11,
 marking `web`), not a hand edit.
 
+### 12.7 The second contract: repaired, not cleared; judged whole (decision O32, 2026-12-21)
+
+Both December pilots failed on the first contract: ten kept sentences that the judge called WRONG or
+UNSUPPORTED (mostly one page's figure given as settled), and 23 true sentences thrown away, 21 of them
+because the second verifier doubted another sentence and the whole text was cleared. `export --wn` now
+exports **contract 2** (`cli.WN_CONTRACT`, recorded in `POPULATION.json` and per site). A run exported
+before keeps contract 1, its texts and its gate, byte for byte (12.1 to 12.6).
+
+| step | contract 1 | contract 2 (`prompts_o32`, `answers_o32`) |
+|---|---|---|
+| write | "Prefer Wikipedia", 2 to 6 sentences | two witnesses, or whose claim it is, or left out; looks for a disagreement first; sentence 1 is what and where; 4 to 8 sentences, at least 2; gets the leads |
+| figure in the answer | not checked | `check-answer` refuses a figure on one witness without `attributed_to` (all of Wikimedia is one witness, and so is one organisation) |
+| verify | WRONG only against a contradiction | "disputed and given as settled is WRONG"; `proposed` wording per objection |
+| a verifier's doubt | drops, then `verify2` clears the site | first text: the site goes to the repair; repaired text: the sentence is dropped, the rest stands |
+| judge | a pilot, 0 WRONG | every planned text; what is not SUPPORTED is taken out |
+| gate | a passed pilot first | the run's own `judge/O32.json`, no pilot |
+
+**A repair is a run of its own** (`revise-export`, `wc/repair.py`): its round 1 (stage `revise`, batches
+`rv-NNNN`) shows the text with its quotes and every objection with its quote, and after it the run takes
+the commands of any WN run. So no recorded run is ever changed. One repair run takes the texts of several
+source runs; each source records once where they went (`REPAIR-verify.json`, `REPAIR-judge.json`). There is
+one repair after the verifier and one after the judge. A text the last judge still leaves with fewer than
+two sentences, without one that names the site, or incoherent, stays out. The evidence of a repaired text
+names every answer since its first draft, so none of those agents may verify or judge it again, and the AI
+disclosure names their models.
+
+    R=wn-2026-12-DD
+    $C read   --run-dir $RUNS/$R
+    $C leads  --run-dir $RUNS/$R --runs-root $RUNS [--findings F] --out $RUNS/$R/LEADS.jsonl
+    $C export --run-dir $RUNS/$R --handoff $H/$R-w --wn --leads $RUNS/$R/LEADS.jsonl [--sites F] [--limit N [--after R0]]
+    #   per batch one agent (brief), opus_handoff.py validate, then
+    $C import --run-dir $RUNS/$R --handoff $H/$R-w
+    $C verify-export --run-dir $RUNS/$R --handoff $H/$R-v ; # verify-brief, validate, verify-import: ONE round
+    $C build  --run-dir $RUNS/$R --first-batch N             # not_planned: empty, to-repair
+    #   the repair after the verifier: a run R1 of the texts in to-repair
+    $C revise-export --run-dir $RUNS/$R-r1 --handoff $H/$R-r1-w --from $RUNS/$R --after verify
+    #   brief, import, verify-*, build (its own --first-batch) as above
+    #   then for R and for R1 each: the judge of every planned text, and its drops
+    $C judge-export --run-dir $RUNS/$R --handoff $H/$R-j      # judge-brief, validate, judge-import
+    $C judge-drops  --run-dir $RUNS/$R                        # dry run; then --apply (always, also without drops)
+    $C build        --run-dir $RUNS/$R --first-batch N        # again, the same N: the plan the gate takes
+    #   the repair after the judge: a run R2 of what O32 left out of R and R1; then as R1, and no further
+    $C revise-export --run-dir $RUNS/$R-r2 --handoff $H/$R-r2-w --from $RUNS/$R --from $RUNS/$R-r1 --after judge
+
+A run in which no text is planned has no judge: go from `build` to `revise-export --after judge` (an R1) or
+stop. The gate takes the plans as in 12.6, in any order among the WN plans, and prints `every text judged,
+written on decision O32`. `judge-import` measures as before and fails only on a judge who is not
+independent.
+
+**What the replacement of an existing text needs** (the next part): `export --wn` asks the sites
+`population` gives for `KIND_WN` (no description); the evidence decision is chosen in `outcome_of`
+(`wc4.WHOLE_JUDGED_DECISIONS` lists the ones read by the O32 rule), the provenance in
+`wc4.written_raw_data` by the marking; `leads` already carries the live text of a site that has one.
+
 ## 13. Gates of the code, what changed, known limits (2026-10-01, worktree `wip/wn`, base `wip/model-stamp`)
 
 **Code.** New: `scripts/remediation/wc/prompts_sonnet.py`; `tests/remediation/test_wn.py`,

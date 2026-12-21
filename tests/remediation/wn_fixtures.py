@@ -167,7 +167,8 @@ def build_wn_run(
     )  # fmt: skip
     draw = {"pilot": len(asked), "seed": 1} if pilot else {"pilot": None, "seed": None}
     cli.cmd_export(
-        run, handoff, batch_size=5, exclude=None, after=list(after), wn=True, sites=listing, **draw
+        run, handoff, batch_size=5, exclude=None, after=list(after), wn=True, sites=listing,
+        wn_contract=1, **draw
     )
     record_written(handoff, answers, model=writer_model)
     cli.cmd_import(run, handoff, client=FX.FakeClient(), pace=0.0)

@@ -632,6 +632,13 @@ class VerifyStatus(StrEnum):
     CLEARED = "cleared"
     #: the check kept nothing, so there was nothing to verify
     NOTHING_KEPT = "nothing-kept"
+    #: decision O32 (`WHOLE_JUDGED_DECISIONS`): the verifier doubted a sentence, it was dropped and
+    #: the rest stands; no second verifier reads the shortened text, the whole judge does
+    LESS_DROPS = "verified-less-drops"
+
+
+#: The states whose kept sentences go on to publication.
+CONFIRMED = frozenset({VerifyStatus.VERIFIED.value, VerifyStatus.LESS_DROPS.value})
 
 
 #: One verification round as `cli.py verify-import` records it: which agent answered which
@@ -734,6 +741,7 @@ def run_verification(
     rounds: Sequence[Mapping[str, Any]],
     *,
     base: Base | None = None,
+    whole_judged: bool = False,
 ) -> tuple[list[Decision], list[dict[str, Any]], VerifyStatus | None]:
     """The decisions after the recorded verification rounds, each round with what code derives
     from it - `passed`, `drops` (sentence number -> why) and `cleared` - and where the
@@ -755,7 +763,11 @@ def run_verification(
     Nothing is ever added back. No round follows a verified or cleared site, or round 2.
 
     With a `base` (lane E) the decisions are the appended sentences only and a round's text is the
-    whole text as the verifier saw it: the base with the kept sentences appended (`compose`)."""
+    whole text as the verifier saw it: the base with the kept sentences appended (`compose`).
+
+    `whole_judged` (decision O32, `WHOLE_JUDGED_DECISIONS`): one round, whose doubts drop the doubted
+    sentence and never clear the site (`VerifyStatus.LESS_DROPS`); the judge reads every text after
+    it. Such a verifier names the broken sentence of an incoherent text, or the round is refused."""
     current = list(decisions)
     derived: list[dict[str, Any]] = []
     status = None if kept_numbers(current) else VerifyStatus.NOTHING_KEPT
@@ -768,6 +780,11 @@ def run_verification(
         )
         passed = coherent and all(verdict == SUPPORTED for verdict in verdicts)
         drops: dict[int, DropReason] = {}
+        if whole_judged and (index > 1 or not (coherent or broken)):
+            raise WcError(
+                f"verification round {index}: O32 has one round, and its verifier names the broken "
+                "sentence of an incoherent text"
+            )
         cleared = not passed and (index == len(VERIFY_STAGES) or not (coherent or broken))
         if cleared:
             drops = dict.fromkeys(shown, DropReason.VERIFY_CLEARED)
@@ -799,6 +816,8 @@ def run_verification(
             status = VerifyStatus.VERIFIED
         elif not kept_numbers(current):
             status = VerifyStatus.CLEARED
+        elif whole_judged:
+            status = VerifyStatus.LESS_DROPS
     return current, derived, status
 
 
@@ -808,11 +827,14 @@ def apply_verification(
     rounds: Sequence[Mapping[str, Any]],
     *,
     base: Base | None = None,
+    whole_judged: bool = False,
 ) -> tuple[list[Decision], dict[str, Any]]:
     """The verified decisions and the verification record (`VERIFICATION_KEY`): its status, the
     sentences the check kept (`before`), every round with what code derives from it, and the
     sentences kept after the verification. A verification still due is refused (`WcError`)."""
-    current, derived, status = run_verification(decisions, quotes, rounds, base=base)
+    current, derived, status = run_verification(
+        decisions, quotes, rounds, base=base, whole_judged=whole_judged
+    )
     if status is None:
         raise WcError(
             f"the verification is not finished: round {len(derived) + 1} "
@@ -839,7 +861,21 @@ O23_DECISION = (
     "O23 2026-11-12: a chunk whose sampled judge failed is written without the judge's WRONG and "
     "UNSUPPORTED kept sentences; a site the judge called incoherent is not written"
 )
-#: The journal evidence's key of a run written under O23: `{decision, decision_sha256, judge,
+#: Owner-side decision O32 of 2026-12-21 extends the rule to the texts lane WN writes: the judge
+#: reads **every** text (never a sample), so its record is there for each of them - with drops or
+#: without - and replaces the pilot's "0 WRONG" as the gate's approval (`wc/cli.py judge-drops`,
+#: `judge/O32.json`). What is served is the text the judge read less the sentences it did not call
+#: SUPPORTED, with at least `MIN_PUBLISHED` sentences, one of which names the site, and coherent.
+O32_DECISION = (
+    "O32 2026-12-21: the judge reads every written text and only the sentences it calls SUPPORTED "
+    "are published; a text needs a sentence that names the site and at least two sentences, and "
+    "an incoherent one is not written"
+)
+#: Every decision a judge record may name.
+JUDGE_DECISIONS = frozenset({O23_DECISION, O32_DECISION})
+#: The least number of sentences of a text written under O32.
+MIN_PUBLISHED = 2
+#: The journal evidence's key of a run written under O23 or O32: `{decision, decision_sha256, judge,
 #: judged_sha256, drops}` - the decision file's sha256, the judge's `answered_by` and the sha256 of
 #: the text the judge was shown (both `None` for a site outside the sample, whose `drops` are empty),
 #: and the judge's drops by sentence number.
@@ -847,9 +883,11 @@ JUDGE_KEY = "judge"
 _JUDGE_RECORD_KEYS = frozenset({"decision", "decision_sha256", "judge", "judged_sha256", "drops"})
 #: The check record's key of a text the judge's drops shortened: `{decision, dropped}`. Its
 #: `verified_sha256` stays the sha256 of the text the last verifier confirmed - which is then not
-#: the served text, and this key says why.
+#: the served text, and this key says why. Under O32 every record has it, with the sha256 of the
+#: text the judge read (`judged_sha256`); `dropped` is empty where the judge took nothing.
 JUDGED_KEY = "judged"
 _JUDGED_KEYS = frozenset({"decision", "dropped"})
+_JUDGED_WHOLE_KEYS = _JUDGED_KEYS | {"judged_sha256"}
 
 
 def judge_drops_of(record: Any) -> dict[int, DropReason]:
@@ -857,8 +895,8 @@ def judge_drops_of(record: Any) -> dict[int, DropReason]:
     if not isinstance(record, Mapping) or set(record) != _JUDGE_RECORD_KEYS:
         keys = sorted(record) if isinstance(record, Mapping) else record
         raise WcError(f"the judge record carries {keys!r}, not {sorted(_JUDGE_RECORD_KEYS)}")
-    if record["decision"] != O23_DECISION:
-        raise WcError(f"the judge record names {record['decision']!r}, not decision O23")
+    if record["decision"] not in JUDGE_DECISIONS:
+        raise WcError(f"the judge record names {record['decision']!r}, not decision O23 or O32")
     M._need_hex(record["decision_sha256"], "judge.decision_sha256")
     drops = record["drops"]
     if not isinstance(drops, Mapping):
@@ -1034,6 +1072,9 @@ class DescriptionCheck:
             if by_judge:
                 raise ValueError(f"check: S{by_judge} dropped by the judge without the O23 record")
             return
+        if isinstance(self.judged, Mapping) and self.judged.get("decision") == O32_DECISION:
+            self._whole_judged(by_judge)
+            return
         if not isinstance(self.judged, Mapping) or set(self.judged) != _JUDGED_KEYS:
             raise ValueError(f"check.judged: {self.judged!r} is not {sorted(_JUDGED_KEYS)}")
         if self.judged["decision"] != O23_DECISION:
@@ -1041,6 +1082,23 @@ class DescriptionCheck:
         if self.judged["dropped"] != by_judge or not by_judge:
             raise ValueError(
                 f"check.judged: dropped {self.judged['dropped']!r}, the sentences say {by_judge}"
+            )
+
+    def _whole_judged(self, by_judge: Sequence[int]) -> None:
+        """Decision O32: the judge read this text; what is served is that text, or less its drops."""
+        judged = self.judged
+        assert judged is not None
+        if set(judged) != _JUDGED_WHOLE_KEYS:
+            raise ValueError(f"check.judged: {judged!r} is not {sorted(_JUDGED_WHOLE_KEYS)}")
+        M._need_hex(judged["judged_sha256"], "check.judged.judged_sha256")
+        if judged["dropped"] != list(by_judge):
+            raise ValueError(
+                f"check.judged: dropped {judged['dropped']!r}, the sentences say {by_judge}"
+            )
+        if (judged["judged_sha256"] == self.desc_sha256) == bool(by_judge):
+            raise ValueError(
+                "check.judged: the served text is the one the judge read exactly when the judge "
+                f"dropped nothing (dropped {by_judge})"
             )
 
     def to_dict(self) -> dict[str, Any]:
@@ -1107,9 +1165,18 @@ def check_record(
     the evidence's O23 record (`JUDGE_KEY`): a text its drops shortened names them (`JUDGED_KEY`)."""
     if composed.description is None:
         raise WcError("a cleared site has no check record")
-    if verification["status"] != VerifyStatus.VERIFIED.value:
+    if verification["status"] not in CONFIRMED:
         raise WcError(f"a kept text is published only verified, not {verification['status']!r}")
     rounds = verification["rounds"]
+    judged: dict[str, Any] | None = None
+    if judge is not None and judge["decision"] == O32_DECISION:
+        judged = {
+            "decision": O32_DECISION,
+            "dropped": sorted(judge_drops_of(judge)),
+            "judged_sha256": judge["judged_sha256"],
+        }
+    elif judge is not None and judge_drops_of(judge):
+        judged = {"decision": O23_DECISION, "dropped": sorted(judge_drops_of(judge))}
     return DescriptionCheck(
         run=run,
         checker=checker,
@@ -1132,9 +1199,7 @@ def check_record(
         desc_sha256=M.text_sha256(composed.description),
         verifiers=tuple(r["answered_by"] for r in rounds),
         verified_sha256=rounds[-1]["text_sha256"],
-        judged=None
-        if judge is None or not judge_drops_of(judge)
-        else {"decision": O23_DECISION, "dropped": sorted(judge_drops_of(judge))},
+        judged=judged,
     )
 
 
@@ -1412,6 +1477,15 @@ def written_raw_data(
 _CITATION_KEYS = frozenset({"n", "url", "title", "domain"})
 
 
+#: What a text of decision O32 breaks between its two builds, until the judge's record is there
+#: (`wc/cli.py build` lets exactly these two pass on the build the judge reads; the writer none).
+NOT_THE_VERIFIED_TEXT = (
+    "the check record's verified_sha256 is not the sha256 of the description: the served "
+    "text is not the one its verifier confirmed"
+)
+UNJUDGED = "no judge read this text: O32 publishes only what the judge called SUPPORTED"
+
+
 def wc_problems(
     description: str | None,
     raw_data: Mapping[str, Any] | None,
@@ -1443,7 +1517,11 @@ def wc_problems(
         return [f"the check record does not read: {exc}"]
     if check.desc_sha256 != digest:
         problems.append("the check record's desc_sha256 is not the sha256 of the description")
-    if check.judged is not None:
+    if check.judged is not None and check.judged["decision"] == O32_DECISION:
+        # the judge, not the verifier, read the text last (`DescriptionCheck._whole_judged`)
+        if check.kept < MIN_PUBLISHED:
+            problems.append(f"{check.kept} sentence(s) kept, O32 needs {MIN_PUBLISHED}")
+    elif check.judged is not None:
         # decision O23: the judge's drops shortened the verified text, so the served text cannot be
         # the one the verifier confirmed - and must not be
         if check.verified_sha256 == digest:
@@ -1451,10 +1529,7 @@ def wc_problems(
                 "the check record names the judge's drops (O23) beside the verified text unchanged"
             )
     elif check.verified_sha256 != digest:
-        problems.append(
-            "the check record's verified_sha256 is not the sha256 of the description: the served "
-            "text is not the one its verifier confirmed"
-        )
+        problems.append(NOT_THE_VERIFIED_TEXT)
     if M.PROVENANCE_KEY in raw:
         try:
             provenance = M.provenance_from_dict(raw[M.PROVENANCE_KEY])
@@ -1515,6 +1590,11 @@ EVIDENCE_DESCRIPTION = "description"
 EVIDENCE_DECISION = "O5 2026-09-26: Satzweise pruefen und kuerzen"
 #: Lane WN's journal evidence names the owner decision it executes (2026-10-01).
 EVIDENCE_DECISION_WN = "2026-10-01: Neu aus Webquellen"
+#: Lane WN's second contract (decision O32): repaired instead of cleared, judged whole.
+EVIDENCE_DECISION_WN2 = "2026-12-21: O32 Neu aus Webquellen, jeder Text beurteilt"
+#: The evidence decisions whose texts are read by the O32 rule: a verifier's doubt drops the
+#: sentence, never the site, and nothing is written that the judge did not read.
+WHOLE_JUDGED_DECISIONS = frozenset({EVIDENCE_DECISION_WN2})
 
 
 @dataclass(frozen=True)
@@ -1627,10 +1707,14 @@ def verification_problems(evidence: Mapping[str, Any], description: str | None) 
             "the site carries no verification record: its text was never verified (a plan "
             "built before the verify stage is never written)"
         ]
+    whole = evidence.get("decision") in WHOLE_JUDGED_DECISIONS
     try:
         before, quotes = checked_of(evidence)
         given = [{key: r[key] for key in ROUND_KEYS} for r in record["rounds"]]
-        final, expected = apply_verification(before, quotes, given, base=base_of(evidence))
+        final, expected = apply_verification(
+            before, quotes, given, base=base_of(evidence), whole_judged=whole
+        )
+        confirmed = compose(final, quotes, base=base_of(evidence)).description
         recorded, _ = decisions_of(evidence)
         judge = evidence.get(JUDGE_KEY)
         judge_drops = {} if judge is None else judge_drops_of(judge)
@@ -1643,8 +1727,12 @@ def verification_problems(evidence: Mapping[str, Any], description: str | None) 
         problems.append("the verification record is not what its rounds give")
     if final != recorded:
         problems.append("the evidence's decisions are not the verified ones")
-    verified = expected["status"] == VerifyStatus.VERIFIED.value
-    if (
+    verified = expected["status"] in CONFIRMED
+    if not whole and judge is not None and judge["decision"] == O32_DECISION:
+        problems.append("the judge record names O32, the evidence is no text of that decision")
+    if whole and description is not None:
+        problems.extend(_whole_judged_problems(judge, confirmed))
+    elif (
         judge is not None
         and judge["judged_sha256"] is not None
         and (not verified or expected["rounds"][-1]["text_sha256"] != judge["judged_sha256"])
@@ -1660,6 +1748,7 @@ def verification_problems(evidence: Mapping[str, Any], description: str | None) 
         )
     elif (
         published
+        and not whole
         and not judge_drops
         and expected["rounds"][-1]["text_sha256"] != M.text_sha256(str(description))
     ):
@@ -1674,6 +1763,18 @@ def verification_problems(evidence: Mapping[str, Any], description: str | None) 
     if len(set(names)) != len(names):
         problems.append("one agent verified the site twice: verify2 is a new agent's")
     return problems
+
+
+def _whole_judged_problems(judge: Mapping[str, Any] | None, confirmed: str | None) -> list[str]:
+    """Decision O32: a kept text was read by the judge, and what the judge read is what the
+    verification left (`confirmed`, before the judge's own drops)."""
+    if judge is None or judge["judged_sha256"] is None:
+        return [UNJUDGED]
+    if judge["decision"] != O32_DECISION:
+        return [f"the judge record names {judge['decision']!r}, not decision O32"]
+    if judge["judged_sha256"] != M.text_sha256(str(confirmed)):
+        return ["the judge was not shown the text the verification left (O32)"]
+    return []
 
 
 def _phase4_provenance_problems(

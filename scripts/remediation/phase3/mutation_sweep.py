@@ -24013,6 +24013,7 @@ WCR_CLI = "scripts/remediation/wc/cli.py"
 WCR_VOID = "scripts/remediation/wc/void.py"
 WCR_CAL = "scripts/remediation/wc/calibration.py"
 WCR_ROLES_TEST = "tests/remediation/test_wc_roles.py"
+WN_O32_TEST = "tests/remediation/test_wn_o32.py"
 WCR_VOID_TEST = "tests/remediation/test_wc_void.py"
 WCR_REPAIRS_TEST = "tests/remediation/test_wc_repairs.py"
 WCR_POPULATION_TEST = "tests/remediation/test_wc_desc_population.py"
@@ -24703,8 +24704,8 @@ WCR_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "o23: the decision is recorded twice",
         WCR_CLI,
-        '    if path.exists():\n        raise WcRunError(\n            f"{path}: decision O23 is recorded for this run once',
-        '    if False:  # mutant\n        raise WcRunError(\n            f"{path}: decision O23 is recorded for this run once',
+        '    if path.exists():\n        raise WcRunError(\n            f"{path}: decision {path.stem} is recorded for this run once',
+        '    if False:  # mutant\n        raise WcRunError(\n            f"{path}: decision {path.stem} is recorded for this run once',
         WCR_ROLES_TEST,
         "test_o23_records_the_judges_drops_once_and_the_gate_writes_only_the_plan_built_on_them",
     ),
@@ -24743,10 +24744,107 @@ WCR_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "o23 write4: invariant 5 exempts a record without the O23 evidence",
         P4_WRITE,
-        "        f\"AND (p.evidence -> {W._sql_text(wc4.JUDGE_KEY)} ->> 'decision') = {o23}, false)\"\n",
-        "        f\"OR (p.evidence -> {W._sql_text(wc4.JUDGE_KEY)} ->> 'decision') = {o23}, false)\"  # mutant\n",
+        "        f\"AND (p.evidence -> {W._sql_text(wc4.JUDGE_KEY)} ->> 'decision') = {named}, false)\"\n",
+        "        f\"OR (p.evidence -> {W._sql_text(wc4.JUDGE_KEY)} ->> 'decision') = {named}, false)\"  # mutant\n",
         WC_WRITE_TEST,
         WC_SQL_PIN,
+    ),
+    # -- decision O32: lane WN's second contract (2026-12-21) ------------------------------------
+    (
+        "o32 wc4: a verifier's doubt clears the text again",
+        WC4_FILE,
+        "        if cleared:\n            drops = dict.fromkeys(shown,",
+        "        if cleared or (whole_judged and not passed):  # mutant\n            drops = dict.fromkeys(shown,",
+        WN_O32_TEST,
+        "test_a_true_sentence_is_no_longer_lost_to_the_doubt_about_another",
+    ),
+    (
+        "o32 wc4: a text no judge read is written",
+        WC4_FILE,
+        '    if judge is None or judge["judged_sha256"] is None:\n        return [UNJUDGED]\n',
+        '    if judge is None or judge["judged_sha256"] is None:\n        return []  # mutant\n',
+        WN_O32_TEST,
+        "test_the_writer_refuses_an_outcome_no_judge_read",
+    ),
+    (
+        "o32 wc4: the judge may have read another text",
+        WC4_FILE,
+        '    if judge["judged_sha256"] != M.text_sha256(str(confirmed)):\n',
+        "    if False:  # mutant\n",
+        WN_O32_TEST,
+        "test_the_writer_refuses_an_outcome_no_judge_read",
+    ),
+    (
+        "o32 cli: an UNSUPPORTED sentence stays in the text",
+        WCR_CLI,
+        '        if item["kind"] == "kept" and item["verdict"] != wc4.SUPPORTED\n    }\n    left',
+        '        if item["kind"] == "kept" and item["verdict"] == "WRONG"  # mutant\n    }\n    left',
+        WN_O32_TEST,
+        "test_a_sentence_the_judge_rejected_is_never_published",
+    ),
+    (
+        "o32 cli: an incoherent rest is published",
+        WCR_CLI,
+        '    if why is None and not (row["coherent_without"] if drops else row["coherent"]):\n',
+        "    if False:  # mutant\n",
+        WN_O32_TEST,
+        "test_a_sentence_the_judge_rejected_is_never_published",
+    ),
+    (
+        "o32 cli: a plan without the record is approved",
+        WCR_CLI,
+        "    if o32 is None:\n        raise WcRunError(\n            f\"{run}: no decision O32",
+        "    if False:  # mutant\n        raise WcRunError(\n            f\"{run}: no decision O32",
+        WN_O32_TEST,
+        "test_nothing_unjudged_or_changed_since_passes_the_gate",
+    ),
+    (
+        "o32 cli: a doubted first text goes to the judge without its repair",
+        WCR_CLI,
+        "    return None if confirmed and problem is None else O32_TO_REPAIR\n",
+        "    return problem  # mutant\n",
+        WN_O32_TEST,
+        "test_a_doubted_text_is_repaired_and_a_confirmed_one_goes_to_the_judge",
+    ),
+    (
+        "o32 cli: a repaired text forgets who read it before",
+        WCR_CLI,
+        '        lineage = [*entry.get("lineage", ()), *attempts[label]]\n',
+        "        lineage = attempts[label]  # mutant\n",
+        WN_O32_TEST,
+        "test_an_agent_that_had_the_text_before_neither_verifies_nor_judges_its_repair",
+    ),
+    (
+        "o32 cli: a text is repaired after its judge without end",
+        WCR_CLI,
+        "    if done == R.JUDGE:\n",
+        "    if False:  # mutant\n",
+        WN_O32_TEST,
+        "test_the_second_repair_is_the_last_one",
+    ),
+    (
+        "o32 answers: a figure stands on one page",
+        "scripts/remediation/wc/answers_o32.py",
+        "    if has_figure(body.text, names) and holder is None and len(witnesses) < 2:\n",
+        "    if False:  # mutant\n",
+        WN_O32_TEST,
+        "test_a_figure_needs_two_witnesses_or_its_holder_in_the_sentence",
+    ),
+    (
+        "o32 answers: a repair rewrites a sentence nobody objected to",
+        "scripts/remediation/wc/answers_o32.py",
+        "    elif n not in objected and not whole:\n",
+        "    elif False:  # mutant\n",
+        WN_O32_TEST,
+        "test_a_repair_that_does_more_or_less_is_refused",
+    ),
+    (
+        "o32 answers: one sentence is a text",
+        "scripts/remediation/wc/answers_o32.py",
+        "    if len(sentences) < wc4.MIN_PUBLISHED:\n",
+        "    if not sentences:  # mutant\n",
+        WN_O32_TEST,
+        "test_a_repaired_text_is_published_and_names_every_answer_that_shaped_it",
     ),
     # ── fix round: the calibration's pass conditions are sealed with its threshold ──────────────
     (
@@ -24873,8 +24971,8 @@ WCR_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "wc roles: the verify brief's agent family is the check role's",
         WCR_CLI,
-        '        batch_agent=f"{_agent_family(role_name)}-wc-{batch_id}",\n',
-        '        batch_agent=f"{_agent_family(ROLE_ADVERSARIAL)}-wc-{batch_id}",  # mutant\n',
+        '        else f"{_agent_family(role_name)}-wc-{batch_id}",\n',
+        '        else f"{_agent_family(ROLE_ADVERSARIAL)}-wc-{batch_id}",  # mutant\n',
         WCR_ROLES_TEST,
         "test_the_verify_brief_is_the_web_verifiers_and_the_judge_brief_the_pilot_judges",
     ),
@@ -25433,8 +25531,8 @@ WN_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "wc wn cli: the verifier is told the written text was checked",
         "scripts/remediation/wc/cli.py",
-        "    return (P2.VERIFY_QUESTION_WN if kind == KIND_WN else P.VERIFY_QUESTION).format(\n",
-        "    return P.VERIFY_QUESTION.format(  # mutant\n",
+        "    question = P2.VERIFY_QUESTION_WN if kind == KIND_WN else P.VERIFY_QUESTION\n",
+        "    question = P.VERIFY_QUESTION  # mutant\n",
         "tests/remediation/test_wn.py",
         "test_the_verifier_is_told_the_text_was_written_not_checked",
     ),

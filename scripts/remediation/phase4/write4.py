@@ -1945,16 +1945,19 @@ def _wc_invariants(label: str) -> list[str]:
     )
     # decision O23: a text the sampled judge's drops shortened is not the one its verifier confirmed;
     # only a check record that names the O23 drops, beside a plan row whose evidence names O23, is
-    # served with a verified_sha256 of its own (COALESCE: a missing key is no exemption)
-    o23 = W._sql_text(wc4.O23_DECISION)
+    # served with a verified_sha256 of its own (COALESCE: a missing key is no exemption). Decision O32
+    # (lane WN, every text judged) is exempt the same way: the record and the evidence name the same
+    # decision, and the text is the one the judge read, less the judge's drops (`wc4`)
+    decisions = ", ".join(W._sql_text(d) for d in sorted(wc4.JUDGE_DECISIONS))
+    named = f"({record} -> {W._sql_text(wc4.JUDGED_KEY)} ->> 'decision')"
     judged = (
-        f"COALESCE(({record} -> {W._sql_text(wc4.JUDGED_KEY)} ->> 'decision') = {o23} "
-        f"AND (p.evidence -> {W._sql_text(wc4.JUDGE_KEY)} ->> 'decision') = {o23}, false)"
+        f"COALESCE({named} IN ({decisions}) "
+        f"AND (p.evidence -> {W._sql_text(wc4.JUDGE_KEY)} ->> 'decision') = {named}, false)"
     )
     return [
         "    -- invariant 5 (WC): the check record's (an enrichment's: the enrichment record's)",
         "    -- desc_sha256 and verified_sha256 are the sha256 of the description; a record that",
-        "    -- names the sampled judge's drops (decision O23) keeps the verified text's sha256",
+        "    -- names the judge's drops (decision O23, O32) keeps the verified text's sha256",
         "    SELECT count(*) INTO bad",
         f"      FROM {PLAN_TABLE} p JOIN unified_sites u ON u.id = p.site_id",
         "     WHERE p.column_name = 'raw_data'",

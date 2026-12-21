@@ -614,6 +614,9 @@ class JudgeAnswer:
     dropped: tuple[JudgeItem, ...]
     coherent: bool
     note: str
+    #: decision O32: does the text still read once every sentence not SUPPORTED is gone? `None` for a
+    #: judge the question did not ask
+    coherent_without: bool | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -676,7 +679,12 @@ def parse_verify(text: str, *, site_id: str, kept: int) -> VerifyAnswer:
     ones (`_judge_items`), no dropped ones, and `broken` - ascending K numbers in 1..kept, empty
     when the text is coherent (an incoherent text with none named clears the site: the verifier
     could not name the broken sentence)."""
-    data = load_object(text, VERIFY_KEYS)
+    return verify_of(load_object(text, VERIFY_KEYS), site_id=site_id, kept=kept)
+
+
+def verify_of(data: dict[str, Any], *, site_id: str, kept: int) -> VerifyAnswer:
+    """`parse_verify` over the loaded object (decision O32's verifier answer carries one key more
+    per sentence, `answers_o32.parse_verify`)."""
     if data["site_id"] != site_id:
         raise AnswerError(f"the answer names site {data['site_id']!r}, the question {site_id}")
     if not isinstance(data["coherent"], bool):
@@ -712,7 +720,21 @@ def parse_judge(
     """A judge answer about a site with `kept` kept and `dropped` dropped sentences. `hooks` (an
     enrichment's judge: the K numbers of the open questions among the kept sentences) lets exactly
     those be judged `INVENTED` too."""
-    data = load_object(text, JUDGE_KEYS)
+    return judge_of(
+        load_object(text, JUDGE_KEYS), site_id=site_id, kept=kept, dropped=dropped, hooks=hooks
+    )
+
+
+def judge_of(
+    data: dict[str, Any],
+    *,
+    site_id: str,
+    kept: int,
+    dropped: int,
+    hooks: Sequence[int] | None = None,
+) -> JudgeAnswer:
+    """`parse_judge` over the loaded object (decision O32's judge answers one question more,
+    `answers_o32.parse_judge`)."""
     if data["site_id"] != site_id:
         raise AnswerError(f"the answer names site {data['site_id']!r}, the question {site_id}")
     if not isinstance(data["coherent"], bool):
