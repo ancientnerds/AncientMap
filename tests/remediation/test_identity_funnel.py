@@ -5,11 +5,13 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 if str(REPO / "scripts" / "remediation") not in sys.path:
     sys.path.insert(0, str(REPO / "scripts" / "remediation"))
 
-from identity import funnel  # noqa: E402
+from identity import common, funnel  # noqa: E402
 
 from tests.remediation.identity_fixtures import (  # noqa: E402
     entity,
@@ -221,3 +223,23 @@ class TestTheFunnel:
         items = {"Q20": entity("Q20", p31=("Q1",)), "Q21": entity("Q21", p31=("Q1",))}
         records, _ = self.run(tmp_path, [a_only, opening, both], ids, items)
         assert [r["tier"] for r in records] == ["A+rx", "A", "rx"]
+
+    def test_a_listed_site_without_a_signal_comes_last_and_a_signal_keeps_its_tier(
+        self, tmp_path: Path
+    ) -> None:
+        plain, opening, other = site(), site(description="It is a hamlet in Kent."), site()
+        path = tmp_path / "extra.txt"
+        path.write_text(f"{plain['id']}\n\n{opening['id']}\n", encoding="utf-8")
+        extra = funnel.read_extra(path)
+        assert extra == [plain["id"], opening["id"]]
+        exported = export_of([plain, opening, other])
+        records, counts = funnel.build(exported, store_of(tmp_path, {}, CLASSES), extra)
+        assert [(r["id"], r["tier"]) for r in records] == [
+            (opening["id"], "rx"), (plain["id"], funnel.LISTED)
+        ]  # fmt: skip
+        assert counts["listed"] == 2
+
+    def test_a_listed_site_the_map_does_not_show_is_refused(self, tmp_path: Path) -> None:
+        gone = "00000000-0000-4000-8000-00000000dead"
+        with pytest.raises(common.IdentityError, match="not shown curated sites"):
+            funnel.build(export_of([site()]), store_of(tmp_path, {}, CLASSES), [gone])

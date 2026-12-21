@@ -286,7 +286,7 @@ class TestTheCalibrationEndToEnd:
         )
         labels = [s for sids in record.batches.values() for s in sids]
         ok = json.dumps({"site_id": labels[0], "verdict": "KEEP", "why": "x", "quotes": [{"url": WP + "X", "quote": "q"}],
-                         "target": None, "merge_with": None})  # fmt: skip
+                         "target": None, "merge_with": None, "modern_text": None})  # fmt: skip
         assert R.check_answer(copy, spec, "r1", manifest["batches"][0], labels[0], ok) is None
 
         out = Path(prepared["prepared"])

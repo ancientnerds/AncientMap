@@ -47,16 +47,26 @@ def q(url: str, text: str) -> dict[str, str]:
 
 
 def context(**over: Any) -> dict[str, Any]:
+    ctx = context_of()
+    ctx.update(over)
+    return ctx
+
+
+def context_of(**columns: Any) -> dict[str, Any]:
+    """The context of an exported row with these columns."""
     row = site(
-        id=CHANIA,
-        name="Chania",
-        country="Greece",
-        site_type="City/town/settlement",
-        lat=35.5135,
-        lon=24.0180,
-        source_url=WP + "Chania",
-        description="Chania is a city on the island of Crete, Greece.",
-        description_chars=48,
+        **{
+            "id": CHANIA,
+            "name": "Chania",
+            "country": "Greece",
+            "site_type": "City/town/settlement",
+            "lat": 35.5135,
+            "lon": 24.0180,
+            "source_url": WP + "Chania",
+            "description": "Chania is a city on the island of Crete, Greece.",
+            "description_chars": 48,
+            **columns,
+        }
     )
     funnel = {
         "tier": "A+rx",
@@ -68,7 +78,7 @@ def context(**over: Any) -> dict[str, Any]:
     }
     cache = [{"lang": "en", "title": "Chania", "path": "C:/cache/en/abc.json"}]
     candidates = [{"id": OTHER, "name": "Kydonia", "why": "70 m away", "metres": 70.0}]
-    ctx = RT.site_context(
+    return RT.site_context(
         row,
         funnel,
         {"wikidata_qid": ["Q100"], "enwiki_title": ["Chania"]},
@@ -76,8 +86,6 @@ def context(**over: Any) -> dict[str, Any]:
         cache,
         "2026-10-08 20:35:11+00",
     )
-    ctx.update(over)
-    return ctx
 
 
 def target(**over: Any) -> dict[str, Any]:
@@ -100,6 +108,7 @@ def answer(verdict: str = "RETARGET", **over: Any) -> dict[str, Any]:
         "quotes": [q(WP + "Chania", "Chania is a city on the island of Crete")],
         "target": target() if verdict == "RETARGET" else None,
         "merge_with": None,
+        "modern_text": None,
     }
     base.update(over)
     return base
@@ -685,3 +694,357 @@ class TestTheEdges:
     def test_only_a_merge_names_a_record_to_merge_with(self, verdict: str) -> None:
         with pytest.raises(R.AnswerError, match="merge_with is null unless the verdict is MERGE"):
             parse(answer(verdict, merge_with=OTHER))
+
+
+# ------------------------------------------------------------------------------ the first contract
+class TestTheFirstQuestion:
+    """The gold run of 2026-10 asked under the first contract: its stored contexts carry none and
+    must render and parse as they did."""
+
+    def first(self) -> dict[str, Any]:
+        ctx = context()
+        del ctx["contract"], ctx["lead"]
+        return ctx
+
+    def test_a_context_without_a_contract_keeps_the_first_question(self) -> None:
+        text = RT.render_web(self.first())
+        assert "modern_text" not in text and "D83" not in text
+        assert "modern_text" in RT.render_web(context())
+
+    def test_its_answer_has_no_modern_text_and_no_empty_cells(self) -> None:
+        data = answer()
+        with pytest.raises(R.AnswerError, match="carries"):
+            parse(data, self.first())
+        del data["modern_text"]
+        assert parse(data, self.first()).modern_text is None
+        with pytest.raises(R.AnswerError, match="carries"):
+            parse(data)
+        data["target"]["qid"] = None
+        with pytest.raises(R.AnswerError):
+            parse(data, self.first())
+
+    def test_an_unknown_contract_is_refused(self) -> None:
+        with pytest.raises(common.IdentityError, match="unknown contract"):
+            RT.render_web(context(contract="d13-v9"))
+
+
+# ------------------------------------------------------------------------------ the review's lead
+def finding(**over: Any) -> dict[str, Any]:
+    """A line of `site_review/run.py findings --aspect identity --out FILE`."""
+    entry = {"status": "wrong", "part": "article", "detail": "The article is the town.",
+             "quote": "Chania is a city"}  # fmt: skip
+    base = {"site_id": CHANIA, "name": "Chania", "round": 1, "at": "t", "aspect": "identity",
+            "status": "wrong", "coherent": None, "detail": entry["detail"], "findings": [entry]}  # fmt: skip
+    return {**base, **over}
+
+
+class TestTheLead:
+    def leads(self, tmp_path: Path, *rows: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        path = tmp_path / "leads.jsonl"
+        common.write_jsonl(path, rows)
+        return RT.load_leads(path)
+
+    def test_the_finding_is_shown_as_a_lead_never_as_evidence(self, tmp_path: Path) -> None:
+        lead = self.leads(tmp_path, finding())[CHANIA]
+        text = RT.render_web(context(lead=lead))
+        assert "a lead, never evidence" in text
+        assert "its identity is wrong (article): The article is the town." in text
+        assert 'it quotes: "Chania is a city"' in text
+        assert "OFFLINE REVIEW" not in RT.render_web(context())
+
+    def test_a_finding_without_a_quote_is_a_lead_too(self, tmp_path: Path) -> None:
+        entry = {"status": "unclear", "part": "item", "detail": "The item is a town."}
+        lead = self.leads(tmp_path, finding(status="unclear", findings=[entry]))[CHANIA]
+        assert "it quotes" not in RT.render_web(context(lead=lead))
+
+    @pytest.mark.parametrize(
+        "rows", [(finding(aspect="name"),), (finding(status="missing"),), (finding(), finding())]
+    )
+    def test_another_finding_or_a_second_one_is_refused(
+        self, tmp_path: Path, rows: tuple[dict[str, Any], ...]
+    ) -> None:
+        with pytest.raises(common.IdentityError, match="no identity finding|listed twice"):
+            self.leads(tmp_path, *rows)
+
+    def test_the_question_carries_it_and_a_lead_outside_the_funnel_is_refused(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            RT.export, "load_export", lambda path: export_of([site(id=CHANIA, name="Chania")])
+        )
+        monkeypatch.setattr(RT, "cache_entries", lambda cache: {})
+        monkeypatch.setattr(RT, "wiki_cache_dir", lambda root=None: tmp_path)
+        funnel = {"id": CHANIA, "tier": "listed", "p31": [], "p31_modern": [], "sentence1": "",
+                  "opening_match": None, "shared_with": []}  # fmt: skip
+        common.write_jsonl(tmp_path / "IDENTITY_FUNNEL.jsonl", [funnel])
+        leads = self.leads(tmp_path, finding())
+        (got,) = RT.web_questions(tmp_path, leads=leads)
+        assert got.context["lead"]["part"] == "article"
+        assert "listed by name: no signal of the funnel fires on it" in RT.render_web(got.context)
+        with pytest.raises(common.IdentityError, match="outside the funnel"):
+            RT.web_questions(tmp_path, leads={OTHER: leads[CHANIA]})
+
+
+# ------------------------------------------------------------------------------ D83
+PAPER = "https://journals.example.edu/bayston"
+PAPER_NAME = "The Kydonia mound was dug in 1935."
+PAPER_POINT = "35.5190 N, 24.0150 E"
+
+
+def d83(**over: Any) -> dict[str, Any]:
+    """A target that has neither an item nor an article: the scholarly page proves name and point."""
+    return target(
+        **{
+            "name": {"value": "Kydonia", "quotes": [q(PAPER, PAPER_NAME)]},
+            "qid": None,
+            "enwiki_title": None,
+            "source_url": {"value": PAPER, "quotes": [q(PAPER, PAPER_NAME)]},
+            "coordinates": {"lat": 35.519, "lon": 24.015, "quotes": [q(PAPER, PAPER_POINT)]},
+            **over,
+        }
+    )
+
+
+@pytest.fixture
+def paper(library: Q.Library) -> Q.Library:
+    store(library.pages, PAPER, html(PAPER_NAME, f"The mound lies at {PAPER_POINT}."))
+    return Q.Library(REPO, library.pages)
+
+
+class TestATargetWithoutAnItem:
+    def test_a_scholarly_page_proves_the_name_and_the_point(self, paper: Q.Library) -> None:
+        data = answer(target=d83())
+        assert RT.titles_web(parse(data), {}) == set()
+        got = decide(data, paper, titles={})
+        assert got.status == R.DECIDED, got.reason
+        cells = got.data["target"]
+        assert cells["qid"] == {
+            "value": None,
+            "quotes": [],
+            "note": "no Wikidata item of its own (D83)",
+        }
+        assert cells["enwiki_title"]["value"] is None
+        assert cells["name"]["note"] == f"'Kydonia' is the name {PAPER} gives"
+        assert cells["source_url"]["value"] == PAPER
+        assert got.data["facts"]["label"] is None and got.data["facts"]["moved_m"] > 0
+
+    def test_its_quotes_are_found_in_the_page_like_any_other(self, paper: Q.Library) -> None:
+        bad = {"value": PAPER, "quotes": [q(PAPER, "Kydonia is on the moon")]}
+        got = decide(answer(target=d83(source_url=bad)), paper, titles={})
+        assert got.status == R.HELD and got.reason.startswith("target.source_url: a quote does not")
+
+    def test_the_point_is_still_within_the_distance_gate(self, paper: Q.Library) -> None:
+        got = decide(answer(target=d83()), paper, titles={}, ctx=context(lat=36.5, lon=25.5))
+        assert got.status == R.HELD and "a coordinate question" in got.reason
+
+    @pytest.mark.parametrize(
+        "page",
+        [
+            WP + "Chania_Prefecture",
+            "https://el.wikipedia.org/wiki/Kydonia",
+            "https://www.wikidata.org/wiki/Q5",
+            "https://commons.wikimedia.org/wiki/Category:Kydonia",
+            "https://www.openstreetmap.org/node/1",
+            "https://mapcarta.com/1234",
+            "https://wikimapia.org/1234",
+        ],
+    )
+    def test_a_wiki_or_a_map_database_is_no_scholarly_page(self, page: str) -> None:
+        url = {"value": page, "quotes": [q(page, PAPER_NAME)]}
+        named = {"value": "Kydonia", "quotes": [q(page, PAPER_NAME)]}
+        with pytest.raises(R.AnswerError, match="target.source_url"):
+            parse(answer(target=d83(source_url=url, name=named)))
+
+    def test_the_name_comes_from_that_page(self) -> None:
+        other = "https://journals.example.edu/another"
+        named = {"value": "Kydonia", "quotes": [q(other, PAPER_NAME)]}
+        with pytest.raises(R.AnswerError, match="comes from the source_url page"):
+            parse(answer(target=d83(name=named)))
+
+    @pytest.mark.parametrize(
+        ("lat", "quote", "match"),
+        [
+            (35.519, "The mound lies above the bay.", "the quote states the point"),
+            (35.60, PAPER_POINT, "m from the values given"),
+        ],
+    )
+    def test_the_quote_states_the_point_given(self, lat: float, quote: str, match: str) -> None:
+        place = {"lat": lat, "lon": 24.015, "quotes": [q(PAPER, quote)]}
+        with pytest.raises(R.AnswerError, match=match):
+            parse(answer(target=d83(coordinates=place)))
+
+    def test_an_article_always_has_its_item(self) -> None:
+        with pytest.raises(R.AnswerError, match="article has an item"):
+            parse(answer(target=target(qid=None)))
+
+    def test_an_item_without_an_article_is_proven_by_its_own_point(self, paper: Q.Library) -> None:
+        mixed = d83(qid=target()["qid"])
+        got = decide(answer(target=mixed), paper, titles={})
+        assert got.status == R.DECIDED, got.reason
+        assert got.data["target"]["enwiki_title"]["note"] == "no English article of its own (D83)"
+        assert got.data["target"]["name"]["note"] == "'Kydonia' is a name of Q200"
+        far = d83(
+            qid=target()["qid"],
+            coordinates={"lat": 35.55, "lon": 24.015, "quotes": [q(PAPER, PAPER_POINT)]},
+        )
+        assert (
+            "is not proven at the coordinates given"
+            in decide(answer(target=far), paper, titles={}).reason
+        )
+
+    def test_an_item_without_an_article_or_a_point_holds_the_site(self, paper: Q.Library) -> None:
+        store(paper.pages, ENT.format("Q200"), entity("Q200", "Kydonia", None, None),
+              content_type="application/json")  # fmt: skip
+        got = decide(
+            answer(target=d83(qid=target()["qid"])), Q.Library(REPO, paper.pages), titles={}
+        )
+        assert got.status == R.HELD and "is not proven at the coordinates given" in got.reason
+
+    def test_an_item_whose_own_entry_names_an_english_article_is_held(
+        self, paper: Q.Library
+    ) -> None:
+        def got(*badges: str) -> R.Outcome:
+            link = {"site": "enwiki", "title": "Kydonia", "badges": list(badges)}
+            store(paper.pages, ENT.format("Q200"),
+                  entity("Q200", "Kydonia", 35.519, 24.015, enwiki=link),
+                  content_type="application/json")  # fmt: skip
+            data = answer(target=d83(qid=target()["qid"]))
+            return decide(data, Q.Library(REPO, paper.pages), titles={})
+
+        article = got("Q17437796")  # a featured article
+        assert article.status == R.HELD
+        assert "names the English article 'Kydonia'" in article.reason
+        redirect = got("Q70893996")
+        assert redirect.status == R.DECIDED, redirect.reason
+        assert "links 'Kydonia', a redirect" in redirect.data["target"]["enwiki_title"]["note"]
+
+    @pytest.mark.parametrize("item", [True, False])
+    def test_a_name_in_another_script_is_no_public_name(self, item: bool) -> None:
+        arabic = "كيدونيا"
+        page = ENT.format("Q200") if item else PAPER
+        over = {"qid": target()["qid"]} if item else {}
+        named = {"value": arabic, "quotes": [q(page, arabic)]}
+        with pytest.raises(R.AnswerError, match="target.name: .* Latin letters"):
+            parse(answer(target=d83(name=named, **over)))
+        for plain in ("Höyük", "ʿAin Ghazal 2"):
+            named = {"value": plain, "quotes": [q(PAPER, plain)]}
+            assert parse(answer(target=d83(name=named))).target.name.value == plain
+
+    def test_an_item_without_a_latin_name_takes_the_one_of_the_scholarly_page(
+        self, paper: Q.Library
+    ) -> None:
+        arabic = "كيدونيا"
+
+        def got(labels: dict[str, str], **over: Any) -> R.Outcome:
+            store(paper.pages, ENT.format("Q200"),
+                  entity("Q200", "", 35.519, 24.015, labels=labels),
+                  content_type="application/json")  # fmt: skip
+            shown = {
+                "value": "Q200",
+                "quotes": [q(ENT.format("Q200"), next(iter(labels.values())))],
+            }
+            data = answer(target=d83(qid=shown, **over))
+            return decide(data, Q.Library(REPO, paper.pages), titles={})
+
+        good = got({"ar": arabic})
+        assert good.status == R.DECIDED, good.reason
+        note = good.data["target"]["name"]["note"]
+        assert PAPER in note and "Q200 has no name in Latin letters" in note
+        other = got({"ar": arabic, "tr": "Hanya Höyük"})
+        assert other.status == R.HELD and "'Hanya Höyük'" in other.reason
+        elsewhere = {"value": "Chania", "quotes": [q(WP + "Chania", "Chania is a city")]}
+        assert got({"ar": arabic}, name=elsewhere).status == R.HELD
+
+    def test_its_latin_label_in_any_language_attests_the_name(self) -> None:
+        ent = {"labels": {"tr": {"value": "Höyük"}, "en": {"value": "Mound"},
+                          "ar": {"value": "كيدونيا"}},
+               "aliases": {"de": [{"value": "Hügel"}], "el": [{"value": "Κυδωνία"}]}}  # fmt: skip
+        assert RT.attested_names(ent, None) == {"Höyük", "Mound", "Hügel"}
+        assert RT.attested_names(ent, "Mound (Crete)") == {"Mound", "Mound (Crete)"}
+
+    def test_the_re_check_searches_for_what_the_proposal_says_is_missing(
+        self, paper: Q.Library
+    ) -> None:
+        def asked(data: dict[str, Any]) -> str:
+            out = decide(data, paper)
+            row = {"site_id": CHANIA, "status": out.status, "data": out.data}
+            (got,) = RT.recheck_questions([R.Question(CHANIA, context())], {CHANIA: row})
+            return RT.render_recheck(got.context)
+
+        none = asked(answer(target=d83()))
+        assert "has no Wikidata item and no English Wikipedia article of its own" in none
+        assert "target.qid: none  (no Wikidata item of its own (D83))" in none
+        assert "the item's own label" not in none
+        assert f'  the point is quoted: "{PAPER_POINT}" - {PAPER}' in none
+        assert "Is the page the point is quoted from a scholarly one" in none
+        mixed = asked(answer(target=d83(qid=target()["qid"])))
+        assert "has no English Wikipedia article of its own" in mixed
+        assert "the item's own label and description: 'Kydonia'" in mixed
+        assert "the point is quoted" not in mixed
+        assert "of its own: search" not in asked(answer())
+
+
+# ------------------------------------------------------------------------------ the two lists
+def rechecked(verdict: str = "CONFIRM") -> dict[str, Any]:
+    return {"site_id": CHANIA, "status": R.DECIDED, "round": "r1",
+            "data": {"verdict": verdict, "why": "w", "quotes": [q(WP + "Kydonia", KYDONIA_TEXT)]}}  # fmt: skip
+
+
+class TestTheModernText:
+    MODERN = "a city on the island of Crete"
+
+    def test_the_clause_is_a_part_of_the_description_shown(self, library: Q.Library) -> None:
+        got = decide(answer("KEEP", modern_text=self.MODERN), library)
+        assert got.data["modern_text"] == self.MODERN
+        assert decide(answer("KEEP"), library).data["modern_text"] is None
+        with pytest.raises(R.AnswerError, match="does not hold it word for word"):
+            parse(answer("KEEP", modern_text="a port with a harbour"))
+        with pytest.raises(R.AnswerError, match="modern_text"):
+            parse(answer("KEEP", modern_text="a port"), context(description=None))
+
+    def test_the_question_shows_the_whole_description(self) -> None:
+        text = "Chania is a city. " + "x" * 600 + " It has 100,000 inhabitants."
+        ctx = context_of(description=text[:600], description_full=text, description_chars=len(text))
+        shown = RT.render_web(ctx)
+        assert text in shown and f"first {len(text)} of {len(text)} characters" in shown
+        clause = "It has 100,000 inhabitants."
+        assert parse(answer("KEEP", modern_text=clause), ctx).modern_text == clause
+
+    def test_the_records_that_stay_are_listed_for_the_text_and_image_lanes(self) -> None:
+        def web(verdict: str, modern: str | None) -> dict[str, Any]:
+            return {"status": R.DECIDED, "data": {"verdict": verdict, "modern_text": modern}}
+
+        webs = {
+            "a": web("KEEP", self.MODERN),
+            "b": web("KEEP", None),
+            "c": web("RETARGET", self.MODERN),
+            "d": web("RETARGET", self.MODERN),
+            "e": web("RETARGET", self.MODERN),
+        }
+        final = RT.final_state(webs, {"c": rechecked(), "d": rechecked("REJECT")})
+        got = RT.modern_texts(final, webs, {s: s.upper() for s in webs})
+        assert [(r["site_id"], r["name"], r["state"]) for r in got] == [
+            ("a", "A", "keep"), ("d", "D", "rejected")
+        ]  # fmt: skip
+        assert got[0]["modern_text"] == self.MODERN
+
+
+class TestTheRetirements:
+    def test_a_confirmed_retirement_carries_both_answers_and_their_quotes(self) -> None:
+        web = {
+            "site_id": CHANIA, "status": R.DECIDED,
+            "data": {"verdict": "RETIRE", "why": "Nothing ancient.",
+                     "quotes": [{**q(WP + "Chania", "Chania is a city"), "outcome": "found"}]},
+        }  # fmt: skip
+        files = (lambda d: Path("C:/h/web.txt"), lambda d: Path("C:/h/second.txt"))
+        assert RT.retirements({CHANIA: web}, {CHANIA: rechecked()}, files) == [
+            {
+                "site_id": CHANIA,
+                "verdict": "RETIRE",
+                "reason": "Nothing ancient.",
+                "first": {"answer_path": "C:/h/web.txt", **q(WP + "Chania", "Chania is a city")},
+                "second": {"answer_path": "C:/h/second.txt", **q(WP + "Kydonia", KYDONIA_TEXT)},
+            }
+        ]
+        assert RT.retirements({CHANIA: web}, {CHANIA: rechecked("REJECT")}, files) == []
+        assert RT.retirements({CHANIA: web}, {}, files) == []

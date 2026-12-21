@@ -766,7 +766,7 @@ class TestTheRetargetLane:
         monkeypatch.setattr(RUN.export, "load_export", lambda path: export_of([]))
         monkeypatch.setattr(
             RT, "web_questions",
-            lambda run_, root=None, sites=None, exclude=(): [R.Question(TR.CHANIA, TR.context())],
+            lambda run_, root=None, leads=None: [R.Question(TR.CHANIA, TR.context())],
         )  # fmt: skip
         code, _, _ = run_json(
             tree,
@@ -916,6 +916,141 @@ class TestTheRetargetLane:
             "x",
         )
         assert code == 1 and "card waits for point_type" in err
+
+    def answered(
+        self,
+        tree: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: Any,
+        questions: list[R.Question],
+        web: dict[str, Any],
+        second: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Both stages of `questions` asked, answered and imported; what `result` prints."""
+        monkeypatch.setattr(RUN.export, "load_export", lambda path: export_of([]))
+        monkeypatch.setattr(RT, "web_questions", lambda run_, root=None, leads=None: questions)
+        for stage, spec, texts, role in (
+            ("retarget-web", RT.web_spec({}), web, "web"),
+            ("retarget-recheck", RT.recheck_spec(), second, "adv"),
+        ):
+            code, _, err = run_json(tree, capsys, "--lane", "retarget", "export", "--stage", stage,
+                                    "--handoff", str(tree / f"h-{role}"))  # fmt: skip
+            assert code == 0, err
+            self.run_stage(tree, stage, spec, texts, role, capsys)
+        code, result, err = run_json(tree, capsys, "--lane", "retarget", "result")
+        assert code == 0, err
+        return result
+
+    @pytest.mark.usefixtures("registry_until_d153")
+    def test_the_result_lists_retirements_with_both_answers_and_the_modern_texts(
+        self, tree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        modern = "a city on the island of Crete"
+        town = [TR.q(WP + "Chania", "Chania is a city on the island of Crete")]
+        result = self.answered(
+            tree, monkeypatch, capsys,
+            [R.Question(s, TR.context(site_id=s)) for s in (TR.CHANIA, TR.OTHER)],
+            {TR.CHANIA: TR.answer("RETIRE", modern_text=modern),
+             TR.OTHER: TR.answer("KEEP", site_id=TR.OTHER, modern_text=modern)},
+            {TR.CHANIA: {"site_id": TR.CHANIA, "verdict": "CONFIRM", "why": "read it", "quotes": town}},
+        )  # fmt: skip
+        assert (result["retire_list"], result["modern_text"], result["owner_list"]) == (1, 1, 0)
+        out = tree / "identity" / "retarget"
+        (row,) = common.read_jsonl(out / "RETIRE_LIST.jsonl")
+        assert set(row) == {"site_id", "verdict", "reason", "first", "second"}
+        assert (row["site_id"], row["verdict"]) == (TR.CHANIA, "RETIRE")
+        for half, stage, role in (
+            ("first", "retarget-web", "web"),
+            ("second", "retarget-recheck", "adv"),
+        ):
+            assert set(row[half]) == {"answer_path", "url", "quote"}
+            answered = Path(row[half]["answer_path"])
+            assert answered.is_absolute() and answered.is_relative_to(
+                tree / f"h-{role}" / "r1-b01" / stage
+            )
+            text = json.loads(json.loads(answered.read_text("utf-8"))["text"])
+            assert text["site_id"] == TR.CHANIA
+            assert {"url": row[half]["url"], "quote": row[half]["quote"]} in text["quotes"]
+        (stays,) = common.read_jsonl(out / "MODERN_TEXT.jsonl")
+        assert (stays["site_id"], stays["state"], stays["modern_text"]) == (
+            TR.OTHER,
+            "keep",
+            modern,
+        )
+        # an answer file that is gone is named, never left out of the list
+        Path(row["second"]["answer_path"]).unlink()
+        code, _, err = run_json(tree, capsys, "--lane", "retarget", "result")
+        assert code == 1 and "is gone" in err
+
+    @pytest.mark.usefixtures("registry_until_d153")
+    def test_a_target_without_an_item_whose_name_is_right_goes_through_the_whole_chain(
+        self, tree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """D83, and the first wave's dead end: the record already bears the site's name, so the name
+        plan skips it (`name-unchanged`) - which left nothing to write, not the site."""
+        W = "2026-12-22"
+        monkeypatch.setitem(PAGES, TR.PAPER, html(TR.PAPER_NAME, TR.PAPER_POINT))
+        ctx = TR.context(name="Kydonia")
+        confirm = {"site_id": TR.CHANIA, "verdict": "CONFIRM", "why": "read the paper",
+                   "quotes": [TR.q(TR.PAPER, TR.PAPER_NAME)]}  # fmt: skip
+        result = self.answered(
+            tree, monkeypatch, capsys, [R.Question(TR.CHANIA, ctx)],
+            {TR.CHANIA: TR.answer(target=TR.d83())}, {TR.CHANIA: confirm},
+        )  # fmt: skip
+        assert result["by_verdict_and_state"] == {"RETARGET:confirmed": 1}
+
+        class Production(FakeProduction):
+            def site(self) -> dict[str, Any]:
+                row = {**super().site(), "name": "Kydonia", "name_normalized": "kydonia"}
+                if self.stage != "before":
+                    row |= {"source_url": TR.PAPER, "ext": [], "premise": ""}
+                return row
+
+        prod = Production()
+        monkeypatch.setattr(RUN, "read_only_reader", lambda: prod)
+        lane = ("--lane", "retarget")
+        assert run_json(tree, capsys, *lane, "wave", "--wave", W)[0] == 0
+        code, planned, err = run_json(tree, capsys, *lane, "plan-links", "--wave", W)
+        assert (code, planned["links"], planned["skipped"]) == (0, 3, 0), err
+        prod.stage = "links"
+        code, named, err = run_json(tree, capsys, *lane, "plan-names", "--wave", W)
+        assert (code, named["cells"], named["skipped"]) == (0, 0, 1), err
+        name_out = tree / "lanes" / "mechanical_names" / "retarget-name" / W
+        (skip,) = common.read_jsonl(name_out / "SKIPPED.jsonl")
+        assert skip["reason"] == "name-unchanged"
+        for stage in RP.READ_BACK_STAGES:
+            code, _, err = run_json(tree, capsys, *lane, "chain-done", "--wave", W,
+                                    "--stage-name", stage, "--stamp", "s")  # fmt: skip
+            assert code == 0, err
+        code, verified, _ = run_json(tree, capsys, *lane, "verify", "--wave", W)
+        assert (code, verified["landed"], verified["skipped"]) == (0, 1, 0)
+        code, counts, err = run_json(tree, capsys, *lane, "handoffs", "--wave", W)
+        assert (code, counts["description"], counts["withheld"]) == (0, 1, 0), err
+        assert run_json(tree, capsys, *lane, "result")[1]["owner_list"] == 0
+
+    def test_the_review_s_leads_reach_the_web_question_and_no_other(
+        self, tree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        seen: list[Any] = []
+
+        def questions(run_: Path, root: Any = None, leads: Any = None) -> list[R.Question]:
+            seen.append(leads)
+            return [R.Question(TR.CHANIA, TR.context(lead=leads[TR.CHANIA]))]
+
+        monkeypatch.setattr(RUN.export, "load_export", lambda path: export_of([]))
+        monkeypatch.setattr(RT, "web_questions", questions)
+        path = tree / "leads.jsonl"
+        common.write_jsonl(path, [TR.finding()])
+        code, _, err = run_json(tree, capsys, "--lane", "retarget", "export", "--stage", "retarget-web",
+                                "--handoff", str(tree / "h"), "--leads", str(path))  # fmt: skip
+        assert code == 0 and seen[0][TR.CHANIA]["part"] == "article", err
+        prompt = (tree / "h" / "r1-b01" / "retarget-web" / f"{TR.CHANIA}.prompt.txt").read_text(
+            "utf-8"
+        )
+        assert "a lead, never evidence" in prompt
+        code, _, err = run_json(tree, capsys, "--lane", "retarget", "export", "--stage", "retarget-recheck",
+                                "--handoff", str(tree / "h2"), "--leads", str(path))  # fmt: skip
+        assert code == 1 and "--leads belongs to retarget-web" in err
 
 
 # ------------------------------------------------------------------------------ the names lane

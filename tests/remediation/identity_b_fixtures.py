@@ -60,6 +60,9 @@ def entity(
     lon: float | None,
     aliases: dict[str, list[str]] | None = None,
     description: str | None = None,
+    *,
+    enwiki: dict[str, Any] | None = None,
+    labels: dict[str, str] | None = None,
 ) -> bytes:
     claims = {}
     if lat is not None:
@@ -69,7 +72,10 @@ def entity(
         "entities": {
             qid: {
                 "id": qid,
-                "labels": {"en": {"language": "en", "value": label}},
+                "labels": {
+                    code: {"language": code, "value": value}
+                    for code, value in (labels or {"en": label}).items()
+                },
                 "descriptions": {"en": {"language": "en", "value": description}}
                 if description
                 else {},
@@ -78,10 +84,11 @@ def entity(
                     for lang, values in (aliases or {}).items()
                 },
                 "claims": claims,
+                "sitelinks": {"enwiki": enwiki} if enwiki else {},
             }
         }
     }
-    return json.dumps(body).encode()
+    return json.dumps(body, ensure_ascii=False).encode()
 
 
 def resolution(qid: str | None, lat: float | None = None, lon: float | None = None, **over: Any):

@@ -60,6 +60,10 @@ class TestTheReadIsReadOnly:
         assert label_borderline_sql("u.") in export.PERIOD_JOURNAL_SQL
         assert outside_e3_window("u.") not in export.SHOWN_SQL
 
+    def test_the_cut_description_comes_with_the_whole_one(self) -> None:
+        assert "left(coalesce(u.description, ''), 600) AS description," in export.SHOWN_SQL
+        assert "coalesce(u.description, '') AS description_full," in export.SHOWN_SQL
+
     def test_the_period_journal_keeps_rollbacks_and_leaves_out_probes(self) -> None:
         # a reversal is the last row of its column: leaving it out names the reverted write
         assert "rollback" not in export.PERIOD_JOURNAL_SQL

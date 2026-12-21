@@ -78,6 +78,7 @@ SELECT u.id::text AS id, u.name, u.country, u.site_type, u.lat, u.lon, u.period_
        u.period_end, u.period_name, u.source_url, u.scope_status, u.scope_reason,
        u.created_at::text AS created_at, u.parent_site_id::text AS parent_site_id,
        left(coalesce(u.description, ''), 600) AS description,
+       coalesce(u.description, '') AS description_full,
        length(coalesce(u.description, '')) AS description_chars,
        u.raw_data->'_description_provenance'->>'lane' AS description_lane,
        (SELECT count(*) FROM wiki_images w WHERE w.site_id = u.id AND NOT w.is_excluded) AS images,

@@ -29,7 +29,8 @@ again at most `MAX_REASKS` times (two re-ask rounds; a moved round is none of th
 `answered_by` carries `<role>:<agent>` (`opus_handoff.py answer --role`), and the stamp must be the
 role's registered model's (`roles.answer_problem`). It writes `answers/<round>.jsonl` (every answer as
 decided or held), merges `DECISIONS.jsonl` (per site, the decision of its latest imported round),
-`TITLES.json` and `PAGES.jsonl`; the page bytes stay under `pages/`, not versioned.
+`TITLES.json` and `PAGES.jsonl`; the page bytes stay under `pages/`, not versioned. A page an
+earlier round got refused (`drop_refused_pages`) is fetched again.
 
 **Calibration first.** `require_calibration` refuses a role whose calibration (`calibrate_claude.py`)
 has no passed verdict, or whose verdict was reached under another registry entry, or whose pool is
@@ -266,6 +267,17 @@ def latest_imported(out: Path, doing: str) -> list[Round]:
             f"round {rounds[-1].name} is exported but not imported - import it before {doing}"
         )
     return rounds
+
+
+def answer_file(out: Path, spec: StageSpec, decision: Mapping[str, Any]) -> Path:
+    """The recorded answer a decision was made from, in its round's handoff."""
+    record = find_round(out, decision["round"])
+    sid = decision["site_id"]
+    batch_id = next(b for b, sids in record.batches.items() if sid in sids)
+    path = Path(record.handoff) / OH.answer_relpath(batch_id, spec.stage, sid)
+    if not path.exists():
+        raise RoundError(f"{path} is gone: {sid}'s answer of {record.name} cannot be shown")
+    return path
 
 
 def held_sites(out: Path) -> dict[str, str]:
@@ -571,6 +583,22 @@ def _role_problems(spec: StageSpec, answers: Mapping[str, OH.Answer]) -> list[st
     return problems
 
 
+def drop_refused_pages(urls: Sequence[str], pages: Path) -> int:
+    """Forget the kept fetches of `urls` that a throttle or an outage answered - no status, 403, 429
+    or 5xx - so that this import asks again: kept, a throttled page would hold its site through
+    both re-asks. A 404 stays: it is the page's own answer. Returns how many were dropped."""
+    dropped = 0
+    for key in {Q.url_key(u) for u in urls}:
+        record = pages / f"{key}.json"
+        if not record.exists():
+            continue
+        status = json.loads(record.read_text(encoding="utf-8"))["status"]
+        if status is None or status in (403, 429) or status >= 500:
+            record.unlink()  # a record means a body: without it the body counts for nothing
+            dropped += 1
+    return dropped
+
+
 def import_round(
     out: Path,
     spec: StageSpec,
@@ -664,6 +692,7 @@ def import_round(
     wanted = sorted(
         {t for sid, p in parsed.items() for t in spec.titles(p, contexts[sid])} - set(titles)
     )
+    refused = drop_refused_pages(urls, pages)
     with http() as client:
         fetched = Q.collect(urls, pages, client, now=now, pace=pace)
         resolved_at = now()
@@ -713,7 +742,7 @@ def import_round(
         "held_reasons": dict(
             Counter(r["reason"].split(":")[0] for r in records if r["status"] == HELD)
         ),
-        "pages": fetched,
+        "pages": {**fetched, "asked again": refused},
         "titles_resolved": len(wanted),
         "sites_decided_overall": sum(1 for d in merged.values() if d["status"] == DECIDED),
         "sites_held_overall": sum(1 for d in merged.values() if d["status"] == HELD),

@@ -7,6 +7,7 @@ import, the decisions, the re-asks and the calibration gate - never a model.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import sys
 from pathlib import Path
@@ -19,9 +20,11 @@ for _p in (REPO, REPO / "scripts" / "remediation"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
+import httpx  # noqa: E402
 import opus_handoff as OH  # noqa: E402
 import roles as RO  # noqa: E402
 from identity import rounds as R  # noqa: E402
+from opus_audit import quotes as Q  # noqa: E402
 
 from tests.remediation.identity_b_fixtures import (  # noqa: E402
     DECIDED_AT,
@@ -29,6 +32,7 @@ from tests.remediation.identity_b_fixtures import (  # noqa: E402
     FakeClient,
     answer_all,
     resolver_of,
+    store,
     write_calibration,
 )
 
@@ -687,3 +691,58 @@ class TestTheAgreement:
         got = R.agreement(first, second)
         assert got["shared"] == 1 and got["agree"] == 0
         assert got["disagree"] == [{"site_id": A_ID, "first": "KEEP", "second": "RETARGET"}]
+
+
+# ------------------------------------------------------------------------------ a refused page
+class TestARefusedPage:
+    #: After every owner move of the role table, so the answers stand on its model of today.
+    AT = "2026-12-22T02:00:00+00:00"
+
+    def test_a_throttled_page_is_fetched_again_and_the_page_s_own_answer_is_kept(
+        self, out: Path, tmp_path: Path
+    ) -> None:
+        """The first wave's second open point: a 403 kept from the first import held its site
+        through both re-asks, though the page answered later."""
+        urls = {f"https://example.org/{n}": s for n, s in
+                (("ok", 200), ("gone", 404), ("throttled", 429), ("denied", 403), ("down", 503))}  # fmt: skip
+        for url, status in urls.items():
+            store(out / R.PAGES_DIR, url, b"old", status=status)
+        broken = "https://example.org/broken"
+        Q.store_page(out / R.PAGES_DIR, broken, status=None, final_url="", content_type="",
+                     body=b"", error="ConnectError", fetched_at=NOW)  # fmt: skip
+        fetched: list[str] = []
+
+        def serve(request: httpx.Request) -> httpx.Response:
+            fetched.append(str(request.url))
+            return httpx.Response(200, text="new")
+
+        spec = dataclasses.replace(SPEC, cited=lambda p, c: {*urls, broken})
+        record = R.export_round(out, spec, tmp_path / "h", questions()[:1], now=lambda: self.AT)
+        answer_all(tmp_path / "h", record, spec, {A_ID: {"site_id": A_ID, "ok": True}}, now=self.AT)
+        got = R.import_round(
+            out, spec, "r1", decided_at=None, http=lambda: httpx.Client(transport=httpx.MockTransport(serve)),
+            resolver=resolver_of({}), now=lambda: self.AT, pace=0,
+        )  # fmt: skip
+        again = sorted([broken, *(u for u, s in urls.items() if s in (403, 429, 503))])
+        assert sorted(fetched) == again
+        assert (got["pages"]["asked again"], got["pages"]["fetched"], got["pages"]["cached"]) == (
+            4,
+            4,
+            2,
+        )
+        kept = {r["url"]: r["status"] for r in Q.page_index([*urls, broken], out / R.PAGES_DIR)}
+        assert kept == {**dict.fromkeys(again, 200), "https://example.org/ok": 200,
+                        "https://example.org/gone": 404}  # fmt: skip
+
+    def test_a_page_never_fetched_is_no_refused_page(self, tmp_path: Path) -> None:
+        assert R.drop_refused_pages([PAGE], tmp_path) == 0
+
+
+def test_the_recorded_answer_of_a_decision_is_found_in_its_round(out: Path, tmp_path: Path) -> None:
+    record = R.export_round(out, SPEC, tmp_path / "h", questions(), now=lambda: NOW)
+    decision = {"site_id": B_ID, "round": "r1"}
+    with pytest.raises(R.RoundError, match="is gone"):
+        R.answer_file(out, SPEC, decision)
+    answer_all(tmp_path / "h", record, SPEC, {s: {"site_id": s, "ok": True} for s in (A_ID, B_ID)})
+    path = R.answer_file(out, SPEC, decision)
+    assert json.loads(json.loads(path.read_text("utf-8"))["text"])["site_id"] == B_ID
