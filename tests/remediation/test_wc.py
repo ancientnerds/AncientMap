@@ -778,7 +778,7 @@ def test_a_host_that_refuses_the_connection_is_a_failed_fetch_not_a_crash(tmp_pa
         Q.Library(Q.REPO, pages), checked=FX.TEXT_A,
     )  # fmt: skip
     assert (refused.verified, refused.outcome) == (False, Q.FETCH_FAILED)
-    assert "ConnectionError" in refused.detail
+    assert "ConnectError" in refused.detail
 
 
 def test_a_failed_fetch_is_recorded_and_its_quote_does_not_count(tmp_path: Path) -> None:

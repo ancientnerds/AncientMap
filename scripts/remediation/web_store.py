@@ -228,6 +228,8 @@ class Reading:
 
     origin: str
     text: str
+    #: The page's text without its tables and infobox: what is missing here may stand on the page.
+    partial: bool = False
 
 
 class NotRead(RuntimeError):
@@ -263,6 +265,7 @@ def cached_article(url: str, wiki_cache: Path | None, store: Store) -> Reading |
         f"wiki cache, revision {data['revid']} of {data['timestamp']}, fetched {data['fetched_at']} "
         "(plain text without tables and infobox; --page reads the page itself)",
         Q.normalise(data["text"]),
+        partial=True,
     )
 
 
@@ -332,7 +335,8 @@ def render(url: str, reading: Reading, wanted: Sequence[str], around: int, limit
         if len(passage) > left:
             out.append("[CUT: use a larger --max]")
         left -= len(passage)
-    out += [f"NOT ON THIS PAGE: {words}" for words in missing]
+    absent = "NOT IN THE CACHED TEXT, run it with --page" if reading.partial else "NOT ON THIS PAGE"
+    out += [f"{absent}: {words}" for words in missing]
     return "\n".join(out)
 
 

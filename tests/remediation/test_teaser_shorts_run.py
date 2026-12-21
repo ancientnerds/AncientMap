@@ -1261,7 +1261,7 @@ class TestTheBriefs:
             "high",
             "verify",
         )
-        assert job["questions"] == 4 and job["max_parallel"] == 3
+        assert job["questions"] == 4 and job["max_parallel"] == 12
         assert job["brief"] == R.brief(run, handoff, "verify-001")
         json.dumps(jobs)
         run2, handoff2 = self.exported(tmp_path / "other", "write")

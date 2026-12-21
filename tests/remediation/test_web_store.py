@@ -36,6 +36,7 @@ import web_store as WS  # noqa: E402
 from census.fetch import Fetcher  # noqa: E402
 from fields import harvest as FH  # noqa: E402
 from l5 import web as L5  # noqa: E402
+from mechanical import plan as MP  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 from wc import answers as A  # noqa: E402
 
@@ -157,6 +158,27 @@ class TestTheStore:
             "https://en.wikipedia.org/wiki/G%C3%B6bekli_Tepe"
         )
         assert WS.page_url("https://a.org/x?a=1&amp;b=2") == "https://a.org/x?a=1&b=2"
+
+    def test_a_second_reader_waits_for_the_first_ones_fetch_and_reads_it(
+        self, tmp_path: Path
+    ) -> None:
+        read: list[str] = []
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            """The page comes only once the second reader waits for it."""
+            second.start()
+            until = time.monotonic() + 20
+            while not one.queue.status()["waiting"]:
+                assert time.monotonic() < until, "the second reader does not wait for the page"
+                time.sleep(0.02)
+            return httpx.Response(200, html=HTML)
+
+        web = Web(answer)
+        with client_on(tmp_path, web) as one, client_on(tmp_path, web) as two:
+            second = threading.Thread(target=lambda: read.append(two.get(MUSEUM).text))
+            assert one.get(MUSEUM).text == HTML
+            second.join(20)
+        assert read == [HTML] and web.urls == [MUSEUM]
 
     def test_refresh_adds_a_version_and_keeps_the_one_before(self, tmp_path: Path) -> None:
         texts = iter(["<p>old text</p>", "<p>new text</p>"])
@@ -469,6 +491,19 @@ class TestTheFactories:
                 assert isinstance(one._client._transport, WQ.QueuedTransport)
                 assert one._client.headers["User-Agent"] == research_web.USER_AGENT
 
+    def test_the_plan_s_witness_reads_wait_in_the_same_queue(self, shared: Web) -> None:
+        """`mechanical/plan.get_json` asks Wikidata, its SPARQL endpoint and en.wikipedia."""
+        shared.handler = lambda _: httpx.Response(200, json={"n": 1})
+        endpoint = "https://www.wikidata.org/w/api.php"
+        assert MP.get_json(endpoint, {"ids": "Q1|Q2"}) == {"n": 1}
+        (asked,) = shared.asked
+        assert dict(asked.url.params) == {"ids": "Q1|Q2"}
+        assert asked.headers["User-Agent"] == research_web.USER_AGENT
+        assert WQ.Queue().status()["wikimedia_last_hour"] == 1
+        shared.handler = lambda _: httpx.Response(404)
+        with pytest.raises(MP.PlanError, match="request failed"):
+            MP.get_json(endpoint, {"ids": "Q1"})
+
     def test_a_loop_over_kept_pages_does_not_pause(self, tmp_path: Path, shared: Web) -> None:
         with Q.http_client() as client:
             client.get(MUSEUM)
@@ -534,6 +569,17 @@ class TestRead:
         assert shared.urls == []
         assert WS.main(["read", "--url", ARTICLE, "--wiki-cache", str(cache), "--page"]) == 0
         assert "SOURCE: fetched now" in capsys.readouterr().out and shared.urls == [ARTICLE]
+
+    def test_words_the_cached_text_lacks_are_not_called_missing_from_the_page(
+        self, tmp_path: Path, shared: Web, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        cache = wiki_cache(tmp_path / "wiki")
+        find = ["read", "--url", ARTICLE, "--wiki-cache", str(cache), "--find", "Built by"]
+        assert WS.main(find) == 0
+        out = capsys.readouterr().out
+        assert "NOT IN THE CACHED TEXT" in out and "--page" in out and "NOT ON THIS PAGE" not in out
+        assert WS.main([*find, "--page"]) == 0
+        assert "NOT ON THIS PAGE: Built by" in capsys.readouterr().out
 
     def test_an_article_the_cache_lacks_is_read_live_once(
         self, tmp_path: Path, shared: Web, capsys: pytest.CaptureFixture[str]

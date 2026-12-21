@@ -110,8 +110,6 @@ import logging
 import re
 import sys
 import unicodedata
-import urllib.parse
-import urllib.request
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
@@ -128,6 +126,7 @@ for _root in (str(REPO), str(REPO / "scripts" / "remediation")):
     if _root not in sys.path:
         sys.path.insert(0, _root)
 
+import research_web  # noqa: E402
 from census.fetch import USER_AGENT  # noqa: E402
 from census.tests.t05_country_values import (  # noqa: E402
     _DISAMBIGUATED,
@@ -834,15 +833,19 @@ def load_sites(site_ids: Iterable[str], *, reader: Any, strict: bool = True) -> 
 def get_json(
     endpoint: str, params: Mapping[str, str], *, timeout: int = 60, user_agent: str = USER_AGENT
 ) -> dict[str, Any]:
-    """One GET, parsed as JSON - one attempt, no mirror loop. `user_agent` is the census's by
-    default; a lane that must not send a contact address names its own (`country_b2.py`)."""
-    url = endpoint + "?" + urllib.parse.urlencode(dict(params))
-    request = urllib.request.Request(url, headers={"User-Agent": user_agent})
+    """One GET, parsed as JSON - one attempt, no mirror loop, in the machine's one queue
+    (`web_queue.py`, which asks a throttled Wikimedia request again after the stop)."""
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            return json.loads(response.read().decode("utf-8"))
+        with research_web.client() as client:
+            response = client.get(
+                endpoint,
+                params=dict(params),
+                headers={"User-Agent": user_agent},
+                timeout=timeout,
+            )
+            return response.raise_for_status().json()
     except Exception as exc:  # one attempt, no mirror loop: a failure must be visible
-        raise PlanError(f"request failed: {url}: {exc}") from exc
+        raise PlanError(f"request failed: {endpoint} {dict(params)}: {exc}") from exc
 
 
 def _wikidata(
