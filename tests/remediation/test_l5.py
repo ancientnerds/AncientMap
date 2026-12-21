@@ -949,6 +949,8 @@ class TestALinkStep:
         live_state = {
             "foreign": OTHER,
             "shared": "Q555",
+            "shared_site": ZOQUE,
+            "source_url": WP + "Mundo_Perdido",
             "links": [("enwiki_title", "Mundo Perdido, Tikal"), ("wikidata_qid", "Q100")],
         }
         cases = dict(LK.probe_cases(step, live_state))
@@ -973,6 +975,44 @@ class TestALinkStep:
         assert not LK.refused_by(
             "guard3", "ERROR:  source-url split: 1 site(s) are not curated sites"
         )
+
+    def test_a_step_that_gives_a_site_its_first_link_has_every_probe(
+        self, step: list[QR.Change]
+    ) -> None:
+        """A site without a stored row and with a museum page as its source: the insert guard is
+        probed on a site that holds an item, the fixed point on an article URL of the probe's own."""
+        first = [replace(step[0], kind="wikidata_qid", old_value=None, new_value="Q900")]
+        live_state = {"foreign": OTHER, "shared": "Q555", "shared_site": ZOQUE, "links": [],
+                      "source_url": "https://museum.example/site"}  # fmt: skip
+        cases = dict(LK.probe_cases(first, live_state))
+        assert sorted(cases) == ["guard1", "guard3", "guard4", "guard5", "invariant4"]
+        assert [(c.site_id, c.old_value, c.new_value) for c in cases["guard4"]] == [
+            (ZOQUE, None, "Q900")
+        ]
+        (url,) = cases["invariant4"]
+        assert (url.table, url.kind, url.old_value) == (
+            QR.SITES_TABLE, QR.URL_COLUMN, "https://museum.example/site",
+        )  # fmt: skip
+        assert url.new_value.startswith(QR.ENWIKI)
+        for guard, rows in cases.items():
+            sql = QR.render_split(
+                rows, reversal=False, rehearsal=True, wave=L5P.step_wave(1), removals=True
+            )
+            assert LK.SAYS[guard] in sql
+
+    def test_the_live_read_of_the_probes_accepts_a_site_without_links(
+        self, step: list[QR.Change]
+    ) -> None:
+        answers = iter([
+            '{"id": "%s"}' % OTHER,
+            '{"value": "Q555", "site_id": "%s"}' % ZOQUE,
+            "",
+            '{"source_url": "https://museum.example/site"}',
+        ])  # fmt: skip
+        assert LK.probe_live(step, read=lambda sql: next(answers)) == {
+            "foreign": OTHER, "shared": "Q555", "shared_site": ZOQUE, "links": [],
+            "source_url": "https://museum.example/site",
+        }  # fmt: skip
 
 
 # ------------------------------------------------------------------------------ the web
@@ -1235,7 +1275,8 @@ class TestOneItemForTwoSites:
 
     def test_the_guard6_probe_gives_a_second_site_the_first_site_s_new_item(self) -> None:
         rows = two_site_rows()
-        live_state = {"foreign": ZOQUE, "shared": "Q555", "links": [("wikidata_qid", "Q100")]}
+        live_state = {"foreign": ZOQUE, "shared": "Q555", "shared_site": LYRA,
+                      "source_url": WP + "Tikal", "links": [("wikidata_qid", "Q100")]}  # fmt: skip
         cases = dict(LK.probe_cases(rows, live_state))
         assert "guard6" in cases
         items = [(c.site_id, c.new_value) for c in cases["guard6"] if c.kind == "wikidata_qid"]

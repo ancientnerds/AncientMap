@@ -17,7 +17,7 @@ because its entry had moved and that was asked again since on the entry as it is
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +26,7 @@ from identity import common
 SITES_PER_WAVE = 100
 WAVE_FILE = "WAVE.json"
 SKIPS_FILE = "WAVE_SKIPS.jsonl"
+LANDED_FILE = "LANDED.jsonl"
 #: The skips that leave nothing to write: the state the question asked for is already there.
 NOTHING_LEFT = frozenset(
     {"already-decided", "already-retired", "already-set", "name-unchanged", "same-as-name"}
@@ -85,6 +86,34 @@ def load_wave(lane_dir: Path, wave: str) -> dict[str, Any]:
     if not path.exists():
         raise WaveError(f"{path} does not exist: select the wave first")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_landed(lane_dir: Path, wave: str, sites: Sequence[str], stamp: str) -> None:
+    """The sites of a wave that production was read back for as planned, with the write's run stamp."""
+    common.write_jsonl(
+        wave_dir(lane_dir, wave) / LANDED_FILE, [{"site_id": s, "stamp": stamp} for s in sites]
+    )
+
+
+def landed_sites(lane_dir: Path) -> dict[str, str]:
+    """`site -> the run stamp that wrote it`, over the waves that were read back (`write_landed`)."""
+    out: dict[str, str] = {}
+    for record in all_waves(lane_dir):
+        path = wave_dir(lane_dir, record["wave"]) / LANDED_FILE
+        if path.exists():
+            out.update({r["site_id"]: r["stamp"] for r in common.read_jsonl(path)})
+    return out
+
+
+def taken_later(lane_dir: Path, record: Mapping[str, Any]) -> set[str]:
+    """The sites of a wave that a wave selected after it holds as well: released by this one, they
+    are the later one's to plan."""
+    return {
+        s
+        for other in all_waves(lane_dir)
+        if other["wave"] != record["wave"] and other["built_at"] > record["built_at"]
+        for s in set(other["sites"]) & set(record["sites"])
+    }
 
 
 def all_waves(lane_dir: Path) -> list[dict[str, Any]]:

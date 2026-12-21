@@ -15,6 +15,12 @@ that is itself an attested form of the site's own item (`suggestion`); the other
 * **Stage `name-clean-recheck`** (role `adversarial`, Opus) re-checks **every** rename, the
   model-made ones and the triage's rule-made suggestions alike: `CONFIRM` (with a quote that holds the
   name) or `REJECT`.
+* **A site with no English label and no English article** (campaign of 2026-12-21) has nothing of its
+  own that attests a name. Its question carries `english_source`: an English page of a museum, an
+  excavation, a university, a heritage authority, an encyclopedia or a paper attests the name instead.
+  The machine checks what it can (the quote holds the name, the page is no wiki and no denied host,
+  the name shows no defect of its own); that the page is of such a body is the second reader's.
+  A question without the key is worded, and its prompt rebuilt, exactly as before.
 * **The write** is `name-clean-<wave>` with its alias chunk (`name_write.py`).
 
 ## The spoken name
@@ -37,6 +43,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 _HERE = Path(__file__).resolve()
 REPO = _HERE.parents[3]
@@ -48,6 +55,7 @@ from l5 import decide as L5D  # noqa: E402
 from mechanical import plan as MP  # noqa: E402
 from mechanical.identity_lanes import SPOKEN_MAX_CHARS, name_lane, spoken_lane  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
+from wc.answers import url_problem  # noqa: E402 - the project's source rule for a cited URL
 
 from identity import answers as A  # noqa: E402
 from identity import common, export, name_write, names_triage  # noqa: E402
@@ -74,6 +82,24 @@ KEEP, RENAME = "KEEP", "RENAME"
 CONFIRM, REJECT = "CONFIRM", "REJECT"
 SPEAK, NONE = "SPEAK", "NONE"
 ATTESTED_AS = ("label", "alias", "enwiki_title")
+#: The fourth attestation, offered only where the item and the article attest nothing
+#: (`clean_context` sets the context key of the same name).
+ENGLISH_SOURCE = "english_source"
+#: A wiki attests a name through the site's own item or article, never as an "English source".
+WIKI_HOSTS = (
+    "wikipedia.org",
+    "wikidata.org",
+    "wikimedia.org",
+    "wikivoyage.org",
+    "ancientnerds.com",
+)
+#: What a name taken from an English source may not show itself.
+UNATTESTABLE = frozenset(
+    {
+        "nonlatin_script", "mixed_script", "whitespace_artifact", "edge_punctuation", "all_caps",
+        "mojibake", "foreign_prefix", "foreign_word", "tight_punctuation",
+    }
+)  # fmt: skip
 CLEAN_KEYS = frozenset({"site_id", "verdict", "new_name", "attested_as", "why", "quotes"})
 RECHECK_KEYS = frozenset({"site_id", "verdict", "why", "quotes"})
 SPOKEN_KEYS = frozenset({"site_id", "verdict", "spoken", "from_form", "why"})
@@ -95,6 +121,9 @@ DEFECT_WORDS = {
     "foreign_prefix": "it opens with a foreign word for the kind of the thing",
     "comma_qualifier": "it holds a comma qualifier",
     "long": f"it is longer than {names_triage.LONG_NAME_CHARS} characters",
+    "foreign_word": "it holds a foreign word for the kind of the thing",
+    "tight_punctuation": "a space is missing beside a dash or a bracket",
+    "review_finding": "the site review found the name wrong or unclear for this site",
 }
 
 
@@ -113,8 +142,12 @@ def clean_context(
     cache: Sequence[Mapping[str, str]],
     exported_at: str,
 ) -> dict[str, Any]:
-    """Everything the name-clean question is a function of, JSON-able and stored with the round."""
+    """Everything the name-clean question is a function of, JSON-able and stored with the round.
+    `english_source` is a key only for a site whose item has no English label and that has no English
+    article: a question without it keeps the wording the earlier rounds were asked with."""
+    attests_itself = triage["label"] or ext.get("enwiki_title")
     return {
+        **({} if attests_itself else {ENGLISH_SOURCE: True}),
         "site_id": triage["id"],
         "exported_at": exported_at,
         "name": triage["name"],
@@ -147,15 +180,24 @@ def _load(run: Path, root: Path | None):
 
 
 def clean_questions(
-    run: Path, *, root: Path | None = None, exclude: Sequence[str] = (), rule_made: bool = False
+    run: Path,
+    *,
+    root: Path | None = None,
+    exclude: Sequence[str] = (),
+    rule_made: bool = False,
+    hard: bool = False,
 ) -> list[Question]:
     """The triage records that need a model (`rule_made=False`) or the ones the triage repaired
-    itself (`rule_made=True`; they skip the web stage and go to the re-check), one question each."""
+    itself (`rule_made=True`; they skip the web stage and go to the re-check), one question each.
+    `hard` leaves out the names whose only mark is a comma qualifier and the names that are already
+    the item's English label or the article's title, except those the site review found wrong."""
     exported, by_id, ext, cache = _load(run, root)
     skip = set(exclude)
     out = []
     for t in common.read_jsonl(run / TRIAGE_FILE):
         if t["id"] in skip or t["needs_model"] == rule_made:
+            continue
+        if hard and not is_hard(t):
             continue
         out.append(
             Question(
@@ -170,6 +212,14 @@ def clean_questions(
             )
         )
     return out
+
+
+def is_hard(triage: Mapping[str, Any]) -> bool:
+    """A record `--hard` asks: more than a comma qualifier is wrong with it and it is not already an
+    English form of its item or article - or the site review found it wrong."""
+    return "review_finding" in triage["defects"] or (
+        triage["severity"] == "hard" and not triage["english_form"]
+    )
 
 
 # -------------------------------------------------------------------------------------- the prompt
@@ -228,6 +278,62 @@ ANSWER with only this JSON object:
 For RENAME "new_name" is the name and "attested_as" is "label", "alias" or "enwiki_title".
 """
 
+#: The parts of the two prompts that change for a site nothing of its own attests a name for
+#: (`english_source`): `(the wording every other question keeps, the wording of such a site)`.
+ENGLISH_SOURCE_BODIES = (
+    "a museum, an excavation project, a university, a ministry or heritage authority, a printed or "
+    "scholarly encyclopedia, or a scholarly paper or book"
+)
+CLEAN_VARIANT = (
+    (
+        """1. "new_name" is a name of THIS site: the English label or an English alias of its Wikidata item, \
+or the title of its English Wikipedia article (a bracketed qualifier such as "(Roman fort)" may be \
+left off). The machine checks it against the item's entity page and the article titles above; \
+"attested_as" says which: label, alias or enwiki_title.
+""",
+        """1. This site has no English label and no English Wikipedia article. "new_name" is the name \
+an ENGLISH text of {bodies} uses for THIS site, copied as that text spells it; "attested_as" is \
+"english_source". (An English alias of its Wikidata item, if one is listed above, counts too: \
+"alias".) A blog, a travel agency, a booking or tour page, a forum, social media, a wiki or a copy \
+of one, and any page that took its text from this map attest nothing. If only such pages use an \
+English name, answer KEEP and say so.
+""".replace("{bodies}", ENGLISH_SOURCE_BODIES),
+    ),
+    (
+        """whose quote it cannot find. Cite https://www.wikidata.org/wiki/Special:EntityData/<QID>.json for \
+a label or alias. Never cite ancientnerds.com.
+""",
+        """whose quote it cannot find. The quoted sentence, or a second quote of the same page, also places \
+the site (its country, province or a named neighbour), so that a namesake cannot pass. Never cite \
+ancientnerds.com.
+""",
+    ),
+    (
+        """For RENAME "new_name" is the name and "attested_as" is "label", "alias" or "enwiki_title".
+""",
+        """For RENAME "new_name" is the name and "attested_as" is "english_source" or "alias".
+""",
+    ),
+)
+RECHECK_VARIANT = (
+    (
+        """not of a namesake elsewhere), attested by its Wikidata item's English label or alias or by the title \
+of its English Wikipedia article - and""",
+        """not of a namesake elsewhere), as an ENGLISH text of {bodies} spells it - the site has no English \
+label and no English Wikipedia article, so such a text has to attest the name; a blog, a travel or \
+tour page, a wiki or a copy of one does not - and""".replace("{bodies}", ENGLISH_SOURCE_BODIES),
+    ),
+)
+
+
+def _worded(template: str, variant: Sequence[tuple[str, str]], ctx: Mapping[str, Any]) -> str:
+    """The template as this question is asked: its `english_source` wording when the context says so."""
+    if ENGLISH_SOURCE in ctx:
+        for usual, instead in variant:
+            template = template.replace(usual, instead)
+    return template
+
+
 RECHECK_TEMPLATE = """You are the adversarial reviewer of the name pass (owner decision D23) of the \
 Ancient Nerds final repair. A name of one curated site of a map of ancient sites is to be \
 changed, and the old name will become an alias; a wrong rename is shown to every visitor and read \
@@ -277,7 +383,7 @@ def _titles(ctx: Mapping[str, Any]) -> str:
 
 def render_clean(ctx: Mapping[str, Any], earlier: str | None = None) -> str:
     description = str(ctx["description"] or "(none)")
-    return CLEAN_TEMPLATE.format(
+    return _worded(CLEAN_TEMPLATE, CLEAN_VARIANT, ctx).format(
         exported_at=ctx["exported_at"],
         site_id=ctx["site_id"],
         name=ctx["name"],
@@ -325,8 +431,9 @@ def parse_clean(text: str, ctx: Mapping[str, Any]) -> Clean:
     new = A.text_of(new, "new_name", max_chars=NAME_CHARS)
     if new == ctx["name"]:
         raise AnswerError("new_name is the stored name - that is KEEP")
-    if attested not in ATTESTED_AS:
-        raise AnswerError(f"attested_as {attested!r} is not one of {', '.join(ATTESTED_AS)}")
+    allowed = ATTESTED_AS if ENGLISH_SOURCE not in ctx else ("alias", ENGLISH_SOURCE)
+    if attested not in allowed:
+        raise AnswerError(f"attested_as {attested!r} is not one of {', '.join(allowed)}")
     if not any(Q.normalise(new) in Q.normalise(q["quote"]) for q in quotes):
         raise AnswerError("a RENAME quotes a page with the new name in the quote")
     return Clean(ctx["site_id"], RENAME, new, attested, why, quotes)
@@ -360,6 +467,29 @@ def attested_in(ctx: Mapping[str, Any], library: Q.Library) -> tuple[set[str], l
     return names, problems
 
 
+def english_source_problem(new_name: str, quotes: Sequence[Mapping[str, str]]) -> str | None:
+    """Why the found `quotes` do not attest `new_name` as a name an English source uses, or `None`:
+    one of them holds the name on a page that is no wiki and no denied host, and the name shows no
+    defect a name is asked for."""
+    shown = {
+        *names_triage.defects_of(new_name),
+        *names_triage.wording_defects(new_name, english_form=False),
+    } & UNATTESTABLE
+    if shown:
+        return f"{new_name!r} is itself defective ({', '.join(sorted(shown))})"
+    refused = []
+    for q in quotes:
+        if Q.normalise(new_name) not in Q.normalise(q["quote"]):
+            continue
+        host = urlsplit(q["url"]).hostname or ""
+        wiki = next((h for h in WIKI_HOSTS if host == h or host.endswith("." + h)), None)
+        problem = f"{q['url']} is a page of {wiki}" if wiki else url_problem(q["url"])
+        if problem is None:
+            return None
+        refused.append(problem)
+    return "; ".join(refused) or f"no quote holds {new_name!r}"
+
+
 def decide_clean(answer: Clean, ctx: Mapping[str, Any], env: Env) -> Outcome:
     data: dict[str, Any] = {
         "verdict": answer.verdict,
@@ -374,6 +504,12 @@ def decide_clean(answer: Clean, ctx: Mapping[str, Any], env: Env) -> Outcome:
     if not counted:
         return Outcome(HELD, f"quotes: a quote does not count ({reason})", data)
     if answer.verdict == KEEP:
+        return Outcome(DECIDED, "", data)
+    if answer.attested_as == ENGLISH_SOURCE:
+        problem = english_source_problem(str(answer.new_name), noted)
+        if problem is not None:
+            return Outcome(HELD, f"name: no English source attests it: {problem}", data)
+        data["note"] = f"{answer.new_name!r} is the name an English source uses for the site"
         return Outcome(DECIDED, "", data)
     names, problems = attested_in(ctx, env.library)
     if problems:
@@ -454,7 +590,7 @@ def recheck_questions(
 def render_recheck(ctx: Mapping[str, Any], earlier: str | None = None) -> str:
     p = ctx["proposal"]
     quotes = "\n".join(f'  quote: "{q["quote"]}" - {q["url"]}' for q in p["quotes"])
-    return RECHECK_TEMPLATE.format(
+    return _worded(RECHECK_TEMPLATE, RECHECK_VARIANT, ctx).format(
         exported_at=ctx["exported_at"],
         site_id=ctx["site_id"],
         name=ctx["name"],
@@ -556,6 +692,39 @@ def final_state(
         else:
             state = "rejected"
         out.append({"site_id": sid, "source": source, "state": state})
+    return out
+
+
+def closing_rows(
+    final: Sequence[Mapping[str, Any]],
+    web: Mapping[str, Mapping[str, Any]],
+    asked: Mapping[str, Mapping[str, Any]],
+    written: Mapping[str, str],
+    evidence: str,
+    at: str,
+) -> list[dict[str, Any]]:
+    """What became of the names the site review found wrong or unclear, as `goal_status.py close
+    --from` reads it: `fixed` with the run stamp of the rename (`written`), `confirmed` with a quote
+    for a name an answer keeps on a page it quotes, `no-source` for one kept because nothing citable
+    names the site otherwise. A rejected, held or waiting name stays open. `evidence` is the file of
+    the web answers, which holds the quotes."""
+    out = []
+    for r in final:
+        sid = r["site_id"]
+        if "review_finding" not in asked[sid]["defects"]:
+            continue
+        row = {"site_id": sid, "aspect": "name", "by": "identity/names", "at": at}
+        if sid in written:
+            out.append({**row, "outcome": "fixed", "evidence": {"run_stamp": written[sid]}})
+        elif r["state"] == "keep":
+            quotes = web[sid]["data"]["quotes"]
+            if quotes:
+                quote = max((q["quote"] for q in quotes), key=len)
+                out.append(
+                    {**row, "outcome": "confirmed", "evidence": {"path": evidence, "quote": quote}}
+                )
+            else:
+                out.append({**row, "outcome": "no-source", "evidence": {"path": evidence}})
     return out
 
 

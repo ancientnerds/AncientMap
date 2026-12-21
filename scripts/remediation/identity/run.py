@@ -1,6 +1,6 @@
-"""The identity package's command line: D13 re-targets, D20 scope window, D23 names.
+"""The identity package's command line: D13 re-targets, D20 scope window, D23 names, missing links.
 
-Three lanes (`--lane`), each with question stages answered by Claude agents through
+Four lanes (`--lane`), each with question stages answered by Claude agents through
 `opus_handoff.py` and a write chain run through the shared writers. Everything here reads the
 discovery's files (`output/remediation/final-2026-10-08/identity/`, gitignored) and writes beside them;
 nothing writes to production - the writes are `mechanical/apply.py --lane ...`, the link step's
@@ -15,7 +15,8 @@ probe-guards, apply, read-back, rehearse-rollback.
 
     # a question stage (--lane retarget --stage retarget-web | retarget-recheck,
     #                   --lane scope-window --stage scope-window-web | scope-window-recheck,
-    #                   --lane names --stage name-clean-web | name-clean-recheck | spoken-model)
+    #                   --lane names --stage name-clean-web | name-clean-recheck | spoken-model,
+    #                   --lane ids --stage ids-web | ids-confirm | ids-settle)
     $PY $I/run.py --lane L export --stage S --handoff DIR [--pilot N | --sites-file F]
     $PY $I/run.py --lane L brief --stage S --round r1 --batch-id r1-b01       # the agent's brief
     $PY $I/run.py --lane L check-answer --stage S --round r1 --batch-id B --label SITE --text-file F
@@ -36,6 +37,20 @@ probe-guards, apply, read-back, rehearse-rollback.
     $PY $I/run.py --lane names export --stage name-clean-web --handoff DIR --exclude-retarget
     $PY $I/run.py --lane names export --stage name-clean-recheck --handoff DIR --exclude-retarget
 
+    # names: --hard asks no comma-only name and none that is already its item's English form; --hold
+    # leaves out the sites whose identity is open (one id per line, may be given more than once)
+    $PY $I/run.py --lane names export --stage name-clean-web --handoff DIR --hard --hold OPEN.txt
+
+    # ids: the leads first (Wikimedia, serial, resumable), then the three stages; --flagged is the
+    # site review's list (one id per line), the same file for candidates, export and result
+    $PY $I/run.py --lane ids candidates --flagged IDS.txt
+    $PY $I/run.py --lane ids export --stage ids-web --handoff DIR --flagged IDS.txt
+    $PY $I/run.py --lane ids result --flagged IDS.txt   # RESULT, DUPLICATES, OPEN_IDENTITY, CLOSING
+    $PY $I/run.py --lane ids wave --wave W [--limit 100]
+    $PY $I/run.py --lane ids plan-links --wave W
+    $PY $I/run.py --lane ids step check|rehearse|probe-guards|apply|verify|rehearse-rollback --wave W
+    $PY $I/run.py --lane ids verify --wave W            # read-only: every site as planned; run result again
+
     # the result and the lists the other lanes read; every wave's skips are in WAVE_SKIPS.jsonl
     $PY $I/run.py --lane retarget result            # RESULT, RETIRE_LIST, MERGE_LIST, OWNER_LIST
     $PY $I/run.py --lane scope-window result
@@ -53,7 +68,8 @@ probe-guards, apply, read-back, rehearse-rollback.
     $PY $I/run.py --lane retarget chain-done --wave W --stage-name links --stamp STAMP [--sites ID ...]
     $PY $I/run.py --lane retarget handoffs --wave W          # the landed sites, for wd5, W/WN, images, card
     $PY $I/run.py --lane scope-window wave|plan|verify --wave W       # apply.py --lane scope-window-W
-    $PY $I/run.py --lane names --kind clean wave|plan|verify --wave W
+    $PY $I/run.py --lane names --kind clean wave|plan --wave W --hold OPEN.txt   # refused without
+    $PY $I/run.py --lane names --kind clean verify --wave W
 """
 
 from __future__ import annotations
@@ -64,7 +80,7 @@ import json
 import re
 import sys
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -77,6 +93,7 @@ for _root in (str(REPO), str(_HERE.parents[1]), str(REPO / "output" / "remediati
 
 import calibrate_claude as CC  # noqa: E402
 import opus_handoff as OH  # noqa: E402
+from fields import harvest as H  # noqa: E402
 from gallery_audit import chunk_writer as CW  # noqa: E402
 from l5.links import StepError  # noqa: E402
 from mechanical import apply as A  # noqa: E402
@@ -90,6 +107,7 @@ from identity import (  # noqa: E402
 from identity import (
     common,
     export,
+    ids_plan,
     name_write,
     names_judge,
     plan_files,
@@ -99,6 +117,7 @@ from identity import (
     verify,
     waves,
 )
+from identity import ids as IDS  # noqa: E402
 from identity import rounds as R  # noqa: E402
 from identity.rounds import Question, StageSpec  # noqa: E402
 
@@ -152,20 +171,24 @@ def stage_def(args: argparse.Namespace, run: Path) -> StageDef:
             lambda: scope_judge.recheck_questions(_asked(web), R.decisions_by_site(web)),
         )
     if (lane, stage) == (names_judge.LANE, names_judge.CLEAN_WEB):
-        skip = retarget_exclusions(run) if getattr(args, "exclude_retarget", False) else ()
+        skip = _name_exclusions(args, run)
+        hard = getattr(args, "hard", False)
         return StageDef(
             names_judge.clean_spec(),
-            lambda: names_judge.clean_questions(run, root=root, exclude=skip),
+            lambda: names_judge.clean_questions(run, root=root, exclude=skip, hard=hard),
         )
     if (lane, stage) == (names_judge.LANE, names_judge.CLEAN_RECHECK):
         web = R.stage_dir(run, names_judge.clean_spec())
-        skip = retarget_exclusions(run) if getattr(args, "exclude_retarget", False) else ()
+        skip = _name_exclusions(args, run)
+        hard = getattr(args, "hard", False)
         return StageDef(
             names_judge.recheck_spec(),
             lambda: names_judge.recheck_questions(
                 _asked(web),
                 R.decisions_by_site(web),
-                names_judge.clean_questions(run, root=root, exclude=skip, rule_made=True),
+                names_judge.clean_questions(
+                    run, root=root, exclude=skip, rule_made=True, hard=hard
+                ),
             ),
         )
     if (lane, stage) == (names_judge.LANE, names_judge.SPOKEN):
@@ -175,7 +198,45 @@ def stage_def(args: argparse.Namespace, run: Path) -> StageDef:
                 run, root=root, exclude=spoken_exclusions(run, root)
             ),
         )
+    if lane == IDS.LANE and stage in (IDS.WEB, IDS.CONFIRM, IDS.SETTLE):
+        exported = export.load_export(run / common.EXPORT_FILE)
+        spec = IDS.spec(stage, retarget.holders_of(exported))
+        web, confirm = _ids_dir(run, IDS.WEB), _ids_dir(run, IDS.CONFIRM)
+        return StageDef(
+            spec,
+            {
+                IDS.WEB: lambda: IDS.web_questions(run, root=root, flagged=_flagged(args)),
+                IDS.CONFIRM: lambda: IDS.confirm_questions(_asked(web), R.decisions_by_site(web)),
+                IDS.SETTLE: lambda: IDS.settle_questions(
+                    _asked(web), R.decisions_by_site(web), R.decisions_by_site(confirm)
+                ),
+            }[stage],
+        )
     raise UsageError(f"no stage {stage!r} in lane {lane!r}")
+
+
+def _ids_dir(run: Path, stage: str) -> Path:
+    return R.stage_dir(run, IDS.spec(stage, {}))
+
+
+def _flagged(args: argparse.Namespace) -> list[str]:
+    return common.read_ids(args.flagged) if args.flagged else []
+
+
+def held_identities(args: argparse.Namespace) -> set[str]:
+    """The sites of every `--hold` file: their identity is open, so no name of theirs is asked or
+    written (campaign of 2026-12-21: a name is judged against the item and the article)."""
+    return {sid for path in args.hold for sid in common.read_ids(path)}
+
+
+def _name_exclusions(args: argparse.Namespace, run: Path) -> list[str]:
+    """The sites a name-clean export leaves out: D13's (`--exclude-retarget`) and those whose
+    identity is open (`--hold`). Only `export` carries the options; the other commands of a stage
+    read the questions already asked."""
+    if args.command != "export":
+        return []
+    skip = set(retarget_exclusions(run)) if args.exclude_retarget else set()
+    return sorted(skip | held_identities(args))
 
 
 def retarget_exclusions(run: Path) -> list[str]:
@@ -632,6 +693,7 @@ def cmd_names(args: argparse.Namespace, run: Path) -> int:
             q.site_id: q.context
             for q in names_judge.clean_questions(run, root=args.root, rule_made=True)
         }
+        skip_files = lambda w: [A.lane_dir(name_lane("name-clean", w)) / "SKIPPED.jsonl"]  # noqa: E731
         final = names_judge.final_state(web, second, sorted(rule_asked))
         if command == "result":
             common.write_jsonl(lane_dir / "RESULT.jsonl", final)
@@ -639,31 +701,67 @@ def cmd_names(args: argparse.Namespace, run: Path) -> int:
             for r in final:
                 key = f"{r['source']}:{r['state']}"
                 counts[key] = counts.get(key, 0) + 1
-            skips = _write_wave_skips(
-                lane_dir, lambda w: [A.lane_dir(name_lane("name-clean", w)) / "SKIPPED.jsonl"]
+            skips = _write_wave_skips(lane_dir, skip_files)
+            closing = names_judge.closing_rows(
+                final,
+                web,
+                {**R.judged_contexts(web_dir), **rule_asked},
+                waves.landed_sites(lane_dir),
+                (web_dir / R.DECISIONS_FILE).as_posix(),
+                _now(),
             )
+            common.write_jsonl(lane_dir / "CLOSING.jsonl", closing)
             _print(
                 {
                     "asked": len(final),
                     "by_source_and_state": dict(sorted(counts.items())),
                     "wave_skips": len(skips),
+                    "review_findings_closed": len(closing),
                 }
             )
             return 0
         renames = names_judge.confirmed_renames({}, web, rule_asked, second)
+        if command in ("wave", "plan") and not args.hold:
+            raise UsageError(
+                f"a name {command} needs --hold FILE, the sites whose identity is open (an empty "
+                "file when there is none): no name changes while its site's identity is open"
+            )
+        held = held_identities(args) if command in ("wave", "plan") else set()
         if command == "wave":
+            # a site an earlier plan skipped because its identity was open, and is not any more
+            released = {
+                (s["site_id"], s["wave"])
+                for s in waves.wave_skips(lane_dir, skip_files)
+                if s["reason"] == IDENTITY_OPEN and s["site_id"] not in held
+            }
             _print(
-                waves.select_wave(lane_dir, args.wave, renames, limit=args.limit, built_at=_now())
+                waves.select_wave(
+                    lane_dir,
+                    args.wave,
+                    {s: r for s, r in renames.items() if s not in held},
+                    limit=args.limit,
+                    built_at=_now(),
+                    released=released,
+                )
             )
             return 0
-        ids = waves.load_wave(lane_dir, args.wave)["sites"]
+        taken = waves.load_wave(lane_dir, args.wave)
+        later = waves.taken_later(lane_dir, taken)
+        sites = [s for s in taken["sites"] if s not in later]
         lane = name_lane("name-clean", args.wave)
         out = A.lane_dir(lane)
         if command == "plan":
             asked = {**R.load_contexts(web_dir), **rule_asked}
-            picked = {s: renames[s] for s in ids}
+            ids_open = [s for s in sites if s in held]
+            sites = [s for s in sites if s not in held]
+            if not sites:
+                raise UsageError(
+                    f"wave {args.wave} has no site to plan: {len(ids_open)} with an open identity "
+                    f"(plan it again once that is closed), {len(later)} taken by a later wave"
+                )
+            picked = {s: renames[s] for s in sites}
             live = retarget_plan.read_live(
-                ids,
+                sites,
                 [],
                 sorted({r["new_name"] for r in picked.values()}),
                 read_only_reader(),
@@ -672,6 +770,15 @@ def cmd_names(args: argparse.Namespace, run: Path) -> int:
             plan = names_judge.build_clean(
                 picked, asked, live.sites, live.keys, live.key_holders, live.name_rows, args.wave
             )
+            plan.skipped += [
+                {
+                    "site_id": s,
+                    "name": asked[s]["name"],
+                    "reason": IDENTITY_OPEN,
+                    "note": "a --hold file names the site: the wave after its identity closes takes it",
+                }
+                for s in ids_open
+            ]
             mech = name_write.write_name_plan(plan, _now(), out)
             chunks = name_write.write_alias_chunk(plan, "name-clean", args.wave, out / "alias")
             _print(
@@ -684,7 +791,11 @@ def cmd_names(args: argparse.Namespace, run: Path) -> int:
             )
             return 0
         if command == "verify":
-            return _verify_cells(out)
+            code = _verify_cells(out)
+            if code == 0:
+                planned = {c["site_id"] for c in verify.planned_cells(out / "PLAN.jsonl")}
+                waves.write_landed(lane_dir, args.wave, sorted(planned), lane.run_stamp)
+            return code
     elif kind == "spoken":
         lane_dir = run / names_judge.LANE / "spoken"
         model = R.decisions_by_site(R.stage_dir(run, names_judge.spoken_spec()))
@@ -737,6 +848,105 @@ def cmd_names(args: argparse.Namespace, run: Path) -> int:
     raise UsageError(f"no command {command!r} for --kind {kind}")
 
 
+#: The skip of a name whose site's identity is open; released once no `--hold` file names it.
+IDENTITY_OPEN = "identity-open"
+
+
+def cmd_ids(args: argparse.Namespace, run: Path) -> int:
+    command, lane_dir = args.command, ids_plan.lane_dir(run)
+    if command == "candidates":
+        exported, why = IDS.load_population(run, _flagged(args))
+        by_id = common.rows_by_id(exported.shown)
+        with H.open_fetcher(lane_dir) as net:
+            summary = IDS.collect_candidates(
+                lane_dir / IDS.CANDIDATES_FILE, net, [by_id[s] for s in why]
+            )
+        _print(summary)
+        return 0
+    web_dir = _ids_dir(run, IDS.WEB)
+    asked = R.judged_contexts(web_dir)
+    final = IDS.final_state(
+        R.decisions_by_site(web_dir),
+        R.decisions_by_site(_ids_dir(run, IDS.CONFIRM)),
+        R.decisions_by_site(_ids_dir(run, IDS.SETTLE)),
+    )
+    if command == "result":
+        _, why = IDS.load_population(run, _flagged(args))
+        rows = ids_plan.result_rows(final, asked, waves.landed_sites(lane_dir))
+        result = lane_dir / ids_plan.RESULT_FILE
+        common.write_jsonl(result, rows)
+        duplicates = [
+            {"site_id": r["site_id"], "name": r["name"], "why": r["reason"], "quotes": r["quotes"],
+             "ask": "D14: one site under two records, or the other record's item is wrong"}
+            for r in rows if r["state"] == IDS.S_DUPLICATE
+        ]  # fmt: skip
+        common.write_jsonl(lane_dir / ids_plan.DUPLICATES_FILE, duplicates)
+        still_open = ids_plan.open_identities(rows, why)
+        (lane_dir / ids_plan.OPEN_FILE).write_text(
+            "".join(f"{s}\n" for s in still_open), encoding="utf-8", newline="\n"
+        )
+        closing = ids_plan.closing_rows(rows, result.as_posix(), _now())
+        common.write_jsonl(lane_dir / ids_plan.CLOSING_FILE, closing)
+        skips = _write_wave_skips(lane_dir, lambda w: [_ids_skip_file(run, w)])
+        _print({"asked": len(rows), "by_state": dict(sorted(Counter(r["state"] for r in rows).items())),
+                "to_write": len(ids_plan.writable(final, asked)), "closed": len(closing),
+                "open": len(still_open), "duplicates": len(duplicates),
+                "wave_skips": len(skips)})  # fmt: skip
+        return 0
+    if command == "wave":
+        candidates = ids_plan.writable(final, asked)
+        _print(
+            waves.select_wave(lane_dir, args.wave, candidates, limit=args.limit, built_at=_now())
+        )
+        return 0
+    if command == "step":
+        return ids_plan.link_commands(args.wave)[args.step_command](args.step)
+    if command not in ("plan-links", "verify"):
+        raise UsageError(f"no command {command!r} in lane ids")
+    by_site = {r["site_id"]: r for r in final}
+    rows_of = {s: by_site[s] for s in waves.load_wave(lane_dir, args.wave)["sites"]}
+    items = sorted(
+        {
+            goal["wikidata_qid"]
+            for s, r in rows_of.items()
+            if (goal := ids_plan.target(asked[s], r["agreed"]))["wikidata_qid"] is not None
+        }
+    )
+    live = retarget_plan.read_live(list(rows_of), items, [], read_only_reader(), names=False)
+    if command == "plan-links":
+        plan = ids_plan.build_links(rows_of, asked, live)
+        out = ids_plan.write_links(run, args.wave, plan)
+        _print({"links": len(plan.links), "sites": len({c.site_id for c in plan.links}),
+                "skipped": len(plan.skipped), "step": None if out is None else str(out)})  # fmt: skip
+        return 0
+    skipped = {
+        r["site_id"]: f"{r['reason']}: {r['note']}"
+        for r in common.read_jsonl(_ids_skip_file(run, args.wave))
+    }
+    return _ids_verified(run, args.wave, ids_plan.landed(rows_of, asked, live, skipped))
+
+
+def _ids_skip_file(run: Path, wave: str) -> Path:
+    return waves.wave_dir(ids_plan.lane_dir(run), wave) / ids_plan.SKIPPED_FILE
+
+
+def _ids_verified(run: Path, wave: str, report: Sequence[Mapping[str, Any]]) -> int:
+    """Record the sites that read back as planned (`LANDED.jsonl`: `result` closes them), none while
+    one deviates."""
+    states = Counter(r["state"] for r in report)
+    deviating = [r for r in report if r["state"] == "deviates"]
+    if not deviating:
+        waves.write_landed(
+            ids_plan.lane_dir(run),
+            wave,
+            [r["site_id"] for r in report if r["state"] == "landed"],
+            ids_plan.step_wave(wave)(ids_plan.LINK_STEP).run_stamp,
+        )
+    _print({"sites": len(report), "landed": states["landed"], "skipped": states["skipped"],
+            "deviations": len(deviating), "detail": deviating[:10]})  # fmt: skip
+    return 0 if not deviating else 1
+
+
 # ------------------------------------------------------------------------------------ the parser
 def wave_label(text: str) -> str:
     """`--wave`: a label every lane of the package resolves (`2026-10-12`, `2026-10-12b`)."""
@@ -747,12 +957,35 @@ def wave_label(text: str) -> str:
     return text
 
 
+def hold_option(cmd: argparse.ArgumentParser) -> None:
+    cmd.add_argument(
+        "--hold",
+        type=Path,
+        action="append",
+        default=[],
+        help="lane names, kind clean: the sites whose identity is open, one id per line; may be "
+        "repeated, and is required for wave and plan",
+    )
+
+
+def flagged_option(cmd: argparse.ArgumentParser) -> None:
+    cmd.add_argument(
+        "--flagged",
+        type=Path,
+        default=None,
+        help="lane ids: the sites whose identity the site review found wrong or unclear, one id "
+        "per line",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
-        "--lane", required=True, choices=[retarget.LANE, scope_judge.LANE, names_judge.LANE]
+        "--lane",
+        required=True,
+        choices=[retarget.LANE, scope_judge.LANE, names_judge.LANE, IDS.LANE],
     )
     parser.add_argument("--kind", choices=["clean", "spoken"], help="lane names: which write")
     parser.add_argument("--run-dir", type=Path, default=None, help="the discovery's directory")
@@ -790,6 +1023,15 @@ def build_parser() -> argparse.ArgumentParser:
                 help="name-clean-web and name-clean-recheck: leave out the records D13 re-targets, "
                 "retires, merges or holds (pass it to both stages)",
             )
+            cmd.add_argument(
+                "--hard",
+                action="store_true",
+                help="name-clean-web and name-clean-recheck: leave out the names with nothing but a "
+                "comma qualifier and those already an English form of their item, except the ones "
+                "the site review flagged (pass it to both stages)",
+            )
+            hold_option(cmd)
+            flagged_option(cmd)
     for name in ("brief", "check-answer"):
         cmd = stage_command(name, "the agent's brief / the shape of one answer")
         cmd.add_argument("--round", required=True)
@@ -810,12 +1052,19 @@ def build_parser() -> argparse.ArgumentParser:
     agree = stage_command("agreement", "the verdicts of two imports of the same questions")
     agree.add_argument("--other-stage-dir", required=True, type=Path)
 
-    sub.add_parser("result", help="the stage results and the lists the other lanes read")
+    flagged_option(
+        sub.add_parser("result", help="the stage results and the lists the other lanes read")
+    )
+    flagged_option(
+        sub.add_parser("candidates", help="lane ids: read the leads of every site from Wikidata")
+    )
     for name in ("wave", "plan", "plan-links", "plan-names", "verify", "handoffs", "step"):
         cmd = sub.add_parser(name)
         cmd.add_argument("--wave", required=True, type=wave_label)
         if name == "wave":
             cmd.add_argument("--limit", type=int, default=waves.SITES_PER_WAVE)
+        if name in ("wave", "plan"):
+            hold_option(cmd)
     sub.choices["step"].add_argument(
         "step_command",
         choices=["check", "rehearse", "probe-guards", "apply", "verify", "rehearse-rollback"],
@@ -856,6 +1105,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return cmd_retarget(args, run)
         if args.lane == scope_judge.LANE:
             return cmd_scope(args, run)
+        if args.lane == IDS.LANE:
+            return cmd_ids(args, run)
         if not args.kind:
             raise UsageError("lane names needs --kind clean or --kind spoken")
         return cmd_names(args, run)

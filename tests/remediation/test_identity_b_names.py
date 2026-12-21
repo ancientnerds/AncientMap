@@ -45,7 +45,7 @@ def triage(sid: str = DOLMEN, **over: Any) -> dict[str, Any]:
         "id": sid, "name": "Dolmen de Menga", "country": "Spain", "site_type": "Dolmen",
         "defects": ["foreign_prefix"], "differs_from_label": False, "enwiki": ["Menga Dolmen"],
         "label": "Menga Dolmen", "aliases": ["Dolmen of Menga"], "severity": "hard",
-        "suggestion": None, "needs_model": True,
+        "suggestion": None, "needs_model": True, "english_form": False,
     }  # fmt: skip
     base.update(over)
     return base
@@ -127,6 +127,13 @@ class TestTheCleanQuestion:
         assert [x.site_id for x in NJ.clean_questions(tmp_path)] == [DOLMEN]
         assert [x.site_id for x in NJ.clean_questions(tmp_path, rule_made=True)] == [ALBANIANA]
         assert NJ.clean_questions(tmp_path, exclude=[DOLMEN]) == []
+
+    def test_the_hard_questions_leave_out_comma_only_names_and_english_forms(self) -> None:
+        assert NJ.is_hard(triage())
+        assert not NJ.is_hard(triage(severity="comma_only"))
+        assert not NJ.is_hard(triage(english_form=True))
+        flagged = triage(severity="hard", english_form=True, defects=["review_finding"])
+        assert NJ.is_hard(flagged)
 
 
 class TestTheCleanAnswerShape:
@@ -279,6 +286,114 @@ class TestTheCleanGates:
 
     def test_a_keep_is_decided_on_its_quotes_alone(self, library: Q.Library) -> None:
         assert decide(clean("KEEP"), library).status == R.DECIDED
+
+
+# ------------------------------------------------------------------------------ an English source
+MUSEUM = "https://museum.example/limyra"
+MUSEUM_TEXT = "Limyra lies in Lycia, in south-western Turkey, near Finike."
+
+
+def bare_context(**over: Any) -> dict[str, Any]:
+    """A site without an item and without an article."""
+    row = site(id=DOLMEN, name="Limyra Antik Kenti", description="")
+    ctx = NJ.clean_context(
+        triage(label=None, aliases=[], enwiki=[], defects=["foreign_word"]), row, {}, [], "t"
+    )
+    return {**ctx, "name": "Limyra Antik Kenti", **over}
+
+
+def sourced(**over: Any) -> dict[str, Any]:
+    return clean(
+        **{"new_name": "Limyra", "attested_as": "english_source",
+           "quotes": [q(MUSEUM, MUSEUM_TEXT)], **over}
+    )  # fmt: skip
+
+
+class TestAnEnglishSource:
+    def test_only_a_site_without_a_label_and_an_article_is_asked_for_one(self) -> None:
+        assert NJ.ENGLISH_SOURCE in bare_context()
+        row = site(id=DOLMEN)
+        for one, links in ((triage(), {}), (triage(label=None), {"enwiki_title": ["Limyra"]})):
+            assert NJ.ENGLISH_SOURCE not in NJ.clean_context(one, row, links, [], "t")
+
+    def test_the_two_prompts_are_worded_for_it_and_the_others_keep_their_wording(self) -> None:
+        text = NJ.render_clean(bare_context())
+        assert '"attested_as" is "english_source"' in text and "a ministry or heritage" in text
+        assert (
+            "the English label or an English alias of its Wikidata item, or the title" not in text
+        )
+        assert "english_source" not in NJ.render_clean(context())
+        proposal = {"source": NJ.MODEL, "new_name": "Limyra", "attested_as": "english_source",
+                    "why": "w", "quotes": []}  # fmt: skip
+        again = NJ.render_recheck({**bare_context(), "proposal": proposal})
+        assert "such a text has to attest the name" in again
+        assert "such a text" not in NJ.render_recheck({**context(), "proposal": proposal})
+        for template, variant in (
+            (NJ.CLEAN_TEMPLATE, NJ.CLEAN_VARIANT),
+            (NJ.RECHECK_TEMPLATE, NJ.RECHECK_VARIANT),
+        ):
+            assert [template.count(usual) for usual, _ in variant] == [1] * len(variant)
+
+    def test_the_answer_may_say_it_only_where_the_question_offers_it(self) -> None:
+        assert parse(sourced(), bare_context()).attested_as == "english_source"
+        with pytest.raises(R.AnswerError, match="is not one of label"):
+            parse(sourced())
+        with pytest.raises(R.AnswerError, match="is not one of alias, english_source"):
+            parse(sourced(attested_as="label"), bare_context())
+
+    def pages(self, tmp_path: Path, *urls: str) -> Q.Library:
+        for url in urls:
+            store(tmp_path / "pages", url, html(MUSEUM_TEXT))
+        return Q.Library(REPO, tmp_path / "pages")
+
+    def test_a_museum_page_that_holds_the_name_attests_it(self, tmp_path: Path) -> None:
+        got = decide(sourced(), self.pages(tmp_path, MUSEUM), bare_context())
+        assert got.status == R.DECIDED and "an English source uses" in got.data["note"]
+
+    def test_a_wiki_page_and_a_denied_host_do_not(self, tmp_path: Path) -> None:
+        for url, why in (
+            ("https://tr.wikipedia.org/wiki/Limyra", "a page of wikipedia.org"),
+            (f"{MUSEUM}?utm_source=x", "utm_"),
+        ):
+            library = self.pages(tmp_path, url)
+            got = decide(sourced(quotes=[q(url, MUSEUM_TEXT)]), library, bare_context())
+            assert got.status == R.HELD and why in got.reason
+
+    def test_a_name_that_is_itself_foreign_is_not_attested(self, tmp_path: Path) -> None:
+        url = MUSEUM + "/2"
+        store(tmp_path / "pages", url, html("Limyra Kenti lies in Lycia."))
+        got = decide(
+            sourced(new_name="Limyra Kenti", quotes=[q(url, "Limyra Kenti lies in Lycia.")]),
+            Q.Library(REPO, tmp_path / "pages"), bare_context(),
+        )  # fmt: skip
+        assert got.status == R.HELD and "itself defective (foreign_word)" in got.reason
+
+
+class TestTheClosingRows:
+    def test_the_review_findings_a_rename_or_a_keep_settles_are_closed(self) -> None:
+        found = {"defects": ["review_finding"]}
+        asked = {
+            "fixed": found,
+            "kept": found,
+            "bare": found,
+            "open": found,
+            "mine": {"defects": []},
+        }
+        keep = {"site_id": "x", "state": "keep"}
+        final = [{"site_id": "fixed", "state": "confirmed"}, {**keep, "site_id": "kept"},
+                 {**keep, "site_id": "bare"}, {"site_id": "open", "state": "rejected"},
+                 {**keep, "site_id": "mine"}]  # fmt: skip
+        web = {
+            "kept": {"data": {"quotes": [q(MUSEUM, "Limyra")]}},
+            "bare": {"data": {"quotes": []}},
+        }
+        rows = NJ.closing_rows(final, web, asked, {"fixed": "stamp-1"}, "DECISIONS.jsonl", "now")
+        assert [(r["site_id"], r["outcome"], r["evidence"]) for r in rows] == [
+            ("fixed", "fixed", {"run_stamp": "stamp-1"}),
+            ("kept", "confirmed", {"path": "DECISIONS.jsonl", "quote": "Limyra"}),
+            ("bare", "no-source", {"path": "DECISIONS.jsonl"}),
+        ]
+        assert all(r["aspect"] == "name" for r in rows)
 
 
 # ------------------------------------------------------------------------------ the re-check

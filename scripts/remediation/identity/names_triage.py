@@ -9,6 +9,12 @@ English Wikipedia title (the rule `name_fix` and L5 hold). So the triage propose
 `suggestion` only when the repaired name *is* such a form (`kind` `whitespace`, `homoglyph` or
 `attested_form`), and flags everything else `needs_model`.
 
+Two defects need more than the name on its own (campaign of 2026-12-21): `foreign_word`, a foreign
+word for the kind of the thing anywhere in the name ("Myra Antik Kenti", "El Rey Zona
+Arqueologica"), is not raised for a name that is itself the item's English label or article title
+(`english_form`); and `review_finding` marks the names the site review found wrong or unclear
+(`--flagged FILE`, one site id per line), which are asked whatever the plain tests say.
+
 **Spoken name** (`SPOKEN_RULE.jsonl`). The short name the Short's closing line says: the name
 without `, qualifier`, parentheses and trailing numerals, then the shortest attested English form
 that is still the same name (`compatible`: at least half of the significant words in common). A name
@@ -24,7 +30,7 @@ import re
 import sys
 import unicodedata
 from collections import Counter, defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +56,9 @@ DEFECTS = (
     "foreign_prefix",
     "comma_qualifier",
     "long",
+    "foreign_word",
+    "tight_punctuation",
+    "review_finding",
 )
 LONG_NAME_CHARS = 40
 SPOKEN_MAX_CHARS = 40
@@ -64,6 +73,35 @@ FOREIGN_PREFIX = re.compile(
     r"Iglesia|Chiesa|Ermita|Pont|Église|Abbaye|Grotte|Parque|Santuario|Mura|Museo|Teatro|Ruinas|"
     r"Villa Romana)\b"
 )
+#: Foreign words for the kind of the thing, anywhere in a name. Not inside a hyphenated place name
+#: ("Alba-la-Romaine"), and no word English uses itself ("Archeological", "tombs", "villa").
+FOREIGN_WORD = re.compile(
+    r"(?<![\w-])(?:"
+    # Spanish, Portuguese, Catalan
+    r"templos?|castillo|yacimiento|zona|iglesia|ermita|parque|muralla|museo|museu|teatro|ruinas|"
+    r"termas|anfiteatro|poblado|poblat|despoblado|acueducto|arqueol[óo]gic[oa]s?|arqueològi\w*|"
+    r"tumba|pir[áa]mides?|necr[óòo]polis (?:de|del)|fortaleza|puente|puerta|sitio|gruta|cueva|cova|"
+    r"romana|romano|santu[aá]rio|"
+    # Italian
+    r"tempio|castello|chiesa|parco|mura|rovine|domus|terme|acquedotto|archeologic(?:o|a|i|he)|"
+    r"tomba|necropoli|ponte|grotta|villaggio|"
+    # French
+    r"château|musée|théâtre|ruines|thermes|cirque|amphithéâtre|aqueduc|arch[ée]ologique|tombes|"
+    r"alignements|allée|site de|pyramides|n[ée]cropole|grotte|romaine?s?|menhir du|"
+    r"dolmen d(?:e|el|a|as|os|u)|"
+    # Turkish
+    r"mezar\w*|kabartmas\w*|anıt\w*|kalesi|höyü[kğ]ü|antik|kenti|tapınağ\w*|amfitiyatro\w*|"
+    r"tiyatrosu|köprüsü|kilisesi|mağarası|ören ?yeri|harabe\w*|"
+    # German
+    r"ringwall|grabhügel|hügelgrab|hünengrab|großsteingrab|steinkreis|römisch\w*|kastell|"
+    # Croatian, Romanian, Russian in Latin letters
+    r"amfiteatar|peşter[ae]|cetatea|muzey|arkheologicheskiy"
+    r")(?![\w-])",
+    re.IGNORECASE,
+)
+#: A dash with a space on one side only ("Temple of Khnum- Esna") and a bracket with none before it
+#: or after it ("East (Main)Necropolis"); "Ex voto(s)" is a plural, not a bracket.
+TIGHT_PUNCTUATION = re.compile(r"\w[-–—]\s|\s[-–—]\w|\w\((?!\w{1,2}\))|\)\w")
 ZERO_WIDTH = re.compile(r"[\u200b-\u200f\u2060\ufeff]")
 WHITESPACE_ARTIFACT = re.compile(r"[\u200b-\u200f\u2060\ufeff]|\s{2,}|^\s|\s$")
 #: A dash, comma, semicolon or colon at the start or the end of a name (a cut-off title).
@@ -173,6 +211,25 @@ def defects_of(name: str) -> list[str]:
     return found
 
 
+def is_english_form(name: str, label: str | None, titles: Sequence[str]) -> bool:
+    """The name is the item's English label or the title of its English article, letter for letter
+    but the case (`title_form`: without a bracketed qualifier)."""
+    known = {title_form(t).casefold() for t in titles} | {t.casefold() for t in titles}
+    return name.casefold() in known or (label is not None and name.casefold() == label.casefold())
+
+
+def wording_defects(name: str, english_form: bool) -> list[str]:
+    """`foreign_word` (unless `defects_of` already says `foreign_prefix`, or English uses this very
+    name) and `tight_punctuation`. Apart from `defects_of`: that one also judges the names of new
+    records (`insert_site/research.py`), which have no item to clear a word like "Domus"."""
+    found = []
+    if FOREIGN_WORD.search(name) and not FOREIGN_PREFIX.match(name) and not english_form:
+        found.append("foreign_word")
+    if TIGHT_PUNCTUATION.search(name):
+        found.append("tight_punctuation")
+    return found
+
+
 def differs_from_label(name: str, label: str | None, english: Sequence[str]) -> bool:
     """The name shares (almost) no word with the item's English label and is none of its English
     forms. Not a defect by itself (1,151 names differ from the label): a note for the judge."""
@@ -247,10 +304,18 @@ def suggestion(name: str, forms: Sequence[tuple[str, str]]) -> dict[str, Any] | 
 
 
 def triage_record(
-    row: Mapping[str, Any], label: str | None, aliases: Sequence[str], titles: Sequence[str]
+    row: Mapping[str, Any],
+    label: str | None,
+    aliases: Sequence[str],
+    titles: Sequence[str],
+    *,
+    flagged: bool = False,
 ) -> dict[str, Any] | None:
     name = row["name"]
-    found = defects_of(name)
+    english_form = is_english_form(name, label, titles)
+    found = defects_of(name) + wording_defects(name, english_form)
+    if flagged:
+        found.append("review_finding")
     if not found:
         return None
     forms = attested_forms(label, aliases, titles, [])
@@ -262,6 +327,7 @@ def triage_record(
         "site_type": row["site_type"],
         "defects": found,
         "differs_from_label": differs_from_label(name, label, english_forms(aliases, titles)),
+        "english_form": english_form,
         "severity": "comma_only" if found == ["comma_qualifier"] else "hard",
         "label": label,
         "aliases": list(aliases)[:12],
@@ -394,8 +460,15 @@ def mark_ambiguous(spoken: list[dict[str, Any]], rows: Sequence[Mapping[str, Any
 
 
 def build(
-    exported: export.Export, store: entities.EntityStore
+    exported: export.Export, store: entities.EntityStore, *, flagged: Collection[str] = ()
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+    """The triage, the spoken records and the counts. `flagged`: the sites whose name the site review
+    found wrong or unclear; one that is no shown site is refused, never dropped."""
+    unknown = sorted(set(flagged) - {r["id"] for r in exported.shown})
+    if unknown:
+        raise common.IdentityError(
+            f"{len(unknown)} flagged site(s) are not shown in the export: {unknown[:3]}"
+        )
     qids = export.qids_by_site(exported.ext_ids)
     enwiki = export.enwiki_by_site(exported.ext_ids)
     english: dict[str, list[str]] = defaultdict(list)
@@ -422,7 +495,7 @@ def build(
             aliases.extend(entities.en_aliases(entity))
         aliases = list(dict.fromkeys(aliases))
         titles = enwiki.get(site_id, [])
-        record = triage_record(row, label, aliases, titles)
+        record = triage_record(row, label, aliases, titles, flagged=site_id in flagged)
         if record is not None:
             triage.append(record)
             counts["defective"] += 1
@@ -452,10 +525,17 @@ def build(
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="D23 name triage and rule-made spoken names.")
     parser.add_argument("--root", type=Path, default=None, help="main checkout (default: found)")
+    parser.add_argument(
+        "--flagged",
+        type=Path,
+        default=None,
+        help="the sites whose name the site review found wrong or unclear, one id per line",
+    )
     args = parser.parse_args(argv)
     run = common.run_dir(args.root)
     exported = export.load_export(run / common.EXPORT_FILE)
-    triage, spoken, counts = build(exported, entities.default_store(args.root))
+    flagged = set(common.read_ids(args.flagged)) if args.flagged else set()
+    triage, spoken, counts = build(exported, entities.default_store(args.root), flagged=flagged)
     common.write_jsonl(run / TRIAGE_OUTPUT, triage)
     common.write_jsonl(run / SPOKEN_OUTPUT, spoken)
     common.record_counts(run, "names_triage", counts)

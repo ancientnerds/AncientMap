@@ -5,10 +5,13 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parents[2]
 if str(REPO / "scripts" / "remediation") not in sys.path:
     sys.path.insert(0, str(REPO / "scripts" / "remediation"))
 
+from identity import common  # noqa: E402
 from identity import names_triage as N  # noqa: E402
 
 from tests.remediation.identity_fixtures import (  # noqa: E402
@@ -96,6 +99,80 @@ class TestTheDefects:
 
     def test_mojibake_is_a_defect(self) -> None:
         assert "mojibake" in N.defects_of("Ch\u00c3\u00a2teau")
+
+
+class TestTheWordingDefects:
+    def test_a_foreign_kind_word_anywhere_in_the_name_is_a_defect(self) -> None:
+        for name in (
+            "Myra Antik Kenti",
+            "Dağlı Kalesi",
+            "Afrodit Tapınağı",
+            "Kyaneai Ören Yeri",
+            "Sirkeli Höyüğü",
+            "Atçana Harabeleri",
+            "The Ancient Lycian Mezarı2",
+            "Termessos Tiyatrosu",
+            "Poblat de Son Catlar",
+            "Tomba dei Giganti di Laccaneddu",
+            "Aqueduc Romain",
+            "Amphithéâtre Romain Cillium",
+            "El Rey Zona Arqueologica",
+            "Site de Tiklat",
+            "Amfiteatar Salona",
+            "Polygonal Walls (Mura Poligonali)",
+        ):
+            assert N.wording_defects(name, False) == ["foreign_word"], name
+
+    def test_an_english_name_with_a_like_word_is_not_foreign(self) -> None:
+        for name in (
+            "Archaeological Site of Alba-la-Romaine",
+            "Roman Bridge, Vaison-la-Romaine",
+            "Archeological Museum",
+            "Roman Villa of Milreu",
+            "Tombs of the Kings",
+            "Pontefract Castle",
+            "Antikythera",
+            "Göbekli Tepe",
+        ):
+            assert N.wording_defects(name, False) == [], name
+
+    def test_a_name_that_is_the_items_own_english_form_is_not_foreign(self) -> None:
+        assert N.is_english_form("Domus Aurea", "Domus Aurea", [])
+        assert N.is_english_form("domus aurea", None, ["Domus_Aurea (Rome)"])
+        assert not N.is_english_form("Domus Aurea", None, [])
+        assert N.wording_defects("Domus Aurea", True) == []
+
+    def test_a_foreign_prefix_is_not_named_twice(self) -> None:
+        assert N.wording_defects("Templo del Sol", False) == []
+
+    def test_a_missing_space_beside_a_dash_or_a_bracket_is_a_defect(self) -> None:
+        for name in ("Temple of Khnum- Esna", "Meroë East (Main)Necropolis", "Tomb(Main) 3"):
+            assert N.wording_defects(name, False) == ["tight_punctuation"], name
+        for name in (
+            "Temple of Khnum - Esna",
+            "Al-Khazneh",
+            "Ex voto(s) of the Argives",
+            "A (B) C",
+        ):
+            assert N.wording_defects(name, False) == [], name
+
+    def test_a_name_the_site_review_flagged_is_a_record_without_any_other_defect(self) -> None:
+        row = site(name="Oddendale")
+        assert N.triage_record(row, "Oddendale", [], []) is None
+        record = N.triage_record(row, "Oddendale", [], [], flagged=True)
+        assert record["defects"] == ["review_finding"] and record["severity"] == "hard"
+        assert record["english_form"] is True and record["needs_model"] is True
+
+    def test_a_flagged_id_that_is_no_shown_site_is_refused(self, tmp_path) -> None:
+        with pytest.raises(common.IdentityError, match="1 flagged"):
+            N.build(export_of([site()]), store_of(tmp_path, {}, {}), flagged=["gone"])
+
+    def test_a_flagged_site_is_in_the_triage(self, tmp_path) -> None:
+        a, b = site(name="Clean Name"), site(name="Other Name")
+        triage, _, counts = N.build(
+            export_of([a, b]), store_of(tmp_path, {}, {}), flagged=[b["id"]]
+        )
+        assert [r["id"] for r in triage] == [b["id"]] and counts["defect_review_finding"] == 1
 
 
 class TestTheNoteOnTheLabel:

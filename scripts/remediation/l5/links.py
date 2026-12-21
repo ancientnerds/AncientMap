@@ -51,6 +51,7 @@ SAYS = {
     "guard1": "site(s) are not curated sites",
     "guard2": "source_url value(s) no longer hold the planned old value",
     "guard3": "external-id row(s) no longer hold the planned old value",
+    "guard4": "site(s) already hold a row of a kind planned as new",
     "guard5": "planned item(s) are carried by another curated site",
     "guard6": "item(s) are planned for more than one site",
     "invariant4": "site(s) left without a link on an English Wikipedia source_url",
@@ -127,8 +128,9 @@ def probe_cases(
     """One corrupted copy of the step per guard it renders, named by the guard.
 
     `live` is read from production by the caller: `foreign` (a site id of another source),
-    `shared` (an item another curated site carries) and `links` (the first site's stored
-    external-id rows, `[(kind, value)]`). Pure.
+    `shared` (an item another curated site carries) and `shared_site` (that site), `links` (the
+    first site's stored external-id rows, `[(kind, value)]`; none for a site that gets its first)
+    and `source_url` (the first site's). Pure.
     """
     ext = [r for r in rows if r.table == QR.TABLE]
     urls = [r for r in rows if r.table == QR.SITES_TABLE]
@@ -145,6 +147,19 @@ def probe_cases(
         i = rows.index(urls[0])
         cases.append(
             ("guard2", [*rows[:i], replace(urls[0], old_value=NEVER_STORED), *rows[i + 1 :]])
+        )
+    inserted = [r for r in ext if r.kind == "wikidata_qid" and r.old_value is None and r.new_value]
+    if inserted:
+        i = rows.index(inserted[0])
+        cases.append(
+            (
+                "guard4",
+                [
+                    *rows[:i],
+                    replace(inserted[0], site_id=str(live["shared_site"])),
+                    *rows[i + 1 :],
+                ],
+            )
         )
     replaced = [r for r in ext if r.kind == "wikidata_qid" and r.new_value is not None]
     if replaced:
@@ -170,7 +185,8 @@ def probe_cases(
                     ],
                 )
             )
-    # the first site loses both links and keeps its English Wikipedia source_url
+    # the first site loses its links while its source_url is an English Wikipedia article: the stored
+    # one, or - for a site that has another source or no link to lose - one written in the probe
     sid = first.site_id
     removal = [
         replace(
@@ -183,13 +199,25 @@ def probe_cases(
         )
         for kind, value in live["links"]
     ]
+    if not removal or not str(live["source_url"] or "").startswith(QR.ENWIKI):
+        removal.append(
+            replace(
+                first,
+                table=QR.SITES_TABLE,
+                kind=QR.URL_COLUMN,
+                old_value=live["source_url"],
+                new_value=f"{QR.ENWIKI}L5_probe",
+                change_key="probe:source_url",
+            )
+        )
     cases.append(("invariant4", [r for r in rows if r.site_id != sid] + removal))
     return cases
 
 
 def probe_live(rows: Sequence[QR.Change], read: Read = lanes.psql) -> dict[str, Any]:
-    """What the probes need from production (read-only): a foreign site, a shared item, and the
-    first planned site's stored links - the state its invariant-4 probe removes."""
+    """What the probes need from production (read-only): a foreign site, a shared item and
+    who carries it, and the first planned site's stored links and source_url - the state its
+    invariant-4 probe changes. A site that gets its first link has none stored."""
     foreign = lanes.json_rows(
         read(
             "SELECT to_jsonb(t)::text FROM (SELECT id::text AS id FROM unified_sites "
@@ -198,7 +226,8 @@ def probe_live(rows: Sequence[QR.Change], read: Read = lanes.psql) -> dict[str, 
     )
     shared = lanes.json_rows(
         read(
-            "SELECT to_jsonb(t)::text FROM (SELECT e.value FROM site_external_ids e JOIN "
+            "SELECT to_jsonb(t)::text FROM (SELECT e.value, e.site_id::text AS site_id FROM "
+            "site_external_ids e JOIN "
             "unified_sites u ON u.id = e.site_id WHERE e.kind = 'wikidata_qid' AND "
             f"u.source_id = {lanes.sql_text(QR.CURATED)} AND e.site_id NOT IN ("
             + ", ".join(f"{lanes.sql_text(r.site_id)}::uuid" for r in rows)
@@ -212,11 +241,21 @@ def probe_live(rows: Sequence[QR.Change], read: Read = lanes.psql) -> dict[str, 
             f"WHERE site_id = {lanes.sql_text(first)}::uuid ORDER BY kind) t;"
         )
     )
-    if not foreign or not shared or not links:
-        raise StepError("production gave no foreign site, shared item or stored link to probe with")
+    site = lanes.json_rows(
+        read(
+            "SELECT to_jsonb(t)::text FROM (SELECT source_url FROM unified_sites "
+            f"WHERE id = {lanes.sql_text(first)}::uuid) t;"
+        )
+    )
+    if not foreign or not shared or not site:
+        raise StepError(
+            "production gave no foreign site, shared item or planned site to probe with"
+        )
     return {
         "foreign": foreign[0]["id"],
         "shared": shared[0]["value"],
+        "shared_site": shared[0]["site_id"],
+        "source_url": site[0]["source_url"],
         "links": [(r["kind"], r["value"]) for r in links],
     }
 

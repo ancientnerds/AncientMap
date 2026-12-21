@@ -932,7 +932,7 @@ class TestTheNamesLane:
         seen: dict[str, Any] = {}
 
         def fake(
-            run_: Path, root: Path | None = None, exclude: Any = (), rule_made: bool = False
+            run_: Path, *, root: Any = None, exclude: Any = (), rule_made: bool = False, hard: bool
         ) -> list[R.Question]:
             seen["exclude"] = sorted(exclude)
             return [R.Question(TN.DOLMEN, TN.context())]
@@ -971,7 +971,7 @@ class TestTheNamesLane:
         seen: dict[str, Any] = {}
 
         def fake(
-            run_: Path, root: Path | None = None, exclude: Any = (), rule_made: bool = False
+            run_: Path, *, root: Any = None, exclude: Any = (), rule_made: bool = False, hard: bool
         ) -> list[R.Question]:
             seen["exclude"], seen["rule_made"] = sorted(exclude), rule_made
             return [R.Question(TN.ALBANIANA, TN.rule_ctx())]
@@ -989,6 +989,88 @@ class TestTheNamesLane:
         )  # fmt: skip
         assert code == 0 and out["sites"] == 1
         assert seen == {"exclude": ["b"], "rule_made": True}
+
+    def test_the_name_export_leaves_out_the_open_identities_and_the_soft_names(
+        self, tree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        from identity import names_judge as NJ
+
+        from tests.remediation import test_identity_b_names as TN
+
+        seen: list[Any] = []
+
+        def fake(
+            run_: Path, *, root: Any = None, exclude: Any = (), rule_made: bool = False, hard: bool
+        ) -> list[R.Question]:
+            seen.append((list(exclude), hard))
+            return [R.Question(TN.DOLMEN, TN.context())]
+
+        monkeypatch.setattr(NJ, "clean_questions", fake)
+        for name, sites in (("ids.txt", "b\na\n"), ("review.txt", "c\nb\n")):
+            (tree / name).write_text(sites, encoding="utf-8")
+        code, _, _ = run_json(
+            tree, capsys, "--lane", "names", "export", "--stage", "name-clean-web", "--handoff",
+            str(tree / "h"), "--hard", "--hold", str(tree / "ids.txt"), "--hold", str(tree / "review.txt"),
+        )  # fmt: skip
+        assert code == 0 and seen == [(["a", "b", "c"], True)]
+
+    def test_no_name_changes_while_the_identity_of_its_site_is_open(
+        self, tree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        from identity import common, waves
+        from identity import name_write as NW
+        from identity import names_judge as NJ
+
+        lane_dir = tree / "identity" / "names" / "clean"
+        web = R.stage_dir(tree / "identity", NJ.clean_spec())
+        web.mkdir(parents=True)
+        renames = {s: {"new_name": s.upper()} for s in ("a", "b")}
+        planned: list[Any] = []
+
+        def build(picked: Any, asked: Any, *rest: Any) -> NW.NamePlan:
+            planned.append(sorted(picked))
+            return NW.NamePlan(NW.name_lane("name-clean", rest[-1]))
+
+        monkeypatch.setattr(NJ, "clean_questions", lambda *a, **k: [])
+        monkeypatch.setattr(NJ, "final_state", lambda *a: [])
+        monkeypatch.setattr(NJ, "confirmed_renames", lambda *a: renames)
+        monkeypatch.setattr(NJ, "build_clean", build)
+        monkeypatch.setattr(R, "load_contexts", lambda out: {s: {"name": s} for s in renames})
+        monkeypatch.setattr(RUN, "read_only_reader", lambda: lambda sql: [])
+        none, b_open = tree / "none.txt", tree / "b.txt"
+        none.write_text("", encoding="utf-8")
+        b_open.write_text("b\n", encoding="utf-8")
+        clean = ["--lane", "names", "--kind", "clean"]
+
+        def step(command: str, wave: str, *hold: Path) -> tuple[int, Any, str]:
+            holds = [x for path in hold for x in ("--hold", str(path))]
+            return run_json(tree, capsys, *clean, command, "--wave", wave, *holds)
+
+        for command in ("wave", "plan"):
+            code, _, err = step(command, "2026-12-22")
+            assert code == 1 and "needs --hold FILE" in err
+        # a site that is open when the wave is chosen is not in it
+        assert step("wave", "2026-12-22", b_open)[0] == 0
+        assert waves.load_wave(lane_dir, "2026-12-22")["sites"] == ["a"]
+        assert step("wave", "2026-12-23", none)[0] == 0
+        assert waves.load_wave(lane_dir, "2026-12-23")["sites"] == ["b"]
+        # one that opened since is skipped by the plan, and a wave with nothing else is refused
+        code, _, err = step("plan", "2026-12-23", b_open)
+        assert code == 1 and "1 with an open identity" in err and planned == []
+        # closed again: the wave is planned
+        monkeypatch.setattr(RUN, "_now", lambda: "2099-01-01T00:00:00+00:00")
+        skip = A.lane_dir(NW.name_lane("name-clean", "2026-12-23")) / "SKIPPED.jsonl"
+        skip.parent.mkdir(parents=True, exist_ok=True)
+        common.write_jsonl(
+            skip, [{"site_id": "b", "name": "b", "reason": RUN.IDENTITY_OPEN, "note": ""}]
+        )
+        code, _, err = step("wave", "2026-12-24", b_open)
+        assert code == 1, "still open: not released"
+        assert step("wave", "2026-12-24", none)[0] == 0
+        assert waves.load_wave(lane_dir, "2026-12-24")["sites"] == ["b"], "released"
+        code, _, err = step("plan", "2026-12-23", none)
+        assert code == 1 and "1 taken by a later wave" in err
+        assert step("plan", "2026-12-24", none)[0] == 0 and planned == [["b"]]
 
     def test_a_spoken_name_is_not_made_for_a_site_whose_name_another_lane_still_changes(
         self, tree: Path, monkeypatch: pytest.MonkeyPatch
