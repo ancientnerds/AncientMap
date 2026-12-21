@@ -270,7 +270,7 @@ $PY scripts/remediation/goal_status.py close --from $RUN/names/clean/CLOSING.jso
 
 `fixed` carries the write's run stamp, `confirmed` and `no-source` the evidence file; two `NONE` answers are
 `no-source`. `close` appends nothing when one row fails: it names the row, usually a site reviewed again after
-the write.
+the write, or one the review has not reached yet. Both files are made new by every `result`.
 
 - To D14: `$RUN/ids/DUPLICATES.jsonl` and the two carried-item skips of the waves.
 - To the cards: every renamed site, because its card may still say the old name.

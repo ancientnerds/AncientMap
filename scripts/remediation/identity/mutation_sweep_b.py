@@ -2066,6 +2066,22 @@ CASES: list[Case] = [
         T_IDS,
     ),
     Case(
+        "ids: quotes too short to close a finding",
+        IDS,
+        "    A.needs_a_phrase(quotes)\n",
+        "",
+        "test_the_rules_an_answer_can_break_on_its_own",
+        T_IDS,
+    ),
+    Case(
+        "names_judge: a kept finding with quotes too short to close it",
+        NAMES_JUDGE,
+        '        if quotes and "review_finding" in ctx["defects"]:\n',
+        "        if False:\n",
+        "test_a_kept_review_finding_quotes_a_phrase_the_goal_status_takes",
+        T_NAMES,
+    ),
+    Case(
         "ids: a NONE that quotes only Wikidata",
         IDS,
         '        if all("wikidata.org/" in q["url"] for q in quotes):\n',

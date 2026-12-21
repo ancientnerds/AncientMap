@@ -1004,8 +1004,8 @@ class TestALinkStep:
         self, step: list[QR.Change]
     ) -> None:
         answers = iter([
-            '{"id": "%s"}' % OTHER,
-            '{"value": "Q555", "site_id": "%s"}' % ZOQUE,
+            json.dumps({"id": OTHER}),
+            json.dumps({"value": "Q555", "site_id": ZOQUE}),
             "",
             '{"source_url": "https://museum.example/site"}',
         ])  # fmt: skip

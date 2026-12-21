@@ -391,7 +391,7 @@ null.
 6. Every verdict carries quotes: verbatim text (whitespace may differ) of a page you cite by its URL. \
 A NONE quotes at least one page other than Wikidata that describes this very site, so that it is on \
 record which place was searched for. The machine fetches every cited URL and does not count a verdict \
-whose quote it cannot find there. Never cite ancientnerds.com.
+whose quote it cannot find there; at least one quote is a phrase, not the bare name. Never cite ancientnerds.com.
 
 ANSWER with only this JSON object:
 {{
@@ -524,6 +524,7 @@ def parse(text: str, ctx: Mapping[str, Any]) -> Answer:
             if not any(enwiki_title_from_url(q["url"]) == title for q in quotes):
                 raise AnswerError(f"enwiki_title: a quote cites {article_url(title)}")
     source = _parse_source(data["source_url"], title, quotes)
+    A.needs_a_phrase(quotes)
     return Answer(ctx["site_id"], verdict, qid, title, source, why, quotes)
 
 

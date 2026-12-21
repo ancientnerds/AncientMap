@@ -370,6 +370,14 @@ class TestAnEnglishSource:
 
 
 class TestTheClosingRows:
+    def test_a_kept_review_finding_quotes_a_phrase_the_goal_status_takes(self) -> None:
+        found = context(defects=["review_finding"])
+        short = {"verdict": "KEEP", "new_name": None, "attested_as": None, "quotes": [q(MUSEUM, "Limyra")]}  # fmt: skip
+        with pytest.raises(R.AnswerError, match="one quote has at least 8 characters"):
+            parse(clean(**short), found)
+        assert parse(clean(**short)).verdict == "KEEP", "the other questions keep their rules"
+        assert parse(clean(**{**short, "quotes": []}), found).quotes == ()
+
     def test_the_review_findings_a_rename_or_a_keep_settles_are_closed(self) -> None:
         found = {"defects": ["review_finding"]}
         asked = {
@@ -384,13 +392,13 @@ class TestTheClosingRows:
                  {**keep, "site_id": "bare"}, {"site_id": "open", "state": "rejected"},
                  {**keep, "site_id": "mine"}]  # fmt: skip
         web = {
-            "kept": {"data": {"quotes": [q(MUSEUM, "Limyra")]}},
+            "kept": {"data": {"quotes": [q(MUSEUM, MUSEUM_TEXT)]}},
             "bare": {"data": {"quotes": []}},
         }
         rows = NJ.closing_rows(final, web, asked, {"fixed": "stamp-1"}, "DECISIONS.jsonl", "now")
         assert [(r["site_id"], r["outcome"], r["evidence"]) for r in rows] == [
             ("fixed", "fixed", {"run_stamp": "stamp-1"}),
-            ("kept", "confirmed", {"path": "DECISIONS.jsonl", "quote": "Limyra"}),
+            ("kept", "confirmed", {"path": "DECISIONS.jsonl", "quote": MUSEUM_TEXT}),
             ("bare", "no-source", {"path": "DECISIONS.jsonl"}),
         ]
         assert all(r["aspect"] == "name" for r in rows)

@@ -74,7 +74,7 @@ def item(sid: str = A1, **over: Any) -> dict[str, Any]:
     return {
         "site_id": sid, "verdict": "ITEM", "qid": "Q700", "enwiki_title": "Limyra",
         "source_url": None, "why": "Its item and its article are about the ancient city.",
-        "quotes": [q(ENT.format("Q700"), "Limyra"), q(WP + "Limyra", ARTICLE_TEXT)], **over,
+        "quotes": [q(ENT.format("Q700"), '"value": "Limyra"'), q(WP + "Limyra", ARTICLE_TEXT)], **over,
     }  # fmt: skip
 
 
@@ -255,6 +255,7 @@ class TestTheAnswer:
             (none(source_url="https://museum.example/other"), "a quote cites the page given"),
             (none(source_url=WP + "Limyra"), "names the article given"),
             (none(source_url=ENT.format("Q1")), "no page about the site"),
+            (none(quotes=[q(MUSEUM, " Limyra ")]), "one quote has at least 8 characters"),
         ],
     )
     def test_the_rules_an_answer_can_break_on_its_own(

@@ -427,6 +427,8 @@ def parse_clean(text: str, ctx: Mapping[str, Any]) -> Clean:
     if verdict == KEEP:
         if new is not None or attested is not None:
             raise AnswerError("new_name and attested_as are null for KEEP")
+        if quotes and "review_finding" in ctx["defects"]:
+            A.needs_a_phrase(quotes)  # the quote closes the finding (`closing_rows`)
         return Clean(ctx["site_id"], KEEP, None, None, why, quotes)
     new = A.text_of(new, "new_name", max_chars=NAME_CHARS)
     if new == ctx["name"]:

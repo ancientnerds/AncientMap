@@ -77,6 +77,20 @@ def quotes_of(value: Any, what: str, *, minimum: int = 0) -> tuple[dict[str, str
     return tuple(out)
 
 
+#: The shortest quote the goal status takes as a proof (`site_review/questions.py`).
+MIN_PROOF_CHARS = 8
+
+
+def needs_a_phrase(quotes: Sequence[Mapping[str, str]]) -> None:
+    """Refuse quotes that are all too short to close a finding with: `goal_status.py close` appends
+    nothing when one row's quote is, so the agent quotes a longer passage while it has the page."""
+    if all(len(Q.normalise(q["quote"])) < MIN_PROOF_CHARS for q in quotes):
+        raise AnswerError(
+            f"quotes: at least one quote has at least {MIN_PROOF_CHARS} characters - quote the "
+            "sentence, not the bare name"
+        )
+
+
 def check_quotes(
     quotes: Sequence[Mapping[str, str]], site_id: str, library: Q.Library
 ) -> tuple[bool, list[dict[str, str]], str]:
