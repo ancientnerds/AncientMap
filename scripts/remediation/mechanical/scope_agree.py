@@ -5,8 +5,8 @@
 D162 (owner, 2026-12-21): a non-site is retired without asking when two independent checks agree, each
 with a source and a quote; a split verdict goes on the owner list. `identity/run.py --lane
 scope-window` already works that way for its own population. This module takes the pairs of answers
-other lanes hold: the re-target lane's confirmed `RETIRE` (`identity/retarget.py`), or any two
-recorded handoff answers about one record.
+other lanes hold: the re-target lane's confirmed `RETIRE` (`identity/retarget.py`), or the answers of
+the re-target and the scope-window question about one record.
 
 ## The input
 
@@ -26,12 +26,26 @@ to the main checkout or absolute. The verdicts and the reason each writes:
 * `MEDIEVAL_SUBJECT` - `D58: a medieval Old World subject (<kind>): <reason>; <quote>`.
 
 **The file is not believed.** Each answer is read as the answer to its own prompt
-(`opus_handoff.read_answer`), the prompt must ask about this site, and the answer must carry the URL
-and the quote. The two answers are different files by different answerers. A row that breaks one of
-these stops the plan. They agree when the first gives the row's verdict and the second gives the same
-one, or CONFIRMs it (its prompt shows that very proposal, and it was answered after the first).
-Anything else is skipped as `split`: it belongs on the owner list. Each quote is looked for on its
-page (`opus_audit/quotes.py`, pages kept in the lane's directory); one that is not there is skipped.
+(`opus_handoff.read_answer`), it is the answer about this site, and it carries the URL and the quote.
+A row that breaks one of these stops the plan.
+
+**What two answers are.** The first answers a web question (`QUESTIONS`: `retarget-web` or
+`scope-window-web`). The second is the adversarial re-check of that same question, or the answer to
+the *other* web question. Two rounds of one web question are one check, not two: the second round
+exists because the first was not counted. Such a pair stops the plan. An answer from a second round
+may still be one of the two: what the round before it said is among the other answers below.
+
+**When they agree.** The first gives the row's verdict. The second gives the same one (`RETIRE` and
+`NOT_A_SITE` are the two questions' words for one verdict), or CONFIRMs it: its prompt shows that very
+proposal, and it was answered after the first. And **no other recorded answer about the site** to one of
+the four questions says anything else (`other_answers`: every handoff directory, earlier rounds,
+answers that were held and calibrations included). One REJECT, KEEP or other verdict is a split.
+Then each quote of both answers is looked for on its page (`opus_audit/quotes.py`, pages kept in the
+lane's directory), not only the two the row names.
+
+**What is left open goes to the owner.** A split, a quote that is not there, an entry that moved and a
+start inside the window are skipped with their reason and written to `OWNER_LIST.jsonl` beside the
+plan, which `owner_list_final.py` reads.
 
 ## The write
 
@@ -65,7 +79,7 @@ for _root in (str(REPO), str(REPO / "scripts" / "remediation")):
 
 import opus_handoff as OH  # noqa: E402
 from identity import answers as A  # noqa: E402
-from identity import common, plan_files, rounds, scope_judge, waves  # noqa: E402
+from identity import common, plan_files, retarget, rounds, scope_judge, waves  # noqa: E402
 from l5 import web  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 
@@ -75,14 +89,24 @@ from mechanical.identity_lanes import scope_window_lane  # noqa: E402
 from mechanical.lane import D50_DISPUTED_SITES, Lane  # noqa: E402
 from pipeline.utils.public_sites import RETIRED  # noqa: E402
 
-RETIRE = "RETIRE"
+RETIRE = retarget.RETIRE
 VERDICTS = (RETIRE, *scope_judge.RETIRING)
+#: The web questions, each with its own adversarial re-check.
+QUESTIONS = {retarget.WEB: retarget.RECHECK, scope_judge.WEB: scope_judge.RECHECK}
+#: The two questions' words for "no ancient site".
+NO_SITE = frozenset({RETIRE, scope_judge.NOT_A_SITE})
 KEYS = frozenset({"site_id", "verdict", "reason", "first", "second"})
 WITNESS_KEYS = frozenset({"answer_path", "url", "quote"})
 RULE = "d162-two-answers"
 #: The input rows as they were planned, beside the plan; also the mark that the plan is this module's.
 AGREED_FILE = "AGREED.jsonl"
 PAGES_DIR = "pages"
+#: The skips the owner decides, and the file that carries them (`owner_list_final.RUN_LISTS`).
+OWNER_FILE = "OWNER_LIST.jsonl"
+SPLIT = "split"
+OPEN_SKIPS = frozenset({SPLIT, "quote-not-found", "entry-moved", "in-window"})
+#: Where every lane keeps its handoff directories.
+HANDOFFS = Path("output") / "remediation" / "handoff"
 D162 = {
     "source": "owner decision D162 (2026-12-21): retire a non-site when two independent, sourced checks agree",
     "url": "output/remediation/OWNER_DECISIONS_2026-10-08.md",
@@ -95,6 +119,7 @@ class Witness:
     """One recorded answer about the site, and the quote the row takes from it."""
 
     path: Path
+    stage: str
     prompt: str
     answer: OH.Answer
     data: Mapping[str, Any]
@@ -136,12 +161,14 @@ def read_witness(row: Mapping[str, Any], site_id: str, where: str, root: Path) -
     answer = OH.read_answer(
         handoff, batch_id=batch, stage=stage, label=asked[0]["label"], prompt=prompt
     )
-    if site_id not in prompt:
-        raise MP.PlanError(f"{where}: {path} does not ask about {site_id}")
     data = json.loads(answer.text)
+    if missing := {"site_id", "verdict", "quotes"} - set(data):
+        raise MP.PlanError(f"{where}: {path} carries no {', '.join(sorted(missing))}")
+    if not data["site_id"] == asked[0]["label"] == site_id:
+        raise MP.PlanError(f"{where}: {path} is about {data['site_id']}, not {site_id}")
     if {"url": row["url"], "quote": row["quote"]} not in data["quotes"]:
         raise MP.PlanError(f"{where}: the quote is not in {path} under {row['url']}")
-    return Witness(path, prompt, answer, data, row["url"], row["quote"])
+    return Witness(path, stage, prompt, answer, data, row["url"], row["quote"])
 
 
 def load_pairs(rows: Sequence[Mapping[str, Any]], root: Path) -> list[Pair]:
@@ -165,6 +192,13 @@ def load_pairs(rows: Sequence[Mapping[str, Any]], root: Path) -> list[Pair]:
         )
         if first.path == second.path:
             raise MP.PlanError(f"{where}: first and second are the same answer {first.path}")
+        if first.stage not in QUESTIONS:
+            raise MP.PlanError(f"{where}: the first answer is of {first.stage}, no web question")
+        if second.stage not in {QUESTIONS[first.stage], *QUESTIONS} - {first.stage}:
+            raise MP.PlanError(
+                f"{where}: an answer to {second.stage} is no second check of {first.stage}: that is "
+                f"{QUESTIONS[first.stage]} or the other web question"
+            )
         if first.answer.answered_by == second.answer.answered_by:
             raise MP.PlanError(
                 f"{where}: both answers were answered by the same {first.answer.answered_by}: "
@@ -174,12 +208,50 @@ def load_pairs(rows: Sequence[Mapping[str, Any]], root: Path) -> list[Pair]:
     return list(pairs.values())
 
 
+def same(verdict: str) -> frozenset[str]:
+    """The words an answer may use for `verdict`."""
+    return NO_SITE if verdict in NO_SITE else frozenset({verdict})
+
+
+def other_answers(pairs: Sequence[Pair], root: Path) -> dict[str, list[str]]:
+    """By site, every recorded answer to one of the four questions that is not the row's own and does
+    not say its verdict, in words: from the handoff directory of `root` and from those the row's
+    answers lie in."""
+    stages = [stage for question in QUESTIONS.items() for stage in question]
+    known = root / HANDOFFS
+    if not known.is_dir():
+        raise MP.PlanError(f"{known} is missing: an answer that disagrees could not be seen")
+    folders = {known.resolve()} | {
+        w.path.resolve().parents[3] for p in pairs for w in (p.first, p.second)
+    }
+    asked = [d for folder in sorted(folders) for s in stages for d in folder.glob(f"*/*/{s}")]
+    out: dict[str, list[str]] = {}
+    for pair in pairs:
+        own = {pair.first.path.resolve(), pair.second.path.resolve()}
+        for directory in asked:
+            path = directory / f"{pair.site_id}.answer.json"
+            if path.resolve() in own or not path.is_file():
+                continue
+            answer = json.loads(path.read_text(encoding="utf-8"))
+            said = json.loads(answer["text"])["verdict"]
+            if said == scope_judge.CONFIRM:
+                prompt = path.with_name(f"{pair.site_id}.prompt.txt").read_text(encoding="utf-8")
+                agrees = any(f"(verdict {v})" in prompt for v in same(pair.verdict))
+            else:
+                agrees = said in same(pair.verdict)
+            if not agrees:
+                out.setdefault(pair.site_id, []).append(
+                    f"{answer['answered_by']} says {said} ({'/'.join(path.parts[-4:])})"
+                )
+    return out
+
+
 def disagreement(pair: Pair) -> str:
     """Why the two answers do not agree on the row's verdict; empty when they do."""
     first, second = pair.first.data["verdict"], pair.second.data["verdict"]
     if first != pair.verdict:
         return f"the first answer says {first}, not {pair.verdict}"
-    if second == pair.verdict:
+    if second in same(pair.verdict):
         return ""
     if second != scope_judge.CONFIRM:
         return f"the second answer says {second}, not {pair.verdict} or {scope_judge.CONFIRM}"
@@ -206,8 +278,11 @@ def moved(pair: Pair, now: Mapping[str, Any]) -> str:
 def reason_of(pair: Pair, cutoff: int) -> str | None:
     """The `scope_reason` of the pair, in the texts the lane's read-back counts; `None` when the
     start the first answer found lies inside the window."""
-    if pair.verdict == RETIRE:
-        verdict, kind, start = scope_judge.NOT_A_SITE, "modern", None
+    if pair.verdict in NO_SITE:
+        # the re-target question asks for no kind: its RETIRE is "the modern place only"
+        said = [w.data for w in (pair.first, pair.second)]
+        kinds = [d["kind"] for d in said if d["verdict"] == scope_judge.NOT_A_SITE]
+        verdict, kind, start = scope_judge.NOT_A_SITE, kinds[0] if kinds else "modern", None
     else:
         verdict = pair.verdict
         kind, start = pair.first.data["kind"], pair.first.data["found_start"]
@@ -228,10 +303,45 @@ def reason_of(pair: Pair, cutoff: int) -> str | None:
     return scope_judge.reason_of(verdict, data, {})
 
 
+def _quotes(pair: Pair) -> list[dict[str, str]]:
+    return [
+        {"url": q["url"], "quote": q["quote"]}
+        for w in (pair.first, pair.second)
+        for q in w.data["quotes"]
+    ]
+
+
+def owner_rows(
+    pairs: Sequence[Pair],
+    skipped: Sequence[Mapping[str, Any]],
+    live: Mapping[str, Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """The skips that stay open (`OPEN_SKIPS`), as an owner list carries them. `scope_status` is the
+    site's now: once it is another one, a later decision has answered the row."""
+    verdicts = {p.site_id: p.verdict for p in pairs}
+    return [
+        {
+            "site_id": s["site_id"],
+            "name": s["name"],
+            "state": s["reason"],
+            "verdict": verdicts[s["site_id"]],
+            "reason": s["note"],
+            "scope_status": live[s["site_id"]]["scope_status"],
+        }
+        for s in skipped
+        if s["reason"] in OPEN_SKIPS
+    ]
+
+
 def build(
-    pairs: Sequence[Pair], live: Mapping[str, Mapping[str, Any]], library: Q.Library, lane: Lane
+    pairs: Sequence[Pair],
+    live: Mapping[str, Mapping[str, Any]],
+    library: Q.Library,
+    lane: Lane,
+    others: Mapping[str, Sequence[str]],
 ) -> tuple[list[MP.Verdict], list[dict[str, Any]]]:
-    """The cells of every site both answers retire, and the skips with their reasons."""
+    """The cells of every site both answers retire, and the skips with their reasons; `others` is
+    what the other recorded answers object (`other_answers`)."""
     changes: list[MP.Verdict] = []
     skipped: list[dict[str, Any]] = []
     for pair in sorted(pairs, key=lambda p: p.site_id):
@@ -253,14 +363,13 @@ def build(
         if sid in D50_DISPUTED_SITES:
             skip("d50-disputed", "D50 shows it as a disputed site (`lane.D50_NOT_RETIRED`)")
             continue
-        if differs := disagreement(pair):
-            skip("split", f"{differs}: for the owner list (D162)")
+        if differs := disagreement(pair) or "; ".join(others.get(sid, ())):
+            skip(SPLIT, f"{differs}: for the owner list (D162)")
             continue
         if changed := moved(pair, now):
             skip("entry-moved", f"the entry is not the one both answers judged: {changed}")
             continue
-        sides = [{"url": w.url, "quote": w.quote} for w in (pair.first, pair.second)]
-        found, _, why = A.check_quotes(sides, sid, library)
+        found, _, why = A.check_quotes(_quotes(pair), sid, library)
         if not found:
             skip("quote-not-found", why)
             continue
@@ -305,21 +414,23 @@ def plan(
     if (out / "PLAN.jsonl").exists() and not (out / AGREED_FILE).exists():
         raise MP.PlanError(f"{out} holds another module's scope plan: take another wave label")
     rows = common.read_jsonl(file)
-    pairs = load_pairs(rows, root or common.main_checkout())
+    root = root or common.main_checkout()
+    pairs = load_pairs(rows, root)
     if len(pairs) > waves.SITES_PER_WAVE:
         raise MP.PlanError(f"{len(pairs)} sites exceed one wave of {waves.SITES_PER_WAVE}")
     reader = read or MP.psql_json_reader(read_only=True)
     live = {str(r["site_id"]): r for r in reader(scope_judge.live_sql([p.site_id for p in pairs]))}
+    others = other_answers(pairs, root)
     pages = out / PAGES_DIR
     with http() as client:
-        Q.collect(
-            {w.url for p in pairs for w in (p.first, p.second)}, pages, client, now=rounds.now_utc
-        )
-    changes, skipped = build(pairs, live, Q.Library(REPO, pages), lane)
+        Q.collect({q["url"] for p in pairs for q in _quotes(p)}, pages, client, now=rounds.now_utc)
+    changes, skipped = build(pairs, live, Q.Library(REPO, pages), lane, others)
+    owner = owner_rows(pairs, skipped, live)
     counters = {
         "sites": len({c.site_id for c in changes}),
         "cells": len(changes),
         "skipped": len(skipped),
+        "owner_list": len(owner),
     }
     mech = MP.Plan(tuple(changes), (), built_at=rounds.now_utc(), counters=counters, lane=lane)
     lines = [
@@ -338,6 +449,7 @@ def plan(
     ]
     plan_files.write_cell_plan(mech, skipped, out, "\n".join(lines))
     common.write_jsonl(out / AGREED_FILE, rows)
+    common.write_jsonl(out / OWNER_FILE, owner)
     return {**counters, "lane": lane.name, "dir": str(out)}
 
 

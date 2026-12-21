@@ -17,7 +17,7 @@ lane resolved (`fields/owner_list.py`'s `_shown`), so a worktree would match no 
 
 * **The field runs** (`FIELD_RUNS`: WD3, WD4, wd5 and their pilots and re-asks, the two D99 pilots
   `wd5r/pilot` and `wd5r/pilot2`, the D124 re-ask `d121/d124`; then every listed-point run
-  `wd5-point/<label>`, and the runs of the 2026-12-21 campaign, `field_run_names`), each rebuilt with
+  `wd5-point/<label>`, `field_run_names`), each rebuilt with
   `fields/owner_list.build` - never read from an older `OWNER_LIST.jsonl`, which a later run may have
   answered. A `(site, field)` that several runs asked belongs to the **last** run that asked it: a
   wd5 `keep` closes what WD3 left `unresolved`. The adversarial lists (`<run>/adv/OWNER.jsonl`) are in
@@ -139,9 +139,6 @@ FIELD_RUNS = (
     "wd5r/pilot2",
     "d121/d124",
 )
-#: The field runs of the campaign of 2026-12-21 (D160), under `fields/`, directly or one level deeper
-#: like the runs above. Read when they exist: which stages the campaign runs is not fixed here.
-CAMPAIGN_RUNS = ("*2026-12-21*", "*/*2026-12-21*")
 CURATED, RETIRED, SHOWN_CONTRACT = "ancient_nerds", "retired", "shorts-v1"
 #: A hero below this is "small", and a row of at least this size can replace it (owner decision
 #: D48 over the census of 2026-10-08: "809 heroes under 1600x900; 433 of the 809 have another live
@@ -232,7 +229,8 @@ class RunList:
     a row that fails it was answered by a later write). Both are asked of the list's row and the
     site's production row of today. `latest_only`: each run lists the lane's whole population from
     a fresh read, so only the last run's list (by run-directory name) is read - the earlier ones
-    are registered, not listed."""
+    are registered, not listed. `optional`: the lane runs only when there is something to ask, so
+    no run is no missing source."""
 
     name: str
     pattern: str
@@ -242,6 +240,12 @@ class RunList:
     reason: Callable[[Mapping[str, Any], Mapping[str, Any]], str]
     still_open: Callable[[Mapping[str, Any], Mapping[str, Any]], bool]
     latest_only: bool = False
+    optional: bool = False
+
+    def run_name(self, path: Path, root: Path) -> str:
+        """The run a list is of: what the pattern's wildcards stand for."""
+        parts = path.relative_to(root).parts
+        return "/".join(x for x, p in zip(parts, Path(self.pattern).parts, strict=True) if "*" in p)
 
 
 def _blank(value: Any) -> bool:
@@ -261,7 +265,12 @@ def hero_problems(row: Mapping[str, Any], site: Mapping[str, Any]) -> list[str]:
     return [problem for problem in row["problems"] if problem in now]
 
 
-#: The image lanes' lists (owner decisions D17/D82, D59, D48/D49).
+def _verdict_reason(row: Mapping[str, Any], site: Mapping[str, Any]) -> str:
+    return f"{row['state']}: {row['verdict']}: {row['reason']}"
+
+
+#: The image lanes' lists (owner decisions D17/D82, D59, D48/D49), then what the campaign of
+#: 2026-12-21 leaves undecided (D162: a split verdict goes on the owner list).
 RESEARCH_TOPIC = "image-research-none"
 RUN_LISTS: tuple[RunList, ...] = (
     RunList(
@@ -291,6 +300,36 @@ RUN_LISTS: tuple[RunList, ...] = (
         lambda row, site: f"{', '.join(hero_problems(row, site))}: {row['reason']}",
         lambda row, site: bool(hero_problems(row, site)),
         latest_only=True,
+    ),
+    RunList(
+        "scope-agree",  # mechanical/scope_agree.py; a scope written since has answered the row
+        "mechanical_scope_window/*/OWNER_LIST.jsonl",
+        "scope-undecided",
+        "a retirement whose recorded answers disagree or could not be checked",
+        "D162",
+        _verdict_reason,
+        lambda row, site: row["scope_status"] == site["scope_status"],
+        optional=True,
+    ),
+    RunList(
+        "scope-window-run",  # identity/run.py --lane scope-window --run-dir final-2026-12-21/<label>
+        "final-2026-12-21/*/scope-window/OWNER_LIST.jsonl",
+        "scope-undecided",
+        "a scope question two readers did not agree on",
+        "D162",
+        _verdict_reason,
+        lambda row, site: True,
+        optional=True,
+    ),
+    RunList(
+        "duplicates",  # identity/dup_judge.py decisions --run-dir final-2026-12-21/<label>
+        "final-*/*/dup/OWNER_LIST.jsonl",
+        "duplicate-undecided",
+        "a duplicate question two readers did not agree on",
+        "D14/D162",
+        lambda row, site: str(row["reason"]),
+        lambda row, site: True,
+        optional=True,
     ),
 )
 
@@ -625,17 +664,9 @@ def build_field_run(root: Path, name: str) -> tuple[dict[str, Any], set[tuple[st
 
 def field_run_names(root: Path) -> tuple[str, ...]:
     """`FIELD_RUNS`, then the listed-point runs under `root` (`fields/wd5-point/<label>`, by
-    label): each asks a point the runs before it left open, so its answer is the last one. Then the
-    campaign's runs (`CAMPAIGN_RUNS`), by name: they ask after all of them."""
-    fields = root / "fields"
-    labels = sorted(p.parent.name for p in (fields / POINT_RUNS).glob(f"*/{R.RUN_FILE}"))
-    before = (*FIELD_RUNS, *(f"{POINT_RUNS}/{label}" for label in labels))
-    campaign = {
-        path.parent.relative_to(fields).as_posix()
-        for pattern in CAMPAIGN_RUNS
-        for path in fields.glob(f"{pattern}/{R.RUN_FILE}")
-    }
-    return (*before, *sorted(campaign - set(before)))
+    label): each asks a point the runs before it left open, so its answer is the last one."""
+    labels = sorted(p.parent.name for p in (root / "fields" / POINT_RUNS).glob(f"*/{R.RUN_FILE}"))
+    return (*FIELD_RUNS, *(f"{POINT_RUNS}/{label}" for label in labels))
 
 
 def _of_a_field_run(rel: str, runs: Iterable[str]) -> bool:
@@ -896,11 +927,12 @@ def build(
         read_paths, found = run_list_paths(root, run_lane)
         registered += [p.relative_to(root).as_posix() for p in found]
         run_lists[run_lane.name] = [p.relative_to(root).as_posix() for p in read_paths]
-        if not found:
+        if not found and not run_lane.optional:
             missing.append(run_lane.pattern)
         for path in read_paths:
             listed = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x]
-            open_rows, run_aside = run_list_rows(run_lane, path.parent.name, listed, sites)
+            run_name = run_lane.run_name(path, root)
+            open_rows, run_aside = run_list_rows(run_lane, run_name, listed, sites)
             rows += open_rows
             for key, n in run_aside.items():
                 set_aside[f"{run_lane.name}:{key}"] += n

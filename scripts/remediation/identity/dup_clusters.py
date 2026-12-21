@@ -25,7 +25,9 @@ pairs alone (edge kind `review`), so the 90 clusters judged in November are not 
 what `site_review/run.py findings --aspect duplicate --status wrong --out FILE` writes, or JSON
 lines `{"a": <site id>, "b": <site id>}`; both sites must be shown. It gets a run directory of its
 own (`--run-dir`, also of `export.py`, `dup_judge.py` and `mechanical/dup_merge.py waves`); the
-retired losers belong to the standing run and are not listed there.
+retired losers belong to the standing run and are not listed there. D is
+`output/remediation/final-2026-12-21/<label>`: what its readers do not agree on is in
+`D/dup/OWNER_LIST.jsonl`, which `owner_list_final.py` finds there.
 
     export.py --run-dir D && dup_clusters.py --run-dir D --review-pairs FILE
     dup_judge.py --run-dir D export --stage dup-verdict --handoff H        (import, dup-recheck, decisions)

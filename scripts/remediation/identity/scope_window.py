@@ -44,7 +44,8 @@ record that may be no site, or lie outside the scope, is asked the D20 question 
 re-check like every other, and the reviewer's finding is not shown to the reader. It gets a run
 directory of its own (`--run-dir`, also of `export.py` and `run.py`), whose export read the period
 journal of the same sites (`export.py --sites`); without that the origin of a date would be unknown,
-and the run is refused.
+and the run is refused. D is `output/remediation/final-2026-12-21/<label>`: `result` writes what its
+readers do not agree on to `D/scope-window/OWNER_LIST.jsonl`, which `owner_list_final.py` finds there.
 
     export.py --run-dir D --sites FILE && scope_window.py --run-dir D --sites FILE
     run.py --lane scope-window --run-dir D export --stage scope-window-web --handoff H   (and so on)

@@ -477,7 +477,7 @@ class TestTheLaneLists:
 class TestTheRunLists:
     """The image lanes' lists: each run writes its own, into its own dated run directory."""
 
-    D17, D59, MOVES = F.RUN_LISTS
+    D17, D59, MOVES = F.RUN_LISTS[:3]
     BARE: dict[str, Any] = {"thumbnail_url": None, "images": 0, "hero": None}
 
     def test_a_research_row_is_the_reason_of_a_site_that_still_shows_no_picture(self) -> None:
@@ -754,29 +754,47 @@ class TestTheBuild:
         assert F.main(["build", "--final", "--dry-run"]) == 1
         assert F.FOLLOWUPS in capfd.readouterr().err
 
-    def test_a_campaign_run_is_read_when_it_exists_and_after_every_other_run(
+    def test_what_the_campaign_leaves_undecided_is_listed_when_it_exists(
         self, tmp_path: Path
     ) -> None:
-        """The field runs of 2026-12-21: no folder, no source missing; a folder with a `RUN.json` is
-        a run like the others and answers last."""
+        """D162: a split verdict goes on the owner list. No run is no missing source."""
         root = make_root(tmp_path)
-        (root / "fields" / "wd6-2026-12-21").mkdir()  # no RUN.json yet
-        (root / "fields/wd6/write/2026-12-21/s001").mkdir(parents=True)
-        (root / "fields/wd6/write/2026-12-21/s001/RUN.json").write_text("{}", encoding="utf-8")
-        assert F.field_run_names(root) == F.FIELD_RUNS
-        for name in ("wd6-2026-12-21", "wd5-point/2026-12-21", "all/2026-12-21b"):
-            (root / "fields" / name).mkdir(parents=True, exist_ok=True)
-            (root / "fields" / name / "RUN.json").write_text("{}", encoding="utf-8")
-        assert F.field_run_names(root) == (
-            *F.FIELD_RUNS,
-            "wd5-point/2026-12-21",
-            "all/2026-12-21b",
-            "wd6-2026-12-21",
+        sites = [site(), site(OTHER), site(THIRD, scope_status="in_scope")]
+        build = partial(
+            F.build, root=root, read=lambda _sql: tagged(sites), field_run=self.field_run({})
         )
-        runs = self.field_run({"wd5": [run_row(THIRD)], "wd6-2026-12-21": [run_row(THIRD)]})
-        built = F.build(root=root, read=lambda _sql: tagged([site(THIRD)]), field_run=runs)
-        (row,) = [r for r in built["rows"] if r["topic"].startswith("field-")]
-        assert row["source"] == "fields-wd6-2026-12-21" and built["missing"] == []
+        assert build(final=True)["missing"] == []
+        split = {"state": "split", "verdict": "RETIRE", "reason": "x says REJECT"}
+        agree = "mechanical_scope_window/2026-12-22/OWNER_LIST.jsonl"
+        write_list(root, agree, [{"site_id": SITE, "scope_status": None, **split},
+                                 {"site_id": THIRD, "scope_status": None, **split}])  # fmt: skip
+        write_list(
+            root,
+            "final-2026-12-21/scope-1/scope-window/OWNER_LIST.jsonl",
+            [{"site_id": SITE, "state": "rejected", "verdict": "OUT_OF_WINDOW", "reason": ""}],
+        )
+        write_list(
+            root,
+            "final-2026-12-21/dup-1/dup/OWNER_LIST.jsonl",
+            [{"site_id": OTHER, "state": "held", "reason": "the recheck REJECTs (two forts)"}],
+        )
+        built = build(final=True)
+        rows = {
+            r["source"]: (r["site_id"], r["topic"], r["reason"])
+            for r in built["rows"]
+            if ":" in r["source"]
+        }
+        assert rows == {
+            "scope-agree:2026-12-22": (SITE, "scope-undecided", "split: RETIRE: x says REJECT"),
+            "scope-window-run:scope-1": (SITE, "scope-undecided", "rejected: OUT_OF_WINDOW: "),
+            "duplicates:final-2026-12-21/dup-1": (
+                OTHER, "duplicate-undecided", "the recheck REJECTs (two forts)",
+            ),
+        }  # fmt: skip
+        # the owner has decided THIRD's scope since the row was written
+        assert built["set_aside"]["scope-agree:superseded"] == 1
+        assert built["unregistered"] == []
+        assert "a duplicate question two readers did not agree on" in F.render(built)
 
     def test_a_site_without_a_picture_needs_its_research_reason_to_be_final(
         self, tmp_path: Path

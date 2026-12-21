@@ -1138,6 +1138,27 @@ class TestTheRounds:
         [record] = common.read_jsonl(run / J.DUP_DECISIONS)
         assert record["merges"][0]["site_id"] == A_ID
 
+    def test_what_the_readers_do_not_agree_on_goes_to_the_owner(self, tmp_path: Path) -> None:
+        """D162: a split verdict goes on the owner list."""
+        run = self.run_dir(tmp_path)
+        J.export_verdicts(run, CTX, tmp_path / "h1", now=lambda: NOW)
+        write_answer(tmp_path / "h1", "r1-b01", J.STAGE_VERDICT, CID, a_merge_answer())
+        import_round(run, J.STAGE_VERDICT, "r1", CTX, fake_fetch(PAGES), now=lambda: NOW)
+        J.export_rechecks(run, CTX, tmp_path / "h2", now=lambda: NOW)
+        recheck = answer([{"site_id": A_ID, "decision": "REJECT", "target": None, "why": "two forts", "quotes": [{"source": URL_BANIAS, "quote": "also known as"}]}])  # fmt: skip
+        write_answer(tmp_path / "h2", "r1-b01", J.STAGE_RECHECK, CID, recheck, by="adversarial:r1")  # fmt: skip
+        import_round(run, J.STAGE_RECHECK, "r1", CTX, fake_fetch(PAGES), now=lambda: NOW)
+        assert J.write_decisions(run, CTX)["merges"] == 0
+        [row] = common.read_jsonl(run / J.DUP_DIR / J.OWNER_LIST)
+        assert (row["site_id"], row["state"], row["cluster_id"]) == (A_ID, "held", CID)
+        assert row["reason"] == "the recheck REJECTs (two forts)"
+
+    def test_an_answer_out_of_shape_lists_every_member_of_its_cluster(self) -> None:
+        held = [{"site_id": None, "name": CID, "reason": "not JSON"}]
+        rows = J.owner_rows([{"cluster_id": CID, "held": held}], CTX.clusters)
+        assert {r["site_id"] for r in rows} == {m["id"] for m in CTX.clusters[CID]["members"]}
+        assert {r["reason"] for r in rows} == {"not JSON"}
+
     def test_a_merge_beyond_two_kilometres_reaches_the_recheck_and_its_confirm_merges_it(
         self, tmp_path: Path
     ) -> None:
