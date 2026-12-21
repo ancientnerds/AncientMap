@@ -2,17 +2,24 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
-## Now (2026-12-21 22:35)
+## Now (2026-12-21 23:30)
 
-- D159 is committed (36f3969, suite 12,575 passed, 0 failed). CLAUDE.md names Opus 5.6.
-- Build workflow `wf_fe3965af-0b7`: nine builders in `.worktrees/r-*` on `build/2026-12-21-*`, base
-  `wip/d159-base` (ffbcadf). A finished branch is replayed with
-  `git rebase --onto 36f3969 wip/d159-base build/2026-12-21-<name>` and merged into the run branch.
-- Card run `wb-shorts-c1-2026-12-21` (191 sites, Machu Picchu among them): stage write, fleet
-  `wf_2340a7d2-675`; its step script is `final-2026-12-21/drivers/cards/card_step.py`. It ends at the
-  first web stage and goes on after the Wikipedia download.
-- Wikipedia download at 3,700 of 4,732.
-- No production write in this campaign yet.
+- The laptop was restarted by accident at 22:37 (nothing lost; all files checked).
+- D159 is committed (36f3969, suite 12,575 passed). All builder branches were replayed onto 2e39116; the
+  running build workflow is `wf_3f82ae86-66c` (reports of finished builds:
+  `C:/tmp/reopen-2026-12-21/build/reports/`). A branch is merged into the run branch as soon as its
+  review says good. Merged: `review` (b555a98).
+- Fresh sources: Wikipedia cache swapped in (4,732 pages, 798 changed since October; the old one lies in
+  `cache/reopen-2026-12-21/wiki_cache-2026-10-08`), Wikidata harvest in
+  `fields/reopen-2026-12-21/harvest`; other-language articles for the 1,609 sites without text or date or
+  with a thin text (`WAVE1_SITES.jsonl`) are being fetched (one request at a time, until about 00:30).
+- P1 runs: `final-2026-12-21/review/` (SNAPSHOT-1 of 23:19, round 1, 406 batches r1-b0001..0406 in
+  `handoff-1`). Fleet `wf_386d7c26-977` does 1-203; then 204-406 with the same script and args. After it:
+  `run.py import`, `findings`, `goal_status.py status`. No lane write may close a finding that was
+  committed before the review answer: writes wait for the import.
+- P2: card run `wb-shorts-c1-2026-12-21` in stage check, fleet `wf_5c43b47e-a59`; it stops at the first
+  web stage.
+- No production write in this campaign yet. Agents that write must not be of type Explore.
 
 ## Earlier (2026-12-21 21:35)
 
