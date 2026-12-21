@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
@@ -56,6 +57,7 @@ for _path in (ROOT, ROOT / "scripts" / "remediation"):
 
 from gallery_audit import chunk_writer as CW  # noqa: E402
 from hero_repair.thumbnail import local_path  # noqa: E402
+from image_roles.stage import folder_size  # noqa: E402
 
 from served_image import precheck as PC  # noqa: E402
 from served_image import state as ST  # noqa: E402
@@ -82,6 +84,9 @@ CONFIRMED, REPLACED, CLEARED, NOTHING = "confirmed", "replaced", "cleared", "no 
 #: link and a view of the right place is not a picture of another site. Planned like `confirmed`
 #: (the globe's thumbnail follows the served row), named apart so the report can tell them.
 KEPT = "kept"
+#: A picture the site review could only call unclear and this check says is not the site: one verdict
+#: against it, so nothing moves until the second check of a run of its own (`review.derive_second`).
+UNSETTLED = V.UNSETTLED
 #: The site serves nothing, its own Wikidata item claims a file, and the replacement stage called a
 #: claimed file `depicts`: it now serves that file. Not `cleared` - that outcome means the site was
 #: emptied, and the goal's report tells the two apart.
@@ -240,6 +245,9 @@ def decide_site(
         evidence = [_evidence_precheck(pre), _evidence_check(check)]
     else:
         return _not_depicting(site, live, pre, check, rep)
+    if population == V.REVIEW and check is not None and V.review_result(check) == V.UNSETTLED:
+        row_id = served["image_id"] if served["kind"] == ST.GALLERY else None
+        return SitePlan(sid, UNSETTLED, row_id, thumb)
     outcome = KEPT if check is not None and check["verdict"] == V.REGION_OR_TYPE else CONFIRMED
     if served["kind"] != ST.GALLERY:
         repair = check["repair"] if check is not None else None
@@ -551,6 +559,29 @@ def write_plan(run: Path) -> dict[str, Any]:
         newline="\n",
     )
     return summary
+
+
+def prune_pictures(run: Path, handoff: Path) -> dict[str, Any]:
+    """Delete the candidate pictures of a planned run: the replacement handoff's `images/` and the
+    bytes the Commons client downloaded for the run (`commons/files/`; its answers stay).
+
+    The import compared each with the sha256 its question names, and nothing reads them after the
+    plan. The check stage's pictures are not touched: its manifest names them, so the handoff would
+    no longer validate. Refused before the plan is written and for any other handoff."""
+    if not (run / CHUNKS / EXPECTED).is_file():
+        raise ST.StateError(f"{run} has no plan yet: the pictures are still needed")
+    record = json.loads((run / V.EXPORT_REPLACE).read_text(encoding="utf-8"))
+    if Path(record["handoff"]).resolve() != handoff.resolve():
+        raise ST.StateError(f"{handoff} is not the replacement handoff of {run}")
+    gone = {}
+    for folder in (handoff / V.OH.IMAGES_DIR, run / "commons" / "files"):
+        if folder.is_dir():
+            files, size = folder_size(folder)
+            shutil.rmtree(folder)
+            gone[folder.as_posix()] = {"pictures": files, "bytes": size}
+    if not gone:
+        raise ST.StateError(f"{run} holds no candidate picture - nothing to prune")
+    return gone
 
 
 # ------------------------------------------------------------------------------ acceptance

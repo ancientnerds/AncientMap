@@ -298,9 +298,7 @@ def depicts_export(
     for site in sites:
         if site["lat"] is None:
             raise FlowError(f"{site['site_id']}: no site record in the population")
-    questions, pics, left_out = DP.build_questions(
-        sites, read, into=SG.HandoffPictures(handoff)
-    )
+    questions, pics, left_out = DP.build_questions(sites, read, into=SG.HandoffPictures(handoff))
     summary = SG.export(run, handoff, DP.SPEC, questions, pics)
     ST.write_text_once(run / "DEPICTS_LEFT_OUT.jsonl", ST.jsonl_text(left_out))
     return summary | {"sites": len(sites), "left_out": len(left_out)}

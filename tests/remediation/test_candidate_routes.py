@@ -471,8 +471,10 @@ class TestTheRoutes:
             "Es1.jpg": "otherwiki_page",
             "Es2.jpg": "otherwiki_page",
         }
-        assert "the es Wikipedia article \"Monte Lazu\"" in result.candidates[0]["why"]
-        assert [a for a in commons.asked if a.startswith("wikipedia:")] == ["wikipedia:es:Monte Lazu"]
+        assert 'the es Wikipedia article "Monte Lazu"' in result.candidates[0]["why"]
+        assert [a for a in commons.asked if a.startswith("wikipedia:")] == [
+            "wikipedia:es:Monte Lazu"
+        ]
 
     def test_at_most_eight_other_wikipedias_are_asked(self) -> None:
         commons = FakeCommons()

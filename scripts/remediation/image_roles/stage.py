@@ -449,7 +449,9 @@ def prune_handoff(run: Path, handoff: Path, specs: Sequence[Spec]) -> dict[str, 
         )
     strangers = {line["stage"] for line in OH.manifest(handoff)} - {spec.name}
     if strangers:
-        raise StageError(f"{handoff} holds questions of {sorted(strangers)} too: nothing is deleted")
+        raise StageError(
+            f"{handoff} holds questions of {sorted(strangers)} too: nothing is deleted"
+        )
     folder = handoff / OH.IMAGES_DIR
     if not folder.is_dir():
         raise StageError(f"{folder} does not exist - nothing to prune")

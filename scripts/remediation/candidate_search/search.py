@@ -235,9 +235,7 @@ def item_names(entity: Mapping[str, Any]) -> list[str]:
     return [name for name in (values[0], *en_aliases(entity), *values[1:]) if name]
 
 
-def _names_of(
-    site: Mapping[str, Any], of_the_item: Sequence[str] = ()
-) -> list[tuple[str, str]]:
+def _names_of(site: Mapping[str, Any], of_the_item: Sequence[str] = ()) -> list[tuple[str, str]]:
     """`(name, route)` of every name the site is searched under: its own, the researched local ones,
     then the first `MAX_ITEM_NAMES` new ones of its item, each once (compared folded)."""
     out: list[tuple[str, str]] = []
@@ -354,9 +352,7 @@ def named_files(
             f'in the Commons category "{name}", {_CATEGORY_OF[route]}',
         )
     if site.get("lat") is not None and "coord_sourced" in site:
-        point = (
-            "sourced point" if site["coord_sourced"] else "point (no source on record for it)"
-        )
+        point = "sourced point" if site["coord_sourced"] else "point (no source on record for it)"
         for title_, distance in commons.geosearch(
             float(site["lat"]), float(site["lon"]), GEOSEARCH_RADIUS_M, GEOSEARCH_LIMIT
         ):

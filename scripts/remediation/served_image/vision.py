@@ -97,7 +97,22 @@ UNCONFIRMED_ONLY = "unconfirmed"
 #: (`RECHECK_PROMPT_ID`: `CHECK_PROMPT_V4` since D127). A `region_or_type` verdict keeps the hero here (the owner's 2025 link); only
 #: `other_site` goes on to the replacement stage.
 RECHECK = "recheck"
-POPULATIONS = (ALL, UNCONFIRMED_ONLY, RECHECK)
+#: The site review of 2026-12-21: pictures it called wrong or unclear, checked on the web with the
+#: re-check's prompt. The review is the first verdict and this check the second, and a picture is
+#: replaced or removed only when both say it is not this site (`needs_replacement`).
+REVIEW = "review"
+POPULATIONS = (ALL, UNCONFIRMED_ONLY, RECHECK, REVIEW)
+#: The populations that ask the re-check's prompt: named sites, their context, `RECHECK_ROLE`.
+RECHECKS = (RECHECK, REVIEW)
+#: A first verdict that decides nothing: the review could not say what the picture shows.
+UNCLEAR = "unclear"
+#: What the two verdicts on a review picture come to (`review_result`).
+SHOWS_SITE, OWNER_KEPT, UNSETTLED, DENIED = (
+    "shows the site",
+    "owner link kept",
+    "unsettled",
+    "denied",
+)
 #: The role (`roles.ROLES`, owner decision D6) that judges a recheck, in both of its stages: the
 #: shared `adversarial` role - Sonnet 5.5 high since D36, calibrated for the image lane in
 #: `image-roles-v1` and moved up only if that fails (D45/D51). The export records it; `brief`,
@@ -595,7 +610,7 @@ def _named_sites(sites: Sequence[str], prechecks: Mapping[str, Mapping[str, Any]
 def population_role(population: str) -> str | None:
     """The role a population's agents must answer in: `RECHECK_ROLE` for a recheck, else none (the
     lane's other populations take any role the operator names, or none)."""
-    return RECHECK_ROLE if population == RECHECK else None
+    return RECHECK_ROLE if population in RECHECKS else None
 
 
 def bound_role(run: Path, stage: str, role: str | None) -> str | None:
@@ -603,7 +618,7 @@ def bound_role(run: Path, stage: str, role: str | None) -> str | None:
     one - a `role` the operator names that differs is refused - else the operator's."""
     if role is not None:
         RO.role(role)  # an unknown role is refused as such
-    population = _check_population(run)
+    population = check_population(run)
     bound = population_role(population)
     if bound is not None and role is not None and role != bound:
         raise ST.StateError(
@@ -631,10 +646,37 @@ def role_problems(rows: Sequence[Mapping[str, Any]], role: str) -> list[str]:
 
 def needs_replacement(check: Mapping[str, Any], population: str) -> bool:
     """Whether a checked image goes on to the replacement stage: it was not called `depicts` - and,
-    in a recheck, was not called `region_or_type` either (D15: the owner's hero stays)."""
+    in a recheck, was not called `region_or_type` either (D15: the owner's hero stays). A picture
+    of the site review goes on when both verdicts are against it (`review_result`)."""
     if population == RECHECK:
         return check["verdict"] not in (DEPICTS, REGION_OR_TYPE)
+    if population == REVIEW:
+        return review_result(check) == DENIED
     return check["verdict"] != DEPICTS
+
+
+def review_result(check: Mapping[str, Any]) -> str:
+    """What the review's verdict and this check's come to for one served picture.
+
+    A view of the region or an example of the type stays when it is the owner's own link. Otherwise
+    the picture is denied only when both say it is not this site: one the review could only call
+    unclear has a single verdict against it and waits for another check (`review.derive_second`).
+    An address that serves no picture needs no second verdict - there is nothing to keep."""
+    verdict = check["verdict"]
+    if verdict == DEPICTS:
+        return SHOWS_SITE
+    if verdict == UNFETCHABLE:
+        return DENIED
+    if verdict == REGION_OR_TYPE and check["owner_linked"]:
+        return OWNER_KEPT
+    return UNSETTLED if check["first_verdict"] == UNCLEAR else DENIED
+
+
+def is_owner_link(served: Mapping[str, Any], context: Mapping[str, Any]) -> bool:
+    """Whether the served picture is the one the owner linked by hand in 2025: the same Commons
+    file, or the same address of a picture that is no Commons file."""
+    file, url = context["owner_link_file"], context["owner_link_url"]
+    return (file is not None and served["file"] == file) or (bool(url) and served["url"] == url)
 
 
 def file_behind(
@@ -670,16 +712,16 @@ def export_check(
 
     `sites` restricts the population to the sites named (each must be a pre-checked site that
     serves an image) and is recorded in `EXPORT_CHECK.json`, so the plan examines those sites and
-    no others. The `recheck` population (D15) needs `sites` and the `context` of every one of them
-    (`recheck.build_context`), and asks the richer prompt (`RECHECK_PROMPT_ID`: `CHECK_PROMPT_V4`,
-    D127), which every question records; the other populations take no context."""
+    no others. The `recheck` population (D15) and the `review` one need `sites` and the `context` of
+    every one of them (`recheck.build_context`), and ask the richer prompt (`RECHECK_PROMPT_ID`:
+    `CHECK_PROMPT_V4`, D127), which every question records; the other populations take no context."""
     if population not in POPULATIONS:
         raise ST.StateError(f"population {population!r} is not one of {list(POPULATIONS)}")
     if not 1 <= per_batch <= CHECK_PER_BATCH:
         raise ST.StateError(f"a check batch holds 1..{CHECK_PER_BATCH} images, not {per_batch}")
-    if (population == RECHECK) != (context is not None):
+    if (population in RECHECKS) != (context is not None):
         raise ST.StateError("a recheck needs its context, and no other population takes one")
-    if population == RECHECK and sites is None:
+    if population in RECHECKS and sites is None:
         raise ST.StateError("a recheck examines the sites it is given: --sites is required")
     if sites is not None:
         named = _named_sites(sites, prechecks)
@@ -884,7 +926,7 @@ def export_replace(
                 "must export the failed images too, not the claimed files alone"
             )
     checks = [] if claimed_only else read_jsonl(run / CHECK)
-    population = _check_population(run)
+    population = check_population(run)
     if sites is not None:
         named = _named_sites(sites, prechecks)
         recorded = _check_sites(run)
@@ -998,7 +1040,7 @@ def export_replace(
     }
 
 
-def _check_population(run: Path) -> str:
+def check_population(run: Path) -> str:
     """The population the run's check stage was exported for (`ALL` when it has no check stage)."""
     path = run / EXPORT_CHECK
     return json.loads(path.read_text(encoding="utf-8"))["population"] if path.exists() else ALL
@@ -1217,6 +1259,9 @@ def import_stage(run: Path, stage: str, role: str | None = None) -> dict[str, An
         }
         if stage == STAGE_CHECK:
             base["repair"] = None if question.repair is None else dict(question.repair)
+            if record["population"] == REVIEW:
+                base["first_verdict"] = question.context["earlier_verdict"]
+                base["owner_linked"] = is_owner_link(question.served, question.context)
         else:
             base["candidates_shown"] = [asdict(c) for c in question.candidates]
         out.append(base | parsed)

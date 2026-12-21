@@ -68,9 +68,12 @@ class StateError(CW.ChunkError):
 
 
 # ------------------------------------------------------------------------------- the read
-#: Every curated site the platform shows, with what the globe draws.
+#: Every curated site the platform shows, with what the globe draws. `source_url` is the first key
+#: of the join to the 2025 import (`import_hero.plan.join_import`), which says whose picture is the
+#: owner's own link; a read without it finds only the links whose title matches.
 SITES_SQL = """SELECT row_to_json(t) FROM (
-  SELECT u.id::text AS id, u.name, u.country, u.site_type, u.lat, u.lon, u.thumbnail_url
+  SELECT u.id::text AS id, u.name, u.country, u.site_type, u.lat, u.lon, u.thumbnail_url,
+         u.source_url
     FROM unified_sites u
    WHERE u.source_id = 'ancient_nerds' AND u.scope_status IS DISTINCT FROM 'retired'
    ORDER BY u.id

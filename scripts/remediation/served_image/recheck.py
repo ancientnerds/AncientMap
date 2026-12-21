@@ -196,6 +196,12 @@ def lead_image(client: Any, title: str) -> str | None:
     return ST.canonical_file(name) if name else None
 
 
+def owner_link(owner_links: Mapping[str, Mapping[str, Any]], sid: str) -> dict[str, str | None]:
+    """The picture the owner linked to the site by hand in 2025, as a context record holds it."""
+    url = (owner_links.get(sid) or {}).get("image")
+    return {"owner_link_url": url, "owner_link_file": ST.file_of_url(url) if url else None}
+
+
 def build_context(
     heroes: Sequence[Mapping[str, Any]],
     rows: Sequence[Mapping[str, Any]],
@@ -224,7 +230,6 @@ def build_context(
         if title:
             lead = lead_image(client, str(title))
             sleep(WIKIPEDIA_PACE_SECONDS)
-        owner = (owner_links.get(sid) or {}).get("image")
         out.append(
             {
                 "site_id": sid,
@@ -232,8 +237,7 @@ def build_context(
                 "wikipedia_title": title,
                 "wikipedia_cache_file": cache_file(sid),
                 "wikipedia_lead_image": lead,
-                "owner_link_url": owner,
-                "owner_link_file": ST.file_of_url(owner) if owner else None,
+                **owner_link(owner_links, sid),
                 "earlier_stage": hero["stage"],
                 "earlier_verdict": hero["verdict"],
                 "earlier_shows": hero.get("shows") or hero.get("basis"),

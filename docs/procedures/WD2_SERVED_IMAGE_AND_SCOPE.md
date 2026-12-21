@@ -2290,6 +2290,25 @@ its reason is the plan's: the hero is the owner's own picture, or what each othe
 without (`image_none_unresearched`) and `build --final` refuses them, as it refuses a lane without
 any list.
 
+#### 3.8.8 The campaign of 2026-12-21: the site review's pictures, the wider search, the disk
+
+The commands in order are in `output/remediation/final-2026-12-21/drivers/images/PLAYBOOK.md`.
+
+* **The site review's pictures** (`served_image/review.py`). `run.py derive-review` turns the
+  pictures the review called wrong or unclear into the input of the D15 chain; the new population
+  `review` asks the re-check's prompt. A picture is replaced or removed only when both verdicts say
+  it is not this site (`vision.review_result`); one the review could only call unclear and the
+  re-check denies is `unsettled` until `derive-second` has asked again. A region view that is the
+  owner's own 2025 link stays and is listed. `review-outcomes` writes the closing rows.
+* **The search** (`candidate_search/search.py`): the geotag route runs for every point, sourced or
+  not (the reason says which); up to 6 names of the item in its aliases and other languages; the
+  lead and page images of up to 8 other Wikipedias.
+* **The replace prompt** is `served-replace-v3` (D127's rule on loose finds). A question that names
+  no version is read as v2.
+* **The disk.** `image_roles/run.py prune-handoff` deletes the pictures of an imported stage,
+  `served_image/run.py prune-pictures` those of a planned replacement; a third D17 stage downloads
+  nothing while two still hold pictures; an export writes each picture as it reads it.
+
 ---
 
 ## 4. Tests and the mutation sweep

@@ -38,6 +38,22 @@
     run.py context        --run-dir R --import GEOJSON --wiki-cache DIR
                                                D15: the recheck's context per hero ->
                                                R/CONTEXT.jsonl (production read-only, Wikipedia)
+    run.py derive-review  --run-dir R --review REVIEWDIR --import GEOJSON [--identity-open FILE]
+                                               the shown pictures the site review called wrong or
+                                               unclear -> R/OTHER_SITE_HEROES.jsonl, R/SITES.txt
+                                               (then context, export-check --population review) and
+                                               R/REVIEW_NOT_ASKED.jsonl: the owner's own links
+                                               that stay, and the sites that changed since
+    run.py derive-second  --run-dir R --first-run F
+                                               the pictures the review run F left unsettled ->
+                                               the same two files: F's check is the first verdict,
+                                               this run's the second
+    run.py review-outcomes --run-dir R [--chunk R/chunks/chunk-NNN ...]
+                                               -> R/REVIEW_OUTCOMES.jsonl, the closing rows of
+                                               `goal_status.py close` (--chunk: the accepted ones)
+    run.py prune-pictures --run-dir R --handoff H-replace
+                                               after `plan`: deletes the replacement stage's
+                                               candidate pictures and the run's Commons downloads
     run.py no-image-report --run-dir R
                                                -> R/NO_IMAGE_REPORT.jsonl, R/NO_IMAGE_SUMMARY.json:
                                                every curated site that serves no image with the
@@ -71,6 +87,7 @@ from phase3.run import InputError, read_jsonl  # noqa: E402
 from served_image import no_image_report as NR  # noqa: E402
 from served_image import plan as PL  # noqa: E402
 from served_image import recheck as RC  # noqa: E402
+from served_image import review as RV  # noqa: E402
 from served_image import state as ST  # noqa: E402
 from served_image import vision as V  # noqa: E402
 from served_image.commons import Commons  # noqa: E402
@@ -137,7 +154,7 @@ def cmd_export_check(
         pictures_for(run),
         population=population,
         sites=None if sites is None else RC.read_sites(sites),
-        context=RC.load_context(run / RC.CONTEXT_FILE) if population == V.RECHECK else None,
+        context=RC.load_context(run / RC.CONTEXT_FILE) if population in V.RECHECKS else None,
     )
 
 
@@ -171,6 +188,22 @@ def cmd_derive_sites(run: Path, verdicts_run: Path) -> dict[str, Any]:
         state, read_jsonl(verdicts_run / V.CHECK), read_jsonl(verdicts_run / V.REPLACE)
     )
     return RC.write_derivation(run, heroes)
+
+
+def cmd_derive_review(
+    run: Path, review: Path, source: Path, identity_open: Path | None
+) -> dict[str, Any]:
+    state = ST.load_read(run / READ)
+    owner_links = IH.join_import(state, IH.read_import(source))
+    waiting = () if identity_open is None else RC.read_sites(identity_open)
+    return RV.write_derivation(
+        run, *RV.pictures_to_ask(state, *RV.read_review(review), owner_links, waiting)
+    )
+
+
+def cmd_derive_second(run: Path, first: Path) -> dict[str, Any]:
+    state = ST.load_read(run / READ)
+    return RV.write_derivation(run, *RV.unsettled(state, first))
 
 
 def cmd_context(run: Path, source: Path, wiki_cache: Path) -> dict[str, Any]:
@@ -221,6 +254,10 @@ def main(argv: list[str] | None = None) -> int:
         ("no-image-report", "every curated site that serves no image, with its measured reason"),
         ("derive-sites", "D15: the live heroes a served-image run judged other_site"),
         ("context", "D15: the recheck's context of each of those heroes"),
+        ("derive-review", "the shown pictures the site review called wrong or unclear"),
+        ("derive-second", "the pictures an earlier review run left unsettled"),
+        ("review-outcomes", "what a review run settled, as rows for goal_status.py close"),
+        ("prune-pictures", "delete the candidate pictures of a planned run"),
     ):
         commands[name] = sub.add_parser(name, help=helps)
         commands[name].add_argument("--run-dir", required=True, type=Path)
@@ -247,16 +284,30 @@ def main(argv: list[str] | None = None) -> int:
             "different role is refused, and with none given that role applies",
         )
     commands["derive-sites"].add_argument("--verdicts-run", required=True, type=Path)
-    commands["context"].add_argument(
-        "--import", dest="source", required=True, type=Path, help="the 2025 import's GeoJSON"
+    commands["derive-review"].add_argument(
+        "--review", required=True, type=Path, help="the site review's run directory"
     )
+    commands["derive-review"].add_argument(
+        "--identity-open",
+        type=Path,
+        default=None,
+        help="a file of site ids, one per line: their identity is not settled, so they are not asked",
+    )
+    commands["derive-second"].add_argument("--first-run", required=True, type=Path)
+    commands["review-outcomes"].add_argument(
+        "--chunk", type=Path, action="append", default=[], help="a chunk that is applied; repeat it"
+    )
+    for name in ("context", "derive-review"):
+        commands[name].add_argument(
+            "--import", dest="source", required=True, type=Path, help="the 2025 import's GeoJSON"
+        )
     commands["context"].add_argument(
         "--wiki-cache",
         type=Path,
         required=True,
         help="the shared Wikipedia cache (main checkout: output/remediation/final-2026-10-08/wiki_cache)",
     )
-    for name in ("export-check", "export-replace", "brief", "check-answer"):
+    for name in ("export-check", "export-replace", "brief", "check-answer", "prune-pictures"):
         commands[name].add_argument("--handoff", required=True, type=Path)
     commands["export-check"].add_argument(
         "--population",
@@ -291,6 +342,14 @@ def main(argv: list[str] | None = None) -> int:
             )
         elif args.command == "derive-sites":
             _print(cmd_derive_sites(run, args.verdicts_run))
+        elif args.command == "derive-review":
+            _print(cmd_derive_review(run, args.review, args.source, args.identity_open))
+        elif args.command == "derive-second":
+            _print(cmd_derive_second(run, args.first_run))
+        elif args.command == "review-outcomes":
+            _print(RV.write_outcomes(run, args.chunk))
+        elif args.command == "prune-pictures":
+            _print(PL.prune_pictures(run, args.handoff))
         elif args.command == "context":
             _print(cmd_context(run, args.source, args.wiki_cache))
         elif args.command == "brief":
@@ -310,7 +369,7 @@ def main(argv: list[str] | None = None) -> int:
             _print(NR.write_report(run, args.harvest, commons_for(run)))
         else:
             return cmd_accept(run, args.chunk)
-    except (ST.StateError, OH.HandoffError, FileNotFoundError, InputError, RO.RoleError) as exc:
+    except (ST.CW.ChunkError, OH.HandoffError, FileNotFoundError, InputError, RO.RoleError) as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 1
     return 0

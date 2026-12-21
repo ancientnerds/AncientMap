@@ -472,7 +472,11 @@ class TestTheChain:
         done = [str(tmp_path / name) for name in ("h-pre", "h-dep", "h-rck-1")]
         assert CLI.main([*argv, *done]) == 0
         printed = json.loads(capsys.readouterr().out)
-        assert [p["stage"] for p in printed] == ["image-prefilter", "image-depicts", "image-recheck"]
+        assert [p["stage"] for p in printed] == [
+            "image-prefilter",
+            "image-depicts",
+            "image-recheck",
+        ]
         assert [p["pictures"] for p in printed] == [5, 4, 2]
         assert not any((Path(h) / "images").exists() for h in done)
         # round 2 is not answered: its pictures stay, and the run's own pictures are untouched
