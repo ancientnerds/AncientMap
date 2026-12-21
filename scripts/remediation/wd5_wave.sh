@@ -6,14 +6,14 @@
 # and every plan.py command but `wave` (which reads the stage from RUN's RUN.json) takes --stage $STAGE.
 # `plan.py wave` refuses a wd5 run whose adversarial re-check is not applied (adversarial.py apply), and
 # a wd5x run without a passing sealed gold verdict, VERIFIED.json and OWNER_SHOWN.json.
-# Usage: wd5_wave.sh W RUN [STAGE]   STAGE wd5 (the default, as before) or wd5x
+# Usage: wd5_wave.sh W RUN [STAGE]   STAGE wd5 (the default, as before), wd5x or wd5s (open_fields.py)
 #   e.g. wd5_wave.sh 2026-10-12b output/remediation/fields/wd5
 #        wd5_wave.sh 2026-11-10 output/remediation/fields/wd5x wd5x
 set -u
 W=$1; RUN=$2; STAGE=${3:-wd5}
 case "$STAGE" in
-  wd5|wd5x) ;;
-  *) echo "STOPPED: stage $STAGE is not wd5 or wd5x"; exit 2 ;;
+  wd5|wd5x|wd5s) ;;
+  *) echo "STOPPED: stage $STAGE is not wd5, wd5x or wd5s"; exit 2 ;;
 esac
 cd "$(git rev-parse --show-toplevel)"
 export PYTHONIOENCODING=utf-8

@@ -246,17 +246,27 @@ def framed(
     }
 
 
+def _of_open_fields(
+    rule: R.Rule, decision: Mapping[str, Any], line: Mapping[str, Any]
+) -> dict[str, Any]:
+    """What a wd5s cell carries beside `packet`: its rule, whose wider checks the prompt explains,
+    and the finding that opened the field."""
+    return {"rule": rule.name, "finding": line["open"][decision["field"]].get("finding")}
+
+
 def select(
     run: Path, *, seed: int, wiki: W.WikiCache | None, keep_share: float = KEEP_SHARE
 ) -> dict[str, Any]:
     """adv/CELLS.json: every `replace` of the run's DECISIONS.jsonl and a seeded `keep_share` of its
     `keep`s, each frozen with the page passages its prompt shows.
 
-    Refused: a run that is not a wd5 run, one with a field still waiting for a re-ask (the check is
-    asked of the final decisions), one already selected, a share outside (0, 1], a decision of a site
-    the run never classified."""
-    if R.read_rule(run) is not R.RECHECK:
-        raise AdversarialError(f"{run} is not a wd5 run (its rule is {R.read_rule(run).name!r})")
+    Refused: a run that is neither a wd5 nor a wd5s run, one with a field still waiting for a re-ask
+    (the check is asked of the final decisions), one already selected, a share outside (0, 1], a
+    decision of a site the run never classified."""
+    rule = R.read_rule(run)
+    if not rule.recheck:
+        raise AdversarialError(f"{run} is not a wd5 run (its rule is {rule.name!r})")
+    period_rule = R.run_period_rule(run)
     if not 0 < keep_share <= 1:
         raise AdversarialError(f"the share of keeps {keep_share!r} is not in (0, 1]")
     adv = run / HO.ADV_DIR
@@ -289,7 +299,8 @@ def select(
     cells = [
         {
             **packet(d, classified[d["site_id"]], Q.Library(REPO, pages_dir(d, run)), wiki),
-            HO.PERIOD_RULE_KEY: HO.D111,
+            HO.PERIOD_RULE_KEY: period_rule,
+            **(_of_open_fields(rule, d, classified[d["site_id"]]) if rule.open_fields else {}),
         }
         for d in sorted([*replaces, *sampled], key=key)
     ]
@@ -348,6 +359,26 @@ CRITERIA = {
         "The page at the value must be about THIS very site - not the island, town, region or "
         "hill it lies in, not a list, not a namesake - and be the article's own address."
     ),
+    "country": (
+        "The quote must place THIS very site in that modern state (in the United Kingdom: its part) - "
+        "not a namesake, not a culture or an empire that reached across today's borders. Check it "
+        "against the stored point."
+    ),
+}
+
+#: What a cell of lane wd5s is told beside `CRITERIA`: what its machine checks read that the older
+#: lanes' did not, so that a grid reference or a foreign word is no reason to reject.
+OPEN_FIELDS_CRITERIA = {
+    "coordinates": (
+        " The quote may be a grid reference (Ordnance Survey or UTM): the machine converted it and "
+        "found it within 1 km of the value, so check only that it is this site's. A point from "
+        "OpenStreetMap or GeoNames is no evidence for or against the value."
+    ),
+    "site_type": (
+        " The quote may name the type by a synonym or in another language (a broch is filed under "
+        "Minaret/tower, a hillfort under Fortress/citadel or Fort, a treasury under Monument)."
+    ),
+    "source_url": " The page may name the site by another name on record or in another spelling.",
 }
 
 #: Owner decision D101 (2026-11-06): the period-word clause of `CRITERIA["period_start"]` as a cell
@@ -379,9 +410,22 @@ _D111_CLAUSE = (
 )
 
 
+#: D136 (with D137): the clause of a cell whose run dates by the band of an epoch word. What it
+#: rejects beside a wrong word is D111's own list without the coarse words, which date again.
+_D136_CLAUSE = (
+    "a period word (the value is then the first year of the band of this database in which that "
+    'period begins in the site\'s country, D136: "iron age" begins about 800 BC in England, so the '
+    "value is -1500, the edge of the band 1500 - 500 BC - that is no error; a coarse word such as "
+    '"prehistoric" is read with the site\'s own monument type) - and a period word is no answer where '
+    "the page states a year, century or BP age before 1500 AD for the site's start: that date is the "
+    "value. Reject a word that stands only in the site's name or dates finds of its surroundings or a "
+    "later renewal; "
+) + _D111_CLAUSE[_D111_CLAUSE.index("a wider period word") :]
+
+
 def criteria(field: str, period_rule: str | None) -> str:
-    """What to check of `field`, as a cell selected under `period_rule` (D111, D101 or None) is
-    asked it."""
+    """What to check of `field`, as a cell selected under `period_rule` (D136, D111, D101 or None)
+    is asked it."""
     text = CRITERIA[field]
     if field != "period_start" or period_rule is None:
         return text
@@ -390,6 +434,8 @@ def criteria(field: str, period_rule: str | None) -> str:
             f"a cell's {HO.PERIOD_RULE_KEY} {period_rule!r} is not {HO.D101!r} or {HO.D111!r}"
         )
     clause = _D101_CLAUSE + (_D111_CLAUSE if period_rule == HO.D111 else "")
+    if period_rule == HO.D136:
+        clause = _D136_CLAUSE
     return HO._swap(text, _FIXED_TABLE_CLAUSE, clause)
 
 
@@ -461,6 +507,8 @@ def render_prompt(cell: Mapping[str, Any], note: str | None = None) -> str:
         out.append(f"- the map shows only the bucket of the value: {C.bucket(int(cell['value']))}")
     if cell["why_open"]:
         out.append(f"- the field was asked because: {HO.OPEN_TEXT[cell['why_open']]}")
+    if cell.get("finding"):
+        out += HO.finding_lines(cell["finding"])
     out.append(f"- the researcher's reasoning: {json.dumps(cell['reasoning'], ensure_ascii=False)}")
     for number, quote in enumerate(cell["quotes"], start=1):
         out += [
@@ -478,7 +526,10 @@ def render_prompt(cell: Mapping[str, Any], note: str | None = None) -> str:
     if cell["value_page"]:
         out += ["", f"The page the value names was served: {json.dumps(cell['value_page'])}"]
     # a cell selected before D101 carries no key: it was asked the fixed-table clause
-    out += ["", "## What to check", "", criteria(field, cell.get(HO.PERIOD_RULE_KEY)), ""]
+    asked = criteria(field, cell.get(HO.PERIOD_RULE_KEY))
+    if "rule" in cell:  # a wd5s cell (`_of_open_fields`)
+        asked += OPEN_FIELDS_CRITERIA.get(field, "")
+    out += ["", "## What to check", "", asked, ""]
     if cell["decision"] == A.KEEP:
         out += [
             "This is a keep: the stored value stands on the quote(s). Check the same things "

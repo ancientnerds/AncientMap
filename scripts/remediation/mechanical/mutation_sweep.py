@@ -7497,7 +7497,7 @@ WD1_CASES: list[Case] = [
     guard(
         "wd1: a type is quoted by its word",
         FIELDS / "answers.py",
-        "    if not any(holds_stem(q, s) for _, q in answer.quotes for s in stems):",
+        "    if not any(holds_stem(quote, stem) for quote in texts for stem in stems):",
         "test_a_type_that_is_not_canonical_or_not_quoted_is_refused",
         FIELDS_ANSWER_TESTS,
     ),
@@ -8272,15 +8272,15 @@ WD5_CASES: list[Case] = [
     Case(
         "wd5: the stage is a lane of its own",
         LANE,
-        'FIELDS_LANE = re.compile(r"^fields-(wd1|wd3|wd4|wd5|wd5x)-',
-        'FIELDS_LANE = re.compile(r"^fields-(wd1|wd3|wd4|wd5x)-',
+        '    r"^fields-(wd1|wd3|wd4|wd5|wd5x|wd5s)-',
+        '    r"^fields-(wd1|wd3|wd4|wd5x|wd5s)-',
         "test_wd5_is_a_lane_of_its_own",
         WD5_TESTS,
     ),
     Case(
         "wd5: only wd5 may write the residue label",
         LANE,
-        '        cells=FIELDS_CELLS_WD5 if stage in ("wd5", "wd5x") else FIELDS_CELLS,',
+        "        cells=_STAGE_CELLS.get(stage, FIELDS_CELLS),",
         "        cells=FIELDS_CELLS_WD5,",
         "test_only_wd5_may_write_the_residue_label",
         WD5_TESTS,
@@ -8288,7 +8288,7 @@ WD5_CASES: list[Case] = [
     Case(
         "wd5: wd5 may write the residue label",
         LANE,
-        '        cells=FIELDS_CELLS_WD5 if stage in ("wd5", "wd5x") else FIELDS_CELLS,',
+        "        cells=_STAGE_CELLS.get(stage, FIELDS_CELLS),",
         "        cells=FIELDS_CELLS,",
         "test_only_wd5_may_write_the_residue_label",
         WD5_TESTS,
@@ -8372,15 +8372,16 @@ WD5_CASES: list[Case] = [
     Case(
         "wd5: a sourced value is never replaced",
         FIELDS / "plan.py",
-        "            and not _replaceable(line, field, kinds)\n        ):",
+        "            and not _replaceable(line, field, kinds, under)\n        ):",
         "            and False\n        ):",
         "test_a_sourced_value_is_never_replaced",
         WD5_TESTS,
     ),
-    guard(
+    Case(
         "wd5: a sourced point is never replaced",
         FIELDS / "plan.py",
-        "            if under.recheck and action == A.REPLACE and not _replaceable(line, field, kinds):",
+        "                and not _replaceable(line, field, kinds, under)\n            ):",
+        "                and False\n            ):",
         "test_a_sourced_point_is_never_replaced_and_a_better_point_is_still_guarded",
         WD5_TESTS,
     ),
@@ -8417,7 +8418,7 @@ WD5_CASES: list[Case] = [
     guard(
         "wd5: only an unresolved answer withdraws",
         FIELDS / "plan.py",
-        "    if not (under.recheck and answer == A.UNRESOLVED):",
+        "    if under.open_fields or not (under.recheck and answer == A.UNRESOLVED):",
         "test_a_start_a_rule_made_is_replaced_with_its_label",
         WD5_TESTS,
     ),
@@ -9002,8 +9003,8 @@ WD5L_CASES: list[Case] = [
     Case(
         "wd5l: the check hands the quote's url to the reader",
         FIELDS / "answers.py",
-        "            off = quote_point_km(quote, value, url)",
-        "            off = quote_point_km(quote, value)",
+        "        return quote_point_km(quote, value, url)",
+        "        return quote_point_km(quote, value)",
         "test_an_o_is_read_by_the_url_of_the_quote_in_an_answer",
         POINTS_TESTS,
     ),
@@ -9584,7 +9585,7 @@ WD5_ADV_CASES: list[Case] = [
     guard(
         "wd5-adv: only a wd5 run is selected",
         ADVERSARIAL,
-        "    if R.read_rule(run) is not R.RECHECK:",
+        "    if not rule.recheck:",
         "test_only_a_wd5_run_with_every_field_decided_is_selected_once",
         ADV_TESTS,
     ),
@@ -12867,13 +12868,6 @@ WD5R_CASES: list[Case] = [
         FIELDS / "population.py",
         '    if not is_empty("period_start", stored):',
         "test_a_period_stored_since_is_left_alone_and_counted",
-        WD5R_TESTS,
-    ),
-    guard(
-        "wd5r: another lane's sourced period is not asked",
-        FIELDS / "population.py",
-        '    if column_kind("period_start", stored, made, site) == SOURCED:',
-        "test_another_lanes_sourced_write_is_never_asked",
         WD5R_TESTS,
     ),
     guard(

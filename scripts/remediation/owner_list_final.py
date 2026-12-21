@@ -488,7 +488,8 @@ TOPICS: tuple[Topic, ...] = (
 )
 TOPIC_OF = {t.key: t for t in TOPICS}
 FIELD_TOPIC = {
-    field: f"field-{field}" for field in ("coordinates", "period_start", "site_type", "source_url")
+    field: f"field-{field}"
+    for field in ("coordinates", "period_start", "site_type", "source_url", "country")
 }
 
 #: How much of a description the export carries: enough to tell whose text it is (`FOLLOWUPS`).
@@ -612,8 +613,13 @@ def field_rows(
 
 
 def asked_cells(run: Path) -> set[tuple[str, str]]:
-    """Every `(site, field)` the run asked: its rounds and carried cells, or - for a run without
-    rounds - its whole classification (`owner_list.asked_by_rounds`)."""
+    """Every `(site, field)` the run speaks for: its rounds and carried cells, or - for a run without
+    rounds - its whole classification (`owner_list.asked_by_rounds`), and the points a wd5s run
+    left as they are."""
+    return _asked(run) | {(row["site_id"], row["field"]) for row in OL.left_points(run)}
+
+
+def _asked(run: Path) -> set[tuple[str, str]]:
     asked = OL.asked_by_rounds(run)
     if asked is not None:
         return asked
@@ -632,9 +638,16 @@ def build_field_run(root: Path, name: str) -> tuple[dict[str, Any], set[tuple[st
 
 def field_run_names(root: Path) -> tuple[str, ...]:
     """`FIELD_RUNS`, then the listed-point runs under `root` (`fields/wd5-point/<label>`, by
-    label): each asks a point the runs before it left open, so its answer is the last one."""
-    labels = sorted(p.parent.name for p in (root / "fields" / POINT_RUNS).glob(f"*/{R.RUN_FILE}"))
-    return (*FIELD_RUNS, *(f"{POINT_RUNS}/{label}" for label in labels))
+    label) and the wd5s runs (`fields/wd5s/<label>`, `open_fields.py`): each asks what the runs
+    before it left open, so its answer is the last one."""
+    return (
+        *FIELD_RUNS,
+        *(
+            f"{parent}/{path.parent.name}"
+            for parent in (POINT_RUNS, R.OPEN_FIELDS.stage)
+            for path in sorted((root / "fields" / parent).glob(f"*/{R.RUN_FILE}"))
+        ),
+    )
 
 
 def _of_a_field_run(rel: str, runs: Iterable[str]) -> bool:

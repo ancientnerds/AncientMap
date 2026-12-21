@@ -61,7 +61,7 @@ source_url served and not redirected elsewhere - is `handoff.import_rounds`.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from decimal import Decimal
 from typing import Any
@@ -75,11 +75,15 @@ from opus_audit import quotes as Q
 
 from fields import classify as C
 from fields import dates as D
+from fields import grids as G
 from fields import harvest as H
+from fields import period_words as PW
 from fields import points as PT
 from fields import rule as R
+from fields import type_words as TY
 from pipeline import periods as P
 from pipeline.normalizers.site_type import CANONICAL_TYPES, normalize_site_type
+from pipeline.utils.country_lookup import country_name_variants
 from pipeline.utils.geo import haversine_distance
 from pipeline.utils.text import PERIOD_BUCKETS, bucket_edge
 
@@ -89,6 +93,7 @@ DECISIONS = {
     "period_start": (KEEP, REPLACE, CLEAR),
     "site_type": (KEEP, REPLACE, CLEAR),
     "source_url": (KEEP, REPLACE, CLEAR),
+    "country": (KEEP, REPLACE, UNRESOLVED),
 }
 #: WD3 never clears: an exhausted field stays, so every field may be answered `unresolved`.
 FILL_DECISIONS = (KEEP, REPLACE, UNRESOLVED)
@@ -102,7 +107,7 @@ PERIOD_KEY = "period_name"
 #: The rules whose question offers a period word as an answer (`handoff.FIELD_RULES_WD4`, and wd5's
 #: that repeats it). Under the two older rules the key is no key at all: their answers never carry
 #: one.
-PERIOD_RULES = (R.ONE_FAMILY_PERIOD, R.RECHECK)
+PERIOD_RULES = (R.ONE_FAMILY_PERIOD, R.RECHECK, R.OPEN_FIELDS)
 QUOTE_KEYS = frozenset({"url", "quote"})
 #: A point within this distance of the stored one is the stored point (the acceptance's F3 row:
 #: "within 1 km is right").
@@ -110,6 +115,12 @@ KEEP_KM = 1.0
 #: The coarsest digits a coordinate quote may be written in: whole arcminutes (about 1.9 km of
 #: latitude a step, half of it the rounding). A whole degree or a tenth cannot place a site.
 MAX_GRID = 1 / 60
+#: Hosts that are no source of a point (lane wd5s, campaign of 2026-12-21): OpenStreetMap, GeoNames
+#: and the map that re-publishes both.
+NO_POINT_SOURCES = frozenset({"openstreetmap.org", "osm.org", "geonames.org", "mapcarta.com"})
+#: The parts of the United Kingdom the database spells apart: `country_name_variants` gives one list
+#: for all four, so a part is read as its own name only.
+UK_PARTS = frozenset({"England", "Scotland", "Wales", "Northern Ireland"})
 #: The years a period_start may name: the oldest curated site is dated -1,400,000 (Atapuerca), and
 #: nothing in the database starts after the present.
 YEARS = range(-3_000_000, 2027)
@@ -171,9 +182,17 @@ def decisions_of(field: str, rule: R.Rule) -> tuple[str, ...]:
     return DECISIONS[field] if rule.clearable else FILL_DECISIONS
 
 
-def _block(field: str, data: Any, rule: R.Rule, *, country: str | None = None) -> FieldAnswer:
+def _block(
+    field: str,
+    data: Any,
+    rule: R.Rule,
+    *,
+    country: str | None = None,
+    banded: Mapping[str, Any] | None = None,
+) -> FieldAnswer:
     """One field's answer in shape. `country` is the site's, which a period-word answer's year
-    depends on (D101, `pipeline.periods.start_year`); no other field reads it."""
+    depends on (D101, `pipeline.periods.start_year`); no other field reads it. `banded`: the site's
+    line in a round dated under D136, where the year is the edge of the word's band."""
     if not isinstance(data, dict) or not FIELD_KEYS <= set(data) <= (FIELD_KEYS | {PERIOD_KEY}):
         shown = sorted(data) if isinstance(data, dict) else type(data).__name__
         raise AnswerError(f"{field}: carries {shown}, not {sorted(FIELD_KEYS)}")
@@ -202,7 +221,12 @@ def _block(field: str, data: Any, rule: R.Rule, *, country: str | None = None) -
                 f"{field}: {decision} names a period: it carries no value and no quote"
             )
         return FieldAnswer(field, decision, None, (), reasoning)
-    period = _period_of_answer(named, value, field, decision, country)
+    def year_of(name: str) -> int:
+        if banded is None:
+            return P.start_year(name, country=country)
+        return PW.band_year(name, banded, [q.quote for q in quotes])
+
+    period = _period_of_answer(named, value, field, decision, year_of)
     if period is None and (
         not isinstance(value, str) or not value.strip() or value != value.strip()
     ):
@@ -223,7 +247,7 @@ def _block(field: str, data: Any, rule: R.Rule, *, country: str | None = None) -
 
 
 def _period_of_answer(
-    named: Any, value: Any, field: str, decision: str, country: str | None
+    named: Any, value: Any, field: str, decision: str, year_of: Callable[[str], int]
 ) -> int | None:
     """The vocabulary's year for the period a period-word answer names, or None for a year answer.
 
@@ -232,14 +256,15 @@ def _period_of_answer(
     so an invented year is refused here rather than read (`pipeline.periods.period_of`). Since
     owner decision D101 (2026-11-06) that year is the period's start in the site's `country` for a
     period that began at different times in different regions ("neolithic" is -10000 in Jordan and
-    -4000 in England); a country the table holds no start for refuses the answer.
+    -4000 in England); a country the table holds no start for refuses the answer. `year_of` reads
+    it, and under D136 the edge of the band the period begins in (`_block`).
     """
     if named is None:
         return None
     if not isinstance(named, str) or not named.strip() or named != named.strip():
         raise AnswerError(f"{field}: {decision} needs {PERIOD_KEY} as a trimmed, non-empty string")
     try:
-        year = P.start_year(named, country=country)
+        year = year_of(named)
     except P.PeriodError as exc:
         raise AnswerError(f"{field}: {exc}") from exc
     if value is not None:
@@ -251,10 +276,15 @@ def _period_of_answer(
 
 
 def parse(
-    text: str, fields: Sequence[str], rule: R.Rule = R.DEFAULT, *, country: str | None = None
+    text: str,
+    fields: Sequence[str],
+    rule: R.Rule = R.DEFAULT,
+    *,
+    country: str | None = None,
+    banded: Mapping[str, Any] | None = None,
 ) -> dict[str, FieldAnswer | str]:
     """Each asked field's answer, or the problem that makes it not one. A text that is not the
-    answer object at all raises `AnswerError`. `country` is the site's (`_block`)."""
+    the answer object at all raises `AnswerError`. `country` and `banded` as in `_block`."""
     data = load_object(text, ANSWER_KEYS)["fields"]
     if not isinstance(data, dict) or set(data) != set(fields):
         shown = sorted(data) if isinstance(data, dict) else type(data).__name__
@@ -262,7 +292,7 @@ def parse(
     out: dict[str, FieldAnswer | str] = {}
     for field in fields:
         try:
-            out[field] = _block(field, data[field], rule, country=country)
+            out[field] = _block(field, data[field], rule, country=country, banded=banded)
         except AnswerError as exc:
             out[field] = str(exc)
     return out
@@ -300,15 +330,17 @@ def dated(quote: str) -> bool:
     )
 
 
-def dated_period(quote: str, name: str) -> bool:
+def dated_period(
+    quote: str, name: str, names: Callable[[str, str], bool] = P.states_period
+) -> bool:
     """Whether a quote dates something under a period-word answer: a date as `dated` reads one, or
     the period the answer names. "an Iron Age hillfort" carries no digit and no century word, and it
     is the sentence 792 of WD3's 1,338 dropped answers were made of (measured 2026-10-04) - so the
     period is a dating quote beside the year, never instead of it."""
-    return dated(quote) or P.states_period(quote, name)
+    return dated(quote) or names(quote, name)
 
 
-def date_stated(quote: str) -> str | None:
+def date_stated(quote: str, *, ancient: bool = False) -> str | None:
     """The date `quote` states, as words, or None: a year with its era marker ("c. 800 BC", "AD
     122"), a century or a millennium ("the 2nd century", "the 4th millennium BC") or an age before
     the present ("12,000 BP"). Owner decision D101 (2026-11-06): a year the same source states wins
@@ -316,8 +348,11 @@ def date_stated(quote: str) -> str | None:
 
     A bare number without an era marker is not read as a date here: "excavated in 1923" or "Site 3"
     states nothing about an ancient start, and `dates.statements` reads such a number as a modern
-    year."""
+    year. `ancient` (D136's rounds) passes over a date after 1500 too: "dug in the 19th century" is
+    no year of the site's start."""
     for statement in D.statements(quote):
+        if ancient and statement.lo > C.MODERN:
+            continue
         if statement.era is not None or statement.kind != D.YEAR:
             era = f" {statement.era}" if statement.era else ""
             return f"the {statement.kind} {statement.number}{era}"
@@ -426,7 +461,20 @@ def holds_stem(quote: str, stem: str) -> bool:
     return re.search(r"(?<!\w)" + re.escape(stem), fold(quote, keep_parentheses=True)) is not None
 
 
-def _check_coordinates(answer: FieldAnswer, line: Mapping[str, Any], _rule: R.Rule) -> None:
+def _quoted_km(quote: str, value: tuple[float, float], url: str, rule: R.Rule) -> float:
+    """`quote_point_km`, and in lane wd5s a grid reference where the quote prints no degrees."""
+    try:
+        return quote_point_km(quote, value, url)
+    except Rejected as refusal:
+        if not rule.open_fields:
+            raise
+        try:
+            return G.distance_km(quote, value)
+        except Rejected:
+            raise refusal from None
+
+
+def _check_coordinates(answer: FieldAnswer, line: Mapping[str, Any], rule: R.Rule) -> None:
     value = _point(str(answer.value))
     distance = _km(value, _stored_point(line))
     if answer.decision == KEEP and distance > KEEP_KM:
@@ -439,8 +487,10 @@ def _check_coordinates(answer: FieldAnswer, line: Mapping[str, Any], _rule: R.Ru
             f"within {KEEP_KM} km it is the stored point: keep"
         )
     for url, quote in answer.quotes:
+        if rule.open_fields and source_family(url) in NO_POINT_SOURCES:
+            raise AnswerError(f"coordinates: {url} is no source of a point")
         try:
-            off = quote_point_km(quote, value, url)
+            off = _quoted_km(quote, value, url, rule)
         except Rejected as exc:
             raise AnswerError(f"coordinates: the quote on {url} holds no point: {exc}") from exc
         except AnswerError as exc:
@@ -449,7 +499,9 @@ def _check_coordinates(answer: FieldAnswer, line: Mapping[str, Any], _rule: R.Ru
             raise AnswerError(f"coordinates: the quote on {url} is {off:.2f} km from the value")
 
 
-def _check_period(answer: FieldAnswer, line: Mapping[str, Any], rule: R.Rule) -> None:
+def _check_period(
+    answer: FieldAnswer, line: Mapping[str, Any], rule: R.Rule, *, ancient: bool = False
+) -> None:
     """The value is a year, and every quote dates it. Two ways to send it, one year:
 
     * a **year answer** - `value` is the year the source gives for THIS site, read by `_year`;
@@ -459,21 +511,25 @@ def _check_period(answer: FieldAnswer, line: Mapping[str, Any], rule: R.Rule) ->
       Every quote must then carry a date or the period itself (`dated_period`) and one must name
       the period. Nothing else changes: the keep/replace decision is still the stored value's
       bucket against that one year.
+
+    `ancient` (D136's rounds): a period is named in any language `period_words` holds, and only a
+    date before 1500 in its quote beats it.
     """
+    names = PW.names_period if ancient else P.states_period
     if answer.period_name is not None:
         name = answer.period_name
         for url, quote in answer.quotes:
-            if not dated_period(quote, name):
+            if not dated_period(quote, name, names):
                 raise AnswerError(
                     f"period_start: the quote on {url} names no period and carries no date"
                 )
-        if not any(P.states_period(quote, name) for _, quote in answer.quotes):
+        if not any(names(quote, name) for _, quote in answer.quotes):
             raise AnswerError(
                 f"period_start: no quote names {name} - a period answer rests on the page saying "
                 'so ("an Iron Age hillfort")'
             )
         for url, quote in answer.quotes:
-            stated = date_stated(quote)
+            stated = date_stated(quote, ancient=ancient)
             if stated is not None:
                 raise AnswerError(
                     f"period_start: the quote on {url} states {stated} - a year the source states "
@@ -487,6 +543,8 @@ def _check_period(answer: FieldAnswer, line: Mapping[str, Any], rule: R.Rule) ->
     for url, quote in answer.quotes:
         if not dated(quote):
             named = _period_a_quote_carries(quote) if rule in PERIOD_RULES else None
+            if named is None and ancient:
+                named = PW.named_in(quote)
             raise AnswerError(
                 f"period_start: the quote on {url} carries no date"
                 + (
@@ -533,17 +591,23 @@ def _period_a_quote_carries(quote: str) -> str | None:
     return None
 
 
-def _check_site_type(answer: FieldAnswer, line: Mapping[str, Any], _rule: R.Rule) -> None:
+def _check_site_type(answer: FieldAnswer, line: Mapping[str, Any], rule: R.Rule) -> None:
     value = str(answer.value)
     if value not in CANONICAL_TYPES or normalize_site_type(value) != value:
         raise AnswerError(f"site_type: {value!r} is not a canonical type")
+    target = TY.merged_into(value) if rule.open_fields else None
+    if target is not None:
+        raise AnswerError(f"site_type: {value!r} was merged into {target!r} - answer with that")
     stored = line["fields"]["site_type"]["stored"]
     if answer.decision == KEEP and value != stored:
         raise AnswerError(f"site_type: keep, but {value!r} is not the stored {stored!r}")
     if answer.decision == REPLACE and value == stored:
         raise AnswerError(f"site_type: replace, but {value!r} is the stored type - that is keep")
     stems = type_stems(value)
-    if not any(holds_stem(q, s) for _, q in answer.quotes for s in stems):
+    texts = [quote for _, quote in answer.quotes]
+    if rule.open_fields and any(TY.names_type(quote, value) for quote in texts):
+        return
+    if not any(holds_stem(quote, stem) for quote in texts for stem in stems):
         raise AnswerError(f"site_type: no quote holds a word of {value!r} ({', '.join(stems)})")
 
 
@@ -552,7 +616,20 @@ def _page_of(url: str) -> str:
     return C.url_form(Q.canonical_url(url)[0])
 
 
-def _check_source_url(answer: FieldAnswer, line: Mapping[str, Any], _rule: R.Rule) -> None:
+def names_site(line: Mapping[str, Any], quote: str, rule: R.Rule) -> bool:
+    """Whether `quote` names the site. Lane wd5s also reads the other names on record and letters
+    that do not decompose ("Kizkalesi" names Kızkalesi)."""
+    if C.names_it(str(line["name"]), quote):
+        return True
+    if not rule.open_fields:
+        return False
+    plain = C.plain_letters(quote)
+    return any(
+        C.names_it(C.plain_letters(name), plain) for name in (line["name"], *line["aliases"])
+    )
+
+
+def _check_source_url(answer: FieldAnswer, line: Mapping[str, Any], rule: R.Rule) -> None:
     value = str(answer.value)
     if H.url_kind(value) not in (H.URL_WIKIPEDIA, H.URL_WEB) or Q.not_fetchable(value):
         raise AnswerError(f"source_url: {value!r} is not a public page about a site")
@@ -574,31 +651,58 @@ def _check_source_url(answer: FieldAnswer, line: Mapping[str, Any], _rule: R.Rul
         raise AnswerError("source_url: replace, but the value is the stored URL - that is keep")
     if not any(_page_of(url) == value for url, _ in answer.quotes):
         raise AnswerError("source_url: no quote is from the value's own page")
-    if not any(C.names_it(str(line["name"]), q) for _, q in answer.quotes):
+    if not any(names_site(line, quote, rule) for _, quote in answer.quotes):
         raise AnswerError(f"source_url: no quote names the site ({line['name']!r})")
+
+
+def _check_country(answer: FieldAnswer, line: Mapping[str, Any], _rule: R.Rule) -> None:
+    value, entry = str(answer.value), line["fields"]["country"]
+    spellings = entry["evidence"]["spellings"]
+    if value not in spellings:
+        raise AnswerError(f"country: {value!r} is not one of the spellings of this database")
+    if answer.decision == KEEP and value != entry["stored"]:
+        raise AnswerError(f"country: keep, but {value!r} is not the stored {entry['stored']!r}")
+    if answer.decision == REPLACE and value == entry["stored"]:
+        raise AnswerError(f"country: replace, but {value!r} is the stored value - that is keep")
+    forms = {value} if value in UK_PARTS else {value, *country_name_variants(value)}
+    folded = {fold(form, keep_parentheses=True) for form in forms}
+    texts = [f" {fold(quote, keep_parentheses=True)} " for _, quote in answer.quotes]
+    if not any(f" {form} " in text for form in folded for text in texts):
+        raise AnswerError(f"country: no quote names {value} ({', '.join(sorted(forms))})")
 
 
 CHECKS = {
     "coordinates": _check_coordinates,
-    "period_start": _check_period,
     "site_type": _check_site_type,
     "source_url": _check_source_url,
+    "country": _check_country,
 }
 
 
 def check_shape(
-    text: str, fields: Sequence[str], line: Mapping[str, Any], rule: R.Rule = R.DEFAULT
+    text: str,
+    fields: Sequence[str],
+    line: Mapping[str, Any],
+    rule: R.Rule = R.DEFAULT,
+    period_rule: str | None = None,
 ) -> dict[str, Any]:
     """Every field's answer after every check that needs no page: `{field: FieldAnswer | problem}`.
     A text that is not the answer object raises `AnswerError`. `line["country"]` is the site's
-    country, which a period-word answer's year depends on (D101)."""
+    country, which a period-word answer's year depends on (D101). `period_rule` is the round's own
+    (`handoff.PERIOD_RULES`): under D136 a named period is the edge of its band and a date after 1500
+    in its quote is no year of the site."""
+    banded = line if period_rule == R.D136 else None
     out: dict[str, Any] = {}
-    for field, answer in parse(text, fields, rule, country=line["country"]).items():
+    parsed = parse(text, fields, rule, country=line["country"], banded=banded)
+    for field, answer in parsed.items():
         if isinstance(answer, str) or answer.decision in (CLEAR, UNRESOLVED):
             out[field] = answer
             continue
         try:
-            CHECKS[field](answer, line, rule)
+            if field == "period_start":
+                _check_period(answer, line, rule, ancient=period_rule == R.D136)
+            else:
+                CHECKS[field](answer, line, rule)
         except AnswerError as exc:
             out[field] = str(exc)
         else:

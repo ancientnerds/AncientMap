@@ -88,7 +88,7 @@ import random
 import re
 import sys
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -117,6 +117,9 @@ CONFIRMED, CONFLICT, MISSING = "CONFIRMED", "CONFLICT", "MISSING"
 ASKED = frozenset({CONFLICT, MISSING})
 #: The fields WD1 decides, in the order a question lists them.
 FIELDS = ("coordinates", "period_start", "site_type", "source_url")
+#: Every field a question may ask: the classified ones and the country, which only lane wd5s asks
+#: (`open_fields.py` writes its entry; the harvest holds no evidence of its own for it).
+ASKED_FIELDS = (*FIELDS, "country")
 
 TABLE = _HERE.parent / "p31_site_types.json"
 #: sha256 of the table's LF text. The table is reviewed data: a changed table is refused until this
@@ -234,6 +237,18 @@ def name_phrases(name: str) -> list[str]:
     if len(core) >= 2 and core != words:
         phrases.append(" ".join(core))
     return phrases
+
+
+#: The letters no Unicode decomposition reduces to a plain one, so `fold` keeps them.
+_PLAIN = str.maketrans(
+    {"ı": "i", "ø": "o", "Ø": "O", "ł": "l", "Ł": "L", "đ": "d", "Đ": "D", "ð": "d", "Ð": "D",
+     "þ": "th", "Þ": "Th", "ß": "ss", "æ": "ae", "Æ": "Ae", "œ": "oe", "Œ": "Oe"}
+)  # fmt: skip
+
+
+def plain_letters(text: str) -> str:
+    """`text` with `ı`, `ø`, `ł`, `ß` and their like written plain, as English pages print them."""
+    return text.translate(_PLAIN)
 
 
 def names_it(name: str, text: str | None) -> bool:
@@ -707,16 +722,23 @@ def classify_all(
     without: Path | None = None,
     refine: Callable[[Mapping[str, Any], Mapping[str, Any]], Mapping[str, Any] | None]
     | None = None,
+    only: Set[str] | None = None,
 ) -> dict[str, Any]:
     """CLASSIFIED.jsonl and COUNTS.json of one part - or of its pilot (`pilot`: a sample of
     `(size, seed)` of its asked sites), or of the part less a pilot run's sites (`without`).
 
     `refine(line, stored_row)` (lane WD3, `population.py`) is called with each site's classified
     line and its stored row: `None` leaves the site out of the run, a mapping is merged into the
-    line - it names the fields asked (`asked`) and whatever the run's questions show besides."""
+    line - it names the fields asked (`asked`) and whatever the run's questions show besides.
+    `only`: the sites a run of a site list reads (lane wd5s); each must be in the harvest."""
     if part not in PARTS:
         raise ClassifyError(f"{part!r} is not one of {PARTS}")
     sites = H.read_sites(root)
+    if only is not None:
+        absent = sorted(only - {site["site_id"] for site in sites})
+        if absent:
+            raise ClassifyError(f"{len(absent)} listed site(s) not in the harvest: {absent[:10]}")
+        sites = [site for site in sites if site["site_id"] in only]
     stored = read_stored(out)
     seeds = read_seeds(out)
     points = stacked_points(stored)
