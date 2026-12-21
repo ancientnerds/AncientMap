@@ -317,7 +317,7 @@ def spec_of(lane: str) -> R.StageSpec:
         "retarget": lambda: retarget.web_spec({}),
         "scope-window": scope_judge.web_spec,
         "names": names_judge.clean_spec,
-        "ids": lambda: ids.spec(ids.WEB, {}),
+        "ids": lambda: ids.spec(ids.WEB),
     }[lane]()
 
 

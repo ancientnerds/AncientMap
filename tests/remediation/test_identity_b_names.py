@@ -22,10 +22,11 @@ for _p in (REPO, REPO / "scripts" / "remediation", REPO / "output" / "remediatio
 from identity import name_write as NW  # noqa: E402
 from identity import names_judge as NJ  # noqa: E402
 from identity import rounds as R  # noqa: E402
+from identity.findings import Finding  # noqa: E402
 from mechanical import plan as MP  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 
-from tests.remediation.identity_b_fixtures import ENT, WP, entity, html, store  # noqa: E402
+from tests.remediation.identity_b_fixtures import ENT, NOW, WP, entity, html, store  # noqa: E402
 from tests.remediation.identity_fixtures import export_of, ext, site  # noqa: E402
 
 DOLMEN = "d2300000-0000-4000-8000-000000000001"
@@ -353,6 +354,9 @@ class TestAnEnglishSource:
     def test_a_wiki_page_and_a_denied_host_do_not(self, tmp_path: Path) -> None:
         for url, why in (
             ("https://tr.wikipedia.org/wiki/Limyra", "a page of wikipedia.org"),
+            ("https://ancient.fandom.com/wiki/Limyra", "is a page of fandom.com"),
+            ("https://en.wiktionary.org/wiki/Limyra", "is a page of wiktionary.org"),
+            ("https://en.wikisource.org/wiki/Limyra", "is a page of wikisource.org"),
             (f"{MUSEUM}?utm_source=x", "utm_"),
         ):
             library = self.pages(tmp_path, url)
@@ -378,37 +382,53 @@ class TestTheClosingRows:
         assert parse(clean(**short)).verdict == "KEEP", "the other questions keep their rules"
         assert parse(clean(**{**short, "quotes": []}), found).quotes == ()
 
-    def test_the_review_findings_a_rename_or_a_keep_settles_are_closed(self) -> None:
-        found = {"defects": ["review_finding"]}
-        asked = {
-            "fixed": found,
-            "kept": found,
-            "bare": found,
-            "open": found,
-            "mine": {"defects": []},
-        }
-        keep = {"site_id": "x", "state": "keep"}
+    #: before the answers (`NOW`), between them and the write, after the write
+    BEFORE, WROTE, AFTER = (f"2026-12-22T0{hour}:00:00+00:00" for hour in (1, 5, 8))
+
+    def state(self) -> tuple[Any, Any, Any, Any]:
+        keep, answered = {"site_id": "x", "state": "keep"}, {"answered_at": NOW}
         final = [{"site_id": "fixed", "state": "confirmed"}, {**keep, "site_id": "kept"},
                  {**keep, "site_id": "bare"}, {"site_id": "open", "state": "rejected"},
+                 {"site_id": "to-write", "state": "confirmed"}, {"site_id": "held", "state": "held"},
                  {**keep, "site_id": "mine"}]  # fmt: skip
         web = {
-            "kept": {"data": {"quotes": [q(MUSEUM, MUSEUM_TEXT)]}},
-            "bare": {"data": {"quotes": []}},
+            "kept": {**answered, "data": {"quotes": [q(MUSEUM, MUSEUM_TEXT)]}},
+            "bare": {**answered, "data": {"quotes": []}},
         }
-        rows = NJ.closing_rows(final, web, asked, {"fixed": "stamp-1"}, "DECISIONS.jsonl", "now")
-        assert [(r["site_id"], r["outcome"], r["evidence"]) for r in rows] == [
-            ("fixed", "fixed", {"run_stamp": "stamp-1"}),
-            ("kept", "confirmed", {"path": "DECISIONS.jsonl", "quote": MUSEUM_TEXT}),
-            ("bare", "no-source", {"path": "DECISIONS.jsonl"}),
+        recheck = {s: answered for s in ("fixed", "open", "to-write")}
+        return final, web, recheck, {"fixed": {"stamp": "stamp-1", "at": self.WROTE}}
+
+    def found(self, at: str) -> dict[str, Finding]:
+        return {s: Finding(at, None) for s in ("fixed", "kept", "bare", "open", "to-write", "held")}
+
+    def test_the_review_findings_a_rename_or_a_keep_settles_are_closed(self) -> None:
+        rows = NJ.closing_rows(*self.state(), self.found(self.BEFORE), "DECISIONS.jsonl")
+        assert [(r["site_id"], r["outcome"], r["evidence"], r["at"]) for r in rows] == [
+            ("fixed", "fixed", {"run_stamp": "stamp-1"}, self.WROTE),
+            ("kept", "confirmed", {"path": "DECISIONS.jsonl", "quote": MUSEUM_TEXT}, NOW),
+            ("bare", "no-source", {"path": "DECISIONS.jsonl"}, NOW),
         ]
         assert all(r["aspect"] == "name" for r in rows)
+
+    def test_a_name_flagged_again_after_its_answer_is_asked_again_not_closed(self) -> None:
+        def again(at: str, skipped: Any = ()) -> set[str]:
+            return set(NJ.ask_again(*self.state(), self.found(at), skipped))
+
+        assert NJ.closing_rows(*self.state(), self.found(self.AFTER), "D") == []
+        assert again(self.AFTER) == {"fixed", "kept", "bare", "open"}
+        assert again(self.AFTER, {"to-write"}) == {"fixed", "kept", "bare", "open", "to-write"}
+        assert again(self.BEFORE) == set()
+        between = "2026-12-22T04:00:00+00:00"
+        assert again(between) == {"kept", "bare", "open"}, "the write came after the review"
+        rows = NJ.closing_rows(*self.state(), self.found(between), "D")
+        assert [r["site_id"] for r in rows] == ["fixed"]
 
 
 # ------------------------------------------------------------------------------ the re-check
 def web_decision(library: Q.Library, **over: Any) -> dict[str, Any]:
     out = decide(clean(**over), library)
     return {"site_id": DOLMEN, "status": out.status, "round": "r1", "answered_by": "web_verifier:r1-b01",
-            "reason": out.reason, "data": out.data}  # fmt: skip
+            "answered_at": NOW, "reason": out.reason, "data": out.data}  # fmt: skip
 
 
 def rule_ctx() -> dict[str, Any]:
@@ -474,8 +494,8 @@ class TestTheRecheck:
         assert NJ.decide_recheck(bad, ctx, R.Env(library, {})).status == R.HELD
 
     def test_the_final_state_of_a_model_made_and_a_rule_made_rename(self) -> None:
-        def d(verdict: str, status: str = R.DECIDED) -> dict[str, Any]:
-            return {"status": status, "data": {"verdict": verdict}}
+        def d(verdict: str, status: str = R.DECIDED, at: str = NOW) -> dict[str, Any]:
+            return {"status": status, "answered_at": at, "data": {"verdict": verdict}}
 
         web = {
             "a": d("KEEP"),
@@ -483,8 +503,10 @@ class TestTheRecheck:
             "c": d("RENAME"),
             "e": d("RENAME", R.HELD),
             "f": d("RENAME"),
+            "g": d("RENAME", at="2026-12-23T02:00:00+00:00"),
         }
         second = {
+            "g": d("CONFIRM"),
             "b": d("CONFIRM"),
             "c": d("REJECT"),
             "r1": d("CONFIRM"),
@@ -498,6 +520,7 @@ class TestTheRecheck:
         assert got == {
             "a": ("model", "keep"), "b": ("model", "confirmed"), "c": ("model", "rejected"),
             "e": ("model", "held"), "f": ("model", "waiting-for-recheck"),
+            "g": ("model", "waiting-for-recheck"),
             "r1": ("rule", "confirmed"), "r2": ("rule", "rejected"), "r3": ("rule", "waiting-for-recheck"),
         }  # fmt: skip
 
@@ -506,10 +529,10 @@ class TestTheRecheck:
 def renames(library: Q.Library) -> dict[str, dict[str, Any]]:
     web = {DOLMEN: web_decision(library)}
     recheck = {
-        DOLMEN: {"site_id": DOLMEN, "status": R.DECIDED, "round": "r1", "answered_by": "adversarial:r1-b01",
+        DOLMEN: {"site_id": DOLMEN, "status": R.DECIDED, "round": "r1", "answered_by": "adversarial:r1-b01", "answered_at": NOW,
                  "data": {"verdict": "CONFIRM", "why": "read the item", "quotes": [
                      {**q(WP + "Menga_Dolmen", DOLMEN_TEXT), "outcome": "found", "detail": "visible text"}]}},
-        ALBANIANA: {"site_id": ALBANIANA, "status": R.DECIDED, "round": "r1", "answered_by": "adversarial:r1-b02",
+        ALBANIANA: {"site_id": ALBANIANA, "status": R.DECIDED, "round": "r1", "answered_by": "adversarial:r1-b02", "answered_at": NOW,
                     "data": {"verdict": "CONFIRM", "why": "read the fort", "quotes": [
                         {**q(WP + "Albaniana", ALBANIANA_TEXT), "outcome": "found", "detail": "visible text"}]}},
     }  # fmt: skip

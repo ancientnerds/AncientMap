@@ -16,6 +16,8 @@ what these modules write is the *population* and the *evidence* the later questi
 * `parents.py`        - D25: component sites (`PARENT_CANDIDATES.jsonl`);
 * `ids.py`, `ids_plan.py` - the sites without a Wikidata item or with a wrong one: the questions, their
                         gates and the link step (campaign of 2026-12-21; run through `run.py --lane ids`).
+* `findings.py`       - the site review's findings as the ids and the names lane read them, and when an
+                        answer is too old to close one.
 
 The outputs are run data in the main checkout (`output/remediation/final-2026-10-08/identity/`,
 gitignored); the code and its tests are what is committed.

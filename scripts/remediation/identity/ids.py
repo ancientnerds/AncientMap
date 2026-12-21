@@ -6,25 +6,31 @@ duplicate question (D14) found 22 links wrong, and some records carry the articl
 this lane asks a record whose place is not in doubt for its links only.
 
 **Population** (`population`): the sites without an item; the `wrong_id` rows of `DUP_DECISIONS.jsonl`;
-the sites whose article is one of `GENERIC_TITLES`; and the sites the site review flagged
-(`--flagged FILE`, one id per line).
+the sites whose article is one of `GENERIC_TITLES`; and the sites whose article or item the site review
+found wrong or unclear (`--findings FILE`; a finding about the description, the card or the picture is
+another lane's).
 
 **Leads** (`collect_candidates`, one process, serial): the item behind the record's own Wikipedia page
 in another language, the Wikidata items within 1 km of the point, the hits for its name. They are
 stored once in `ids/CANDIDATES.jsonl`, stand in the question, and are never an answer.
 
 **Three stages**, all with one answer shape - `ITEM` (with the English title, or without one when the
-item has no English article) or `NONE`, each with quotes:
+item has no English article), `UNPLACED` (an item is about the site, but nothing places it within 1 km of
+the point) or `NONE` (no item is about the site), each with quotes. An answer that gives up a link the
+record carries says what that link is about instead and quotes its page:
 
 * `ids-web` (role `web_verifier`) asks every site;
 * `ids-confirm` (role `adversarial`) asks the **same question** again for every decided first answer,
   `NONE` too. It is not told that there is a first answer, so the two are independent;
-* `ids-settle` (role `adversarial`) asks only where the two differ, and is shown both.
+* `ids-settle` (role `adversarial`) asks the same question a third time where the two differ. It is not
+  told of them either, so whichever two agree are independent.
 
-An answer stands when two of them name the same item, or say `NONE` (`final_state`). The machine's
-gates are L5's: every quote found, the item no redirect, the title exactly the item's own article, and
-the item (or its article) within 1 km of the stored point. An item another shown record carries is
-not written: the two records are one site or one of them is wrong, which D14 decides.
+An answer stands when two of them name the same item and article, or say `NONE` (`final_state`). The
+machine's gates are L5's: every quote found, the item no redirect, the title exactly the item's own
+article, and the item (or its article) within 1 km of the stored point. `UNPLACED` is never written and
+stays open. An item another shown record carries, or is given by two answers of its own, is not written
+either: the two records are one site or one of them is wrong, which D14 decides. Who carries it is read
+from the export of the day, so the site goes on once D14 has decided.
 
 The write is `ids_plan.py`.
 """
@@ -35,10 +41,12 @@ import json
 import re
 import sys
 import time
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
+from urllib.parse import urlsplit
 
 _HERE = Path(__file__).resolve()
 REPO = _HERE.parents[3]
@@ -57,6 +65,7 @@ from wc.answers import url_problem  # noqa: E402
 
 from identity import answers as A  # noqa: E402
 from identity import common, export  # noqa: E402
+from identity.findings import Finding, current  # noqa: E402
 from identity.prompts import (  # noqa: E402
     cache_entries,
     cache_section,
@@ -65,7 +74,6 @@ from identity.prompts import (  # noqa: E402
 )
 from identity.retarget import (  # noqa: E402
     ENTITY_DATA,
-    ENWIKI,
     GATE_M,
     QID_RE,
     article_url,
@@ -85,11 +93,16 @@ from pipeline.lyra.prospector.wiki import CONTROL_RE, enwiki_title_from_url  # n
 
 LANE = "ids"
 WEB, CONFIRM, SETTLE = "ids-web", "ids-confirm", "ids-settle"
-ITEM, NONE = "ITEM", "NONE"
-VERDICTS = (ITEM, NONE)
+ITEM, UNPLACED, NONE = "ITEM", "UNPLACED", "NONE"
+VERDICTS = (ITEM, UNPLACED, NONE)
 ANSWER_KEYS = frozenset(
-    {"site_id", "verdict", "qid", "enwiki_title", "source_url", "why", "quotes"}
-)
+    {
+        "site_id", "verdict", "qid", "enwiki_title", "source_url", "stored_about", "why", "quotes",
+    }
+)  # fmt: skip
+#: The parts of an identity finding this lane answers (`site_review/questions.py` IDENTITY_PART), as a
+#: question names them.
+PARTS = {"article": "English Wikipedia article", "item": "Wikidata item"}
 CANDIDATES_FILE = "CANDIDATES.jsonl"
 #: English articles about a kind of thing, a period or a subject: never one site's article.
 GENERIC_TITLES = frozenset(
@@ -113,12 +126,13 @@ LEAD_METRES = 5000.0
 def population(
     exported: export.Export,
     decisions: Sequence[Mapping[str, Any]],
-    flagged: Collection[str] = (),
+    found: Mapping[str, Finding] = MappingProxyType({}),
 ) -> dict[str, list[str]]:
-    """`site -> why it is asked`, in site order. A flagged id that is no shown site is refused; a
-    `wrong_id` site that left the map since is gone from the export and from this list."""
+    """`site -> why it is asked`, in site order. A site with a finding that is no shown site is refused;
+    a `wrong_id` site that left the map since is gone from the export and from this list."""
     by_id = common.rows_by_id(exported.shown)
-    unknown = sorted(set(flagged) - set(by_id))
+    found = own_findings(found)
+    unknown = sorted(set(found) - set(by_id))
     if unknown:
         raise common.IdentityError(
             f"{len(unknown)} flagged site(s) are not shown in the export: {unknown[:3]}"
@@ -140,11 +154,16 @@ def population(
                 why.setdefault(wrong["site_id"], []).append(
                     f"an earlier reading found its links wrong: {wrong['why']}"
                 )
-    for sid in flagged:
+    for sid, finding in found.items():
         why.setdefault(sid, []).append(
-            "a review of the whole record found its identity wrong or unclear"
+            f"a review of the whole record found its {PARTS[str(finding.part)]} wrong or unclear"
         )
     return dict(sorted(why.items()))
+
+
+def own_findings(found: Mapping[str, Finding]) -> dict[str, Finding]:
+    """The identity findings this lane answers: those about the article or the item."""
+    return {sid: f for sid, f in found.items() if f.part in PARTS}
 
 
 # ------------------------------------------------------------------------------------ the leads
@@ -297,18 +316,21 @@ def context(
 
 
 def load_population(
-    run: Path, flagged: Collection[str]
+    run: Path, found: Mapping[str, Finding]
 ) -> tuple[export.Export, dict[str, list[str]]]:
     exported = export.load_export(run / common.EXPORT_FILE)
     decisions = common.read_jsonl(run / "DUP_DECISIONS.jsonl")
-    return exported, population(exported, decisions, flagged)
+    return exported, population(exported, decisions, found)
 
 
 def web_questions(
-    run: Path, *, root: Path | None = None, flagged: Collection[str] = ()
+    run: Path,
+    *,
+    root: Path | None = None,
+    found: Mapping[str, Finding] = MappingProxyType({}),
 ) -> list[Question]:
     """One question per site of the population, from the discovery's files and the stored leads."""
-    exported, why = load_population(run, flagged)
+    exported, why = load_population(run, found)
     path = run / LANE / CANDIDATES_FILE
     if not path.exists():
         raise common.IdentityError(
@@ -319,7 +341,7 @@ def web_questions(
     if missing:
         raise common.IdentityError(
             f"{len(missing)} site(s) have no leads in {path}: run `--lane ids candidates` again with "
-            f"the same --flagged: {missing[:3]}"
+            f"the same --findings: {missing[:3]}"
         )
     by_id = common.rows_by_id(exported.shown)
     ext: dict[str, dict[str, list[str]]] = {}
@@ -364,12 +386,15 @@ WHY THIS RECORD IS ASKED
 {why}
 LEADS A MACHINE FOUND (items near the point or with a like name; never an answer by themselves)
 {candidates}
-{cache}{earlier}{answers}
+{cache}{earlier}
 THE QUESTION. Decide ONE verdict:
   ITEM  a Wikidata item is about exactly this site. Give its id as "qid". Give the exact title of its \
 English Wikipedia article as "enwiki_title", or null when the item has no English article. The \
 record's current item or article may be the right one: then give that.
-  NONE  no Wikidata item is about exactly this site.
+  UNPLACED  a Wikidata item is about exactly this site, but it has no coordinates or they lie more than \
+1 km from the point above. Give "qid" and "enwiki_title" as for ITEM, and say in "why" what makes you \
+sure that it is this site.
+  NONE  no Wikidata item is about exactly this site, with or without coordinates.
 
 THE RULES
 1. Exactly this site: not the town, region, park or larger complex it lies in, not a part of it, not \
@@ -379,36 +404,37 @@ gives the site a section is not its article.
 script and the ancient name; the Wikipedia of the country's language; the leads. "why" then names what \
 you searched and the nearest thing you found.
 3. qid: quote https://www.wikidata.org/wiki/Special:EntityData/<QID>.json verbatim (for example the \
-label or the description). The machine reads its coordinates, or its article's: they must lie within \
-1 km of the point above. An item without any coordinates cannot be used: answer NONE and name it in \
-"why".
+label or the description). The machine reads its coordinates and its article's: for ITEM one of them \
+lies within 1 km of the point above, for UNPLACED none does. Never answer NONE because an item cannot be \
+placed.
 4. enwiki_title: an article, not a redirect and not a disambiguation page, whose Wikidata item is the \
 qid you give. Cite https://en.wikipedia.org/wiki/<Title> and quote a sentence that names the site.
 5. source_url: only when the record's source_url is an English Wikipedia article about something else \
 and there is no English article to give: the URL of another page about exactly this site (a museum, an \
 excavation, a heritage register, a paper, a Wikipedia in another language), quoted as well. Otherwise \
 null.
-6. Every verdict carries quotes: verbatim text (whitespace may differ) of a page you cite by its URL. \
-A NONE quotes at least one page other than Wikidata that describes this very site, so that it is on \
+6. stored_about: when your answer gives up the record's current item or article (NONE while it carries \
+one, or another item or article than it carries), one sentence that says what each of them is about \
+instead. Open it and quote it: the item at https://www.wikidata.org/wiki/Special:EntityData/<QID>.json, \
+the article at its en.wikipedia URL. A link is deleted on this answer: if you cannot show that the \
+current one is about something else, do not give it up. Otherwise null.
+7. Every verdict carries quotes: verbatim text (whitespace may differ) of a page you cite by its URL. \
+A NONE quotes at least one page that describes this very site - not Wikidata, and not the page of a \
+link it gives up - so that it is on \
 record which place was searched for. The machine fetches every cited URL and does not count a verdict \
 whose quote it cannot find there; at least one quote is a phrase, not the bare name. Never cite ancientnerds.com.
 
 ANSWER with only this JSON object:
 {{
  "site_id": "{site_id}",
- "verdict": "ITEM | NONE",
+ "verdict": "ITEM | UNPLACED | NONE",
  "qid": null,
  "enwiki_title": null,
  "source_url": null,
+ "stored_about": null,
  "why": "one to three sentences",
  "quotes": [{{"url": "https://...", "quote": "..."}}]
 }}
-"""
-
-SETTLE_NOTE = """
-TWO READERS ANSWERED THIS QUESTION INDEPENDENTLY AND DIFFER. Neither is settled, and both may be \
-wrong. Read their pages and your own, and give your own answer to the question below.
-{lines}
 """
 
 
@@ -428,20 +454,9 @@ def _candidate_lines(ctx: Mapping[str, Any]) -> str:
     return "\n".join(lines) or "  (none)"
 
 
-def _answer_lines(answers: Sequence[Mapping[str, Any]]) -> str:
-    out = []
-    for i, a in enumerate(answers, start=1):
-        what = a["verdict"]
-        if a["verdict"] == ITEM:
-            what += f" {a['qid']}, article {a['enwiki_title'] or 'none'}"
-        out.append(f"  READER {i}: {what}\n    {a['why']}")
-        out += [f'    quote: "{q["quote"]}" - {q["url"]}' for q in a["quotes"]]
-    return "\n".join(out)
-
-
 def render(ctx: Mapping[str, Any], earlier: str | None = None) -> str:
     """The exact question for one record. Pure: the stored context and, for a re-ask, why the
-    earlier answer was held. The settling question's context also holds the two `answers`."""
+    earlier answer was held."""
     description = str(ctx["description"] or "(none)")
     return TEMPLATE.format(
         exported_at=ctx["exported_at"],
@@ -461,9 +476,6 @@ def render(ctx: Mapping[str, Any], earlier: str | None = None) -> str:
         candidates=_candidate_lines(ctx),
         cache=cache_section(ctx),
         earlier=earlier_section(earlier),
-        answers=(
-            SETTLE_NOTE.format(lines=_answer_lines(ctx["answers"])) if "answers" in ctx else ""
-        ),
     )
 
 
@@ -475,8 +487,15 @@ class Answer:
     qid: str | None
     enwiki_title: str | None
     source_url: str | None
+    stored_about: str | None
     why: str
     quotes: tuple[dict[str, str], ...]
+
+
+def _is_enwiki(url: str) -> bool:
+    """An address of the English Wikipedia in any spelling (http, mobile, `index.php`)."""
+    labels = (urlsplit(url).hostname or "").lower().split(".")
+    return labels[-2:] == ["wikipedia", "org"] and set(labels[:-2]) <= {"en", "m", "www"}
 
 
 def _parse_source(value: Any, title: str | None, quotes: Sequence[Mapping[str, str]]) -> str | None:
@@ -486,13 +505,48 @@ def _parse_source(value: Any, title: str | None, quotes: Sequence[Mapping[str, s
     problem = url_problem(url)
     if problem is not None:
         raise AnswerError(f"source_url: {problem}")
-    if url.startswith(ENWIKI) and enwiki_title_from_url(url) != title:
-        raise AnswerError("source_url: an English Wikipedia URL names the article given as its own")
+    if _is_enwiki(url) and (title is None or url != article_url(title)):
+        raise AnswerError(
+            "source_url: an English Wikipedia address is only ever the article given as enwiki_title"
+        )
     if re.match(r"https?://(www\.)?wikidata\.org/", url):
         raise AnswerError("source_url: a Wikidata page is no page about the site")
     if not A.cites(quotes, url):
         raise AnswerError("source_url: a quote cites the page given")
     return url
+
+
+def given_up(ctx: Mapping[str, Any], qid: str | None, title: str | None) -> list[str]:
+    """The pages of the links the record carries and an answer naming `qid` and `title` drops."""
+    titles = {*ctx["enwiki"], enwiki_title_from_url(ctx["source_url"])} - {None, title}
+    return [ENTITY_DATA.format(q) for q in ctx["qids"] if q != qid] + [
+        article_url(t) for t in sorted(titles)
+    ]
+
+
+def _cites_page(quotes: Sequence[Mapping[str, str]], page: str) -> bool:
+    title = enwiki_title_from_url(page)
+    if title is None:
+        return A.cites(quotes, page)
+    return any(enwiki_title_from_url(q["url"]) == title for q in quotes)
+
+
+def _parse_stored(
+    value: Any, dropped: Sequence[str], quotes: Sequence[Mapping[str, str]]
+) -> str | None:
+    """What the links an answer gives up are about: each is quoted, so none is removed unread."""
+    if not dropped:
+        if value is not None:
+            raise AnswerError("stored_about is null when no current item or article is given up")
+        return None
+    if value is None:
+        raise AnswerError(
+            f"stored_about: the answer gives up {', '.join(dropped)}: say what each is about instead"
+        )
+    unread = [page for page in dropped if not _cites_page(quotes, page)]
+    if unread:
+        raise AnswerError(f"stored_about: a quote cites {', '.join(unread)}")
+    return A.text_of(value, "stored_about", max_chars=600)
 
 
 def parse(text: str, ctx: Mapping[str, Any]) -> Answer:
@@ -509,8 +563,15 @@ def parse(text: str, ctx: Mapping[str, Any]) -> Answer:
     if verdict == NONE:
         if qid is not None or title is not None:
             raise AnswerError("qid and enwiki_title are null for NONE")
-        if all("wikidata.org/" in q["url"] for q in quotes):
-            raise AnswerError("a NONE quotes a page other than Wikidata that describes the site")
+        lost = given_up(ctx, None, None)
+        if all(
+            "wikidata.org/" in q["url"] or any(_cites_page([q], page) for page in lost)
+            for q in quotes
+        ):
+            raise AnswerError(
+                "a NONE quotes a page that describes the site, other than Wikidata and the links it "
+                "gives up"
+            )
     else:
         qid = A.text_of(qid, "qid")
         if QID_RE.fullmatch(qid) is None:
@@ -521,11 +582,13 @@ def parse(text: str, ctx: Mapping[str, Any]) -> Answer:
             title = A.text_of(title, "enwiki_title", max_chars=255)
             if CONTROL_RE.search(title) or "#" in title or "|" in title:
                 raise AnswerError(f"enwiki_title: {title!r} is not an article title")
-            if not any(enwiki_title_from_url(q["url"]) == title for q in quotes):
+            if not _cites_page(quotes, article_url(title)):
                 raise AnswerError(f"enwiki_title: a quote cites {article_url(title)}")
     source = _parse_source(data["source_url"], title, quotes)
+    dropped = [] if verdict == UNPLACED else given_up(ctx, qid, title)
+    about = _parse_stored(data["stored_about"], dropped, quotes)
     A.needs_a_phrase(quotes)
-    return Answer(ctx["site_id"], verdict, qid, title, source, why, quotes)
+    return Answer(ctx["site_id"], verdict, qid, title, source, about, why, quotes)
 
 
 def cited(answer: Answer, ctx: Mapping[str, Any]) -> set[str]:
@@ -546,7 +609,8 @@ def _own_article(entity: Mapping[str, Any]) -> str | None:
 
 
 def check_item(answer: Answer, ctx: Mapping[str, Any], env: Env) -> dict[str, Any]:
-    """The gates of an `ITEM`; the first failure raises `L5D.Held`. Returns the item's facts."""
+    """The gates of an `ITEM` or an `UNPLACED`; the first failure raises `L5D.Held`. Returns the
+    item's facts."""
     qid, title = str(answer.qid), answer.enwiki_title
     article = "" if title is None else L5D.article_check(title, env.titles, qid)
     entity = L5D.entity_page(env.library, qid, "qid")
@@ -560,46 +624,45 @@ def check_item(answer: Answer, ctx: Mapping[str, Any], env: Env) -> dict[str, An
     if title is not None and env.titles[title]["lat"] is not None:
         points.append(("the article", env.titles[title]))
     proofs = [(what, common.metres(ctx, point)) for what, point in points if point is not None]
-    placed = [p for p in proofs if p[1] <= GATE_M]
-    if not placed:
-        seen = ", ".join(f"{what} {m:.0f} m" for what, m in proofs) or "no coordinates"
+    placed = any(metres <= GATE_M for _, metres in proofs)
+    seen = ", ".join(f"{what} {metres:.0f} m" for what, metres in proofs) or "no coordinates"
+    if placed != (answer.verdict == ITEM):
         raise L5D.Held(
-            f"qid: {qid} is not proven at the site's place ({seen}; the gate is {GATE_M:.0f} m)"
+            f"qid: {qid} lies at the site's place ({seen}): an item about exactly this site is ITEM"
+            if placed
+            else f"qid: {qid} is not proven at the site's place ({seen}; the gate is {GATE_M:.0f} m): "
+            "if it is about exactly this site the answer is UNPLACED, never NONE"
         )
-    what, metres = min(placed, key=lambda p: p[1])
+    if placed:
+        what, metres = min(proofs, key=lambda p: p[1])
+        seen = f"{what} {metres:.0f} m"
     return {
         "label": record["en_label"],
-        "note": f"{qid} ({record['en_label']!r}): {what} {metres:.0f} m from the stored point",
+        "note": f"{qid} ({record['en_label']!r}): {seen} from the stored point"
+        if proofs
+        else f"{qid} ({record['en_label']!r}): no coordinates",
         "article": article,
     }
 
 
-def decide(
-    answer: Answer,
-    ctx: Mapping[str, Any],
-    env: Env,
-    holders: Mapping[str, Sequence[Mapping[str, Any]]],
-) -> Outcome:
+def decide(answer: Answer, ctx: Mapping[str, Any], env: Env) -> Outcome:
     """Every machine check of one parsed answer; the first failure holds the site. Who else carries
-    the item is recorded, not held: the answer may be right and the other record the wrong one."""
+    the item is no matter of the answer, which may be right and the other record the wrong one:
+    `final_state` reads that from the export of the day."""
     counted, noted, reason = A.check_quotes(answer.quotes, ctx["site_id"], env.library)
     data: dict[str, Any] = {
         "verdict": answer.verdict,
         "qid": answer.qid,
         "enwiki_title": answer.enwiki_title,
         "source_url": answer.source_url,
+        "stored_about": answer.stored_about,
         "why": answer.why,
         "quotes": noted,
         "facts": None,
-        "carried_by": [
-            {"site_id": h["site_id"], "name": h["name"]}
-            for h in holders.get(str(answer.qid), [])
-            if h["site_id"] != ctx["site_id"]
-        ],
     }
     if not counted:
         return Outcome(HELD, f"quotes: a quote does not count ({reason})", data)
-    if answer.verdict == ITEM:
+    if answer.verdict != NONE:
         try:
             data["facts"] = check_item(answer, ctx, env)
         except L5D.Held as exc:
@@ -607,29 +670,30 @@ def decide(
     return Outcome(DECIDED, "", data)
 
 
-def spec(stage: str, holders: Mapping[str, Sequence[Mapping[str, Any]]]) -> StageSpec:
-    """A stage of the lane; `holders` is who carries each item now (`retarget.holders_of`). The
-    three ask one question: they differ in the role, the sites and what `SETTLE` is shown."""
+def spec(stage: str) -> StageSpec:
+    """A stage of the lane. The three ask one question: they differ in the role and the sites."""
     return StageSpec(
         lane=LANE,
         stage=stage,
         role={WEB: "web_verifier", CONFIRM: "adversarial", SETTLE: "adversarial"}[stage],
         render=render,
         parse=parse,
-        decide=lambda a, c, e: decide(a, c, e, holders),
+        decide=decide,
         cited=cited,
         titles=titles,
         per_batch=5,
         guidance=(
             "A wrong item is worse than none: it brings another place's facts and pictures to the "
-            "site. A NONE after a real search is a full answer."
+            "site. A NONE after a real search is a full answer, but it deletes the links the record "
+            "carries: an item that is about this site and cannot be placed is UNPLACED."
         ),
     )
 
 
 # ------------------------------------------------------------------------------------ the agreement
-def _named(decision: Mapping[str, Any]) -> tuple[str, str | None]:
-    return decision["data"]["verdict"], decision["data"]["qid"]
+def _named(decision: Mapping[str, Any]) -> tuple[str, str | None, str | None]:
+    data = decision["data"]
+    return data["verdict"], data["qid"], data["enwiki_title"]
 
 
 def _decided(decision: Mapping[str, Any] | None) -> bool:
@@ -649,62 +713,83 @@ def settle_questions(
     web: Mapping[str, Mapping[str, Any]],
     confirm: Mapping[str, Mapping[str, Any]],
 ) -> list[Question]:
-    """The sites whose two decided answers name different things, with both answers."""
-    out = []
-    for q in asked:
-        first, second = web.get(q.site_id), confirm.get(q.site_id)
-        if not _decided(first) or not _decided(second) or _named(first) == _named(second):
-            continue
-        shown = [
-            {
-                **{k: d["data"][k] for k in ("verdict", "qid", "enwiki_title", "why")},
-                "quotes": [{"url": x["url"], "quote": x["quote"]} for x in d["data"]["quotes"]],
-            }
-            for d in (first, second)
-        ]
-        out.append(Question(q.site_id, {**q.context, "answers": shown}))
-    return out
+    """The sites whose two decided answers name different things, asked the same question once more:
+    a reader who was shown the two answers would not be a second independent one for either."""
+    confirm = current(confirm, web)
+    return [
+        q
+        for q in asked
+        if _decided(web.get(q.site_id))
+        and _decided(confirm.get(q.site_id))
+        and _named(web[q.site_id]) != _named(confirm[q.site_id])
+    ]
 
 
 #: Where a site stands. Only `item` and `none` are written, and only where they change a link.
 S_HELD, S_WAITING, S_DISPUTED = "held", "waiting", "disputed"
-S_ITEM, S_NONE, S_DUPLICATE = "item", "none", "duplicate"
+S_ITEM, S_NONE, S_UNPLACED, S_DUPLICATE = "item", "none", "unplaced", "duplicate"
+SETTLED = (S_ITEM, S_NONE)
 
 
 def final_state(
     web: Mapping[str, Mapping[str, Any]],
     confirm: Mapping[str, Mapping[str, Any]],
     settle: Mapping[str, Mapping[str, Any]],
+    exported: export.Export,
 ) -> list[dict[str, Any]]:
-    """Where every asked site stands: `{site_id, state, reason, agreed}`; `agreed` is the pair of
-    decisions that name the same thing (`item`, `none`, `duplicate`), else empty."""
+    """Where every asked site stands: `{site_id, state, reason, agreed, dissent, answered_at}`. `agreed`
+    is the pair of decisions that name the same thing (`item`, `none`, `unplaced`, `duplicate`), else
+    empty; `dissent` the third one where a pair needed three; `answered_at` the time of the last answer
+    once every one is decided. `exported` says who carries an item now."""
+    confirm = current(confirm, web)
+    settle = current(settle, web, confirm)
     out = []
     for sid, first in sorted(web.items()):
-        agreed: list[Mapping[str, Any]] = []
-        state, reason = S_WAITING, ""
-        chain = [("ids-web", first), ("ids-confirm", confirm.get(sid))]
+        row: dict[str, Any] = {
+            "site_id": sid, "state": S_WAITING, "reason": "", "agreed": [], "dissent": None,
+            "answered_at": None,
+        }  # fmt: skip
+        out.append(row)
+        chain = [(WEB, first), (CONFIRM, confirm.get(sid))]
         if _decided(first) and _decided(confirm.get(sid)) and _named(first) != _named(confirm[sid]):
-            chain.append(("ids-settle", settle.get(sid)))
+            chain.append((SETTLE, settle.get(sid)))
         for stage, decision in chain:
             if decision is None:
-                state, reason = S_WAITING, f"{stage} is not answered yet"
+                row["reason"] = f"{stage} is not answered yet"
                 break
             if decision["status"] != DECIDED:
-                state, reason = S_HELD, f"{stage}: {decision['reason']}"
+                row["state"], row["reason"] = S_HELD, f"{stage}: {decision['reason']}"
                 break
         else:
-            last = chain[-1][1]
-            agreed = [d for _, d in chain[:-1] if _named(d) == _named(last)][:1]
-            if not agreed:
-                state, reason = S_DISPUTED, "three answers, no two the same"
-            else:
-                agreed.append(last)
-                carried = agreed[0]["data"]["carried_by"]
-                state = S_NONE if _named(last)[0] == NONE else S_ITEM
-                if carried:
-                    state = S_DUPLICATE
-                    reason = f"{_named(last)[1]} is the item of " + ", ".join(
-                        f"{h['name']} ({h['site_id']})" for h in carried
-                    )
-        out.append({"site_id": sid, "state": state, "reason": reason, "agreed": agreed})
+            *before, last = (d for _, d in chain if d is not None)
+            row["answered_at"] = last["answered_at"]
+            pair = [d for d in before if _named(d) == _named(last)]
+            if not pair:
+                row["state"], row["reason"] = S_DISPUTED, "three answers, no two the same"
+                continue
+            row["agreed"] = [pair[0], last]
+            row["dissent"] = next((d for d in before if d is not pair[0]), None)
+            row["state"] = {ITEM: S_ITEM, UNPLACED: S_UNPLACED, NONE: S_NONE}[_named(last)[0]]
+    _mark_duplicates(out, exported)
     return out
+
+
+def _mark_duplicates(rows: Sequence[dict[str, Any]], exported: export.Export) -> None:
+    """An agreed item that another shown record carries, or was given by two answers of its own, is
+    `duplicate`: D14 says whether the two are one site or which of them is wrong."""
+    by_id = common.rows_by_id(exported.shown)
+    owners: dict[str, dict[str, str]] = {
+        qid: {h["site_id"]: h["name"] for h in held} for qid, held in holders_of(exported).items()
+    }
+    items = {r["site_id"]: r["agreed"][0]["data"]["qid"] for r in rows if r["state"] == S_ITEM}
+    for sid, qid in items.items():
+        if sid in by_id:
+            owners.setdefault(qid, {})[sid] = by_id[sid]["name"]
+    for row in rows:
+        qid = items.get(row["site_id"])
+        others = {s: n for s, n in owners.get(str(qid), {}).items() if s != row["site_id"]}
+        if others:
+            row["state"] = S_DUPLICATE
+            row["reason"] = f"{qid} is the item of " + ", ".join(
+                f"{name} ({sid})" for sid, name in sorted(others.items())
+            )

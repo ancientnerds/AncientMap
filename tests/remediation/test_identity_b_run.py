@@ -37,6 +37,7 @@ from tests.remediation import test_identity_b_retarget as TR  # noqa: E402
 from tests.remediation import test_identity_b_scope as TS  # noqa: E402
 from tests.remediation.identity_b_fixtures import (  # noqa: E402
     ENT,
+    NOW,
     WP,
     answer_all,
     entity,
@@ -616,11 +617,20 @@ class TestTheScopeLane:
         code, planned, _ = scope("plan", "--wave", "2026-10-13")
         assert code == 0 and (planned["sites"], planned["skipped"]) == (2, 0)
 
-    def test_only_the_scope_window_asks_a_decided_site_again(self, tree: Path) -> None:
+    @pytest.mark.parametrize(
+        ("lane", "stage", "problem"),
+        [
+            ("retarget", "retarget-web", "lane retarget asks no decided site again"),
+            ("names", "spoken-model", "stage spoken-model asks no decided site again"),
+        ],
+    )
+    def test_a_lane_without_a_moved_round_asks_no_decided_site_again(
+        self, tree: Path, lane: str, stage: str, problem: str
+    ) -> None:
         args = RUN.build_parser().parse_args(
-            ["--lane", "names", "export-moved", "--stage", "name-clean-web", "--handoff", "h"]
+            ["--lane", lane, "export-moved", "--stage", stage, "--handoff", "h"]
         )
-        with pytest.raises(RUN.UsageError, match="lane names asks no decided site again"):
+        with pytest.raises(RUN.UsageError, match=problem):
             RUN.moved_round(args, tree / "identity", tree / "out", lambda: [])
 
     def test_a_stage_that_does_not_exist_is_refused(
@@ -1035,7 +1045,7 @@ class TestTheNamesLane:
         monkeypatch.setattr(NJ, "final_state", lambda *a: [])
         monkeypatch.setattr(NJ, "confirmed_renames", lambda *a: renames)
         monkeypatch.setattr(NJ, "build_clean", build)
-        monkeypatch.setattr(R, "load_contexts", lambda out: {s: {"name": s} for s in renames})
+        monkeypatch.setattr(R, "judged_contexts", lambda out: {s: {"name": s} for s in renames})
         monkeypatch.setattr(RUN, "read_only_reader", lambda: lambda sql: [])
         none, b_open = tree / "none.txt", tree / "b.txt"
         none.write_text("", encoding="utf-8")
@@ -1071,6 +1081,87 @@ class TestTheNamesLane:
         code, _, err = step("plan", "2026-12-23", none)
         assert code == 1 and "1 taken by a later wave" in err
         assert step("plan", "2026-12-24", none)[0] == 0 and planned == [["b"]]
+
+    def test_a_wave_of_names_lands_with_the_time_the_journal_gives(
+        self, tree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        from identity import common, waves
+        from identity import name_write as NW
+        from identity import names_judge as NJ
+
+        lane_dir = tree / "identity" / "names" / "clean"
+        monkeypatch.setattr(NJ, "clean_questions", lambda *a, **k: [])
+        waves.select_wave(lane_dir, "2026-12-22", ["a"], limit=1, built_at=NOW)
+        lane = NW.name_lane("name-clean", "2026-12-22")
+        cell = {"site_id": "a", "column": "name", "old_value": "x", "new_value": "y"}
+        common.write_jsonl(A.lane_dir(lane) / "PLAN.jsonl", [cell])
+        journal: list[dict[str, Any]] = []
+
+        def reader(sql: str) -> list[dict[str, Any]]:
+            if "remediation_change_log" not in sql:
+                return [{"site_id": "a", "name": "y"}]
+            assert lane.run_stamp in sql
+            return journal
+
+        monkeypatch.setattr(RUN, "read_only_reader", lambda: reader)
+        argv = ["--lane", "names", "--kind", "clean", "verify", "--wave", "2026-12-22"]
+        assert go(tree, *argv) == 1 and "the journal holds no write" in capsys.readouterr().err
+        assert waves.landed_sites(lane_dir) == {}
+        journal.append({"site_id": "a", "at": "2026-12-22 05:00:00+00"})
+        assert go(tree, *argv) == 0
+        assert waves.landed_sites(lane_dir) == {
+            "a": {"stamp": lane.run_stamp, "at": "2026-12-22 05:00:00+00"}
+        }
+
+    def test_a_name_the_review_flags_again_is_asked_again(
+        self, tree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        from identity import common
+        from identity import names_judge as NJ
+
+        from tests.remediation import test_identity_b_names as TN
+
+        web = R.stage_dir(tree / "identity", NJ.clean_spec())
+        exported = {"at": "2026-12-22 00:30:00+00"}
+
+        def questions(*_: Any, rule_made: bool = False, exclude: Any = (), **__: Any) -> list[Any]:
+            ctx = TN.context(defects=["review_finding"], exported_at=exported["at"])
+            return [] if rule_made or TN.DOLMEN in exclude else [R.Question(TN.DOLMEN, ctx)]
+
+        monkeypatch.setattr(NJ, "clean_questions", questions)
+        store(web / R.PAGES_DIR, TN.MUSEUM, html(TN.MUSEUM_TEXT))
+        keep = TN.clean("KEEP", quotes=[TN.q(TN.MUSEUM, TN.MUSEUM_TEXT)])
+
+        def ask(command: str, name: str, at: str, *options: str) -> None:
+            argv = ["--lane", "names", command, "--stage", "name-clean-web"]
+            assert go(tree, *argv, "--handoff", str(tree / name), *options) == 0
+            answer_all(tree / name, R.load_rounds(web)[-1], NJ.clean_spec(), {TN.DOLMEN: keep}, now=at)  # fmt: skip
+            assert go(tree, "--lane", "names", "import", "--stage", "name-clean-web", "--round", name) == 0  # fmt: skip
+
+        def closed(at: str) -> list[str]:
+            row = {"site_id": TN.DOLMEN, "at": at, "aspect": "name", "findings": [{}]}
+            common.write_jsonl(tree / "names.jsonl", [row])
+            argv = ["--lane", "names", "--kind", "clean", "result", "--findings"]
+            assert go(tree, *argv, str(tree / "names.jsonl")) == 0
+            path = tree / "identity" / "names" / "clean" / "CLOSING.jsonl"
+            return [r["at"] for r in common.read_jsonl(path)]
+
+        ask("export", "r1", NOW)
+        assert closed("2026-12-22T01:00:00+00:00") == [NOW], "dated by the answer"
+        assert closed("2026-12-22T08:00:00+00:00") == []
+        options = ["--findings", str(tree / "names.jsonl")]
+        moved = ["--lane", "names", "export-moved", "--stage", "name-clean-web", "--handoff"]
+        assert go(tree, *moved, str(tree / "x")) == 1
+        assert go(tree, *moved, str(tree / "x"), *options) == 1, "the export is older"
+        exported["at"] = "2026-12-22 09:00:00+00"
+        hold = tree / "open.txt"
+        hold.write_text(f"{TN.DOLMEN}\n", encoding="utf-8")
+        assert go(tree, *moved, str(tree / "x"), *options, "--hold", str(hold)) == 1
+        later = "2026-12-22T10:00:00+00:00"
+        ask("export-moved", "r2", later, *options)
+        assert closed("2026-12-22T08:00:00+00:00") == [later]
+        assert go(tree, "--lane", "names", "export", "--stage", "name-clean-web", "--handoff", "h", *options) == 1  # fmt: skip
+        assert "--findings belongs to" in capsys.readouterr().err
 
     def test_a_spoken_name_is_not_made_for_a_site_whose_name_another_lane_still_changes(
         self, tree: Path, monkeypatch: pytest.MonkeyPatch

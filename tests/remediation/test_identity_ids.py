@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from identity import ids_plan as P  # noqa: E402
 from identity import retarget_plan as RP  # noqa: E402
 from identity import rounds as R  # noqa: E402
 from identity import run as RUN  # noqa: E402
+from identity.findings import Finding, read_findings  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 
 from tests.remediation.identity_b_fixtures import (  # noqa: E402
@@ -48,6 +50,10 @@ MUSEUM_TEXT = "Limyra lies in Lycia near Finike."
 ARTICLE_TEXT = "Limyra was a small city in ancient Lycia."
 #: After D159 put both roles on the model that answers now.
 ANSWERED = "2026-12-22T02:00:00+00:00"
+#: The write's time in the journal, as Postgres prints it; the review came before the answers.
+WRITTEN = "2026-12-22 05:00:00.25+00"
+REVIEWED = "2026-12-22T01:00:00+00:00"
+REVIEWED_AGAIN = "2026-12-22T08:00:00+00:00"
 
 
 def q(url: str, quote: str) -> dict[str, str]:
@@ -55,9 +61,8 @@ def q(url: str, quote: str) -> dict[str, str]:
 
 
 def row(sid: str = A1, **over: Any) -> dict[str, Any]:
-    return site(
-        id=sid, lat=LAT, lon=LON, country="Turkey", **{"name": "Limyra Antik Kenti", **over}
-    )
+    place = {"lat": LAT, "lon": LON, "country": "Turkey"}
+    return site(id=sid, **{"name": "Limyra Antik Kenti", **place, **over})
 
 
 def context(sid: str = A1, **over: Any) -> dict[str, Any]:
@@ -73,7 +78,7 @@ def context(sid: str = A1, **over: Any) -> dict[str, Any]:
 def item(sid: str = A1, **over: Any) -> dict[str, Any]:
     return {
         "site_id": sid, "verdict": "ITEM", "qid": "Q700", "enwiki_title": "Limyra",
-        "source_url": None, "why": "Its item and its article are about the ancient city.",
+        "source_url": None, "stored_about": None, "why": "Its item and its article are about the ancient city.",
         "quotes": [q(ENT.format("Q700"), '"value": "Limyra"'), q(WP + "Limyra", ARTICLE_TEXT)], **over,
     }  # fmt: skip
 
@@ -81,9 +86,20 @@ def item(sid: str = A1, **over: Any) -> dict[str, Any]:
 def none(sid: str = A1, **over: Any) -> dict[str, Any]:
     return {
         "site_id": sid, "verdict": "NONE", "qid": None, "enwiki_title": None, "source_url": None,
-        "why": "Searched Wikidata and tr.wikipedia; only the modern village has an item.",
+        "stored_about": None, "why": "Searched Wikidata and tr.wikipedia; only the modern village has an item.",
         "quotes": [q(MUSEUM, MUSEUM_TEXT)], **over,
     }  # fmt: skip
+
+
+#: A record that carries another thing's links, and the answer's words and quotes on them.
+GENERIC = {"qids": ["Q1"], "enwiki": ["Taula"], "source_url": WP + "Taula"}
+ABOUT = {"stored_about": "Both are about a kind of monument."}
+LOST = [q(ENT.format("Q1"), "T-shaped monument"), q(WP + "Taula", "A taula is a kind of monument.")]
+
+
+def drop(data: dict[str, Any], **over: Any) -> dict[str, Any]:
+    """The answer on a `GENERIC` record: it gives up both links and quotes what they are about."""
+    return {**data, **ABOUT, "quotes": [*data["quotes"], *LOST], **over}
 
 
 def parse(data: dict[str, Any], ctx: dict[str, Any] | None = None) -> I.Answer:
@@ -109,12 +125,19 @@ def seed(pages: Path, page: bytes | None = None) -> None:
     store(pages, MUSEUM, html(MUSEUM_TEXT))
 
 
-def decide(tmp_path: Path, data: dict[str, Any], page: bytes | None = None, holders: Any = None,
+def decide(tmp_path: Path, data: dict[str, Any], page: bytes | None = None,
            ctx: dict[str, Any] | None = None, titles: Any = None) -> R.Outcome:  # fmt: skip
     seed(tmp_path / "pages", page)
     env = R.Env(Q.Library(REPO, tmp_path / "pages"), titles or TITLES)
     ctx = ctx or context()
-    return I.decide(I.parse(json.dumps(data), ctx), ctx, env, holders or {})
+    return I.decide(I.parse(json.dumps(data), ctx), ctx, env)
+
+
+def review_row(sid: str, part: str, at: str = REVIEWED) -> dict[str, Any]:
+    """A row of `site_review/run.py findings --aspect identity --out FILE`."""
+    entry = {"status": "wrong", "part": part, "quote": "q", "detail": "d"}
+    return {"site_id": sid, "name": "n", "round": 1, "at": at, "aspect": "identity",
+            "status": "wrong", "coherent": None, "detail": "d", "findings": [entry]}  # fmt: skip
 
 
 # ------------------------------------------------------------------------------ the population
@@ -141,9 +164,22 @@ class TestThePopulation:
         assert set(got) == {A1, B1, C1} and "the hamlet" in got[C1][0]
 
     def test_a_flagged_site_is_asked_and_an_unknown_one_refused(self) -> None:
-        assert C1 in I.population(self.exported(), [], [C1])
+        got = I.population(self.exported(), [], {C1: Finding(REVIEWED, "article")})
+        assert "found its English Wikipedia article wrong or unclear" in got[C1][0]
         with pytest.raises(common.IdentityError, match="1 flagged"):
-            I.population(self.exported(), [], ["gone"])
+            I.population(self.exported(), [], {"gone": Finding(REVIEWED, "item")})
+
+    @pytest.mark.parametrize("part", ["picture", "card", "description"])
+    def test_a_finding_about_another_part_is_another_lane_s(self, part: str) -> None:
+        assert C1 not in I.population(self.exported(), [], {C1: Finding(REVIEWED, part)})
+
+    def test_the_findings_are_read_with_their_part_and_time(self, tmp_path: Path) -> None:
+        path = tmp_path / "f.jsonl"
+        common.write_jsonl(path, [review_row(A1, "article")])
+        assert read_findings(path, "identity") == {A1: Finding(REVIEWED, "article")}
+        assert read_findings(None, "identity") == {}
+        with pytest.raises(common.IdentityError, match="make it with --aspect name"):
+            read_findings(path, "name")
 
     def test_the_questions_need_the_leads_of_every_site(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -217,7 +253,7 @@ class TestTheQuestion:
         assert "Q700 Limyra: ancient city; 120 m from the point" in text
         assert f"already the item of another record of the map: Other Limyra ({B1})" in text
         assert "the record carries no Wikidata item" in text
-        assert "TWO READERS" not in text and "EARLIER ANSWER" not in text
+        assert "EARLIER ANSWER" not in text
         assert "AN EARLIER ANSWER" in I.render(context(), "qid: not proven")
 
     def test_the_second_reader_is_asked_the_same_question_and_told_of_no_answer(self) -> None:
@@ -226,7 +262,7 @@ class TestTheQuestion:
         assert I.confirm_questions(asked, web) == [asked[0]]
 
     def test_the_two_open_stages_and_the_settling_one_have_their_roles(self) -> None:
-        got = {s: I.spec(s, {}).role for s in (I.WEB, I.CONFIRM, I.SETTLE)}
+        got = {s: I.spec(s).role for s in (I.WEB, I.CONFIRM, I.SETTLE)}
         assert got == {
             "ids-web": "web_verifier", "ids-confirm": "adversarial", "ids-settle": "adversarial",
         }  # fmt: skip
@@ -243,7 +279,7 @@ class TestTheAnswer:
     @pytest.mark.parametrize(
         ("data", "problem"),
         [
-            (item(verdict="MAYBE"), "is not one of ITEM, NONE"),
+            (item(verdict="MAYBE"), "is not one of ITEM, UNPLACED, NONE"),
             (item(site_id=B1), "is not this question's"),
             (item(qid="Limyra"), "not a Wikidata item id"),
             (item(qid="Q701"), "a quote cites"),
@@ -253,7 +289,12 @@ class TestTheAnswer:
             (none(quotes=[]), "at least 1 quote"),
             (none(quotes=[q(ENT.format("Q1"), "x")]), "other than Wikidata"),
             (none(source_url="https://museum.example/other"), "a quote cites the page given"),
-            (none(source_url=WP + "Limyra"), "names the article given"),
+            (none(source_url=WP + "Limyra"), "only ever the article given"),
+            (none(source_url="http://en.wikipedia.org/wiki/Limyra"), "only ever the article"),
+            (none(source_url="https://en.m.wikipedia.org/wiki/Limyra"), "only ever the article"),
+            (none(source_url="https://en.wikipedia.org/w/index.php?title=X"), "only ever the art"),
+            (item(source_url="https://en.m.wikipedia.org/wiki/Limyra"), "only ever the article"),
+            (none(**ABOUT), "null when no current item or article is given up"),
             (none(source_url=ENT.format("Q1")), "no page about the site"),
             (none(quotes=[q(MUSEUM, " Limyra ")]), "one quote has at least 8 characters"),
         ],
@@ -263,6 +304,41 @@ class TestTheAnswer:
     ) -> None:
         with pytest.raises(R.AnswerError, match=problem):
             parse(data)
+
+
+class TestAStoredLink:
+    """An answer that gives up a link the record carries shows what that link is about."""
+
+    @pytest.mark.parametrize(
+        ("data", "problem"),
+        [
+            (none(), "the answer gives up .*Q1.json, .*Taula: say what each is about"),
+            (
+                drop(none(), quotes=none()["quotes"]),
+                "stored_about: a quote cites .*Q1.json, .*Taula",
+            ),
+            (drop(none(), quotes=[*none()["quotes"], LOST[0]]), "a quote cites .*wiki/Taula$"),
+            (drop(item(), quotes=[*item()["quotes"], LOST[1]]), "a quote cites .*Q1.json$"),
+            (drop(none(), quotes=LOST), "a NONE quotes a page that describes the site"),
+        ],
+    )
+    def test_a_link_is_not_given_up_unread(self, data: dict[str, Any], problem: str) -> None:
+        with pytest.raises(R.AnswerError, match=problem):
+            parse(data, context(**GENERIC))
+
+    def test_the_article_behind_the_source_url_is_a_stored_link_too(self) -> None:
+        with pytest.raises(R.AnswerError, match="gives up .*wiki/Taula"):
+            parse(none(), context(source_url=WP + "Taula"))
+
+    def test_an_answer_that_quotes_them_parses_and_one_that_keeps_them_says_nothing(self) -> None:
+        assert parse(drop(none()), context(**GENERIC)).stored_about == ABOUT["stored_about"]
+        kept = context(qids=["Q700"], enwiki=["Limyra"], source_url=WP + "Limyra")
+        assert parse(item(), kept).stored_about is None
+
+    def test_a_spanish_or_an_other_page_may_be_the_source(self) -> None:
+        page = "https://es.wikipedia.org/wiki/Limira"
+        data = none(source_url=page, quotes=[q(page, "Limira es una ciudad antigua")])
+        assert parse(data).source_url == page
 
 
 class TestTheGates:
@@ -302,28 +378,55 @@ class TestTheGates:
         got = decide(tmp_path, none(quotes=[q(MUSEUM, "Limyra lies in Caria.")]))
         assert got.status == R.HELD and got.reason.startswith("quotes:")
 
-    def test_who_else_carries_the_item_is_recorded(self, tmp_path: Path) -> None:
-        holders = {"Q700": [{"site_id": A1, "name": "me"}, {"site_id": B1, "name": "Other"}]}
-        got = decide(tmp_path, item(), holders=holders)
-        assert got.status == R.DECIDED
-        assert got.data["carried_by"] == [{"site_id": B1, "name": "Other"}]
+    @pytest.mark.parametrize("metres", [None, 2224])
+    def test_the_right_item_that_cannot_be_placed_is_an_answer_of_its_own(
+        self, tmp_path: Path, metres: int | None
+    ) -> None:
+        """The record's own right item, without coordinates and over 1 km away: `NONE` would delete it."""
+        page = item_page(None, None) if metres is None else item_page(LAT + 0.02)
+        bare = {"Limyra": resolution("Q700", canonical_title="Limyra")}
+        stored = context(qids=["Q700"], enwiki=["Limyra"], source_url=WP + "Limyra")
+        held = decide(tmp_path, item(), page, ctx=stored, titles=bare)
+        assert held.status == R.HELD and "the answer is UNPLACED, never NONE" in held.reason
+        with pytest.raises(R.AnswerError, match="gives up .*Q700.json"):
+            parse(none(), stored)
+        got = decide(tmp_path, item(verdict="UNPLACED"), page, ctx=stored, titles=bare)
+        assert got.status == R.DECIDED, got.reason
+        assert got.data["facts"]["note"].endswith(
+            "no coordinates" if metres is None else f"P625 {metres} m from the stored point"
+        )
+
+    def test_an_item_at_the_place_is_not_unplaced(self, tmp_path: Path) -> None:
+        got = decide(tmp_path, item(verdict="UNPLACED"))
+        assert got.status == R.HELD and "lies at the site's place" in got.reason
+
+    def test_the_question_never_sends_an_item_without_coordinates_to_none(self) -> None:
+        text = I.render(context())
+        assert "Never answer NONE because an item cannot be placed" in text
+        assert "cannot be used" not in text
 
 
 # ------------------------------------------------------------------------------ the agreement
-def decision(data: dict[str, Any], status: str = R.DECIDED, **over: Any) -> dict[str, Any]:
+def decision(
+    data: dict[str, Any], status: str = R.DECIDED, at: str = ANSWERED, **over: Any
+) -> dict[str, Any]:
     quotes = [{**x, "outcome": "found", "detail": ""} for x in data["quotes"]]
     facts_ = {"label": "Limyra", "note": "Q700: P625 0 m", "article": ""} if data["qid"] else None
     return {
         "site_id": data["site_id"], "status": status, "reason": "why", "round": "r1",
-        "answered_by": "web_verifier:r1-b01",
-        "data": {"carried_by": [], "facts": facts_, **data, "quotes": quotes, **over},
+        "answered_by": "web_verifier:r1-b01", "answered_at": at,
+        "data": {"facts": facts_, **data, "quotes": quotes, **over},
     }  # fmt: skip
 
 
 class TestTheAgreement:
-    def state(self, first: Any, second: Any = None, third: Any = None) -> dict[str, Any]:
+    def state(
+        self, first: Any, second: Any = None, third: Any = None, exported: Any = None
+    ) -> dict[str, Any]:
         pack = lambda d: {} if d is None else {A1: d}  # noqa: E731
-        (got,) = I.final_state({A1: first}, pack(second), pack(third))
+        (got,) = I.final_state(
+            {A1: first}, pack(second), pack(third), exported or export_of([row(A1)])
+        )
         return got
 
     def test_two_readers_that_name_the_same_thing_settle_it(self) -> None:
@@ -341,25 +444,47 @@ class TestTheAgreement:
         first, second = decision(item()), decision(none())
         assert self.state(first, second)["reason"] == "ids-settle is not answered yet"
         got = self.state(first, second, decision(none()))
-        assert got["state"] == "none" and got["agreed"][0] is second
+        assert got["state"] == "none" and got["agreed"][0] is second and got["dissent"] is first
         assert self.state(first, second, decision(item()))["agreed"][0] is first
         other = decision(item(qid="Q701"))
         assert self.state(first, second, other)["state"] == "disputed"
 
-    def test_an_item_another_record_carries_is_a_duplicate_question(self) -> None:
-        carried = [{"site_id": B1, "name": "Other"}]
-        both = [decision(item(), carried_by=carried) for _ in range(2)]
-        got = self.state(*both)
-        assert got["state"] == "duplicate" and f"Other ({B1})" in got["reason"]
+    def test_two_readers_of_one_item_and_two_articles_differ(self) -> None:
+        got = self.state(decision(item()), decision(item(enwiki_title=None)))
+        assert got["reason"] == "ids-settle is not answered yet"
 
-    def test_only_a_disagreement_is_settled_and_shows_both_answers(self) -> None:
+    def test_a_right_item_that_cannot_be_placed_stays_open(self) -> None:
+        got = self.state(*[decision(item(verdict="UNPLACED"))] * 2)
+        assert got["state"] == "unplaced" and P.writable([got], {A1: context()}) == {}
+
+    def test_an_item_another_record_carries_is_a_duplicate_while_the_export_shows_it(self) -> None:
+        both = [decision(item())] * 2
+        shown = [row(A1), row(B1, name="Other")]
+        carried = export_of(shown, ext_ids=[ext(B1, "wikidata_qid", "Q700")])
+        got = self.state(*both, exported=carried)
+        assert got["state"] == "duplicate" and f"Other ({B1})" in got["reason"]
+        assert self.state(*both, exported=export_of(shown))["state"] == "item", "D14 has decided"
+        mine = export_of(shown, ext_ids=[ext(A1, "wikidata_qid", "Q700")])
+        assert self.state(*both, exported=mine)["state"] == "item"
+
+    def test_one_item_for_two_asked_sites_is_a_duplicate_until_one_leaves(self) -> None:
+        web = {s: decision(item(s)) for s in (A1, B1)}
+        both = export_of([row(A1), row(B1)])
+        assert [r["state"] for r in I.final_state(web, web, {}, both)] == ["duplicate"] * 2
+        assert I.final_state(web, web, {}, export_of([row(A1)]))[0]["state"] == "item"
+
+    def test_a_disagreement_is_settled_by_a_third_blind_reader(self) -> None:
         asked = [R.Question(s, context(s)) for s in (A1, B1)]
         web = {A1: decision(item()), B1: decision(none(B1))}
         confirm = {A1: decision(none()), B1: decision(none(B1))}
-        (question,) = I.settle_questions(asked, web, confirm)
-        text = I.render(question.context)
-        assert question.site_id == A1 and "TWO READERS ANSWERED" in text
-        assert "READER 1: ITEM Q700, article Limyra" in text and "READER 2: NONE" in text
+        assert I.settle_questions(asked, web, confirm) == [asked[0]]
+
+    def test_an_answer_older_than_the_one_it_confirms_stands_for_nothing(self) -> None:
+        web = decision(item(), at="2026-12-23T02:00:00+00:00")
+        got = self.state(web, decision(item()), decision(item()))
+        assert got["state"] == "waiting" and got["reason"] == "ids-confirm is not answered yet"
+        asked = [R.Question(A1, context())]
+        assert I.settle_questions(asked, {A1: web}, {A1: decision(none())}) == []
 
 
 # ------------------------------------------------------------------------------ the plan
@@ -377,10 +502,8 @@ def live(*rows: dict[str, Any], holders: dict[str, Any] | None = None) -> RP.Liv
 
 def final(data: dict[str, Any], sid: str = A1) -> dict[str, Any]:
     state = "none" if data["verdict"] == "NONE" else "item"
-    return {"site_id": sid, "state": state, "reason": "", "agreed": [decision(data)] * 2}
-
-
-GENERIC = {"qids": ["Q1"], "enwiki": ["Taula"], "source_url": WP + "Taula"}
+    return {"site_id": sid, "state": state, "reason": "", "agreed": [decision(data)] * 2,
+            "dissent": None, "answered_at": ANSWERED}  # fmt: skip
 
 
 class TestThePlan:
@@ -405,8 +528,8 @@ class TestThePlan:
 
     def test_a_wrong_link_nothing_replaces_is_removed_and_its_url_replaced_or_cleared(self) -> None:
         ctx = context(**GENERIC)
-        named = none(source_url=MUSEUM)
-        assert P.target(ctx, [decision(none()), decision(named)]) == {
+        named = decision(drop(none(), source_url=MUSEUM))
+        assert P.target(ctx, [named, named]) == {
             "wikidata_qid": None, "enwiki_title": None, "source_url": MUSEUM,
         }  # fmt: skip
         cells = P.cells(ctx, P.target(ctx, [decision(none())] * 2))
@@ -414,6 +537,45 @@ class TestThePlan:
             ("wikidata_qid", "Q1", None), ("enwiki_title", "Taula", None),
             ("source_url", WP + "Taula", None),
         ]  # fmt: skip
+
+    def test_a_page_only_one_reader_names_is_not_written(self) -> None:
+        """`source_url` reaches production on two answers like the other values, or not at all."""
+        ctx, other = context(**GENERIC), "https://register.example/limyra"
+        for urls in ((None, MUSEUM), (MUSEUM, None), (MUSEUM, other)):
+            pair = [decision(drop(none(), source_url=u)) for u in urls]
+            assert P.target(ctx, pair)["source_url"] is None, urls
+            got = {**final(none()), "agreed": pair}
+            stored = live_row(links=(("wikidata_qid", "Q1"), ("enwiki_title", "Taula")),
+                              source_url=WP + "Taula")  # fmt: skip
+            plan = P.build_links({A1: got}, {A1: ctx}, live(stored))
+            url = next(c for c in plan.links if c.kind == "source_url")
+            assert url.new_value is None and "was not agreed on" in url.evidence[0]
+            (result,) = P.result_rows([got], {A1: ctx}, {}, {}, "R")
+            assert result["sources_named"] == sorted({u for u in urls if u})
+
+    def test_the_evidence_says_who_stands_behind_each_value(self) -> None:
+        ctx = context(**GENERIC)
+        both = {**final(none()), "agreed": [decision(drop(none(), source_url=MUSEUM))] * 2}
+        assert (
+            "two independent readers give up the stored article and name this page"
+            in (P._evidence(both, "source_url", MUSEUM)[0])
+        )
+        lines = P._evidence(both, "wikidata_qid", None)
+        assert "find the stored link to be about something else" in lines[0]
+        assert f"the stored links: {ABOUT['stored_about']}" in lines
+        settled = {**both, "dissent": decision(item())}
+        lines = P._evidence(settled, "enwiki_title", None)
+        assert "two of three independent readers" in lines[0]
+        assert lines[-1].startswith("the third reader answered otherwise: ") and "Q700" in lines[-1]
+        assert P._evidence(final(item()), "source_url", WP + "Limyra")[0].endswith(
+            "the article two independent readers name"
+        )
+        assert P.target(ctx, both["agreed"])["source_url"] == MUSEUM
+
+    def test_a_site_that_is_not_settled_any_more_is_skipped(self) -> None:
+        waiting = {**final(item()), "state": "waiting", "agreed": [], "reason": "not answered"}
+        plan = P.build_links({A1: waiting}, {A1: context()}, live(live_row()))
+        assert plan.links == [] and plan.skipped[0]["reason"] == "not-settled"
 
     def test_the_step_renders_through_the_shared_statement(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -426,6 +588,10 @@ class TestThePlan:
         assert "2026-12-22_ids-links-001" in sql and "INSERT INTO site_external_ids" in sql
         wave, rows = P.L5K.delivered(1, P.step_wave("2026-12-22"))
         assert len(rows) == 2 and wave.run_stamp == "2026-12-22_ids-links-001"
+        with pytest.raises(waves.WaveError, match="a wave is planned once"):
+            P.write_links(tmp_path / "identity", "2026-12-22", RP.LinkPlan(skipped=[{"x": 1}]))
+        skips = tmp_path / "identity" / "ids" / "waves" / "2026-12-22" / P.SKIPPED_FILE
+        assert common.read_jsonl(skips) == [], "the refused plan left the skips alone"
 
     @pytest.mark.parametrize(
         ("now", "reason"),
@@ -459,32 +625,97 @@ class TestThePlan:
         assert plan.skipped == [] and len(plan.links) == 6
 
 
+def landed_at(at: str = WRITTEN) -> dict[str, dict[str, str]]:
+    return {A1: {"stamp": "stamp-1", "at": at}}
+
+
 class TestTheResult:
-    def test_what_is_closed_what_is_open_and_the_rows_for_the_goal(self) -> None:
-        asked = {A1: context(), B1: context(B1), C1: context(C1, qids=["Q700"], enwiki=["Limyra"])}
-        states = [final(item()), final(none(B1), B1), final(item(C1), C1)]
-        rows = P.result_rows(states, asked, {})
-        assert {r["site_id"]: r["closed"] for r in rows} == {A1: False, B1: True, C1: True}
-        assert P.open_identities(rows, {A1: [], "never-asked": []}) == [A1, "never-asked"]
-        assert set(P.writable(states, asked)) == {A1}
-        rows = P.result_rows(states, asked, {A1: "stamp-1"})
-        closing = {r["site_id"]: r for r in P.closing_rows(rows, "RESULT.jsonl", "now")}
-        assert {s: (r["outcome"], r["evidence"]) for s, r in closing.items()} == {
-            A1: ("fixed", {"run_stamp": "stamp-1"}),
-            B1: ("no-source", {"path": "RESULT.jsonl"}),
-            C1: ("confirmed", {"path": "RESULT.jsonl", "quote": ARTICLE_TEXT}),
+    ASKED = {
+        A1: context(),
+        B1: context(B1),
+        C1: context(C1, qids=["Q700"], enwiki=["Limyra"]),
+    }
+    FINAL = [final(item()), final(none(B1), B1), final(item(C1), C1)]
+
+    def rows(self, written: Any, found: dict[str, Finding]) -> dict[str, dict[str, Any]]:
+        got = P.result_rows(self.FINAL, self.ASKED, written, found, "RESULT.jsonl")
+        return {r["site_id"]: r for r in got}
+
+    def test_what_is_closed_and_what_is_open(self) -> None:
+        rows = self.rows({}, {})
+        assert {s: r["closed"] for s, r in rows.items()} == {A1: False, B1: True, C1: True}
+        assert {s for s, r in rows.items() if r["to_write"]} == {A1}
+        listed = list(rows.values())
+        assert P.open_identities(listed, {A1: [], "never-asked": []}) == [A1, "never-asked"]
+        assert set(P.writable(self.FINAL, self.ASKED)) == {A1}
+
+    def test_only_a_finding_of_the_review_is_closed_and_dated_by_its_evidence(self) -> None:
+        assert all(r["closing"] is None for r in self.rows(landed_at(), {}).values())
+        found = {s: Finding(REVIEWED, "item") for s in (A1, B1, C1)}
+        closing = {s: r["closing"] for s, r in self.rows(landed_at(), found).items()}
+        assert {s: (r["outcome"], r["evidence"], r["at"]) for s, r in closing.items()} == {
+            A1: ("fixed", {"run_stamp": "stamp-1"}, WRITTEN),
+            B1: ("no-source", {"path": "RESULT.jsonl"}, ANSWERED),
+            C1: ("confirmed", {"path": "RESULT.jsonl", "quote": ARTICLE_TEXT}, ANSWERED),
         }
         keys = {"site_id", "aspect", "outcome", "evidence", "by", "at"}
         assert all(set(r) == keys and r["aspect"] == "identity" for r in closing.values())
 
+    def test_a_write_that_left_the_part_the_review_named_is_a_confirmation(self) -> None:
+        """`goal_status.py` takes `fixed` only for a write to the named part."""
+        ctx = context(qids=["Q1"], enwiki=["Limyra"])
+        for part, outcome in (("item", "fixed"), ("article", "confirmed")):
+            found = {A1: Finding(REVIEWED, part)}
+            (got,) = P.result_rows([final(item())], {A1: ctx}, landed_at(), found, "R")
+            assert got["closing"]["outcome"] == outcome and got["closed"]
+
+    def test_a_finding_newer_than_the_evidence_stays_open(self) -> None:
+        rows = self.rows(landed_at(), {s: Finding(REVIEWED_AGAIN, "item") for s in (A1, B1, C1)})
+        assert all(r["closing"] is None and not r["closed"] for r in rows.values())
+        # a write older than the answers is the write of an earlier answer
+        old = self.rows(landed_at("2026-12-22 01:30:00+00"), {})[A1]
+        assert old["to_write"] and not old["closed"] and old["stamp"] is None
+
+    def test_the_sites_a_newer_finding_asks_again(self) -> None:
+        shown = {s: row(s) for s in (A1, B1, C1)}
+        newer = {s: Finding(REVIEWED_AGAIN, "item") for s in (A1, B1, C1)}
+
+        def again(written: Any, found: Any, skipped: Any = (), points: Any = shown) -> set[str]:
+            rows = list(self.rows(written, found).values())
+            return set(P.ask_again(rows, self.ASKED, found, skipped, points))
+
+        assert again({}, newer) == {B1, C1}, "the write of the first is still to come"
+        assert again({}, newer, skipped={A1}) == {A1, B1, C1}, "the wave will not write it"
+        assert again(landed_at(), newer) == {A1, B1, C1}
+        assert again(landed_at("2026-12-22 09:00:00+00"), newer) == {B1, C1}, "written after it"
+        assert again(landed_at(), {s: Finding(REVIEWED, "item") for s in newer}) == set()
+        assert again(landed_at(), newer, points={}) == set(), "no site of the map any more"
+
+    def test_an_unplaced_site_is_listed_and_asked_again_once_its_point_moves(self) -> None:
+        ctx = context(qids=["Q700"], enwiki=["Limyra"])
+        state = {**final(item(verdict="UNPLACED")), "state": "unplaced"}
+        found = {A1: Finding(REVIEWED, "item")}
+        (got,) = P.result_rows([state], {A1: ctx}, {}, found, "R")
+        assert not got["closed"] and got["closing"] is None and not got["to_write"]
+        (listed,) = P.unplaced_rows([got], {A1: ctx})
+        assert listed["item"] == "Q700" and listed["record_carries_it"] is True
+        assert P.ask_again([got], {A1: ctx}, found, (), {A1: row()}) == {}
+        assert set(P.ask_again([got], {A1: ctx}, found, (), {A1: row(lat=LAT + 1)})) == {A1}
+
     def test_the_read_back_names_what_deviates(self) -> None:
-        rows, asked = {A1: final(item())}, {A1: context()}
+        plan = P.build_links({A1: final(item())}, {A1: context()}, live(live_row())).links
         good = live_row(links=(("wikidata_qid", "Q700"), ("enwiki_title", "Limyra")))
-        assert P.landed(rows, asked, live(good), {})[0]["state"] == "landed"
-        assert P.landed(rows, asked, live(live_row()), {A1: "gone: x"})[0]["state"] == "skipped"
-        bad = P.landed(rows, asked, live(live_row()), {})[0]
+        assert P.landed(plan, live(good))[0]["state"] == "landed"
+        bad = P.landed(plan, live(live_row()))[0]
         assert bad["state"] == "deviates" and "wikidata_qid is []" in bad["detail"]
-        assert P.landed(rows, asked, live(), {})[0]["detail"] == "the site is gone"
+        assert P.landed(plan, live())[0]["detail"] == "the site is gone"
+
+    def test_a_skip_for_another_record_s_item_is_given_back_once_the_item_is_free(self) -> None:
+        goals = {A1: {"wikidata_qid": "Q700"}}
+        skips = [{"site_id": A1, "wave": "w1", "reason": reason} for reason in (P.CARRIED, "gone")]
+        assert P.released(skips, goals, {"Q700": [{"site_id": C1}]}) == set(), "a hidden record"
+        assert P.released(skips, goals, {}) == {(A1, "w1")}
+        assert P.released(skips, {}, {}) == set(), "the export still shows the duplicate"
 
 
 # ------------------------------------------------------------------------------ the command line
@@ -493,6 +724,8 @@ class TestTheLane:
     def tree(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         run = tmp_path / "identity"
         monkeypatch.setattr(QR, "OUT", tmp_path / "qid_repair")
+        # a wave is chosen after the answers it writes
+        monkeypatch.setattr(RUN, "_now", lambda: "2026-12-22T04:00:00+00:00")
         exported = export_of([row(A1), row(B1, name="Nowhere Kalesi")])
         monkeypatch.setattr(I.export, "load_export", lambda path: exported)
         common.write_jsonl(run / "DUP_DECISIONS.jsonl", [])
@@ -513,24 +746,55 @@ class TestTheLane:
     def go(self, tree: Path, *argv: str) -> int:
         return RUN.main(["--run-dir", str(tree / "identity"), "--root", str(tree), "--lane", "ids", *argv])  # fmt: skip
 
-    def stage(self, tree: Path, stage: str, texts: dict[str, Any]) -> None:
-        handoff = tree / stage
-        assert self.go(tree, "export", "--stage", stage, "--handoff", str(handoff)) == 0
+    def stage(
+        self, tree: Path, stage: str, texts: dict[str, Any], *options: str,
+        command: str = "export", now: str = ANSWERED,
+    ) -> list[str]:  # fmt: skip
+        """One round exported, answered and imported; the sites it asked."""
         out = tree / "identity" / "ids" / stage
-        (record,) = R.load_rounds(out)
-        answer_all(handoff, record, I.spec(stage, {}), texts, now=ANSWERED)
-        assert self.go(tree, "import", "--stage", stage, "--round", "r1") == 0
+        handoff = tree / f"{stage}-{len(R.load_rounds(out)) + 1}"
+        argv = [command, "--stage", stage, "--handoff", str(handoff), *options]
+        assert self.go(tree, *argv) == 0
+        record = R.load_rounds(out)[-1]
+        answer_all(handoff, record, I.spec(stage), texts, now=now)
+        assert self.go(tree, "import", "--stage", stage, "--round", record.name) == 0
+        return record.sites
+
+    def production(
+        self, monkeypatch: pytest.MonkeyPatch, state: dict[str, Any], **holders: Any
+    ) -> None:
+        """The live reads of the wave commands: the site, who carries an item, the journal."""
+
+        def reader(sql: str) -> list[dict[str, Any]]:
+            assert sql.startswith("SELECT")
+            if "remediation_change_log" in sql:
+                assert "2026-12-22_ids-links-001" in sql
+                return [{"site_id": A1, "at": WRITTEN}] if state["ext"] else []
+            return holders.get("holders", []) if "e.value AS qid" in sql else [state]
+
+        monkeypatch.setattr(RUN, "read_only_reader", lambda: reader)
+
+    def written(self, state: dict[str, Any]) -> None:
+        state["ext"] = [{"kind": "wikidata_qid", "value": "Q700"}, {"kind": "enwiki_title", "value": "Limyra"}]  # fmt: skip
+
+    def show(self, monkeypatch: pytest.MonkeyPatch, *rows: Any, at: str = "", **links: Any) -> None:
+        """A fresh export: these rows, `links` as `site id -> item`."""
+        ids_ = [ext(s, "wikidata_qid", v) for s, v in links.items()]
+        ids_ += [ext(s, "enwiki_title", "Limyra") for s in links]
+        exported = export_of(list(rows), ext_ids=ids_)
+        if at:
+            exported = replace(exported, exported_at=at)
+        monkeypatch.setattr(I.export, "load_export", lambda path: exported)
+
+    def findings(self, tree: Path, *rows: dict[str, Any]) -> list[str]:
+        common.write_jsonl(tree / "identity.jsonl", rows)
+        return ["--findings", str(tree / "identity.jsonl")]
 
     def test_two_stages_a_wave_a_step_a_read_back_and_the_lists(
         self, tree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         run, state = tree / "identity" / "ids", live_row()
-
-        def reader(sql: str) -> list[dict[str, Any]]:
-            assert sql.startswith("SELECT")
-            return [] if "e.value AS qid" in sql else [state]
-
-        monkeypatch.setattr(RUN, "read_only_reader", lambda: reader)
+        self.production(monkeypatch, state)
         texts = {A1: item(), B1: none(B1)}
         self.stage(tree, I.WEB, texts)
         assert self.go(tree, "result") == 0
@@ -542,17 +806,169 @@ class TestTheLane:
         got = json.loads(capsys.readouterr().out)
         assert got["by_state"] == {"item": 1, "none": 1} and got["to_write"] == 1
         assert (run / P.OPEN_FILE).read_text("utf-8").split() == [A1]
-        assert [r["outcome"] for r in common.read_jsonl(run / P.CLOSING_FILE)] == ["no-source"]
+        assert common.read_jsonl(run / P.CLOSING_FILE) == [], "the review found nothing to close"
 
         assert self.go(tree, "wave", "--wave", "2026-12-22") == 0
+        assert self.go(tree, "verify", "--wave", "2026-12-22") == 1
+        assert "neither planned nor skipped" in capsys.readouterr().err
         assert self.go(tree, "plan-links", "--wave", "2026-12-22") == 0
         assert (tree / "qid_repair" / "ids" / "2026-12-22" / "step-001" / "APPLY.sql").exists()
         assert self.go(tree, "verify", "--wave", "2026-12-22") == 1, "nothing is written yet"
-        state["ext"] = [{"kind": "wikidata_qid", "value": "Q700"}, {"kind": "enwiki_title", "value": "Limyra"}]  # fmt: skip
+        self.written(state)
         assert self.go(tree, "verify", "--wave", "2026-12-22") == 0
         assert self.go(tree, "result") == 0
         assert (run / P.OPEN_FILE).read_text("utf-8") == ""
-        assert waves.landed_sites(run) == {A1: "2026-12-22_ids-links-001"}
+        written = {A1: {"stamp": "2026-12-22_ids-links-001", "at": WRITTEN}}
+        assert waves.landed_sites(run) == written
+
+        # a driver that starts over after a restart: the plan is refused, the record of the write stays
+        capsys.readouterr()
+        assert self.go(tree, "plan-links", "--wave", "2026-12-22") == 1
+        assert "a wave is planned once" in capsys.readouterr().err
+        assert self.go(tree, "verify", "--wave", "2026-12-22") == 0
+        assert waves.landed_sites(run) == written
+        assert self.go(tree, "wave", "--wave", "2026-12-23") == 1, "no site is left"
+
+    def test_a_write_the_journal_does_not_hold_is_not_recorded_as_landed(
+        self, tree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        state = live_row()
+        self.production(monkeypatch, state)
+        for stage in (I.WEB, I.CONFIRM):
+            self.stage(tree, stage, {A1: item(), B1: none(B1)})
+        assert self.go(tree, "wave", "--wave", "2026-12-22") == 0
+        assert self.go(tree, "plan-links", "--wave", "2026-12-22") == 0
+        self.written(state)
+        monkeypatch.setattr(RUN, "read_only_reader", lambda: lambda sql: [] if "log" in sql else [state])  # fmt: skip
+        assert self.go(tree, "verify", "--wave", "2026-12-22") == 1
+        assert "the journal holds no write" in capsys.readouterr().err
+        assert waves.landed_sites(tree / "identity" / "ids") == {}
+
+    def test_a_duplicate_goes_on_once_d14_has_decided(
+        self, tree: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        run, two = tree / "identity" / "ids", [row(A1), row(B1, name="Nowhere Kalesi")]
+        self.show(monkeypatch, *two, row(C1, name="Twin"), **{C1: "Q700"})
+        for stage in (I.WEB, I.CONFIRM):
+            self.stage(tree, stage, {A1: item(), B1: none(B1)})
+        assert self.go(tree, "result") == 0
+        assert [r["site_id"] for r in common.read_jsonl(run / P.DUPLICATES_FILE)] == [A1]
+        assert self.go(tree, "wave", "--wave", "2026-12-22") == 1
+        self.show(monkeypatch, *two)
+        assert self.go(tree, "result") == 0
+        assert common.read_jsonl(run / P.DUPLICATES_FILE) == []
+        assert self.go(tree, "wave", "--wave", "2026-12-22") == 0
+        assert waves.load_wave(run, "2026-12-22")["sites"] == [A1]
+
+    def test_a_wave_gives_a_site_back_once_no_hidden_record_carries_its_item(
+        self, tree: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        run, holders = tree / "identity" / "ids", [{"qid": "Q700", "site_id": C1, "name": "hidden"}]
+        self.production(monkeypatch, live_row(), holders=holders)
+        for stage in (I.WEB, I.CONFIRM):
+            self.stage(tree, stage, {A1: item(), B1: none(B1)})
+        assert self.go(tree, "wave", "--wave", "2026-12-22") == 0
+        assert self.go(tree, "plan-links", "--wave", "2026-12-22") == 0
+        assert self.go(tree, "wave", "--wave", "2026-12-23") == 1, "still carried"
+        holders.clear()
+        monkeypatch.setattr(RUN, "_now", lambda: "2099-01-01T00:00:00+00:00")
+        assert self.go(tree, "wave", "--wave", "2026-12-23") == 0
+        assert waves.load_wave(run, "2026-12-23")["sites"] == [A1]
+        assert self.go(tree, "plan-links", "--wave", "2026-12-22") == 1, "a later wave has it"
+        assert self.go(tree, "plan-links", "--wave", "2026-12-23") == 0
+
+    def test_a_site_the_review_flags_again_is_asked_again_by_every_stage(
+        self, tree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        run = tree / "identity" / "ids"
+        shown = [row(A1), row(B1, name="Nowhere Kalesi")]
+        self.show(monkeypatch, *shown, **{A1: "Q700"})
+        texts, first = {A1: item(), B1: none(B1)}, self.findings(tree, review_row(A1, "item"))
+        self.stage(tree, I.WEB, texts, *first)
+        self.stage(tree, I.CONFIRM, texts)
+        monkeypatch.setattr(RUN, "_now", lambda: "2026-12-30T00:00:00+00:00")
+
+        def result(options: list[str]) -> tuple[list[Any], list[str]]:
+            assert self.go(tree, "result", *options) == 0
+            closing = common.read_jsonl(run / P.CLOSING_FILE)
+            opened = (run / P.OPEN_FILE).read_text("utf-8").split()
+            return [(r["site_id"], r["outcome"], r["at"]) for r in closing], opened
+
+        assert result(first) == ([(A1, "confirmed", ANSWERED)], []), "dated by its last answer"
+        again = self.findings(tree, review_row(A1, "item", REVIEWED_AGAIN))
+        assert result(again) == ([], [A1]), "an answer older than the review closes nothing"
+        moved = ["export-moved", "--stage", I.WEB, "--handoff", str(tree / "h9")]
+        assert self.go(tree, *moved) == 1 and "needs --findings" in capsys.readouterr().err
+        assert self.go(tree, *moved, *again) == 1 and "run export.py" in capsys.readouterr().err
+        self.show(monkeypatch, *shown, at="2026-12-22 09:00:00+00", **{A1: "Q700"})
+        t1, t2 = "2026-12-22T10:00:00+00:00", "2026-12-22T11:00:00+00:00"
+        assert self.stage(tree, I.WEB, texts, *again, command="export-moved", now=t1) == [A1]
+        assert result(again) == ([], [A1]), "the second answer is the one to the earlier question"
+        assert self.stage(tree, I.CONFIRM, texts, command="export-moved", now=t2) == [A1]
+        assert result(again) == ([(A1, "confirmed", t2)], [])
+        assert self.go(tree, *moved, *again) == 1
+        assert "no decided site is to be asked again" in capsys.readouterr().err
+
+    def test_a_site_written_and_asked_again_is_open_for_a_new_wave(
+        self, tree: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        run, state = tree / "identity" / "ids", live_row()
+        self.production(monkeypatch, state)
+        texts = {A1: item(), B1: none(B1)}
+        for stage in (I.WEB, I.CONFIRM):
+            self.stage(tree, stage, texts)
+        assert self.go(tree, "wave", "--wave", "2026-12-22") == 0
+        assert self.go(tree, "plan-links", "--wave", "2026-12-22") == 0
+        self.written(state)
+        assert self.go(tree, "verify", "--wave", "2026-12-22") == 0
+        shown = [row(A1), row(B1, name="Nowhere Kalesi")]
+        self.show(monkeypatch, *shown, at="2026-12-22 09:00:00+00", **{A1: "Q700"})
+        again = self.findings(tree, review_row(A1, "item", REVIEWED_AGAIN))
+        lost = [q(ENT.format("Q700"), "Limyra"), q(WP + "Limyra", ARTICLE_TEXT)]
+        gone = {A1: none(**ABOUT, quotes=[*none()["quotes"], *lost])}
+        late = "2026-12-22T10:00:00+00:00"
+        self.stage(tree, I.WEB, gone, *again, command="export-moved", now=late)
+        self.stage(tree, I.CONFIRM, gone, command="export-moved", now=late)
+        assert self.go(tree, "result", *again) == 0
+        (got,) = [r for r in common.read_jsonl(run / P.RESULT_FILE) if r["site_id"] == A1]
+        assert got["to_write"] and got["stamp"] is None, "the first write is of the earlier answer"
+        assert self.go(tree, "wave", "--wave", "2026-12-23") == 0
+        assert waves.load_wave(run, "2026-12-23")["sites"] == [A1]
+
+    def test_the_goal_status_takes_the_closing_file_as_it_is(
+        self, tree: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The hand-over: three findings (written, unplaced and none) beside sites the review found
+        nothing wrong with; `goal_status.py close` proves every row of the file or appends none."""
+        goal = pytest.importorskip("goal_status", reason="goal_status.py is another builder's")
+        run, state = tree / "identity" / "ids", live_row()
+        self.production(monkeypatch, state)
+        rows = [review_row(A1, "article"), review_row(B1, "picture")]
+        options = self.findings(tree, *rows)
+        for stage, more in ((I.WEB, options), (I.CONFIRM, [])):
+            self.stage(tree, stage, {A1: item(), B1: none(B1)}, *more)
+        for command in ("wave", "plan-links"):
+            assert self.go(tree, command, "--wave", "2026-12-22") == 0
+        self.written(state)
+        assert self.go(tree, "verify", "--wave", "2026-12-22") == 0
+        assert self.go(tree, "result", *options) == 0
+        closing = common.read_jsonl(run / P.CLOSING_FILE)
+        assert [r["site_id"] for r in closing] == [A1], "the picture is the picture lane's"
+        campaign = tree / "campaign"
+        reviewed = {A1: {"status": "wrong", "part": "article", "detail": "d"}, B1: {"status": "wrong", "part": "picture", "detail": "d"}}  # fmt: skip
+        common.write_jsonl(campaign / goal.REVIEW, [
+            {"site_id": s, "name": s, "round": 1, "at": REVIEWED, "aspects": {"identity": found}}
+            for s, found in reviewed.items()
+        ])  # fmt: skip
+        journal = [
+            {"id": n, "applied_at": WRITTEN, "run_stamp": "2026-12-22_ids-links-001",
+             "table_name": "site_external_ids", "column_name": "value", "row_pk": f"{A1}/{kind}",
+             "site_id": A1}
+            for n, kind in enumerate(("wikidata_qid", "enwiki_title"))
+        ]  # fmt: skip
+        got = goal.close(campaign, closing, root=tree, read=lambda sql: journal,
+                         clock=lambda: "2026-12-22T06:00:00+00:00")  # fmt: skip
+        assert got["appended"] == 1 and got["outcomes"] == {"fixed": 1}
 
     def test_an_unknown_command_of_the_lane_is_refused(
         self, tree: Path, capsys: pytest.CaptureFixture[str]

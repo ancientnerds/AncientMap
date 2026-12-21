@@ -59,6 +59,7 @@ from wc.answers import url_problem  # noqa: E402 - the project's source rule for
 
 from identity import answers as A  # noqa: E402
 from identity import common, export, name_write, names_triage  # noqa: E402
+from identity.findings import Finding, current, later  # noqa: E402
 from identity.prompts import (  # noqa: E402
     cache_entries,
     cache_section,
@@ -91,6 +92,16 @@ WIKI_HOSTS = (
     "wikidata.org",
     "wikimedia.org",
     "wikivoyage.org",
+    "wikisource.org",
+    "wiktionary.org",
+    "wikiquote.org",
+    "wikibooks.org",
+    "wikiversity.org",
+    "fandom.com",
+    "wikia.com",
+    "wikia.org",
+    "miraheze.org",
+    "wikidot.com",
     "ancientnerds.com",
 )
 #: What a name taken from an English source may not show itself.
@@ -674,12 +685,14 @@ def final_state(
 ) -> list[dict[str, Any]]:
     """Where every asked site stands: `keep` (the web verdict KEEP), `confirmed` (a rename the
     re-check confirmed), `rejected`, `waiting-for-recheck` or `held`. A rule-made suggestion has no
-    web decision: it is `confirmed`, `rejected` or `waiting-for-recheck` on the re-check alone."""
+    web decision: it is `confirmed`, `rejected` or `waiting-for-recheck` on the re-check alone. A
+    re-check answered before the web answer read another proposal and stands for nothing."""
     out = []
+    of_web = current(recheck, web)
     for sid in sorted({*web, *rule_sites}):
         second = recheck.get(sid)
         if sid in web and sid not in rule_sites:
-            decision = web[sid]
+            decision, second = web[sid], of_web.get(sid)
             if decision["status"] != DECIDED:
                 out.append({"site_id": sid, "source": MODEL, "state": "held"})
                 continue
@@ -700,33 +713,72 @@ def final_state(
 def closing_rows(
     final: Sequence[Mapping[str, Any]],
     web: Mapping[str, Mapping[str, Any]],
-    asked: Mapping[str, Mapping[str, Any]],
-    written: Mapping[str, str],
+    recheck: Mapping[str, Mapping[str, Any]],
+    written: Mapping[str, Mapping[str, str]],
+    found: Mapping[str, Finding],
     evidence: str,
-    at: str,
 ) -> list[dict[str, Any]]:
-    """What became of the names the site review found wrong or unclear, as `goal_status.py close
-    --from` reads it: `fixed` with the run stamp of the rename (`written`), `confirmed` with a quote
-    for a name an answer keeps on a page it quotes, `no-source` for one kept because nothing citable
-    names the site otherwise. A rejected, held or waiting name stays open. `evidence` is the file of
-    the web answers, which holds the quotes."""
+    """What became of the names the site review found wrong or unclear (`found`), as `goal_status.py
+    close --from` reads it: `fixed` with the run stamp of the rename (`written`), `confirmed` with a
+    quote for a name an answer keeps on a page it quotes, `no-source` for one kept because nothing
+    citable names the site otherwise. Each is dated by that write or that answer, and one that is not
+    later than the finding closes nothing. A rejected, held or waiting name stays open. `evidence` is
+    the file of the web answers, which holds the quotes."""
     out = []
     for r in final:
         sid = r["site_id"]
-        if "review_finding" not in asked[sid]["defects"]:
+        if sid not in found:
             continue
-        row = {"site_id": sid, "aspect": "name", "by": "identity/names", "at": at}
-        if sid in written:
-            out.append({**row, "outcome": "fixed", "evidence": {"run_stamp": written[sid]}})
+        row = {"site_id": sid, "aspect": "name", "by": "identity/names"}
+        proof: dict[str, str]
+        if r["state"] == "confirmed" and _landed(sid, written, recheck):
+            at, outcome, proof = written[sid]["at"], "fixed", {"run_stamp": written[sid]["stamp"]}
         elif r["state"] == "keep":
-            quotes = web[sid]["data"]["quotes"]
-            if quotes:
-                quote = max((q["quote"] for q in quotes), key=len)
-                out.append(
-                    {**row, "outcome": "confirmed", "evidence": {"path": evidence, "quote": quote}}
-                )
-            else:
-                out.append({**row, "outcome": "no-source", "evidence": {"path": evidence}})
+            at, outcome, proof = web[sid]["answered_at"], "no-source", {"path": evidence}
+            if quotes := web[sid]["data"]["quotes"]:
+                outcome = "confirmed"
+                proof = {**proof, "quote": max((q["quote"] for q in quotes), key=len)}
+        else:
+            continue
+        if later(at, found[sid].at):
+            out.append({**row, "outcome": outcome, "evidence": proof, "at": at})
+    return out
+
+
+def _landed(
+    sid: str,
+    written: Mapping[str, Mapping[str, str]],
+    recheck: Mapping[str, Mapping[str, Any]],
+) -> bool:
+    """Whether the rename the re-check confirmed is the one that was written."""
+    return sid in written and later(written[sid]["at"], recheck[sid]["answered_at"])
+
+
+def ask_again(
+    final: Sequence[Mapping[str, Any]],
+    web: Mapping[str, Mapping[str, Any]],
+    recheck: Mapping[str, Mapping[str, Any]],
+    written: Mapping[str, Mapping[str, str]],
+    found: Mapping[str, Finding],
+    skipped: Collection[str],
+) -> dict[str, tuple[str, str]]:
+    """`site -> (why, since when)`: the settled names the review flagged after their last answer, for a
+    moved round. A confirmed rename that is still to be written is not asked again (its write closes
+    the finding) unless a wave skipped it (`skipped`)."""
+    out = {}
+    for r in final:
+        sid, state = r["site_id"], r["state"]
+        if sid not in found or state in ("held", "waiting-for-recheck"):
+            continue
+        if state == "confirmed":
+            landed = _landed(sid, written, recheck)
+            if not landed and sid not in skipped:
+                continue
+            if landed and later(written[sid]["at"], found[sid].at):
+                continue
+        last = web[sid] if state == "keep" else recheck[sid]
+        if later(found[sid].at, last["answered_at"]):
+            out[sid] = (f"review {found[sid].at}", found[sid].at)
     return out
 
 

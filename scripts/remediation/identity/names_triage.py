@@ -13,7 +13,8 @@ Two defects need more than the name on its own (campaign of 2026-12-21): `foreig
 word for the kind of the thing anywhere in the name ("Myra Antik Kenti", "El Rey Zona
 Arqueologica"), is not raised for a name that is itself the item's English label or article title
 (`english_form`); and `review_finding` marks the names the site review found wrong or unclear
-(`--flagged FILE`, one site id per line), which are asked whatever the plain tests say.
+(`--findings FILE`, the rows of `site_review/run.py findings --aspect name --out`), which are asked
+whatever the plain tests say.
 
 **Spoken name** (`SPOKEN_RULE.jsonl`). The short name the Short's closing line says: the name
 without `, qualifier`, parentheses and trailing numerals, then the shortest attested English form
@@ -40,6 +41,7 @@ for _root in (str(_HERE.parents[3]), str(_HERE.parents[1])):
         sys.path.insert(0, _root)
 
 from identity import common, entities, export  # noqa: E402
+from identity.findings import read_findings  # noqa: E402
 
 TRIAGE_OUTPUT = "NAMES_TRIAGE.jsonl"
 SPOKEN_OUTPUT = "SPOKEN_RULE.jsonl"
@@ -526,15 +528,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="D23 name triage and rule-made spoken names.")
     parser.add_argument("--root", type=Path, default=None, help="main checkout (default: found)")
     parser.add_argument(
-        "--flagged",
+        "--findings",
         type=Path,
         default=None,
-        help="the sites whose name the site review found wrong or unclear, one id per line",
+        help="the site review's name findings (`site_review/run.py findings --aspect name --out`)",
     )
     args = parser.parse_args(argv)
     run = common.run_dir(args.root)
     exported = export.load_export(run / common.EXPORT_FILE)
-    flagged = set(common.read_ids(args.flagged)) if args.flagged else set()
+    flagged = set(read_findings(args.findings, "name"))
     triage, spoken, counts = build(exported, entities.default_store(args.root), flagged=flagged)
     common.write_jsonl(run / TRIAGE_OUTPUT, triage)
     common.write_jsonl(run / SPOKEN_OUTPUT, spoken)

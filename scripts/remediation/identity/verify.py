@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +57,24 @@ def cell_deviations(
                 f"{cell['new_value']!r}"
             )
     return out
+
+
+def written_at(
+    site_ids: Collection[str], stamp: str, read: Callable[[str], list[dict[str, Any]]]
+) -> dict[str, str]:
+    """`site -> when the journal says `stamp` wrote it`. A planned site without a journal row was not
+    written by this wave, whatever production holds. Read-only."""
+    rows = read(
+        "SELECT l.site_id_ref::text AS site_id, max(l.applied_at)::text AS at "
+        f"FROM remediation_change_log l WHERE l.run_stamp = {sql_literal(stamp)} GROUP BY 1"
+    )
+    at = {r["site_id"]: r["at"] for r in rows}
+    missing = sorted(set(site_ids) - set(at))
+    if missing:
+        raise common.IdentityError(
+            f"the journal holds no write of {stamp} to {len(missing)} planned site(s): {missing[:3]}"
+        )
+    return {sid: at[sid] for sid in site_ids}
 
 
 def wave_report(deviations: Sequence[str], planned: int) -> dict[str, Any]:

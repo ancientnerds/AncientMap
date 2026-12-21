@@ -1,6 +1,6 @@
 # Playbook: lane ids - missing and wrong links, parents, foreign names
 
-Written 2026-12-21 for the campaign of `GOAL_2026-12-21.md`. Parts 2 to 5 run in this order: the links first,
+Written 2026-12-21, revised 2026-12-22 after its review, for the campaign of `GOAL_2026-12-21.md`. Parts 2 to 5 run in this order: the links first,
 because the parents and the names are judged against a site's item and article. For the parents and the
 names, the playbook of 2026-11-10
 (`output/remediation/final-2026-10-08/drivers/d23-names-d25-parents/PLAYBOOK.md`, "OLD PB") stays the
@@ -11,7 +11,7 @@ Measured read-only on 2026-12-21 (fresh export into a scratch folder, 4,866 visi
 
 | part | population |
 |---|---|
-| ids | 387 sites: 359 without a Wikidata item, 22 with links D14 found wrong, 20 generic titles ("Theatre", "Taula"), overlaps counted once; plus what the site review flags |
+| ids | 387 sites: 359 without a Wikidata item, 22 with links D14 found wrong, 20 generic titles ("Theatre", "Taula"), overlaps counted once; plus the sites whose article or item the site review flags |
 | parents | 351 pairs, 171 parents, 330 children: 182 pairs by name, 226 by the Wikidata harvest, 169 only by Wikidata |
 | names | 716 with a defect, 433 of them only a comma qualifier (not asked), 283 hard; 72 of the hard ones already are an English form (not asked), so 211; plus what the site review flags |
 
@@ -43,21 +43,47 @@ mkdir -p $D/briefs $D/logs
 - Do not `git add` a `PLAN.jsonl` (it trips gitleaks).
 - Stop and report when a spot check (section 6) finds two or more wrong rows of ten.
 
-## 1. The two lists of the site review, and a fresh export
+## 1. The findings of the site review, and a fresh export
 
-`findings` belongs to builder `review`. Give both lists for the whole campaign the same names; a later review
-round makes a new list, and the commands below run again with it.
+`findings` belongs to builder `review`. The two files carry when each site was reviewed and, for an identity,
+which part is wrong; every command below reads them, so give them the same names for the whole campaign. After
+a later review round make them again, then `export.py`, then section 1b.
 
 ```bash
-$PY scripts/remediation/site_review/run.py findings --run $REVIEW --aspect identity --ids $D/identity.txt
-$PY scripts/remediation/site_review/run.py findings --run $REVIEW --aspect name --ids $D/names.txt
+$PY scripts/remediation/site_review/run.py findings --run $REVIEW --aspect identity --out $D/identity.jsonl
+$PY scripts/remediation/site_review/run.py findings --run $REVIEW --aspect name --out $D/names.jsonl
 $PY $I/export.py                                      # one read-only production read -> $RUN/EXPORT.jsonl
 ```
+
+The ids lane takes only the identity findings about the part `article` or `item`. One about the description,
+the card or the picture is that lane's to close, and does not make the identity open here.
 
 Never run `export.py`, `funnel.py`, `names_triage.py`, `parents.py` or `dup_judge.py decisions` while a parent
 or name round is exported and not imported, or between a name `result` and its last `plan`: both read those
 files again. The rounds of the ids lane keep their own contexts and do not mind.
-A flagged id that is not visible any more is refused by name: take it out of the list.
+A site with a finding that is not visible any more is refused by name: take its line out of the file.
+
+**1b. A site the review flags again** after its answer is not closed by that answer. `result` counts such sites
+as `ask_again`; they are asked in a moved round, on the export made after the review:
+
+```bash
+$PY $I/run.py --lane ids candidates --findings $D/identity.jsonl
+$PY $I/run.py --lane ids export-moved --stage ids-web --handoff $H/ids-web-r3 --findings $D/identity.jsonl
+#   brief, answer, validate, import as in 2.2, then the later stages, each only if it has something to ask:
+$PY $I/run.py --lane ids export-moved --stage ids-confirm --handoff $H/ids-confirm-r3
+$PY $I/run.py --lane ids export-moved --stage ids-settle --handoff $H/ids-settle-r3
+```
+
+A moved round holds the sites asked before; a plain `export` holds those never asked, so run both for a stage
+that has both. The names lane does the same (`$HOLD` as in section 5):
+
+```bash
+$PY $I/names_triage.py --findings $D/names.jsonl
+$PY $I/run.py --lane names export-moved --stage name-clean-web --handoff $H/d23-name-clean-web-r3 --findings $D/names.jsonl $HOLD
+$PY $I/run.py --lane names export-moved --stage name-clean-recheck --handoff $H/d23-name-clean-recheck-r3 --findings $D/names.jsonl $HOLD
+```
+
+The round number in a directory name is only a label; the import takes the round `export-moved` prints.
 
 ## 2. ids: the item and the article
 
@@ -65,13 +91,13 @@ A flagged id that is not visible any more is refused by name: take it out of the
 again after an interruption). They stand in the question and are never an answer.
 
 ```bash
-$PY $I/run.py --lane ids candidates --flagged $D/identity.txt
+$PY $I/run.py --lane ids candidates --findings $D/identity.jsonl
 ```
 
 **2.2 First answer.** 5 sites per batch, about 78 batches; use `--pilot 25` for the first round.
 
 ```bash
-$PY $I/run.py --lane ids export --stage ids-web --handoff $H/ids-web-r1 --flagged $D/identity.txt --pilot 25
+$PY $I/run.py --lane ids export --stage ids-web --handoff $H/ids-web-r1 --findings $D/identity.jsonl --pilot 25
 $PY $I/run.py --lane ids brief --stage ids-web --round r1 --batch-id r1-b01 > $D/briefs/ids-web-r1-b01.txt
 $PY $OH validate --dir $H/ids-web-r1                  # "missing" names what is still open
 $PY $I/run.py --lane ids import --stage ids-web --round r1
@@ -79,10 +105,19 @@ $PY $I/run.py --lane ids status --stage ids-web
 $PY $I/run.py --lane ids export-reask --stage ids-web --handoff $H/ids-web-r2   # held answers, at most twice
 ```
 
-After the pilot, the same `export` without `--pilot` and with a new handoff directory asks the rest. An `ITEM`
-is held when a quote is not on its page, the item or its article is more than 1 km from the point or has no
-coordinates, the title is a redirect or another item's article, or the item has an English article the answer
-left out.
+After the pilot, the same `export` without `--pilot` and with a new handoff directory asks the rest. The
+verdicts:
+
+| verdict | says | written |
+|---|---|---|
+| `ITEM` | this item (and article) is about exactly this site and lies within 1 km of the point | yes |
+| `UNPLACED` | the item is about exactly this site, but has no coordinates or lies over 1 km away | never; stays open |
+| `NONE` | no item is about this site | removes the links the record carries |
+
+An answer that gives up the record's current item or article says in `stored_about` what that link is about and
+quotes its page; without that it is refused in shape, so nothing is deleted unread. An answer is held when a
+quote is not on its page, an `ITEM` is not at the place or an `UNPLACED` is, the title is a redirect or another
+item's article, or the item has an English article the answer left out.
 
 **2.3 Second answer.** The same question for every decided site, `NONE` too, by the role `adversarial`. The
 prompt does not say that there is a first answer; the agent must not be told and must not be one that answered
@@ -96,7 +131,8 @@ $PY $I/run.py --lane ids import --stage ids-confirm --round r1
 $PY $I/run.py --lane ids export-reask --stage ids-confirm --handoff $H/ids-confirm-r2
 ```
 
-**2.4 Third answer**, only where the two differ; it is shown both. Two of three decide.
+**2.4 Third answer**, only where the two differ. It is the same question again: neither the prompt nor the agent
+is told of the two answers. Two of three decide, and the journal names the reader who said otherwise.
 
 ```bash
 $PY $I/run.py --lane ids export --stage ids-settle --handoff $H/ids-settle-r1
@@ -107,26 +143,35 @@ $PY $I/run.py --lane ids import --stage ids-settle --round r1
 
 `REFUSED: no question to ask` in 2.4 means that no two answers differ.
 
-**2.5 Result.** Run it after every import and after every wave, always with the same `--flagged`.
+**2.5 Result.** Run it after every import and after every wave, always with the same `--findings`.
 
 ```bash
-$PY $I/run.py --lane ids result --flagged $D/identity.txt
+$PY $I/run.py --lane ids result --findings $D/identity.jsonl
 ```
 
 It writes into `$RUN/ids/`:
 
-- `RESULT.jsonl`: where every asked site stands (`item`, `none`, `duplicate`, `disputed`, `held`, `waiting`),
-  with both answers' reasons and quotes;
-- `DUPLICATES.jsonl`: the item found is another visible record's. Not written; the pair goes to D14 (one site
-  under two records, or the other record's item is wrong);
+- `RESULT.jsonl`: where every asked site stands (`item`, `none`, `unplaced`, `duplicate`,
+  `disputed`, `held`, `waiting`), with both answers' reasons and quotes, and `sources_named`: the pages about
+  the site the readers named;
+- `DUPLICATES.jsonl`: the item found is another visible record's, or two asked sites were given the same one.
+  Not written; the pair goes to D14 (one site under two records, or the other record's item is wrong). Once
+  D14 has merged the pair or freed the item, `export.py` and `result` make the site `item`, and the next
+  `wave` takes it;
+- `UNPLACED.jsonl`: the item is known and cannot be placed. `record_carries_it` says whether the record has it
+  already. Over 1 km: the point or the item's coordinates are wrong, which is the location lane's; once the
+  point has moved, a new export asks the site again (1b). Without coordinates: the orchestrator decides on the
+  quotes and closes the finding by hand;
 - `OPEN_IDENTITY.txt`: the sites whose identity is not settled in production. This is the `--hold` of the
   names, and the list the picture lane takes as open identities;
-- `CLOSING.jsonl`: for the goal status, section 7;
+- `CLOSING.jsonl`: for the goal status, section 7: only the sites with a finding, each dated by its write or by
+  its last answer;
 - `WAVE_SKIPS.jsonl`: what a wave did not write, and why.
 
 **2.6 The write**, at most 100 sites a wave. An answer inserts a missing row, replaces a wrong one or removes
 one nothing replaces. `source_url` changes only when it is an English Wikipedia article other than the one
-found: to that article, to the page the readers named, or to empty.
+found: to that article, to the page both readers named, or to empty. A page only one of them named is not
+written; it stands in `sources_named` for the fields lane.
 
 ```bash
 $PY $I/run.py --lane ids wave --wave $W
@@ -138,15 +183,20 @@ $SLOT --stamp "${W}_ids-links-001" -- $PY $I/run.py --lane ids step apply --wave
 $PY $I/run.py --lane ids step verify --wave $W
 $PY $I/run.py --lane ids step rehearse-rollback --wave $W
 $PY $I/run.py --lane ids verify --wave $W             # records the landed sites; exit 0 = 0 deviations
-$PY $I/run.py --lane ids result --flagged $D/identity.txt
+$PY $I/run.py --lane ids result --findings $D/identity.jsonl
 ```
 
 One command per call, and stop at the first exit code that is not 0. `rehearse`, `probe-guards` and
 `rehearse-rollback` open a transaction on production and roll it back: keep them out of the night window and
 away from another lane's write (put `$SLOT --` in front of them too when another lane writes). The step
-directory is `output/remediation/qid_repair/ids/<W>/step-001`, and it is never planned twice. A site skipped
-as `changed-since-the-question`, `item-carried-by-another-site` or `item-planned-for-another-site` stays in
-`OPEN_IDENTITY.txt`; it is not taken into another wave and goes to the orchestrator (the last two are D14's).
+directory is `output/remediation/qid_repair/ids/<W>/step-001`. A wave is planned once: a second `plan-links` is
+`REFUSED: ... a wave is planned once` with nothing written. After a restart do not plan again; run `step verify`:
+exit 0 says the write has landed (go on with `rehearse-rollback` and `verify`), else go on at `step check`.
+`verify` may be run again at any time; it reads the wave's own plan and the journal.
+Every skipped site stays in `OPEN_IDENTITY.txt`. One skipped as `item-carried-by-another-site` or
+`item-planned-for-another-site` is D14's, and a later `wave` takes it once production shows no other carrier.
+One asked again since (1b) is open for a new wave too. One skipped as `changed-since-the-question` goes to the
+orchestrator.
 
 **2.7 The other names of the new items**, once after the last wave (Wikidata; report first, then `--apply`):
 
@@ -166,7 +216,7 @@ After the last ids wave has landed:
 ```bash
 $PY $I/export.py
 $PY $I/funnel.py --fetch                              # the new items join the local harvest (Wikidata)
-$PY $I/names_triage.py --flagged $D/names.txt
+$PY $I/names_triage.py --findings $D/names.jsonl
 $PY $I/parents.py
 ```
 
@@ -220,7 +270,7 @@ $PY $I/run.py --lane names export --stage name-clean-recheck --handoff $H/d23-na
 $PY $I/run.py --lane names brief --stage name-clean-recheck --round r1 --batch-id r1-b01 > $D/briefs/name-clean-recheck-r1-b01.txt
 $PY $OH validate --dir $H/d23-name-clean-recheck-r1
 $PY $I/run.py --lane names import --stage name-clean-recheck --round r1
-$PY $I/run.py --lane names --kind clean result
+$PY $I/run.py --lane names --kind clean result --findings $D/names.jsonl
 $PY $I/run.py --lane names --kind clean wave --wave $W $HOLD
 $PY $I/run.py --lane names --kind clean plan --wave $W $HOLD
 ```
@@ -248,7 +298,7 @@ $SLOT --stamp "name-clean-alias-$W-001" -- $PY $C $N/alias/chunk-001 --apply
 $PY $C $N/alias/chunk-001 --readback
 $PY $C $N/alias/chunk-001 --rehearse-rollback
 $PY $I/run.py --lane names --kind clean verify --wave $W    # records the landed sites
-$PY $I/run.py --lane names --kind clean result
+$PY $I/run.py --lane names --kind clean result --findings $D/names.jsonl
 ```
 
 The spoken names (`--kind spoken`) are not part of this lane. If they are made later: a comma-only name that
@@ -268,9 +318,11 @@ $PY scripts/remediation/goal_status.py close --from $RUN/ids/CLOSING.jsonl
 $PY scripts/remediation/goal_status.py close --from $RUN/names/clean/CLOSING.jsonl
 ```
 
-`fixed` carries the write's run stamp, `confirmed` and `no-source` the evidence file; two `NONE` answers are
-`no-source`. `close` appends nothing when one row fails: it names the row, usually a site reviewed again after
-the write, or one the review has not reached yet. Both files are made new by every `result`.
+The files hold rows only for sites with a finding in `$D/identity.jsonl` and `$D/names.jsonl`. `fixed` carries
+the write's run stamp and time, and only when the write changed the part the finding names; `confirmed` and
+`no-source` carry the evidence file and the time of the last answer; two `NONE` answers are `no-source`. A row is
+the same in every `result`, so one that was appended before counts as known. `close` appends nothing when one row
+fails and names it: then the findings are older than the review - make them again, then `result`.
 
 - To D14: `$RUN/ids/DUPLICATES.jsonl` and the two carried-item skips of the waves.
 - To the cards: every renamed site, because its card may still say the old name.
