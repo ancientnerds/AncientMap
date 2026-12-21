@@ -378,9 +378,7 @@ def main(argv: list[str] | None = None) -> int:
         elif command == "prune-pictures":
             _print(FL.prune_pictures(run))
         elif command == "prune-handoff":
-            _print(
-                [SG.prune_handoff(run, handoff, _picture_specs(run)) for handoff in args.handoff]
-            )
+            _print(SG.prune_handoffs(run, args.handoff, _picture_specs(run)))
         elif command == "pool":
             _print(FL.pool(run, args.old_run))
         elif command == "pool-picks":

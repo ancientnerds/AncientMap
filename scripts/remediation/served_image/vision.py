@@ -16,6 +16,11 @@ when it is picked. A category file that is no still picture (a PDF, a video, a s
 lists them all) or whose rendering Commons does not serve is listed in `EXPORT_REPLACE.json`
 (`unavailable`, by site), never shown and never a reason to stop.
 
+**Stage `served-confirm`** (population `review` only) asks the replacement question once more, word
+for word, of another agent that knows nothing of the first answer. A picture is moved or removed on
+two answers: the served one has them from the review and the check, every other one gets its second
+here (`candidate_verdict`, read by `plan.py`).
+
 **Which served images are checked (`--population`).** The design of 2026-09-26 sent only the
 images the pre-check could not confirm. Measured before any code relied on it (200-site sample,
 docs/procedures/WD2_SERVED_IMAGE_AND_SCOPE.md): of the 10 served images the fresh acceptance judged
@@ -50,7 +55,7 @@ import hashlib
 import json
 import sys
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -70,10 +75,17 @@ from phase3.run import read_jsonl  # noqa: E402 - the one JSONL reader
 from pipeline.video.shorts_select import vlm_bytes  # noqa: E402
 from served_image import precheck as PC  # noqa: E402
 from served_image import state as ST  # noqa: E402
-from served_image.commons import OK, Commons, Unfetchable, picture_url  # noqa: E402
+from served_image.commons import (  # noqa: E402
+    OK,
+    Commons,
+    Unfetchable,
+    Unreachable,
+    picture_url,
+)
 
 STAGE_CHECK = "served-check"
 STAGE_REPLACE = "served-replace"
+STAGE_CONFIRM = "served-confirm"
 CHECK_PER_BATCH = 12
 REPLACE_IMAGES_PER_BATCH = 36
 MEMBERS_CAP = 12
@@ -126,6 +138,15 @@ EXPORT_CHECK = "EXPORT_CHECK.json"
 EXPORT_REPLACE = "EXPORT_REPLACE.json"
 CHECK = "CHECK.jsonl"
 REPLACE = "REPLACE.jsonl"
+QUESTIONS_CONFIRM = "QUESTIONS_CONFIRM.jsonl"
+EXPORT_CONFIRM = "EXPORT_CONFIRM.json"
+CONFIRM = "CONFIRM.jsonl"
+#: Each stage's questions, export record and answers in the run directory.
+STAGE_FILES = {
+    STAGE_CHECK: (QUESTIONS_CHECK, EXPORT_CHECK, CHECK),
+    STAGE_REPLACE: (QUESTIONS_REPLACE, EXPORT_REPLACE, REPLACE),
+    STAGE_CONFIRM: (QUESTIONS_CONFIRM, EXPORT_CONFIRM, CONFIRM),
+}
 
 GALLERY_CANDIDATE = "gallery"
 COMMONS_CANDIDATE = "commons"
@@ -660,21 +681,39 @@ def review_result(check: Mapping[str, Any]) -> str:
 
     A view of the region or an example of the type stays when it is the owner's own link. Otherwise
     the picture is denied only when both say it is not this site: one the review could only call
-    unclear has a single verdict against it and waits for another check (`review.derive_second`).
-    An address that serves no picture needs no second verdict - there is nothing to keep."""
-    verdict = check["verdict"]
+    unclear has a single verdict against it and waits for another check (`review.unsettled`).
+    An address that answers without a picture (HTTP 404) needs no second verdict - there is nothing
+    to keep. One that could not be reached may be back in an hour: it is gone when the check of the
+    next run cannot reach it either."""
+    verdict, first = check["verdict"], check["first_verdict"]
     if verdict == DEPICTS:
         return SHOWS_SITE
     if verdict == UNFETCHABLE:
-        return DENIED
+        return UNSETTLED if check["unreachable"] and first != UNFETCHABLE else DENIED
     if verdict == REGION_OR_TYPE and check["owner_linked"]:
         return OWNER_KEPT
-    return UNSETTLED if check["first_verdict"] == UNCLEAR else DENIED
+    return UNSETTLED if first in (UNCLEAR, UNFETCHABLE) else DENIED
+
+
+def candidate_verdict(first: str, second: str) -> str:
+    """What two independent answers say of one candidate: the verdict both give; `region_or_type`,
+    the weaker one, when both are against it for different reasons; `UNSETTLED` when one says it
+    depicts the site and the other does not."""
+    if first == second:
+        return first
+    return UNSETTLED if DEPICTS in (first, second) else REGION_OR_TYPE
+
+
+def needs_confirmation(rep: Mapping[str, Any]) -> bool:
+    """Whether a replacement answer can move or remove a picture beside the served one: it picked
+    one, or it judged a row of the gallery."""
+    kinds = {c["kind"] for c in rep["candidates_shown"]}
+    return rep["pick"] is not None or GALLERY_CANDIDATE in kinds
 
 
 def is_owner_link(served: Mapping[str, Any], context: Mapping[str, Any]) -> bool:
-    """Whether the served picture is the one the owner linked by hand in 2025: the same Commons
-    file, or the same address of a picture that is no Commons file."""
+    """Whether a picture (its `file` and `url`) is the one the owner linked by hand in 2025: the
+    same Commons file, or the same address of a picture that is no Commons file."""
     file, url = context["owner_link_file"], context["owner_link_url"]
     return (file is not None and served["file"] == file) or (bool(url) and served["url"] == url)
 
@@ -763,7 +802,13 @@ def export_check(
             except Unfetchable as exc:
                 behind = file_behind(pictures, served, source, exc)
                 if behind is None:
-                    unfetchable.append({"site_id": sid, "url": source, "error": str(exc)})
+                    gone = {"site_id": sid, "url": source, "error": str(exc)}
+                    if context is not None:
+                        gone |= {
+                            "unreachable": isinstance(exc, Unreachable),
+                            "context": dict(context[sid]),
+                        }
+                    unfetchable.append(gone)
                     continue
                 repair, data = behind
                 source = repair["render_url"]
@@ -1040,6 +1085,55 @@ def export_replace(
     }
 
 
+def export_confirm(run: Path, handoff: Path) -> dict[str, Any]:
+    """The replacement questions of a review run once more, for a second agent per site.
+
+    Asked is every question whose first answer can move or remove a picture (`needs_confirmation`):
+    the same prompt and the same pictures, under batch ids of their own (`confirm-NNN`), so the two
+    answers can be told apart. Nothing of the first answer is shown."""
+    population = check_population(run)
+    if population != REVIEW:
+        raise ST.StateError(f"a {population} run has no {STAGE_CONFIRM} stage")
+    verify_precheck(run)
+    shown = Path(json.loads((run / EXPORT_REPLACE).read_text(encoding="utf-8"))["handoff"])
+    answers = {row["site_id"]: row for row in read_jsonl(run / REPLACE)}
+    if handoff.resolve() == shown.resolve():
+        raise ST.StateError(f"{handoff} holds the first answers: the second agent needs its own")
+    questions: list[ReplaceQuestion] = []
+    batches: dict[str, list[str]] = {}
+    for first in _questions(run, STAGE_REPLACE).values():
+        if not needs_confirmation(answers[first.site_id]):
+            continue
+        batch_id = first.batch_id.replace("replace-", "confirm-")
+        question = replace(first, batch_id=batch_id)
+        for c in question.candidates:
+            write_once(handoff / c.image, (shown / c.image).read_bytes(), source=str(shown))
+        OH.export(
+            handoff,
+            batch_id=batch_id,
+            stage=STAGE_CONFIRM,
+            label=question.site_id,
+            field="served_image",
+            prompt=question.prompt(),
+        )
+        questions.append(question)
+        batches.setdefault(batch_id, []).append(question.site_id)
+    digest = ST.write_text_once(
+        run / QUESTIONS_CONFIRM, ST.jsonl_text(q.as_json() for q in questions)
+    )
+    summary = {
+        "handoff": str(handoff),
+        "prompt_id": REPLACE_PROMPT_ID,
+        "role": population_role(population),
+        "questions": len(questions),
+        "questions_sha256": digest,
+        "replace_sha256": ST.file_sha256(run / REPLACE),
+        "batches": batches,
+    }
+    ST.write_text_once(run / EXPORT_CONFIRM, ST.json_text(summary))
+    return {"questions": len(questions), "batches": len(batches)}
+
+
 def check_population(run: Path) -> str:
     """The population the run's check stage was exported for (`ALL` when it has no check stage)."""
     path = run / EXPORT_CHECK
@@ -1069,16 +1163,15 @@ def run_sites(run: Path) -> list[str] | None:
 
 # ------------------------------------------------------------------------------ the agent's aids
 def _questions(run: Path, stage: str) -> dict[tuple[str, str], Any]:
+    rows = read_jsonl(run / STAGE_FILES[stage][0])
     if stage == STAGE_CHECK:
-        rows = read_jsonl(run / QUESTIONS_CHECK)
         return {(r["batch_id"], r["site_id"]): CheckQuestion(**r) for r in rows}
-    rows = read_jsonl(run / QUESTIONS_REPLACE)
     return {(r["batch_id"], r["site_id"]): ReplaceQuestion.from_json(r) for r in rows}
 
 
 def stage_of(run: Path, handoff: Path) -> str:
     """Which stage's handoff this is, by the export record that names it."""
-    for stage, name in ((STAGE_CHECK, EXPORT_CHECK), (STAGE_REPLACE, EXPORT_REPLACE)):
+    for stage, (_, name, _) in STAGE_FILES.items():
         path = run / name
         if path.is_file():
             record = json.loads(path.read_text(encoding="utf-8"))
@@ -1182,8 +1275,19 @@ def brief(run: Path, handoff: Path, batch_id: str, role: str | None = None) -> s
 
 
 # ------------------------------------------------------------------------------ import
+def _review_fields(served: Mapping[str, Any], context: Mapping[str, Any]) -> dict[str, Any]:
+    """What a check row of a review run carries beside the answer: the first verdict and the owner's
+    link, both as the question named them."""
+    return {
+        "first_verdict": context["earlier_verdict"],
+        "owner_linked": is_owner_link(served, context),
+        "owner_link_file": context["owner_link_file"],
+        "owner_link_url": context["owner_link_url"],
+    }
+
+
 def import_stage(run: Path, stage: str, role: str | None = None) -> dict[str, Any]:
-    """Every answer of the stage, validated, re-prompted and parsed, into CHECK/REPLACE.jsonl.
+    """Every answer of the stage, validated, re-prompted and parsed, into its result file.
 
     With a `role` every answer must have been recorded in it (`answered_by` = `<role>:<agent>`) by
     the role's registered model; an answer that names another role or carries another model's stamp
@@ -1191,18 +1295,19 @@ def import_stage(run: Path, stage: str, role: str | None = None) -> dict[str, An
     model's stamp (`roles.answer_problem`). A recheck run is bound to `RECHECK_ROLE`
     (`bound_role`): a `role` that differs is refused, and with none given the bound role applies."""
     role = bound_role(run, stage, role)
-    record_path = run / (EXPORT_CHECK if stage == STAGE_CHECK else EXPORT_REPLACE)
+    questions_name, export_name, result_name = STAGE_FILES[stage]
+    record_path = run / export_name
     if not record_path.is_file():
         raise ST.StateError(f"{record_path} does not exist - export the stage first")
     record = json.loads(record_path.read_text(encoding="utf-8"))
-    if stage == STAGE_REPLACE and record["questions"] == 0:
+    if stage != STAGE_CHECK and record["questions"] == 0:
         raise ST.StateError(
             f"{record_path.name}: the export asked nothing - there is nothing to import; `plan` "
             "goes on without it"
         )
     verify_precheck(run)
     handoff = Path(record["handoff"])
-    questions_file = run / (QUESTIONS_CHECK if stage == STAGE_CHECK else QUESTIONS_REPLACE)
+    questions_file = run / questions_name
     if ST.file_sha256(questions_file) != record["questions_sha256"]:
         raise ST.StateError(f"{questions_file} is not the file the export recorded")
     manifest: dict[tuple[str, str], dict[str, Any]] = {}
@@ -1260,8 +1365,7 @@ def import_stage(run: Path, stage: str, role: str | None = None) -> dict[str, An
         if stage == STAGE_CHECK:
             base["repair"] = None if question.repair is None else dict(question.repair)
             if record["population"] == REVIEW:
-                base["first_verdict"] = question.context["earlier_verdict"]
-                base["owner_linked"] = is_owner_link(question.served, question.context)
+                base |= _review_fields(question.served, question.context)
         else:
             base["candidates_shown"] = [asdict(c) for c in question.candidates]
         out.append(base | parsed)
@@ -1291,9 +1395,10 @@ def import_stage(run: Path, stage: str, role: str | None = None) -> dict[str, An
                     "basis": f"{gone['url']} serves no picture ({gone['error']})",
                 }
             )
-    digest = ST.write_text_once(
-        run / (CHECK if stage == STAGE_CHECK else REPLACE), ST.jsonl_text(out)
-    )
+            if record["population"] == REVIEW:
+                out[-1] |= _review_fields(served[gone["site_id"]], gone["context"])
+                out[-1]["unreachable"] = gone["unreachable"]
+    digest = ST.write_text_once(run / result_name, ST.jsonl_text(out))
     counts: dict[str, int] = {}
     for row in out:
         key = row["verdict"] if stage == STAGE_CHECK else ("pick" if row["pick"] else "no pick")

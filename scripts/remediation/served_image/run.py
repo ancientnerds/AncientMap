@@ -38,12 +38,21 @@
     run.py context        --run-dir R --import GEOJSON --wiki-cache DIR
                                                D15: the recheck's context per hero ->
                                                R/CONTEXT.jsonl (production read-only, Wikipedia)
-    run.py derive-review  --run-dir R --review REVIEWDIR --import GEOJSON [--identity-open FILE]
+    run.py derive-review  --run-dir R --review REVIEWDIR --import GEOJSON [--ledger FILE]
                                                the shown pictures the site review called wrong or
                                                unclear -> R/OTHER_SITE_HEROES.jsonl, R/SITES.txt
                                                (then context, export-check --population review) and
                                                R/REVIEW_NOT_ASKED.jsonl: the owner's own links
-                                               that stay, and the sites that changed since
+                                               that stay, the sites that changed since, those whose
+                                               identity is open and those an earlier run beside R
+                                               has asked
+    run.py identity-open  --run-dir R --review REVIEWDIR [--ledger FILE] --out FILE
+                                               the sites R shows whose identity the review doubts
+                                               and no `fixed` or `confirmed` row settled since
+    run.py export-confirm --run-dir R --handoff H-confirm
+                                               a review run: the replacement questions once more,
+                                               for a second agent (then brief, check-answer,
+                                               `import-confirm --run-dir R`, and only then `plan`)
     run.py derive-second  --run-dir R --first-run F
                                                the pictures the review run F left unsettled ->
                                                the same two files: F's check is the first verdict,
@@ -52,8 +61,9 @@
                                                -> R/REVIEW_OUTCOMES.jsonl, the closing rows of
                                                `goal_status.py close` (--chunk: the accepted ones)
     run.py prune-pictures --run-dir R --handoff H-replace
-                                               after `plan`: deletes the replacement stage's
-                                               candidate pictures and the run's Commons downloads
+                                               after `plan`: deletes the candidate pictures of
+                                               that handoff (H-confirm: one more call) and the
+                                               run's Commons downloads
     run.py no-image-report --run-dir R
                                                -> R/NO_IMAGE_REPORT.jsonl, R/NO_IMAGE_SUMMARY.json:
                                                every curated site that serves no image with the
@@ -190,15 +200,25 @@ def cmd_derive_sites(run: Path, verdicts_run: Path) -> dict[str, Any]:
     return RC.write_derivation(run, heroes)
 
 
-def cmd_derive_review(
-    run: Path, review: Path, source: Path, identity_open: Path | None
-) -> dict[str, Any]:
+def cmd_derive_review(run: Path, review: Path, source: Path, ledger: Path | None) -> dict[str, Any]:
     state = ST.load_read(run / READ)
     owner_links = IH.join_import(state, IH.read_import(source))
-    waiting = () if identity_open is None else RC.read_sites(identity_open)
+    rows, snapshot = RV.read_review(review)
+    waiting = RV.identity_open(rows, [] if ledger is None else read_jsonl(ledger))
+    asked = RV.asked_before(run, review)
     return RV.write_derivation(
-        run, *RV.pictures_to_ask(state, *RV.read_review(review), owner_links, waiting)
+        run, *RV.pictures_to_ask(state, rows, snapshot, owner_links, waiting, asked), review
     )
+
+
+def cmd_identity_open(run: Path, review: Path, ledger: Path | None, out: Path) -> dict[str, Any]:
+    """A list the driver makes anew before each stage: it shrinks as identities are settled."""
+    state = ST.load_read(run / READ)
+    rows, _ = RV.read_review(review)
+    closed = [] if ledger is None else read_jsonl(ledger)
+    sites = sorted(RV.identity_open(rows, closed) & set(state.sites))
+    out.write_text("".join(f"{sid}\n" for sid in sites), encoding="utf-8", newline="\n")
+    return {"reviewed": len(rows), "identity_open": len(sites)}
 
 
 def cmd_derive_second(run: Path, first: Path) -> dict[str, Any]:
@@ -255,6 +275,9 @@ def main(argv: list[str] | None = None) -> int:
         ("derive-sites", "D15: the live heroes a served-image run judged other_site"),
         ("context", "D15: the recheck's context of each of those heroes"),
         ("derive-review", "the shown pictures the site review called wrong or unclear"),
+        ("identity-open", "the sites whose identity the site review doubts and nothing settled"),
+        ("export-confirm", "a review run's replacement questions for a second agent"),
+        ("import-confirm", "parse every second answer into CONFIRM.jsonl"),
         ("derive-second", "the pictures an earlier review run left unsettled"),
         ("review-outcomes", "what a review run settled, as rows for goal_status.py close"),
         ("prune-pictures", "delete the candidate pictures of a planned run"),
@@ -275,7 +298,7 @@ def main(argv: list[str] | None = None) -> int:
             default=None,
             help="a file of site ids, one per line: only these sites (D15)",
         )
-    for name in ("brief", "import-check", "import-replace"):
+    for name in ("brief", "import-check", "import-replace", "import-confirm"):
         commands[name].add_argument(
             "--role",
             default=None,
@@ -284,15 +307,18 @@ def main(argv: list[str] | None = None) -> int:
             "different role is refused, and with none given that role applies",
         )
     commands["derive-sites"].add_argument("--verdicts-run", required=True, type=Path)
-    commands["derive-review"].add_argument(
-        "--review", required=True, type=Path, help="the site review's run directory"
-    )
-    commands["derive-review"].add_argument(
-        "--identity-open",
-        type=Path,
-        default=None,
-        help="a file of site ids, one per line: their identity is not settled, so they are not asked",
-    )
+    for name in ("derive-review", "identity-open"):
+        commands[name].add_argument(
+            "--review", required=True, type=Path, help="the site review's run directory"
+        )
+        commands[name].add_argument(
+            "--ledger",
+            type=Path,
+            default=None,
+            help="the campaign's LEDGER.jsonl: an identity finding it closes since is settled "
+            "(leave it out while the file does not exist)",
+        )
+    commands["identity-open"].add_argument("--out", required=True, type=Path)
     commands["derive-second"].add_argument("--first-run", required=True, type=Path)
     commands["review-outcomes"].add_argument(
         "--chunk", type=Path, action="append", default=[], help="a chunk that is applied; repeat it"
@@ -307,7 +333,14 @@ def main(argv: list[str] | None = None) -> int:
         required=True,
         help="the shared Wikipedia cache (main checkout: output/remediation/final-2026-10-08/wiki_cache)",
     )
-    for name in ("export-check", "export-replace", "brief", "check-answer", "prune-pictures"):
+    for name in (
+        "export-check",
+        "export-replace",
+        "export-confirm",
+        "brief",
+        "check-answer",
+        "prune-pictures",
+    ):
         commands[name].add_argument("--handoff", required=True, type=Path)
     commands["export-check"].add_argument(
         "--population",
@@ -343,7 +376,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "derive-sites":
             _print(cmd_derive_sites(run, args.verdicts_run))
         elif args.command == "derive-review":
-            _print(cmd_derive_review(run, args.review, args.source, args.identity_open))
+            _print(cmd_derive_review(run, args.review, args.source, args.ledger))
+        elif args.command == "identity-open":
+            _print(cmd_identity_open(run, args.review, args.ledger, args.out))
+        elif args.command == "export-confirm":
+            _print(V.export_confirm(run, args.handoff))
         elif args.command == "derive-second":
             _print(cmd_derive_second(run, args.first_run))
         elif args.command == "review-outcomes":
@@ -363,6 +400,8 @@ def main(argv: list[str] | None = None) -> int:
             _print(V.import_stage(run, V.STAGE_CHECK, args.role))
         elif args.command == "import-replace":
             _print(V.import_stage(run, V.STAGE_REPLACE, args.role))
+        elif args.command == "import-confirm":
+            _print(V.import_stage(run, V.STAGE_CONFIRM, args.role))
         elif args.command == "plan":
             _print(PL.write_plan(run))
         elif args.command == "no-image-report":

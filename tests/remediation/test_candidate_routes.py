@@ -141,6 +141,19 @@ class TestTheWikipediaImages:
             commons.wikipedia_images("Troy")
         assert asked == ["tr.wikipedia.org", "en.wikipedia.org"]
 
+    @pytest.mark.parametrize("space", ["Datei", "Archivo", "Fichier", "Файл"])
+    def test_the_file_namespace_of_an_edition_is_no_part_of_the_name(
+        self, tmp_path: Path, space: str
+    ) -> None:
+        """The API names the files of an article in the edition's own words."""
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            images = [{"ns": 6, "title": f"{space}:Foto A: Süden.jpg"}]
+            return httpx.Response(200, json={"query": {"pages": [self._page(images=images)]}})
+
+        commons = CM.Commons(tmp_path, _client(handler), pace=0)
+        assert commons.wikipedia_images("Monte", "de")["files"] == ["Foto A: Süden.jpg"]
+
     def test_the_language_editions_share_one_pace(self, tmp_path: Path) -> None:
         now, waits = [0.0], []
 
@@ -435,6 +448,23 @@ class TestTheRoutes:
         # the same name again, or with accents only, is asked once; a language outside the list never
         assert sum("intitle:" in a for a in commons.asked) == 3
         assert not any("Чече" in a for a in commons.asked)
+
+    def test_a_spelling_with_accents_is_asked_as_a_category_of_its_own(self) -> None:
+        commons = FakeCommons()
+        commons.categories["Xultún"] = ["Stela.jpg"]
+        labels = {"es": "Xultún", "fr": "Xultun"}
+        aliases = {"en": [f"Alias {i}" for i in range(CS.MAX_ITEM_NAMES)]}  # they fill the limit
+        result = CS.site_candidates(
+            commons,
+            site(name="Xultun", qid="Q9"),
+            floor=FLOOR,
+            entities=Store({"Q9": item(labels=labels, aliases=aliases)}),
+        )
+        assert routes_of(result) == {"Stela.jpg": "item_name"}
+        assert [a for a in commons.asked if "ult" in a] == [
+            "Xultun filetype:bitmap", 'intitle:"Xultun" filetype:bitmap', "category:Xultun",
+            "category:Xultún",
+        ]  # fmt: skip
 
     def test_a_researched_local_name_is_not_asked_again_as_the_items(self) -> None:
         commons = FakeCommons()

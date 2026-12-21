@@ -88,6 +88,10 @@ class Unfetchable(CommonsError):
     is a `CommonsError` that stops the command, to be run again."""
 
 
+class Unreachable(Unfetchable):
+    """The connection failed (`REFUSED`): the host is gone, or the network was for a moment."""
+
+
 #: The HTTP answers that say the resource will not be served to us, whenever we ask.
 GONE_STATUSES = frozenset({400, 401, 403, 404, 410, 451})
 #: The transport failures that say the host refuses us, not that it is slow.
@@ -168,7 +172,7 @@ class Commons:
         try:
             response = self.client.get(url)
         except REFUSED as exc:
-            raise Unfetchable(f"{url}: {type(exc).__name__}: {exc}") from exc
+            raise Unreachable(f"{url}: {type(exc).__name__}: {exc}") from exc
         except httpx.HTTPError as exc:
             raise CommonsError(f"{url}: {type(exc).__name__}: {exc}") from exc
         if response.status_code in GONE_STATUSES:
@@ -470,7 +474,11 @@ class Commons:
                 entry = {
                     "missing": False,
                     "lead": canonical_file(lead) if lead else None,
-                    "files": [canonical_file(i["title"]) for i in page.get("images") or []],
+                    # the edition names its file namespace in its own language (Datei:, Archivo:)
+                    "files": [
+                        canonical_file(i["title"].split(":", 1)[1])
+                        for i in page.get("images") or []
+                    ],
                 }
             self._save("wikipedia_images", {key: entry})
         return dict(entry)

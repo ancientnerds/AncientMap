@@ -317,32 +317,32 @@ class TestThePruningOfAHandoff:
         self, tmp_path: Path
     ) -> None:
         run, handoff, spec = self._imported(tmp_path)
-        got = SG.prune_handoff(run, handoff, [_other_spec(), spec])
+        (got,) = SG.prune_handoffs(run, [handoff], [_other_spec(), spec])
         assert got["stage"] == "tiny-stage" and got["pictures"] == 1 and got["bytes"] > 0
         assert not (handoff / "images").exists()
         assert OH.validate(handoff).ok  # the answers stay provable: the hashes are in the questions
         with pytest.raises(SG.StageError, match="nothing to prune"):
-            SG.prune_handoff(run, handoff, [spec])
+            SG.prune_handoffs(run, [handoff], [spec])
 
     def test_a_stage_that_is_not_imported_keeps_them(self, tmp_path: Path) -> None:
         spec = _tiny_spec()
         run, handoff, _ = _tiny_export(tmp_path, spec)
         with pytest.raises(SG.StageError, match="import the stage first"):
-            SG.prune_handoff(run, handoff, [spec])
+            SG.prune_handoffs(run, [handoff], [spec])
         (run / spec.result_file).write_text("", encoding="utf-8")
         with pytest.raises(SG.StageError, match="answers 0 of 1"):
-            SG.prune_handoff(run, handoff, [spec])
+            SG.prune_handoffs(run, [handoff], [spec])
         assert (handoff / "images" / "tiny-1.jpg").is_file()
 
     def test_another_handoff_and_a_shared_one_are_refused(self, tmp_path: Path) -> None:
         run, handoff, spec = self._imported(tmp_path)
         with pytest.raises(SG.StageError, match="the handoff of no stage"):
-            SG.prune_handoff(run, tmp_path / "elsewhere", [spec])
+            SG.prune_handoffs(run, [handoff, tmp_path / "elsewhere"], [spec])
         OH.export(
             handoff, batch_id="b-002", stage="another", label="x", field="another", prompt="p"
         )
         with pytest.raises(SG.StageError, match=r"holds questions of \['another'\] too"):
-            SG.prune_handoff(run, handoff, [spec])
+            SG.prune_handoffs(run, [handoff], [spec])
         assert (handoff / "images").is_dir()
 
 

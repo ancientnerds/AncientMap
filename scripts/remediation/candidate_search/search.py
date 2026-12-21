@@ -235,25 +235,32 @@ def item_names(entity: Mapping[str, Any]) -> list[str]:
     return [name for name in (values[0], *en_aliases(entity), *values[1:]) if name]
 
 
-def _names_of(site: Mapping[str, Any], of_the_item: Sequence[str] = ()) -> list[tuple[str, str]]:
-    """`(name, route)` of every name the site is searched under: its own, the researched local ones,
-    then the first `MAX_ITEM_NAMES` new ones of its item, each once (compared folded)."""
-    out: list[tuple[str, str]] = []
+def _names_of(
+    site: Mapping[str, Any], of_the_item: Sequence[str] = ()
+) -> list[tuple[str, str, bool]]:
+    """`(name, route, new)` of every name the site is searched under: its own, the researched local
+    ones, then the first `MAX_ITEM_NAMES` new ones of its item, each once. `new` is False for another
+    spelling of a name already listed (accents: Xultun, Xultún): a search finds the same files for
+    both, but a category answers only to its exact title."""
+    out: list[tuple[str, str, bool]] = []
     seen: set[str] = set()
+    spelled: set[str] = set()
     pairs = [(str(site.get("name") or ""), ROUTE_NAME)]
     pairs += [(str(n), ROUTE_LOCAL_NAME) for n in site.get("local_names") or ()]
     pairs += [(n, ROUTE_ITEM_NAME) for n in of_the_item]
     asked_of_the_item = 0
     for name, route in pairs:
         cleaned = " ".join(name.split())
-        if not cleaned or fold(cleaned) in seen:
+        if not cleaned or cleaned.casefold() in spelled:
             continue
-        if route == ROUTE_ITEM_NAME:
+        new = fold(cleaned) not in seen
+        if new and route == ROUTE_ITEM_NAME:
             if asked_of_the_item == MAX_ITEM_NAMES:
-                break
+                continue
             asked_of_the_item += 1
         seen.add(fold(cleaned))
-        out.append((cleaned, route))
+        spelled.add(cleaned.casefold())
+        out.append((cleaned, route, new))
     return out
 
 
@@ -341,8 +348,8 @@ def named_files(
             ROUTE_RESEARCHED_CATEGORY,
             f'in the Commons category "{category}", found by the identity research',
         )
-    for name, route in _names_of(site, item_names(entity)):
-        for query, why in terms(name):
+    for name, route, new in _names_of(site, item_names(entity)):
+        for query, why in terms(name) if new else ():
             _take(found, seen, commons.search(query, HITS_PER_QUERY), route, why)
         _take(
             found,

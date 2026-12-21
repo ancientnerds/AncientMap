@@ -14,6 +14,7 @@ What is new against OLD PB:
 | wrong pictures | the site review looks at every picture; `derive-review` makes its findings the input of the re-check chain. OLD PB part F (the 178 MiniMax heroes) is not run: the review covers them, and stage 01 holds no site back |
 | search | the geotag route runs for every point, sourced or not; the article images of up to 8 other Wikipedias; up to 6 names of the Wikidata item (aliases and other languages). About 3 more name queries and 3 more article queries per site |
 | replacement prompt | `served-replace-v3`; a stage exported under v2 is still read and imported as v2 |
+| two answers per change | a review run asks the replacement question of two agents (`export-confirm`); a new hero, a new thumbnail and every row that leaves the gallery rest on both |
 | disk | `prune-handoff` per imported stage, `served_image/run.py prune-pictures` per planned run, and at most two D17 stages with pictures on disk (the code refuses the third) |
 
 Measured read-only on 2026-12-21: 4,866 shown sites; 947 without any picture; 9 with a third-party
@@ -28,8 +29,10 @@ thumbnail only; 128 with an uncredited Commons thumbnail only (D59); 47 live her
   before every export and before every `fetch`.
 - One fresh agent per batch; the brief is its whole prompt. Web stages: at most 3 agents over all
   lanes. Picture stages without web: at most 6.
-- No picture for a site whose identity is open (GOAL section 2): `--identity-open` in part A, and the
-  same file is taken out of the stage list in part C.
+- No new picture for a site whose identity is open (GOAL section 2). Open is a site whose identity the
+  review calls wrong or unclear while `$LEDGER` holds no later `fixed` or `confirmed` row for it.
+  `derive-review` (part A) works that out itself; part C takes the same list from `identity-open`.
+  Leave `--ledger $LEDGER` out of both only while that file does not exist: then every such site is open.
 - Every wave starts with a spot check: 10 of 100 written pictures are looked at by an agent outside
   the lane. Below 95 % right the lane stops.
 - `REFUSED: ...` is never repaired by deleting a record. Record files are written once.
@@ -49,6 +52,7 @@ SI=$R/served_image/run.py;  JR=$R/candidate_search/judge_run.py
 IH=$R/import_hero/run.py;   IW=$R/import_hero/insert_writer.py;  CW=$R/gallery_audit/chunk_writer.py
 DRV=output/remediation/final-2026-12-21/drivers/images
 REVIEW=output/remediation/final-2026-12-21/review
+LEDGER=output/remediation/final-2026-12-21/LEDGER.jsonl
 WIKI=output/remediation/final-2026-10-08/wiki_cache
 IMPORT=data/raw/ancient_nerds/ancient_nerds_original.geojson
 OLD=output/remediation/candidate_search/candidates-2026-10-06
@@ -91,15 +95,31 @@ another agent. (An answer on a review picture is `image_adversarial`'s; no other
 | --- | --- | --- | --- |
 | wrong: other_place | `other_site` | `depicts` | stays, `confirmed` |
 | wrong: not_the_site, region_or_type | `region_or_type` | `other_site` or `region_or_type` | replaced or removed |
-| unclear, or wrong: unreadable | `unclear` | `other_site` or `region_or_type` | `unsettled`: one verdict only, a second run asks again (A15) |
+| unclear, or wrong: unreadable | `unclear` | `other_site` or `region_or_type` | `unsettled`: one verdict only, a second run asks again (A17) |
 | any, and the picture is the owner's own link of 2025 | as above | `region_or_type` | stays, listed, `owner` |
 | region_or_type (wrong or unclear), owner's own link | - | not asked | stays, listed in `REVIEW_NOT_ASKED.jsonl`, `owner` |
 
-An address that serves no picture at all needs no second verdict.
+An address that answers without a picture (HTTP 404, 410 ...) needs no second verdict. One that could
+not be reached is `unsettled`: it counts as gone when the run of A17 cannot reach it either.
 
-Run it per finished block of the review, and after the last block once for D15: `derive-sites` then
-names only the heroes of that list that are still live. A run directory must be named `served-image-<date>` with one letter or `-name` behind it: the name is the
-journal stamp.
+The other pictures of a site whose shown picture is denied are judged by two agents that get the same
+question and know nothing of each other (A9 to A14):
+
+| the two agents say | result |
+| --- | --- |
+| both `depicts` | may become the main picture: a gallery row first, else the Commons file |
+| both against it | with a new main picture an `other_site` leaves the gallery and a region view stays below; without one both leave |
+| both against it, `region_or_type` by at least one, the owner's own link | stays, listed in `chunks/STAYS.jsonl` |
+| one for, one against | stays, listed in `chunks/STAYS.jsonl`; when the page falls back on it (outcome `removed`), A17 asks again |
+
+Run it per finished block of the review. `$REVIEW/REVIEW.jsonl` keeps the rows of every earlier block:
+`derive-review` looks at the runs beside `$S` and does not ask a finding twice (reason `an earlier run
+has asked this finding`, with its result). A result `no answer imported yet` names a run that is not
+finished: finish it, or delete its directory and derive again.
+
+After the last block run it once for D15: `derive-sites` then names only the heroes of that list that
+are still live. A run directory must be named `served-image-<date>` with one letter or `-name` behind
+it: the name is the journal stamp.
 
 ```bash
 S=output/remediation/served_image/served-image-<date>-review1
@@ -109,28 +129,32 @@ HS=output/remediation/handoff/served-image-<date>-review1
 | step | command | done / refused |
 | --- | --- | --- |
 | A1 | `$PY $SI read --run-dir $S` | prints sites and images |
-| A2 | `$PY $SI derive-review --run-dir $S --review $REVIEW --import $IMPORT --identity-open $DRV/IDENTITY_OPEN.txt` (leave the last option out when no identity is open; an empty file is refused) | prints `sites`, `first_verdicts`, `not_asked` by reason. `"sites": 0` writes no `SITES.txt`: go to A14 |
-| A2 for D15 | `$PY $SI derive-sites --run-dir $S --verdicts-run $S0930`, run name `...-os47`, population `recheck` in A6, no A14/A15 | `"heroes": 47` |
+| A2 | `$PY $SI derive-review --run-dir $S --review $REVIEW --import $IMPORT --ledger $LEDGER` | prints `sites`, `first_verdicts`, `not_asked` by reason. `"sites": 0` writes no `SITES.txt`: go to A16, without `--chunk` |
+| A2 for D15 | `$PY $SI derive-sites --run-dir $S --verdicts-run $S0930`, run name `...-os47`; then A3 to A15 as they stand (population `review`: `recheck` would move a hero on one answer), and A17 when `EXPECTED.jsonl` holds `removed` | `"heroes": 47` at most |
 | A3 | `refresh $S/SITES.txt` | `exit 0 0`: the offsite copy holds every file of these sites |
 | A4 | `$PY $SI precheck --run-dir $S --sites $S/SITES.txt` | `PRECHECK.jsonl` |
 | A5 | `$PY $SI context --run-dir $S --import $IMPORT --wiki-cache $WIKI` | one Wikipedia request per site |
 | A6 | `$PY $SI export-check --run-dir $S --handoff $HS-check --population review --sites $S/SITES.txt` | prints `questions`, `unfetchable` |
 | A7 | agent loop on `$HS-check` (web, 12 per batch) | validate ok |
 | A8 | `$PY $SI import-check --run-dir $S` | `CHECK.jsonl` |
-| A9 | `$PY $SI export-replace --run-dir $S --handoff $HS-replace --sites $S/SITES.txt` | prints `failed`, `questions`, `without_candidates`. `"questions": 0`: skip A10, A11 |
+| A9 | `$PY $SI export-replace --run-dir $S --handoff $HS-replace --sites $S/SITES.txt` | prints `failed`, `questions`, `without_candidates`. `"questions": 0`: skip A10 to A13 |
 | A10 | agent loop on `$HS-replace` (web) | validate ok |
 | A11 | `$PY $SI import-replace --run-dir $S` | `REPLACE.jsonl` |
-| A12 | `$PY $SI plan --run-dir $S`, then `$PY $SI prune-pictures --run-dir $S --handoff $HS-replace` | `chunks/`; the candidate pictures are gone |
-| A13 | per chunk: section 6.2, then `$PY $SI accept --run-dir $S --chunk $S/chunks/chunk-001` | exit 0 = 0 deviations |
-| A14 | `$PY $SI review-outcomes --run-dir $S --chunk $S/chunks/chunk-001` (one `--chunk` per accepted chunk) | `REVIEW_OUTCOMES.jsonl`; prints `closing` and `open` |
-| A14b | `$PY $R/goal_status.py close --from $S/REVIEW_OUTCOMES.jsonl` (built on `build/2026-12-21-review`, needs that merge; the rows have the shape it reads) | `appended`; one row it cannot prove = nothing is appended |
-| A15 | when A14 prints `one verdict against it`: a new run (`...-review1b`): A1, then `$PY $SI derive-second --run-dir ${S}b --first-run $S`, then A3 to A14 with `--population review` | the first run's check is the first verdict, another agent's the second |
+| A12 | `$PY $SI export-confirm --run-dir $S --handoff $HS-confirm` | the same questions for a second agent, without those whose answer moves nothing. `"questions": 0`: skip A13 |
+| A13 | agent loop on `$HS-confirm` (web; never an agent that answered a `replace-` batch), then `$PY $SI import-confirm --run-dir $S` | `CONFIRM.jsonl` |
+| A14 | `$PY $SI plan --run-dir $S`, then `$PY $SI prune-pictures --run-dir $S --handoff $HS-replace` and the same with `--handoff $HS-confirm` (each only when its export asked something) | `chunks/`, `chunks/STAYS.jsonl`; the candidate pictures are gone. `has no second one` = A12, A13 are missing |
+| A15 | per chunk: section 6.2, then `$PY $SI accept --run-dir $S --chunk $S/chunks/chunk-001` | exit 0 = 0 deviations |
+| A16 | `$PY $SI review-outcomes --run-dir $S --chunk $S/chunks/chunk-001` (one `--chunk` per accepted chunk) | `REVIEW_OUTCOMES.jsonl`; prints `closing` and `open` |
+| A16b | `$PY $R/goal_status.py close --from $S/REVIEW_OUTCOMES.jsonl` (built on `build/2026-12-21-review`, needs that merge; the rows have the shape it reads) | `appended`; one row it cannot prove = nothing is appended |
+| A17 | when A16 prints `one verdict against ...`: a new run (`...-review1b`): A1, then `$PY $SI derive-second --run-dir ${S}b --first-run $S`, then A3 to A16 | the first run's answer is the first verdict, another agent's the second. Only after A15: before it the page still shows the old picture |
 
 `image <id>: ... refresh the offsite copy` in A6 or A9: that file is missing or has another size than
 its row. Copy the one file (`scp "ancientnerds:$VPSWIKI/<id8>/<file>" "$OFFSITE_SH/<id8>/"`), export again.
 
-What A14 leaves open: a picture that changed since the review, a site whose identity is open, an
-unsettled one, a chunk not named with `--chunk`. A removed picture is closed as `fixed`; the site then
+What A16 leaves open: a picture that changed since the review, a site whose identity is open, an
+unsettled one, a chunk not named with `--chunk`. The rows of `STAYS.jsonl` with the reason `the owner's
+own link ...` go on the owner list; `confirmed_file` there is a Commons file both agents call a picture
+of the site. A removed picture is closed as `fixed`; the site then
 shows as a gap in `goal_status.py` until part C gives it a picture or its owner list entry.
 
 A check answer that calls a loose museum find a wrong picture follows D127: a loose find counts only
@@ -182,7 +206,7 @@ SELECT u.id
  ORDER BY (coalesce(u.thumbnail_url, '') = ''), u.id;
 EOF
 psqlf $DRV/sql/population_ids.sql > $T/POPULATION_IDS.txt
-touch $DRV/IDENTITY_OPEN.txt
+$PY $SI identity-open --run-dir $S --review $REVIEW --ledger $LEDGER --out $DRV/IDENTITY_OPEN.txt   # $S: the last run of part A
 $PY -I -c "
 import glob, json, sys
 ids_file, open_file, out = sys.argv[1:4]
@@ -197,6 +221,9 @@ open(out, 'w', encoding='utf-8', newline='\n').write(''.join(i + '\n' for i in t
 print('population', len(ids), 'in earlier stages', len(ids) - len(left), 'identity open', len([i for i in left if i in waiting]), 'this stage', len(take))
 " $T/POPULATION_IDS.txt $DRV/IDENTITY_OPEN.txt $T/SITES.txt
 ```
+
+Make the list anew for every stage: it shrinks as the identity lane closes sites. Part C starts after the
+review has seen every site, because a site without a review row is in no list.
 
 `this stage 0` = part C is finished, apart from the sites whose identity is open.
 
@@ -286,7 +313,7 @@ After the last wave of a day `ssh ancientnerds "docker exec ancient_nerds_api py
 
 | what | when | command | size |
 | --- | --- | --- | --- |
-| candidate pictures and Commons downloads of a part A run | after A12 | `$SI prune-pictures --run-dir $S --handoff $HS-replace` | up to 1.3 GB for a full run |
+| candidate pictures (two copies, one per agent) and Commons downloads of a part A run | after A14 | `$SI prune-pictures --run-dir $S --handoff $HS-replace`, then with `$HS-confirm` | up to 2 GB for a full run |
 | prefilter, depicts and re-check handoff pictures | after the import of that stage | `$RUN prune-handoff --run-dir X --handoff H [H ...]` | 0.08 / 0.30 / 0.28 MB per picture |
 | downloaded pictures of a stage (`X/pictures/`) | after `insert-accept` and after the next-candidate round, never before | `$RUN prune-pictures --run-dir X` | 0.43 MB per candidate |
 

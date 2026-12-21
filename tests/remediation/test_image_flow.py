@@ -484,6 +484,23 @@ class TestTheChain:
         assert "import the stage first" in capsys.readouterr().err
         assert (tmp_path / "h-rck-2" / "images").is_dir() and (run / "pictures").is_dir()
 
+    def test_the_last_round_is_pruned_like_the_others_and_a_refusal_deletes_nothing(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        from image_roles import run as CLI
+
+        run = depicted_run(tmp_path)
+        recheck_round(tmp_path, run, {A: "depicts", C: "other_site"})
+        recheck_round(tmp_path, run, {C: "depicts"})  # no further round is exported
+        argv = ["prune-handoff", "--run-dir", str(run), "--handoff"]
+        done = [tmp_path / name for name in ("h-dep", "h-rck-1", "h-rck-2")]
+        assert CLI.main([*argv, *map(str, done), str(tmp_path / "h-elsewhere")]) == 1
+        assert "the handoff of no stage" in capsys.readouterr().err
+        assert all((handoff / "images").is_dir() for handoff in done)
+        assert CLI.main([*argv, *map(str, done)]) == 0
+        assert [p["pictures"] for p in json.loads(capsys.readouterr().out)] == [4, 2, 1]
+        assert not any((handoff / "images").exists() for handoff in done)
+
     def test_a_run_step_without_its_input_names_the_step_before(self, tmp_path: Path) -> None:
         with pytest.raises(FL.FlowError, match="run the step before it"):
             FL.pictures(tmp_path, Client())

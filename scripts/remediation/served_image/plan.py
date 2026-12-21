@@ -32,6 +32,14 @@ One rule per outcome (O6: "Belegt ersetzen, sonst leeren"), each site decided on
 
 A site that serves nothing is left as it is. Every change carries the verdicts it rests on.
 
+**A run of the site review** (`--population review`) moves or removes a picture only on two answers
+(`_twice_denied`). The served picture has them from the review and the check; every other one from
+the replacement stage and its second agent (`served-confirm`). So a new hero and a new thumbnail
+need two `depicts`, and a row leaves the gallery when both agents say it is not this site. A row
+that stays although no picture is confirmed - one only one agent called wrong, or the owner's own
+link that shows the region or the type - is what the page then falls back on: the outcome is
+**removed**, `STAYS.jsonl` lists the row, and `review.unsettled` has a disputed one asked again.
+
 The writer is `gallery_audit/chunk_writer.py` (chunks of at most 100 sites, one transaction each,
 the conditional old value, the journal row, `ROLLBACK.sql` written first). Its read-back proves the
 rows; `accept` proves the outcome - every site of a chunk serves exactly what this plan says, on
@@ -78,6 +86,10 @@ RULE_THUMB = "wd2-thumb"
 CHUNKS = "chunks"
 EXPECTED = "EXPECTED.jsonl"
 SUMMARY = "PLAN_SUMMARY.json"
+#: The gallery rows of a review run that were not called `depicts` and stay all the same.
+STAYS = "STAYS.jsonl"
+STAYS_OWNER = "the owner's own link shows the region or the type"
+STAYS_DISPUTED = "one of two agents says it is not this site"
 
 CONFIRMED, REPLACED, CLEARED, NOTHING = "confirmed", "replaced", "cleared", "no image"
 #: D15: a rechecked hero the checker called `region_or_type` stays - the picture is the owner's 2025
@@ -85,8 +97,11 @@ CONFIRMED, REPLACED, CLEARED, NOTHING = "confirmed", "replaced", "cleared", "no 
 #: (the globe's thumbnail follows the served row), named apart so the report can tell them.
 KEPT = "kept"
 #: A picture the site review could only call unclear and this check says is not the site: one verdict
-#: against it, so nothing moves until the second check of a run of its own (`review.derive_second`).
+#: against it, so nothing moves until the second check of a run of its own (`review.unsettled`).
 UNSETTLED = V.UNSETTLED
+#: A denied picture left, none is confirmed in its place, and a row nobody may remove (`STAYS`) is
+#: what the page shows now.
+REMOVED = "removed"
 #: The site serves nothing, its own Wikidata item claims a file, and the replacement stage called a
 #: claimed file `depicts`: it now serves that file. Not `cleared` - that outcome means the site was
 #: emptied, and the goal's report tells the two apart.
@@ -118,6 +133,8 @@ class SitePlan:
     thumbnail_url: str | None
     changes: list[CW.Change] = field(default_factory=list)
     may_empty: bool = False
+    #: The site's rows of `STAYS.jsonl`.
+    stays: list[dict[str, Any]] = field(default_factory=list)
 
     def expected(self) -> dict[str, Any]:
         return {
@@ -129,7 +146,8 @@ class SitePlan:
 
 
 def _evidence_check(check: Mapping[str, Any]) -> dict[str, Any]:
-    return {
+    first = {"first_verdict": check["first_verdict"]} if "first_verdict" in check else {}
+    return first | {
         "source": "served_image/CHECK.jsonl",
         "stage": V.STAGE_CHECK,
         "image_id": check["served"].get("image_id"),
@@ -152,11 +170,13 @@ def _evidence_precheck(pre: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _evidence_replace(rep: Mapping[str, Any], label: str | None) -> dict[str, Any]:
+def _evidence_replace(
+    rep: Mapping[str, Any], label: str | None, stage: str = V.STAGE_REPLACE
+) -> dict[str, Any]:
     shown = {c["label"]: c for c in rep["candidates_shown"]}
     out = {
-        "source": "served_image/REPLACE.jsonl",
-        "stage": V.STAGE_REPLACE,
+        "source": f"served_image/{V.STAGE_FILES[stage][2]}",
+        "stage": stage,
         "pick": rep["pick"],
         "basis": rep["basis"],
         "answered_by": rep["answered_by"],
@@ -226,6 +246,7 @@ def decide_site(
     *,
     population: str,
     asked: bool = False,
+    second: Mapping[str, Any] | None = None,
 ) -> SitePlan:
     sid = str(site["id"])
     served = pre["served"]
@@ -243,6 +264,8 @@ def decide_site(
         evidence = [_evidence_precheck(pre)]
     elif not V.needs_replacement(check, population):
         evidence = [_evidence_precheck(pre), _evidence_check(check)]
+    elif population == V.REVIEW:
+        return _twice_denied(site, live, pre, check, rep, second)
     else:
         return _not_depicting(site, live, pre, check, rep)
     if population == V.REVIEW and check is not None and V.review_result(check) == V.UNSETTLED:
@@ -413,6 +436,132 @@ def _not_depicting(
     return SitePlan(sid, CLEARED, None, new_thumb, changes, may_empty=bool(live))
 
 
+def _hero(
+    row: Mapping[str, Any], sid: str, new: bool, rule: str, why: str, evidence: list[dict[str, Any]]
+) -> CW.Change:
+    old, now = _bool(row.get("is_hero")), _bool(new)
+    return CW.Change("wiki_images", "is_hero", str(row["id"]), sid, old, now, rule, why, evidence)
+
+
+def _twice_denied(
+    site: Mapping[str, Any],
+    live: Sequence[Mapping[str, Any]],
+    pre: Mapping[str, Any],
+    check: Mapping[str, Any],
+    rep: Mapping[str, Any] | None,
+    second: Mapping[str, Any] | None,
+) -> SitePlan:
+    """A served picture that the review and the check both deny, in a review run.
+
+    It leaves the page. What replaces it, and which other rows leave the gallery, rests on what the
+    two agents of the replacement question both say (`V.candidate_verdict`): the hero moves onto a
+    row both call `depicts`; without one the rows both call wrong leave as well, and the page shows
+    the Commons file both call `depicts`, a row that stays, or nothing."""
+    sid, served = str(site["id"]), pre["served"]
+    base = [_evidence_check(check)]
+    answers = [] if rep is None else [(rep, V.STAGE_REPLACE)]
+    if rep is not None and V.needs_confirmation(rep):
+        if second is None:
+            raise ST.StateError(f"{sid}: the replacement answer has no second one ({V.CONFIRM})")
+        if second["candidates_shown"] != rep["candidates_shown"]:
+            raise ST.StateError(f"{sid}: the two replacement answers are about other candidates")
+        answers.append((second, V.STAGE_CONFIRM))
+    shown = {c["label"]: c for c in rep["candidates_shown"]} if rep is not None else {}
+    said = [answer["candidates"] for answer, _ in answers]
+    verdict = {label: V.candidate_verdict(said[0][label], said[-1][label]) for label in shown}
+
+    def proof(label: str | None) -> list[dict[str, Any]]:
+        return [*base, *(_evidence_replace(answer, label, stage) for answer, stage in answers)]
+
+    label_of = {c["image_id"]: label for label, c in shown.items() if c["image_id"] is not None}
+    row_of = {int(r["id"]): r for r in live}
+    unasked = set(row_of) - set(label_of) - {served.get("image_id")}
+    if unasked:
+        raise ST.StateError(f"{sid}: live row {min(unasked)} was neither checked nor shown")
+
+    # the pick: what an agent chose before what neither did, and a gallery row before a file
+    chosen = [answer["pick"] for answer, _ in answers]
+    named = [label for label in [*chosen, *shown] if label and verdict[label] == V.DEPICTS]
+    named.sort(key=lambda label: shown[label]["kind"] != V.GALLERY_CANDIDATE)
+    pick = named[0] if named else None
+    new_hero = None if pick is None else shown[pick]["image_id"]
+
+    stays: list[dict[str, Any]] = []
+    leaves: dict[int, list[dict[str, Any]]] = {}
+    if served.get("image_id") in row_of and (new_hero is None or check["verdict"] == V.OTHER_SITE):
+        leaves[served["image_id"]] = base
+    for rid, label in label_of.items():
+        picture = {"file": shown[label]["file"], "url": row_of[rid].get("original_url")}
+        if verdict[label] == V.UNSETTLED:
+            reason = STAYS_DISPUTED
+        elif verdict[label] == V.REGION_OR_TYPE and V.is_owner_link(picture, check):
+            reason = STAYS_OWNER
+        else:
+            if verdict[label] == V.OTHER_SITE or (
+                verdict[label] == V.REGION_OR_TYPE and new_hero is None
+            ):
+                leaves[rid] = proof(label)
+            continue
+        against = next(answer for answer, _ in answers if answer["candidates"][label] != V.DEPICTS)
+        stays.append(
+            {
+                "site_id": sid,
+                "image_id": rid,
+                "file": picture["file"],
+                "reason": reason,
+                "verdict": against["candidates"][label],
+                "basis": against["basis"],
+                "answered_by": against["answered_by"],
+                "model": against["model"],
+                # a file both call `depicts` that this row keeps off the page
+                "confirmed_file": shown[pick]["file"] if pick and new_hero is None else None,
+            }
+        )
+
+    changes: list[CW.Change] = []
+    if new_hero is not None:
+        evidence = proof(pick)
+        for row in live:
+            if row.get("is_hero") and int(row["id"]) != new_hero:
+                why = f"the hero {row['id']} does not depict the site; {new_hero} replaces it"
+                changes.append(_hero(row, sid, False, RULE_HERO, why, evidence))
+        why = f"{new_hero} depicts the site and replaces the served image"
+        changes.append(_hero(row_of[new_hero], sid, True, RULE_HERO, why, evidence))
+    for row in live:
+        rid = int(row["id"])
+        if rid not in leaves:
+            continue
+        why = f"row {rid} is not a picture of this site: two answers say so"
+        if new_hero is None and row.get("is_hero"):
+            changes.append(_hero(row, sid, False, RULE_EXCLUDE, why, leaves[rid]))
+        changes.append(
+            CW.Change(
+                "wiki_images", "is_excluded", str(rid), sid, "false", "true",
+                RULE_EXCLUDE, why, leaves[rid],
+            )
+        )  # fmt: skip
+
+    if new_hero is not None:
+        target = local_path(sid, str(row_of[new_hero]["filename"]))
+        why = "the globe shows the replacement too"
+        changes += _thumb(site, target, RULE_ALIGN, why, evidence)
+        return SitePlan(sid, REPLACED, new_hero, target, changes, stays=stays)
+    head = ST.served_row([r for r in live if int(r["id"]) not in leaves])
+    if head is not None:
+        target = local_path(sid, str(head["filename"]))
+        why = f"the served picture left the page, which shows row {head['id']} now; the globe too"
+        changes += _thumb(site, target, RULE_ALIGN, why, proof(label_of[int(head["id"])]))
+        return SitePlan(sid, REMOVED, int(head["id"]), target, changes, stays=stays)
+    render = None if pick is None else str(shown[pick]["url"])
+    why = (
+        "nothing two answers call a picture of the site is left (O6: else no image)"
+        if pick is None
+        else f"no gallery row depicts the site; the Commons file {shown[pick]['file']!r} does"
+    )
+    changes += _thumb(site, render, RULE_THUMB, why, proof(pick))
+    return SitePlan(sid, CLEARED, None, render, changes, may_empty=bool(live))
+
+
 # ------------------------------------------------------------------------------ the plan
 def _by_site(rows: Sequence[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
     out: dict[str, Mapping[str, Any]] = {}
@@ -469,6 +618,7 @@ def build(run: Path) -> tuple[list[SitePlan], dict[str, Any]]:
         checks = {}
     failed = [c for c in checks.values() if V.needs_replacement(c, population)]
     replaces: dict[str, Mapping[str, Any]] = {}
+    seconds: dict[str, Mapping[str, Any]] = {}
     claimed: set[str] = set()
     without: set[str] = set()
     if failed or _claims_a_file(prechecks):
@@ -497,6 +647,12 @@ def build(run: Path) -> tuple[list[SitePlan], dict[str, Any]]:
         missing = {c["site_id"] for c in failed} - without - set(replaces)
         if missing:
             raise ST.StateError(f"{len(missing)} failed image(s) have no replacement answer")
+        if population == V.REVIEW and any(map(V.needs_confirmation, replaces.values())):
+            confirm_record = json.loads((run / V.EXPORT_CONFIRM).read_text(encoding="utf-8"))
+            if confirm_record["replace_sha256"] != ST.file_sha256(run / V.REPLACE):
+                raise ST.StateError("CONFIRM was exported from another REPLACE.jsonl")
+            seconds = _by_site(V.read_jsonl(run / V.CONFIRM))
+            _require_role(population, seconds.values(), V.CONFIRM)
         # A site that serves no image while its item claims a file: without this the plan would
         # plan it as "no image" and the claim would never be examined - the lane's blind spot.
         unexamined = claimed - without - set(replaces)
@@ -514,6 +670,7 @@ def build(run: Path) -> tuple[list[SitePlan], dict[str, Any]]:
             replaces.get(sid),
             population=population,
             asked=sid in claimed,
+            second=seconds.get(sid),
         )
         for sid in state.site_ids()
         if sid in prechecks
@@ -552,6 +709,10 @@ def write_plan(run: Path) -> dict[str, Any]:
         encoding="utf-8",
         newline="\n",
     )
+    if summary["population"] == V.REVIEW:
+        stays = [row for p in plans for row in p.stays]
+        ST.write_text_once(out / STAYS, ST.jsonl_text(stays))
+        summary["counts"]["rows that stay by name"] = len(stays)
     summary |= {"chunks": len(chunks), "lane": asdict(lane_for(run))}
     (out / SUMMARY).write_text(
         json.dumps(summary, ensure_ascii=False, indent=1, sort_keys=True) + "\n",
@@ -562,17 +723,17 @@ def write_plan(run: Path) -> dict[str, Any]:
 
 
 def prune_pictures(run: Path, handoff: Path) -> dict[str, Any]:
-    """Delete the candidate pictures of a planned run: the replacement handoff's `images/` and the
-    bytes the Commons client downloaded for the run (`commons/files/`; its answers stay).
+    """Delete the candidate pictures of a planned run: the `images/` of the replacement handoff or
+    of its second agents' (one call each) and the bytes the Commons client downloaded for the run
+    (`commons/files/`; its answers stay).
 
     The import compared each with the sha256 its question names, and nothing reads them after the
     plan. The check stage's pictures are not touched: its manifest names them, so the handoff would
     no longer validate. Refused before the plan is written and for any other handoff."""
     if not (run / CHUNKS / EXPECTED).is_file():
         raise ST.StateError(f"{run} has no plan yet: the pictures are still needed")
-    record = json.loads((run / V.EXPORT_REPLACE).read_text(encoding="utf-8"))
-    if Path(record["handoff"]).resolve() != handoff.resolve():
-        raise ST.StateError(f"{handoff} is not the replacement handoff of {run}")
+    if V.stage_of(run, handoff) == V.STAGE_CHECK:
+        raise ST.StateError(f"{handoff} is not a replacement handoff of {run}")
     gone = {}
     for folder in (handoff / V.OH.IMAGES_DIR, run / "commons" / "files"):
         if folder.is_dir():

@@ -10,11 +10,16 @@ on the web as the second:
     run.py context / export-check --population review / ... / plan / accept
 
 A picture is replaced or removed only when both verdicts say it is not this site
-(`vision.review_result`). So a picture the review could only call unclear and the re-check denies
-is left `unsettled`: `derive-second` hands it to a run of its own, where the first run's check is
-the first verdict and another agent's the second. A picture the owner linked himself in 2025 that
-the review calls a view of the region or an example of the type is not asked at all: it stays and is
-listed. `review-outcomes` writes what a run settled as closing rows for `goal_status.py close`.
+(`vision.review_result`; the other rows of its gallery: `plan._twice_denied`). So a picture the
+review could only call unclear and the re-check denies is left `unsettled`: `derive-second` hands it
+to a run of its own, where the first run's check is the first verdict and another agent's the
+second. A picture the owner linked himself in 2025 that the review calls a view of the region or an
+example of the type is not asked at all: it stays and is listed. `review-outcomes` writes what a run
+settled as closing rows for `goal_status.py close`.
+
+The chain runs once per finished block of the review, whose file keeps every earlier row. A finding
+is asked once: `asked_before` reads the runs beside this one, and `REVIEW_NOT_ASKED.jsonl` names
+what they made of it.
 """
 
 from __future__ import annotations
@@ -54,6 +59,9 @@ OWNER_LINK = "the owner's own link shows the region or the type: it stays"
 IDENTITY_OPEN = "the site's identity is open: its picture waits"
 NOT_SHOWN = "the site is no longer shown"
 CHANGED = "the page shows another picture than the one judged"
+ASKED = "an earlier run has asked this finding"
+#: The outcomes after which a site's identity is settled; `owner` and `no-source` leave it open.
+SETTLES_IDENTITY = ("fixed", "confirmed")
 
 
 def _by_site(rows: Sequence[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
@@ -68,6 +76,46 @@ def read_review(review: Path) -> tuple[list[dict[str, Any]], dict[str, Mapping[s
         if known is None or row["round"] > known["round"]:
             latest[row["site_id"]] = row
     return list(latest.values()), _by_site(read_jsonl(review / SNAPSHOT_FILE))
+
+
+def identity_open(
+    rows: Sequence[Mapping[str, Any]], ledger: Sequence[Mapping[str, Any]]
+) -> set[str]:
+    """The sites whose identity the review calls wrong or unclear, without a ledger row
+    (`goal_status.py close`) that settled it after the review: they get no new picture."""
+    settled: dict[str, datetime] = {}
+    for line in ledger:
+        if line["aspect"] == "identity" and line["outcome"] in SETTLES_IDENTITY:
+            at, sid = datetime.fromisoformat(line["at"]), str(line["site_id"])
+            settled[sid] = max(at, settled.get(sid, at))
+    waiting = set()
+    for row in rows:
+        sid, reviewed = str(row["site_id"]), datetime.fromisoformat(row["at"])
+        doubted = row["aspects"]["identity"]["status"] in (WRONG, UNCLEAR)
+        if doubted and not (sid in settled and settled[sid] > reviewed):
+            waiting.add(sid)
+    return waiting
+
+
+def asked_before(run: Path, review: Path) -> dict[tuple[str, int], str]:
+    """`(site id, review round) -> what became of it` for the findings of this review that the other
+    runs beside `run` took up: asked there, or listed as the owner's own link."""
+    source = review.resolve().as_posix()
+    out: dict[tuple[str, int], str] = {}
+    for other in sorted(p for p in run.resolve().parent.iterdir() if p != run.resolve()):
+        if not (other / NOT_ASKED_FILE).is_file():
+            continue
+        checks = _by_site(read_jsonl(other / V.CHECK)) if (other / V.CHECK).exists() else {}
+        heroes = other / RC.HEROES_FILE
+        for row in read_jsonl(heroes) if heroes.exists() else ():
+            if row.get("review") == source:
+                check = checks.get(row["site_id"])
+                result = "no answer imported yet" if check is None else V.review_result(check)
+                out[(row["site_id"], row["review_round"])] = f"{other.name}: {result}"
+        for row in read_jsonl(other / NOT_ASKED_FILE):
+            if row.get("review") == source and row["reason"] == OWNER_LINK:
+                out[(row["site_id"], row["review_round"])] = f"{other.name}: listed for the owner"
+    return out
 
 
 def _served(state: ST.State, sid: str) -> ST.Served:
@@ -88,13 +136,16 @@ def pictures_to_ask(
     snapshot: Mapping[str, Mapping[str, Any]],
     owner_links: Mapping[str, Mapping[str, Any]],
     identity_open: Collection[str] = (),
+    asked: Mapping[tuple[str, int], str] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """The hero records of the review's wrong and unclear pictures, and the findings not asked.
 
     A record has the shape of `recheck.other_site_heroes`, so `run.py context` reads it as it is.
     A site the read no longer shows, or whose picture changed since the review, is not asked: the
     verdict is about another picture. Nor is a site of `identity_open`: what its picture has to
-    show is not settled. A reason this module does not know is refused."""
+    show is not settled. Nor a finding of `asked` (`asked_before`): asking until somebody denies the
+    picture would remove it on one answer. A reason this module does not know is refused."""
+    asked = asked or {}
     heroes, left = [], []
     for row in sorted(rows, key=lambda r: str(r["site_id"])):
         sid, found = str(row["site_id"]), row["aspects"][ASPECT]
@@ -107,12 +158,17 @@ def pictures_to_ask(
             "image_id": row["picture_id"],
             "site_id": sid,
             "stage": FIRST_STAGE,
+            "review_round": row["round"],
             "verdict": FIRST_VERDICT[why] if found["status"] == WRONG else UNCLEAR,
             "shows": found["seen"],
             "basis": found.get("detail") or found.get("quote"),
             "answered_by": row["by"],
             "model": row["model"],
         }
+        if (sid, row["round"]) in asked:
+            result = asked[(sid, row["round"])]
+            left.append(record | {"file": None, "reason": ASKED, "result": result})
+            continue
         if sid not in state.sites:
             left.append(record | {"file": None, "reason": NOT_SHOWN})
             continue
@@ -139,24 +195,46 @@ def _checks(run: Path) -> list[dict[str, Any]]:
     return read_jsonl(run / V.CHECK)
 
 
+def _fallen_back_on(run: Path) -> dict[str, dict[str, Any]]:
+    """`site id -> its STAYS.jsonl row` for the sites a planned run left on a row that stays."""
+    shows = {
+        (want["site_id"], want["served_image_id"])
+        for want in read_jsonl(run / PL.CHUNKS / PL.EXPECTED)
+        if want["outcome"] == PL.REMOVED
+    }
+    rows = read_jsonl(run / PL.CHUNKS / PL.STAYS)
+    return {r["site_id"]: r for r in rows if (r["site_id"], r["image_id"]) in shows}
+
+
 def unsettled(state: ST.State, first: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """The pictures the review run `first` left with one verdict against them, that check being the
-    first verdict of the new run; a site that changed since is not asked."""
+    """The pictures the planned review run `first` left with one verdict against them, that answer
+    being the first verdict of the new run: a served picture its check denied alone, and a gallery
+    row the page fell back on that only one of the two replacement agents denied. A site that
+    changed since - or whose chunk is not applied yet - is not asked."""
+    judged = ("verdict", "basis", "answered_by", "model")
+    found: list[tuple[dict[str, Any], str | None]] = []
+    for check in _checks(first):
+        if V.review_result(check) == V.UNSETTLED:
+            served = check["served"]
+            record = {
+                "image_id": served["image_id"] if served["kind"] == ST.GALLERY else None,
+                "site_id": str(check["site_id"]),
+                "stage": SECOND_STAGE,
+                "file": served["file"],
+                "shows": check["shows"],
+            }
+            found.append((record | {k: check[k] for k in judged}, served["url"]))
+    for row in _fallen_back_on(first).values():
+        if row["reason"] == PL.STAYS_DISPUTED:
+            record = {k: row[k] for k in ("image_id", "site_id", "file")}
+            record |= {"stage": V.STAGE_REPLACE, "shows": None}
+            found.append((record | {k: row[k] for k in judged}, None))
     heroes, left = [], []
-    for check in sorted(_checks(first), key=lambda c: str(c["site_id"])):
-        if V.review_result(check) != V.UNSETTLED:
-            continue
-        sid, served = str(check["site_id"]), check["served"]
-        record = {
-            "image_id": served["image_id"] if served["kind"] == ST.GALLERY else None,
-            "site_id": sid,
-            "stage": SECOND_STAGE,
-            "file": served["file"],
-            **{k: check[k] for k in ("verdict", "shows", "basis", "answered_by", "model")},
-        }
+    for record, url in sorted(found, key=lambda pair: pair[0]["site_id"]):
+        sid = record["site_id"]
         if sid not in state.sites:
             left.append(record | {"reason": NOT_SHOWN})
-        elif not _is_picture(_served(state, sid), record["image_id"], served["url"]):
+        elif not _is_picture(_served(state, sid), record["image_id"], url):
             left.append(record | {"reason": CHANGED})
         else:
             heroes.append(record)
@@ -164,10 +242,17 @@ def unsettled(state: ST.State, first: Path) -> tuple[list[dict[str, Any]], list[
 
 
 def write_derivation(
-    run: Path, heroes: Sequence[Mapping[str, Any]], left: Sequence[Mapping[str, Any]]
+    run: Path,
+    heroes: Sequence[Mapping[str, Any]],
+    left: Sequence[Mapping[str, Any]],
+    review: Path | None = None,
 ) -> dict[str, Any]:
     """The files of the re-check (`recheck.write_derivation`) and `REVIEW_NOT_ASKED.jsonl`. Without
-    a picture to ask only the latter is written, and there is nothing to re-check."""
+    a picture to ask only the latter is written, and there is nothing to re-check. Findings of a
+    `review` name it, so that the next block's run knows them (`asked_before`)."""
+    if review is not None:
+        source = {"review": review.resolve().as_posix()}
+        heroes, left = [h | source for h in heroes], [r | source for r in left]
     ST.write_text_once(run / NOT_ASKED_FILE, ST.jsonl_text(left))
     written = RC.write_derivation(run, heroes) if heroes else {"heroes": 0, "sites": 0}
     return written | {
@@ -184,8 +269,12 @@ def outcomes(
 
     `applied` are the chunks written to production: a replaced or removed picture is closed by the
     journal stamp of its chunk. A site left without a picture is still a gap to `goal_status.py`,
-    which reads production: only the search (D17) or the owner's list closes that."""
-    checks = _by_site(_checks(run))
+    which reads production: only the search (D17) or the owner's list closes that. A run whose
+    derivation found no picture to ask has no check and no plan: only its list is closed."""
+    asked = (run / RC.HEROES_FILE).is_file()
+    checks = _by_site(_checks(run)) if asked else {}
+    planned = read_jsonl(run / PL.CHUNKS / PL.EXPECTED) if asked else []
+    fallen_back = _fallen_back_on(run) if asked else {}
     stamp_of = {sid: chunk.run_stamp for chunk in applied for sid in chunk.sites}
     rows, still = [], Counter[str]()
 
@@ -203,7 +292,8 @@ def outcomes(
 
     judged = {"path": (run / V.CHECK).resolve().as_posix()}
     listed = {"path": (run / NOT_ASKED_FILE).resolve().as_posix()}
-    for want in read_jsonl(run / PL.CHUNKS / PL.EXPECTED):
+    stayed = {"path": (run / PL.CHUNKS / PL.STAYS).resolve().as_posix()}
+    for want in planned:
         sid, outcome = want["site_id"], want["outcome"]
         check = checks[sid]
         if outcome == PL.CONFIRMED:
@@ -214,12 +304,16 @@ def outcomes(
             still["one verdict against it: derive-second"] += 1
         elif sid not in stamp_of:
             still["planned, its chunk is not named as applied"] += 1
+        elif outcome == PL.REMOVED and fallen_back[sid]["reason"] == PL.STAYS_DISPUTED:
+            still["one verdict against the picture it shows now: derive-second"] += 1
+        elif outcome == PL.REMOVED:
+            close(sid, "owner", fallen_back[sid]["answered_by"], stayed)
         else:
             close(sid, "fixed", check["answered_by"], {"run_stamp": stamp_of[sid]})
     for row in read_jsonl(run / NOT_ASKED_FILE):
         if row["reason"] == OWNER_LINK:
             close(row["site_id"], "owner", row["answered_by"], listed)
-        else:
+        elif row["reason"] != ASKED:  # that run's own outcomes close it
             still[row["reason"]] += 1
     return rows, still
 
