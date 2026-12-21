@@ -141,7 +141,8 @@ def test_scope_and_duplicate_findings_are_open_and_a_retired_twin_closes_its_own
 
 
 def test_every_aspect_has_columns_and_a_package() -> None:
-    assert set(G.ASPECT_COLUMNS) == set(QU.ASPECTS)
+    assert {*G.ASPECT_COLUMNS, "identity"} == set(QU.ASPECTS)
+    assert set(G.IDENTITY_COLUMNS) == set(QU.IDENTITY_PART)
     assert set(G.PACKAGE_OF) == {*QU.ASPECTS, "review", G.NEW_SITE}
 
 
@@ -328,10 +329,58 @@ def test_a_rollback_of_another_cell_or_before_the_write_leaves_it_proven(folder:
     assert close(folder, [FIXED], journal)["appended"] == 1
 
 
-def test_any_write_to_a_picture_row_of_the_site_fixes_the_picture(folder: Path) -> None:
-    row = closing("fixed", "picture", evidence={"run_stamp": "p"})
-    journal = [write(1, run_stamp="p", table_name="wiki_images", column_name="author", row_pk="77")]
-    assert close(folder, [row], journal)["appended"] == 1
+def test_the_stamp_of_a_rollback_proves_nothing(folder: Path) -> None:
+    row = closing("fixed", evidence={"run_stamp": "cards-1-rollback"})
+    journal = [write(1), write(2, run_stamp="cards-1-rollback")]
+    out = close(folder, [row], journal)
+    assert out["appended"] == 0 and "it put the old value back" in out["problems"][0]
+
+
+CELLS = {
+    "qid": write(
+        1, table_name="site_external_ids", column_name="value", row_pk=f"{A}/wikidata_qid"
+    ),
+    "title": write(
+        1, table_name="site_external_ids", column_name="value", row_pk=f"{A}/enwiki_title"
+    ),
+    "link": write(1, table_name="unified_sites", column_name="source_url"),
+    "text": write(1, table_name="unified_sites", column_name="description"),
+    "card": write(1),
+    "hero": write(1, table_name="wiki_images", column_name="is_hero", row_pk="77"),
+    "thumb": write(1, table_name="unified_sites", column_name="thumbnail_url"),
+    "credit": write(1, table_name="wiki_images", column_name="author", row_pk="77"),
+    "alias": write(1, table_name="unified_site_names", column_name="site_id", row_pk="5"),
+    "name": write(1, table_name="unified_sites", column_name="name"),
+    "start": write(1, table_name="unified_sites", column_name="period_start"),
+    "label": write(1, table_name="unified_sites", column_name="period_name"),
+}
+
+
+@pytest.mark.parametrize(
+    ("aspect", "part", "fixed_by"),
+    [
+        ("picture", None, {"hero", "thumb"}),
+        ("name", None, {"name"}),
+        ("period", None, {"start"}),
+        ("identity", "article", {"link", "title"}),
+        ("identity", "item", {"qid"}),
+        ("identity", "description", {"text"}),
+        ("identity", "card", {"card"}),
+        ("identity", "picture", {"hero", "thumb"}),
+        ("identity", None, set()),  # the review found it ok
+    ],
+)
+def test_only_a_write_to_what_was_judged_fixes_it(
+    aspect: str, part: str | None, fixed_by: set[str]
+) -> None:
+    found = {"status": "wrong", "detail": "x"} if part is None else {**WRONG, "part": part}
+    row = closing("fixed", aspect, evidence={"run_stamp": "cards-1"})
+    proven = {
+        name
+        for name, cell in CELLS.items()
+        if G.prove_fixed(row, review(A, **{aspect: found}), [cell]) is None
+    }
+    assert proven == fixed_by
 
 
 @pytest.mark.parametrize(

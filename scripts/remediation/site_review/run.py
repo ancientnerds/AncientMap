@@ -1,12 +1,14 @@
 """The site review, command by command (what it is for: `site_review/__init__.py`).
 
     run.py snapshot --run DIR
-        one read-only production read of every visible curated site: DIR/SNAPSHOT.jsonl and
-        SNAPSHOT.json (read_at, count, sha256)
+        one read-only production read of every visible curated site: DIR/SNAPSHOT-<n>.jsonl and
+        SNAPSHOT-<n>.json (read_at, count, sha256); a read no round was asked from is replaced
     run.py export --run DIR --handoff H [--batch-size 12] [--sites FILE] [--batches N]
                   [--wiki-cache DIR] [--harvest DIR] [--runs DIR] [--store DIR]
         one question per site into the Opus handoff H, the sites without a web- or article-proven
-        text first (lane L, N, none), then W and S; a handoff is one review round
+        text first (lane L, N, none), then W and S; a handoff is one review round. It asks from the
+        latest read, and a site only once from the same read: before a site is asked again, and
+        before a site inserted since can be asked, run `snapshot`
     run.py pictures --run DIR
         the contact sheets of the exported batches, 6 pictures each
     run.py brief --run DIR --handoff H --batch-id B
@@ -24,8 +26,8 @@
 
 Every command prints one JSON line with counts (`brief` prints the prompt). A run directory:
 
-    SNAPSHOT.jsonl SNAPSHOT.json   the read
-    ROUNDS.jsonl                   one line per handoff: number, sources, sha256 of the rules
+    SNAPSHOT-<n>.jsonl, .json      the reads
+    ROUNDS.jsonl                   one line per handoff: number, read, sources, sha256 of the rules
     ORDER-<round>.jsonl            one line per asked site in the order asked, with what the checks need
     RULES-<round>.txt              the question's text ahead of every packet of the round
     packets/<batch>/PART-<n>.txt   the batch's packets, to read
@@ -72,7 +74,6 @@ from pipeline.utils.text import categorize_period  # noqa: E402
 from site_review import packet as P  # noqa: E402
 from site_review import questions as QU  # noqa: E402
 
-SNAPSHOT, SNAPSHOT_META = "SNAPSHOT.jsonl", "SNAPSHOT.json"
 ROUNDS, REVIEW = "ROUNDS.jsonl", "REVIEW.jsonl"
 #: Where a shown picture lies on disk: the image tree, its case twins, and the shards the import
 #: waves of 2026-10 wrote beside the tree (`docs/procedures/WD2_SERVED_IMAGE_AND_SCOPE.md`).
@@ -230,32 +231,46 @@ def snapshot_rows(rows: Mapping[str, Sequence[Mapping[str, Any]]]) -> list[dict[
     return out
 
 
+def snapshot_name(number: int) -> str:
+    return f"SNAPSHOT-{number}.jsonl"
+
+
+def last_read(run: Path) -> int:
+    """The number of the latest finished read (its `.json` is written last), 0 without one."""
+    return max((int(path.stem.split("-")[1]) for path in run.glob("SNAPSHOT-*.json")), default=0)
+
+
 def snapshot(run: Path) -> dict[str, Any]:
-    if (run / SNAPSHOT).exists():
-        raise ReviewError(
-            f"{run / SNAPSHOT} exists: a run keeps the read its questions were made of"
-        )
+    """A new read of production. A run keeps every read a round was asked from; one that no round
+    used is replaced."""
+    number = max(last_read(run), 1)
+    if any(entry["snapshot"] == snapshot_name(number) for entry in rounds(run)):
+        number += 1
+    path = run / snapshot_name(number)
     raw = run / "EXPORT.jsonl"
     write_tagged_export(snapshot_script(), raw)
     rows, read_at = parse_tagged_export(
         raw.read_text(encoding="utf-8"), [kind for kind, _ in PARTS]
     )
     sites = snapshot_rows(rows)
-    common.write_jsonl(run / SNAPSHOT, sites)
+    common.write_jsonl(path, sites)
     raw.unlink()
-    digest = hashlib.sha256((run / SNAPSHOT).read_bytes()).hexdigest()
-    meta = {"read_at": read_at, "count": len(sites), "sha256": digest}
-    write_json(run / SNAPSHOT_META, meta)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    meta = {"snapshot": path.name, "read_at": read_at, "count": len(sites), "sha256": digest}
+    write_json(path.with_suffix(".json"), meta)
     return meta
 
 
 def read_snapshot(run: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    if not (run / SNAPSHOT_META).exists():
+    """The latest read, and what its `.json` says of it."""
+    number = last_read(run)
+    if not number:
         raise ReviewError(f"{run} holds no finished snapshot")
-    meta = json.loads((run / SNAPSHOT_META).read_text(encoding="utf-8"))
-    if hashlib.sha256((run / SNAPSHOT).read_bytes()).hexdigest() != meta["sha256"]:
-        raise ReviewError(f"{run / SNAPSHOT} is not the read {SNAPSHOT_META} names")
-    return common.read_jsonl(run / SNAPSHOT), meta
+    path = run / snapshot_name(number)
+    meta = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
+    if hashlib.sha256(path.read_bytes()).hexdigest() != meta["sha256"]:
+        raise ReviewError(f"{path} is not the read its .json names: run `snapshot` again")
+    return common.read_jsonl(path), meta
 
 
 # ------------------------------------------------------------------------------------ the export
@@ -348,6 +363,18 @@ def export(
         rows = [row for row in rows if row["site_id"] in set(sites)]
     if batches is not None:
         rows = rows[: batches * batch_size]
+    asked_before = {
+        row["site_id"]
+        for entry in known
+        if entry["snapshot"] == meta["snapshot"]
+        for row in order_rows(run, entry["round"])
+    }
+    again = [row["site_id"] for row in rows if row["site_id"] in asked_before]
+    if again:
+        raise ReviewError(
+            f"{len(again)} site(s) were asked from {meta['snapshot']} already: run `snapshot` first, "
+            f"a new round judges what the page shows now: {again[:5]}"
+        )
     types = QU.proposable_types([row["site_type"] for row in snapshot_all if row["site_type"]])
     rules = QU.rules(types)
     counts: Counter[str] = Counter()
@@ -356,6 +383,7 @@ def export(
     for start in range(0, len(rows), batch_size):
         batch_id = f"r{number}-b{start // batch_size + 1:04d}"
         packets = []
+        articles = run / ARTICLES / batch_id  # its own: a later round may cut a newer text
         for place, row in enumerate(rows[start : start + batch_size], start=1):
             local = _local_picture(row, store)
             sheet = f"{SHEETS}/{batch_id}-{(place - 1) // CELLS + 1}.jpg" if local else None
@@ -366,10 +394,10 @@ def export(
                 evidence=evidence,
                 harvest=harvest,
                 wiki=wiki,
-                article_dir=(run / ARTICLES).as_posix(),
+                article_dir=articles.as_posix(),
             )
             for name, text in made.articles:
-                _write_text(run / ARTICLES / name, text)
+                _write_text(articles / name, text)
             OH.export(
                 handoff,
                 batch_id=batch_id,
@@ -390,6 +418,7 @@ def export(
                     "batch_id": batch_id,
                     "place": place,
                     "lane": P.lane_of(row),
+                    "site_type": row["site_type"],
                     "country": row["country"],
                     "band": row["band"],
                     "description_sha256": P.sha(row["description"]) if row["description"] else None,
@@ -416,6 +445,7 @@ def export(
         "rules_sha256": P.sha(rules),
         "types": types,
         "read_at": meta["read_at"],
+        "snapshot": meta["snapshot"],
         "snapshot_sha256": meta["sha256"],
         "exported_at": now(),
         "wiki_cache": wiki.root.as_posix(),
@@ -455,7 +485,10 @@ def draw_sheet(cells: Mapping[int, Path], path: Path) -> None:
         pen.rectangle((left + 3, top + 3, left + 57, top + 47), fill=(255, 220, 0))
         pen.text((left + 30, top + 25), str(place), fill=(0, 0, 0), font=font, anchor="mm")
     path.parent.mkdir(parents=True, exist_ok=True)
-    sheet.save(path, quality=82)
+    # whole or not at all: `pictures` keeps a sheet that is there
+    unfinished = path.with_suffix(".tmp")
+    sheet.save(unfinished, format="JPEG", quality=82)
+    unfinished.replace(path)
 
 
 def reviewed(run: Path) -> list[dict[str, Any]]:
@@ -539,10 +572,13 @@ def brief(run: Path, handoff: Path, batch_id: str) -> str:
 def subject(run: Path, entry: Mapping[str, Any], row: Mapping[str, Any], prompt: str) -> QU.Subject:
     """What the checks know of an asked site: its line of the order, the packet of its prompt and
     the full articles beside it."""
-    texts = [prompt.split(PACKET_MARK, 1)[1]]
-    texts += [(run / ARTICLES / name).read_text(encoding="utf-8") for name in row["articles"]]
+    packet = prompt.split(PACKET_MARK, 1)[1]
+    folder = run / ARTICLES / row["batch_id"]
+    texts = [packet, *((folder / name).read_text(encoding="utf-8") for name in row["articles"])]
     return QU.Subject(
         site_id=row["site_id"],
+        name=row["name"],
+        site_type=row["site_type"],
         country=row["country"],
         band=row["band"],
         sentences=tuple(row["sentences"]),
@@ -551,6 +587,7 @@ def subject(run: Path, entry: Mapping[str, Any], row: Mapping[str, Any], prompt:
         neighbours=tuple(row["neighbours"]),
         types=tuple(entry["types"]),
         borderline=row["borderline"],
+        record=P.record_of(packet),
         texts=tuple(texts),
     )
 
@@ -754,17 +791,17 @@ def prune(run: Path) -> dict[str, Any]:
         for row in order_rows(run, entry["round"]):
             if (entry["round"], row["batch_id"]) not in done:
                 continue
-            folder = run / PACKETS / row["batch_id"]
-            files = [run / ARTICLES / name for name in row["articles"]]
+            folders = [run / PACKETS / row["batch_id"], run / ARTICLES / row["batch_id"]]
+            files = [path for folder in folders for path in sorted(folder.glob("*.txt"))]
             files += [run / row["sheet"]] if row["sheet"] else []
-            files += sorted(folder.glob("PART-*.txt"))
             for path in files:
                 if path.exists():
                     freed += path.stat().st_size
                     path.unlink()
                     gone += 1
-            if folder.exists():
-                folder.rmdir()
+            for folder in folders:
+                if folder.exists():
+                    folder.rmdir()
     return {"deleted": gone, "bytes": freed, "batches_imported": len(done)}
 
 

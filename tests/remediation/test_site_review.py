@@ -172,6 +172,26 @@ def exported() -> dict[str, list[dict[str, Any]]]:
     }  # fmt: skip
 
 
+def write_snapshot(run: Path, number: int, rows: list[dict[str, Any]]) -> None:
+    path = run / R.snapshot_name(number)
+    common.write_jsonl(path, rows)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    meta = {"read_at": f"2026-12-2{number} 21:00:00+00", "count": len(rows), "sha256": digest}
+    write_json(path.with_suffix(".json"), {"snapshot": path.name, **meta})
+
+
+def reading(monkeypatch: Any, rows: dict[str, list[dict[str, Any]]]) -> None:
+    """Production answers the next `snapshot` with `rows`."""
+    lines = [{"kind": kind, "row": row} for kind, part in rows.items() for row in part]
+    lines.append({"kind": "snapshot", "row": {"exported_at": "2026-12-24 21:00:00+00"}})
+
+    def write(script: str, path: Path) -> None:
+        assert script == R.snapshot_script()
+        path.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+
+    monkeypatch.setattr(R, "write_tagged_export", write)
+
+
 @pytest.fixture
 def world(tmp_path: Path) -> dict[str, Any]:
     from PIL import Image
@@ -264,12 +284,7 @@ def world(tmp_path: Path) -> dict[str, Any]:
 
     run = tmp_path / "run"
     rows = R.snapshot_rows(exported())
-    common.write_jsonl(run / R.SNAPSHOT, rows)
-    digest = hashlib.sha256((run / R.SNAPSHOT).read_bytes()).hexdigest()
-    write_json(
-        run / R.SNAPSHOT_META,
-        {"read_at": "2026-12-21 21:00:00+00", "count": len(rows), "sha256": digest},
-    )
+    write_snapshot(run, 1, rows)
     return {
         "run": run,
         "handoff": tmp_path / "handoff",
@@ -297,7 +312,7 @@ def test_the_question_text_is_pinned() -> None:
     """A recorded round is bound to its text: a change is a new prompt id, not an edit."""
     text = QU.rules(["Temple", "Tomb"])
     assert QU.PROMPT_ID in text
-    assert P.sha(text) == "590842da4d0be4d4939204ea92ecc6c0def329f66c55827f6905c7aed5ef58c0"
+    assert P.sha(text) == "9e0563ca5a7a2c349f8d0f76d139ae17741288f68399550e30d940bf890e9f48"
 
 
 def test_the_question_asks_the_projects_own_scope_rule() -> None:
@@ -321,8 +336,11 @@ def test_proposable_types_are_canonical_held_once_and_no_placeholder() -> None:
 
 
 # ------------------------------------------------------------------------------- the machine checks
+RECORD = "name: Alpha Fort\ncountry: Wales   type: Fortress/citadel\nperiod: band 500 BC - 1 AD"
 SUBJECT = QU.Subject(
     site_id=A,
+    name="Alpha Fort",
+    site_type="Fortress/citadel",
     country="Wales",
     band="500 BC - 1 AD",
     sentences=(
@@ -335,8 +353,9 @@ SUBJECT = QU.Subject(
     neighbours=(B,),
     types=("Fortress/citadel", "Temple"),
     borderline=False,
+    record=RECORD,
     texts=(
-        f"{TEXT_A}\nCARD: {CARD_A}\nperhaps built around 500 BC. Two earthen banks ring the hill.\n"
+        f"SITE 1\n\n{RECORD}\n\n{TEXT_A}\nCARD: {CARD_A}\nperhaps built around 500 BC. Two earthen banks ring the hill.\n"
         "The Iron Age fort. A Bronze\nAge barrow of 1900 BC stands on it. title: Beta church",
         "A hoard of forty coins was found in the last trench.",
     ),
@@ -467,6 +486,8 @@ FINDING = {"status": "wrong", "quote": "Two earthen banks", "detail": "x"}
         ({"name": FINDING}, "the proposed name"),
         ({"site_type": FINDING}, "the proposed type"),
         ({"site_type": {**FINDING, "proposed": "Castle"}}, "not a type of the list"),
+        ({"site_type": {**FINDING, "proposed": "Fortress/citadel"}}, "the type the site has"),
+        ({"name": {**FINDING, "proposed": "Alpha  Fort"}}, "the name the site has"),
         ({"period": FINDING}, "proposed start year"),
         ({"period": {**FINDING, "proposed": -400}}, "lies in the band the page shows"),
         ({"period": {**FINDING, "proposed": "Bronze Age"}}, "does not name the period"),
@@ -485,6 +506,12 @@ FINDING = {"status": "wrong", "quote": "Two earthen banks", "detail": "x"}
         ({"card": "ok"}, "needs claims"),
         ({"card": {"claims": ["Three stone banks", "four coins"]}}, "is not in the card"),
         ({"card": {"claims": ["Three stone banks ring the hill"]}}, "no claim covers"),
+        ({"card": {"claims": ["t"]}}, "in whole words"),
+        ({"card": {"claims": ["the"]}}, "no claim covers 'Three stone banks ring'"),
+        (
+            {"card": {"claims": ["Three stone banks ring the hill", "the oldest fort in Wales"]}},
+            "no claim covers ', built 500 BC.'",
+        ),
         ({"picture": {**FINDING, "why": "ugly", "seen": "x"}}, "needs a why of"),
         ({"picture": {**FINDING, "why": "other_place"}}, "needs seen"),
         ({"duplicate": {**FINDING, "status": "same_place", "of": C}}, "one listed neighbour"),
@@ -497,6 +524,48 @@ FINDING = {"status": "wrong", "quote": "Two earthen banks", "detail": "x"}
 )
 def test_the_machine_refuses(changes: dict[str, Any], expected: str) -> None:
     assert expected in problems(**changes)
+
+
+@pytest.mark.parametrize("aspect", ["name", "site_type", "period", "location", "source_url"])
+def test_a_line_of_the_record_proves_nothing_about_the_record(aspect: str) -> None:
+    proposed = {"name": "Beta", "site_type": "Temple", "period": -1900}
+    finding = {"status": "wrong", "detail": "x"}
+    if aspect in proposed:
+        finding["proposed"] = proposed[aspect]
+    for quote in ("type: Fortress/citadel", "band 500 BC - 1 AD"):
+        assert "is the text it judges" in problems(**{aspect: {**finding, "quote": quote}})
+    QU.check_answer(answered(**{aspect: {**finding, "quote": "Two earthen banks"}}), SUBJECT)
+
+
+def test_a_line_of_the_record_dates_no_undated_site() -> None:
+    period = {"status": "missing", "proposed": -400, "quote": "band 500 BC - 1 AD"}
+    assert "is the text it judges" in problems(with_empty("period"), period=period)
+
+
+def test_claims_that_overlap_cover_the_card_together() -> None:
+    claims = [
+        "Three stone banks",
+        "stone banks ring the hill.",
+        "oldest fort in Wales, built",
+        "built 500 BC",
+    ]
+    out = QU.check_answer(answered(card={"claims": claims}), SUBJECT)
+    assert out["aspects"]["card"]["status"] == "ok"
+
+
+@pytest.mark.parametrize(
+    ("card", "claim", "left"),
+    [
+        ("It was not a fort.", "a fort", "not"),
+        ("Perhaps a tomb.", "a tomb", "Perhaps"),
+        ("It stood for 3 or 13 years.", "3", "13 years."),
+    ],
+)
+def test_a_negation_a_hedge_and_a_number_are_never_left_out(
+    card: str, claim: str, left: str
+) -> None:
+    found = "; ".join(QU._uncovered(card, [claim]))
+    assert left in found
 
 
 def test_an_aspect_left_out_is_refused() -> None:
@@ -611,6 +680,12 @@ def test_the_article_is_cut_named_and_kept_whole_beside_the_packet(world: Any) -
     assert max(map(len, made.text.split("\n"))) <= P.WRAP_CHARS
 
 
+def test_the_records_block_is_found_in_the_packet(world: Any) -> None:
+    text = P.record_of(render(world, A).text)
+    assert text.startswith("name: Alpha Fort\n") and "\nscope: " in text
+    assert "WHY THESE VALUES" not in text and "DESCRIPTION" not in text
+
+
 def test_the_packet_of_an_empty_record_says_so(world: Any) -> None:
     made = render(world, B)
     for line in (
@@ -673,10 +748,28 @@ def test_the_snapshot_is_read_only_and_leaves_retired_sites_out() -> None:
 
 
 def test_a_changed_snapshot_is_refused(world: Any) -> None:
-    with (world["run"] / R.SNAPSHOT).open("a", encoding="utf-8") as handle:
+    with (world["run"] / R.snapshot_name(1)).open("a", encoding="utf-8") as handle:
         handle.write("{}\n")
     with pytest.raises(R.ReviewError, match="is not the read"):
         R.read_snapshot(world["run"])
+
+
+def test_a_read_is_kept_once_a_round_was_asked_from_it(world: Any, monkeypatch: Any) -> None:
+    run = world["run"]
+    reading(monkeypatch, exported())
+    assert R.snapshot(run)["snapshot"] == "SNAPSHOT-1.jsonl"  # nobody was asked: replaced
+    export(world, batch_size=2, batches=1)
+    asked_from = (run / "SNAPSHOT-1.jsonl").read_bytes()
+    assert R.snapshot(run)["snapshot"] == R.snapshot(run)["snapshot"] == "SNAPSHOT-2.jsonl"
+    assert (run / "SNAPSHOT-1.jsonl").read_bytes() == asked_from
+    assert R.rounds(run)[0]["snapshot"] == "SNAPSHOT-1.jsonl"
+    assert not (run / "EXPORT.jsonl").exists()
+
+
+def test_a_run_without_a_read_exports_nothing(world: Any) -> None:
+    (world["run"] / "SNAPSHOT-1.json").unlink()  # as a read cut off before its last file leaves it
+    with pytest.raises(R.ReviewError, match="no finished snapshot"):
+        export(world)
 
 
 # ---------------------------------------------------------------------------------------- the run
@@ -723,8 +816,82 @@ def test_a_handoff_is_one_round(world: Any) -> None:
     with pytest.raises(R.ReviewError, match="exported once"):
         export(world)
     world["handoff"] = world["handoff"].with_name("handoff-2")
+    with pytest.raises(R.ReviewError, match="asked from SNAPSHOT-1.jsonl already"):
+        export(world, sites=[C])  # the same old text a second time
+    write_snapshot(world["run"], 2, list(world["rows"].values()))
     assert export(world, sites=[C])["round"] == 2
     assert [row["batch_id"] for row in R.order_rows(world["run"], 2)] == ["r2-b0001"]
+
+
+def test_two_rounds_may_share_a_read_when_they_ask_different_sites(world: Any) -> None:
+    export(world, sites=[A])
+    world["handoff"] = world["handoff"].with_name("handoff-2")
+    assert export(world, sites=[B, C])["sites"] == 2
+
+
+def test_a_second_round_asks_a_new_site_and_the_repaired_text(world: Any, monkeypatch: Any) -> None:
+    run = world["run"]
+    export(world, batch_size=2)
+    record(world, "r1-b0001", answers())
+    R.import_round(run, world["handoff"])
+    new = "dddddddd-0000-4000-8000-000000000004"
+    now = exported()
+    now["site"][0]["description"] = "Alpha Fort is a hillfort with two earthen banks."
+    now["site"][0]["description_check"] = None
+    now["site"].append(
+        site(
+            new, "Delta", description="Delta is a tomb.", description_provenance={"lane": "L"},
+            card="A tomb of stone", picture=picture("delta.jpg", None),
+        )
+    )  # fmt: skip
+    reading(monkeypatch, now)
+    assert R.snapshot(run)["count"] == 4
+    world["handoff"] = world["handoff"].with_name("handoff-2")
+    assert export(world, sites=[A, new])["sites"] == 2
+    part = (run / "packets/r2-b0001/PART-1.txt").read_text(encoding="utf-8")
+    assert "[1] Alpha Fort is a hillfort with two earthen banks." in part
+    assert "three stone banks" not in part and "Delta is a tomb." in part
+    given = [
+        answered(description={"coherent": True, "sentences": [1]}),
+        {
+            **good(), "site_id": new, "description": {"coherent": True, "sentences": [1]},
+            "card": {"claims": ["A tomb of stone"]},
+        },
+    ]  # fmt: skip
+    assert record(world, "r2-b0001", given)["recorded"] == 2
+    R.import_round(run, world["handoff"])
+    now_open = R.latest(R.reviewed(run))
+    assert {sid: row["round"] for sid, row in now_open.items()} == {A: 2, B: 1, new: 2}
+    assert QU.finding_status(now_open[A]["aspects"]["period"]) is None  # wrong in round 1
+    assert now_open[new]["read_at"] == "2026-12-24 21:00:00+00"
+
+
+def test_an_open_round_keeps_its_article_beside_a_later_one(world: Any) -> None:
+    """The cache's article changed between two rounds that ask the same site: each batch is checked
+    against the text its agent could read, and pruning one leaves the other's."""
+    run, first = world["run"], world["handoff"]
+    export(world, sites=[A])
+    wiki = world["sources"]["wiki"].root
+    page = json.loads((wiki / "en/0.json").read_text(encoding="utf-8"))
+    write_json(wiki / "en/0.json", {**page, "text": page["text"].replace("forty", "sixty")})
+    world["sources"]["wiki"] = WikiIndex.load(wiki)
+    write_snapshot(run, 2, list(world["rows"].values()))
+    second = world["handoff"] = first.with_name("handoff-2")
+    export(world, sites=[A])
+
+    given = answers()[:1]  # quotes "hoard of forty coins"
+    world["handoff"] = first
+    assert record(world, "r1-b0001", given)["recorded"] == 1
+    R.import_round(run, first)
+    R.prune(run)
+    assert not (run / "articles/r1-b0001").exists()
+    world["handoff"] = second
+    assert "not in the packet" in record(world, "r2-b0001", given)["problems"][0]
+    given[0]["period"]["quote"] = "hoard of sixty coins"
+    assert record(world, "r2-b0001", given)["recorded"] == 1
+    named = f"Full article: {run.as_posix()}/articles/r2-b0001/{A}-1.txt"
+    assert named in (run / "packets/r2-b0001/PART-1.txt").read_text(encoding="utf-8")
+    assert Path(named.removeprefix("Full article: ")).exists()
 
 
 def test_an_id_that_is_no_visible_site_is_refused(world: Any) -> None:
@@ -752,6 +919,26 @@ def test_the_brief_names_files_that_exist_and_the_registered_model(world: Any) -
         if line.startswith("  ") and line.endswith((".txt", ".jpg")) and "/" in line:
             assert Path(line.strip()).exists(), line
     assert f"--model {MODEL}" in text and "--batch-id r1-b0001" in text
+
+
+def test_a_sheet_cut_off_while_it_was_saved_is_drawn_again(world: Any, monkeypatch: Any) -> None:
+    from PIL import Image
+
+    export(world, batch_size=2)
+    save = Image.Image.save
+
+    def broken(self: Any, target: Any, **options: Any) -> None:
+        Path(target).write_bytes(b"half a sheet")
+        raise OSError("the laptop stops here")
+
+    monkeypatch.setattr(Image.Image, "save", broken)
+    with pytest.raises(OSError, match="stops here"):
+        R.pictures(world["run"])
+    monkeypatch.setattr(Image.Image, "save", save)
+    assert R.pictures(world["run"])["drawn"] == 1
+    with Image.open(world["run"] / "sheets/r1-b0001-1.jpg") as sheet:
+        sheet.load()
+        assert (sheet.format, sheet.size) == ("JPEG", (1560, 780))
 
 
 def test_one_bad_answer_records_nothing_and_every_problem_is_named(world: Any) -> None:

@@ -489,6 +489,11 @@ def render(
     return Packet(text, tuple(sentences), tuple(files))
 
 
+def record_of(text: str) -> str:
+    """The record's block of a rendered packet: the values under review, no source for them."""
+    return text.split("\n\n", 2)[1]
+
+
 def empty_fields(row: Mapping[str, Any]) -> frozenset[str]:
     """The aspects whose field is empty: exactly these are answered `missing`."""
     empty = {

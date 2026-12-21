@@ -4,9 +4,10 @@ One question is `rules(...)` plus one packet (`packet.render`). The answer is on
 with every aspect of `ASPECTS`; a plain "ok" stands for `{"status": "ok"}`. `check_answer` refuses an
 answer unless every closed list holds, every quote stands in the packet or in the full article file
 (`opus_audit/quotes.normalise`: whitespace and reference markers, nothing fuzzier) outside the words
-it judges, every card claim stands in the card, every sentence of the text is answered, a proposed
-type is one the map stores, a proposed date lies in another band than the one shown, a neighbour is
-one of the packet's, and "missing" is said of exactly the empty fields.
+it judges (for a field of the record: outside the record), every card claim stands in the card and
+together they cover it, every sentence of the text is answered, a proposed type is one the map stores,
+a proposed value is another than the one shown, a neighbour is one of the packet's, and "missing" is
+said of exactly the empty fields.
 
 A recorded round keeps the text it asked (its prompt files); a changed question is a new
 `PROMPT_ID` with a text of its own, never an edit of this one.
@@ -115,8 +116,9 @@ worth checking, never into a finding.
 - "unclear": you cannot tell, or something is lost or unsupported. "missing": the field is empty, and \
 only then.
 - A "quote" is copied character by character from the packet or the article file (line breaks do not \
-matter), at least {min_quote} characters, no "..." inside. It may not be the words you judge. The \
-machine looks it up; an answer with a quote it cannot find is refused.
+matter), at least {min_quote} characters, no "..." inside. It may not be the words you judge; for \
+name, site_type, period, location and source_url that is the whole record at the top of the packet. \
+The machine looks it up; an answer with a quote it cannot find is refused.
 - Every status that is not ok carries a "detail": one short sentence that says what is wrong.
 - Quotes listed under a sentence or under WHY THESE VALUES were found on the named page by code: they \
 count as a source.
@@ -163,8 +165,9 @@ quote the source's wording
   broken          cut off, garbled or without sense
 A sentence "taken word for word" stands in its article: check the last six reasons, not whether it is \
 supported.
-card: missing, or "claims": every single claim of the card, each copied verbatim from it. A bare \
-string means ok; otherwise {{"claim", "status", "why", "quote", "detail"}}. why: contradicted (wrong), \
+card: missing, or "claims": every single claim of the card, each copied verbatim from it in whole \
+words. Together they cover the card: only small words such as "it is" or "and the" may stay outside. A \
+bare string means ok; otherwise {{"claim", "status", "why", "quote", "detail"}}. why: contradicted (wrong), \
 not_in_source (unclear, with "searched"), other_place, hedge_lost, or misleading (true words that \
 leave a false impression). The description counts as a source unless you found that sentence wrong. \
 Look hard at numbers, dates, superlatives ("oldest", "only", "unique") and at what the place was used for.
@@ -228,6 +231,8 @@ class Subject:
     stand in (the packet and, when the packet cuts it, the full article)."""
 
     site_id: str
+    name: str
+    site_type: str | None
     country: str | None
     band: str | None
     sentences: tuple[str, ...]
@@ -237,6 +242,8 @@ class Subject:
     types: tuple[str, ...]
     #: Whether the label rule asks for a medieval Old World subject (`dates.label_borderline`).
     borderline: bool
+    #: The record's block of the packet: no source for the fields it shows.
+    record: str
     texts: tuple[str, ...]
 
 
@@ -328,36 +335,41 @@ def _identity(check: _Check, entry: dict[str, Any]) -> None:
 
 def _name(check: _Check, entry: dict[str, Any]) -> None:
     check.keys("name", entry, ("proposed",))
+    proposed = Q.normalise(str(entry.get("proposed") or ""))
     if entry["status"] != OK:
-        check.finding("name", entry)
-    if entry["status"] == WRONG and not str(entry.get("proposed") or "").strip():
+        check.finding("name", entry, judged=check.subject.record)
+    if entry["status"] == WRONG and not proposed:
         check.say("name", "wrong needs the proposed name")
+    if proposed and proposed == Q.normalise(check.subject.name):
+        check.say("name", f"{proposed!r} is the name the site has")
 
 
 def _site_type(check: _Check, entry: dict[str, Any]) -> None:
     check.keys("site_type", entry, ("proposed",))
     proposed = entry.get("proposed")
     if entry["status"] in (WRONG, UNCLEAR):
-        check.finding("site_type", entry)
+        check.finding("site_type", entry, judged=check.subject.record)
     if entry["status"] == WRONG and proposed is None:
         check.say("site_type", "wrong needs the proposed type")
     if proposed is not None and proposed not in check.subject.types:
         check.say("site_type", f"{proposed!r} is not a type of the list")
+    if proposed is not None and proposed == check.subject.site_type:
+        check.say("site_type", f"{proposed!r} is the type the site has")
     if proposed is not None and entry["status"] == MISSING:
-        check.quote("site_type", entry)
+        check.quote("site_type", entry, check.subject.record)
 
 
 def _period(check: _Check, entry: dict[str, Any]) -> None:
     check.keys("period", entry, ("proposed",))
     proposed, status = entry.get("proposed"), entry["status"]
     if status in (WRONG, UNCLEAR):
-        check.finding("period", entry)
+        check.finding("period", entry, judged=check.subject.record)
     if proposed is None:
         if status == WRONG:
             check.say("period", "wrong needs the proposed start year or period word")
         return
     if status == MISSING:
-        check.quote("period", entry)
+        check.quote("period", entry, check.subject.record)
     if isinstance(proposed, int) and not isinstance(proposed, bool):
         band = categorize_period(proposed)
     elif isinstance(proposed, str):
@@ -379,7 +391,7 @@ def _period(check: _Check, entry: dict[str, Any]) -> None:
 def _plain(check: _Check, aspect: str, entry: dict[str, Any]) -> None:
     check.keys(aspect, entry, ())
     if entry["status"] in (WRONG, UNCLEAR):
-        check.finding(aspect, entry)
+        check.finding(aspect, entry, judged=check.subject.record)
 
 
 def _derived(check: _Check, where: str, entry: dict[str, Any], status: str) -> None:
@@ -433,7 +445,33 @@ def _description(check: _Check, value: Any) -> dict[str, Any] | None:
     return entry
 
 
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+_WORD = re.compile(r"\w+")
+#: The words a card's claims may leave out: they say nothing by themselves. No negation, number or
+#: hedge is one ("not", "one", "perhaps", "only").
+_LINKING = frozenset(
+    """a an the and or but as that which who whose where when while this these those it its he his
+    she her they their them there here is are was were be been has have had do does did of in on at by
+    to from for with into onto over under s""".split()
+)
+
+
+def _whole(claim: str) -> re.Pattern[str]:
+    """The claim where it neither begins nor ends inside a word or a number."""
+    return re.compile(rf"(?<!\w){re.escape(claim)}(?!\w)")
+
+
+def _uncovered(card: str, claims: Sequence[str]) -> list[str]:
+    """The stretches of a card no claim covers, without those of linking words alone."""
+    covered = bytearray(len(card))
+    for claim in claims:
+        for hit in _whole(claim).finditer(card):
+            covered[hit.start() : hit.end()] = b"\x01" * len(claim)
+    left = "".join("\n" if done else char for char, done in zip(card, covered, strict=True))
+    return [
+        stretch.strip()
+        for stretch in left.split("\n")
+        if any(word not in _LINKING for word in _WORD.findall(stretch.casefold()))
+    ]
 
 
 def _card(check: _Check, value: Any) -> dict[str, Any] | None:
@@ -444,13 +482,13 @@ def _card(check: _Check, value: Any) -> dict[str, Any] | None:
     check.keys("card", entry, ("claims",))
     card = Q.normalise(check.subject.card or "")
     parts: list[dict[str, Any]] = []
-    left = card
+    read: list[str] = []
     for given in entry["claims"]:
         part = {"claim": given, "status": OK} if isinstance(given, str) else given
         claim = part.get("claim") if isinstance(part, dict) else None
         text = Q.normalise(claim) if isinstance(claim, str) else ""
-        if not text or text not in card:
-            check.say("card", f"the claim {str(claim)[:80]!r} is not in the card")
+        if not text or not _whole(text).search(card):
+            check.say("card", f"the claim {str(claim)[:80]!r} is not in the card in whole words")
             continue
         where = f"card claim {text[:40]!r}"
         part = check.entry(where, part, (OK, WRONG, UNCLEAR))
@@ -459,11 +497,10 @@ def _card(check: _Check, value: Any) -> dict[str, Any] | None:
         check.keys(where, part, ("claim", "why", "searched"))
         if part["status"] != OK:
             check.finding(where, part, CLAIM_WHY, judged=check.subject.card)
-        left = left.replace(text, "\x00")
+        read.append(text)
         parts.append(part)
-    for sentence in _SENTENCE_END.split(left):
-        if "\x00" not in sentence and any(character.isalnum() for character in sentence):
-            check.say("card", f"no claim covers {sentence[:80]!r}")
+    for stretch in _uncovered(card, read):
+        check.say("card", f"no claim covers {stretch[:80]!r}")
     entry["claims"] = parts
     _derived(check, "card", entry, _worst(parts))
     return entry

@@ -23,7 +23,8 @@ A closing row is `{site_id, aspect, outcome, evidence, by, at}`; paths are absol
 main checkout:
 
     fixed       evidence {"run_stamp": S}: the journal holds a write of S to a column of that aspect of
-                that site, later than the review row, and no rollback of that cell after it
+                that site (of identity: of the part the review named), later than the review row; S is
+                no rollback, and no rollback of that cell came after it
     confirmed   evidence {"path": P, "quote": Q}: the file exists and holds the quote
     no-source   evidence {"path": P}: the research answer that found nothing citable
     owner       evidence {"path": P}: the owner list entry
@@ -93,32 +94,40 @@ CLOSEOUT_PROOF: Mapping[str, tuple[str, re.Pattern[str]]] = {
     "card_stats_confirm": ("card_stats-Bestätigungslauf", re.compile(r'"cells": 0\b')),
 }
 
-#: Aspect -> the journalled columns that change it. `None` stands for every column of the table.
-ASPECT_COLUMNS: Mapping[str, tuple[tuple[str, str | None], ...]] = {
-    "identity": (
-        ("site_external_ids", None),
-        ("wiki_images", None),
-        ("card_stats", "card_description"),
-        *(
-            ("unified_sites", column)
-            for column in (
-                "name", "source_url", "description", "thumbnail_url", "lat", "lon", "scope_status",
-            )
-        ),
+#: The columns that change which picture the page shows. A credit (author, licence), a size or a
+#: title changes nothing of what is seen.
+PICTURE_COLUMNS = (
+    *(
+        ("wiki_images", column)
+        for column in (
+            "filename", "original_url", "is_hero", "is_lead", "is_excluded", "sort_order", "site_id",
+        )
     ),
-    "name": (("unified_sites", "name"), ("unified_site_names", None)),
+    ("unified_sites", "thumbnail_url"),
+)  # fmt: skip
+#: What the review says is about another place (`questions.IDENTITY_PART`) -> the journalled cells
+#: that change it. An external id is journalled as `value` of the row `<site>/<kind>`.
+IDENTITY_COLUMNS: Mapping[str, tuple[tuple[str, str], ...]] = {
+    "article": (("unified_sites", "source_url"), ("site_external_ids", "enwiki_title")),
+    "item": (("site_external_ids", "wikidata_qid"),),
+    "description": (("unified_sites", "description"),),
+    "card": (("card_stats", "card_description"),),
+    "picture": PICTURE_COLUMNS,
+}
+#: Aspect -> the journalled columns that change what the review judged: of the period its start, the
+#: band is made of it. Identity goes by its part.
+ASPECT_COLUMNS: Mapping[str, tuple[tuple[str, str], ...]] = {
+    "name": (("unified_sites", "name"),),
     "site_type": (("unified_sites", "site_type"),),
-    "period": tuple(
-        ("unified_sites", column) for column in ("period_start", "period_end", "period_name")
-    ),
+    "period": (("unified_sites", "period_start"),),
     "location": tuple(("unified_sites", column) for column in ("lat", "lon", "geom", "country")),
     "source_url": (("unified_sites", "source_url"),),
     "description": (("unified_sites", "description"),),
     "card": (("card_stats", "card_description"),),
-    "picture": (("wiki_images", None), ("unified_sites", "thumbnail_url")),
+    "picture": PICTURE_COLUMNS,
     "duplicate": (("unified_sites", "scope_status"),),
     "scope": (("unified_sites", "scope_status"),),
-}  # fmt: skip
+}
 
 #: A site of the insert lane (`insert_site/plan.py`: `source_record_id` is `d57-<item>`).
 NEW_SITE = "new_site"
@@ -466,31 +475,45 @@ def journal_sql(site_ids: Iterable[str]) -> str:
     )
 
 
-def _of_aspect(row: Mapping[str, Any], aspect: str) -> bool:
-    return any(
-        row["table_name"] == table and column in (None, row["column_name"])
-        for table, column in ASPECT_COLUMNS[aspect]
-    )
+def _column(row: Mapping[str, Any]) -> tuple[str, str]:
+    """The journalled column, an external id by its kind."""
+    if row["table_name"] == "site_external_ids":
+        return row["table_name"], row["row_pk"].rsplit("/", 1)[1]
+    return row["table_name"], row["column_name"]
 
 
 def _cell(row: Mapping[str, Any]) -> tuple[str, str, str]:
     return row["table_name"], row["column_name"], row["row_pk"]
 
 
+def _is_rollback(run_stamp: str) -> bool:
+    return "rollback" in run_stamp
+
+
 def prove_fixed(
-    row: Mapping[str, Any], reviewed_at: str, journal: Sequence[Mapping[str, Any]]
+    row: Mapping[str, Any], review: Mapping[str, Any], journal: Sequence[Mapping[str, Any]]
 ) -> str | None:
-    """Why a `fixed` row is not proven, or `None`."""
+    """Why a `fixed` row is not proven against the site's review row, or `None`."""
     stamp = row["evidence"].get("run_stamp")
     if not stamp:
         return "fixed needs evidence.run_stamp"
+    if _is_rollback(stamp):
+        return f"{stamp!r} is a rollback: it put the old value back"
+    aspect, reviewed_at = row["aspect"], review["at"]
+    if aspect == "identity":
+        part = review["aspects"]["identity"].get("part")
+        if part is None:
+            return "the review found nothing wrong with the identity: nothing to fix"
+        columns, aspect = IDENTITY_COLUMNS[part], f"the {part} the review found of another place"
+    else:
+        columns = ASPECT_COLUMNS[aspect]
     named = [j for j in journal if j["run_stamp"] == stamp]
     if not named:
         return f"the journal holds no write of {stamp!r} to this site"
-    writes = [j for j in named if _of_aspect(j, row["aspect"])]
+    writes = [j for j in named if _column(j) in columns]
     if not writes:
-        columns = sorted({f"{j['table_name']}.{j['column_name']}" for j in named})
-        return f"{stamp!r} wrote {', '.join(columns)}, nothing of {row['aspect']}"
+        wrote = sorted({".".join(_column(j)) for j in named})
+        return f"{stamp!r} wrote {', '.join(wrote)}, nothing of {aspect}"
     later = [j for j in writes if moment(j["applied_at"]) > moment(reviewed_at)]
     if not later:
         return f"{stamp!r} wrote before the review of {reviewed_at}"
@@ -498,7 +521,7 @@ def prove_fixed(
         j
         for j in later
         if not any(
-            _cell(other) == _cell(j) and other["id"] > j["id"] and "rollback" in other["run_stamp"]
+            _cell(other) == _cell(j) and other["id"] > j["id"] and _is_rollback(other["run_stamp"])
             for other in journal
         )
     ]
@@ -554,14 +577,14 @@ def prove(
     if moment(row["at"]) <= moment(found["at"]):
         return f"at {row['at']} is not later than the review of {found['at']}: it closes nothing"
     if row["outcome"] == FIXED:
-        return prove_fixed(row, found["at"], journal.get(row["site_id"], ()))
+        return prove_fixed(row, found, journal.get(row["site_id"], ()))
     return prove_file(row, root)
 
 
 def shape_problem(row: Mapping[str, Any]) -> str | None:
     if set(row) != ROW_KEYS:
         return f"needs exactly the keys {sorted(ROW_KEYS)}"
-    if row["aspect"] not in (*ASPECT_COLUMNS, NEW_SITE):
+    if row["aspect"] not in (*QU.ASPECTS, NEW_SITE):
         return f"{row['aspect']!r} is no aspect"
     if row["outcome"] not in OUTCOMES:
         return f"{row['outcome']!r} is no outcome of {list(OUTCOMES)}"
