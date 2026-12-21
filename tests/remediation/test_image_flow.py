@@ -442,6 +442,44 @@ class TestTheChain:
         with pytest.raises(FL.FlowError, match="no site record in the population"):
             FL.depicts_export(run, tmp_path / "h-dep", cache=None, read=lambda c: jpeg())
 
+    def test_a_third_stage_downloads_nothing_while_two_hold_their_pictures(
+        self, tmp_path: Path
+    ) -> None:
+        for name in ("d17-2026-12-22-s01", "d17-2026-12-22-s02", "candidates-2026-10-06"):
+            (tmp_path / name / "pictures").mkdir(parents=True)
+        run = search_run(tmp_path).rename(tmp_path / "d17-2026-12-22-s03")
+        client = Client()
+        with pytest.raises(FL.FlowError, match="2 stages still hold .*s01, d17-2026-12-22-s02"):
+            FL.pictures(run, client)
+        assert client.urls == []
+        (tmp_path / "d17-2026-12-22-s01" / "pictures").rmdir()  # stage 01 is pruned
+        assert FL.pictures(run, client)["pictures"] == 5
+
+    def test_a_run_that_is_no_stage_is_not_counted_against_the_stages(self, tmp_path: Path) -> None:
+        for number in (1, 2):
+            (tmp_path / f"d17-2026-12-22-s0{number}" / "pictures").mkdir(parents=True)
+        assert FL.pictures(search_run(tmp_path), Client())["pictures"] == 5
+
+    def test_every_picture_handoff_is_pruned_once_its_stage_is_imported(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        from image_roles import run as CLI
+
+        run = depicted_run(tmp_path)
+        recheck_round(tmp_path, run, {A: "depicts", C: "other_site"})
+        FL.recheck_export(run, tmp_path / "h-rck-2", read=lambda p: jpeg())
+        argv = ["prune-handoff", "--run-dir", str(run), "--handoff"]
+        done = [str(tmp_path / name) for name in ("h-pre", "h-dep", "h-rck-1")]
+        assert CLI.main([*argv, *done]) == 0
+        printed = json.loads(capsys.readouterr().out)
+        assert [p["stage"] for p in printed] == ["image-prefilter", "image-depicts", "image-recheck"]
+        assert [p["pictures"] for p in printed] == [5, 4, 2]
+        assert not any((Path(h) / "images").exists() for h in done)
+        # round 2 is not answered: its pictures stay, and the run's own pictures are untouched
+        assert CLI.main([*argv, str(tmp_path / "h-rck-2")]) == 1
+        assert "import the stage first" in capsys.readouterr().err
+        assert (tmp_path / "h-rck-2" / "images").is_dir() and (run / "pictures").is_dir()
+
     def test_a_run_step_without_its_input_names_the_step_before(self, tmp_path: Path) -> None:
         with pytest.raises(FL.FlowError, match="run the step before it"):
             FL.pictures(tmp_path, Client())

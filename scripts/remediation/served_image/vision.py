@@ -201,8 +201,8 @@ RECHECK_PROMPT_ID = CHECK_PROMPT_V4_ID
 #: the first check of 2026-09-30, and D116 moved the code to v3 on 2026-11-06).
 RECHECK_PROMPT_UNNAMED = CHECK_PROMPT_V3_ID
 
-REPLACE_PROMPT_ID = "served-replace-v2"
-REPLACE_PROMPT = (
+REPLACE_PROMPT_V2_ID = "served-replace-v2"
+REPLACE_PROMPT_V2 = (
     """{opening}
 The site's Wikidata item: {qid}
 Choose among these candidates, each a file in the handoff directory:
@@ -221,6 +221,24 @@ Every candidate gets one of "depicts", "region_or_type", "other_site":
     + """
 pick: a candidate you called depicts that is the best main image of the site - a clear photograph of its remains before a drawing, a plan or an object. {gallery_rule} null only when you called no candidate depicts."""
 )
+#: The replacement question from 2026-12-21 on: the verdict terms of the re-check (D127), so that a
+#: loose museum find the check stage refuses is not handed back by the replacement stage.
+REPLACE_PROMPT_V3_ID = "served-replace-v3"
+REPLACE_PROMPT_V3 = REPLACE_PROMPT_V2.replace(
+    _VERDICT_TERMS.replace("{", "{{").replace("}", "}}"),
+    _VERDICT_TERMS_D127.replace("{", "{{").replace("}", "}}"),
+)
+#: The versions a recorded replacement question can name, each with its frozen text - the rule of
+#: `RECHECK_PROMPTS`: a stage is imported in the text it was exported with.
+REPLACE_PROMPTS = {
+    REPLACE_PROMPT_V2_ID: REPLACE_PROMPT_V2,
+    REPLACE_PROMPT_V3_ID: REPLACE_PROMPT_V3,
+}
+#: The version a replacement question exported now asks.
+REPLACE_PROMPT_ID = REPLACE_PROMPT_V3_ID
+#: The version of a recorded replacement question that names none: it was exported by the code
+#: before `served-replace-v3`, whose questions carried no version.
+REPLACE_PROMPT_UNNAMED = REPLACE_PROMPT_V2_ID
 
 
 def prompt_sha256(template: str) -> str:
@@ -396,8 +414,20 @@ class ReplaceQuestion:
     #: The site served no image, so there is no check verdict to report: the question asks about
     #: the files its own Wikidata item claims, and there is no gallery to pick from.
     no_served: bool = False
+    #: The version this question asks (a key of `REPLACE_PROMPTS`), recorded with it; None for one
+    #: recorded before the questions named their version (`REPLACE_PROMPT_UNNAMED`).
+    replace_prompt_id: str | None = None
+
+    @property
+    def prompt_id(self) -> str:
+        return self.replace_prompt_id or REPLACE_PROMPT_UNNAMED
 
     def prompt(self) -> str:
+        if self.prompt_id not in REPLACE_PROMPTS:
+            raise ST.StateError(
+                f"{self.batch_id}/{self.site_id}: the question asks {self.prompt_id!r}, a "
+                f"replacement version this code does not hold ({sorted(REPLACE_PROMPTS)})"
+            )
         if self.no_served:
             opening = (
                 f'The archaeological site "{self.name}" ({self.site_type}, {self.country}; latitude '
@@ -419,7 +449,7 @@ class ReplaceQuestion:
                 "pictures can become the page's image. Pick a W candidate only when no G candidate "
                 "depicts the site."
             )
-        return REPLACE_PROMPT.format(
+        return REPLACE_PROMPTS[self.prompt_id].format(
             opening=opening,
             gallery_rule=gallery_rule,
             qid=_qid_line(self.qid),
@@ -922,6 +952,7 @@ def export_replace(
             shows=check["shows"] if check is not None else None,
             candidates=tuple(candidates),
             no_served=check is None,
+            replace_prompt_id=REPLACE_PROMPT_ID,
         )
         OH.export(
             handoff,
@@ -1177,7 +1208,7 @@ def import_stage(run: Path, stage: str, role: str | None = None) -> dict[str, An
         base = {
             "site_id": label,
             "batch_id": batch_id,
-            "prompt_id": question.prompt_id if stage == STAGE_CHECK else REPLACE_PROMPT_ID,
+            "prompt_id": question.prompt_id,
             "prompt_sha256": line["prompt_sha256"],
             "answered_by": answer.answered_by,
             "answered_at": answer.answered_at,

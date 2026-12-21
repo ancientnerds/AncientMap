@@ -964,9 +964,9 @@ def test_a_d59_run_goes_straight_to_the_depicts_role(
         FL.prefilter_export(run, tmp_path / "handoff")
     asked: list[Any] = []
 
-    def build(sites: Any, read: Any) -> tuple[list[Any], dict[str, Any], list[Any]]:
+    def build(sites: Any, read: Any, *, into: Any) -> tuple[list[Any], Any, list[Any]]:
         asked.extend(sites)
-        return [], {}, []
+        return [], into, []
 
     monkeypatch.setattr(FL.DP, "build_questions", build)
     monkeypatch.setattr(FL.SG, "export", lambda *a: {})

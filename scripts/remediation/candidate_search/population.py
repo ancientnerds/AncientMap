@@ -21,8 +21,9 @@ this stage exists to avoid (Pukara, Vilcas Huaman, Blaskovina and three Gyeongju
 known wrong link).
 
 The point is **sourced** when its `raw_data._coord_provenance` marker (`mechanical.field_prov`) names
-a kind other than `unsourced` and hashes the point it describes; only then may the geotag route
-(`search.py`) look for files within 300 m of it. A site without the marker is simply not sourced.
+a kind other than `unsourced` and hashes the point it describes; the geotag route (`search.py`) looks
+around either kind of point and tells the judge which it is. A site without the marker is simply not
+sourced.
 
 `held_files` are the Commons files of **every** row of the site, excluded ones too: an excluded row was
 judged (or removed) before, and unhiding a file needs a judgement of its own.

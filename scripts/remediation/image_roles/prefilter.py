@@ -17,7 +17,7 @@ depicts role would call depicts-capable); a role that fails moves up one tier, H
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -61,19 +61,21 @@ def build_questions(
     read: Callable[[Mapping[str, Any]], bytes],
     *,
     batch_size: int = BATCH_SIZE,
-) -> tuple[list[SG.Question], dict[str, bytes]]:
+    into: MutableMapping[str, bytes] | None = None,
+) -> tuple[list[SG.Question], MutableMapping[str, bytes]]:
     """The questions of the prefilter and the pictures they show.
 
     `candidates` is a list of `{site_id, file, ...}` (a candidate row with its site); `read(c)` gives
     the picture at 1280 px (`vlm_bytes`), which is made 640 px here. Candidates are taken in order,
     `batch_size` to a question; each question's batch id and label are `pre-NNNN`. A candidate is
-    identified in the answer by its label and in the result by `(site_id, file)`."""
+    identified in the answer by its label and in the result by `(site_id, file)`. The pictures go
+    `into` the mapping given (`stage.HandoffPictures`: straight to disk), else into a new dict."""
     if not 1 <= batch_size <= BATCH_SIZE:
         raise SG.StageError(
             f"a prefilter question holds 1..{BATCH_SIZE} pictures, not {batch_size}"
         )
     questions: list[SG.Question] = []
-    pictures: dict[str, bytes] = {}
+    pictures: MutableMapping[str, bytes] = {} if into is None else into
     for start in range(0, len(candidates), batch_size):
         chunk = candidates[start : start + batch_size]
         batch_id = f"pre-{start // batch_size + 1:04d}"
