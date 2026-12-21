@@ -99,13 +99,15 @@ UNTIL_D153 = {
     "operator": ("claude-haiku-5-5", "low"),
 }
 ROLE_NAMES = sorted(UNTIL_D153)
+#: The roles registered since D159, on its model from the start: no move put them there.
+SINCE_D159 = {"site_reviewer": ("claude-opus-5-6", "high")}
 
 
 # ------------------------------------------------------------------------------ the registry
 def test_every_role_is_registered_to_opus_at_the_effort_it_had() -> None:
     assert {name: (r.model, r.effort) for name, r in RO.ROLES.items()} == {
         name: (OPUS, effort) for name, (_, effort) in UNTIL_D153.items()
-    }
+    } | SINCE_D159
     assert RO.FABLE == FABLE and RO.NO_CALIBRATION_DECISION == "D154"
     assert {d: (m["to"], m["at"]) for d, m in RO.UNCALIBRATED_DECISIONS.items()} == {
         "D153": (FABLE, D153_AT),
@@ -125,7 +127,8 @@ def test_each_role_got_there_by_an_owner_move_of_its_own_under_each_decision(
     """One record per role and decision: from the model it stood on to the decision's model, the
     effort unchanged, at the decision's time - and resting on no calibration (D154)."""
     moves = [m for m in RO.APPLIED_ESCALATIONS if m.get("decision") == decision]
-    assert [m["role"] for m in moves] == list(RO.ROLES)  # every role, in the registry's order
+    # every role there was, in the registry's order
+    assert [m["role"] for m in moves] == [name for name in RO.ROLES if name not in SINCE_D159]
     for move in moves:
         name = move["role"]
         assert RO.uncalibrated(move) and RO.owner_move(name, decision) == move
@@ -150,6 +153,21 @@ def test_each_role_got_there_by_an_owner_move_of_its_own_under_each_decision(
             )
     RO.check_applied_escalations(RO.APPLIED_ESCALATIONS, RO.ROLES)
     RO.check_settled_tier_moves(RO.SETTLED_TIER_MOVES, RO.APPLIED_ESCALATIONS, RO.ROLES)
+
+
+def test_a_role_registered_since_d159_answers_on_its_model_without_a_move() -> None:
+    """`site_reviewer` (the site review of 2026-12-21) never stood on another model: no move names
+    it, so it has no owner standing and no gate may read one into it; its answers carry the stamp of
+    its registered model and no other."""
+    for name, (model, _) in SINCE_D159.items():
+        assert RO.last_move(name) is None and RO.owner_standing(name) is None
+        assert RO.ROLES[name].calibration_set is None
+        RO.require_model(name, model)
+        assert RO.answer_problem(f"{name}:a", OH.OPUS_5_6_MODEL, answered_at=AFTER) is None
+        with pytest.raises(RO.RoleError, match="is registered to claude-opus-5-6"):
+            RO.require_model(name, OPUS_5_5)
+        problem = RO.answer_problem(f"{name}:a", OH.OPUS_MODEL, answered_at=AFTER)
+        assert problem is not None and "is registered to claude-opus-5-6" in problem
 
 
 def test_the_d159_moves_close_the_chain() -> None:
