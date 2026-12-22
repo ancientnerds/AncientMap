@@ -1,7 +1,8 @@
 """The economy round of lane WN (owner decision D165): one packet file per batch instead of web research.
 
     PY=./.venv/Scripts/python.exe; T=output/remediation/final-2026-12-21/drivers/texts/packets.py
-    $PY -X utf8 $T pages  --run R                                # the pages of the run's sites, once
+    $PY -X utf8 $T pages  --run R [--refs REFS.jsonl]            # the pages of the run's sites, once; `refs.py` found more of them
+    $PY -X utf8 $T cited  --run R                                # before the verify packets: the pages the drafts quote beside those
     $PY -X utf8 $T build  --run R --handoff H [--group 3]        # H/../<name>-packets/<batch>.txt, or g01.txt of 3 batches
     $PY -X utf8 $T check  --run R --handoff H --batch-id B       # every answer file of the batch
     $PY -X utf8 $T record --run R --handoff H --batch-id B
@@ -43,7 +44,12 @@ STAGE = {
     "r": ("revise", "check-answer", "fact_checker"),
     "v": ("verify", "verify-check-answer", "wc_web_verifier"),
     "j": ("judge", "judge-check-answer", "pilot_judge"),
+    "c": ("check", "check-answer", "fact_checker"),
 }
+
+
+#: A site whose pages together hold less than this (3,000 characters of a page counted at most) may be searched for by its writer.
+THIN_PAGES = 1500
 
 
 def rows(path: Path) -> list[dict]:
@@ -72,6 +78,10 @@ def urls_of(site: dict, cached: dict[str, list[dict]]) -> list[str]:
     found = []
     if site["enwiki_title"]:
         found.append("https://en.wikipedia.org/wiki/" + quote(site["enwiki_title"].replace(" ", "_"), safe="_(),'"))
+    source = ((raw.get("_description_provenance") or {}).get("attribution") or {}).get("url") or ""
+    pinned = re.match(r"https://(\w+)\.wikipedia\.org/w/index\.php\?title=([^&]+)&oldid=", source)
+    if pinned:  # the article the sentences were copied from, in its present version
+        found.append(f"https://{pinned[1]}.wikipedia.org/wiki/{pinned[2]}")
     found += [f"https://{p['lang']}.wikipedia.org/wiki/" + quote(p["title"].replace(" ", "_"), safe="_(),'")
               for p in cached.get(site["id"], []) if p["lang"] != "en"]
     found.append(site["source_url"] or "")
@@ -84,13 +94,50 @@ def urls_of(site: dict, cached: dict[str, list[dict]]) -> list[str]:
     return wiki + [u for u in out if "wikipedia.org" not in u][:3]
 
 
-def pages(run: Path) -> dict:
+def with_refs(got: list[dict], ref: dict | None, name: str, client: WS.StoreClient) -> list[dict]:
+    """The pages of a site and those `refs.py` found: the articles in other languages, the cited pages that name it."""
+    held = {WS.page_url(p["url"]) for p in got}
+    for url in (ref or {}).get("articles", []):
+        if WS.page_url(url) not in held:
+            with contextlib.suppress(Exception):  # an article that cannot be read was named by `refs.py`
+                text = WS.read(url, client).text
+                got.append({"url": url, "chars": len(text), "text": clip(text, name, 3000, 5000 if "en.wiki" in url else 3000)})
+    return got + [p for p in (ref or {}).get("pages", []) if WS.page_url(p["url"]) not in held]
+
+
+def cited(run: Path) -> dict:
+    """The pages the drafts quote and the packet does not hold yet, clipped around the quotes."""
+    held, client, added, lost = rows(run / "PACKET_PAGES.jsonl"), WS.StoreClient(), 0, []
+    wanted: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
+    for draft in rows(run / "DRAFTS.jsonl"):
+        for sentence in draft["drafted"]:
+            for q in sentence["quotes"]:
+                wanted[draft["site_id"]][q["url"]].append(q["quote"])
+    for site in held:
+        have = {WS.page_url(p["url"]) for p in site["pages"] if "text" in p}
+        for url, quotes in wanted[site["site_id"]].items():
+            if WS.page_url(url) in have:
+                continue
+            try:
+                text = WS.read(url, client).text
+            except Exception as exc:  # noqa: BLE001 - named; the verifier sees the quote alone
+                lost.append(f"{url}: {type(exc).__name__}")
+                continue
+            passages = WS.passages(text, [q[:60] for q in quotes], 900)[0]
+            shown_text = text if len(text) <= 3000 else text[:400] + "".join(f"\n[... at {at}] {part}" for at, part in passages)[:5200]
+            site["pages"].append({"url": url, "chars": len(text), "text": shown_text, "cited": True})
+            added += 1
+    (run / "PACKET_PAGES.jsonl").write_text("".join(json.dumps(d, ensure_ascii=False) + "\n" for d in held), encoding="utf-8")
+    return {"added": added, "not_read": lost}
+
+
+def pages(run: Path, refs: Path | None) -> dict:
     asked = set((run / "CANDIDATES.txt").read_text(encoding="utf-8").split())
     sites = [r for r in rows(run / "ROWS.jsonl") if r["id"] in asked]
     cached = defaultdict(list)
     for line in rows(CACHE / "INDEX.jsonl"):
         cached[line["site_id"]].append(line)
-    client = WS.StoreClient()
+    client, more = WS.StoreClient(), {r["site_id"]: r for r in rows(refs)} if refs else {}
 
     def one(site: dict) -> dict:
         got = []
@@ -103,7 +150,7 @@ def pages(run: Path) -> dict:
             wiki = "wikipedia.org" in url
             got.append({"url": url, "chars": len(text),
                         "text": clip(text, site["name"], 4500 if wiki else 1500, 8000 if "en.wiki" in url else 4000)})
-        return {"site_id": site["id"], "name": site["name"], "pages": got}
+        return {"site_id": site["id"], "name": site["name"], "pages": with_refs(got, more.get(site["id"]), site["name"], client)}
 
     with ThreadPoolExecutor(6) as pool:
         done = list(pool.map(one, sites))
@@ -115,6 +162,17 @@ def pages(run: Path) -> dict:
 
 
 HEAD = {
+    "c": """You are Opus checker {batch} of the Ancient Nerds Wikipedia-based descriptions (flow C, economy round of owner decision D165). You check {n} text(s) sentence by sentence, each text on its own.
+Everything you need is in this file: per site its QUESTION (THE RULE FOR THIS TEXT, the sentences, what a reader noted) and then PAGES: the article the sentences were copied from, in its present version, and the other pages we hold. PAGES take the place of the web research the question asks for: no WebSearch, no other page, no other file of the repository, no git, no database.
+- Settle every note first, then go through the other sentences: a sentence goes only for one of the three reasons of the rule. A sentence about the modern town, the parish, the county or another monument is "other-place"; its quote is the words of the page that show what the sentence speaks of.
+- Then read the sentences you keep alone, in order, as the page will show them. One that no longer says what it speaks of is "referent-lost". The kept text must say what and where the site is; where the only sentence that says so would go, keep it unless a source contradicts it, and say so in the note.
+- Quotes are copied character for character from PAGES (not across a "[... at" mark), 20 to 500 characters, with that page's URL and the page's main heading as title.
+STEPS (run from C:/PythonProjects/AncientMap)
+1. With one Python script write every answer, only its JSON object, to {scratch}/<site_id>.json
+2. Check them all: {py} -X utf8 {tool} check --run {run} --handoff {handoff} --batch-id {batch}
+3. Correct what it names, never the finding, and record: {py} -X utf8 {tool} record --run {run} --handoff {handoff} --batch-id {batch}
+Then report in one or two sentences how many sentences you kept and dropped, and which texts have lost what they need to stand alone.
+""",
     "r": """You are Opus repairer {batch} of the Ancient Nerds web-sourced descriptions (lane WN, economy round of owner decision D165). You settle the objections of {n} text(s), each on its own.
 Everything you need is in this file: per site its QUESTION (the text, its quotes, the objections) and then PAGES, the text of the pages the text was written from. PAGES take the place of the web research the question asks for: no WebSearch, no other page, no other file.
 - A sentence the objector proves wrong is reworded so that the quotes carry it (the proposed wording is often right), or deleted. A sentence no page supports loses the unsupported piece, or is deleted.
@@ -128,9 +186,10 @@ STEPS (run from C:/PythonProjects/AncientMap)
 Then report in one or two sentences how many you recorded and which texts you withdrew, and why.
 """,
     "w": """You are Opus writer {batch} of the Ancient Nerds web-sourced descriptions (lane WN, economy round of owner decision D165). You answer {n} question(s), each about another site, each on its own.
-Everything you need is in this file: per site its QUESTION and then PAGES, the text of the pages we fetched for it. PAGES take the place of the web research the question asks for: no WebSearch, no other page, no other file of the repository.
+Everything you need is in this file: per site its QUESTION and then PAGES, the text of the pages we fetched for it. PAGES take the place of the web research the question asks for: no other file of the repository.
+- A site marked THIN has too little in PAGES. For it, and only for it, one WebSearch (name, country, kind of place) and then up to four pages, all THIN sites together in at most four calls: {py} -X utf8 scripts/remediation/web_store.py batch <<'E' (one line per page: '<url>' --find '<words>' '<other words>'; then a line E). A refused search is not replaced by another search tool: open the likely pages (register, museum, university, Wikipedia in the country's language) by their address. A THIN site for which that finds nothing gets no sentences, and the note names what you searched and opened.
 What decides whether your text is published:
-- 4 to 6 sentences, together 350 to 700 characters, never under 320. The text on the page now is replaced because it is too short.
+- 4 to 6 sentences, together 350 to 700 characters, never under 320. The text on the page now is missing, too short or wrong.
 - Sentence 1: what kind of place it is and where it lies; no figure, date, period or superlative; it carries the "name".
 - A number, date, century, count, measurement, superlative, cause or name origin stands only on two witnesses (all Wikipedias together are ONE) or is attributed in the sentence to the scholar, excavation or institution the page names ("attributed_to"). Otherwise leave it out and say what can be seen, was found or happened there. Period words ("Iron Age", "Roman") need no second witness.
 - A sentence never opens with It, Its, This, These, They, Their, He, She, There or Here, shares no run of words with its quote as long as the question forbids, and says only what its quotes say, hedges included.
@@ -211,7 +270,8 @@ def build(run: Path, handoff: Path, group: int) -> dict:
             sid = line["label"]
             parts.append(f"\n########## SITE {number} of {len(lines)}: {sid}\nQUESTION\n" + "\n".join(x for x in question if x not in rules))
             if kind != "j":
-                parts.append("\nPAGES of this site")
+                thin = kind == "w" and sum(min(p.get("chars", 0), 3000) for p in held[sid]["pages"]) < THIN_PAGES
+                parts.append("\nPAGES of this site" + (": THIN - you may search for this site (see above)" if thin else ""))
                 for page in held[sid]["pages"]:
                     if "text" in page and "oldid=" not in page["url"]:
                         text = page["text"][: 6000 if "en.wikipedia" in page["url"] else 3000]
@@ -274,14 +334,18 @@ def shown(said: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("pages", "build", "check", "record"))
+    parser.add_argument("command", choices=("pages", "cited", "build", "check", "record"))
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--handoff", type=Path)
+    parser.add_argument("--refs", type=Path, help="pages: the REFS.jsonl of refs.py")
     parser.add_argument("--batch-id", help="one batch, or the batches of a packet joined by commas")
     parser.add_argument("--group", type=int, default=1, help="build: so many batches in one packet")
     args = parser.parse_args()
     if args.command == "pages":
-        print(json.dumps(pages(args.run)))
+        print(json.dumps(pages(args.run, args.refs)))
+        return 0
+    if args.command == "cited":
+        print(json.dumps(cited(args.run)))
         return 0
     if args.command == "build":
         print(json.dumps(build(args.run, args.handoff, args.group)))

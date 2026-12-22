@@ -1,0 +1,1249 @@
+## 0f7c84f4-7364-434d-b003-706c8d7a3275 Alampra - rejected: which place is meant?
+
+web_verifier:r2-b07 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The item, the article and the stored point are the living village of Alampra; the settlement the description tells about is Alambra Mouttes, on the ridge about 0.7 km south-west of the village. The point is that of the Cornell excavation area (Pleiades 707459, 'Alambra Area A', after Sneddon 2022, lies about 120 m from it); Wikidata has papers on the site but no item for it.
+  quote: community in Nicosia District, Republic of Cyprus
+    at https://www.wikidata.org/wiki/Special:EntityData/Q827206.json (found)
+  quote: Alambra is both a modern village and the site of a Prehistoric Bronze Age (PreBA) settlement
+    at https://journal.equinoxpub.com/JMA/article/download/953/1039 (found)
+  quote: Alambra-Mouttes is a Bronze Age village and its cemeteries on a low ridge just south-west of the modern village of Alambra
+    at https://www.ancientcyprus.com/sites/alambra (found)
+adversarial:r2-b03 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: Name and source_url fit Alambra Mouttes, but the point is unproven: the page it is quoted from is not a scholarly publication, marks the location and the position as approximate and credits its place data to the gazetteer Pleiades. The point must come from an excavation publication or a register.
+  quote: Approximate location.
+    at https://www.ancientcyprus.com/sites/alambra (found)
+  quote: Place data from Pleiades (CC BY 3.0)
+    at https://www.ancientcyprus.com/sites/alambra (found)
+
+## ba0866bd-4186-4722-8e4d-ea67e228062b Apliki - held: which place is meant?
+undecided: The stored point is the modern village near Palaichori, but the text describes another place: the Late Bronze Age mining settlement Apliki-Karamallos (du Plat Taylor's dig, 1938-39) near Lefka, about 30 km to the north-west by the position of the Apliki mine. It is beyond the 25 km of a re-target, and no page read states the settlement's own coordinates; it has no Wikidata item. Nothing ancient was found for the village itself. The owner decides: move the record to Apliki-Karamallos or retire it.
+web_verifier:r2-b62 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The stored point is the modern village near Palaichori, but the text describes another place: the Late Bronze Age mining settlement Apliki-Karamallos (du Plat Taylor's dig, 1938-39) near Lefka, about 30 km to the north-west by the position of the Apliki mine. It is beyond the 25 km of a re-target, and no page read states the settlement's own coordinates; it has no Wikidata item. Nothing ancient was found for the village itself. The owner decides: move the record to Apliki-Karamallos or retire it.
+  quote: Apliki-Karamallos, on a plateau in the Troodos foothills about 6.5 km south of Lefka
+    at https://www.ancientcyprus.com/courses/ancient-cypriot-architecture/ashlar-and-the-first-towns-the-late-bronze-age (found)
+  quote: is a small village in the Nicosia District of Cyprus, located 2.5 km North-East of Palaichori Oreinis
+    at https://en.wikipedia.org/wiki/Apliki (found)
+
+## 334be182-1b41-46d3-9fa1-d9ee8204db80 Arminghall - rejected: which place is meant?
+
+web_verifier:r2-b18 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: Name, Wikidata item and English article are those of the village Arminghall, about 2 km south-east; the point and the description are the Neolithic henge and timber circle, scheduled as 'Woodhenge', Arminghall (list entry 1003985) and commonly called Arminghall Henge. It has its own item with coordinates and no English article of its own (the title Arminghall Henge redirects to the village); a second item, Q28846200, has no coordinates.
+  quote: village in Norfolk, United Kingdom
+    at https://www.wikidata.org/wiki/Special:EntityData/Q4793576.json (found)
+  quote: Clark noted that the position of the monument – known as Arminghall Henge – on the outskirts of Norwich
+    at https://the-past.com/feature/re-excavating-arminghall-henge-a-burnt-timber-circle-from-prehistoric-norfolk/ (found)
+adversarial:r2-b09 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: Site, item Q17648520 and point are right, but the name is not: the proposed source_url calls the monument Arminghall Henge throughout and uses Woodhenge as the name of the Wiltshire monument. The usual English name is Arminghall Henge, so the target name "'Woodhenge', Arminghall" is not given by the source and would mislead.
+  quote: Clark noted that the position of the monument – known as Arminghall Henge – on the outskirts of Norwich
+    at https://the-past.com/feature/re-excavating-arminghall-henge-a-burnt-timber-circle-from-prehistoric-norfolk/ (found)
+  quote: he had discovered the Neolithic timber monument known as Woodhenge
+    at https://the-past.com/feature/re-excavating-arminghall-henge-a-burnt-timber-circle-from-prehistoric-norfolk/ (found)
+
+## 3c601353-b55a-4dc8-80c1-9b8c5ca24d31 Arna, Greece - rejected: which place is meant?
+
+web_verifier:r2-b21 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The record's point, article and item are the living village of Arna; the ancient site its article names is Arkina (Arkines in the literature), a group of small Mycenaean tholos tombs with a Late Helladic settlement about 3 km north-northwest of the point. It has no Wikidata item and no English article under Arkina, Arkines or the Greek forms.
+  quote: village in Laconia, Greece
+    at https://www.wikidata.org/wiki/Special:EntityData/Q4794389.json (found)
+  quote: The site of Arkina, near the village of Arna, contains three beehive tombs and is still unexplored
+    at https://en.wikipedia.org/wiki/Taygetus (found)
+  quote: Arkina, four small Mycenaean tholos tombs in small Taygetos valley, Lakonia
+    at https://topostext.org/place/369224XArk (found)
+adversarial:r2-b10 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The point is unproven: the very page it is quoted from says its marker was put arbitrarily on one of four presumed tholoi and that perhaps nobody knows their exact position. The name Arkines and the lack of a Wikidata item and an English article held up, but the coordinates cannot be shown as this site's place.
+  quote: I have placed the general marker for C995 arbitrarily on one of the tholoi.
+    at https://www.helladic.info/C995 (found)
+  quote: It may very well be that no one knows the exact position of these tholoi
+    at https://www.helladic.info/C995 (found)
+
+## 6cdaa5bb-1b6c-4569-8214-aac47475c676 Ashwell, Hertfordshire - held: which place is meant?
+undecided: The record describes the modern village and names two separate ancient sites outside it: the Iron Age hillfort Arbury Banks, which is already a record of the map (5bac3b4e-4d74-43b4-a3e2-b2dc77fbd9d9, a MERGE), and the Romano-British shrine at Ashwell End where the Dea Senuna hoard was found (Q122917799 'Ashwell End Roman Ritual Site', also Q139593765, a RETARGET). Nothing in the text says which of the two it stands for; the owner has to choose, and for Ashwell End a readable scholarly page that states its position is still missing.
+web_verifier:r2-b37 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record describes the modern village and names two separate ancient sites outside it: the Iron Age hillfort Arbury Banks, which is already a record of the map (5bac3b4e-4d74-43b4-a3e2-b2dc77fbd9d9, a MERGE), and the Romano-British shrine at Ashwell End where the Dea Senuna hoard was found (Q122917799 'Ashwell End Roman Ritual Site', also Q139593765, a RETARGET). Nothing in the text says which of the two it stands for; the owner has to choose, and for Ashwell End a readable scholarly page that states its position is still missing.
+  quote: on the W slopes of Claybush Hill with commanding views
+    at https://hillforts.arch.ox.ac.uk/records/EN1826.html (found)
+  quote: discovered in 2002 in an undisclosed field at Ashwell End in Hertfordshire
+    at https://en.wikipedia.org/wiki/Senuna (found)
+  quote: open air ritual site near Ashwell, Hertfordshire, United Kingdom
+    at https://www.wikidata.org/wiki/Special:EntityData/Q122917799.json (found)
+
+## 39896f94-30a7-4b94-8974-b880b83bdca4 Blewbury - held: which place is meant?
+undecided: The record is the living village and parish, and its text speaks only of 'several prehistoric sites' on the downs without naming one. Candidates: the hillfort on Blewburton Hill (already record cf261948-6565-4fab-962f-c57620305e53, 1.2 km east), the barrows on Churn Hill with Churn Knob (Q17678392, 1.9 km south-west), further bowl barrows around Churn Farm (Q17678452, Q17678384) and the Roman shrine on Lowbury Hill (Q139593858, about 3.9 km south, in Aston Upthorpe parish); no page read ties this record to one of them, and none lies at the stored point in the village centre.
+web_verifier:r2-b20 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the living village and parish, and its text speaks only of 'several prehistoric sites' on the downs without naming one. Candidates: the hillfort on Blewburton Hill (already record cf261948-6565-4fab-962f-c57620305e53, 1.2 km east), the barrows on Churn Hill with Churn Knob (Q17678392, 1.9 km south-west), further bowl barrows around Churn Farm (Q17678452, Q17678384) and the Roman shrine on Lowbury Hill (Q139593858, about 3.9 km south, in Aston Upthorpe parish); no page read ties this record to one of them, and none lies at the stored point in the village centre.
+  quote: There are many British barrows on the downs.
+    at https://www.british-history.ac.uk/vch/berks/vol3/pp280-291 (found)
+  quote: Lowbury Hill is the site of a Roman camp
+    at https://www.british-history.ac.uk/vch/berks/vol3/pp280-291 (found)
+  quote: the Iron Age fort on Blewburton Hill provides clear evidence of settled human occupation
+    at https://blewbury.co.uk/about/history/ (found)
+  quote: Churn Knob bell barrow and adjacent bowl barrow on Churn Hill
+    at https://www.wikidata.org/wiki/Special:EntityData/Q17678392.json (found)
+
+## 00daa905-2060-4b9c-8369-eb5e6878f6a6 Burnt Fen - held: which place is meant?
+undecided: The record is a drained fen of some 17,000 acres, and its text names no single site for the Mesolithic finds. Candidates are the separately excavated sites at Shippea Hill, about 4 km south-east of the point: Peacock's Farm (mainly Mesolithic), Letter F Farm (mainly Earlier Neolithic, some Mesolithic) and Plantation Farm (Early Bronze Age). Missing is a page that ties the record to one of them and gives that site's own coordinates.
+web_verifier:r2-b01 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is a drained fen of some 17,000 acres, and its text names no single site for the Mesolithic finds. Candidates are the separately excavated sites at Shippea Hill, about 4 km south-east of the point: Peacock's Farm (mainly Mesolithic), Letter F Farm (mainly Earlier Neolithic, some Mesolithic) and Plantation Farm (Early Bronze Age). Missing is a page that ties the record to one of them and gives that site's own coordinates.
+  quote: Burnt Fen is an area of low-lying land crossed by the A1101 road
+    at https://en.wikipedia.org/wiki/Burnt_Fen (found)
+  quote: The area shows a remarkable amount of archaeological findings of the Mesolithic period.
+    at https://en.wikipedia.org/wiki/Burnt_Fen (found)
+  quote: the bulk of archaeological occupation was found to be of Mesolithic date
+    at https://api.crossref.org/works/10.1017/s0079497x00005405 (found)
+  quote: At Letter F Farm there was mainly Earlier Neolithic occupation
+    at https://api.crossref.org/works/10.1017/s0079497x00005405 (found)
+  quote: Plantation Farm, Shippea Hill, is situated in the south-east corner of the Fenland
+    at https://api.crossref.org/works/10.1017/s0003581500015778 (found)
+
+## d40299c9-9bec-4a9c-b737-819cfbe769f7 Capton - held: which place is meant?
+undecided: Record, article and item are the living village. The only ancient site named there is the Iron Age enclosure or hillfort on the hilltop east of it (Wikipedia puts it at 50.3675, -3.6287). It has no Wikidata item, and no register, excavation or scholarly page read names it and states its coordinates; Heritage Gateway refused the request (403). Missing: its Devon HER, Historic England or Atlas of Hillforts entry. With that it is a RETARGET.
+web_verifier:r2-b72 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Record, article and item are the living village. The only ancient site named there is the Iron Age enclosure or hillfort on the hilltop east of it (Wikipedia puts it at 50.3675, -3.6287). It has no Wikidata item, and no register, excavation or scholarly page read names it and states its coordinates; Heritage Gateway refused the request (403). Missing: its Devon HER, Historic England or Atlas of Hillforts entry. With that it is a RETARGET.
+  quote: a village in which at the hilltop to the east sits an Iron Age enclosure or hillfort
+    at https://www.visitsouthdevon.co.uk/blog/read/2022/08/forts-in-south-devon-b570 (found)
+  quote: Capton is a village near Dartmouth in Devon, England.
+    at https://en.wikipedia.org/wiki/Capton (found)
+
+## dfd4d30e-1a29-4917-9626-787b823d7748 Castellane - held: which place is meant?
+undecided: The record is the modern commune and its text names several places: the oppidum Ducelia (location unknown) and Petra Castellana, the early medieval site on the Roc. The Roman town Salinae, at Le Plan west of the medieval town, is a third candidate the text omits. No item was found for any of them, and no excavation or register page giving a point for Salinae could be read.
+web_verifier:r2-b75 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the modern commune and its text names several places: the oppidum Ducelia (location unknown) and Petra Castellana, the early medieval site on the Roc. The Roman town Salinae, at Le Plan west of the medieval town, is a third candidate the text omits. No item was found for any of them, and no excavation or register page giving a point for Salinae could be read.
+  quote: Salinae was located west of the medieval town, in an area called Le Plan
+    at https://en.wikipedia.org/wiki/Suetrii (found)
+  quote: The exact location of the pre-Roman oppidum remains unknown
+    at https://en.wikipedia.org/wiki/Suetrii (found)
+  quote: Les Suetrii ou Suètres créent ensuite un oppidum appelé Ducelia, à proximité du Roc
+    at https://fr.wikipedia.org/wiki/Castellane (found)
+
+## c64c62c4-89e3-4479-b27b-3853e9a81ad3 Cave of El Toro - held: which place is meant?
+undecided: Name, date and text are the Neolithic Cave of El Toro in El Torcal de Antequera (own item Q97632800, 36.95286, -4.53837; English article 'Cave of El Toro'). The stored point and the linked page are another cave of the same name in the pine wood of Torremolinos (TRM-1, Q97632279), about 36 km south; the English article prints that wrong point. No page read proves ancient use of the Torremolinos cave. The Antequera cave lies beyond the 25 km a retarget allows: the owner must approve moving the point there; a scholarly page for its coordinates is missing.
+web_verifier:r2-b66 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Name, date and text are the Neolithic Cave of El Toro in El Torcal de Antequera (own item Q97632800, 36.95286, -4.53837; English article 'Cave of El Toro'). The stored point and the linked page are another cave of the same name in the pine wood of Torremolinos (TRM-1, Q97632279), about 36 km south; the English article prints that wrong point. No page read proves ancient use of the Torremolinos cave. The Antequera cave lies beyond the 25 km a retarget allows: the owner must approve moving the point there; a scholarly page for its coordinates is missing.
+  quote: is a cave complex located in the El Torcal de Antequera natural reserve near Málaga, Andalusia, Spain
+    at https://en.wikipedia.org/wiki/Cave_of_El_Toro (found)
+  quote: La Cueva del Toro se sitia por lo alto del pinar de Torremolinos en Málaga
+    at https://infoespeleo.blogspot.com/2016/02/cueva-del-toro-torremolinos.html (found)
+  quote: cave and archaeological site in Spain
+    at https://www.wikidata.org/wiki/Special:EntityData/Q97632800.json (found)
+  quote: archaeological site in Torremolinos, Spain
+    at https://www.wikidata.org/wiki/Special:EntityData/Q97632279.json (found)
+
+## 0142dbae-e06a-4f7f-9362-c47c822fcc14 Cerna, Croatia - held: which place is meant?
+undecided: Point, item and article are the living village, and the pages prove several Late La Tene sites at Cerna: the settlement on Dizdar's 2016 map, called only Cerna, and the findspots Cerna - Grabovci (2022) and Cerna - Benic Livade (2023). Dizdar's list of the 1970s-1980s excavations (Orolik, Privlaka, Stari Mikanovci, Dirov Brijeg) does not name Cerna, so the excavated site of the description is not identified; its field name and coordinates are missing.
+web_verifier:r2-b01 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Point, item and article are the living village, and the pages prove several Late La Tene sites at Cerna: the settlement on Dizdar's 2016 map, called only Cerna, and the findspots Cerna - Grabovci (2022) and Cerna - Benic Livade (2023). Dizdar's list of the 1970s-1980s excavations (Orolik, Privlaka, Stari Mikanovci, Dirov Brijeg) does not name Cerna, so the excavated site of the description is not identified; its field name and coordinates are missing.
+  quote: One Scordisci archaeological site in Cerna dating back to late La Tène culture
+    at https://en.wikipedia.org/wiki/Cerna,_Croatia (found)
+  quote: Fortified and important settlements in eastern Croatia
+    at https://www.austriaca.at/0xc1aa5576%200x003437f9.pdf (found)
+  quote: (Orolik, Privlaka, Stari Mikanovci, Dirov Brijeg)
+    at https://www.austriaca.at/0xc1aa5576%200x003437f9.pdf (found)
+  quote: was found at the Cerna – Grabovci site
+    at https://hrcak.srce.hr/file/441098 (found)
+  quote: Cerna – Benić Livade
+    at https://doiserbia.nb.rs/img/doi/0350-0241/2023/0350-02412373053D.pdf (found)
+
+## 9e91dedc-7e74-4056-8dcc-ad340cb8e92b Chakdara - held: which place is meant?
+undecided: The record, its article and its item are the modern town, whose text sums up several ancient places. Most of it is about Damkot Hill (settlement, graveyard at its foot, Buddhist monastery, Hindu Shahi fort), excavated by the University of Peshawar (Rehman, Ancient Pakistan IV) and the best candidate; Chat Pat and Andan Dheri are others. Missing is a register or excavation page with the hill's coordinates: the one page that places it uses the town's point, to within 20 km.
+web_verifier:r2-b52 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record, its article and its item are the modern town, whose text sums up several ancient places. Most of it is about Damkot Hill (settlement, graveyard at its foot, Buddhist monastery, Hindu Shahi fort), excavated by the University of Peshawar (Rehman, Ancient Pakistan IV) and the best candidate; Chat Pat and Andan Dheri are others. Missing is a register or excavation page with the hill's coordinates: the one page that places it uses the town's point, to within 20 km.
+  quote: The most important site in Chakdara is Damkot Hill
+    at https://en.wikipedia.org/wiki/Chakdara (found)
+  quote: Damkot near Chakdara (where the excavation was carried out by the Peshawar University
+    at http://ojs.uop.edu.pk/ancientpakistan/article/download/305/283/549 (found)
+  quote: assumed to be situated actually no farther than 20 km from the point
+    at https://monastic-asia.wikidot.com/damkot-hill (found)
+
+## 56e12b4a-f51a-40ab-8026-846a76db0d6e Cieza, Murcia - held: which place is meant?
+undecided: The point is the modern town and the description names several separate ancient sites in its large municipality, none of them as the record's subject: the rock-art shelters of Barranco de los Grajos (Q808818), the cave of La Serreta, the Almadenes canyon and the Bronze Age to Iberian settlement El Morron de Bolvax (Q16559988); beside them stands the medieval Islamic town of Siyasa (Q6130237). No page singles one of them out as what the record means; the owner has to choose one or retire the record.
+web_verifier:r2-b29 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The point is the modern town and the description names several separate ancient sites in its large municipality, none of them as the record's subject: the rock-art shelters of Barranco de los Grajos (Q808818), the cave of La Serreta, the Almadenes canyon and the Bronze Age to Iberian settlement El Morron de Bolvax (Q16559988); beside them stands the medieval Islamic town of Siyasa (Q6130237). No page singles one of them out as what the record means; the owner has to choose one or retire the record.
+  quote: como los de Almadenes, La Serreta, y el barranco de los Grajos
+    at https://es.wikipedia.org/wiki/Cieza (found)
+  quote: cuenta con los restos de un poblado íbero, llamado Bolvax
+    at https://es.wikipedia.org/wiki/Cieza (found)
+  quote: es un yacimiento enclavado a tres kilómetros del sur de Cieza
+    at https://es.wikipedia.org/wiki/El_Morr%C3%B3n_de_Bolvax (found)
+  quote: is a town and municipality in Spain
+    at https://en.wikipedia.org/wiki/Cieza,_Murcia (found)
+
+## f31b4aea-5e0d-42f8-80f0-60fcf2f3c37f Clare, Suffolk - rejected: which place is meant?
+
+web_verifier:r2-b82 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The record's article and item are the living market town; its stored point lies about 0.3 km from Clare Camp (Erbury), the scheduled earthwork the Atlas of Hillforts lists, though without dating evidence. The English article "Clare Camp" hangs on a second item, Q5126136, which has no coordinates; the item given here is the scheduled monument's.
+  quote: Clare is a market town and civil parish on the north bank of the River Stour
+    at https://en.wikipedia.org/wiki/Clare,_Suffolk (found)
+adversarial:r2-b33 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The proposal says the site has no English article of its own, but the English Wikipedia has a full article "Clare Camp" (item Q5126136), not a redirect, about this same earthwork enclosure (Erbury) north of the town. The place itself is right (Atlas EN3134), the "no English article" part is wrong.
+  quote: an earthwork enclosure known variously as Erbury, Clare Camp or the Anglo-Roman fort
+    at https://en.wikipedia.org/wiki/Clare_Camp (found)
+
+## 76bd4687-787b-48d8-bbb5-e0d063bbf4c6 Colebrooke, Devon - held: which place is meant?
+undecided: The record is the living village; the only ancient things its article names are an unnamed stretch of Roman road agger about 300 m south of Rag Lane, without a source there, and a supposed Roman fort or marching camp for which it says there is no evidence. No Wikidata item, register or scholarly page was found that names and places the road stretch (web search was not available, Historic England and the Heritage Gateway answered 403), so no target is proven; a heritage record of the agger with coordinates is what is missing.
+web_verifier:r2-b39 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the living village; the only ancient things its article names are an unnamed stretch of Roman road agger about 300 m south of Rag Lane, without a source there, and a supposed Roman fort or marching camp for which it says there is no evidence. No Wikidata item, register or scholarly page was found that names and places the road stretch (web search was not available, Historic England and the Heritage Gateway answered 403), so no target is proven; a heritage record of the agger with coordinates is what is missing.
+  quote: Colebrooke is a village and parish in Devon, England
+    at https://en.wikipedia.org/wiki/Colebrooke,_Devon (found)
+  quote: The remains of the agger can be seen in a field some 300 metres south of Rag Lane
+    at https://en.wikipedia.org/wiki/Colebrooke,_Devon (found)
+  quote: However, there is no evidence for this and it appears to refer to a square field
+    at https://en.wikipedia.org/wiki/Colebrooke,_Devon (found)
+
+## 20278c61-19b0-4712-a808-418cab607b25 Cossington, Kent - held: which place is meant?
+undecided: Article and item are a farm settlement; the only ancient candidate is the lost group of sarsen stones at the Cossington spring-head (Ashbee 1993: N.G.R. TQ 747598, about 2.5 km south of the stored point, which is that of Blue Bell Hill), and the sources disagree on whether it ever was a monument: Ashbee allows a vanished long barrow, Evans (1950) and Jessup (1970) find no evidence of a structure. Missing: any excavation, plan or register entry that proves a monument there, and a scholarly page with its coordinates in degrees; it is none of the megaliths the map already holds.
+web_verifier:r2-b12 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Article and item are a farm settlement; the only ancient candidate is the lost group of sarsen stones at the Cossington spring-head (Ashbee 1993: N.G.R. TQ 747598, about 2.5 km south of the stored point, which is that of Blue Bell Hill), and the sources disagree on whether it ever was a monument: Ashbee allows a vanished long barrow, Evans (1950) and Jessup (1970) find no evidence of a structure. Missing: any excavation, plan or register entry that proves a monument there, and a scholarly page with its coordinates in degrees; it is none of the megaliths the map already holds.
+  quote: Cossington is a small farm settlement on Blue Bell Hill north of Maidstone
+    at https://en.wikipedia.org/wiki/Cossington,_Kent (found)
+  quote: Another similar group around Cossington spring-head once existed but have been removed
+    at https://www.kentarchaeology.org.uk/journal/63/kentish-megalithic-types (found)
+  quote: there is no evidence that any particular group once formed a structure
+    at https://www.kentarchaeology.org.uk/journal/63/kentish-megalithic-types (found)
+  quote: might have remained from a long barrow of which no overt trace remains
+    at https://www.kentarchaeology.org.uk/journal/124/great-tottingtons-sarsen-stones (found)
+  quote: is it possible to define the site of a monument
+    at https://www.kentarchaeology.org.uk/journal/124/great-tottingtons-sarsen-stones (found)
+  quote: At Cossington stones were once grouped around the head of the spring
+    at https://www.kentarchaeology.org.uk/journal/111/medway-megaliths-perspective (found)
+
+## ea13709c-21ca-4d9b-9ccf-578e07e1c2ca Crikvenica - held: which place is meant?
+undecided: Name, ids and article are the modern town, and the stored point is the town item's. The description means Roman Ad Turres and its excavated ceramic workshop Crikvenica-Igralište (Football field), which the Institute of Archaeology treats as one site; no Wikidata item for it was found. Missing: a scholarly page that states its coordinates. The Institute's page gives none, and the geophysical survey paper (Welc et al. 2017, Studia Quaternaria 34/2) could not be loaded. With them this is a RETARGET to Crikvenica (Ad Turres).
+web_verifier:r2-b78 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Name, ids and article are the modern town, and the stored point is the town item's. The description means Roman Ad Turres and its excavated ceramic workshop Crikvenica-Igralište (Football field), which the Institute of Archaeology treats as one site; no Wikidata item for it was found. Missing: a scholarly page that states its coordinates. The Institute's page gives none, and the geophysical survey paper (Welc et al. 2017, Studia Quaternaria 34/2) could not be loaded. With them this is a RETARGET to Crikvenica (Ad Turres).
+  quote: Site type: antique ceramic workshop Period: Antiquity (Roman period)
+    at https://www.iarh.hr/en/repository/field-research-of-the-institute/crikvenica-(ad-turres)-football-field (found)
+  quote: A Roman ceramic workshop was found in Crikvenica (Ad Turres, Croatia)
+    at https://archaeopresspublishing.com/ojs/index.php/RCRF/article/view/2205 (found)
+
+## 097e94ed-e1c1-4fd4-8f61-878aea9de121 Cullompton - rejected: which place is meant?
+
+web_verifier:r2-b04 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: Name, item, article and point (in the town centre) are those of the modern town of Cullompton; the only ancient site the description names is the pair of successive Roman forts on St Andrew's Hill, about 590 m to the north-west. They are one scheduled monument (National Heritage List 1019543) with its own Wikidata item and no English article.
+  quote: is a town and civil parish in the district of Mid Devon and the county of Devon, England
+    at https://en.wikipedia.org/wiki/Cullompton (found)
+  quote: Archaeological investigations revealed the presence of two Roman forts on St Andrew’s Hill, constructed between AD 50 and AD 70
+    at https://www.middevon.gov.uk/media/114782/archaeology-acd952-land-nw-of-cullompton-hea_rev01.pdf (found)
+adversarial:r2-b02 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The site, item and point are right, but the source_url is not: roman-britain.co.uk is no scholarly page, never gives the proposed name (it says 'Cullompton Forts') and speaks of possible forts at two sites in the Culm valley. The heritage assessment for Mid Devon names the site 'Roman Forts and Camps on St Andrew's Hill' and ties it to monument 1019543.
+  quote: Possible forts were photographed at two sites in the Culm valley in 1984
+    at https://www.roman-britain.co.uk/places/cullompton/ (found)
+  quote: Roman Forts and Camps on St Andrew’s Hill, Cullompton
+    at https://www.middevon.gov.uk/media/114782/archaeology-acd952-land-nw-of-cullompton-hea_rev01.pdf (found)
+
+## d0fafe30-c48a-4939-8e97-af0ff2a10689 Cup and Ring marks, Kilmartin Glen - held: which place is meant?
+undecided: The record means the cup and ring marked rocks of the glen as a group, spread over thousands of carvings on many outcrops; its point is Kilmartin village by the museum, not a carved rock. The text names four panels: Achnabreck (Q340567), Cairnbaan, Ballygowan and Baluachraig, and the linked page is about the excavation at Carnasserie. Nothing says which one is meant; the owner must choose one panel or keep a group record.
+web_verifier:r2-b70 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record means the cup and ring marked rocks of the glen as a group, spread over thousands of carvings on many outcrops; its point is Kilmartin village by the museum, not a carved rock. The text names four panels: Achnabreck (Q340567), Cairnbaan, Ballygowan and Baluachraig, and the linked page is about the excavation at Carnasserie. Nothing says which one is meant; the owner must choose one panel or keep a group record.
+  quote: people created thousands of carvings on rocky outcrops throughout Kilmartin Glen
+    at https://www.kilmartin.org/why-excavate-rock-art (found)
+  quote: They are found on natural rock surfaces at Achnabreck, Cairnbaan, Ballygowan, and Baluachraig
+    at https://en.wikipedia.org/wiki/Kilmartin_Glen (found)
+
+## 7db98f75-a99f-4163-893e-583876aad86e Częstochowa - rejected: which place is meant?
+
+web_verifier:r2-b42 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The record carries the name, Wikidata item and article of the modern city, but its point, type and source page are the Early Iron Age cemetery of the Lusatian culture in the Raków district, preserved in situ in the Archaeological Reserve of the Częstochowa Museum. The reserve has its own item (Q9307825) and no English article.
+  quote: city in the Silesian Voivodeship, Poland
+    at https://www.wikidata.org/wiki/Special:EntityData/Q103217.json (found)
+  quote: cmentarzysko ludności kultury łużyckiej z wczesnej epoki żelaza zachowane in situ
+    at https://muzeumczestochowa.pl/dzial/rezerwat-archeologiczny (found)
+adversarial:r2-b19 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The place is right (the Lusatian cemetery kept in situ at ul. Lukasinskiego 20), but the proposed name is wrong for it: 'Archaeological Museum in Częstochowa' names a museum, not the cemetery, and the proposed source page does not give it. The page calls the place 'Rezerwat Archeologiczny', a branch of the Częstochowa Museum, that is the archaeological reserve.
+  quote: cmentarzysko ludności kultury łużyckiej z wczesnej epoki żelaza zachowane in situ
+    at https://muzeumczestochowa.pl/dzial/rezerwat-archeologiczny (found)
+
+## 62b23da1-7a44-4827-8bdd-bd03ac3157a5 Dalj - held: which place is meant?
+undecided: The item and the point are the modern village, and the pages name several ancient sites at Dalj: the Late La Tène (Scordisci) fortified settlement the description means, the Roman fort Teutoburgium (Q30740911, possibly destroyed by the brickyard), the Iron Age necropolis of Busija and the Bronze Age urn graves of Banjkaš. Missing is a page that locates the La Tène settlement or ties it to one of the others; the paper behind the description places the 1970s and 1980s excavations on the Bosut near Vinkovci and in Osijek, not at Dalj.
+web_verifier:r2-b34 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The item and the point are the modern village, and the pages name several ancient sites at Dalj: the Late La Tène (Scordisci) fortified settlement the description means, the Roman fort Teutoburgium (Q30740911, possibly destroyed by the brickyard), the Iron Age necropolis of Busija and the Bronze Age urn graves of Banjkaš. Missing is a page that locates the La Tène settlement or ties it to one of the others; the paper behind the description places the 1970s and 1980s excavations on the Bosut near Vinkovci and in Osijek, not at Dalj.
+  quote: Sa željeznodobne nekropole na položaju Busija na Daljskoj planini
+    at https://www.enciklopedija.hr/clanak/dalj (found)
+  quote: Na položaju Banjkas pronađeni su grobovi sa žarama iz srednjega brončanog doba
+    at https://www.enciklopedija.hr/clanak/dalj (found)
+  quote: U Dalju je u 1. st. podignut rimski kastel Teutoburgium.
+    at https://limescroatia.eu/dalj/ (found)
+  quote: Ciglana je možda uništila logor
+    at https://limescroatia.eu/dalj/ (found)
+  quote: settlements along the river Bosut in the Vinkovci region (Orolik, Privlaka, Stari Mikanovci, Dirov Brijeg)
+    at https://www.austriaca.at/0xc1aa5576%200x003437f9.pdf (found)
+
+## 6a067823-7f9a-4a72-95c6-ff86153ffbac Demre - rejected: which place is meant?
+
+web_verifier:r2-b36 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The record's type, point and own source page mean the Lycian rock-cut necropolis beside the theatre of Myra, while its item, article and texts are about the modern town and district of Demre. The necropolis has its own item, Myra Rock Tombs, whose coordinates are the stored point; the record Myra Antik Kenti is the whole city, not the tombs.
+  quote: Demre Nekropolü, Likya kaya mezarları ile doludur
+    at https://www.kulturportali.gov.tr/portal/demre-nekropolu (found)
+  quote: The well-known Lycian rock tombs of Myra are in two main groups.
+    at https://www.perseus.tufts.edu/hopper/text?doc=Perseus%3Atext%3A1999.04.0006%3Aentry%3Dmyra (found)
+  quote: Demre is a municipality and district of Antalya Province, Turkey.
+    at https://en.wikipedia.org/wiki/Demre (found)
+adversarial:r2-b17 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The proposed source_url is not a scholarly page: Kültür Envanteri is an inventory written by volunteer editors, its entry has no descriptive text and gives only the Turkish name 'Myra Kaya Mezarları', not 'Myra Rock Tombs'. Which tombs are meant is also unproven: the record's own page puts the Demre necropolis east of ancient Myra, while the Princeton Encyclopedia knows two main groups, one of them just west of the theatre.
+  quote: kültür elçisi dediğimiz gönüllü editörlerin emeğiyle büyüyor
+    at https://kulturenvanteri.com/hakkinda (found)
+  quote: doğusunda bulunan Demre Nekropolü, Likya kaya mezarları ile doludur
+    at https://www.kulturportali.gov.tr/portal/demre-nekropolu (found)
+  quote: The well-known Lycian rock tombs of Myra are in two main groups.
+    at https://www.perseus.tufts.edu/hopper/text?doc=Perseus%3Atext%3A1999.04.0006%3Aentry%3Dmyra (found)
+
+## cdd96b01-efff-4896-acca-a97484a9f87c Earl Shilton - held: which place is meant?
+undecided: The record describes the living town and its medieval village, not an ancient site. The one ancient place its article names there is a Roman pottery kiln on Shilton Heath, behind Heathfield High School. Missing: a readable scholarly page that names the kiln and states its coordinates (the Roman kilns website answered 503). Without one it cannot be a target; the owner decides between the kiln and retiring the record.
+web_verifier:r2-b69 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record describes the living town and its medieval village, not an ancient site. The one ancient place its article names there is a Roman pottery kiln on Shilton Heath, behind Heathfield High School. Missing: a readable scholarly page that names the kiln and states its coordinates (the Roman kilns website answered 503). Without one it cannot be a target; the owner decides between the kiln and retiring the record.
+  quote: is a market town in Leicestershire, England
+    at https://en.wikipedia.org/wiki/Earl_Shilton (found)
+  quote: a pottery was established on Shilton Heath
+    at https://en.wikipedia.org/wiki/Earl_Shilton (found)
+
+## 4e2c28ed-7ff1-4e9c-9e59-e33b24783af4 El Oso, Ávila - rejected: which place is meant?
+
+web_verifier:r2-b27 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: Name, item, article, description and point are the modern municipality of El Oso; the ancient monument the record should show is the Vettonian granite verraco on the village square in front of the church, no. 100 of the provincial catalogue of sculptures (the record's present source is about that sculpture).
+  quote: municipality of Spain
+    at https://www.wikidata.org/wiki/Special:EntityData/Q1450476.json (found)
+  quote: El Oso es un municipio de España perteneciente a la provincia de Ávila
+    at https://es.wikipedia.org/wiki/El_Oso_(%C3%81vila) (found)
+adversarial:r2-b13 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: Item and name fit the sculpture on the square, but the proposed source_url is wrong: it is the catalogue of all bull and pig sculptures of the province of Avila, where El Oso is one short entry (100, 'figura zoomorfa') and the name 'Verraco de El Oso' does not stand. The record's present source, verracos.es/verraco/130, is about exactly this sculpture and is the reference of the item.
+  quote: Se reúnen las esculturas de toros y cerdos conocidas en la provincia de Ávila
+    at https://www.castrosyverracosdeavila.com/cyv/index.php?ver=catalogo (found)
+  quote: Se encuentra en la plaza, frente a la Iglesia
+    at http://www.verracos.es/verraco/130 (found)
+
+## ec47336a-5eeb-4b59-b60c-9ef6d1901934 Farley Green, Surrey - rejected: which place is meant?
+
+web_verifier:r2-b79 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The record's item and article are the modern village of Farley Green; its text means the Roman temple on Farley Heath outside it, a scheduled monument with its own item and a full excavation report. The item has no Wikipedia article.
+  quote: village in Surrey, England, UK
+    at https://www.wikidata.org/wiki/Special:EntityData/Q5435434.json (found)
+  quote: The site at Farley Heath lies at TQ 050 449
+    at https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-379-1/dissemination/pdf/vol_93/surreyarch093_001-147_poulton.pdf (found)
+adversarial:r2-b32 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: Item, coordinates and the excavation report are the right temple and the village is not, but the report does not give the proposed name: "Romano-British temple and enclosure on Farley Heath" does not occur in it. It is titled "Farley Heath Roman temple", which is the name the source supports.
+  quote: Farley Heath Roman temple
+    at https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-379-1/dissemination/pdf/vol_93/surreyarch093_001-147_poulton.pdf (found)
+
+## 9c35081a-a345-4545-962d-d3aeeb2f2b0c Gilching - rejected: which place is meant?
+
+web_verifier:r1-b03 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: Item, article and description are the modern municipality, while the record's type and source page mean its prehistoric burial mounds, of which the municipality has many separate groups. The registered group of levelled mounds nearest to the stored point is D-1-7833-0308, about 0.56 km away; that this group is the one meant is inferred from type and distance, no page says it.
+  quote: municipality of Germany
+    at https://www.wikidata.org/wiki/Special:EntityData/Q552131.json (found)
+  quote: Auf dem Gilchinger Gemeindegebiet finden sich an vielen Stellen Hinweise auf Hügelgräber
+    at https://www.zeitreise-gilching.de/ortsgeschichte/bronzezeit/hugelgraber/ (found)
+adversarial:r1-b03 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: Unproven: the record's own source page speaks of burial mounds at many places in the municipality and names none at the stored point, and the Bavarian register lists many separate mound groups in Gilching; that D-1-7833-0308 (557 m away) is the one meant is only inferred from distance. The entry also covers a Roman-period settlement, the source_url is the monument list of the whole municipality rather than a page about this site, and 'Cultural heritage D-1-7833-0308 in Gilching' is a generated Wikidata label that the source does not give, not a usual name.
+  quote: Sichtbar sind noch Hügelgräber westlich von Rottenried, im Baderwinkel, südlich des Wildmoos sowie im Strahlenholz bei Geisenbrunn
+    at https://www.zeitreise-gilching.de/ortsgeschichte/bronzezeit/hugelgraber/ (found)
+  quote: Verebnete Grabhügel vorgeschichtlicher Zeitstellung sowie Siedlung der mittleren und späten römischen Kaiserzeit
+    at https://geodaten.bayern.de/denkmal_static_data/externe_denkmalliste/pdf/denkmalliste_merge_188121.pdf (found)
+
+## bcefdb51-0003-46f4-806a-9bfca2b630e1 Glassonby - rejected: which place is meant?
+
+web_verifier:r2-b63 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The record's article and item are the village; its text describes one monument near it, the kerbed cairn excavated in 1900 (Grayson-lands tumulus, 'Glassonby stone circle'). That scheduled cairn has its own item at NY 57275 39349, and no English article. It is neither Little Meg nor Long Meg.
+  quote: village and civil parish in Cumbria, England
+    at https://www.wikidata.org/wiki/Special:EntityData/Q3242102.json (found)
+  quote: north of both the famous stone circle and standing stone of Long Meg and her Daughters and the tiny cairn of Little Meg
+    at http://www.stone-circles.org.uk/stone/glassonby.htm (found)
+adversarial:r2-b26 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: Item and coordinates are the right cairn and the village is not the site, but the name fails: the proposed source_url (Collingwood's 1900 report) calls it 'Tumulus at Grayson-lands, Glassonby' and never gives 'Round cairn including prehistoric carved stone 620m north west of Glassonby', a register descriptor and not the usual name (Glassonby cairn or stone circle).
+  quote: Glassonby Bronze Age Round Cairn and Carved Rock
+    at http://www.stone-circles.org.uk/stone/glassonby.htm (found)
+
+## 18911cb2-dff1-4d14-9110-de55c40706c0 Goldsborough, Scarborough - rejected: which place is meant?
+
+web_verifier:r2-b09 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The record's name, point, Wikidata item and Wikipedia article are those of the modern hamlet of Goldsborough; the ancient site its description tells about is the late Roman signal station about 500 m north of it, a scheduled monument with its own Wikidata item and no English Wikipedia article.
+  quote: hamlet in the civil parish of Lythe, North Yorkshire, England
+    at https://www.wikidata.org/wiki/Special:EntityData/Q5580295.json (found)
+  quote: It was the site of a Roman signal station.
+    at https://en.wikipedia.org/wiki/Goldsborough,_Lythe (found)
+adversarial:r2-b04 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: Item, point and source_url fit the signal station, but the name does not: 'Roman signal station at Goldsborough, 130m south east of Scratch Alley' is a scheduling title with a location note, not the usual name, and the source_url does not give it. That page calls the site 'Goldsborough Roman Signal Station'.
+  quote: Goldsborough Roman Signal Station
+    at https://www.roman-britain.co.uk/places/goldsborough-signal-station/ (found)
+
+## 5e30b705-2163-47c0-bd65-3316be1806c9 Gorzyczki, Silesian Voivodeship - held: which place is meant?
+undecided: Item, article and point are the modern village. The Stone Age to Roman traces of the text come from the registered site grodzisko st. 1 (AZP 105-42/1), but that monument is a late medieval motte with some older finds; the register lists further sites in the village (st. 2 to 9). Missing: a scholarly coordinate pair (the register page prints none, the Wrocław castle catalogue a wrong one near Wrocław) and the owner's decision whether a medieval motte may stand for the ancient site. No Wikidata item found for it.
+web_verifier:r2-b31 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Item, article and point are the modern village. The Stone Age to Roman traces of the text come from the registered site grodzisko st. 1 (AZP 105-42/1), but that monument is a late medieval motte with some older finds; the register lists further sites in the village (st. 2 to 9). Missing: a scholarly coordinate pair (the register page prints none, the Wrocław castle catalogue a wrong one near Wrocław) and the owner's decision whether a medieval motte may stand for the ancient site. No Wikidata item found for it.
+  quote: village in Silesian Voivodeship, Poland
+    at https://www.wikidata.org/wiki/Special:EntityData/Q9274671.json (found)
+  quote: Na stanowisku odkryto również ślady działalności człowieka z epoki kamienia (mezolitu?)
+    at https://zabytek.pl/pl/obiekty/g-291105 (found)
+  quote: Gródek stożkowaty w Gorzyczkach st. 1 (AZP 105-42/1) datowany jest na późne średniowiecze i wczesną nowożytność
+    at https://zabytek.pl/pl/obiekty/g-291105 (found)
+  quote: 51.043333 N, 17.243056 E
+    at https://zamki.pwr.edu.pl/gorzyczki-st-1-gm-gorzyce-motte/ (found)
+
+## 94895e29-08e0-45a0-a0c6-8a2417974d42 Govurqala, Shaki - held: which place is meant?
+undecided: The stored point (41.10, 47.00) is the generic point of Shaki District, and the article names no village for the 220 x 75 m site it describes. Two registered castles of the district bear the name: Gedek Gavur qalasi at Bas Kungut (no. 1722, 8th-14th century; the likelier one by date) and Gavur qalasi at Bas Keldek (Q134620261, no. 326, 6th century). They lie about 28 and 33 km from the stored point, outside the 25 km of a target. Missing: a readable page that ties the 220 x 75 m site to one of them, and coordinates of the Bas Kungut castle.
+web_verifier:r2-b50 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The stored point (41.10, 47.00) is the generic point of Shaki District, and the article names no village for the 220 x 75 m site it describes. Two registered castles of the district bear the name: Gedek Gavur qalasi at Bas Kungut (no. 1722, 8th-14th century; the likelier one by date) and Gavur qalasi at Bas Keldek (Q134620261, no. 326, 6th century). They lie about 28 and 33 km from the stored point, outside the 25 km of a target. Missing: a readable page that ties the 220 x 75 m site to one of them, and coordinates of the Bas Kungut castle.
+  quote: 41.100°N 47.000°E
+    at https://en.wikipedia.org/wiki/Shaki_District (found)
+  quote: is a 5th–14th-century populated place and is also a walled defense stand
+    at https://en.wikipedia.org/wiki/Govurqala,_Shaki (found)
+  quote: Gavur qala Şəkinin Baş Kəldək kəndində yerləşən VI əsrə aid qala
+    at https://az.wikipedia.org/wiki/Gavur_qalas%C4%B1_(%C5%9E%C9%99ki) (found)
+  quote: Şəki rayonunun Baş Küngüt kəndində yerləşir
+    at https://az.wikipedia.org/wiki/Ged%C9%99k_Gavur_qalas%C4%B1 (found)
+  quote: 41°09′32″ şm. e. 47°19′16″ ş. u.
+    at https://az.wikipedia.org/wiki/Ba%C5%9F_K%C3%BCng%C3%BCt (found)
+
+## e7a05b23-e2a6-4970-8ba1-b350168b9a00 Great and Little Kimble cum Marsh - held: which place is meant?
+undecided: The record is a civil parish formed from two villages. Its article names several ancient places in it and none is the record's subject: the hillfort on Pulpit Hill (own item: Q17662763), the burial mound Dial Hill by Great Kimble church, and a Roman villa at Little Kimble. The Victoria County History names the camp and the mound side by side. No page read says which of them the record should show; the owner decides, or retires it.
+web_verifier:r2-b77 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is a civil parish formed from two villages. Its article names several ancient places in it and none is the record's subject: the hillfort on Pulpit Hill (own item: Q17662763), the burial mound Dial Hill by Great Kimble church, and a Roman villa at Little Kimble. The Victoria County History names the camp and the mound side by side. No page read says which of them the record should show; the owner decides, or retires it.
+  quote: On Pulpit Hill is an ancient camp and there are entrenchments and a mound to the north of the church
+    at https://www.british-history.ac.uk/vch/bucks/vol2/pp298-303 (found)
+  quote: Small multivallate hillfort on Pulpit Hill
+    at https://www.wikidata.org/wiki/Special:EntityData/Q17662763.json (found)
+
+## 83abc4c8-1cdf-4429-a0f7-c9cc76f5c373 Gårdstånga - held: which place is meant?
+undecided: The text means one Bronze Age mound at Gårdstånga, but the parish has several and no page read says which. The stored point is in the village. Wikidata lists register mounds with coordinates, among them Utshög (4:1, Q29466787), Killehög (5:1, Q29466789), 28:1 (Q29466794), 29:1 (Q29466796), 30:1 (Q29466800), 31:1 (Q29466804), 33:1 (Q29466806); the nearest lie about 1 km away. Wikipedia's mound photo has neither register number nor coordinates. The runestones are moved finds. Missing: a page identifying the mound meant.
+web_verifier:r2-b43 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The text means one Bronze Age mound at Gårdstånga, but the parish has several and no page read says which. The stored point is in the village. Wikidata lists register mounds with coordinates, among them Utshög (4:1, Q29466787), Killehög (5:1, Q29466789), 28:1 (Q29466794), 29:1 (Q29466796), 30:1 (Q29466800), 31:1 (Q29466804), 33:1 (Q29466806); the nearest lie about 1 km away. Wikipedia's mound photo has neither register number nor coordinates. The runestones are moved finds. Missing: a page identifying the mound meant.
+  quote: Från bronsåldern finns gravhögar, varav flera nu är överodlade.
+    at https://sv.wikipedia.org/wiki/Gårdstånga_socken (found)
+  quote: hög i Skåne (Gårdstånga 4:1)
+    at https://www.wikidata.org/wiki/Special:EntityData/Q29466787.json (found)
+  quote: hög i Skåne (Gårdstånga 5:1)
+    at https://www.wikidata.org/wiki/Special:EntityData/Q29466789.json (found)
+  quote: Bronsåldershög vid Gårdstånga.
+    at https://commons.wikimedia.org/wiki/File:Gravhög_Gårdstånga.jpg (found)
+
+## 4fe33206-24d7-4d57-9bde-670139eed9cb Hastings Hill - rejected: which place is meant?
+
+web_verifier:r2-b27 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: Name, item, article and point are the 1960s housing estate Hastings Hill, about 510 m north of the monument; the ancient site that the description and the register entry HER 113 mean is the round barrow on the top of Hasting Hill, excavated by Trechmann in 1911.
+  quote: suburb of Sunderland, Tyne and Wear, England
+    at https://www.wikidata.org/wiki/Special:EntityData/Q5680373.json (found)
+  quote: Hastings Hill is a housing estate, close to the A19
+    at https://en.wikipedia.org/wiki/Hastings_Hill (found)
+  quote: A small round barrow, on the highest point of Hasting Hill, at its west end
+    at https://sitelines.newcastle.gov.uk/SMR/113 (found)
+adversarial:r2-b14 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The monument and the item are right, but the proposed source_url is not the page about it: HER 112 is the entry for the Neolithic pottery found in the mound. The barrow itself is HER 113, 'Hasting Hill Barrow', which the record already cites and which should stay.
+  quote: Site Name Hasting Hill barrow, Neolithic pottery
+    at https://sitelines.newcastle.gov.uk/SMR/112 (found)
+  quote: A small round barrow, on the highest point of Hasting Hill, at its west end
+    at https://sitelines.newcastle.gov.uk/SMR/113 (found)
+
+## 3d166b88-6f0c-4634-8eb0-03abf17decb6 Hisarya, Bulgaria - held: which place is meant?
+target.qid: Q3655356 is carried by Diocletianopolis, Thrace (253204e7-0000-4ca2-aa8b-80d9b51c0685) - that is a MERGE, not a re-target
+web_verifier:r1-b02 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The record's article and Wikidata item are the living spa town of Hisarya; the ancient city there, with its prehistoric and Thracian predecessors, is Diocletianopolis, which has its own item and English article.
+  quote: is a small town and a major spa resort in Plovdiv Province, central Bulgaria
+    at https://en.wikipedia.org/wiki/Hisarya,_Bulgaria (found)
+  quote: Late Roman city with baths, amphitheatre, Hisarya, Bulgaria
+    at https://topostext.org/place/425247UDio (found)
+
+## bdc47035-70e0-4126-b9f0-698d294c7cc9 Horncastle - held: which place is meant?
+target.qid: Q130426092 is not proven at the coordinates given (no coordinates; the gate is 1000 m)
+web_verifier:r2-b63 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The record's article and item are the living market town. The ancient site is the late Roman walled fort under its centre, whose remains have their own article and item, Horncastle Roman walls. The item Banovallum (Q96359174) is the Roman settlement under a name that is only a 19th-century suggestion, and has no article.
+  quote: Horncastle is a market town and civil parish in the East Lindsey district
+    at https://en.wikipedia.org/wiki/Horncastle (found)
+
+## f21ef7bb-7a5b-4877-83cd-e7fb1b45e080 Huelva - rejected: which place is meant?
+
+web_verifier:r1-b04 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: Article and item are the living municipality of Huelva. The ancient site is the Tartessian, Phoenician and Roman town of Onoba (Onuba, Onoba Aestuaria) under its centre; its item Q10341033 has no coordinates and the English title Onuba only redirects to Huelva, so both stay null.
+  quote: is a municipality of Spain and the capital of the province of Huelva
+    at https://en.wikipedia.org/wiki/Huelva (found)
+adversarial:r1-b03 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The ancient town has a Wikidata item of its own, Q10341033 (Onuba / Onoba, Onuba Aestuaria), so 'qid: none' is wrong. The point comes from the Digital Atlas of the Roman Empire, a map and coordinate database, which gives it with a precision of only 2000 m under the label 'Ossonoba/Onoba' in Lusitania; that is no scholarly statement of the site's position.
+  quote: asentamiento fenicio y tartesio datado desde al menos el siglo X a. C., actual ciudad de Huelva
+    at https://www.wikidata.org/wiki/Special:EntityData/Q10341033.json (found)
+  quote: 37.257074, -6.949713 precision 2000 m
+    at http://imperium.ahlfeldt.se/places/22429.html (found)
+
+## 80c6aaab-af57-422f-9648-a47c7c51d09b Hundersingen - rejected: which place is meant?
+
+web_verifier:r2-b42 (anthropic/claude-opus-5-6 (Claude Code agent)): MERGE: The record's text and point are the modern village of Hundersingen; the ancient settlement for which Hundersingen is known, and which its own article names, is the Celtic hillfort Heuneburg on the village's land, already on the map as its own record.
+  quote: Located near Hundersingen, the prehistoric hillfort Heuneburg was a prestigious princely residence
+    at https://en.wikipedia.org/wiki/Hundersingen (found)
+  quote: Die Heuneburg ist eine vor- und frühgeschichtliche Höhensiedlung am Oberlauf der Donau im Ortsteil Hundersingen der Gemeinde Herbertingen
+    at https://de.wikipedia.org/wiki/Heuneburg (found)
+adversarial:r2-b19 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: Name, item, point and text of the record are the modern village only; the Heuneburg is a separate place about three kilometres north-east of it. The village's land holds several other early Celtic monuments (Lehenbühl, Bettelbühl necropolis, Hohmichele), and nothing in the record shows that it means the Heuneburg, so a duplicate is not proven.
+  quote: etwa drei Kilometer nordöstlich des Ortes gelegenen Freilichtmuseum Keltischer Fürstensitz Heuneburg
+    at https://de.wikipedia.org/wiki/Hundersingen_(Herbertingen) (found)
+
+## 9347c4bf-5d34-4773-955d-af52852ce469 Intihuatana, Urubamba - held: which place is meant?
+target.qid: Q76737966 is carried by Intihuatana Archaeological Complex (b306540a-ea4d-4cd9-8ad1-04a57629f65b) - that is a MERGE, not a re-target
+web_verifier:r2-b49 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The stored point and the text are the one Intihuatana stone of Machu Picchu, but the record's item and article (Q16242362, 'Intihuatana') treat the Inca ritual stone as a type found at several sites. The Machu Picchu stone has its own item (Q76737966) and its own English article.
+  quote: is a ritual stone in South America associated with the astronomic clock or calendar of the Inca
+    at https://en.wikipedia.org/wiki/Intihuatana (found)
+  quote: This article is about the archaeological site in the Machupicchu District, Urubamba Province
+    at https://en.wikipedia.org/wiki/Intihuatana,_Urubamba (found)
+
+## 77935222-436a-4bf7-9337-e7a3d86f74ba Jadranovo - held: which place is meant?
+undecided: The record is the modern town at the town's point; its date (-6500) rests on stray Neolithic finds, for which Starac says no settlement is established. Around Lokvišće bay he describes three separate ancient sites: the late antique fortified complex on the bay (likeliest target, excavated 1993-2000), the Bronze Age hillfort Čelo above it and the Roman cemetery on Rtac. Missing: a scholarly page or register entry with coordinates of one of them (Starac and Konestra et al. 2022 print none), and no Wikidata item for one was found.
+web_verifier:r2-b40 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the modern town at the town's point; its date (-6500) rests on stray Neolithic finds, for which Starac says no settlement is established. Around Lokvišće bay he describes three separate ancient sites: the late antique fortified complex on the bay (likeliest target, excavated 1993-2000), the Bronze Age hillfort Čelo above it and the Roman cemetery on Rtac. Missing: a scholarly page or register entry with coordinates of one of them (Starac and Konestra et al. 2022 print none), and no Wikidata item for one was found.
+  quote: settlement in the Town of Crikvenica, Primorje-Gorski Kotar County, Croatia
+    at https://www.wikidata.org/wiki/Special:EntityData/Q917220.json (found)
+  quote: Za sada egzaktni tragovi naseobine iz ovog razdoblja na području Jadranova nisu utvrđeni
+    at https://hrcak.srce.hr/file/479178 (found)
+  quote: The strategic importance of Lokvišće bay was recognized in late antiquity
+    at https://hrcak.srce.hr/file/479178 (found)
+  quote: the small settlement atop Čelo hill was founded during the early Bronze Age
+    at https://hrcak.srce.hr/file/479178 (found)
+  quote: the graves from Early Imperial Roman period at Rtac location, near Lokvišće bay
+    at https://hrcak.srce.hr/file/479178 (found)
+  quote: Aerial image of Jadranovo-Lokvišća site with main archaeological zones marked
+    at https://pdfs.semanticscholar.org/5058/33ce03aa2087ae3ac2d32522ea7dbc9d29b6.pdf (found)
+
+## a7e18bef-7c15-49cd-9262-41e42bc27690 Kalakača Archaeological Site, Beška - held: which place is meant?
+undecided: The site meant is certain: Kalakača, the registered Early Iron Age settlement (АН 112) on the Danube bank, about 4 km north-east of Beška by the motorway bridge. The stored point, item and article are the village's. Its own item is Q12752498 (no coordinates, no English article). Missing for a RETARGET: a register or scholarly page that prints the site's coordinates; the register entry, the SANU catalogue and the Serbian article give none.
+web_verifier:r2-b55 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The site meant is certain: Kalakača, the registered Early Iron Age settlement (АН 112) on the Danube bank, about 4 km north-east of Beška by the motorway bridge. The stored point, item and article are the village's. Its own item is Q12752498 (no coordinates, no English article). Missing for a RETARGET: a register or scholarly page that prints the site's coordinates; the register entry, the SANU catalogue and the Serbian article give none.
+  quote: Локалитет Калакача се налази на десној обали Дунава, у атару села Бешке
+    at https://nasledje.gov.rs/index.cfm/spomenici/pregled_spomenika?spomenik_id=43872 (found)
+  quote: на око 4 km североисточно од Бешке у Срему
+    at https://sr.wikipedia.org/wiki/%D0%9A%D0%B0%D0%BB%D0%B0%D0%BA%D0%B0%D1%87%D0%B0 (found)
+  quote: Калакача
+    at https://www.wikidata.org/wiki/Special:EntityData/Q12752498.json (found)
+
+## 60ef45e0-fd0e-414c-a000-22ddccdd332b Keal Cotes - held: which place is meant?
+undecided: No register or excavation page read here shows the Roman villa of the village's text (field at A16 and Hagnaby Lane). Nearest candidate: Lincolnshire HER MLI40953 'Roman period site, West Keal', a farmstead at TF 3619 6067, 280 m west of the stored point, whose entry names sherds, possible querns and flints but no villa, tesserae or roof tiles; others are MLI40964 (2.5 km) and MLI41007 (1.9 km). Missing: a register or excavation page that identifies the villa, and one with its coordinates in degrees; a Wikidata search found no item.
+web_verifier:r2-b33 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: No register or excavation page read here shows the Roman villa of the village's text (field at A16 and Hagnaby Lane). Nearest candidate: Lincolnshire HER MLI40953 'Roman period site, West Keal', a farmstead at TF 3619 6067, 280 m west of the stored point, whose entry names sherds, possible querns and flints but no villa, tesserae or roof tiles; others are MLI40964 (2.5 km) and MLI41007 (1.9 km). Missing: a register or excavation page that identifies the villa, and one with its coordinates in degrees; a Wikidata search found no item.
+  quote: village in Lincolnshire, England, UK
+    at https://www.wikidata.org/wiki/Special:EntityData/Q6382118.json (found)
+  quote: Monument record MLI40953 - Roman period site, West Keal
+    at https://heritage-explorer.lincolnshire.gov.uk/Monument/MLI40953 (found)
+  quote: Roman period settlement indicated by scatter of sherds within a soil mark
+    at https://heritage-explorer.lincolnshire.gov.uk/Monument/MLI40953 (found)
+
+## 43bb69c7-5c0e-4b99-baed-f23b921b0ca4 Kilmashogue - rejected: which place is meant?
+
+web_verifier:r2-b24 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: Name, item, article, description and stored point are the whole mountain, while type, period and source page mean the wedge tomb on its northern slope, about 1 km north-west of the stored point, which has its own item. Heritage Ireland's page on this national monument calls it a passage tomb; the Dublin Mountains Partnership's archaeology page and Wikidata class it as a wedge tomb.
+  quote: mountain in Ireland
+    at https://www.wikidata.org/wiki/Special:EntityData/Q6408004.json (found)
+  quote: The megalithic tomb at Kilmashogue is a fine example of a wedge tomb.
+    at https://www.dublinmountains.ie/archaeology/archaeology/kilmashogue/ (found)
+adversarial:r2-b12 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The tomb and its item Q33123071 are right, but the proposed source_url does not give the name Kilmashogue Wedge Tomb: Heritage Ireland calls it a passage tomb throughout. The record's present source, the Dublin Mountains Partnership page, is about exactly this tomb and gives the proposed name, so it should stay the source.
+  quote: This Megalithic Passage Tomb is situated within a forest on Kilmashogue Mountain
+    at https://heritageireland.ie/unguided-sites/kilmashogue-passage-tomb/ (found)
+  quote: The megalithic tomb at Kilmashogue is a fine example of a wedge tomb
+    at https://www.dublinmountains.ie/archaeology/archaeology/kilmashogue/ (found)
+
+## 88c417e9-5131-401f-8187-1da8cc344b0f Krzesin, Lubusz Voivodeship - held: which place is meant?
+undecided: The record is the living village of Krzesin, whose point it holds; the municipality's history page counts 17 archaeological sites there - a Neolithic settlement, Stone Age, Bronze Age and late medieval cemeteries and a Lusatian cremation cemetery - and singles out one Bronze Age cemetery without naming or placing it. None of them has a Wikidata item near the point, no page read gives one a name or coordinates of its own, and none matches the record's 500-1000 AD; missing is a register or excavation page that names and locates a single site.
+web_verifier:r2-b45 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the living village of Krzesin, whose point it holds; the municipality's history page counts 17 archaeological sites there - a Neolithic settlement, Stone Age, Bronze Age and late medieval cemeteries and a Lusatian cremation cemetery - and singles out one Bronze Age cemetery without naming or placing it. None of them has a Wikidata item near the point, no page read gives one a name or coordinates of its own, and none matches the record's 500-1000 AD; missing is a register or excavation page that names and locates a single site.
+  quote: osada z neolitu, cmentarzyska epoki kamiennej i brązu, późnego średniowiecza, a także cmentarzysko ciałopalne kultury łużyckiej
+    at http://www.cybinka.pl/asp/pl_start.asp?typ=14&sub=1&menu=7&strona=1 (found)
+  quote: Największe znaczenie kulturowe ma jedno cmentarzysko z epoki brązu.
+    at http://www.cybinka.pl/asp/pl_start.asp?typ=14&sub=1&menu=7&strona=1 (found)
+  quote: village in Lubusz, Poland
+    at https://www.wikidata.org/wiki/Special:EntityData/Q6439996.json (found)
+
+## a25065ea-a21b-47b6-8218-916a24943461 Kulachor - held: which place is meant?
+undecided: No page read proves an ancient site at the living town of Kulachor. Wikipedia pages alone name one and differ: built by Chandragupta Maurya in 300 BC, or, by local legend, founded by a ruler Kula Chand; excavations are mentioned without excavator, date or report. The fort of Salamgarh (777 m away) is another place, so no merge is proven. Missing: an excavation report, gazetteer or heritage register that names and places remains at Kulachor (Kulla Chor).
+web_verifier:r2-b53 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: No page read proves an ancient site at the living town of Kulachor. Wikipedia pages alone name one and differ: built by Chandragupta Maurya in 300 BC, or, by local legend, founded by a ruler Kula Chand; excavations are mentioned without excavator, date or report. The fort of Salamgarh (777 m away) is another place, so no merge is proven. Missing: an excavation report, gazetteer or heritage register that names and places remains at Kulachor (Kulla Chor).
+  quote: is a town adjacent to Jalalpur Jattan in Gujrat District
+    at https://en.wikipedia.org/wiki/Kulachor (found)
+  quote: A local legend suggests that after the death of Porus, a ruler named Kula Chand founded a new settlement near Jalalpur Jattan.
+    at https://en.wikipedia.org/wiki/Gujrat,_Pakistan (found)
+  quote: There is also an ancient city within the territories of the city, now a town known as Kulachor.
+    at https://en.wikipedia.org/wiki/Jalalpur_Jattan (found)
+
+## a38c611d-9801-4b23-b965-fbe0f5d4af24 La Ferté-en-Ouche - rejected: which place is meant?
+
+web_verifier:r2-b54 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: Type, stored point and source page are the dolmen Pierre Couplée at La Ferté-Frênel; the record's name, item and article are the modern commune. The menhir the text also names is another monument in Glos-la-Ferrière, not at this point.
+  quote: La Pierre Couplée est un dolmen situé à La Ferté-Frênel
+    at https://fr.wikipedia.org/wiki/Pierre_Coupl%C3%A9e (found)
+  quote: Dolmen : classement par arrêté du 14 avril 1944
+    at https://www.pop.culture.gouv.fr/notice/merimee/PA00110805 (found)
+adversarial:r2-b23 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: Item and coordinates are the right dolmen and the record is wrongly the commune, but the proposed source_url does not give the proposed name: the Mérimée notice PA00110805 calls the monument only 'Dolmen', at the lieu-dit le Bocage, and never 'Pierre couplée'. A source page that names the Pierre Couplée is needed.
+  quote: Lieu-dit le Bocage
+    at https://www.pop.culture.gouv.fr/notice/merimee/PA00110805 (found)
+
+## 756eef96-c792-4ecc-a998-b0eb2ee70e93 Lapford - rejected: which place is meant?
+
+web_verifier:r2-b39 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The record's name, item and article are the living village of Lapford; the text describes the Roman fort at Bury Barton, about 1.9 km south of the stored point, which has its own item for the scheduled monument (NHLE 1002669). There is no English article of its own: 'Bury Barton' only redirects to Lapford.
+  quote: Lapford is a village and civil parish in Mid Devon
+    at https://en.wikipedia.org/wiki/Lapford (found)
+  quote: The nearby Bury Barton is the site of a Roman fort
+    at https://en.wikipedia.org/wiki/Lapford (found)
+adversarial:r2-b18 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The place and the item are right, but the name is not: 'A Roman fort and Roman camp at Bury Barton' is the wording of a heritage-list entry, not the usual name of the site, and the proposed source_url does not give it. That page calls the site 'Bury Barton Roman Fort', which is the name the record should carry.
+  quote: Bury Barton Roman Fort
+    at https://www.roman-britain.co.uk/places/bury_barton/ (found)
+  quote: A Roman fort and Roman camp at Bury Barton
+    at https://www.wikidata.org/wiki/Special:EntityData/Q17650551.json (found)
+
+## 2c2eaf7a-0c07-460c-8893-9a0443f8f9d4 Ljuljaci - held: which place is meant?
+undecided: The record's item and point are the modern village of Ljuljaci, and the village has more than one ancient site: the Bronze Age settlement on Milića Brdo (also Milića Gradina) and the burials excavated by Srejović, among them the 'Triballian' graves; the description's 'tumulus site' names neither. Missing is a report that says where the graves lie and gives a site-level position for either place: the pages that could be read print only the village's rounded coordinates, and Greenfield's paper on Ljuljaci could not be opened.
+web_verifier:r2-b15 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record's item and point are the modern village of Ljuljaci, and the village has more than one ancient site: the Bronze Age settlement on Milića Brdo (also Milića Gradina) and the burials excavated by Srejović, among them the 'Triballian' graves; the description's 'tumulus site' names neither. Missing is a report that says where the graves lie and gives a site-level position for either place: the pages that could be read print only the village's rounded coordinates, and Greenfield's paper on Ljuljaci could not be opened.
+  quote: village in Serbia
+    at https://www.wikidata.org/wiki/Special:EntityData/Q3257463.json (found)
+  quote: Ljuljaci, Milića Brdo
+    at https://www.austriaca.at/0xc1aa5572_0x00417057.pdf (found)
+  quote: Milića Gradina in Ljuljaci
+    at https://revista.domhelder.edu.br/index.php/veredas/article/download/4873/26863 (found)
+  quote: the settlement site of Ljuljaci, near Kragujevac
+    at https://doiserbia.nb.rs/ft.aspx?id=0350-02412272045K (found)
+  quote: was unearthed at Ljuljaci, west of Kragujevac, central Serbia
+    at https://en.wikipedia.org/wiki/Triballi (found)
+
+## ad570ccb-8234-4813-985f-807a1ef9b882 Llanfechell - held: which place is meant?
+undecided: Name, point, item and description are the modern village; no ancient site is named in the record. Several lie around it: the standing stone Baron Hill Maen Hir, the Llanfechell Triangle of three standing stones, a Neolithic chambered tomb, round barrows and a hilltop settlement. Nothing shows which one was meant; the owner decides between one of them and retiring the record.
+web_verifier:r2-b57 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Name, point, item and description are the modern village; no ancient site is named in the record. Several lie around it: the standing stone Baron Hill Maen Hir, the Llanfechell Triangle of three standing stones, a Neolithic chambered tomb, round barrows and a hilltop settlement. Nothing shows which one was meant; the owner decides between one of them and retiring the record.
+  quote: It contains the remains of Neolithic chambered tomb, a unique setting of three standing stones, a group of large round barrows and a hilltop settlement
+    at https://henebnews.wordpress.com/2010/09/29/archaeological-work-at-llanfechell-standing-stone-anglesey/ (found)
+  quote: An impressive standing stone at Llanfechell, near Cemaes, Anglesey fell over in November 2009.
+    at https://henebnews.wordpress.com/2010/09/29/archaeological-work-at-llanfechell-standing-stone-anglesey/ (found)
+  quote: There are four scheduled monuments close to the village
+    at https://en.wikipedia.org/wiki/Llanfechell (found)
+
+## d6d67a37-3efa-44d4-9340-004a07a52ea8 Lygourio - held: which place is meant?
+undecided: The record describes the modern town. Its article puts ancient Lessa here, but the site of Lessa is not settled: ToposText names Kazarma/Arkadiko or Ligourio, the English article on Lessa (Q12880025) Kazarma, about 8 km west, the German one also Kastraki and Agios Adrianos. Another ancient candidate at the town is the Pyramid of Ligourio (Q12884011). Missing: a page that proves which site this record means; the owner decides.
+web_verifier:r2-b72 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record describes the modern town. Its article puts ancient Lessa here, but the site of Lessa is not settled: ToposText names Kazarma/Arkadiko or Ligourio, the English article on Lessa (Q12880025) Kazarma, about 8 km west, the German one also Kastraki and Agios Adrianos. Another ancient candidate at the town is the Pyramid of Ligourio (Q12884011). Missing: a page that proves which site this record means; the owner decides.
+  quote: possibly at Kazarma/Arkadiko or Ligourio
+    at https://topostext.org/place/376229ULes (found)
+  quote: Vermutlich lag Lessa in der Nähe des heutigen Lygourio.
+    at https://de.wikipedia.org/wiki/Lessa_(Argolis) (found)
+  quote: Its site is located near the modern Kazarma.
+    at https://en.wikipedia.org/wiki/Lessa_(Argolis) (found)
+
+## f7ed0deb-1206-4b70-b798-80ad7d442261 Maastricht - rejected: which place is meant?
+
+web_verifier:r1-b04 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: Article and item are the living city. The ancient site is Roman Maastricht, the bridge settlement and late Roman fort known as Traiectum ad Mosam (a name attested only from the Middle Ages); its item Q2250231 has no coordinates and there is no English article, so both stay null.
+  quote: is a city and a municipality in the southeastern Netherlands
+    at https://en.wikipedia.org/wiki/Maastricht (found)
+adversarial:r1-b04 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The record as it stands is the modern city, but the proposal's 'no Wikidata item of its own' is wrong: Q2250231 (Mosa Trajectum, alias Traiectum ad Mosam) is the item of exactly this Roman settlement and late Roman fort, separate from Q1309 and linked to the de, fr, it and nl articles; that it carries no coordinates does not make it absent. The point is also weakly founded: it comes from a place entry of the Digital Atlas of the Roman Empire, a gazetteer/coordinate database, which itself gives the position a precision of only 2000 m.
+  quote: Roman city, present day known as Maastricht
+    at https://www.wikidata.org/wiki/Special:EntityData/Q2250231.json (found)
+  quote: Frührömischer Vicus und spätantike Festung in Maastricht
+    at https://www.wikidata.org/wiki/Special:EntityData/Q2250231.json (found)
+  quote: precision 2000 m
+    at http://imperium.ahlfeldt.se/places/37.html (found)
+
+## 4a59d4e4-c3b6-40bf-9153-302dd1f52595 Marcinków, Świętokrzyskie Voivodeship - held: which place is meant?
+undecided: The record is the modern village; its text names several Palaeolithic sites there and singles out none. Best candidate: the complex Rydno (Q9324373, no coordinates, no English article), a reserve about 10 km long whose excavators place the mine and its sites on the grounds of three other villages (Nowy Młyn, Łyżwy, Grzybowa Góra). Missing: a register or excavation page with coordinates for Rydno or one Marcinków site (XRONOS gives 051.128° N, 020.946° E for Rydno, about 4.5 km away, without provenance).
+web_verifier:r2-b26 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the modern village; its text names several Palaeolithic sites there and singles out none. Best candidate: the complex Rydno (Q9324373, no coordinates, no English article), a reserve about 10 km long whose excavators place the mine and its sites on the grounds of three other villages (Nowy Młyn, Łyżwy, Grzybowa Góra). Missing: a register or excavation page with coordinates for Rydno or one Marcinków site (XRONOS gives 051.128° N, 020.946° E for Rydno, about 4.5 km away, without provenance).
+  quote: In 1921 Ludwik Sawicki identified several type-sites in Marcinków
+    at https://zabytek.pl/en/obiekty/skarzysko-kamienna-rezerwat-archeologiczny-rydno-zespol-paleolit (found)
+  quote: It embraces several hundred type-sites gathered around the hematite mine
+    at https://zabytek.pl/en/obiekty/skarzysko-kamienna-rezerwat-archeologiczny-rydno-zespol-paleolit (found)
+  quote: Rydno is a prehistoric ochre mine surrounded by at least several dozens of Terminal Paleolithic
+    at https://rcin.org.pl/Content/60426/PDF/WA308_79988_PIII272_Rydno-a-final-Paleol_I.pdf (found)
+
+## 5d8a7c0e-3d54-497b-a9dc-5c9cbee82670 Markušica - held: which place is meant?
+undecided: Item, article and point are the modern village. Best candidate: Markušica – Gradina, a Late Iron Age oppidum on the right bank of the Vuka at the village's south-eastern entrance (Hrvatski arheološki godišnjak 2/2005). A second one, the undated ditched enclosure Brošov salaš, is named by Hungarian Wikipedia. Missing: a scholarly coordinate pair for Gradina, and proof that it is the site the text says was dug in the 1970s and 1980s. No Wikidata item found for it.
+web_verifier:r2-b31 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Item, article and point are the modern village. Best candidate: Markušica – Gradina, a Late Iron Age oppidum on the right bank of the Vuka at the village's south-eastern entrance (Hrvatski arheološki godišnjak 2/2005). A second one, the undated ditched enclosure Brošov salaš, is named by Hungarian Wikipedia. Missing: a scholarly coordinate pair for Gradina, and proof that it is the site the text says was dug in the 1970s and 1980s. No Wikidata item found for it.
+  quote: municipality and settlement in Vukovar-Srijem County, Croatia
+    at https://www.wikidata.org/wiki/Special:EntityData/Q1281139.json (found)
+  quote: Markušica – Gradina (Oppidum)
+    at https://min-kulture.gov.hr/UserDocsImages/arhiva/hag2005_29_1_2010_mala.pdf (found)
+  quote: mnoštvo pokretnih nalaza iz mlađega željeznog doba
+    at https://min-kulture.gov.hr/UserDocsImages/arhiva/hag2005_29_1_2010_mala.pdf (found)
+  quote: Fortified and important settlements in eastern Croatia (western Syrmia and eastern Slavonia)
+    at https://www.austriaca.at/0xc1aa5576%200x003437f9.pdf (found)
+  quote: A „Brošov salaš” nevű lelőhelyen a levegőből egy kör alakú objektum látszik
+    at https://hu.wikipedia.org/wiki/M%C3%A1rkusfalva_(Horv%C3%A1torsz%C3%A1g) (found)
+
+## a4d1130a-68fb-4acd-8b77-5088ace9a377 Megalithic Wall, Gubbio - held: which place is meant?
+undecided: No page read proves which wall is meant. Candidates: the ancient circuit of Iguvium with the three gates the description names, of which a regional museum text says only reused blocks remain; the standing 12th-13th century town walls, which the linked page's title names (page not readable, 403); and 'cyclopean walls' in the Bottaccione gorge, which one travel page mentions from an old text. Missing: a scholarly or register page that describes a megalithic wall at Gubbio and places it. Wikidata returned no item for the walls.
+web_verifier:r2-b55 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: No page read proves which wall is meant. Candidates: the ancient circuit of Iguvium with the three gates the description names, of which a regional museum text says only reused blocks remain; the standing 12th-13th century town walls, which the linked page's title names (page not readable, 403); and 'cyclopean walls' in the Bottaccione gorge, which one travel page mentions from an old text. Missing: a scholarly or register page that describes a megalithic wall at Gubbio and places it. Wikidata returned no item for the walls.
+  quote: Perdute le antiche mura, di cui restano singoli blocchi riutilizzati in edifici medievali
+    at https://www.regione.umbria.it/documents/18/18607360/Museo+archeologico+di+Gubbio.pdf/13047e73-d3c1-4395-a383-5fa33befc065 (found)
+  quote: The scant archeological evidence for this circuit suggests that this circuit was restored or rebuilt under Roman influence
+    at https://www.keytoumbria.com/Gubbio/City_Gates.html (found)
+  quote: secondo il vecchio testo, ci sono anche le «mura ciclopiche»
+    at https://amarche.it/italia/umbria/gubbio/ (found)
+
+## e8acbde6-7c73-409f-a4cb-6bb47736f4c7 Merano - held: which place is meant?
+undecided: The record is the living town. Several ancient places are named around it: the Roman customs station Statio Maiensis, placed in today's Obermais; the late Roman Castrum Maiense, placed in Obermais by one article and on the Zenoberg by another (item Q65231932); and prehistoric menhirs and finds without a place. Missing: an excavation or register page that fixes one of them with a point. The owner decides.
+web_verifier:r2-b77 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the living town. Several ancient places are named around it: the Roman customs station Statio Maiensis, placed in today's Obermais; the late Roman Castrum Maiense, placed in Obermais by one article and on the Zenoberg by another (item Q65231932); and prehistoric menhirs and finds without a place. Missing: an excavation or register page that fixes one of them with a point. The owner decides.
+  quote: Die römische Zollstation statio Maiensis befand sich gegenüberliegend auf dem Gebiet des heutigen Obermais
+    at https://de.wikipedia.org/wiki/Meran (found)
+  quote: einen Stützpunkt zur Überwachung der Handelswege, das castrum Maiense
+    at https://de.wikipedia.org/wiki/Zenoburg (found)
+  quote: Sie bestand im 3. Jahrhundert in der Nähe der Passermündung in die Etsch
+    at https://de.wikipedia.org/wiki/Obermais (found)
+
+## f1d0560a-b652-41f8-bc17-649dca0a5b48 Mercantour National Park - held: which place is meant?
+undecided: The record is the whole national park, not an ancient site. Its type and period fit the petroglyphs of the Vallée des Merveilles (Q736943, en.wikipedia "Vallée des merveilles"), at 44.0761, 7.4383. That is the only candidate, but it lies 25.9 km from the stored point, beyond the 25 km a retarget allows, and no page read gives it a nearer point. Missing: the owner's permission to move the record there.
+web_verifier:r2-b81 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the whole national park, not an ancient site. Its type and period fit the petroglyphs of the Vallée des Merveilles (Q736943, en.wikipedia "Vallée des merveilles"), at 44.0761, 7.4383. That is the only candidate, but it lies 25.9 km from the stored point, beyond the 25 km a retarget allows, and no page read gives it a nearer point. Missing: the owner's permission to move the record there.
+  quote: is a part of the Mercantour National Park in southern France
+    at https://en.wikipedia.org/wiki/Vall%C3%A9e_des_merveilles (found)
+  quote: archaeological site in France
+    at https://www.wikidata.org/wiki/Special:EntityData/Q736943.json (found)
+
+## 98fa4a94-3073-41d6-aefc-c5df9ba24c87 Mian Khan - held: which place is meant?
+undecided: The item, article and point are the living village. Several ancient sites lie near it: Koi Tangay Kandaray, dug by Abdul Wali Khan University in 2014 (190 BC, the article's date), and in the Mardan survey (Ancient Pakistan XIV) Koi Tangi, Kandaro Dherai, Khamar Kandarai and Atak Kandaro Dherai; Sanghao Cave is also put in the village. Koi Tangay Kandaray fits best, but no page read gives its coordinates, and none equates it with one survey entry. Missing: a scholarly page with its position.
+web_verifier:r2-b51 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The item, article and point are the living village. Several ancient sites lie near it: Koi Tangay Kandaray, dug by Abdul Wali Khan University in 2014 (190 BC, the article's date), and in the Mardan survey (Ancient Pakistan XIV) Koi Tangi, Kandaro Dherai, Khamar Kandarai and Atak Kandaro Dherai; Sanghao Cave is also put in the village. Koi Tangay Kandaray fits best, but no page read gives its coordinates, and none equates it with one survey entry. Missing: a scholarly page with its position.
+  quote: visited the site of Koi Tangay Kandaray located at Mian Khan Village of Teshil Katlang, District Mardan
+    at https://awkum.edu.pk/news-archives/News_Archive/2_News_2014/12_December_2014/11-12-14-Visit-of-Dr-Abdul-Samad.html (found)
+  quote: Sanghao Cave which is located in the Mian Khan Village
+    at https://www.nation.com.pk/14-Jun-2014/1-000-year-old-village-discovered-in-mardan (found)
+  quote: TANGI Location: Near Mian Khan. Approach: Mian Khan. Size: 6.25 hectares.
+    at http://ojs.uop.edu.pk/ancientpakistan/article/download/257/235/456 (found)
+  quote: village in Pakistan
+    at https://www.wikidata.org/wiki/Special:EntityData/Q6827549.json (found)
+
+## bab70593-9241-44a4-b704-4b0d70c399f9 Miholjanec - held: which place is meant?
+undecided: The item and the article are the living village. The only ancient site named is an unnamed 6-hectare hill fort of the 'bini populi', known here from the English Wikipedia article alone. The Croatian article does not mention it, and one search found no excavation report, register entry or paper that names or places it; Wikidata has only the village. Missing: a scholarly source that proves the fort and its position. Without one the owner may retire the record.
+web_verifier:r2-b62 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The item and the article are the living village. The only ancient site named is an unnamed 6-hectare hill fort of the 'bini populi', known here from the English Wikipedia article alone. The Croatian article does not mention it, and one search found no excavation report, register entry or paper that names or places it; Wikidata has only the village. Missing: a scholarly source that proves the fort and its position. Without one the owner may retire the record.
+  quote: is a village in Croatia and one of the oldest settlements in the country
+    at https://en.wikipedia.org/wiki/Miholjanec (found)
+
+## c1be948a-70d7-466b-bc60-1e2a3dc88612 Miłobądz, Pomeranian Voivodeship - held: which place is meant?
+undecided: Name, item, article and text are the modern village. Candidates: the registered cemetery Miłobądz site 3 (the record's type and source_url point to it; zabytek.pl classes it as a barrow) and the early medieval stronghold the article also names. Missing: a page that states the cemetery's coordinates or shows that the stored point lies on it, and a second page about it; the register page prints neither position nor date. The Wikidata search for the village name showed no item for the cemetery.
+web_verifier:r2-b64 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Name, item, article and text are the modern village. Candidates: the registered cemetery Miłobądz site 3 (the record's type and source_url point to it; zabytek.pl classes it as a barrow) and the early medieval stronghold the article also names. Missing: a page that states the cemetery's coordinates or shows that the stored point lies on it, and a second page about it; the register page prints neither position nor date. The Wikidata search for the village name showed no item for the cemetery.
+  quote: cmentarzysko, st. 3 barrow Miłobądz
+    at https://zabytek.pl/en/obiekty/g-292685 (found)
+  quote: there is a cemetery from the Iron Age in the village
+    at https://en.wikipedia.org/wiki/Miłobądz,_Pomeranian_Voivodeship (found)
+
+## 0eaedf34-031e-4b8f-8fff-2db84a3e6da6 Moylehid - held: which place is meant?
+shape: why is longer than 600 characters
+web_verifier:r2-b06 (anthropic/claude-opus-5-6 (Claude Code agent)): held: shape: why is longer than 600 characters
+
+## f506ffba-65ac-49ac-8b8d-93fc29db3cd7 Nakovanj - rejected: which place is meant?
+
+web_verifier:r2-b83 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The article and the item are the modern village Nakovanj, while the description is that of Nakovana Cave (Spila), the excavated type-site and Illyrian cave sanctuary about 700 m from the stored point. The cave has its own item, whose only label is German, and no English article; its point is stated by the item and the German article, not by an excavation page that could be read.
+  quote: settlement in the Municipality of Orebić, Dubrovnik-Neretva County, Croatia
+    at https://www.wikidata.org/wiki/Special:EntityData/Q3335373.json (found)
+  quote: In July 1999 we began to re-excavate this
+    at https://www.penn.museum/sites/expedition/archaeological-caving-in-croatia/ (found)
+adversarial:r2-b33 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The cave is the right site, but the proposed name "Nakovana-Höhle" is the German form: the English name, used by the excavators on the very page given as source_url, is "Nakovana Cave".
+  quote: The Illyrian Rituals of Nakovana Cave
+    at https://www.penn.museum/sites/expedition/archaeological-caving-in-croatia/ (found)
+
+## 9e551c56-dda2-492e-ae6d-fe6896fdce32 Naveta - held: which place is meant?
+undecided: The record, its article and its item describe a type of tomb found all over Menorca, not one place, and the stored point (shared with the record Taula) singles out no naveta. The article names several: Naveta d'Es Tudons (its largest example), Biniac-l'Argentina and Torrellisar. Missing is anything that ties this record to one of them; the owner decides whether it becomes Naveta d'Es Tudons (if no other record is it) or goes.
+web_verifier:r2-b52 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record, its article and its item describe a type of tomb found all over Menorca, not one place, and the stored point (shared with the record Taula) singles out no naveta. The article names several: Naveta d'Es Tudons (its largest example), Biniac-l'Argentina and Torrellisar. Missing is anything that ties this record to one of them; the owner decides whether it becomes Naveta d'Es Tudons (if no other record is it) or goes.
+  quote: is a form of megalithic chamber tomb unique to the Balearic island of Menorca
+    at https://en.wikipedia.org/wiki/Naveta (found)
+  quote: Some examples of this type of building include Biniac-l'Argentina, Torrellisar, and others
+    at https://en.wikipedia.org/wiki/Naveta (found)
+  quote: there are several dozen habitational and funerary naveta complexes
+    at https://en.wikipedia.org/wiki/Naveta_d%27Es_Tudons (found)
+
+## a5e18e50-09ea-4878-b26a-6ce7590ddb6d Negrine - held: which place is meant?
+undecided: Two ancient places fit. Casae Nigrae, seat of bishop Donatus, is identified with the oasis of Negrine itself, but no page read describes remains there. Ad Maiores (Henchir Besseriani), about 5 km south, is a camp and town founded by Trajan in AD 105, which fits the record's date 104; the linked article merges both names. Missing: a page that shows which one is meant, an own item for either site (Q1046700 is only the titular see), and a scholarly coordinate for Ad Maiores.
+web_verifier:r2-b55 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Two ancient places fit. Casae Nigrae, seat of bishop Donatus, is identified with the oasis of Negrine itself, but no page read describes remains there. Ad Maiores (Henchir Besseriani), about 5 km south, is a camp and town founded by Trajan in AD 105, which fits the record's date 104; the linked article merges both names. Missing: a page that shows which one is meant, an own item for either site (Q1046700 is only the titular see), and a scholarly coordinate for Ad Maiores.
+  quote: identificabile con l'oasi di Negrine nell'odierna Algeria
+    at https://it.wikipedia.org/wiki/Diocesi_di_Case_Nere (found)
+  quote: ca. 5 km S of Négrine, an oasis 140 km S of Tébessa, was a large military camp
+    at https://www.perseus.tufts.edu/hopper/text?doc=Perseus:text:1999.04.0006:entry=ad-maiores (found)
+  quote: The camp was founded by Trajan in A.D. 105
+    at https://www.perseus.tufts.edu/hopper/text?doc=Perseus:text:1999.04.0006:entry=ad-maiores (found)
+
+## bb0df218-2b05-41e7-b496-73c458bae35f Nether Heyford - held: which place is meant?
+undecided: The text describes one site, the Roman villa at Whitehall Farm (HER 9191/1 "Whitehall Roman Villa, Nether Heyford"), 1.5 km west of the stored point; the item is the village, and the current source (vici 6660) is the parish's other villa. It would be a re-target, but the register states the place only as the grid reference SP 64906 58704 (by conversion 52.22273, -1.05126), and no page read prints decimal degrees, which the rules require. No Wikidata item, no article. The owner may accept the grid reference.
+web_verifier:r2-b62 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The text describes one site, the Roman villa at Whitehall Farm (HER 9191/1 "Whitehall Roman Villa, Nether Heyford"), 1.5 km west of the stored point; the item is the village, and the current source (vici 6660) is the parish's other villa. It would be a re-target, but the register states the place only as the grid reference SP 64906 58704 (by conversion 52.22273, -1.05126), and no page read prints decimal degrees, which the rules require. No Wikidata item, no article. The owner may accept the grid reference.
+  quote: Whitehall Roman Villa, Nether Heyford
+    at https://her.northamptonshire.gov.uk/Monument/MNN115506 (found)
+  quote: Grid reference SP 64906 58704 (point)
+    at https://her.northamptonshire.gov.uk/Monument/MNN115506 (found)
+  quote: Training excavation of a Romano-British winged corridor villa and its landscape
+    at https://her.northamptonshire.gov.uk/Event/ENN105229 (found)
+
+## c74cd952-80cb-41e0-831b-475a738d890d Nettleton, Wiltshire - held: which place is meant?
+target.name: 'Nettleton Shrub' is no English label or alias of Q17663217 and no title of None ('Nettleton', 'Nettleton Scrubb;Nettleton Shrub', 'Romano-British temple, Iron Age ditches, earthwork enclosure and associated buildings 240m and 370m north of Fosse Barn')
+web_verifier:r2-b66 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The record describes the modern village and parish. The ancient site of that name is the Romano-British settlement with the shrine of Apollo at Nettleton Shrub (Nettleton Scrubb) on the Fosse Way, about 1.7 km south of the stored point, with an own register item. Lugbury Long Barrow is another monument.
+  quote: village and civil parish in Wiltshire, England
+    at https://www.wikidata.org/wiki/Special:EntityData/Q3297030.json (found)
+  quote: Remains of a Romano-British settlement of about 30 buildings have been found in the north-west of the parish
+    at https://en.wikipedia.org/wiki/Nettleton,_Wiltshire (found)
+
+## ba0ce1ee-9848-4de1-9884-0e0bb37e2abd Niederstotzingen - held: which place is meant?
+undecided: The record is the modern town, and its text names two ancient sites without choosing one: a Celtic Viereckschanze near the town and a Roman villa rustica between Niederstotzingen and Sontheim. The town's area also holds the 7th-century Alamannic cemetery found in 1962 and the Vogelherd cave (own item Q2529989). Wikidata has no item for the first two, and no page read gives a name of its own or coordinates for them. Missing: which site is meant, and a register entry that places it.
+web_verifier:r2-b62 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the modern town, and its text names two ancient sites without choosing one: a Celtic Viereckschanze near the town and a Roman villa rustica between Niederstotzingen and Sontheim. The town's area also holds the 7th-century Alamannic cemetery found in 1962 and the Vogelherd cave (own item Q2529989). Wikidata has no item for the first two, and no page read gives a name of its own or coordinates for them. Missing: which site is meant, and a register entry that places it.
+  quote: Aus keltischer Zeit stammen die Reste einer Viereckschanze und aus römischer Zeit die Reste einer Villa Rustica zwischen Niederstotzingen und Sontheim
+    at https://de.wikipedia.org/wiki/Niederstotzingen (found)
+
+## 0a9380b3-247c-4564-b1da-0195ea84236f Orolik - held: which place is meant?
+undecided: The stored point is the living village; the Late La Tene settlement of the text is the fortified tell "Orolik - Gradina", 4.5 km south of the village where the Kosanovica stream meets the Bosut (heritage list no. P-4515, "Gradina - Greda i Bokijevci"). It is the only candidate, but no scholarly page or register found states its coordinates, and no Wikidata item or English article of the site was found under its names; a citable point for the Gradina is what is missing for a RETARGET.
+web_verifier:r2-b05 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The stored point is the living village; the Late La Tene settlement of the text is the fortified tell "Orolik - Gradina", 4.5 km south of the village where the Kosanovica stream meets the Bosut (heritage list no. P-4515, "Gradina - Greda i Bokijevci"). It is the only candidate, but no scholarly page or register found states its coordinates, and no Wikidata item or English article of the site was found under its names; a citable point for the Gradina is what is missing for a RETARGET.
+  quote: Četiri i pol kilometra južno od sela Orolik, na ušću potoka Kosanovice u Bosut nalazi se umjetno uzvišenje
+    at https://min-kulture.gov.hr/UserDocsImages/arhiva/hag2005_29_1_2010_mala.pdf (found)
+  quote: the fortified settlement Gradina in Orolik yielded a fragment of a handle
+    at https://www.austriaca.at/0xc1aa5576%200x003437f9.pdf (found)
+  quote: smješteno je 4,5 km južno od naselja Orolik na uzvišenju iznad utoka potoka Kosanovica u Bosut
+    at https://bus.hr/hrvatska/kulturna-dobra-opcine-stari-jankovci/ (found)
+
+## 1a3eff28-12e9-441c-9e4d-ae763e52b867 Ostrowiec Świętokrzyski - rejected: which place is meant?
+
+web_verifier:r2-b10 (anthropic/claude-opus-5-6 (Claude Code agent)): RETIRE: Point, item, article and description are the modern town, laid out from 1597 beside a 14th-century village; the only ancient content is a general remark on Stone Age habitation that names no site, and the heritage register lists only modern monuments for the town. The Krzemionki flint mines (Q1434086) are a separate site about 8 km to the north-east that this record does not name.
+  quote: city and urban gmina of Poland
+    at https://www.wikidata.org/wiki/Special:EntityData/Q730929.json (found)
+  quote: OSTROWIEC ŚWIĘTOKRZYSKI – m. - kościół par. pw. św. Michała Archanioła
+    at https://nid.pl/wp-content/uploads/2026/08/SWT-rej_13.08.2026.pdf (found)
+  quote: Die ersten Erwähnungen einer Siedlung an der Stelle des heutigen Ostrowiec Świętokrzyski stammen aus dem 14. Jahrhundert
+    at https://de.wikipedia.org/wiki/Ostrowiec_%C5%9Awi%C4%99tokrzyski (found)
+  quote: was built from scratch in 1597 by Jakub Gawroński
+    at https://en.wikipedia.org/wiki/Ostrowiec_%C5%9Awi%C4%99tokrzyski (found)
+adversarial:r2-b05 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: It is not true that nothing ancient is known at the place: the city district of Częstocice (palace park of the Historical and Archaeological Museum) is an excavated multi-period site with Early Neolithic Malice culture finds, 3rd-millennium BC pottery and a Roman-period iron-smelting settlement with bloomery furnaces. The proposal's register list covers mainly buildings (it does not even name Krzemionki), so it does not prove absence.
+  quote: W latach osiemdziesiątych odkryto fragmenty osady z czasów rzymskich, której towarzyszyły dwa stanowiska dymarskie liczące 11 pieców
+    at https://podroze.onet.pl/polska/swietokrzyskie/ostrowiec-sw-dobiegaja-konca-badania-archeologiczne-w-czestocicach/2065cex (found)
+  quote: Archeolodzy odkryli tam ślady tzw. kultury malickiej z samego początku neolitu
+    at https://radiokielce.pl/415695/kim-byli-mieszkancy-czestocic-sprzed-siedmiu-tysiacleci-110106/ (found)
+
+## f177368d-855d-4e9e-824a-647213ffccc4 Otišić - held: which place is meant?
+undecided: The record describes the living village. Its article mentions unnamed Stone Age and Roman find spots and the remains of an early Christian church, without a name or place for any; the Croatian and Serbian articles say no more. Missing: a register or excavation page that names and places one of them.
+web_verifier:r2-b81 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record describes the living village. Its article mentions unnamed Stone Age and Roman find spots and the remains of an early Christian church, without a name or place for any; the Croatian and Serbian articles say no more. Missing: a register or excavation page that names and places one of them.
+  quote: finding site from Stone Age and Roman Empire, and remains of an early Christian Church
+    at https://en.wikipedia.org/wiki/Oti%C5%A1i%C4%87 (found)
+  quote: pronađeni nalazi iz kamenog i rimskog doba te ostaci starokršćanske crkve
+    at https://hr.wikipedia.org/wiki/Oti%C5%A1i%C4%87 (found)
+
+## 30cf4488-c74c-42d8-8e21-a017ca0bf921 Pagar Alam - held: which place is meant?
+undecided: The record is the modern city; its text means the megaliths all around it, which are many separate sites on the Pasemah plateau, and it names none. Candidates: the Pasemah megaliths as a whole (Q3391908, whose point about 10 km from the record no page read proves), Situs Megalitik Belumai (Q97223865, about 3 km away), Situs Megalitik Tegurwangi (Q106280243) and Tanjung Ara; missing is the owner's choice between the group and one site, and for the group a sourced point.
+web_verifier:r2-b17 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the modern city; its text means the megaliths all around it, which are many separate sites on the Pasemah plateau, and it names none. Candidates: the Pasemah megaliths as a whole (Q3391908, whose point about 10 km from the record no page read proves), Situs Megalitik Belumai (Q97223865, about 3 km away), Situs Megalitik Tegurwangi (Q106280243) and Tanjung Ara; missing is the owner's choice between the group and one site, and for the group a sourced point.
+  quote: is a city in South Sumatra, Indonesia
+    at https://en.wikipedia.org/wiki/Pagar_Alam (found)
+  quote: setidaknya terdapat 22 situs yang berhasil diidentifikasi
+    at https://ejournal.brin.go.id/purbawidya/article/download/13249/11047 (found)
+  quote: On y a répertorié 26 sites mégalithiques
+    at https://fr.wikipedia.org/wiki/Plateau_de_Pasemah (found)
+  quote: archaeological site in Pagar Alam, Indonesia
+    at https://www.wikidata.org/wiki/Special:EntityData/Q97223865.json (found)
+  quote: archaeological site in Pagar Alam, Indonesia
+    at https://www.wikidata.org/wiki/Special:EntityData/Q106280243.json (found)
+
+## d2aa1553-52b5-4107-bcdd-38679e18421b Palma di Montechiaro - held: which place is meant?
+undecided: Item, article and point are the modern town. Its territory holds several ancient sites and the record names none: Piano Vento (Neolithic village, Copper Age cemetery), the Zubbia cave, Castellazzo, Monte Grande (Early Bronze Age), Ciotta, Falcone, Tomazzo. The stored date (5000 BC) fits Piano Vento best, but Ciotta and Falcone are Neolithic too, and the text speaks of Greek finds and Sican tombs. Missing: a page that ties the record to one of them, and scholarly coordinates for Piano Vento.
+web_verifier:r2-b71 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Item, article and point are the modern town. Its territory holds several ancient sites and the record names none: Piano Vento (Neolithic village, Copper Age cemetery), the Zubbia cave, Castellazzo, Monte Grande (Early Bronze Age), Ciotta, Falcone, Tomazzo. The stored date (5000 BC) fits Piano Vento best, but Ciotta and Falcone are Neolithic too, and the text speaks of Greek finds and Sican tombs. Missing: a page that ties the record to one of them, and scholarly coordinates for Piano Vento.
+  quote: Sulla collina di Piano Vento è stato indagato un insediamento neolitico
+    at https://www.treccani.it/enciclopedia/palma-di-montechiaro_(Enciclopedia-dell'-Arte-Antica)/ (found)
+  quote: Testimonianze di vita neolitica sono state rintracciate in località Falcone e in località Ciotta.
+    at https://www.treccani.it/enciclopedia/palma-di-montechiaro_(Enciclopedia-dell'-Arte-Antica)/ (found)
+  quote: Monte Grande è un colle e un sito archeologico di Palma di Montechiaro
+    at https://it.wikipedia.org/wiki/Monte_Grande_(Palma_di_Montechiaro) (found)
+
+## c3517388-2457-42fd-9cf8-f6a043021b1e Petrovaradin - held: which place is meant?
+undecided: Item, article and point are the living town. Candidates: the Roman auxiliary fort Cusum on the plateau of the Upper Fortress (named by the UNESCO tentative list, no item found, no scholarly page with its coordinates read); the Palaeolithic and Bronze Age settlement under it, which the record's date before 4500 BC may mean; and Petrovaradin Fortress (Q2586088), whose item and article are the later fortress. Missing: which one is meant, and a scholarly point for Cusum or the prehistoric settlement.
+web_verifier:r2-b65 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Item, article and point are the living town. Candidates: the Roman auxiliary fort Cusum on the plateau of the Upper Fortress (named by the UNESCO tentative list, no item found, no scholarly page with its coordinates read); the Palaeolithic and Bronze Age settlement under it, which the record's date before 4500 BC may mean; and Petrovaradin Fortress (Q2586088), whose item and article are the later fortress. Missing: which one is meant, and a scholarly point for Cusum or the prehistoric settlement.
+  quote: The medieval fortress of Petrovaradin was erected at the place of the Cusum, Roman fort
+    at https://whc.unesco.org/en/tentativelists/6475/ (found)
+  quote: parts of the walls of the Roman fort were built above prehistoric earthen ramparts
+    at https://whc.unesco.org/en/tentativelists/6475/ (found)
+  quote: the remains of an earlier Paleolithic settlement dating from 19,000 to 15,000 BC
+    at https://en.wikipedia.org/wiki/Petrovaradin_Fortress (found)
+  quote: is a historic town in the Serbian Autonomous Province of Vojvodina
+    at https://en.wikipedia.org/wiki/Petrovaradin (found)
+
+## e8ef0cd6-6f7b-4b96-905d-e3eb22423006 Pollena Trocchia - rejected: which place is meant?
+
+web_verifier:r2-b78 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The item and article are the modern comune; the description is about the Roman villa with baths at Masseria De Carolis, which has its own item, about 1.9 km from the stored point.
+  quote: Italian comune
+    at https://www.wikidata.org/wiki/Special:EntityData/Q72377.json (found)
+  quote: in the modern town of Pollena Trocchia is a Roman bath complex
+    at https://www.apollineproject.org/pollena.html (found)
+adversarial:r2-b31 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The villa with baths at Masseria De Carolis is the right site and the comune is not, but the name is wrong: "Villa romana di Pollena Trocchia" is an Italian phrase, not an English form, and the proposed source_url does not contain it; that page calls the site "The Roman Baths in Pollena Trocchia".
+  quote: The Roman Baths in Pollena Trocchia
+    at https://www.apollineproject.org/pollena.html (found)
+
+## e9d865b7-643e-4acd-89ac-e73c6182664c Ponferrada - held: which place is meant?
+undecided: The record is the modern city. The best candidate for its Iron Age date is the pre-Roman castro under the Templar castle, about 1.1 km from the stored point; the regional heritage register mentions it in one clause only. Missing: a name of its own, an item, and an excavation or register page about exactly that castro with its coordinates; the castle's own entries describe the medieval building. The record has no description that says which site is meant.
+web_verifier:r2-b78 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the modern city. The best candidate for its Iron Age date is the pre-Roman castro under the Templar castle, about 1.1 km from the stored point; the regional heritage register mentions it in one clause only. Missing: a name of its own, an item, and an excavation or register page about exactly that castro with its coordinates; the castle's own entries describe the medieval building. The record has no description that says which site is meant.
+  quote: sobre el solar de un antiguo castro prerromano, después ocupado por una fortaleza romana
+    at https://servicios.jcyl.es/pweb/datos.do?numero=5250&tipo=Inmuebles&ruta= (found)
+
+## ccf1b82b-6822-40ba-adf3-07913b155b7b Privlaka, Vukovar-Syrmia County - held: which place is meant?
+undecided: The record describes the modern village. Candidate: the fortified Late La Tène settlement of the Scordisci on the Bosut at Privlaka, dug in the 1970s and 1980s. The scholarly paper names it only after the village and shows it on a map, without coordinates; no Wikidata item or article of its own was found. Missing: an excavation or register page that states the coordinates of the settlement.
+web_verifier:r2-b68 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record describes the modern village. Candidate: the fortified Late La Tène settlement of the Scordisci on the Bosut at Privlaka, dug in the 1970s and 1980s. The scholarly paper names it only after the village and shows it on a map, without coordinates; no Wikidata item or article of its own was found. Missing: an excavation or register page that states the coordinates of the settlement.
+  quote: occupied by the fortified settlements like Gomolava, Privlaka and others
+    at https://www.austriaca.at/0xc1aa5576%200x003437f9.pdf (found)
+
+## f921cb05-ab49-4bc9-b9a0-3dae48ee3e5a Pucará, Puno - rejected: which place is meant?
+
+web_verifier:r2-b84 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The item and the article are the modern town; the ancient ceremonial centre lies west of it and has its own Wikidata item (also called Kalasaya), without an English article.
+  quote: is located to the west of the town
+    at https://en.wikipedia.org/wiki/Pucar%C3%A1,_Puno (found)
+adversarial:r2-b34 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The proposal says the ancient site has no English article, but the English article "Pucará, Puno" (Q11286696), already attached to the record, states that it is about the archaeological site and is headed "Archaeological site in Peru". The target point also lies east of that article's point although the site is said to lie west of the town, and the source page is an entry on the Pucará culture and style.
+  quote: This article is about the archaeological site and its associated
+    at https://en.wikipedia.org/wiki/Pucar%C3%A1,_Puno (found)
+  quote: a central Andean archaeological culture and style, named after a site
+    at https://www.encyclopedia.com/humanities/encyclopedias-almanacs-transcripts-and-maps/pucara (found)
+
+## 70aedb08-34af-45ae-9414-887ef9467e7e Pudliszki - held: which place is meant?
+undecided: The text names two sites near the village: an Early Lusatian barrow cemetery (11 graves) and a 10th-century stronghold; neither has a Wikidata item or article. The municipal archaeological register lists some two dozen numbered sites at Pudliszki without types or coordinates. Missing: a report or register entry that says which site number is the cemetery or the stronghold and gives its position.
+web_verifier:r2-b38 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The text names two sites near the village: an Early Lusatian barrow cemetery (11 graves) and a 10th-century stronghold; neither has a Wikidata item or article. The municipal archaeological register lists some two dozen numbered sites at Pudliszki without types or coordinates. Missing: a report or register entry that says which site number is the cemetery or the stronghold and gives its position.
+  quote: W pobliżu wsi odnaleziono cmentarzysko kultury wczesnołużyckiej z grobami kurhanowymi
+    at https://pl.wikipedia.org/wiki/Pudliszki (found)
+  quote: Odnaleziono też ślady grodziska z X wieku
+    at https://pl.wikipedia.org/wiki/Pudliszki (found)
+  quote: 224 Pudliszki 5 225 Pudliszki 1 226 Pudliszki 2 227 Pudliszki 3
+    at https://krobia.pl/web/files/37785/SPIS_STANOWISK_ARCHEOLOGICZNYCH.pdf (found)
+
+## 8b423740-32d5-47e6-80ed-c764f7be5af5 Pylos - rejected: which place is meant?
+
+web_verifier:r2-b46 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The item and the point are the modern harbour town, built from 1829; the ancient city of the prehistoric period the record carries is Mycenaean Pylos on the hill of Epano (Ano) Englianos, about 13 km north, with the Palace of Nestor as its main building. The later Classical Pylos on Mt. Koryphasion (Palaio Kastro) is a different site and does not fit the record's prehistoric date. Not checked: whether the map already has a record 'Palace of Nestor' (Q2047396, part of this city), which would stand at the same point.
+  quote: coastal town in Messenia, Greece, on Navarino Bay
+    at https://www.wikidata.org/wiki/Special:EntityData/Q7263152.json (found)
+  quote: the Mycenaean palace of Nestor has been excavated at Epano Englianos, 10 km to the N.
+    at http://www.perseus.tufts.edu/hopper/text?doc=Perseus%3Atext%3A1999.04.0006%3Aentry%3Dpylos (found)
+  quote: Located near Navarino Bay and modern Pylos (close to village of Khora) on the hill of Epano Englianos.
+    at http://www.perseus.tufts.edu/hopper/artifact?name=Pylos&object=Site (found)
+adversarial:r2-b21 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The site at the proposed point has an English article, 'Palace of Nestor' (Q2047396, Epano Englianos), and the proposed source page describes that same palace complex, so 'no English article' is wrong. The date match is also unproven: the record says before 4500 BC, while that source attests occupation only from the Middle Bronze Age and the Pylos article puts the Neolithic finds at Voidokilia and Nestor's cave.
+  quote: The site is on the hill of Epano Englianos
+    at https://en.wikipedia.org/wiki/Palace_of_Nestor (found)
+  quote: The site was occupied at least as early as the Middle Bronze Age.
+    at http://www.perseus.tufts.edu/hopper/artifact?name=Pylos&object=Site (found)
+
+## 7b3f1698-60de-4e2f-98cc-f405bfa01478 Ravenglass - held: which place is meant?
+target.qid: Q16839208 is carried by Glannoventa (e5cd6a5f-2b31-4e32-9b1b-258cfa87acf3) - that is a MERGE, not a re-target
+web_verifier:r1-b03 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The record's name, item and article are the living village of Ravenglass, while its description mean the Roman fort (Glannoventa/Itunocelum) just south of the village, which has its own item and English article. The stored point lies in the village, about 0.6 km from the fort.
+  quote: coastal village and natural harbour in Cumbria, England, UK
+    at https://www.wikidata.org/wiki/Special:EntityData/Q173933.json (found)
+  quote: For almost 300 years a large Roman fort stood at Ravenglass
+    at https://www.english-heritage.org.uk/visit/places/ravenglass-roman-bath-house/history/ (found)
+
+## 4c4c07a0-d94d-42fa-b1f2-a4f4ab3b8094 Ražanj - held: which place is meant?
+undecided: The record's name, item, article and point are the modern village and municipality, and no single ancient site is proven at the point. Candidates: the late antique necropolis at the site Nišbar in Ražanj (found 1954), and the Roman road station Cametas, which older literature placed in Ražanj, while a newer opinion puts the settlement and station near Kačanica and Lipovac (Plemić and Vasiljević 2021, after Rašković 2017); the Barrington Atlas has only 'Ražanj?'. Missing: an excavation or register page with the coordinates of either (the Pleiades point is a 1:1,000,000 map point 1.9 km away).
+web_verifier:r2-b27 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record's name, item, article and point are the modern village and municipality, and no single ancient site is proven at the point. Candidates: the late antique necropolis at the site Nišbar in Ražanj (found 1954), and the Roman road station Cametas, which older literature placed in Ražanj, while a newer opinion puts the settlement and station near Kačanica and Lipovac (Plemić and Vasiljević 2021, after Rašković 2017); the Barrington Atlas has only 'Ražanj?'. Missing: an excavation or register page with the coordinates of either (the Pleiades point is a 1:1,000,000 map point 1.9 km away).
+  quote: a late antique necropolis was found at the site of Nišbar in 1954
+    at http://doi.fil.bg.ac.rs/pdf/journals/arhe_apn/2021/arhe_apn-2021-17-5.pdf (found)
+  quote: in the area where the villages of Kačanica and Lipovac meet
+    at http://doi.fil.bg.ac.rs/pdf/journals/arhe_apn/2021/arhe_apn-2021-17-5.pdf (found)
+  quote: у околини села Ражањ
+    at https://scindeks-clanci.ceon.rs/data/pdf/0354-3293/2016/0354-32931604221L.pdf (found)
+  quote: The Barrington Atlas Directory notes: Ražanj? YUG
+    at https://pleiades.stoa.org/places/207006/json (found)
+  quote: 1M scale point location
+    at https://pleiades.stoa.org/places/207006/json (found)
+  quote: village and municipality in Serbia
+    at https://www.wikidata.org/wiki/Special:EntityData/Q2477932.json (found)
+
+## 2f86a187-f279-46e6-81b5-0ad66b46caea Redbourn - rejected: which place is meant?
+
+web_verifier:r1-b01 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: Item, article and stored point are the living village of Redbourn. Of the two ancient places its description names, the Iron Age hillfort The Aubreys is the nearer (about 1.7 km south-west), survives as an earthwork, is a scheduled monument and has its own item; the other is the Roman temple site at Friars Wash (Q140175927), about 2.1 km north.
+  quote: Redbourn is a village and civil parish in Hertfordshire, England
+    at https://en.wikipedia.org/wiki/Redbourn (found)
+  quote: is the site of an Iron Age hill fort called the Aubreys
+    at https://en.wikipedia.org/wiki/Redbourn (found)
+  quote: Likely to be Iron Age based on surface morphology and excavated ditches
+    at https://hillforts.arch.ox.ac.uk/records/EN1829.html (found)
+adversarial:r1-b01 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: Unproven that the record should designate The Aubreys: its description names two ancient sites of the parish on an equal footing, the hillfort and the Roman temple complex at Friars Wash, and the latter has its own item, Q140175927 'Friars Wash, Redbourn'. Lying about 0.35 km nearer to the village-centre point does not decide between them; the details given for The Aubreys itself (Q17645324, EN1829, coordinates, no English article) are correct, and the stored item is the modern village.
+  quote: Friars Wash, Redbourn
+    at https://www.wikidata.org/wiki/Special:EntityData/Q140175927.json (found)
+  quote: Situated to the SW of Redbourn, on a hillslope/valley bottom surrounded by higher ground
+    at https://hillforts.arch.ox.ac.uk/records/EN1829.html (found)
+
+## cc89fe8f-328b-470e-adcd-0d1244f28acf Richmond Park - rejected: which place is meant?
+
+web_verifier:r2-b68 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: Name, item, article and point are the 17th-century royal park. The record's type (barrow) and date (2400 BC) are those its description gives for King Henry VIII's Mound, a scheduled probable round barrow in the park with its own item. The park's other scheduled mound is unnamed and a possible long barrow, a type the record's date does not fit.
+  quote: King Henry VIII's Mound, in Richmond Park, south-west London, is believed to have been an ancient funerary monument dating from the Bronze Age
+    at https://www.bbc.co.uk/news/uk-england-london-52879650 (found)
+  quote: King Henry's Mound, possibly a round barrow, and an unnamed mound which could be a long barrow
+    at https://en.wikipedia.org/wiki/Richmond_Park (found)
+adversarial:r2-b27 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The mound, its item Q97399728, its name and its point fit the record and it has no English article of its own, but the proposed source_url is a BBC news report on the scheduling, not a scholarly or register page. Another source_url is needed, such as the Historic England list entry (not read here) or the Royal Parks page on the mound.
+  quote: is believed to have been an ancient funerary monument dating from the Bronze Age
+    at https://www.bbc.co.uk/news/uk-england-london-52879650 (found)
+  quote: It is actually a prehistoric burial chamber from the Bronze Age
+    at https://www.royalparks.org.uk/visit/parks/richmond-park/king-henrys-mound (found)
+
+## 1d65f378-c797-47d7-827c-252df5243d13 Rocca San Felice - rejected: which place is meant?
+
+web_verifier:r2-b11 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The record's name and ids are the modern comune of Rocca San Felice, while its point, type and text are the sanctuary of the goddess Mefitis at the gas lake in the Ansanto valley. The sanctuary has no usable Wikidata item (Q29905405, the archaeological area of the valley, has no coordinates and no article) and no English article of its own: Ampsanctus (Q3214709) is about the lake.
+  quote: Italian comune
+    at https://www.wikidata.org/wiki/Special:EntityData/Q55085.json (found)
+  quote: Rocca San Felice is a town and comune in the province of Avellino, Campania, southern Italy
+    at https://en.wikipedia.org/wiki/Rocca_San_Felice (found)
+  quote: a sanctuary dedicated to the goddess Mephitis was built but later destroyed by landslides in the valley
+    at https://hal.science/hal-01684292 (found)
+  quote: Area archeologica della Valle d'Ansanto
+    at https://www.wikidata.org/wiki/Special:EntityData/Q29905405.json (found)
+  quote: lake in Italy that in antiquity was in the territory of the Hirpini, between Aeclanum and Compsa
+    at https://www.wikidata.org/wiki/Special:EntityData/Q3214709.json (found)
+adversarial:r2-b06 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: Name and point are not proven for the sanctuary. The study at the source_url calls it the sanctuary or cult place of Mefitis; 'Mefite d'Ansanto' stands there only inside a cited Italian title ('santuario di Mefite d'Ansanto'). The quoted point is given by a geosite inventory for the gas-emission geosite 'Mefite', a paper that never mentions a sanctuary or temple, although the proposal itself treats the lake as another thing. A name such as 'Sanctuary of Mefitis' is needed.
+  quote: Una applique antropomorfa dal santuario di Mefite d’Ansanto
+    at https://books.openedition.org/pcjb/889 (found)
+  quote: Panorama du sanctuaire de Méfitis, vu du nord-est
+    at https://books.openedition.org/pcjb/889 (found)
+  quote: The gaseous emission geosites (Mefite, Malvizza)
+    at https://www.mdpi.com/2079-9276/11/10/97 (found)
+
+## a978ec11-4ffc-4aee-8052-46dc4fd30785 Sadarak - held: which place is meant?
+undecided: The stored point is the living town. The pages name several ancient sites: Sadarak Kultepe (Neolithic to Early Bronze Age) on the plain east of Karaagac, a settlement excavated in 1958 and 1978 south of the town (perhaps the same), and the medieval settlement south-east of it. Sadarak Kultepe fits the record's date best, but no page read states its coordinates and a Wikidata search for Sadarak shows no item for it; missing: a scholarly page with its point and proof that it is the settlement dug in 1958 and 1978.
+web_verifier:r2-b56 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The stored point is the living town. The pages name several ancient sites: Sadarak Kultepe (Neolithic to Early Bronze Age) on the plain east of Karaagac, a settlement excavated in 1958 and 1978 south of the town (perhaps the same), and the medieval settlement south-east of it. Sadarak Kultepe fits the record's date best, but no page read states its coordinates and a Wikidata search for Sadarak shows no item for it; missing: a scholarly page with its point and proof that it is the settlement dug in 1958 and 1978.
+  quote: The settlement is located on the plain, east of the village of Karaagaç
+    at https://www.persee.fr/doc/anata_1018-1946_2013_num_21_1_1337 (found)
+  quote: in the south of the Sadarak were discovered the settlement of the Neolithic and Early Bronze Age
+    at https://en.wikipedia.org/wiki/Sadarak_(town) (found)
+  quote: Medieval ages settlement of Sederek has covered a large area on the left bank of the Araz River
+    at https://en.wikipedia.org/wiki/Sadarak_(town) (found)
+
+## 8fc0c418-49b4-459a-abc9-9c54c09ef5ba Salou - held: which place is meant?
+undecided: The record is the modern resort town, and no ancient settlement is proven at its point: the port or town of Salauris (Q11946678) is known only from Avienus and has never been located. Excavated candidates in the municipality are the Iberian settlement La Cella on Cap de Salou (Q23499620, about 3 km away), the Roman villa of La Burguera (Q22893626, about 0.6 km) and the Roman pottery works of Barenys (Q23499691); the record's text names none of them, so what is missing is which one the owner meant, or whether to retire it.
+web_verifier:r2-b48 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the modern resort town, and no ancient settlement is proven at its point: the port or town of Salauris (Q11946678) is known only from Avienus and has never been located. Excavated candidates in the municipality are the Iberian settlement La Cella on Cap de Salou (Q23499620, about 3 km away), the Roman villa of La Burguera (Q22893626, about 0.6 km) and the Roman pottery works of Barenys (Q23499691); the record's text names none of them, so what is missing is which one the owner meant, or whether to retire it.
+  quote: is a resort town and municipality of the comarca of Tarragonès
+    at https://en.wikipedia.org/wiki/Salou (found)
+  quote: no hi ha hagut cap troballa que certifiqui l'existència de Salauris
+    at https://ca.wikipedia.org/wiki/Salou (found)
+  quote: Es tracta d'un poblat ibèric que es troba al Cap de Salou
+    at https://ca.wikipedia.org/wiki/La_Punta_de_la_Cella (found)
+  quote: the protohistorical settlement of La Cella (Salou), Tarragona
+    at https://polipapers.upv.es/index.php/var/article/view/9754 (found)
+  quote: és un jaciment d'una vil·la de l'època romana que es troba a Salou
+    at https://ca.wikipedia.org/wiki/Vil%C2%B7la_de_la_Burguera (found)
+  quote: hi ha les restes romanes de Barenys
+    at https://ca.wikipedia.org/wiki/Salou (found)
+
+## 3b61e6c5-a06b-4239-bbd9-23edc83e2497 Sarvaš - held: which place is meant?
+undecided: Item, article and point (the village's rounded 45°32'N 18°50'E) are the living village. Candidates: the prehistoric tell Sarvaš - Vlastelinski brijeg (Starčevo to Iron Age, dug by R. R. Schmidt from 1942), which fits the record's date, and the Late La Tène (Scordisci) settlement of the 1970s-80s rescue digs in the description, which no page read proves to be the same place. Missing: a scholarly page with the coordinates of either; the Croatian theses and the heritage register could not be read.
+web_verifier:r2-b21 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Item, article and point (the village's rounded 45°32'N 18°50'E) are the living village. Candidates: the prehistoric tell Sarvaš - Vlastelinski brijeg (Starčevo to Iron Age, dug by R. R. Schmidt from 1942), which fits the record's date, and the Late La Tène (Scordisci) settlement of the 1970s-80s rescue digs in the description, which no page read proves to be the same place. Missing: a scholarly page with the coordinates of either; the Croatian theses and the heritage register could not be read.
+  quote: settlement in the City of Osijek, Osijek-Baranja County, Croatia
+    at https://www.wikidata.org/wiki/Special:EntityData/Q3139003.json (found)
+  quote: U blizini prapovijesno naselje s nalazima starčevačke (zemunice, keramika), badenske i vučedolske kulture, te brončanoga, željeznog i rimskoga doba
+    at https://www.enciklopedija.hr/clanak/sarvas (found)
+  quote: lokalitet: Sarvaš (Osijek) položaj: Vlastelinski brijeg
+    at https://katalog.amz.hr/hr/Predmet/1394/3 (found)
+  quote: Vučedol, Sarvaš i Vinkovci
+    at https://openbooks.ffzg.unizg.hr/index.php/FFpress/catalog/download/226/369/17282 (found)
+
+## ebadc068-2bac-468f-9b3c-df5c12bf446f Sigwells - rejected: which place is meant?
+
+web_verifier:r2-b79 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The record's item is the modern hamlet of Sigwells; its text means the excavated barrows and Bronze Age enclosure on the plateau beside it, which have an own archaeological item, Sigwells, Charlton Horethorne, about 0.9 km from the stored point. It has no Wikipedia article of its own.
+  quote: hamlet in Somerset, England
+    at https://www.wikidata.org/wiki/Special:EntityData/Q7513367.json (found)
+  quote: archaeological site in Sigwells, Charlton Horethorne, United Kingdom
+    at https://www.wikidata.org/wiki/Special:EntityData/Q140175747.json (found)
+adversarial:r2-b31 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The source_url does not carry the proposal: it is the 1879 report on three barrows only, names the place "Sigwell (Six Wells), Parish of Compton" and not "Sigwells, Charlton Horethorne", and cannot cover the Bronze Age metalworking enclosure found in the 1990s that the record's text calls the most important discovery. That the item's point marks that enclosure and the barrows was not proven by any page read.
+  quote: Report of Excavation of a Twin-Barrow, and a Single Round Barrow at Sigwell (Six Wells), Parish of Compton, Somerset.
+    at https://zenodo.org/records/1449536 (found)
+
+## cb1b00bc-0495-43d9-8a69-c54aa3fb93b4 Skarżysko-Kamienna - held: which place is meant?
+undecided: The record describes the modern city. Best candidate: Rydno (Q9324373), the reserve of Palaeolithic camps with a hematite mine. It spreads over about 10 km of the Kamienna valley and several hundred sites; its item has no coordinates and no English article, and the heritage page (zabytek.pl) and Polish article print none. Missing: a scholarly page that states the coordinates of the mine or the reserve.
+web_verifier:r2-b68 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record describes the modern city. Best candidate: Rydno (Q9324373), the reserve of Palaeolithic camps with a hematite mine. It spreads over about 10 km of the Kamienna valley and several hundred sites; its item has no coordinates and no English article, and the heritage page (zabytek.pl) and Polish article print none. Missing: a scholarly page that states the coordinates of the mine or the reserve.
+  quote: The reserve covers an area in the Kamienna River valley, stretching approx. 10 km
+    at https://zabytek.pl/en/obiekty/skarzysko-kamienna-rezerwat-archeologiczny-rydno-zespol-paleolit (found)
+  quote: Rezerwat przyrody Rydno
+    at https://www.wikidata.org/wiki/Special:EntityData/Q9324373.json (found)
+
+## d3887b75-e839-48a9-ac9c-d24684bd0d91 Skrzydłowo, Pomeranian Voivodeship - held: which place is meant?
+undecided: The record is the modern village. The register data name two sites there: a flat Iron Age cemetery (40/Archeol., listed as 'Skrzydłówko') and a medieval stronghold (96/A). Only the cemetery is ancient, so it is the likelier target, but no Wikidata item for it was found and no page read gives its coordinates; whether it lies at Skrzydłowo or at Skrzydłówko is also open.
+web_verifier:r2-b71 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the modern village. The register data name two sites there: a flat Iron Age cemetery (40/Archeol., listed as 'Skrzydłówko') and a medieval stronghold (96/A). Only the cemetery is ancient, so it is the likelier target, but no Wikidata item for it was found and no page read gives its coordinates; whether it lies at Skrzydłowo or at Skrzydłówko is also open.
+  quote: Cmentarzysko płaskie Skrzydłówko z epoki żelaza
+    at https://www.polskawliczbach.pl/wies_Skrzydlowo (found)
+  quote: Grodzisko Skrzydłowo ze średniowiecza
+    at https://www.polskawliczbach.pl/wies_Skrzydlowo (found)
+
+## 9b42d08a-5048-42bb-8527-8e26a4f6bbe2 Sotin - rejected: which place is meant?
+
+web_verifier:r1-b03 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The item and article are the living village of Sotin. The ancient place there, the centre of the Cornacates named in the description, is Roman Cornacum with its presumed fort on Popino Brdo inside Sotin, about 260 m from the stored point; it has its own item but no English article.
+  quote: settlement in the City of Vukovar, Vukovar-Srijem County, Croatia
+    at https://www.wikidata.org/wiki/Special:EntityData/Q857473.json (found)
+  quote: around the fort of Cornacum (modern Sotin, Croatia)
+    at https://en.wikipedia.org/wiki/Cornacates (found)
+adversarial:r1-b02 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: Q1735344 is only the Roman limes fort, presumed on Popino Brdo and dated to the 1st to 4th century, whereas the record is a settlement whose text speaks of the Cornacates' settlement and of life from the Copper Age to the Iron Age; the Institute of Archaeology describes Sotin as a multi-period site of settlements and cemeteries in the north-eastern, eastern and south-eastern parts of the village, of which the fort is not the whole. The name is also wrong: the proposed source gives 'Cornacum', not 'Castrum Cornacum'.
+  quote: there could have been an auxiliary fort called Cornacum as early as 1st c.
+    at https://limescroatia.eu/sotin-3/ (found)
+  quote: The excavation uncovered the peripheral parts of a Baden culture settlement, as well as the peripheral parts of a settlement of the Dalj group
+    at https://www.iarh.hr/en/repository/field-research-of-the-institute/sotin/ (found)
+  quote: Roman limes fort
+    at https://www.wikidata.org/wiki/Special:EntityData/Q1735344.json (found)
+
+## 1a3c1c74-6536-4d2f-bd49-259c36e10357 Stapari - held: which place is meant?
+undecided: The record is the modern village (name, item, article, description). The one strong candidate for the ancient site is Staparska gradina (Q31182907), the Neolithic, Vinča and Bronze Age hilltop settlement above the Đetinja gorge in the village's territory, excavated 1956-1958; but its item has no coordinates, it has no English article, and no excavation, register or scholarly page stating its coordinates was found, so its point cannot be proven. Missing: a scholarly page with the coordinates of Staparska gradina.
+web_verifier:r2-b09 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the modern village (name, item, article, description). The one strong candidate for the ancient site is Staparska gradina (Q31182907), the Neolithic, Vinča and Bronze Age hilltop settlement above the Đetinja gorge in the village's territory, excavated 1956-1958; but its item has no coordinates, it has no English article, and no excavation, register or scholarly page stating its coordinates was found, so its point cannot be proven. Missing: a scholarly page with the coordinates of Staparska gradina.
+  quote: is a village located in the Užice municipality of Serbia
+    at https://en.wikipedia.org/wiki/Stapari (found)
+  quote: Lokalitet Staparska gradina nalazi se na uzvišenju Velika gradina u selu Stapari
+    at https://danas.rs/drustvo/arheoloski-park-iz-doba-neolita (found)
+  quote: је археолошко налазиште које се налази се изнад кланца реке Ђетиње, у атару села Стапари
+    at https://sr.wikipedia.org/wiki/Стапарска_градина (found)
+  quote: Стапарска градина
+    at https://www.wikidata.org/wiki/Special:EntityData/Q31182907.json (found)
+
+## a979b657-533e-4561-aa38-8b889f449c59 Stara Zagora - held: which place is meant?
+target.qid: Q11909204 is not proven at the coordinates given (P625 2185 m; the gate is 1000 m)
+web_verifier:r2-b56 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The item and article are the living city of Stara Zagora. The stored point lies in its centre, about 0.8 km from the point given for the ancient city Beroe / Augusta Traiana, which the description names as the ancient city and which has its own item; the Neolithic dwellings are already another record 2 km away.
+  quote: city in Stara Zagora municipality, Stara Zagora oblast, Bulgaria
+    at https://www.wikidata.org/wiki/Special:EntityData/Q170415.json (found)
+
+## f95bef03-ef56-40c2-9ee8-bb27572c9277 Starčevo - rejected: which place is meant?
+
+web_verifier:r2-b84 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The item and the article are the modern town; the Neolithic type site (Grad) north-west of it has its own item and English article. The point is the item's: the coordinates printed in the English article (20.57 E) lie about 10 km too far west.
+  quote: is a town located in the Pančevo municipality
+    at https://en.wikipedia.org/wiki/Star%C4%8Devo (found)
+adversarial:r2-b34 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: Item, article and name are the type site, but the coordinates are wrong or at least unproven: the site lies north-west of the village on the Danube bank, while the proposed point 44.81, 20.71 lies north-east of the village point (44.8072, 20.7047). The Serbian article puts the site at 44.821633, 20.687365, about 2 km from the proposed point.
+  quote: north-west from the village of Starčevo and 8 kilometers south of Pančevo
+    at https://en.wikipedia.org/wiki/Star%C4%8Devo_site (found)
+  quote: 44.821633; 20.687365
+    at https://sr.wikipedia.org/wiki/%D0%A1%D1%82%D0%B0%D1%80%D1%87%D0%B5%D0%B2%D0%BE_(%D0%B0%D1%80%D1%85%D0%B5%D0%BE%D0%BB%D0%BE%D1%88%D0%BA%D0%B8_%D0%BB%D0%BE%D0%BA%D0%B0%D0%BB%D0%B8%D1%82%D0%B5%D1%82) (found)
+
+## 2c621de8-bfe8-4f0f-96a9-01b3761ea97a Stenseby Passage Grave - rejected: which place is meant?
+
+web_verifier:r1-b01 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The record means the passage grave at Nordre Stensebygård that J. A. Jørgensen dug in 1882, but its item, article and stored point are the village of Stenseby about 0.5 km away. The grave has its own Wikidata item and register entry (no. 708); it is not the neighbouring passage grave Bønnestenen, about 370 m further south.
+  quote: is a small settlement near St Bodil's Church in the southeast of the Danish island of Bornholm
+    at https://en.wikipedia.org/wiki/Stenseby (found)
+  quote: En høj omsluttende en udgravet jættestue
+    at https://www.kulturarv.dk/fundogfortidsminder/Lokalitet/708/ (found)
+  quote: Kamret fuldstændig udgrave
+    at https://www.kulturarv.dk/fundogfortidsminder/Lokalitet/708/ (found)
+adversarial:r1-b01 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The name is wrong: 'Stenseby Jættestue' is the Danish form, not an English one, and the proposed source_url does not give it (the register entry is headed 'Steensbygaarde'), while the record already carries the English name 'Stenseby Passage Grave'. The other parts hold: Q1493476, register entry 708 (chamber dug by the teacher Jørgensen in 1882) and the point 55.0403, 15.0548 are the grave, the stored item and article are the village, and no English article of the grave was found.
+  quote: Steensbygaarde Administrative oplysninger
+    at https://www.kulturarv.dk/fundogfortidsminder/Lokalitet/708/ (found)
+  quote: lod jeg (Lærer Jørgensen) Kamret fuldstændig udgrave
+    at https://www.kulturarv.dk/fundogfortidsminder/Lokalitet/708/ (found)
+
+## cd10aef4-26b6-477b-bc12-de3786c10594 Stepanivka - held: which place is meant?
+undecided: The article claims a Cucuteni-Trypillian settlement near this village, but no page read outside it confirms one. The archaeology attested near Stepanivka is other: the settlements Stepanivka 1-4 (three of the Bronze Age Srubna culture, one early medieval) and the Bronze Age complex Merheleva Ridge. That ridge lies at 48.4036, 38.9389, about 33 km east of the stored point and so beyond the 25 km limit. Missing: a scholarly page that names and places the settlement of 5000-4300 BC, or an owner decision to show another site.
+web_verifier:r2-b69 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The article claims a Cucuteni-Trypillian settlement near this village, but no page read outside it confirms one. The archaeology attested near Stepanivka is other: the settlements Stepanivka 1-4 (three of the Bronze Age Srubna culture, one early medieval) and the Bronze Age complex Merheleva Ridge. That ridge lies at 48.4036, 38.9389, about 33 km east of the stored point and so beyond the 25 km limit. Missing: a scholarly page that names and places the settlement of 5000-4300 BC, or an owner decision to show another site.
+  quote: known for being the site of an ancient settlement dating to 5000 - 4300 B.C.
+    at https://en.wikipedia.org/wiki/Stepanivka (found)
+  quote: досліджено чотири поселення — Степанівка 1—4
+    at https://uk.wikipedia.org/wiki/%D0%9C%D0%B5%D1%80%D0%B3%D0%B5%D0%BB%D0%B5%D0%B2%D0%B0_%D0%B3%D1%80%D1%8F%D0%B4%D0%B0_(%D0%B0%D1%80%D1%85%D0%B5%D0%BE%D0%BB%D0%BE%D0%B3%D1%96%D1%87%D0%BD%D0%B0_%D0%BF%D0%B0%D0%BC'%D1%8F%D1%82%D0%BA%D0%B0) (found)
+  quote: перші три належать до бережнівсько-маївської групи зрубної культури
+    at https://uk.wikipedia.org/wiki/%D0%9C%D0%B5%D1%80%D0%B3%D0%B5%D0%BB%D0%B5%D0%B2%D0%B0_%D0%B3%D1%80%D1%8F%D0%B4%D0%B0_(%D0%B0%D1%80%D1%85%D0%B5%D0%BE%D0%BB%D0%BE%D0%B3%D1%96%D1%87%D0%BD%D0%B0_%D0%BF%D0%B0%D0%BC'%D1%8F%D1%82%D0%BA%D0%B0) (found)
+
+## 631de534-1de5-4dbc-ac03-ac5ee63eb84f Stobno, Lower Silesian Voivodeship - held: which place is meant?
+undecided: Item, article and point are the modern village; the Polish register lists several separate archaeological sites there, among them the Bronze Age settlement Stobno st. 12 and the early medieval settlement st. 16, beside st. 17 and smaller traces. Missing are the coordinates of any of them on a citable page and a source that ties the record (3000 - 1500 BC) to one of them, st. 12 being the only Bronze Age one the article cites.
+web_verifier:r2-b34 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Item, article and point are the modern village; the Polish register lists several separate archaeological sites there, among them the Bronze Age settlement Stobno st. 12 and the early medieval settlement st. 16, beside st. 17 and smaller traces. Missing are the coordinates of any of them on a citable page and a source that ties the record (3000 - 1500 BC) to one of them, st. 12 being the only Bronze Age one the article cites.
+  quote: osada, st. 12 osada epoka brązu Stobno
+    at https://zabytek.pl/pl/obiekty/g-289180?x=1 (found)
+  quote: osada, st. 16 osada Stobno
+    at https://zabytek.pl/pl/obiekty/g-289181 (found)
+  quote: osada, st. 17 Stobno osada, st. 17
+    at https://zabytek.pl/pl/obiekty/g-289181 (found)
+  quote: village in powiat wołowski, Lower Silesian Voivodeship, Poland
+    at https://www.wikidata.org/wiki/Special:EntityData/Q1739349.json (found)
+
+## bcf9d5f0-42b5-4065-b897-c458eb5ee4bd Stockdorf - held: which place is meant?
+undecided: The record is the modern district; its text means a field of 21 burial mounds in the Angerholz, partly removed for the railway in 1854. The Bavarian register lists many separate mounds in Gauting; candidate: D-1-7934-0030 (Hallstatt burials, Hasenweg in Stockdorf). Missing: a page that ties this entry to the Angerholz field, a name for the site, a scholarly page that states its point, and a Wikidata item (none found by name or file number).
+web_verifier:r2-b63 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the modern district; its text means a field of 21 burial mounds in the Angerholz, partly removed for the railway in 1854. The Bavarian register lists many separate mounds in Gauting; candidate: D-1-7934-0030 (Hallstatt burials, Hasenweg in Stockdorf). Missing: a page that ties this entry to the Angerholz field, a name for the site, a scholarly page that states its point, and a Wikidata item (none found by name or file number).
+  quote: At least 21 cairns were well preserved
+    at https://en.wikipedia.org/wiki/Stockdorf (found)
+  quote: Um 1800 gab es 21 Grabhügel im Angerholz
+    at https://de.wikipedia.org/wiki/Stockdorf (found)
+  quote: D-1-7934-0030 Grabhügel mit Bestattungen der Hallstattzeit
+    at https://www.geodaten.bayern.de/denkmal_static_data/externe_denkmalliste/pdf/denkmalliste_merge_188120.pdf (found)
+
+## f26676eb-8ab7-4032-86de-b28e992373f8 Surčin - held: which place is meant?
+undecided: The record is the modern municipality. Two ancient candidates: the unnamed early Roman settlement in Surčin itself, known from stray finds and two altars, never systematically excavated, its ancient name and status unknown; and Kaluđerske livade, the one excavated site, a Celtic settlement and Roman estate on the land of Surčin and Jakovo. Missing: a scholarly page that places either with coordinates, and proof which of them the record means.
+web_verifier:r2-b82 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the modern municipality. Two ancient candidates: the unnamed early Roman settlement in Surčin itself, known from stray finds and two altars, never systematically excavated, its ancient name and status unknown; and Kaluđerske livade, the one excavated site, a Celtic settlement and Roman estate on the land of Surčin and Jakovo. Missing: a scholarly page that places either with coordinates, and proof which of them the record means.
+  quote: portable archaeological finds from Surčin which suggest an early Roman settlement
+    at https://doiserbia.nb.rs/Article.aspx?ID=0350-02410959149V (found)
+  quote: Античко име Сурчина није познато, као ни његов статус
+    at https://sr.wikipedia.org/wiki/%D0%A1%D1%83%D1%80%D1%87%D0%B8%D0%BD (found)
+  quote: постојало келтско насеље, на чијим основама се развило земљопоседничко имање
+    at https://sr.wikipedia.org/wiki/%D0%A1%D1%83%D1%80%D1%87%D0%B8%D0%BD (found)
+
+## 2c170344-d5e4-46ad-9239-68959f5436f5 Svileuva - held: which place is meant?
+undecided: Text, item, article and point are the modern village of Svileuva, and several ancient sites lie in it: Kusanje (Iron Age and Roman settlement), Selište in the village centre (Starčevo, Roman), Čand (two tumuli, Roman coin hoard) and the protected hill Kik (Vinča/Eneolithic settlement, about 3 km away). The Barrington Atlas and Pleiades enter a Roman settlement 'Svileuva' without saying which of them it is. Missing: anything in the record that names one site, and a site-level position for Kusanje, Selište and Čand.
+web_verifier:r2-b15 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Text, item, article and point are the modern village of Svileuva, and several ancient sites lie in it: Kusanje (Iron Age and Roman settlement), Selište in the village centre (Starčevo, Roman), Čand (two tumuli, Roman coin hoard) and the protected hill Kik (Vinča/Eneolithic settlement, about 3 km away). The Barrington Atlas and Pleiades enter a Roman settlement 'Svileuva' without saying which of them it is. Missing: anything in the record that names one site, and a site-level position for Kusanje, Selište and Čand.
+  quote: village in Serbia
+    at https://www.wikidata.org/wiki/Special:EntityData/Q2537390.json (found)
+  quote: An ancient place, cited: BAtlas 21 B5 Svileuva
+    at https://pleiades.stoa.org/places/207476/json (found)
+  quote: Pored praistorijskog naselja, ovde se po svoj prilici nalazila i rimska vila rustika sa nekropolom
+    at http://podaci.com/_gRoute/_Katalog_Antika.php (found)
+  quote: Nalazi se u samom centru sela
+    at http://podaci.com/_gRoute/_Katalog_Antika.php (found)
+  quote: Na lokalitetu se nalaze dva tumula
+    at http://podaci.com/_gRoute/_Katalog_Antika.php (found)
+  quote: Kusanje, selo Svileuva
+    at https://esveske.github.io/pdf/1995/AHL9505.pdf (found)
+  quote: Брежуљак „Кик“ код села Свилеуве
+    at https://sr.wikipedia.org/wiki/Списак_археолошких_налазишта_у_Србији (found)
+
+## 2c1d6960-56c3-425c-8bf5-199f40562a50 Taula - held: which place is meant?
+undecided: Text, item and article describe a class of monuments, the taulas of Menorca, and the stored point is only the island's own reference point (39.967 N, 4.083 E), so no single taula is designated. Candidates are the taulas the article lists, among them Torralba d'en Salord, Talatí de Dalt, Torre Trencada, Torrellissá Nou and Trepucó (the last is already record 3d12019c-b7fc-4966-8f9e-c6eab13b6f18); missing is anything in the record that names one of them.
+web_verifier:r2-b15 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Text, item and article describe a class of monuments, the taulas of Menorca, and the stored point is only the island's own reference point (39.967 N, 4.083 E), so no single taula is designated. Candidates are the taulas the article lists, among them Torralba d'en Salord, Talatí de Dalt, Torre Trencada, Torrellissá Nou and Trepucó (the last is already record 3d12019c-b7fc-4966-8f9e-c6eab13b6f18); missing is anything in the record that names one of them.
+  quote: tipus de construcció de la cultura talaiòtica típica i exclusiva de l'illa de Menorca
+    at https://www.wikidata.org/wiki/Special:EntityData/Q940097.json (found)
+  quote: Examples include those at Torre Trencada, Talatí de Dalt
+    at https://en.wikipedia.org/wiki/Taula (found)
+  quote: 39.967°N 4.083°E
+    at https://en.wikipedia.org/wiki/Menorca (found)
+  quote: The structures unique to this island such as the burial navetas, circular houses and taulas
+    at https://whc.unesco.org/en/list/1528 (found)
+
+## 767b931c-d5d6-4da3-80fd-bdd8b72f8663 Tašmajdan Park - held: which place is meant?
+undecided: The record's article and item are the modern park and neighbourhood; the ancient site meant is the Roman-used Tašmajdan quarry (now largely under the stadium in the park), which the ASMOSIA XIV abstract names and only places 2 km east of the castrum. It has no Wikidata item (searched by its names and by position; Q20435622 is a geological natural monument) and no article, and no scholarly page found states its coordinates, so the target cannot be proven; a page with the quarry's coordinates is what is missing.
+web_verifier:r2-b39 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record's article and item are the modern park and neighbourhood; the ancient site meant is the Roman-used Tašmajdan quarry (now largely under the stadium in the park), which the ASMOSIA XIV abstract names and only places 2 km east of the castrum. It has no Wikidata item (searched by its names and by position; Q20435622 is a geological natural monument) and no article, and no scholarly page found states its coordinates, so the target cannot be proven; a page with the quarry's coordinates is what is missing.
+  quote: The best known is Tašmajdan, which is a Badenian limestone quarry located 2 km east of the Roman castrum
+    at https://ebooks.uni-lj.si/ZalozbaUL/catalog/download/790/1182/11861?inline=1 (found)
+  quote: is a public park and the surrounding urban neighborhood of Belgrade, the capital of Serbia
+    at https://en.wikipedia.org/wiki/Ta%C5%A1majdan_Park (found)
+
+## c86669d0-04df-4bfb-9453-40f7d927f8f9 Tebay - held: which place is meant?
+undecided: The record, its point, item and article are the living village, and its text names several old remains without choosing one. Candidates: Castle Howe, a medieval motte and bailey about 0.8 km north-west (Q17642489), which the text names but which is not ancient; and Low Borrowbridge Roman fort about 3 km south (Q17642953), the only ancient site, which the text only hints at as Roman-era remains. Missing: any sign which of them the record was meant to show.
+web_verifier:r2-b67 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record, its point, item and article are the living village, and its text names several old remains without choosing one. Candidates: Castle Howe, a medieval motte and bailey about 0.8 km north-west (Q17642489), which the text names but which is not ancient; and Low Borrowbridge Roman fort about 3 km south (Q17642953), the only ancient site, which the text only hints at as Roman-era remains. Missing: any sign which of them the record was meant to show.
+  quote: are the earthwork remains of a motte and bailey castle known as Castle Howe
+    at https://en.wikipedia.org/wiki/Tebay (found)
+  quote: linking the Roman fort at Low Borrowbridge near Tebay with one at Over Burrow
+    at https://en.wikipedia.org/wiki/Tebay (found)
+  quote: Low Borrowbridge Roman fort
+    at https://www.wikidata.org/wiki/Special:EntityData/Q17642953.json (found)
+  quote: motte-and-bailey castle in Tebay, Eden, England, UK
+    at https://www.wikidata.org/wiki/Special:EntityData/Q17642489.json (found)
+
+## c250e4dc-81e8-4b7b-8da5-3947e346e2ef Teufelsrutsch - held: which place is meant?
+undecided: The Teufelsrutsch is a natural porphyry knoll, not an ancient site. The only ancient thing named near it is a Celtic refuge fort on the Ahrenberg south of the knoll. It has no proper name, no Wikidata item was found, and no scholarly page read names or places it; the article of Wendelsheim mentions only Celtic finds. Missing: a register or excavation page with the name and point of the fort. Without one the record would have to be retired.
+web_verifier:r2-b65 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The Teufelsrutsch is a natural porphyry knoll, not an ancient site. The only ancient thing named near it is a Celtic refuge fort on the Ahrenberg south of the knoll. It has no proper name, no Wikidata item was found, and no scholarly page read names or places it; the article of Wendelsheim mentions only Celtic finds. Missing: a register or excavation page with the name and point of the fort. Without one the record would have to be retired.
+  quote: Südlich der Teufelsrutsch am Ahrenberg wurden Überreste einer keltischen Fliehburg entdeckt
+    at https://de.wikipedia.org/wiki/Teufelsrutsch (found)
+  quote: is a densely wooded porphyry knoll in Rhenish Hesse
+    at https://en.wikipedia.org/wiki/Teufelsrutsch (found)
+  quote: Keltische Funde belegen aber schon Siedlungen in vorgeschichtlicher Zeit
+    at https://de.wikipedia.org/wiki/Wendelsheim (found)
+
+## aad935a4-efbd-4133-94ac-ce7d12789e9c Torre del Greco - held: which place is meant?
+undecided: The record's point and item are the living town; its description means a Roman suburb of Herculaneum with several patrician villas and names none. The pages name three: Villa Sora (Q4012551, 40.77819, 14.37472, about 0.9 km from the point, the best known, with visible remains), the villa at Terma-Ginnasio and Villa Breglia under the railway station. Missing: a decision which of them the record should show; Villa Sora is the only one found with its own item.
+web_verifier:r2-b56 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record's point and item are the living town; its description means a Roman suburb of Herculaneum with several patrician villas and names none. The pages name three: Villa Sora (Q4012551, 40.77819, 14.37472, about 0.9 km from the point, the best known, with visible remains), the villa at Terma-Ginnasio and Villa Breglia under the railway station. Missing: a decision which of them the record should show; Villa Sora is the only one found with its own item.
+  quote: The remains of another maritime villa nearby at Terma-Ginnasio have been found
+    at https://en.wikipedia.org/wiki/Torre_del_Greco (found)
+  quote: The so-called Villa Breglia was another maritime villa lying under the railway station
+    at https://en.wikipedia.org/wiki/Torre_del_Greco (found)
+  quote: archaeological site in Torre del Greco, Italy
+    at https://www.wikidata.org/wiki/Special:EntityData/Q4012551.json (found)
+
+## 3d68442a-8cd7-4679-8845-189db9470f27 Toumba - rejected: which place is meant?
+
+web_verifier:r2-b22 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: Article and item describe a type of site (a Bronze Age settlement mound), while the stored point is that of Assiros, whose mound Assiros Toumba is the example the article itself names; it was excavated by the British School at Athens from 1975. Wikidata searches for Assiros, Assiros Toumba and the Greek names give only the village and its municipal unit, and there is no English article about the mound; the point is that of the radiocarbon repository XRONOS entry holding the dates of Wardle's excavation, about 2 km south-west of the village.
+  quote: type of archaeological site
+    at https://www.wikidata.org/wiki/Special:EntityData/Q2445965.json (found)
+  quote: The archaeological site of Assiros Toumba, a 4000 year old settlement mound, is located within the territory of modern Assiros
+    at https://en.wikipedia.org/wiki/Assiros (found)
+adversarial:r2-b11 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: Assiros Toumba is the right site and the PLOS ONE paper is about it, but the point is unproven: XRONOS is a compiled database of dates whose record 'Assiros' gives no origin for its coordinates. The excavator's paper states no coordinates and only places the mound at the NE end of the Langadas Basin; no scholarly page read confirms 40.8025, 23.02.
+  quote: make it available in a single FAIR and open access database
+    at https://xronos.ch/about (found)
+  quote: Assiros Toumba is a settlement mound situated at the NE end of the Langadas Basin
+    at https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0106672 (found)
+
+## 5a3da9b9-6d74-4991-bfa3-3e41f600bcdf Tregele - rejected: which place is meant?
+
+web_verifier:r2-b29 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: Tregele is the modern village; the only ancient site the text describes is the Neolithic burial chamber between Tregele and Llanfechell, called Llanfechell Cromlech, Cromlech Farm or Foel Fawr, about 700 m south-east of the stored point. Wikidata has an item for it (Coflein number 302680); it has no English article, and it is a different monument from the standing stones of Llanfechell.
+  quote: Tregele is a small village located in Llanbadrig community
+    at https://en.wikipedia.org/wiki/Tregele (found)
+  quote: Also known as Cromlech Farm, the site also experienced historic damage back in the 1800s
+    at https://nation.cymru/news/archaeologist-calls-for-better-protection-and-more-investigation-into-important-pre-historic-site-on-ynys-mon/ (found)
+  quote: Hanner milltir i'r de o'r pentref ceir cromlech ar Foel Fawr
+    at https://cy.wikipedia.org/wiki/Tregele (found)
+adversarial:r2-b14 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The burial chamber is the right monument, but the proposed name is not its usual one: 'Burial Chamber, Foel Fawr, or Stones near Cromlech Farm' strings alternative designations together and does not stand on the proposed source, which, like the press, calls it Llanfechell Cromlech.
+  quote: The protection of the ancient Llanfechell Cromlech site has now come under scrutiny
+    at https://cbawales.org/2024/05/vandalism-at-its-worst/ (found)
+  quote: The Llanfechell Cromlech hit the headlines in May this year
+    at https://nation.cymru/news/archaeologist-calls-for-better-protection-and-more-investigation-into-important-pre-historic-site-on-ynys-mon/ (found)
+
+## 94bed1bf-8ce1-44b3-a5a3-91860cf1b558 Türkenfeld - held: which place is meant?
+undecided: The record is the modern municipality and its point the municipality's generic one (48.117, 11.083), but the Bavarian monument list registers several nameless ancient monuments there: prehistoric burial mounds (among them D-1-7832-0055, -0057, -0058, -0309, -0316, -0317), La Tene cremation graves (D-1-7832-0305) and a Roman villa rustica (D-1-7832-0145). Nothing in the record says which one is meant, and the list prints no coordinates for them.
+web_verifier:r2-b50 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the modern municipality and its point the municipality's generic one (48.117, 11.083), but the Bavarian monument list registers several nameless ancient monuments there: prehistoric burial mounds (among them D-1-7832-0055, -0057, -0058, -0309, -0316, -0317), La Tene cremation graves (D-1-7832-0305) and a Roman villa rustica (D-1-7832-0145). Nothing in the record says which one is meant, and the list prints no coordinates for them.
+  quote: Villa rustica der römischen Kaiserzeit
+    at https://www.geodaten.bayern.de/denkmal_static_data/externe_denkmalliste/pdf/denkmalliste_merge_179149.pdf (found)
+  quote: Brandgräber der mittleren Latènezeit
+    at https://www.geodaten.bayern.de/denkmal_static_data/externe_denkmalliste/pdf/denkmalliste_merge_179149.pdf (found)
+  quote: Grabhügel vorgeschichtlicher Zeitstellung
+    at https://www.geodaten.bayern.de/denkmal_static_data/externe_denkmalliste/pdf/denkmalliste_merge_179149.pdf (found)
+  quote: is a municipality in the district of Fürstenfeldbruck, Bavaria, Germany
+    at https://en.wikipedia.org/wiki/T%C3%BCrkenfeld (found)
+
+## 1803acf9-1c91-4958-aa2c-3a6a83ff8e77 Vlajkovac - held: which place is meant?
+undecided: The record is the modern village (point, item and article). The candidates are the ploughed-out Vlajkovac circles outside it (about 300 m across; amateur archaeologists call them Neolithic, archaeologists of the Vršac museum are unofficially said to think of Hunnic tombs) and the Bronze Age steppe-nomad graves found in the village. No excavation or scholarly page was found that proves the age of the circles, and none that states the coordinates of either; neither has a Wikidata item that could be found.
+web_verifier:r2-b09 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the modern village (point, item and article). The candidates are the ploughed-out Vlajkovac circles outside it (about 300 m across; amateur archaeologists call them Neolithic, archaeologists of the Vršac museum are unofficially said to think of Hunnic tombs) and the Bronze Age steppe-nomad graves found in the village. No excavation or scholarly page was found that proves the age of the circles, and none that states the coordinates of either; neither has a Wikidata item that could be found.
+  quote: village in Vršac municipality, Serbia
+    at https://www.wikidata.org/wiki/Special:EntityData/Q1091315.json (found)
+  quote: Bronze Age graves of south Russian steppe nomads were found in the village.
+    at https://en.wikipedia.org/wiki/Vlajkovac (found)
+  quote: smatraju da je reč o hunskim grobnicama, dok su lokalni arheolozi amateri došli do brojnih saznanja
+    at https://www.novosti.rs/drustvo/vesti/931881/vatinski-krugovi-stariji-stounhendza-nastanak-namena-misticnih-koncentricnih-krugova-atarima-dva-sela-jos-nisu-naucno-istrazeni (found)
+  quote: jer pomenuti lokaliteti nisu proglašeni za arheološka nalazišta
+    at https://sajkaca.rs/misticni-vrsacki-krugovi-1-500-godina-stariji-od-stounhendza-video/ (found)
+
+## 0ccb45b7-c632-4f9f-b3d2-698d397ac9b3 West Wycombe - rejected: which place is meant?
+
+web_verifier:r2-b06 (anthropic/claude-opus-5-6 (Claude Code agent)): RETARGET: The record's name, ids, article and point are the modern village of West Wycombe, while its text and period mean the Iron Age hillfort on Church Hill above it, about 0.6 km north-west of the stored point; that camp is a scheduled monument with its own Wikidata item, and it is not Desborough Castle, which lies near High Wycombe.
+  quote: West Wycombe is a small village and civil parish in Buckinghamshire, England
+    at https://en.wikipedia.org/wiki/West_Wycombe (found)
+  quote: 2 Iron Age sherds found in hillfort, April 1991
+    at https://heritageportal.buckinghamshire.gov.uk/Monument/MBC69 (found)
+adversarial:r2-b03 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The item and the point fit the camp on Church Hill, but the source_url does not: it is a bare planning dataset entry that names the monument only 'Camp on Church Hill', never 'West Wycombe Camp', and does not describe it or call it a hillfort. The target needs a register or scholarly page about the hillfort that gives the proposed name.
+  quote: Scheduled monument Camp on Church Hill
+    at https://www.planning.data.gov.uk/entity/13901659 (found)
+
+## 417def78-8c53-40cd-96bc-9e56578e9aac Wraxall, Somerset - held: which place is meant?
+undecided: Item, article and stored point are the modern village, and the text names two ancient sites: the Iron Age settlement south of Manor Farm, which is Wraxall Camp (Q17672487) and already the record d138312f-d127-427e-beac-f0210cf41ba8, and the Roman villa at Birdcombe (Q132132924, no coordinates in its item), which the Princeton Encyclopedia lists under the name Wraxall. No page shows which of the two this record means: the owner decides between a merge into Wraxall Camp and a retarget to the villa, for which a scholarly page with its coordinates is still missing.
+web_verifier:r2-b24 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: Item, article and stored point are the modern village, and the text names two ancient sites: the Iron Age settlement south of Manor Farm, which is Wraxall Camp (Q17672487) and already the record d138312f-d127-427e-beac-f0210cf41ba8, and the Roman villa at Birdcombe (Q132132924, no coordinates in its item), which the Princeton Encyclopedia lists under the name Wraxall. No page shows which of the two this record means: the owner decides between a merge into Wraxall Camp and a retarget to the villa, for which a scholarly page with its coordinates is still missing.
+  quote: village in North Somerset, United Kingdom
+    at https://www.wikidata.org/wiki/Special:EntityData/Q8037642.json (found)
+  quote: Iron Age defended settlement 400m south of Manor Farm
+    at https://www.wikidata.org/wiki/Special:EntityData/Q17672487.json (found)
+  quote: Roman villa 11.1 km W of Bristol, 0.4 km S of Birdcombe Court, excavated in 1950-53.
+    at http://www.perseus.tufts.edu/hopper/text?doc=Perseus:text:1999.04.0006:entry=wraxall (found)
+  quote: Roman Villa at Birdcombe Farm
+    at https://www.wikidata.org/wiki/Special:EntityData/Q132132924.json (found)
+
+## f064bba9-1ebd-46b7-a9e4-28e45972e44f Wysin - held: which place is meant?
+undecided: The record describes the living village. Its article names two unnamed Iron Age sites, a cemetery in the village and a former settlement near it; neither is located, and the one search made returned no page about either. The Polish article lists only the church and its cemetery as registered monuments. Missing: a register or excavation page that names and places one of the two.
+web_verifier:r2-b81 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record describes the living village. Its article names two unnamed Iron Age sites, a cemetery in the village and a former settlement near it; neither is located, and the one search made returned no page about either. The Polish article lists only the church and its cemetery as registered monuments. Missing: a register or excavation page that names and places one of the two.
+  quote: There are two archaeological sites from the Iron Age: a cemetery in the village, and a former settlement near the village.
+    at https://en.wikipedia.org/wiki/Wysin (found)
+
+## d7af8374-c524-4293-ba35-5e632add879f Čurug - held: which place is meant?
+undecided: The record is the living village. Its articles speak of several sites around it and name one, Čurug - Stari Vinogradi (finds from prehistory to the Middle Ages, excavated by the Museum of Vojvodina). No Wikidata item of the site was found, and the museum's own site (curug.rastko.net) no longer answers and its archived copy could not be read. Missing: a scholarly page that names and places Stari Vinogradi with coordinates.
+web_verifier:r2-b73 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the living village. Its articles speak of several sites around it and name one, Čurug - Stari Vinogradi (finds from prehistory to the Middle Ages, excavated by the Museum of Vojvodina). No Wikidata item of the site was found, and the museum's own site (curug.rastko.net) no longer answers and its archived copy could not be read. Missing: a scholarly page that names and places Stari Vinogradi with coordinates.
+  quote: Several archaeological sites are located around the village
+    at https://en.wikipedia.org/wiki/%C4%8Curug (found)
+  quote: археолошко налазиште Чуруг - Стари Виногради
+    at https://sr.wikipedia.org/wiki/%D0%A7%D1%83%D1%80%D1%83%D0%B3 (found)
+
+## 2d765805-aec0-4616-b547-4ec57a70fbd6 Żukczyn - held: which place is meant?
+shape: why is longer than 600 characters
+web_verifier:r2-b16 (anthropic/claude-opus-5-6 (Claude Code agent)): held: shape: why is longer than 600 characters
+
+## 319a1c6f-465d-47bb-b498-2e760d62cd8f Žitorađa - held: which place is meant?
+undecided: The record is the modern town. Its ancient place, the road station Ad Herculem, is put by the Serbian Encyclopedia at the late Roman fort on Glašinačka čuka in Glašince (about 2.5 km north-west), but by a district cultural survey and the record's text at 'Žitorađsko kale', on the Pasjača mountain; the 'Latin church' of Glašince is a third candidate. Missing: a scholarly page with the fort's coordinates (none found, no Wikidata item found under its names) and proof whether the kale is another site. With coordinates the target would be Ad Herculem (Glašince).
+web_verifier:r2-b18 (anthropic/claude-opus-5-6 (Claude Code agent)): UNDECIDED: The record is the modern town. Its ancient place, the road station Ad Herculem, is put by the Serbian Encyclopedia at the late Roman fort on Glašinačka čuka in Glašince (about 2.5 km north-west), but by a district cultural survey and the record's text at 'Žitorađsko kale', on the Pasjača mountain; the 'Latin church' of Glašince is a third candidate. Missing: a scholarly page with the fort's coordinates (none found, no Wikidata item found under its names) and proof whether the kale is another site. With coordinates the target would be Ad Herculem (Glašince).
+  quote: касноантичко утврђење у Глашинцу код Житорађе
+    at https://srpskaenciklopedija.rs/books/slovo-a/page/ad-xerkulem (found)
+  quote: На локалитету Глашиначка чука евидентирани су остаци утврђења
+    at https://srpskaenciklopedija.rs/books/slovo-a/page/ad-xerkulem (found)
+  quote: помиње стари византијски град Житорађско кале (lat. Ad Herculum)
+    at https://zaprokul.org.rs/wp-content/uploads/2015/01/toplicki.pdf (found)

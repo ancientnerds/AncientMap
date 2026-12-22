@@ -50,6 +50,8 @@ SKIPPED_FILE = "LINKS_SKIPPED.jsonl"
 RESULT_FILE = "RESULT.jsonl"
 DUPLICATES_FILE = "DUPLICATES.jsonl"
 UNPLACED_FILE = "UNPLACED.jsonl"
+#: The unplaced items the orchestrator placed by hand (`ids.place`); absent until there is one.
+PLACED_FILE = "PLACED.jsonl"
 OPEN_FILE = "OPEN_IDENTITY.txt"
 CLOSING_FILE = "CLOSING.jsonl"
 BY = "identity/ids"
@@ -179,6 +181,9 @@ def _evidence(row: Mapping[str, Any], kind: str, new: str | None) -> tuple[str, 
         said = row["review"]
         quoted = "" if said.quote is None else f' - "{said.quote}"'
         lines.append(f"site review {said.at}: {said.part} {said.status}: {said.detail}{quoted}")
+    if row["placed"] is not None:
+        said = row["placed"]
+        lines.append(f"placed by hand, {said['by']} {said['at']}: {said['why']}")
     if row["dissent"] is not None:
         lines.append(f"the third reader answered otherwise: {_read(row['dissent'])}")
     return tuple(lines)

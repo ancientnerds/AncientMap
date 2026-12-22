@@ -529,6 +529,37 @@ class TestTheAgreement:
         got = self.state(*[decision(item(verdict="UNPLACED"))] * 2)
         assert got["state"] == "unplaced" and P.writable([got], {A1: context()}) == {}
 
+    def test_an_unplaced_item_the_orchestrator_places_is_written_with_the_hand_named(self) -> None:
+        data = item(verdict="UNPLACED", enwiki_title=None)
+        page = data["quotes"][0]["url"]
+        by_hand = {"site_id": A1, "item": "Q700", "source_url": page, "why": "The item is the ruin.",
+                   "by": "orchestrator", "at": ANSWERED}  # fmt: skip
+        both = [{A1: decision(data)}] * 2
+        ask = lambda hand: I.final_state(*both, {}, export_of([row(A1)]), None, {A1: hand})[0]  # noqa: E731
+        got = ask(by_hand)
+        assert got["state"] == "item" and got["placed"] == by_hand
+        links = (("wikidata_qid", "Q1"), ("enwiki_title", "Taula"))
+        plan = P.build_links(
+            {A1: got},
+            {A1: context(**GENERIC)},
+            live(live_row(links=links, source_url=WP + "Taula")),
+        )
+        assert {c.kind: c.new_value for c in plan.links} == {
+            "wikidata_qid": "Q700", "enwiki_title": None, "source_url": page,
+        }  # fmt: skip
+        assert all(any("placed by hand, orchestrator" in e for e in c.evidence) for c in plan.links)
+        with pytest.raises(ValueError, match="the answer names another"):
+            ask({**by_hand, "item": "Q701"})
+        with pytest.raises(ValueError, match="not a page the answer quotes"):
+            ask({**by_hand, "source_url": MUSEUM})
+        shown = export_of([row(A1), row(B1)], ext_ids=[ext(B1, "wikidata_qid", "Q700")])
+        assert I.final_state(*both, {}, shown, None, {A1: by_hand})[0]["state"] == "duplicate"
+        decided = [{A1: decision(item())}] * 2
+        assert (
+            I.final_state(*decided, {}, export_of([row(A1)]), None, {A1: by_hand})[0]["placed"]
+            is None
+        )
+
     def test_an_item_another_record_carries_is_a_duplicate_while_the_export_shows_it(self) -> None:
         both = [decision(item())] * 2
         shown = [row(A1), row(B1, name="Other")]
@@ -575,7 +606,7 @@ def live(*rows: dict[str, Any], holders: dict[str, Any] | None = None) -> RP.Liv
 def final(data: dict[str, Any], sid: str = A1) -> dict[str, Any]:
     state = "none" if data["verdict"] == "NONE" else "item"
     return {"site_id": sid, "state": state, "reason": "", "agreed": [decision(data)] * 2,
-            "dissent": None, "review": None, "answered_at": ANSWERED}  # fmt: skip
+            "dissent": None, "review": None, "placed": None, "answered_at": ANSWERED}  # fmt: skip
 
 
 class TestThePlan:

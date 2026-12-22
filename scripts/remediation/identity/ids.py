@@ -27,8 +27,9 @@ record carries says what that link is about instead and quotes its page:
 
 An answer stands when two of them name the same item and article, or say `NONE` (`final_state`). The
 machine's gates are L5's: every quote found, the item no redirect, the title exactly the item's own
-article, and the item (or its article) within 1 km of the stored point. `UNPLACED` is never written and
-stays open. An item another shown record carries, or is given by two answers of its own, is not written
+article, and the item (or its article) within 1 km of the stored point. `UNPLACED` is not written and
+stays open, unless the orchestrator places it by hand on the answer's quotes (`ids/PLACED.jsonl`,
+`place`). An item another shown record carries, or is given by two answers of its own, is not written
 either: the two records are one site or one of them is wrong, which D14 decides. Who carries it is read
 from the export of the day, so the site goes on once D14 has decided.
 
@@ -800,8 +801,10 @@ def final_state(
     settle: Mapping[str, Mapping[str, Any]],
     exported: export.Export,
     settled: Mapping[str, Finding] | None = None,
+    placed: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Where every asked site stands: `{site_id, state, reason, agreed, dissent, review, answered_at}`.
+    """Where every asked site stands: `{site_id, state, reason, agreed, dissent, review, placed,
+    answered_at}`. `placed`: the unplaced items the orchestrator placed by hand (`place`).
     `review` is the finding that makes one answer enough (`settled`, `settled_by_review`), used only
     while no second reader was asked; `agreed` then holds that one answer. Else `agreed`
     is the pair of decisions that name the same thing (`item`, `none`, `unplaced`, `duplicate`), else
@@ -813,7 +816,7 @@ def final_state(
     for sid, first in sorted(web.items()):
         row: dict[str, Any] = {
             "site_id": sid, "state": S_WAITING, "reason": "", "agreed": [], "dissent": None,
-            "review": None, "answered_at": None,
+            "review": None, "placed": None, "answered_at": None,
         }  # fmt: skip
         out.append(row)
         if settled and sid in settled and sid not in confirm:
@@ -840,8 +843,30 @@ def final_state(
             row["agreed"] = [pair[0], last]
             row["dissent"] = next((d for d in before if d is not pair[0]), None)
             row["state"] = STATE_OF[_named(last)[0]]
+    by_hand = placed or {}
+    for row in out:
+        if row["state"] == S_UNPLACED and row["site_id"] in by_hand:
+            place(row, by_hand[row["site_id"]])
     _mark_duplicates(out, exported)
     return out
+
+
+def place(row: dict[str, Any], by_hand: Mapping[str, Any]) -> None:
+    """An `UNPLACED` item becomes the site's `item` on the orchestrator's word, given on the answer's
+    own quotes: `{site_id, item, source_url, why, by, at}`. It holds for the item it names only, and
+    its `source_url` is a page the answer quotes about the site, or `None`."""
+    data = [d["data"] for d in row["agreed"]]
+    pages = {q["url"] for d in data for q in d["quotes"]}
+    if {d["qid"] for d in data} != {by_hand["item"]}:
+        raise ValueError(f"{row['site_id']}: placed as {by_hand['item']}, the answer names another")
+    if by_hand["source_url"] is not None and by_hand["source_url"] not in pages:
+        raise ValueError(
+            f"{row['site_id']}: {by_hand['source_url']} is not a page the answer quotes"
+        )
+    row["agreed"] = [
+        {**d, "data": {**d["data"], "source_url": by_hand["source_url"]}} for d in row["agreed"]
+    ]
+    row["state"], row["placed"] = S_ITEM, dict(by_hand)
 
 
 def _mark_duplicates(rows: Sequence[dict[str, Any]], exported: export.Export) -> None:

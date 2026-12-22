@@ -1006,6 +1006,12 @@ def _ids_settled(web_dir: Path, found: Mapping[str, Finding]) -> dict[str, Findi
     return IDS.settled_by_review(R.decisions_by_site(web_dir), R.judged_contexts(web_dir), found)
 
 
+def _ids_placed(run: Path) -> dict[str, dict[str, Any]]:
+    """The items the orchestrator placed by hand; none before the first (`ids.place`)."""
+    path = ids_plan.lane_dir(run) / ids_plan.PLACED_FILE
+    return {r["site_id"]: r for r in common.read_jsonl(path)} if path.exists() else {}
+
+
 def _ids_state(run: Path, found: Mapping[str, Finding]) -> IdsState:
     web_dir = _ids_dir(run, IDS.WEB)
     exported = export.load_export(run / common.EXPORT_FILE)
@@ -1016,6 +1022,7 @@ def _ids_state(run: Path, found: Mapping[str, Finding]) -> IdsState:
         R.decisions_by_site(_ids_dir(run, IDS.SETTLE)),
         exported,
         _ids_settled(web_dir, found),
+        _ids_placed(run),
     )
     return IdsState(exported, R.judged_contexts(web_dir), web, final)
 
