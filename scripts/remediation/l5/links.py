@@ -128,9 +128,8 @@ def probe_cases(
     """One corrupted copy of the step per guard it renders, named by the guard.
 
     `live` is read from production by the caller: `foreign` (a site id of another source),
-    `shared` (an item another curated site carries) and `shared_site` (that site), `links` (the
-    first site's stored external-id rows, `[(kind, value)]`; none for a site that gets its first)
-    and `source_url` (the first site's). Pure.
+    `shared` (an item another curated site carries), `probed` (a curated site with an English
+    Wikipedia source_url and external-id rows) and `links` (its stored rows, `[(kind, value)]`). Pure.
     """
     ext = [r for r in rows if r.table == QR.TABLE]
     urls = [r for r in rows if r.table == QR.SITES_TABLE]
@@ -148,19 +147,12 @@ def probe_cases(
         cases.append(
             ("guard2", [*rows[:i], replace(urls[0], old_value=NEVER_STORED), *rows[i + 1 :]])
         )
-    inserted = [r for r in ext if r.kind == "wikidata_qid" and r.old_value is None and r.new_value]
+    inserted = [r for r in ext if r.old_value is None and r.new_value is not None]
     if inserted:
-        i = rows.index(inserted[0])
-        cases.append(
-            (
-                "guard4",
-                [
-                    *rows[:i],
-                    replace(inserted[0], site_id=str(live["shared_site"])),
-                    *rows[i + 1 :],
-                ],
-            )
-        )
+        # the first new row goes to the probed site, as a second row of a kind that site holds
+        held = str(live["probed"])
+        again = replace(inserted[0], site_id=held, kind=str(live["links"][0][0]))
+        cases.append(("guard4", [*(r for r in rows if r.site_id != held), again]))
     replaced = [r for r in ext if r.kind == "wikidata_qid" and r.new_value is not None]
     if replaced:
         i = rows.index(replaced[0])
@@ -185,12 +177,12 @@ def probe_cases(
                     ],
                 )
             )
-    # the first site loses its links while its source_url is an English Wikipedia article: the stored
-    # one, or - for a site that has another source or no link to lose - one written in the probe
-    sid = first.site_id
+    # that site loses every link and keeps its English Wikipedia source_url
+    sid = str(live["probed"])
     removal = [
         replace(
             first,
+            site_id=sid,
             table=QR.TABLE,
             kind=kind,
             old_value=value,
@@ -199,25 +191,15 @@ def probe_cases(
         )
         for kind, value in live["links"]
     ]
-    if not removal or not str(live["source_url"] or "").startswith(QR.ENWIKI):
-        removal.append(
-            replace(
-                first,
-                table=QR.SITES_TABLE,
-                kind=QR.URL_COLUMN,
-                old_value=live["source_url"],
-                new_value=f"{QR.ENWIKI}L5_probe",
-                change_key="probe:source_url",
-            )
-        )
     cases.append(("invariant4", [r for r in rows if r.site_id != sid] + removal))
     return cases
 
 
 def probe_live(rows: Sequence[QR.Change], read: Read = lanes.psql) -> dict[str, Any]:
-    """What the probes need from production (read-only): a foreign site, a shared item and
-    who carries it, and the first planned site's stored links and source_url - the state its
-    invariant-4 probe changes. A site that gets its first link has none stored."""
+    """What the probes need from production (read-only): a foreign site, a shared item, and the
+    site whose links the invariant-4 probe removes, with those links. The invariant holds a site
+    only while its source_url is an English Wikipedia article, so the site is the first planned one
+    with such a source_url and stored links - or, when the step has none, any other curated one."""
     foreign = lanes.json_rows(
         read(
             "SELECT to_jsonb(t)::text FROM (SELECT id::text AS id FROM unified_sites "
@@ -226,36 +208,36 @@ def probe_live(rows: Sequence[QR.Change], read: Read = lanes.psql) -> dict[str, 
     )
     shared = lanes.json_rows(
         read(
-            "SELECT to_jsonb(t)::text FROM (SELECT e.value, e.site_id::text AS site_id FROM "
-            "site_external_ids e JOIN "
+            "SELECT to_jsonb(t)::text FROM (SELECT e.value FROM site_external_ids e JOIN "
             "unified_sites u ON u.id = e.site_id WHERE e.kind = 'wikidata_qid' AND "
             f"u.source_id = {lanes.sql_text(QR.CURATED)} AND e.site_id NOT IN ("
             + ", ".join(f"{lanes.sql_text(r.site_id)}::uuid" for r in rows)
             + ") ORDER BY e.value LIMIT 1) t;"
         )
     )
-    first = rows[0].site_id
+    planned = ", ".join(
+        f"{lanes.sql_text(s)}::uuid" for s in dict.fromkeys(r.site_id for r in rows)
+    )
     links = lanes.json_rows(
         read(
-            "SELECT to_jsonb(t)::text FROM (SELECT kind, value FROM site_external_ids "
-            f"WHERE site_id = {lanes.sql_text(first)}::uuid ORDER BY kind) t;"
+            "SELECT to_jsonb(t)::text FROM (SELECT e.site_id::text AS site_id, e.kind, e.value "
+            "FROM site_external_ids e WHERE e.site_id = (SELECT u.id FROM unified_sites u WHERE "
+            f"u.source_id = {lanes.sql_text(QR.CURATED)} AND "
+            f"u.source_url LIKE {lanes.sql_text(QR.ENWIKI + '%')} AND "
+            # one row of a kind: the plan's rows are one per site and kind
+            "EXISTS (SELECT 1 FROM site_external_ids x WHERE x.site_id = u.id) AND "
+            "NOT EXISTS (SELECT 1 FROM site_external_ids x WHERE x.site_id = u.id "
+            "GROUP BY x.kind HAVING count(*) > 1) "
+            f"ORDER BY array_position(ARRAY[{planned}], u.id) NULLS LAST, u.id LIMIT 1) "
+            "ORDER BY e.kind) t;"
         )
     )
-    site = lanes.json_rows(
-        read(
-            "SELECT to_jsonb(t)::text FROM (SELECT source_url FROM unified_sites "
-            f"WHERE id = {lanes.sql_text(first)}::uuid) t;"
-        )
-    )
-    if not foreign or not shared or not site:
-        raise StepError(
-            "production gave no foreign site, shared item or planned site to probe with"
-        )
+    if not foreign or not shared or not links:
+        raise StepError("production gave no foreign site, shared item or stored link to probe with")
     return {
         "foreign": foreign[0]["id"],
         "shared": shared[0]["value"],
-        "shared_site": shared[0]["site_id"],
-        "source_url": site[0]["source_url"],
+        "probed": links[0]["site_id"],
         "links": [(r["kind"], r["value"]) for r in links],
     }
 

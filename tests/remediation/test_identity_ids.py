@@ -71,7 +71,7 @@ def context(sid: str = A1, **over: Any) -> dict[str, Any]:
          "enwiki": "Limyra", "found_by": [I.AROUND]},
     ]  # fmt: skip
     ctx = I.context(row(sid), ["the record carries no Wikidata item"], {}, ["Limyra"], leads,
-                    {"Q700": [{"site_id": B1, "name": "Other Limyra"}]}, [], "2026-12-21")  # fmt: skip
+                    {"Q700": [{"site_id": B1, "name": "Other Limyra"}]}, [], "2026-12-21 21:41:09+00")  # fmt: skip
     return {**ctx, **over}
 
 
@@ -335,6 +335,20 @@ class TestAStoredLink:
         kept = context(qids=["Q700"], enwiki=["Limyra"], source_url=WP + "Limyra")
         assert parse(item(), kept).stored_about is None
 
+    def test_the_question_asks_about_a_given_up_link_just_what_the_parser_takes(self) -> None:
+        """UNPLACED is never written, so it gives nothing up; an address that only redirects to the
+        article given is no other subject, and is quoted at the address the record carries."""
+        with pytest.raises(R.AnswerError, match="stored_about is null"):
+            parse(drop(item(verdict="UNPLACED")), context(**GENERIC))
+        assert parse(item(verdict="UNPLACED"), context(**GENERIC)).stored_about is None
+        moved = context(source_url=WP + "Limyra_(Lycia)")
+        there = item(stored_about="redirect to Limyra")
+        there["quotes"] = [*there["quotes"], q(WP + "Limyra_(Lycia)", ARTICLE_TEXT)]
+        assert parse(there, moved).stored_about == "redirect to Limyra"
+        (rule,) = [x for x in I.render(moved).split("\n") if x.startswith("6. stored_about")]
+        assert "an ITEM or a NONE" in rule and "UNPLACED gives nothing up" in rule
+        assert '"redirect to <Title>"' in rule
+
     def test_a_spanish_or_an_other_page_may_be_the_source(self) -> None:
         page = "https://es.wikipedia.org/wiki/Limira"
         data = none(source_url=page, quotes=[q(page, "Limira es una ciudad antigua")])
@@ -582,14 +596,14 @@ class TestThePlan:
     ) -> None:
         monkeypatch.setattr(QR, "OUT", tmp_path / "qid_repair")
         plan = P.build_links({A1: final(item())}, {A1: context()}, live(live_row()))
-        out = P.write_links(tmp_path / "identity", "2026-12-22", plan)
+        out = P.write_links(tmp_path / "identity", "2026-12-22", plan, WRITTEN)
         assert out == tmp_path / "qid_repair" / "ids" / "2026-12-22" / "step-001"
         sql = (out / "APPLY.sql").read_text(encoding="utf-8")
         assert "2026-12-22_ids-links-001" in sql and "INSERT INTO site_external_ids" in sql
         wave, rows = P.L5K.delivered(1, P.step_wave("2026-12-22"))
         assert len(rows) == 2 and wave.run_stamp == "2026-12-22_ids-links-001"
         with pytest.raises(waves.WaveError, match="a wave is planned once"):
-            P.write_links(tmp_path / "identity", "2026-12-22", RP.LinkPlan(skipped=[{"x": 1}]))
+            P.write_links(tmp_path / "identity", "2026-12-22", RP.LinkPlan(skipped=[{"x": 1}]), "")
         skips = tmp_path / "identity" / "ids" / "waves" / "2026-12-22" / P.SKIPPED_FILE
         assert common.read_jsonl(skips) == [], "the refused plan left the skips alone"
 
@@ -677,7 +691,7 @@ class TestTheResult:
         assert old["to_write"] and not old["closed"] and old["stamp"] is None
 
     def test_the_sites_a_newer_finding_asks_again(self) -> None:
-        shown = {s: row(s) for s in (A1, B1, C1)}
+        shown = {s: I.links_of(context(s)) for s in (A1, B1, C1)}
         newer = {s: Finding(REVIEWED_AGAIN, "item") for s in (A1, B1, C1)}
 
         def again(written: Any, found: Any, skipped: Any = (), points: Any = shown) -> set[str]:
@@ -685,7 +699,8 @@ class TestTheResult:
             return set(P.ask_again(rows, self.ASKED, found, skipped, points))
 
         assert again({}, newer) == {B1, C1}, "the write of the first is still to come"
-        assert again({}, newer, skipped={A1}) == {A1, B1, C1}, "the wave will not write it"
+        carried = {"site_id": A1, "wave": "w", "reason": P.CARRIED, "note": "", "read_at": WRITTEN}
+        assert again({}, newer, skipped=[carried]) == {A1, B1, C1}, "the wave will not write it"
         assert again(landed_at(), newer) == {A1, B1, C1}
         assert again(landed_at("2026-12-22 09:00:00+00"), newer) == {B1, C1}, "written after it"
         assert again(landed_at(), {s: Finding(REVIEWED, "item") for s in newer}) == set()
@@ -699,8 +714,40 @@ class TestTheResult:
         assert not got["closed"] and got["closing"] is None and not got["to_write"]
         (listed,) = P.unplaced_rows([got], {A1: ctx})
         assert listed["item"] == "Q700" and listed["record_carries_it"] is True
-        assert P.ask_again([got], {A1: ctx}, found, (), {A1: row()}) == {}
-        assert set(P.ask_again([got], {A1: ctx}, found, (), {A1: row(lat=LAT + 1)})) == {A1}
+        now = I.links_of(ctx)
+        assert P.ask_again([got], {A1: ctx}, found, (), {A1: now}) == {}
+        moved = P.ask_again([got], {A1: ctx}, found, (), {A1: {**now, "lat": LAT + 1}})
+        assert moved == {A1: (f"lat: {LAT} -> {LAT + 1}", ctx["exported_at"])}
+
+    @pytest.mark.parametrize("state", ["disputed", "duplicate", "unplaced"])
+    def test_a_site_no_wave_writes_is_asked_again_once_its_record_changed(self, state: str) -> None:
+        agreed = [] if state == "disputed" else final(item())["agreed"]
+        (got,) = P.result_rows(
+            [{**final(item()), "state": state, "agreed": agreed}], {A1: context()}, {}, {}, "R"
+        )
+        now = I.links_of(context())
+        assert P.ask_again([got], {A1: context()}, {}, (), {A1: now}) == {}
+        other = {**now, "qids": ["Q900"]}
+        assert set(P.ask_again([got], {A1: context()}, {}, (), {A1: other})) == {A1}
+        ours = {**got, "stamp": "stamp-1"}
+        assert P.ask_again([ours], {A1: context()}, {}, (), {A1: other}) == {}, "this lane wrote it"
+
+    def test_a_site_its_wave_found_changed_is_asked_again_on_an_export_read_after_that(
+        self,
+    ) -> None:
+        (got,) = P.result_rows([final(item())], {A1: context()}, {}, {}, "R")
+        now = {A1: I.links_of(context())}
+        skip = {"site_id": A1, "wave": "w", "reason": P.MOVED, "note": "n", "read_at": WRITTEN}
+
+        def again(skips: Any, found: Any = {}) -> dict[str, Any]:  # noqa: B006 - read only
+            return P.ask_again([got], {A1: context()}, found, skips, now)
+
+        assert again([]) == {}, "its write is still to come"
+        assert again([skip]) == {A1: ("wave w: n", WRITTEN)}
+        assert again([{**skip, "read_at": "2026-12-22T01:59:59+00:00"}]) == {}, "asked since"
+        assert again([{**skip, "reason": P.CARRIED}]) == {}, "D14 decides"
+        late = Finding(REVIEWED_AGAIN, "item")
+        assert again([skip], {A1: late})[A1][1] == REVIEWED_AGAIN, "the later of the two counts"
 
     def test_the_read_back_names_what_deviates(self) -> None:
         plan = P.build_links({A1: final(item())}, {A1: context()}, live(live_row())).links
@@ -934,6 +981,99 @@ class TestTheLane:
         assert got["to_write"] and got["stamp"] is None, "the first write is of the earlier answer"
         assert self.go(tree, "wave", "--wave", "2026-12-23") == 0
         assert waves.load_wave(run, "2026-12-23")["sites"] == [A1]
+
+    @pytest.mark.parametrize("written", ["Q700", "Q900"])
+    def test_a_site_another_lane_wrote_after_its_answers_is_asked_again_and_closes(
+        self, tree: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+        written: str,
+    ) -> None:  # fmt: skip
+        """D13 writes the links the readers name (Q700) or others (Q900) between the answers and the
+        wave. The site has an item now, so it is in the population of no fresh export."""
+        run, state = tree / "identity" / "ids", live_row()
+        self.production(monkeypatch, state)
+        texts = {A1: item(), B1: none(B1)}
+        for stage in (I.WEB, I.CONFIRM):
+            self.stage(tree, stage, texts)
+        assert self.go(tree, "wave", "--wave", "2026-12-22") == 0
+        state["ext"] = [{"kind": "wikidata_qid", "value": written}, {"kind": "enwiki_title", "value": "Limyra"}]  # fmt: skip
+        assert self.go(tree, "plan-links", "--wave", "2026-12-22") == 0
+        assert self.go(tree, "verify", "--wave", "2026-12-22") == 0, "nothing planned, nothing lost"
+        options = self.findings(tree)
+        moved = ["export-moved", "--stage", I.WEB, "--handoff", str(tree / "h9"), *options]
+        capsys.readouterr()
+        assert self.go(tree, *moved) == 1 and "run export.py" in capsys.readouterr().err
+
+        shown = [row(A1), row(B1, name="Nowhere Kalesi")]
+        self.show(monkeypatch, *shown, at="2026-12-22 09:00:00+00", **{A1: written})
+        assert self.go(tree, "result", *options) == 0
+        assert json.loads(capsys.readouterr().out)["ask_again"] == 1
+        if written == "Q900":
+            texts[A1] = item(stored_about="Q900 is a hill.")
+            texts[A1]["quotes"] = [*texts[A1]["quotes"], q(ENT.format("Q900"), "Beydaglari")]
+            for stage in (I.WEB, I.CONFIRM):
+                store(run / stage / R.PAGES_DIR, ENT.format("Q900"),
+                      entity("Q900", "Beydaglari", LAT, LON), content_type="application/json")  # fmt: skip
+        late = "2026-12-22T10:00:00+00:00"
+        seen = self.stage(tree, I.WEB, texts, *options, command="export-moved", now=late)
+        assert seen == [A1]
+        self.stage(tree, I.CONFIRM, texts, command="export-moved", now=late)
+        assert self.go(tree, "result", *options) == 0
+        opened = (run / P.OPEN_FILE).read_text("utf-8").split()
+        assert opened == ([] if written == "Q700" else [A1])
+        assert self.go(tree, *moved) == 1, "asked once"
+        monkeypatch.setattr(RUN, "_now", lambda: "2026-12-22T11:00:00+00:00")
+        code = self.go(tree, "wave", "--wave", "2026-12-23")
+        assert code == (1 if written == "Q700" else 0)
+        if written == "Q900":
+            assert self.go(tree, "plan-links", "--wave", "2026-12-23") == 0
+            (plan,) = P.planned_rows("2026-12-23")
+            assert (plan.old_value, plan.new_value) == ("Q900", "Q700")
+
+    def test_one_of_two_records_given_one_item_goes_on_once_the_review_names_it(
+        self, tree: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        for stage in (I.WEB, I.CONFIRM):
+            self.stage(tree, stage, {A1: item(), B1: item(B1)})
+        assert self.go(tree, "result") == 0
+        run, shown = tree / "identity" / "ids", [row(A1), row(B1, name="Nowhere Kalesi")]
+        assert len(common.read_jsonl(run / P.DUPLICATES_FILE)) == 2
+        self.show(monkeypatch, *shown, at="2026-12-22 09:00:00+00")
+        found = self.findings(tree, review_row(B1, "item", REVIEWED_AGAIN))
+        late, gone = "2026-12-22T10:00:00+00:00", {B1: none(B1)}
+        assert self.stage(tree, I.WEB, gone, *found, command="export-moved", now=late) == [B1]
+        self.stage(tree, I.CONFIRM, gone, command="export-moved", now=late)
+        assert self.go(tree, "result", *found) == 0
+        assert common.read_jsonl(run / P.DUPLICATES_FILE) == []
+        assert self.go(tree, "wave", "--wave", "2026-12-22") == 0
+        assert waves.load_wave(run, "2026-12-22")["sites"] == [A1]
+
+    def test_the_exports_leave_out_what_d13_has_not_finished(
+        self, tree: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        run = tree / "identity"
+        asks = ["export", "--stage", I.WEB, "--handoff", str(tree / "h9"), "--exclude-retarget"]
+        assert self.go(tree, *asks) == 1
+        assert "run funnel.py first" in capsys.readouterr().err
+        common.write_jsonl(run / "IDENTITY_FUNNEL.jsonl", [{"id": A1}, {"id": B1}])
+        assert self.go(tree, *asks) == 1, "D13 has asked neither"
+        assert "no question to ask" in capsys.readouterr().err
+        lane = run / RP.DIR
+        lane.mkdir(parents=True)
+        states = [{"site_id": A1, "state": "confirmed"}, {"site_id": B1, "state": "keep"}]
+        held = {"site_id": C1, "state": "held"}
+        common.write_jsonl(lane / "RESULT.jsonl", [*states, held])
+        assert RUN.retarget_open(run) == {A1, C1}, "a later funnel need not list what D13 asked"
+        common.write_jsonl(lane / "RESULT.jsonl", states)
+        assert RUN.retarget_open(run) == {A1}
+        chain = [{"site_id": A1, "stage": s, "stamp": "s", "at": WRITTEN} for s in RP.CHAIN[:4]]
+        common.write_jsonl(RP.chain_path(run), chain[:3])
+        assert RUN.retarget_open(run) == {A1}, "its point is still the town's"
+        (tree / "hold.txt").write_text(f"{B1}\n", encoding="utf-8")
+        assert self.go(tree, *asks, "--hold", str(tree / "hold.txt")) == 1
+        common.write_jsonl(RP.chain_path(run), chain)
+        assert RUN.retarget_open(run) == set()
+        assert self.go(tree, *asks, "--hold", str(tree / "hold.txt")) == 0
+        assert R.load_rounds(run / "ids" / I.WEB)[0].sites == [A1]
 
     def test_the_goal_status_takes_the_closing_file_as_it_is(
         self, tree: Path, monkeypatch: pytest.MonkeyPatch

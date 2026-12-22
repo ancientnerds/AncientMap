@@ -41,7 +41,7 @@ import json
 import re
 import sys
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -127,9 +127,12 @@ def population(
     exported: export.Export,
     decisions: Sequence[Mapping[str, Any]],
     found: Mapping[str, Finding] = MappingProxyType({}),
+    again: Collection[str] = (),
 ) -> dict[str, list[str]]:
     """`site -> why it is asked`, in site order. A site with a finding that is no shown site is refused;
-    a `wrong_id` site that left the map since is gone from the export and from this list."""
+    a `wrong_id` site that left the map since is gone from the export and from this list. `again`: the
+    sites a moved round asks, also where another lane's write (an item, a point) took away the reason
+    they were asked for first."""
     by_id = common.rows_by_id(exported.shown)
     found = own_findings(found)
     unknown = sorted(set(found) - set(by_id))
@@ -158,6 +161,9 @@ def population(
         why.setdefault(sid, []).append(
             f"a review of the whole record found its {PARTS[str(finding.part)]} wrong or unclear"
         )
+    for sid in again:
+        if sid in by_id:
+            why.setdefault(sid, ["its name, links or point were changed: do the links fit it now?"])
     return dict(sorted(why.items()))
 
 
@@ -316,11 +322,25 @@ def context(
 
 
 def load_population(
-    run: Path, found: Mapping[str, Finding]
+    run: Path, found: Mapping[str, Finding], again: Collection[str] = ()
 ) -> tuple[export.Export, dict[str, list[str]]]:
     exported = export.load_export(run / common.EXPORT_FILE)
     decisions = common.read_jsonl(run / "DUP_DECISIONS.jsonl")
-    return exported, population(exported, decisions, found)
+    return exported, population(exported, decisions, found, again)
+
+
+def links_of(record: Mapping[str, Any]) -> dict[str, Any]:
+    """The part of a question's context another lane's write can change under its answer."""
+    return {key: record[key] for key in ("name", "qids", "enwiki", "lat", "lon")}
+
+
+def shown_links(exported: export.Export) -> dict[str, dict[str, Any]]:
+    """`links_of` every shown site, as the export holds it."""
+    qids, titles = export.qids_by_site(exported.ext_ids), export.enwiki_by_site(exported.ext_ids)
+    return {
+        r["id"]: links_of({**r, "qids": qids.get(r["id"], []), "enwiki": titles.get(r["id"], [])})
+        for r in exported.shown
+    }
 
 
 def web_questions(
@@ -328,9 +348,10 @@ def web_questions(
     *,
     root: Path | None = None,
     found: Mapping[str, Finding] = MappingProxyType({}),
+    again: Collection[str] = (),
 ) -> list[Question]:
     """One question per site of the population, from the discovery's files and the stored leads."""
-    exported, why = load_population(run, found)
+    exported, why = load_population(run, found, again)
     path = run / LANE / CANDIDATES_FILE
     if not path.exists():
         raise common.IdentityError(
@@ -413,11 +434,14 @@ qid you give. Cite https://en.wikipedia.org/wiki/<Title> and quote a sentence th
 and there is no English article to give: the URL of another page about exactly this site (a museum, an \
 excavation, a heritage register, a paper, a Wikipedia in another language), quoted as well. Otherwise \
 null.
-6. stored_about: when your answer gives up the record's current item or article (NONE while it carries \
-one, or another item or article than it carries), one sentence that says what each of them is about \
-instead. Open it and quote it: the item at https://www.wikidata.org/wiki/Special:EntityData/<QID>.json, \
-the article at its en.wikipedia URL. A link is deleted on this answer: if you cannot show that the \
-current one is about something else, do not give it up. Otherwise null.
+6. stored_about: when an ITEM or a NONE gives up the record's current item or article (NONE while it \
+carries one, or another item or article than it carries; its source_url counts when it is an English \
+Wikipedia article), one sentence that says what each of them is about instead. Open it and quote it: \
+the item at https://www.wikidata.org/wiki/Special:EntityData/<QID>.json, the article at its \
+en.wikipedia URL as the record gives it. A link is deleted on this answer: if you cannot show that the \
+current one is about something else, do not give it up. One exception: a current article URL that only \
+redirects to the article you give. For it write "redirect to <Title>" and quote the page it opens, \
+citing the URL the record gives. Otherwise null; an UNPLACED gives nothing up, so there it is always null.
 7. Every verdict carries quotes: verbatim text (whitespace may differ) of a page you cite by its URL. \
 A NONE quotes at least one page that describes this very site - not Wikidata, and not the page of a \
 link it gives up - so that it is on \

@@ -21,7 +21,7 @@ Nothing here writes to production.
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +39,7 @@ from opus_audit import quotes as Q  # noqa: E402
 
 from identity import common, ids, waves  # noqa: E402
 from identity import retarget_plan as RP  # noqa: E402
-from identity.findings import Finding, later  # noqa: E402
+from identity.findings import Finding, later, moment  # noqa: E402
 from identity.retarget import article_url  # noqa: E402
 from pipeline.lyra.prospector.wiki import enwiki_title_from_url  # noqa: E402
 
@@ -57,6 +57,8 @@ BY = "identity/ids"
 PART_KINDS = {"article": ("enwiki_title", QR.URL_COLUMN), "item": ("wikidata_qid",)}
 #: The skips whose cause is another record: over once no other record carries the item.
 CARRIED, TWICE = "item-carried-by-another-site", "item-planned-for-another-site"
+#: The skip of a site another lane wrote after its answers: it is asked again (`ask_again`).
+MOVED = "changed-since-the-question"
 
 
 def lane_dir(run: Path) -> Path:
@@ -240,7 +242,7 @@ def build_links(
             if was != is_
         ]
         if moved:
-            skip("changed-since-the-question", "; ".join(moved))
+            skip(MOVED, "; ".join(moved))
             continue
         if any(len(v) > 1 for v in links.values()):
             skip("links-not-one-each", f"stored links {links}: one row of a kind at most")
@@ -278,13 +280,14 @@ def require_unplanned(wave: str) -> None:
         )
 
 
-def write_links(run: Path, wave: str, plan: RP.LinkPlan) -> Path | None:
+def write_links(run: Path, wave: str, plan: RP.LinkPlan, read_at: str) -> Path | None:
     """The wave's skips and its link step, once. The skips are written before the step, whose
-    `PLAN.jsonl` is what refuses a second plan: a run that dies between the two is planned again."""
+    `PLAN.jsonl` is what refuses a second plan: a run that dies between the two is planned again.
+    `read_at`: when production was read, which every skip carries (`ask_again`)."""
     require_unplanned(wave)
     out = waves.wave_dir(lane_dir(run), wave)
     out.mkdir(parents=True, exist_ok=True)
-    common.write_jsonl(out / SKIPPED_FILE, plan.skipped)
+    common.write_jsonl(out / SKIPPED_FILE, [{**s, "read_at": read_at} for s in plan.skipped])
     if not plan.links:
         return None
     step = step_wave(wave)(LINK_STEP)
@@ -455,27 +458,45 @@ def unplaced_rows(
 
 
 # ------------------------------------------------------------------------------------ asked again
+#: The states no wave writes: the site goes on when its record or the other one is changed.
+STUCK = (ids.S_UNPLACED, ids.S_DISPUTED, ids.S_DUPLICATE)
+
+
 def ask_again(
     rows: Sequence[Mapping[str, Any]],
     asked: Mapping[str, Mapping[str, Any]],
     found: Mapping[str, Finding],
-    skipped: Collection[str],
-    points: Mapping[str, Mapping[str, Any]],
+    skips: Sequence[Mapping[str, Any]],
+    shown: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, tuple[str, str]]:
-    """`site -> (why, since when)`: the decided sites a moved round of the first stage asks. The
-    review flagged one after its last answer, and no write that is still to come will close that
-    (`to_write`; a wave's skip, `skipped`, will not come); or the point of one whose item could not be
-    placed is another one now (`points`: the shown records)."""
+    """`site -> (why, since when)`: the decided sites a moved round of the first stage asks, on an
+    export read after "since when". Three things make one: the review flagged it after its last
+    answer, and no write that is still to come will close that (`to_write`; one a wave skipped,
+    `skips`, will not come); a wave found it changed since it was asked, by another lane, so its answer
+    judged another record and no wave takes it again, even when production holds the answer by now; or
+    nothing writes it (`STUCK`) and its name, links or point are others now (`shown`), not by a write of
+    this lane (`stamp`)."""
     out: dict[str, tuple[str, str]] = {}
     for r in rows:
-        sid, state = r["site_id"], r["state"]
-        finding, now = found.get(sid), points.get(sid)
-        if now is None or r["answered_at"] is None or state == ids.S_DUPLICATE:
+        sid, answered = r["site_id"], r["answered_at"]
+        finding, now = found.get(sid), shown.get(sid)
+        if now is None or answered is None:
             continue
-        ctx = asked[sid]
-        if finding is not None and not r["closed"] and later(finding.at, r["answered_at"]):
-            if not r["to_write"] or sid in skipped:
-                out[sid] = (f"review {finding.at}", finding.at)
-        elif state == ids.S_UNPLACED and (now["lat"], now["lon"]) != (ctx["lat"], ctx["lon"]):
-            out[sid] = (f"point {now['lat']}, {now['lon']}", ctx["exported_at"])
+        since: list[tuple[str, str]] = []
+        stopped = [s for s in skips if s["site_id"] == sid and later(s["read_at"], answered)]
+        if finding is not None and not r["closed"] and later(finding.at, answered):
+            if not r["to_write"] or stopped:
+                since.append((f"review {finding.at}", finding.at))
+        since += [
+            (f"wave {s['wave']}: {s['note']}", s["read_at"])
+            for s in stopped
+            if s["reason"] == MOVED
+        ]
+        if not since and r["state"] in STUCK and r["stamp"] is None:
+            was = ids.links_of(asked[sid])
+            changed = [f"{k}: {was[k]} -> {now[k]}" for k in was if was[k] != now[k]]
+            if changed:
+                since.append(("; ".join(changed), asked[sid]["exported_at"]))
+        if since:
+            out[sid] = max(since, key=lambda s: moment(s[1]))
     return out

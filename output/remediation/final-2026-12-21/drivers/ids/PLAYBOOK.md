@@ -63,8 +63,27 @@ or name round is exported and not imported, or between a name `result` and its l
 files again. The rounds of the ids lane keep their own contexts and do not mind.
 A site with a finding that is not visible any more is refused by name: take its line out of the file.
 
-**1b. A site the review flags again** after its answer is not closed by that answer. `result` counts such sites
-as `ask_again`; they are asked in a moved round, on the export made after the review:
+**Lane D13 goes first** on a site both lanes ask: it decides which place the record designates, and only then
+do the links have a right answer. On 2026-12-21 that was 77 of the 387 sites, and every site the review flags for
+its article or item is in D13's `EXTRA.txt` too. So D13 makes the shared discovery (its playbook, section 1:
+`export.py`, then `funnel.py --fetch --extra`) before the first `export` here, and every `export` of this lane
+carries `--exclude-retarget`: it leaves out each site of D13's funnel until D13 has said KEEP, or has written its
+links, name and point (`point_type` recorded with `chain-done`). While D13 runs, nobody makes the discovery
+again. After its last wave run `export.py`, `candidates` and the same `export` again: it asks the sites that are
+free now. Sites D13 rejects, holds or leaves waiting stay out and stay in `OPEN_IDENTITY.txt`; once the
+orchestrator has settled them, ask them with `--sites-file FILE` instead of `--exclude-retarget`. `--hold FILE`
+(ids, one per line, may be repeated) leaves out the sites of any other lane that has to write first.
+
+**1b. A site asked again.** `result` counts the sites whose answer cannot stand or cannot be written any more as
+`ask_again`:
+
+- the review flagged it after its last answer;
+- a wave skipped it as `changed-since-the-question`: another lane wrote its name, links or source after the
+  answers. It is asked again even when production holds the agreed links by now, because its answers judged another
+  record; the new ones then close it, or go into a new wave;
+- it is `unplaced`, `disputed` or `duplicate`, and its name, links or point are others in the export now.
+
+They are asked in a moved round, on an export read after the review or the skip (else `REFUSED: ... run export.py`):
 
 ```bash
 $PY $I/run.py --lane ids candidates --findings $D/identity.jsonl
@@ -83,7 +102,8 @@ $PY $I/run.py --lane names export-moved --stage name-clean-web --handoff $H/d23-
 $PY $I/run.py --lane names export-moved --stage name-clean-recheck --handoff $H/d23-name-clean-recheck-r3 --findings $D/names.jsonl $HOLD
 ```
 
-The round number in a directory name is only a label; the import takes the round `export-moved` prints.
+A moved round of the ids asks a site also when it has an item by now and no plain `export` would hold it. The round
+number in a directory name is only a label; the import takes the round `export-moved` prints.
 
 ## 2. ids: the item and the article
 
@@ -97,7 +117,7 @@ $PY $I/run.py --lane ids candidates --findings $D/identity.jsonl
 **2.2 First answer.** 5 sites per batch, about 78 batches; use `--pilot 25` for the first round.
 
 ```bash
-$PY $I/run.py --lane ids export --stage ids-web --handoff $H/ids-web-r1 --findings $D/identity.jsonl --pilot 25
+$PY $I/run.py --lane ids export --stage ids-web --handoff $H/ids-web-r1 --findings $D/identity.jsonl --exclude-retarget --pilot 25
 $PY $I/run.py --lane ids brief --stage ids-web --round r1 --batch-id r1-b01 > $D/briefs/ids-web-r1-b01.txt
 $PY $OH validate --dir $H/ids-web-r1                  # "missing" names what is still open
 $PY $I/run.py --lane ids import --stage ids-web --round r1
@@ -115,7 +135,8 @@ verdicts:
 | `NONE` | no item is about this site | removes the links the record carries |
 
 An answer that gives up the record's current item or article says in `stored_about` what that link is about and
-quotes its page; without that it is refused in shape, so nothing is deleted unread. An answer is held when a
+quotes its page; without that it is refused in shape, so nothing is deleted unread. For a current article URL that
+only redirects to the article given it says `redirect to <Title>`; an `UNPLACED` gives nothing up. An answer is held when a
 quote is not on its page, an `ITEM` is not at the place or an `UNPLACED` is, the title is a redirect or another
 item's article, or the item has an English article the answer left out.
 
@@ -124,7 +145,7 @@ prompt does not say that there is a first answer; the agent must not be told and
 2.2.
 
 ```bash
-$PY $I/run.py --lane ids export --stage ids-confirm --handoff $H/ids-confirm-r1
+$PY $I/run.py --lane ids export --stage ids-confirm --handoff $H/ids-confirm-r1 --exclude-retarget
 $PY $I/run.py --lane ids brief --stage ids-confirm --round r1 --batch-id r1-b01 > $D/briefs/ids-confirm-r1-b01.txt
 $PY $OH validate --dir $H/ids-confirm-r1
 $PY $I/run.py --lane ids import --stage ids-confirm --round r1
@@ -135,7 +156,7 @@ $PY $I/run.py --lane ids export-reask --stage ids-confirm --handoff $H/ids-confi
 is told of the two answers. Two of three decide, and the journal names the reader who said otherwise.
 
 ```bash
-$PY $I/run.py --lane ids export --stage ids-settle --handoff $H/ids-settle-r1
+$PY $I/run.py --lane ids export --stage ids-settle --handoff $H/ids-settle-r1 --exclude-retarget
 $PY $I/run.py --lane ids brief --stage ids-settle --round r1 --batch-id r1-b01 > $D/briefs/ids-settle-r1-b01.txt
 $PY $OH validate --dir $H/ids-settle-r1
 $PY $I/run.py --lane ids import --stage ids-settle --round r1
@@ -157,10 +178,12 @@ It writes into `$RUN/ids/`:
 - `DUPLICATES.jsonl`: the item found is another visible record's, or two asked sites were given the same one.
   Not written; the pair goes to D14 (one site under two records, or the other record's item is wrong). Once
   D14 has merged the pair or freed the item, `export.py` and `result` make the site `item`, and the next
-  `wave` takes it;
+  `wave` takes it. When D14 finds two places and no stored link is there to free (both sites only have an answer),
+  let the site review read the two again (`site_review/run.py export --sites FILE`, a new round). The one it flags is
+  asked again (1b), and the other goes on once the new answers name another item or none;
 - `UNPLACED.jsonl`: the item is known and cannot be placed. `record_carries_it` says whether the record has it
   already. Over 1 km: the point or the item's coordinates are wrong, which is the location lane's; once the
-  point has moved, a new export asks the site again (1b). Without coordinates: the orchestrator decides on the
+  point has moved, a new export makes it `ask_again` (1b). Without coordinates: the orchestrator decides on the
   quotes and closes the finding by hand;
 - `OPEN_IDENTITY.txt`: the sites whose identity is not settled in production. This is the `--hold` of the
   names, and the list the picture lane takes as open identities;
@@ -195,8 +218,8 @@ exit 0 says the write has landed (go on with `rehearse-rollback` and `verify`), 
 `verify` may be run again at any time; it reads the wave's own plan and the journal.
 Every skipped site stays in `OPEN_IDENTITY.txt`. One skipped as `item-carried-by-another-site` or
 `item-planned-for-another-site` is D14's, and a later `wave` takes it once production shows no other carrier.
-One asked again since (1b) is open for a new wave too. One skipped as `changed-since-the-question` goes to the
-orchestrator.
+One asked again since (1b) is open for a new wave too. One skipped as `changed-since-the-question` is
+asked again (1b): make a new export after the skip, then the moved rounds, `result`, and a new `wave`.
 
 **2.7 The other names of the new items**, once after the last wave (Wikidata; report first, then `--apply`):
 

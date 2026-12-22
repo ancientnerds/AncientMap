@@ -44,9 +44,11 @@ probe-guards, apply, read-back, rehearse-rollback.
     # ids: the leads first (Wikimedia, serial, resumable), then the three stages; --findings is what
     # `site_review/run.py findings --aspect identity --out FILE` wrote, the same file for all of them
     $PY $I/run.py --lane ids candidates --findings FILE
-    $PY $I/run.py --lane ids export --stage ids-web --handoff DIR --findings FILE
+    # --exclude-retarget leaves out the records of D13's funnel until D13 is through with them
+    $PY $I/run.py --lane ids export --stage ids-web --handoff DIR --findings FILE --exclude-retarget
     $PY $I/run.py --lane ids result --findings FILE   # RESULT, DUPLICATES, UNPLACED, OPEN_IDENTITY, CLOSING
-    # a site the review flagged again after its answer (also --lane names, with the name findings):
+    # a site the review flagged again after its answer (also --lane names, with the name findings), or
+    # one another lane changed after its answer; on an export read after that:
     $PY $I/run.py --lane ids export-moved --stage ids-web --handoff DIR --findings FILE
     $PY $I/run.py --lane ids export-moved --stage ids-confirm --handoff DIR   # then ids-settle
     $PY $I/run.py --lane ids wave --wave W [--limit 100]
@@ -110,6 +112,7 @@ from identity import (  # noqa: E402
 from identity import (
     common,
     export,
+    funnel,
     ids_plan,
     name_write,
     names_judge,
@@ -175,7 +178,7 @@ def stage_def(args: argparse.Namespace, run: Path) -> StageDef:
             lambda: scope_judge.recheck_questions(_asked(web), R.decisions_by_site(web)),
         )
     if (lane, stage) == (names_judge.LANE, names_judge.CLEAN_WEB):
-        skip = _name_exclusions(args, run)
+        skip = _exclusions(args, run, retarget_exclusions)
         hard = getattr(args, "hard", False)
         return StageDef(
             names_judge.clean_spec(),
@@ -183,7 +186,7 @@ def stage_def(args: argparse.Namespace, run: Path) -> StageDef:
         )
     if (lane, stage) == (names_judge.LANE, names_judge.CLEAN_RECHECK):
         web = R.stage_dir(run, names_judge.clean_spec())
-        skip = _name_exclusions(args, run)
+        skip = _exclusions(args, run, retarget_exclusions)
         hard = getattr(args, "hard", False)
         return StageDef(
             names_judge.recheck_spec(),
@@ -204,16 +207,17 @@ def stage_def(args: argparse.Namespace, run: Path) -> StageDef:
         )
     if lane == IDS.LANE and stage in (IDS.WEB, IDS.CONFIRM, IDS.SETTLE):
         web, confirm = _ids_dir(run, IDS.WEB), _ids_dir(run, IDS.CONFIRM)
-        return StageDef(
-            IDS.spec(stage),
-            {
-                IDS.WEB: lambda: IDS.web_questions(run, root=root, found=_findings(args)),
-                IDS.CONFIRM: lambda: IDS.confirm_questions(_judged(web), R.decisions_by_site(web)),
-                IDS.SETTLE: lambda: IDS.settle_questions(
-                    _judged(web), R.decisions_by_site(web), R.decisions_by_site(confirm)
-                ),
-            }[stage],
-        )
+        ask = {
+            IDS.WEB: lambda: IDS.web_questions(
+                run, root=root, found=_findings(args), again=_ids_moved(args, run)
+            ),
+            IDS.CONFIRM: lambda: IDS.confirm_questions(_judged(web), R.decisions_by_site(web)),
+            IDS.SETTLE: lambda: IDS.settle_questions(
+                _judged(web), R.decisions_by_site(web), R.decisions_by_site(confirm)
+            ),
+        }[stage]
+        left = _exclusions(args, run, retarget_open)
+        return StageDef(IDS.spec(stage), lambda: [q for q in ask() if q.site_id not in left])
     raise UsageError(f"no stage {stage!r} in lane {lane!r}")
 
 
@@ -233,19 +237,22 @@ def _findings(args: argparse.Namespace) -> dict[str, Finding]:
 
 
 def held_identities(args: argparse.Namespace) -> set[str]:
-    """The sites of every `--hold` file: their identity is open, so no name of theirs is asked or
-    written (campaign of 2026-12-21: a name is judged against the item and the article)."""
+    """The sites of every `--hold` file. For a name: their identity is open, so none of theirs is asked
+    or written (campaign of 2026-12-21: a name is judged against the item and the article). For the
+    ids: sites another lane has first."""
     return {sid for path in args.hold for sid in common.read_ids(path)}
 
 
-def _name_exclusions(args: argparse.Namespace, run: Path) -> list[str]:
-    """The sites a name-clean export leaves out: D13's (`--exclude-retarget`) and those whose
-    identity is open (`--hold`, a moved round's too). The other commands of a stage read the questions
-    already asked."""
+def _exclusions(
+    args: argparse.Namespace, run: Path, retarget_sites: Callable[[Path], Collection[str]]
+) -> list[str]:
+    """The sites an export of the name-clean or the ids stages leaves out: D13's
+    (`--exclude-retarget`) and those of a `--hold` file (a moved round's too). The other commands of a
+    stage read the questions already asked."""
     if args.command not in ("export", "export-moved"):
         return []
     leave = args.command == "export" and args.exclude_retarget
-    skip = set(retarget_exclusions(run)) if leave else set()
+    skip = set(retarget_sites(run)) if leave else set()
     return sorted(skip | held_identities(args))
 
 
@@ -256,6 +263,22 @@ def retarget_exclusions(run: Path) -> list[str]:
     if not path.exists():
         raise UsageError(f"{path} does not exist: run `--lane retarget result` first")
     return [r["site_id"] for r in common.read_jsonl(path) if r["state"] != retarget.FINAL_KEEP]
+
+
+def retarget_open(run: Path) -> set[str]:
+    """The sites D13 is not through with, for the ids lane, which asks for the links of the place a
+    record designates: every site of its funnel or its result, asked or not, but a KEEP and one whose
+    chain has written the links, the name and the point (the ids gate measures from it)."""
+    path = run / funnel.OUTPUT
+    if not path.exists():
+        raise UsageError(f"{path} does not exist: run funnel.py first")
+    result = retarget_plan.lane_dir(run) / "RESULT.jsonl"
+    rows = common.read_jsonl(result) if result.exists() else []
+    through = {r["site_id"] for r in rows if r["state"] == retarget.FINAL_KEEP}
+    chain = retarget_plan.chain_state(run)
+    through |= {sid for sid, done in chain.items() if "point_type" in done}
+    listed = {r["id"] for r in common.read_jsonl(path)} | {r["site_id"] for r in rows}
+    return listed - through
 
 
 def spoken_exclusions(run: Path, root: Path | None) -> list[str]:
@@ -986,6 +1009,13 @@ def _ids_skips(run: Path) -> list[dict[str, Any]]:
     return waves.wave_skips(ids_plan.lane_dir(run), lambda w: [_ids_skip_file(run, w)])
 
 
+def _ids_moved(args: argparse.Namespace, run: Path) -> Collection[str]:
+    """The sites a moved round of `ids-web` asks: its questions hold them whatever the export says."""
+    return (
+        () if args.command != "export-moved" else _ids_again(run, _ids_state(run), _findings(args))
+    )
+
+
 def _ids_again(
     run: Path, state: IdsState, found: Mapping[str, Finding]
 ) -> dict[str, tuple[str, str]]:
@@ -994,8 +1024,8 @@ def _ids_again(
         _ids_rows(run, state, found),
         state.asked,
         IDS.own_findings(found),
-        {s["site_id"] for s in _ids_skips(run)},
-        common.rows_by_id(state.exported.shown),
+        _ids_skips(run),
+        IDS.shown_links(state.exported),
     )
 
 
@@ -1046,8 +1076,9 @@ def cmd_ids(args: argparse.Namespace, run: Path) -> int:
         for s, r in rows.items()
         if r["state"] in IDS.SETTLED
     }
-    plan = ids_plan.build_links(rows, state.asked, _ids_live(list(rows), list(goals.values())))
-    out = ids_plan.write_links(run, args.wave, plan)
+    live, read_at = _ids_live(list(rows), list(goals.values())), _now()
+    plan = ids_plan.build_links(rows, state.asked, live)
+    out = ids_plan.write_links(run, args.wave, plan, read_at)
     _print({"links": len(plan.links), "sites": len({c.site_id for c in plan.links}),
             "skipped": len(plan.skipped), "step": None if out is None else str(out)})  # fmt: skip
     return 0
@@ -1140,7 +1171,7 @@ def hold_option(cmd: argparse.ArgumentParser) -> None:
         action="append",
         default=[],
         help="lane names, kind clean: the sites whose identity is open, one id per line; may be "
-        "repeated, and is required for wave and plan",
+        "repeated, and is required for wave and plan. The ids exports: the sites to leave out",
     )
 
 
@@ -1197,7 +1228,8 @@ def build_parser() -> argparse.ArgumentParser:
                 "--exclude-retarget",
                 action="store_true",
                 help="name-clean-web and name-clean-recheck: leave out the records D13 re-targets, "
-                "retires, merges or holds (pass it to both stages)",
+                "retires, merges or holds (pass it to both stages); the ids stages: every record of its "
+                "funnel it is not through with",
             )
             cmd.add_argument(
                 "--hard",
