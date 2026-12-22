@@ -44,3 +44,4 @@ for name in names:
 print("\n".join(s for s in Path(listing).read_text(encoding="utf-8").split() if s not in planned))
 PY
 }
+# runs of 2026-12-22: C flow R=wcl-2026-12-22, B flow R=wn-2026-12-22-b1, A flow R=wn-2026-12-22-a1

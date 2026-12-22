@@ -25,3 +25,9 @@
 2026-12-22T00:48:46Z wb-shorts-c2-2026-12-22 exported rate: 229 questions
 2026-12-22T00:55:07Z wb-shorts-c3-2026-12-22 imported rate: {"answers": 229, "best_below_floor": 2, "diversity_failures": 0, "stage": "rate"}
 2026-12-22T00:55:11Z wb-shorts-c3-2026-12-22 exported check: 227 questions
+2026-12-22T01:02:40Z wb-shorts-c2-2026-12-22 imported rate: {"answers": 229, "best_below_floor": 5, "diversity_failures": 0, "stage": "rate"}
+2026-12-22T01:02:46Z wb-shorts-c2-2026-12-22 exported check: 224 questions
+2026-12-22T01:11:06Z wb-shorts-c3-2026-12-22 imported check: {"answers": 227, "canaries": 16, "stage": "check"}
+2026-12-22T01:11:10Z wb-shorts-c3-2026-12-22 exported rewrite1: 47 questions
+2026-12-22T01:11:11Z wb-shorts-c2-2026-12-22 imported check: {"answers": 224, "canaries": 16, "stage": "check"}
+2026-12-22T01:11:15Z wb-shorts-c2-2026-12-22 exported rewrite1: 41 questions

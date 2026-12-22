@@ -193,10 +193,19 @@ class TestThePopulation:
         with pytest.raises(common.IdentityError, match="candidates` first"):
             I.web_questions(tmp_path)
         leads = tmp_path / I.LANE / I.CANDIDATES_FILE
-        common.write_jsonl(leads, [{"site_id": A1, "candidates": []}])
+        shown = {r["id"]: r for r in I.load_population(tmp_path, {})[0].shown}
+        lines = [
+            {"site_id": s, "candidates": [], "searched_as": I.searched_as(shown[s])}
+            for s in (A1, B1)
+        ]
+        common.write_jsonl(leads, lines[:1])
         with pytest.raises(common.IdentityError, match="1 site.s. have no leads"):
             I.web_questions(tmp_path)
-        common.write_jsonl(leads, [{"site_id": s, "candidates": []} for s in (A1, B1)])
+        elsewhere = {**lines[1], "searched_as": {**lines[1]["searched_as"], "name": "The town"}}
+        common.write_jsonl(leads, [lines[0], elsewhere])  # its leads are the old name's
+        with pytest.raises(common.IdentityError, match="1 site.s. have no leads"):
+            I.web_questions(tmp_path)
+        common.write_jsonl(leads, [lines[0], elsewhere, lines[1]])
         assert [x.site_id for x in I.web_questions(tmp_path)] == [A1, B1]
 
 
@@ -243,6 +252,22 @@ class TestTheLeads:
         assert first == {"sites": 1, "read": 1, "known": 0, "without_a_lead": 1}
         assert I.collect_candidates(path, None, rows, now=lambda: "t")["read"] == 1  # type: ignore[arg-type]
         assert asked == [A1, B1] and len(common.read_jsonl(path)) == 2
+
+    def test_a_record_another_lane_moved_is_looked_up_again(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """D13 gives a record its ancient site's name and point: the leads around the town are stale."""
+        monkeypatch.setattr(I, "read_leads", lambda net, r, sleep: [{"qid": r["name"]}])
+        path = tmp_path / "ids" / I.CANDIDATES_FILE
+        rows = [row(A1), row(B1)]
+        I.collect_candidates(path, None, rows, now=lambda: "t")  # type: ignore[arg-type]
+        for change in ({"name": "Kydonia"}, {"name": "Kydonia", "lat": rows[0]["lat"] + 0.01}):
+            moved = [{**rows[0], **change}, rows[1]]
+            for read in (1, 0):  # read once more, and then known as it is now
+                got = I.collect_candidates(path, None, moved, now=lambda: "t")  # type: ignore[arg-type]
+                assert got["read"] == read
+        last = {r["site_id"]: r["candidates"] for r in common.read_jsonl(path)}
+        assert last[A1] == [{"qid": "Kydonia"}] and len(common.read_jsonl(path)) == 4
 
 
 # ------------------------------------------------------------------------------ the question
@@ -778,8 +803,9 @@ class TestTheLane:
         common.write_jsonl(run / "DUP_DECISIONS.jsonl", [])
         common.write_jsonl(
             run / "ids" / I.CANDIDATES_FILE,
-            [{"site_id": s, "candidates": []} for s in (A1, B1)],
-        )
+            [{"site_id": r["id"], "candidates": [], "searched_as": I.searched_as(r)}
+             for r in exported.shown],
+        )  # fmt: skip
         cache = tmp_path / I.wiki_cache_dir(Path()).as_posix()
         cache.mkdir(parents=True)
         (cache / "INDEX.jsonl").write_text("", encoding="utf-8")

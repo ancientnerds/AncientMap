@@ -37,7 +37,7 @@ mkdir -p $D/briefs $D/logs
   no write starts.
 - Wikimedia: `candidates`, `funnel.py --fetch` and every `import` read Wikidata and Wikipedia, one request at
   a time. Only one of them runs at once over all lanes, and none beside the bulk download.
-- At most 3 web agents over all lanes. One fresh agent per batch, its brief is its whole prompt.
+- At most 12 web agents over all lanes (one shared queue, `web_queue.py`). One fresh agent per batch, its brief is its whole prompt.
 - Never repair a `REFUSED: ...` by editing or deleting a record. Never re-run an `apply` whose outcome is
   unknown (exit 4, 5, 6): read the journal for the stamp.
 - Do not `git add` a `PLAN.jsonl` (it trips gitleaks).
@@ -64,8 +64,8 @@ files again. The rounds of the ids lane keep their own contexts and do not mind.
 A site with a finding that is not visible any more is refused by name: take its line out of the file.
 
 **Lane D13 goes first** on a site both lanes ask: it decides which place the record designates, and only then
-do the links have a right answer. On 2026-12-21 that was 77 of the 387 sites, and every site the review flags for
-its article or item is in D13's `EXTRA.txt` too. So D13 makes the shared discovery (its playbook, section 1:
+do the links have a right answer. After the review (2026-12-22) the population is 922 sites: 509 wait for D13, 413
+can be asked at once; a flagged site that is not in D13's funnel is among the 413. So D13 makes the shared discovery (its playbook, section 1:
 `export.py`, then `funnel.py --fetch --extra`) before the first `export` here, and every `export` of this lane
 carries `--exclude-retarget`: it leaves out each site of D13's funnel until D13 has said KEEP, or has written its
 links, name and point (`point_type` recorded with `chain-done`). While D13 runs, nobody makes the discovery
@@ -108,7 +108,8 @@ number in a directory name is only a label; the import takes the round `export-m
 ## 2. ids: the item and the article
 
 **2.1 Leads** (Wikimedia, about four requests a site at one a second, half an hour for 387; resumable: run it
-again after an interruption). They stand in the question and are never an answer.
+again after an interruption; a site whose name or point changed since is read again). They stand in the
+question and are never an answer.
 
 ```bash
 $PY $I/run.py --lane ids candidates --findings $D/identity.jsonl

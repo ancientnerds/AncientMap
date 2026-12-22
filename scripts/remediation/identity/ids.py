@@ -256,6 +256,12 @@ def read_leads(
     )
 
 
+def searched_as(row: Mapping[str, Any]) -> dict[str, Any]:
+    """What a site's leads were looked up with. Another lane may change it (D13 gives a record its
+    ancient site's name and point): leads around the old place are none for the new one."""
+    return {key: row[key] for key in ("name", "lat", "lon")}
+
+
 def collect_candidates(
     path: Path,
     net: Fetcher,
@@ -264,16 +270,23 @@ def collect_candidates(
     now: Callable[[], str] = now_utc,
     sleep: Callable[[float], None] = time.sleep,
 ) -> dict[str, int]:
-    """Read the leads of every site not yet in `path` and append them, one line per site as it is
-    read: an interrupted run goes on where it stopped."""
-    known = {r["site_id"] for r in common.read_jsonl(path)} if path.exists() else set()
-    todo = [r for r in rows if r["id"] not in known]
+    """Read the leads of every site that `path` does not hold under its name and point of now, and
+    append them, one line per site as it is read: an interrupted run goes on where it stopped, and of
+    two lines of a site the last one counts (`web_questions`)."""
+    lines = common.read_jsonl(path) if path.exists() else []
+    known = {r["site_id"]: r["searched_as"] for r in lines}
+    todo = [r for r in rows if known.get(r["id"]) != searched_as(r)]
     path.parent.mkdir(parents=True, exist_ok=True)
     empty = 0
     for row in todo:
         leads = read_leads(net, row, sleep=sleep)
         empty += not leads
-        line = {"site_id": row["id"], "read_at": now(), "candidates": leads}
+        line = {
+            "site_id": row["id"],
+            "read_at": now(),
+            "searched_as": searched_as(row),
+            "candidates": leads,
+        }
         with path.open("a", encoding="utf-8", newline="\n") as fh:
             fh.write(json.dumps(line, ensure_ascii=False, sort_keys=True) + "\n")
     return {"sites": len(rows), "read": len(todo), "known": len(known), "without_a_lead": empty}
@@ -357,14 +370,15 @@ def web_questions(
         raise common.IdentityError(
             f"{path} does not exist: run `--lane ids candidates` first (the leads each question shows)"
         )
-    leads = {r["site_id"]: r["candidates"] for r in common.read_jsonl(path)}
+    by_id = common.rows_by_id(exported.shown)
+    last = {r["site_id"]: r for r in common.read_jsonl(path)}
+    leads = {s: r["candidates"] for s, r in last.items() if s in why and r["searched_as"] == searched_as(by_id[s])}  # fmt: skip
     missing = sorted(set(why) - set(leads))
     if missing:
         raise common.IdentityError(
-            f"{len(missing)} site(s) have no leads in {path}: run `--lane ids candidates` again with "
-            f"the same --findings: {missing[:3]}"
+            f"{len(missing)} site(s) have no leads in {path} under their name and point of now: run "
+            f"`--lane ids candidates` again with the same --findings: {missing[:3]}"
         )
-    by_id = common.rows_by_id(exported.shown)
     ext: dict[str, dict[str, list[str]]] = {}
     for e in exported.ext_ids:
         ext.setdefault(e["site_id"], {}).setdefault(e["kind"], []).append(e["value"])
