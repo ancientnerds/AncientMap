@@ -46,13 +46,15 @@ from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
 import httpx
 import requests
 import urllib3
-from requests.adapters import HTTPAdapter
+from requests.adapters import DEFAULT_CA_BUNDLE_PATH, HTTPAdapter
+from urllib3.util.ssl_ import create_urllib3_context
 
 #: Seconds between the starts of two turns of one queue.
 INTERVAL_SECONDS = 1.0
@@ -409,14 +411,31 @@ class _TimedPool(urllib3.HTTPSConnectionPool):
     ConnectionCls = _TimedConnection
 
 
+class _Adapter(HTTPAdapter):
+    """`requests`' adapter with timed connections and one TLS context for all of them: urllib3 makes
+    one per connection, and reading the certificates into it costs more than the connection."""
+
+    def init_poolmanager(
+        self, connections: int, maxsize: int, block: bool = False, **pool_kwargs: Any
+    ) -> None:
+        context = create_urllib3_context()  # it requires a valid certificate of the asked host
+        context.load_verify_locations(DEFAULT_CA_BUNDLE_PATH)
+        super().init_poolmanager(connections, maxsize, block, ssl_context=context, **pool_kwargs)
+        manager = self.poolmanager
+        manager.pool_classes_by_scheme = {**manager.pool_classes_by_scheme, "https": _TimedPool}
+
+    def cert_verify(self, conn: Any, url: str, verify: Any, cert: Any) -> None:
+        """The context holds the certificates: a path here would be read again for every connection."""
+        conn.cert_reqs = "CERT_REQUIRED"
+
+
 class RequestsWire(httpx.BaseTransport):
     """One request over `requests`' own connection pool: no redirect, no cookie jar, the headers of
     the httpx client. Its failures are httpx's, so a caller knows one family of errors."""
 
-    def __init__(self) -> None:
-        self._adapter = HTTPAdapter()
-        manager = self._adapter.poolmanager
-        manager.pool_classes_by_scheme = {**manager.pool_classes_by_scheme, "https": _TimedPool}
+    @cached_property
+    def _adapter(self) -> HTTPAdapter:
+        return _Adapter()  # at the first request: a page from the store needs none
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         limits = request.extensions.get("timeout", {})

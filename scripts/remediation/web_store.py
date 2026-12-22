@@ -11,6 +11,7 @@
 from it is found at import. An English Wikipedia article the shared cache holds is answered from there
 without a request (its plain text: no table, no infobox - `--page` reads the page itself). `batch` reads
 several pages in one process, `BATCH_AT_ONCE` at a time: most of a `read`'s work is starting Python.
+While `web_server.py` runs, it answers both commands (`web_client.py`), with the same output.
 
 `StoreClient` is the `httpx.Client` the lanes' client factories return (`opus_audit/quotes.http_client`,
 `research_web.client`, `l5/web.client`, `wc/answers.Client`, `fields/harvest.open_client`), so every
@@ -39,7 +40,16 @@ out. Two processes that ask for one URL at once make one request: the page's
 own turn is held over the fetch, and the second one finds the first one's version.
 """
 
+# ruff: noqa: E402
 from __future__ import annotations
+
+import sys
+
+if __name__ == "__main__":  # a running page server answers before the imports below are paid for
+    import web_client
+
+    if (_answered := web_client.ask(sys.argv[1:])) is not None:
+        raise SystemExit(_answered)
 
 import argparse
 import gzip
@@ -48,14 +58,14 @@ import json
 import os
 import re
 import shlex
-import sys
 import threading
 import zlib
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import urldefrag
@@ -80,6 +90,8 @@ AROUND_CHARS = 600
 MAX_CHARS = 6000
 #: The pages `batch` reads at a time: the queue paces the requests, this bounds the waiting threads.
 BATCH_AT_ONCE = 6
+#: The page texts a process keeps in memory (`page_text`).
+KEPT_TEXTS = 150
 
 #: Pleiades answers its HTML pages with a bot check since December 2026 and serves each place's data
 #: at an address of its own.
@@ -275,6 +287,14 @@ class NotRead(RuntimeError):
     """The page has no text here: the server's answer, or what the body is."""
 
 
+@cache
+def shared_wiki_cache() -> Path:
+    """The main checkout's Wikipedia cache; git is asked for the checkout once per process."""
+    from identity import common
+
+    return common.main_checkout() / IW.CACHE_SUBDIR
+
+
 def article_files(wiki_cache: Path, store: Store) -> dict[str, str]:
     """The files of the cache's English articles by title, redirects included. The index opens every
     page the cache holds, which takes seconds, so its titles are kept in the store, under the state of
@@ -305,10 +325,7 @@ def cached_article(url: str, wiki_cache: Path | None, store: Store) -> Reading |
     article = IW.url_page(page_url(url))
     if article is None or article[0] != "en":
         return None
-    if wiki_cache is None:
-        from identity import common
-
-        wiki_cache = common.main_checkout() / IW.CACHE_SUBDIR
+    wiki_cache = wiki_cache or shared_wiki_cache()
     name = hashlib.sha1(article[1].encode("utf-8"), usedforsecurity=False).hexdigest()
     path = wiki_cache / "en" / f"{name}.json"
     if not path.is_file():
@@ -329,6 +346,21 @@ def cached_article(url: str, wiki_cache: Path | None, store: Store) -> Reading |
     )
 
 
+_TEXTS: dict[str, Q.Source] = {}
+
+
+def page_text(content_type: str, body: bytes) -> Q.Source:
+    """`quotes.page_source`, its last `KEPT_TEXTS` readings kept while the process runs: the page
+    server is asked for one PDF many times, each time for other words."""
+    key = f"{content_type} {hashlib.sha256(body).hexdigest()}"
+    found = _TEXTS.get(key)
+    if found is None:
+        found = _TEXTS[key] = Q.page_source(content_type, body)
+        for old in list(_TEXTS)[:-KEPT_TEXTS]:
+            _TEXTS.pop(old, None)
+    return found
+
+
 def read(
     url: str, client: StoreClient, *, wiki_cache: Path | None = None, page: bool = False
 ) -> Reading:
@@ -340,7 +372,7 @@ def read(
     response = client.get(url) if kept is None else kept.response()
     if response.status_code != 200:
         raise NotRead(f"HTTP {response.status_code} from {response.url}")
-    source = Q.page_source(response.headers.get("Content-Type", ""), response.content)
+    source = page_text(response.headers.get("Content-Type", ""), response.content)
     if source.failure:
         way = f" - {PLEIADES}" if httpx.URL(url).host == "pleiades.stoa.org" else ""
         raise NotRead(f"{source.failure}: {source.detail}{way}")
@@ -463,10 +495,10 @@ def prefetch(urls: Iterable[str], client: StoreClient) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------------------ the CLI
-def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    parser.add_argument("--store", type=Path, help="another store root (default: the shared one)")
-    sub = parser.add_subparsers(dest="command", required=True)
+def parser() -> argparse.ArgumentParser:
+    commands = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    commands.add_argument("--store", type=Path, help="another store root (default: the shared one)")
+    sub = commands.add_subparsers(dest="command", required=True)
     one = sub.add_parser("read", help="print a page's text, or the passages around words")
     one.add_argument("--url", required=True)
     one.add_argument(
@@ -485,7 +517,7 @@ def _parser() -> argparse.ArgumentParser:
     many = sub.add_parser("prefetch", help="keep the Wikipedia pages the sites name (resumable)")
     many.add_argument("--sites", type=Path, required=True, help="titles.out of tools/titles.sql")
     sub.add_parser("status", help="the queue, the last hour's requests per host, the refusals")
-    return parser
+    return commands
 
 
 def _print(data: Any) -> None:
@@ -506,28 +538,29 @@ def read_one(args: argparse.Namespace, client: StoreClient) -> tuple[int, str]:
         return EXIT_NOT_READ, f"NOT READ: read: {exc}"
 
 
-def batch(lines: Iterable[str], client: StoreClient) -> int:
-    """`read` for every line of its options (as in a shell), printed in their order; a page that is not
+def batch(lines: Iterable[str], client: StoreClient, say: Callable[[str], None]) -> int:
+    """`read` for every line of its options (as in a shell), said in their order; a page that is not
     read says why and stops no other. The exit code is the highest one."""
-    parser = _parser()
+    commands = parser()
     pages = []
     for number, line in enumerate(lines, 1):
         if line.strip():
             try:
-                pages.append(parser.parse_args(["read", *shlex.split(line)]))
+                pages.append(commands.parse_args(["read", *shlex.split(line)]))
             except (SystemExit, ValueError) as exc:
                 raise StoreError(f"line {number} is no list of `read`'s options: {line}") from exc
     code = 0
     with ThreadPoolExecutor(BATCH_AT_ONCE) as pool:
         for number, (one, text) in enumerate(pool.map(lambda p: read_one(p, client), pages), 1):
-            print(f"===== {number} of {len(pages)}: {pages[number - 1].url}\n{text}\n", flush=True)
+            say(f"===== {number} of {len(pages)}: {pages[number - 1].url}\n{text}\n")
             code = max(code, one)
     return code
 
 
 def run(args: argparse.Namespace, client: StoreClient) -> int:
     if args.command == "batch":
-        return batch(sys.stdin.buffer.read().decode("utf-8").splitlines(), client)
+        lines = sys.stdin.buffer.read().decode("utf-8").splitlines()
+        return batch(lines, client, lambda text: print(text, flush=True))
     if args.command == "read":
         code, text = read_one(args, client)
         print(text, file=sys.stderr if code else sys.stdout)
@@ -551,7 +584,7 @@ def run(args: argparse.Namespace, client: StoreClient) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
-    args = _parser().parse_args(argv)
+    args = parser().parse_args(argv)
     try:
         with StoreClient(root=args.store) as client:
             return run(args, client)

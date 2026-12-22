@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import re
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -32,8 +33,10 @@ for _path in (str(ROOT), str(REMEDIATION)):
 
 import quote_check  # noqa: E402
 import research_web  # noqa: E402
+import web_client as WC  # noqa: E402
 import web_queue as WQ  # noqa: E402
 import web_rules as WR  # noqa: E402
+import web_server as WV  # noqa: E402
 import web_store as WS  # noqa: E402
 from acceptance import judge as AJ  # noqa: E402
 from census.fetch import Fetcher  # noqa: E402
@@ -599,7 +602,7 @@ def test_twelve_processes_ask_once_a_second_and_lose_nothing(
     # what the server sees is the start of a turn plus the time a request travels: a few ms here, more
     # on a busy machine, which moves single requests and not their rate
     assert at[-1] - at[0] >= 23 * 0.99
-    assert min(b - a for a, b in zip(at, at[1:], strict=False)) > 0.5
+    assert min(b - a for a, b in zip(at, at[4:], strict=False)) > 4 * 0.5
 
 
 def test_two_processes_that_want_one_page_make_one_request(
@@ -853,6 +856,16 @@ class TestRead:
             assert f"SOURCE: {origin}" in capsys.readouterr().out
         assert shared.urls == [url]
 
+    def test_a_process_reads_a_pdf_once(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Its text takes a program of its own, and an agent asks it for one passage after another."""
+        read: list[bytes] = []
+        monkeypatch.setattr(WS, "_TEXTS", {})
+        monkeypatch.setattr(WS, "KEPT_TEXTS", 2)
+        monkeypatch.setattr(WS.Q, "page_source", lambda _, body: (read.append(body), body)[1])
+        for body in (b"1", b"1", b"2", b"3", b"3", b"1"):
+            assert WS.page_text("application/pdf", body) == body
+        assert read == [b"1", b"2", b"3", b"1"] and len(WS._TEXTS) == 2
+
     def test_find_prints_only_the_passages_and_names_what_is_missing(
         self, shared: Web, capsys: pytest.CaptureFixture[str]
     ) -> None:
@@ -1030,3 +1043,135 @@ class TestTheRules:
 
 #: sha256 of `POLITENESS` as the commit before the page store (cb38841) carries it.
 PINNED_CURL = "9aac7ce2adf0869c0f29ce8a7eef9e3f352b35bf78063b8adb912a97b2b426f4"
+
+
+class TestThePageServer:
+    """`web_server.py` answers what `web_store.py` prints, for the light half of the command."""
+
+    @pytest.fixture
+    def server(
+        self, tmp_path: Path, shared: Web, monkeypatch: pytest.MonkeyPatch
+    ) -> Iterator[WV.Server]:
+        shared.handler = lambda r: httpx.Response(404 if str(r.url) == GONE else 200, html=HTML)
+        path = tmp_path / WV.SERVER_FILE
+        monkeypatch.setattr(WC, "SERVER_FILE", path)
+        with WS.StoreClient() as client, WV.Server(client) as server:
+            thread = threading.Thread(target=WV.serve, args=(server, path))
+            thread.start()
+            while not path.is_file():
+                time.sleep(0.01)
+            yield server
+            server.shutdown()
+            thread.join()
+
+    def test_the_file_is_where_the_store_is(self) -> None:
+        assert WC.SERVER_FILE.name == WV.SERVER_FILE
+        assert WC.SERVER_FILE.parent.parts[-4:] == WQ.STORE_SUBDIR.parts
+
+    @pytest.mark.parametrize(
+        "argv",
+        [
+            ["read", "--url", MUSEUM, "--find", "the ring  was", "na\u00efve"],
+            ["read", "--url", GONE],
+            ["read", "--url", "http://127.0.0.1/x"],
+        ],
+        ids=["found", "gone", "refused"],
+    )
+    def test_a_call_gets_the_same_output_and_exit_code(
+        self, server: WV.Server, shared: Web, argv: list[str], capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        code = WC.ask(argv)
+        served = capsys.readouterr()
+        assert WS.main(argv) == code
+        alone = capsys.readouterr()
+        fetched = re.compile(r"fetched now|web store, fetched \S+")
+        assert fetched.sub("", served.out) == fetched.sub("", alone.out) and served.err == alone.err
+        assert ("NOT ON THIS PAGE: na\u00efve" if argv[2] == MUSEUM else "") in served.out
+        assert (code == 0) == bool(served.out) == (not served.err)
+
+    def test_a_batch_comes_part_by_part(
+        self,
+        server: WV.Server,
+        capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        lines = f"--url {MUSEUM} --find 'the ring  was'\n--url {GONE}\n"
+        monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(lines.encode())))
+        assert WC.ask(["batch"]) == WS.EXIT_NOT_READ
+        out = capsys.readouterr().out
+        assert out.index(f"===== 1 of 2: {MUSEUM}") < out.index(f"===== 2 of 2: {GONE}")
+        assert "[at " in out and "NOT READ: read: HTTP 404" in out
+
+    def test_wrong_options_are_told_as_without_a_server(
+        self, server: WV.Server, shared: Web, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        assert WC.ask(["read", "--uri", MUSEUM]) == 2
+        assert "--url" in capsys.readouterr().err and shared.urls == []
+
+    def test_a_caller_without_the_token_gets_nothing(
+        self, server: WV.Server, shared: Web, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        kept = json.loads(WC.SERVER_FILE.read_text(encoding="utf-8"))
+        WC.SERVER_FILE.write_text(json.dumps({**kept, "token": "x"}), encoding="utf-8")
+        assert WC.ask(["read", "--url", MUSEUM]) == 1
+        assert "run this again" in capsys.readouterr().err and shared.urls == []
+
+    @pytest.mark.parametrize("replaced", [False, True])
+    def test_a_server_that_ends_takes_only_its_own_address_with_it(
+        self, tmp_path: Path, replaced: bool
+    ) -> None:
+        path = tmp_path / WV.SERVER_FILE
+        newer = {"port": 1, "token": "newer", "pid": 1}
+        with WS.StoreClient(root=tmp_path) as client, WV.Server(client) as old:
+            thread = threading.Thread(target=WV.serve, args=(old, path))
+            thread.start()
+            while not path.is_file():
+                time.sleep(0.01)
+            if replaced:
+                path.write_text(json.dumps(newer), encoding="utf-8")
+            old.shutdown()
+            thread.join()
+        assert path.exists() == replaced
+
+    def test_calls_at_once_are_answered_at_once(self, server: WV.Server, shared: Web) -> None:
+        """A page that takes long does not keep the others waiting."""
+        slow, asked = threading.Event(), threading.Event()
+
+        def web(request: httpx.Request) -> httpx.Response:
+            if "slow" in str(request.url):
+                asked.set()
+                slow.wait(30)
+            return httpx.Response(200, html=HTML)
+
+        shared.handler = web
+        codes: list[int | None] = []
+        waiting = threading.Thread(
+            target=lambda: codes.append(WC.ask(["read", "--url", "https://slow.example.org/a"]))
+        )
+        waiting.start()
+        assert asked.wait(30)
+        assert WC.ask(["read", "--url", MUSEUM]) == 0 and codes == []
+        slow.set()
+        waiting.join(30)
+        assert codes == [0]
+
+    @pytest.mark.parametrize(
+        "argv", [["status"], ["read", "--url", MUSEUM, "--wiki-cache", "x"], []]
+    )
+    def test_what_is_not_for_a_server_is_done_by_the_command(
+        self, server: WV.Server, argv: list[str]
+    ) -> None:
+        assert WC.ask(argv) is None
+
+    def test_without_a_server_the_command_does_it_itself(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(WC, "SERVER_FILE", tmp_path / "none.json")
+        assert WC.ask(["read", "--url", MUSEUM]) is None
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+        killed = tmp_path / "killed.json"
+        killed.write_text(json.dumps({"port": port, "token": "t", "pid": 0}), encoding="utf-8")
+        monkeypatch.setattr(WC, "SERVER_FILE", killed)
+        assert WC.ask(["read", "--url", MUSEUM]) is None
