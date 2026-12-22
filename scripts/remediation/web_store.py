@@ -1,6 +1,7 @@
 """The one page store of the remediation: every page is fetched once, for all lanes and worktrees.
 
     ./.venv/Scripts/python.exe scripts/remediation/web_store.py read --url URL [--find "words" ...]
+    ./.venv/Scripts/python.exe scripts/remediation/web_store.py batch < one line of `read`'s options per page
     ./.venv/Scripts/python.exe scripts/remediation/web_store.py refresh --url URL
     ./.venv/Scripts/python.exe scripts/remediation/web_store.py prefetch --sites titles.out
     ./.venv/Scripts/python.exe scripts/remediation/web_store.py status
@@ -8,7 +9,8 @@
 `read` is how an agent reads a page: it prints the page's text as the quote check reads it
 (`opus_audit/quotes.page_source`), or only the passages around the words asked for, so a quote copied
 from it is found at import. An English Wikipedia article the shared cache holds is answered from there
-without a request (its plain text: no table, no infobox - `--page` reads the page itself).
+without a request (its plain text: no table, no infobox - `--page` reads the page itself). `batch` reads
+several pages in one process, `BATCH_AT_ONCE` at a time: most of a `read`'s work is starting Python.
 
 `StoreClient` is the `httpx.Client` the lanes' client factories return (`opus_audit/quotes.http_client`,
 `research_web.client`, `l5/web.client`, `wc/answers.Client`, `fields/harvest.open_client`), so every
@@ -19,14 +21,16 @@ it takes its turn in the queue and is never kept.
 
 **What is kept:** a 200 answer the quote check can read (`quotes.page_kind`: HTML, JSON, a PDF, any
 other `text/*`). A refusal, a bot check (`quotes.is_bot_check`: some hosts answer it with HTTP 200), an
-error, a throttle and a transport failure never are, so asking again asks the web again; a picture, an archive or another download is not either (the image lanes keep
-their own files, and what no quote can be checked on would only fill the disk).
+error, a throttle and a transport failure never are, so asking again asks the web again; a picture, an
+archive or another download is not either (the image lanes keep their own files, and what no quote can
+be checked on would only fill the disk).
 
 **Layout** (`output/remediation/cache/web_store/` of the main checkout):
 
     pages/<2>/<38 hex>/<UTC time>.json      the fetch: url, status, final_url, hops, content_type,
                                             bytes, body_sha256, fetched_at
     pages/<2>/<38 hex>/<UTC time>.body.gz   its body
+    wiki_titles/<index state>.json          the titles of the shared Wikipedia cache, by file
     queue.sqlite3                           the queue's state and the request log
 
 A version is written once and never changed; the newest is served and `refresh` adds one, so what an
@@ -41,10 +45,15 @@ import argparse
 import gzip
 import hashlib
 import json
+import os
 import re
+import shlex
 import sys
+import threading
 import zlib
 from collections.abc import Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -66,8 +75,11 @@ from identity import wiki as IW  # noqa: E402 - the shared Wikipedia cache and i
 from opus_audit import quotes as Q  # noqa: E402
 
 PAGES = "pages"
+TITLES = "wiki_titles"
 AROUND_CHARS = 600
 MAX_CHARS = 6000
+#: The pages `batch` reads at a time: the queue paces the requests, this bounds the waiting threads.
+BATCH_AT_ONCE = 6
 
 #: Pleiades answers its HTML pages with a bot check since December 2026 and serves each place's data
 #: at an address of its own.
@@ -119,11 +131,15 @@ class Store:
     def __init__(self, root: Path | None = None) -> None:
         self._root = root
 
-    def directory(self, url: str) -> Path:
+    @property
+    def root(self) -> Path:
         if self._root is None:
             self._root = WQ.store_root()
+        return self._root
+
+    def directory(self, url: str) -> Path:
         key = Q.url_key(page_url(url))
-        return self._root / PAGES / key[:2] / key[2:40]
+        return self.root / PAGES / key[:2] / key[2:40]
 
     def load(self, url: str) -> Page | None:
         """The newest kept version of a page, or None. One that cannot be read, or whose body is not
@@ -259,12 +275,33 @@ class NotRead(RuntimeError):
     """The page has no text here: the server's answer, or what the body is."""
 
 
+def article_files(wiki_cache: Path, store: Store) -> dict[str, str]:
+    """The files of the cache's English articles by title, redirects included. The index opens every
+    page the cache holds, which takes seconds, so its titles are kept in the store, under the state of
+    the index file: a refreshed cache gets a new list."""
+    index = (wiki_cache / IW.INDEX_FILE).stat()
+    state = f"{wiki_cache.resolve()} {index.st_size} {index.st_mtime_ns}"
+    kept = store.root / TITLES / f"{hashlib.sha256(state.encode('utf-8')).hexdigest()[:16]}.json"
+    if not kept.is_file():
+        pages = IW.WikiIndex.load(wiki_cache).by_title
+        titles = {
+            t: p.path.name for (lang, t), p in pages.items() if lang == "en" and not p.missing
+        }
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        partial = kept.with_suffix(f".{os.getpid()}-{threading.get_ident()}.tmp")
+        RF.write_json(partial, titles)
+        with suppress(FileExistsError):  # another process made the same list meanwhile
+            partial.rename(kept)
+        partial.unlink(missing_ok=True)
+    return dict(json.loads(kept.read_text(encoding="utf-8")))
+
+
 def cached_article(url: str, wiki_cache: Path | None, store: Store) -> Reading | None:
     """An English Wikipedia article from the shared text cache, or None when the cache lacks it.
 
     Its file is named after the title a site gives (`tools/wiki_cache.py`). An article cached under
-    another title - a redirect - is only found in the whole index, which takes seconds, so that is
-    read last, before a request would be made."""
+    another title - a redirect - is only found in the whole index (`article_files`), so that is read
+    last, before a request would be made."""
     article = IW.url_page(page_url(url))
     if article is None or article[0] != "en":
         return None
@@ -277,10 +314,10 @@ def cached_article(url: str, wiki_cache: Path | None, store: Store) -> Reading |
     if not path.is_file():
         if store.load(url) is not None:
             return None
-        page = IW.WikiIndex.load(wiki_cache).for_url(page_url(url))
-        if page is None:
+        name = article_files(wiki_cache, store).get(article[1], "")
+        if not name:
             return None
-        path = page.path
+        path = wiki_cache / "en" / name
     data = json.loads(path.read_text(encoding="utf-8"))
     if data.get("missing"):
         return None
@@ -440,6 +477,9 @@ def _parser() -> argparse.ArgumentParser:
     one.add_argument("--max", type=int, default=MAX_CHARS, help="characters printed at most")
     one.add_argument("--page", action="store_true", help="the page itself, not the Wikipedia cache")
     one.add_argument("--wiki-cache", type=Path, help="default: the main checkout's")
+    sub.add_parser(
+        "batch", help="several pages at once: on stdin one line per page, `read`'s options"
+    )
     again = sub.add_parser("refresh", help="fetch one page again, as its newest version")
     again.add_argument("--url", required=True)
     many = sub.add_parser("prefetch", help="keep the Wikipedia pages the sites name (resumable)")
@@ -452,7 +492,46 @@ def _print(data: Any) -> None:
     print(json.dumps(data, ensure_ascii=False, indent=1))
 
 
+def read_one(args: argparse.Namespace, client: StoreClient) -> tuple[int, str]:
+    """What `read` prints for its options, or why it reads nothing, with its exit code."""
+    problem = refusal(args.url)
+    if problem is not None:
+        return EXIT_REFUSED, f"REFUSED: {problem}"
+    try:
+        reading = read(args.url, client, wiki_cache=args.wiki_cache, page=args.page)
+        return 0, render(args.url, reading, args.find, args.around, args.max)
+    except (WQ.WikimediaThrottled, WQ.HostThrottled) as exc:
+        return EXIT_THROTTLED, str(exc)
+    except (NotRead, StoreError, httpx.HTTPError) as exc:
+        return EXIT_NOT_READ, f"NOT READ: read: {exc}"
+
+
+def batch(lines: Iterable[str], client: StoreClient) -> int:
+    """`read` for every line of its options (as in a shell), printed in their order; a page that is not
+    read says why and stops no other. The exit code is the highest one."""
+    parser = _parser()
+    pages = []
+    for number, line in enumerate(lines, 1):
+        if line.strip():
+            try:
+                pages.append(parser.parse_args(["read", *shlex.split(line)]))
+            except (SystemExit, ValueError) as exc:
+                raise StoreError(f"line {number} is no list of `read`'s options: {line}") from exc
+    code = 0
+    with ThreadPoolExecutor(BATCH_AT_ONCE) as pool:
+        for number, (one, text) in enumerate(pool.map(lambda p: read_one(p, client), pages), 1):
+            print(f"===== {number} of {len(pages)}: {pages[number - 1].url}\n{text}\n", flush=True)
+            code = max(code, one)
+    return code
+
+
 def run(args: argparse.Namespace, client: StoreClient) -> int:
+    if args.command == "batch":
+        return batch(sys.stdin.buffer.read().decode("utf-8").splitlines(), client)
+    if args.command == "read":
+        code, text = read_one(args, client)
+        print(text, file=sys.stderr if code else sys.stdout)
+        return code
     if args.command == "status":
         _print(client.queue.status())
         return 0
@@ -464,13 +543,9 @@ def run(args: argparse.Namespace, client: StoreClient) -> int:
     if problem is not None:
         print(f"REFUSED: {problem}", file=sys.stderr)
         return EXIT_REFUSED
-    if args.command == "refresh":
-        response = client.refresh(args.url)
-        _print({"url": args.url, "status": response.status_code, "kept": is_page(response)})
-        return 0 if is_page(response) else EXIT_NOT_READ
-    reading = read(args.url, client, wiki_cache=args.wiki_cache, page=args.page)
-    print(render(args.url, reading, args.find, args.around, args.max))
-    return 0
+    response = client.refresh(args.url)
+    _print({"url": args.url, "status": response.status_code, "kept": is_page(response)})
+    return 0 if is_page(response) else EXIT_NOT_READ
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import io
 import json
 import re
 import sqlite3
@@ -48,6 +49,7 @@ from wc import answers as A  # noqa: E402
 
 ARTICLE = "https://en.wikipedia.org/wiki/Stonehenge"
 MUSEUM = "https://museum.example.org/stones"
+GONE = "https://museum.example.org/gone"
 HTML = "<html><title>t</title><p>The ring was raised in  2500 BC[2] by its builders.</p></html>"
 Handler = Callable[[httpx.Request], httpx.Response]
 
@@ -773,6 +775,24 @@ class TestRead:
         assert WS.main(["read", "--url", ARTICLE, "--wiki-cache", str(cache), "--page"]) == 0
         assert "SOURCE: fetched now" in capsys.readouterr().out and shared.urls == [ARTICLE]
 
+    def test_the_cache_s_titles_are_read_from_it_once_per_state(
+        self, tmp_path: Path, shared: Web, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Every page of the cache is opened for them, so a redirect asks for them once."""
+        cache = wiki_cache(tmp_path / "wiki")
+        load, loads = WS.IW.WikiIndex.load, []
+        monkeypatch.setattr(
+            WS.IW.WikiIndex, "load", lambda root: (loads.append(root), load(root))[1]
+        )
+        url = "https://en.wikipedia.org/wiki/Old_Sarum"
+        store = WS.Store(tmp_path / "store")
+        texts = {WS.cached_article(url, cache, store).text for _ in range(3)}
+        assert len(texts) == 1 and len(loads) == 1
+        assert not list(store.root.rglob("*.tmp"))
+        index = cache / WS.IW.INDEX_FILE
+        index.write_text(index.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        assert WS.cached_article(url, cache, store) is not None and len(loads) == 2
+
     def test_words_the_cached_text_lacks_are_not_called_missing_from_the_page(
         self, tmp_path: Path, shared: Web, capsys: pytest.CaptureFixture[str]
     ) -> None:
@@ -783,6 +803,45 @@ class TestRead:
         assert "NOT IN THE CACHED TEXT" in out and "--page" in out and "NOT ON THIS PAGE" not in out
         assert WS.main([*find, "--page"]) == 0
         assert "NOT ON THIS PAGE: Built by" in capsys.readouterr().out
+
+    def test_a_batch_reads_every_line_s_page_in_their_order(
+        self, shared: Web, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A page that is not read says so in its place, stops no other, and is the exit code."""
+        lines = [
+            f"--url {MUSEUM} --find 'the ring  was' \"nowhere's\"",
+            "",
+            f"--url {GONE}",
+            "--url http://127.0.0.1/x",
+            f"--url {MUSEUM} --max 5",
+        ]
+        shared.handler = lambda r: httpx.Response(404 if str(r.url) == GONE else 200, html=HTML)
+        monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO("\n".join(lines).encode())))
+        assert WS.main(["batch"]) == WS.EXIT_REFUSED
+        captured = capsys.readouterr()
+        parts = re.split(r"^===== ", captured.out, flags=re.MULTILINE)[1:]
+        assert [part.splitlines()[0] for part in parts] == [
+            f"1 of 4: {MUSEUM}", f"2 of 4: {GONE}", "3 of 4: http://127.0.0.1/x", f"4 of 4: {MUSEUM}",
+        ]  # fmt: skip
+        assert "NOT ON THIS PAGE: nowhere's" in parts[0] and "[at " in parts[0]
+        assert "NOT READ: read: HTTP 404" in parts[1]
+        assert "REFUSED: " in parts[2]
+        assert "[CUT at 5 of" in parts[3]
+        assert sorted(shared.urls) == sorted([MUSEUM, GONE]) and not captured.err
+
+    @pytest.mark.parametrize("line", ["https://a.org/x", "--url 'https://a.org/x", "--find x"])
+    def test_a_line_that_is_no_read_stops_the_batch_before_a_request(
+        self,
+        shared: Web,
+        line: str,
+        capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        stdin = io.TextIOWrapper(io.BytesIO(f"--url {MUSEUM}\n{line}\n".encode()))
+        monkeypatch.setattr("sys.stdin", stdin)
+        assert WS.main(["batch"]) == WS.EXIT_NOT_READ
+        assert f"line 2 is no list of `read`'s options: {line}" in capsys.readouterr().err
+        assert shared.urls == []
 
     def test_an_article_the_cache_lacks_is_read_live_once(
         self, tmp_path: Path, shared: Web, capsys: pytest.CaptureFixture[str]
