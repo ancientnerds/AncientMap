@@ -18,8 +18,8 @@ from the store, or fetched once and kept. Any other call (a query with `params`,
 it takes its turn in the queue and is never kept.
 
 **What is kept:** a 200 answer the quote check can read (`quotes.page_kind`: HTML, JSON, a PDF, any
-other `text/*`). A refusal, an error, a throttle and a transport failure never are, so asking again
-asks the web again; a picture, an archive or another download is not either (the image lanes keep
+other `text/*`). A refusal, a bot check (`quotes.is_bot_check`: some hosts answer it with HTTP 200), an
+error, a throttle and a transport failure never are, so asking again asks the web again; a picture, an archive or another download is not either (the image lanes keep
 their own files, and what no quote can be checked on would only fill the disk).
 
 **Layout** (`output/remediation/cache/web_store/` of the main checkout):
@@ -68,6 +68,10 @@ from opus_audit import quotes as Q  # noqa: E402
 PAGES = "pages"
 AROUND_CHARS = 600
 MAX_CHARS = 6000
+
+#: Pleiades answers its HTML pages with a bot check since December 2026 and serves each place's data
+#: at an address of its own.
+PLEIADES = "read and quote the place's own data, https://pleiades.stoa.org/places/<id>/json"
 
 EXIT_NOT_READ = 1
 EXIT_REFUSED = 2
@@ -173,6 +177,7 @@ def is_page(response: httpx.Response) -> bool:
         and "Retry-After" not in response.headers
         and "MediaWiki-API-Error" not in response.headers
         and Q.page_kind(response.headers.get("Content-Type", ""), response.content) != ""
+        and not Q.is_bot_check(response.content)
     )
 
 
@@ -300,7 +305,8 @@ def read(
         raise NotRead(f"HTTP {response.status_code} from {response.url}")
     source = Q.page_source(response.headers.get("Content-Type", ""), response.content)
     if source.failure:
-        raise NotRead(f"{source.failure}: {source.detail}")
+        way = f" - {PLEIADES}" if httpx.URL(url).host == "pleiades.stoa.org" else ""
+        raise NotRead(f"{source.failure}: {source.detail}{way}")
     origin = "fetched now" if kept is None else f"web store, fetched {kept.record['fetched_at']}"
     if str(response.url) != url:
         origin += f", final address {response.url}"

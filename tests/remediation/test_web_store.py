@@ -803,6 +803,31 @@ class TestRead:
         assert WS.main(["read", "--url", ARTICLE, "--page"]) == WS.EXIT_THROTTLED
         assert "THROTTLED" in capsys.readouterr().err
 
+    @pytest.mark.parametrize(
+        "title",
+        [
+            "Making sure you&#39;re not a bot!",
+            "Checking your browser - reCAPTCHA",
+            "Just a moment...",
+        ],
+    )
+    def test_a_bot_check_is_not_the_page(
+        self, title: str, shared: Web, capsys: pytest.CaptureFixture[str], tmp_path: Path
+    ) -> None:
+        """Pleiades answers it with HTTP 200: it was kept, and every reader got it for the page."""
+        shared.handler = lambda _: httpx.Response(
+            200, html=f'<html><head><title id="t"> {title}</title></head><p>Loading...</p></html>'
+        )
+        place = "https://pleiades.stoa.org/places/423025"
+        assert WS.main(["read", "--url", place]) == WS.EXIT_NOT_READ
+        said = capsys.readouterr().err
+        assert "a bot check, not the page" in said and "places/<id>/json" in said
+        with WS.StoreClient() as client:
+            seen = quote_check.self_check(place, "Loading...", client, tmp_path / "p")
+        assert not seen["ok"] and len(shared.asked) == 2  # asked again: it was not kept
+        shared.handler = lambda _: httpx.Response(200, html="<title>Browser games</title><p>a</p>")
+        assert WS.main(["read", "--url", place]) == 0
+
     def test_prefetch_is_resumable_and_names_its_failures(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:

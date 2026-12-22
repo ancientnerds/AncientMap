@@ -354,6 +354,14 @@ def test_a_pdf_the_extractor_cannot_read_is_unreadable_and_the_check_goes_on(
     assert check.quotes[0].detail == "application/pdf: pdftotext exit 1"
 
 
+def test_a_bot_check_is_unreadable_and_no_missing_quote(tmp_path: Path) -> None:
+    url = "https://example.org/place"
+    _page(tmp_path, url, b"<title>Making sure you&#39;re not a bot!</title><p>Loading</p>")
+    check = _check(tmp_path, (url, "Lindum Colonia"))
+    assert (check.quotes[0].outcome, check.quotes[0].detail) == (
+        Q.UNREADABLE, "a bot check, not the page")  # fmt: skip
+
+
 def test_a_page_of_another_content_type_is_unreadable(tmp_path: Path) -> None:
     url = "https://example.org/photo.jpg"
     _page(tmp_path, url, b"\xff\xd8\xff", content_type="image/jpeg")

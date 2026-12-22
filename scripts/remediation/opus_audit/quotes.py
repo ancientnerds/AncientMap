@@ -256,6 +256,21 @@ def page_kind(content_type: str, body: bytes) -> str:
     return "text" if media.startswith("text/") else ""
 
 
+#: The page a host answers instead of the one asked for, with HTTP 200, when it lets only a browser
+#: through (Anubis, Cloudflare, reCAPTCHA ...). It is known by its title.
+_BOT_CHECK = re.compile(
+    rb"<title[^>]*>\s*(?:making sure you[^<]{1,8}re not a bot|(?:checking|verifying) your browser|"
+    rb"just a moment\.\.\.|client challenge|security check|[^<]{0,40}verification required)",
+    re.IGNORECASE,
+)
+
+
+def is_bot_check(body: bytes) -> bool:
+    """Whether a body is a host's bot check and not the page asked for: no quote was looked for in
+    the page then, so it is unreadable and never "not found"."""
+    return _BOT_CHECK.search(body[:20_000]) is not None
+
+
 def page_source(
     content_type: str, body: bytes, pdf_text: Callable[[bytes], str] = pdftotext
 ) -> Source:
@@ -272,6 +287,8 @@ def page_source(
         media = content_type.split(";", 1)[0].strip().lower()
         return Source(failure=UNREADABLE, detail=media or "no Content-Type")
     html = kind == "html"
+    if html and is_bot_check(body):
+        return Source(failure=UNREADABLE, detail="a bot check, not the page")
     charset = _charset(content_type, body, html)
     try:
         codecs.lookup(charset)

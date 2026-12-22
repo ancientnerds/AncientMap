@@ -2,7 +2,31 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
-## Now (2026-12-22 00:40)
+## Now (2026-12-22 02:45)
+
+- **All nine tool branches are merged** (last: 9359e00 fields); after them 47bfebf (card canary: a seeded
+  hedge is one the description states too) and 4f18c1e (fields: eight Wikidata classes, phase words).
+  Whole suite green after the last merge. Left over: worktree `.worktrees/r-fields` and branch
+  `wip/d159-base` (both can go).
+- **WebSearch is the scarce resource**: about 100 a hour for all agents of the session together
+  (`C:/tmp/reopen-2026-12-21/searches.py HOURS` counts them). Every web fleet gets the note "at most one
+  search, never 'nothing found' for want of a search"; such questions stay unrecorded and are asked again.
+- **P2**: c1 verify 102 of 190 answered (fleets `wf_2ddd965b-740`, `wf_b417bf31-601`); c3 verify 226 asked
+  (`wf_c127f5e9-913`); c2 verify exported, 226, no fleet yet (`brief-fleet.js` with
+  `cat drivers/cards/briefs/wb-shorts-c2-2026-12-22-{batch}.txt`, 29 batches). After verify:
+  `card_step.py RUN` imports and goes on.
+- **P3**: flow C round r1 (`wf_0ef865b8-c56`, 90 of 152); flow A `wn-2026-12-22-a1-w` exported (49 batches),
+  not asked; flow B prepared, not exported.
+- **P4**: D13 pilot answered and re-checked, an independent agent checks it (`drivers/d13/spotcheck/PILOT.json`);
+  round r2 exported (87 batches, 431 sites), waits for that. ids: `candidates` is running (270 of 922).
+- **P5**: run `fields/wd5s/2026-12-22` built for the 1,125 sites outside D13 (`SITES-2026-12-22-w1.jsonl`),
+  1,102 asked in 184 batches (`handoff/fields-wd5s-2026-12-22-r0`); 8 pilot batches run (`wf_4d68e3ca-0b0`).
+  The 272 D13 sites follow under a later label.
+- **P6**: part A check of 497 main pictures (`wf_99cda031-32b`); part B (128 credits) B1 to B3 running.
+- **P7**: plan step-001 accepted by the review (37 sites, 0 refused); phase C after today's drill.
+- No production write yet. Backup and drill, then the first write, from about 04:45 UTC.
+
+## Earlier (2026-12-22 00:40)
 
 - **P1 done**: 4,866 of 4,866 sites reviewed (`final-2026-12-21/review/REVIEW.jsonl`, imported,
   pruned). `goal_status.py` at 00:11: open cards 1,813, descriptions 1,638, identity/duplicate/scope
