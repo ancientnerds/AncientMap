@@ -13,6 +13,7 @@ killed server leaves the file behind; a call that finds nobody there does the wo
 
 from __future__ import annotations
 
+import argparse
 import hmac
 import io
 import json
@@ -21,7 +22,7 @@ import secrets
 import socketserver
 import sys
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
@@ -99,7 +100,9 @@ def serve(server: Server, path: Path) -> None:
             path.unlink()  # else a newer server has taken over, and the calls go there
 
 
-def main() -> int:
+def main(argv: Sequence[str] | None = None) -> int:
+    about = "Answer web_store.py read and batch for the whole machine until it is stopped."
+    argparse.ArgumentParser(description=about).parse_args(argv)  # no option but --help
     with WS.StoreClient() as client, Server(client) as server:
         print(f"page server on port {server.server_address[1]}", flush=True)
         try:

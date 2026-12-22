@@ -37,7 +37,11 @@ from typing import Any
 
 _HERE = Path(__file__).resolve()
 ROOT = _HERE.parents[3]
-for _path in (ROOT / "scripts" / "remediation", ROOT / "scripts" / "remediation" / "gallery_audit"):
+for _path in (
+    ROOT,
+    ROOT / "scripts" / "remediation",
+    ROOT / "scripts" / "remediation" / "gallery_audit",
+):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 

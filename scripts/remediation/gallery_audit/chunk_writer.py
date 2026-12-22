@@ -55,7 +55,7 @@ from typing import Any
 
 _HERE = Path(__file__).resolve()
 ROOT = _HERE.parents[3]
-for _path in (ROOT / "scripts" / "remediation", _HERE.parent):
+for _path in (ROOT, ROOT / "scripts" / "remediation", _HERE.parent):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
@@ -67,7 +67,7 @@ from mechanical.plan import UUID_RE  # noqa: E402
 from persist_verdicts import OutcomeUnknown  # noqa: E402
 from prod_write import pin_line  # noqa: E402
 
-from pipeline.lyra.site_key import site_key_sql  # noqa: E402  (repo root: mechanical.apply)
+from pipeline.lyra.site_key import site_key_sql  # noqa: E402
 
 CURATED_SOURCE = "ancient_nerds"
 #: The one other source a lane may write, and only its match keys (`KEY_ONLY_SOURCES`): the eleven

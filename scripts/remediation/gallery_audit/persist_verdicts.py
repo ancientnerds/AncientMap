@@ -67,8 +67,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-if str(ROOT / "scripts" / "remediation") not in sys.path:
-    sys.path.insert(0, str(ROOT / "scripts" / "remediation"))
+for _path in (ROOT, ROOT / "scripts" / "remediation"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 #: The production transport, the timeout rule and the pin format live in `prod_write.py` since
 #: 2026-09-22 - moved there from this module so the mechanical lanes use the same code. The UUID
