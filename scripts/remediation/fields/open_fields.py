@@ -13,15 +13,22 @@ takes a list of sites and asks each of them, in one question, every field that i
   may be replaced then: the finding and its quote are the reason on record, in the question, in the
   re-check and in the journal. A wrong location asks the country too. A finding about a value that was
   written after the review read the site is stale and is not used (counted);
-* `unsourced-point` - no lane sourced the point and the last pass that asked it kept none.
+* `unsourced-point` - no lane sourced the point and the last pass that asked it kept none;
+* `place-refused` - an earlier run of this lane answered the point or the country and could not write
+  it because the two would not have agreed: when one of them is asked again, both are.
 
-The name is not asked, and nothing is asked twice: a field an earlier run of this lane decided for
-the same reason (and the same finding) is left out - but an answer the re-check rejected is asked once
-more, because the reject often names the better value and cannot write it. Quotes that earlier passes found for a field are
-shown with what became of them; for a record that was moved they are the old place's and are not.
+The name is not asked, and nothing settled is asked twice: a question (a field, its reason and its
+finding) is settled when its value was written or kept, when no source was found, or when it was
+asked `ASKED_AT_MOST` times. It is asked once more when the re-check rejected the answer (the reject
+often names the better value), when the field was held, and when the write refused the value. A
+confirmed value no wave has planned yet waits for its write (`not-yet-written`). A field of a moved
+record whose `referent-changed` question is settled is opened by the next reason that holds: a later
+review speaks of the new place. Quotes that earlier passes found for a field are shown with what
+became of them; for a moved record only those found since the move.
 
-**A point that is no point.** A road, a wall, an aqueduct, a canal or a region has no one point: it is
-not asked, it stays, and `LEFT_POINTS.jsonl` of the run carries it to the owner list.
+**A point that is no point.** A road, a wall, an aqueduct, a canal, a frontier or a region has no one
+point: it is not asked, it stays, and `LEFT_POINTS.jsonl` of the run carries it to the owner list. The
+type of a moved record, or one a review calls wrong, does not decide this: the item's classes do.
 
     open_fields.py export --out RUN
         what `population.py export` writes, NAMES.jsonl (the names on record) and WRITTEN.jsonl (when
@@ -95,10 +102,20 @@ MIXED_TYPE = "Reservoir/aqueduct/canal"
 #: Classes of an item that is an area, beside `bcases.classify.LINEAR_OR_AREAL_WORDS`.
 AREA = re.compile(r"\b(region|valley|defen[cs]e line|geographic(al)? area)\b")
 #: Classes that frame a site and say nothing of its shape: a ruined city that is a park has a point.
+#: So do the table's `generic` classes ("archaeological site", "Kulturdenkmal", "ruins").
 FRAMES = re.compile(r"\b(world heritage site|(archaeological|historical) park|grave field)\b")
+#: The class of a place somebody dug: beside it a park is a frame too (the national park of Mamshit is
+#: the city), alone it is an area.
+DUG = re.compile(r"\b(archaeological|maya) site\b")
+PARK = re.compile(r"\b((national|regional) park|protected area|natura 2000)\b")
 EARLIER_SHOWN, EARLIER_CHARS = 5, 400
-#: How often a question is asked when the re-check rejects its answer.
+#: How often a question is asked when its answer was rejected, held or refused by the write.
 ASKED_AT_MOST = 2
+#: The refusals of the write plan that say the point and the country would not agree.
+PLACE_REFUSALS = ("country-changes", "country-and-point")
+PLACE = ("coordinates", "country")
+#: Why a question is not asked again.
+SETTLED, WAITING = "asked-before", "not-yet-written"
 
 NAMES_SQL = """\
 SELECT n.site_id::text AS site_id, json_agg(DISTINCT n.name ORDER BY n.name) AS names
@@ -113,7 +130,7 @@ SELECT c.row_pk AS site_id, c.column_name,
   FROM remediation_change_log c
   JOIN unified_sites u ON u.id::text = c.row_pk
  WHERE c.table_name = 'unified_sites' AND u.source_id = 'ancient_nerds'
-   AND c.column_name IN ('lat', 'lon', 'period_start', 'site_type', 'source_url', 'country')
+   AND c.column_name IN ('lat', 'lon', 'period_start', 'site_type', 'source_url', 'country', 'name')
  GROUP BY c.row_pk, c.column_name
  ORDER BY 1, 2"""
 
@@ -158,6 +175,10 @@ def history_runs(fields_dir: Path, mine: Path) -> list[str]:
     return [*HISTORY_RUNS, *later]
 
 
+#: (site, field, why, the source of the finding when it has a quote)
+Question = tuple[str, str, str, str | None]
+
+
 @dataclass(frozen=True)
 class Inputs:
     """Everything the fields of a site are opened from."""
@@ -173,11 +194,17 @@ class Inputs:
     decided: Mapping[tuple[str, str], Mapping[str, Any]]
     #: (site, field) -> the quotes found for it, newest first
     quotes: Mapping[tuple[str, str], Sequence[Mapping[str, str]]]
-    #: (site, field, why, finding) an earlier run of this lane settled (`_settled`)
-    asked: frozenset[tuple[str, str, str, str | None]]
+    #: (site, field, why, finding) an earlier run of this lane settled -> `SETTLED` or `WAITING`
+    asked: Mapping[Question, str]
+    #: site -> the finding of the last run of this lane whose point or country was refused
+    refused_places: Mapping[str, Mapping[str, Any]]
+    #: site -> the source of the last `referent-changed` finding a run of this lane asked about
+    moves: Mapping[str, str]
 
 
-def _became(attempt: Mapping[str, Any], decision: Mapping[str, Any] | None) -> str:
+def _became(
+    attempt: Mapping[str, Any], decision: Mapping[str, Any] | None, refusal: str | None
+) -> str:
     """What an earlier answer came to, in words for the question."""
     answer = attempt["answer"]
     said = f"answered {answer['decision']} {answer.get('period_name') or answer['value']!r}"
@@ -186,11 +213,15 @@ def _became(attempt: Mapping[str, Any], decision: Mapping[str, Any] | None) -> s
     check = (decision or {}).get("adversarial")
     if check and "original" in check and check["original"]["round"] == attempt["round"]:
         return f"{said}, not confirmed by the re-check: {check['reason']}"
+    if refusal is not None and decision is not None and decision["round"] == attempt["round"]:
+        return f"{said}, confirmed, but its write was refused: {refusal}"
     return said
 
 
 def _found_quotes(
-    run: Path, decisions: Mapping[tuple[str, str], Mapping[str, Any]]
+    run: Path,
+    decisions: Mapping[tuple[str, str], Mapping[str, Any]],
+    refusals: Mapping[tuple[str, str], str],
 ) -> Iterable[tuple[tuple[str, str], dict[str, str]]]:
     for attempt in reversed(POP._read_jsonl(run / HO.ATTEMPTS_FILE)):
         cell = (attempt["site_id"], attempt["field"])
@@ -201,25 +232,90 @@ def _found_quotes(
                     {
                         "url": quote["source"],
                         "quote": quote["quote"][:EARLIER_CHARS],
-                        "became": _became(attempt, decisions.get(cell))[:EARLIER_CHARS],
+                        "became": _became(attempt, decisions.get(cell), refusals.get(cell))[
+                            :EARLIER_CHARS
+                        ],
                     },
                 )
 
 
-def _settled(
-    asked: Mapping[tuple[str, str, str, str | None], Sequence[Mapping[str, Any]]],
-) -> frozenset[tuple[str, str, str, str | None]]:
-    """The questions the runs of this lane need not ask again: each one's decisions, less a question
-    whose only answer the re-check rejected."""
-    return frozenset(
-        question
-        for question, decisions in asked.items()
-        if len(decisions) >= ASKED_AT_MOST or not _rejected(decisions[-1])
-    )
+@dataclass(frozen=True)
+class Written:
+    """What the waves of one run did: the sites of its accepted steps, and the fields a plan refused."""
+
+    sites: frozenset[str]
+    refusals: Mapping[tuple[str, str], str]
 
 
-def _rejected(decision: Mapping[str, Any]) -> bool:
-    return (decision.get("adversarial") or {}).get("verdict") == AD.REJECT
+NOT_PLANNED = Written(frozenset(), {})
+
+
+def read_written(fields_dir: Path) -> dict[str, Written]:
+    """`{run: Written}` of the lane's waves, from each step's SKIPPED.jsonl (`plan.py step`)."""
+    sites: dict[str, set[str]] = {}
+    refusals: dict[str, dict[tuple[str, str], str]] = {}
+    for path in sorted((fields_dir / RULE.stage / "write").glob("*/WAVE.json")):
+        wave = json.loads(path.read_text(encoding="utf-8"))
+        run = f"{RULE.stage}/{Path(wave['run']).name}"
+        for number, planned in enumerate(wave["steps"], start=1):
+            skipped = path.parent / f"s{number:03d}" / "SKIPPED.jsonl"
+            if not skipped.exists():
+                continue  # the step was not planned yet
+            done, refused = sites.setdefault(run, set()), refusals.setdefault(run, {})
+            if (skipped.parent / "ACCEPTED.json").exists():
+                done.update(planned)
+            for cell in [cell for cell in refused if cell[0] in planned]:
+                del refused[cell]  # a later wave of the run planned the site again
+            for row in POP._read_jsonl(skipped):
+                field = "coordinates" if row["column"] in ("lat", "lon", "geom") else row["column"]
+                said = f"{row['reason']}: {row['note']}"
+                refused.setdefault((row["site_id"], field), said)
+    return {run: Written(frozenset(ids), refusals[run]) for run, ids in sites.items()}
+
+
+def _state(decision: Mapping[str, Any], written: Written) -> str | None:
+    """`SETTLED` or `WAITING` for the decision of a question, None when it may be asked again: the
+    re-check rejected it, the field was held (an owner's veto is an answer), or the write refused it."""
+    if (decision.get("adversarial") or {}).get("verdict") == AD.REJECT:
+        return None
+    if decision["decision"] == HO.HELD:
+        return SETTLED if decision["via"] == AD.OWNER else None
+    if decision["decision"] != A.REPLACE:
+        return SETTLED
+    if (decision["site_id"], decision["field"]) in written.refusals:
+        return None
+    return SETTLED if decision["site_id"] in written.sites else WAITING
+
+
+def _settled(asked: Mapping[Question, Sequence[str | None]]) -> dict[Question, str]:
+    """The questions the runs of this lane need not ask again, from the state of each one's answers."""
+    return {
+        question: states[-1] or SETTLED
+        for question, states in asked.items()
+        if states[-1] is not None or len(states) >= ASKED_AT_MOST
+    }
+
+
+def _refused_place(
+    site: str, run: str, rows: Mapping[tuple[str, str], Mapping[str, Any]], written: Written
+) -> dict[str, Any] | None:
+    """The finding of a run whose point or country the write refused because the two would not have
+    agreed, with what the run said of both; None when it refused neither for that."""
+    said = [written.refusals.get((site, field), "") for field in PLACE]
+    refused = next((text for text in said if text.split(":")[0] in PLACE_REFUSALS), None)
+    if refused is None:
+        return None
+    parts, quotes = [refused], []
+    for field in PLACE:
+        decision = rows.get((site, field))
+        if decision is None:
+            parts.append(f"{field} was not asked")
+        elif decision["decision"] == A.REPLACE:
+            parts.append(f"{field} {decision['value']!r} was confirmed")
+            quotes += [{"url": q["source"], "quote": q["quote"]} for q in decision["quotes"]]
+        else:
+            parts.append(f"{field} {decision['decision']}: {decision['reasoning'][:EARLIER_CHARS]}")
+    return {"source": f"lane {run}", "text": "; ".join(parts), "quotes": quotes}
 
 
 def read_inputs(
@@ -227,23 +323,41 @@ def read_inputs(
 ) -> Inputs:
     decided: dict[tuple[str, str], Mapping[str, Any]] = {}
     quotes: dict[tuple[str, str], list[dict[str, str]]] = {}
-    asked: dict[tuple[str, str, str, str | None], list[Mapping[str, Any]]] = {}
-    runs = history_runs(fields_dir, out)
-    for name in runs:
+    asked: dict[Question, list[str | None]] = {}
+    places: dict[str, Mapping[str, Any]] = {}
+    moves: dict[str, str] = {}
+    waves = read_written(fields_dir)
+    for name in history_runs(fields_dir, out):
         run = fields_dir / name
         rows = {(d["site_id"], d["field"]): d for d in POP._read_jsonl(run / HO.DECISIONS_FILE)}
         decided.update(rows)
+        written = waves.get(name, NOT_PLANNED)
+        lines = HO.read_classified(run) if name.startswith(f"{RULE.stage}/") else {}
+        for site, line in lines.items():
+            for opened in line["open"].values():
+                if opened["why"] == POP.WHY_REFERENT and moves.get(site) != _source(opened):
+                    # what was found before is about the place the record named then
+                    quotes = {cell: q for cell, q in quotes.items() if cell[0] != site}
+                    moves[site] = _source(opened)
+            for field, opened in line["open"].items():
+                if (site, field) not in rows:
+                    continue
+                state = _state(rows[(site, field)], written)
+                asked.setdefault(_question(site, field, opened), []).append(state)
+                if rows[(site, field)]["stored"] is None and opened["why"] != POP.WHY_EMPTY:
+                    # whatever else opened it, an empty field was asked for a value
+                    empty = _question(site, field, {"why": POP.WHY_EMPTY, "finding": None})
+                    asked.setdefault(empty, []).append(state)
+            if any((site, field) in rows for field in PLACE):
+                place = _refused_place(site, name, rows, written)
+                places.pop(site, None)
+                if place is not None:
+                    places[site] = place
         mine: dict[tuple[str, str], list[dict[str, str]]] = {}
-        for cell, quote in _found_quotes(run, rows):
+        for cell, quote in _found_quotes(run, rows, written.refusals):
             mine.setdefault(cell, []).append(quote)
         for cell, found in mine.items():
             quotes[cell] = [*found, *quotes.get(cell, [])]
-        if name.startswith(f"{RULE.stage}/"):
-            for site, line in HO.read_classified(run).items():
-                for field, opened in line["open"].items():
-                    if (site, field) in rows:
-                        question = _question(site, field, opened)
-                        asked.setdefault(question, []).append(rows[(site, field)])
     return Inputs(
         stored=C.read_stored(out),
         made=POP.read_made(out),
@@ -258,6 +372,8 @@ def read_inputs(
         decided=decided,
         quotes={cell: _distinct(found) for cell, found in quotes.items()},
         asked=_settled(asked),
+        refused_places=places,
+        moves=moves,
     )
 
 
@@ -269,15 +385,18 @@ def _distinct(quotes: Sequence[Mapping[str, str]]) -> list[Mapping[str, str]]:
 
 
 # ------------------------------------------------------------------------------ the open fields
-def _question(site: str, field: str, opened: Mapping[str, Any]) -> tuple[str, str, str, str | None]:
+def _source(opened: Mapping[str, Any]) -> str:
+    return str(opened["finding"]["source"])
+
+
+def _question(site: str, field: str, opened: Mapping[str, Any]) -> Question:
     """What makes two questions the same: the field, its reason and the finding that has a quote."""
     finding = opened["finding"]
     return site, field, opened["why"], finding["source"] if finding and finding["quotes"] else None
 
 
-def _written_since(site: str, field: str, inputs: Inputs, read_at: str) -> bool:
-    """Whether the field was written after the review read it: its finding is of the old value."""
-    columns = POP.FIELD_COLUMNS.get(field, (field,))
+def _written_since(site: str, columns: Iterable[str], inputs: Inputs, read_at: str) -> bool:
+    """Whether one of the columns was written after the review read the site."""
     times = [inputs.written[(site, c)] for c in columns if (site, c) in inputs.written]
     read = datetime.fromisoformat(read_at)
     return any(datetime.fromisoformat(at) > read for at in times)
@@ -286,7 +405,9 @@ def _written_since(site: str, field: str, inputs: Inputs, read_at: str) -> bool:
 def review_finding(
     site: str, field: str, inputs: Inputs, skipped: Counter[str]
 ) -> tuple[str, dict[str, Any]] | None:
-    """The latest review's `(status, finding)` on `field`, or None when it has none that holds."""
+    """The latest review's `(status, finding)` on `field`, or None when it has none that holds: the
+    value was written after the review read it, or the record was moved then (D13 writes the name and
+    the source link) and the finding is of the old place."""
     row = inputs.review.get(site)
     if row is None:
         return None
@@ -295,7 +416,10 @@ def review_finding(
         return None
     if field == "country" and found["status"] != WRONG:
         return None
-    if _written_since(site, field, inputs, row["read_at"]):
+    columns = [*POP.FIELD_COLUMNS.get(field, (field,))]
+    if site in inputs.referents:
+        columns += ["name", "source_url"]
+    if _written_since(site, columns, inputs, row["read_at"]):
         skipped[f"stale-finding:{field}"] += 1
         return None
     text = f"{found['status']}: {found.get('detail') or 'no detail'}"
@@ -305,7 +429,8 @@ def review_finding(
     finding = {
         "source": f"site review, round {row['round']}, read {row['read_at'][:10]}",
         "text": text,
-        "quotes": [{"url": inputs.review_file, "quote": quote}] if quote else [],
+        # the review reads a packet of our own, no page: the quote has no address
+        "quotes": [{"url": None, "file": inputs.review_file, "quote": quote}] if quote else [],
     }
     return found["status"], finding
 
@@ -337,44 +462,77 @@ def _unsourced_point(site: str, inputs: Inputs) -> bool:
     )
 
 
-def opened_fields(site: str, inputs: Inputs, skipped: Counter[str]) -> dict[str, dict[str, Any]]:
-    """`{field: {"why", "wd1", "made", "finding", "earlier"}}` of one site, in the order asked."""
-    stored = inputs.stored[site]
+def _reasons(
+    site: str, field: str, inputs: Inputs, skipped: Counter[str]
+) -> list[tuple[str, dict[str, Any] | None]]:
+    """Why `field` is open, the reason that goes first first. A moved record has two: the move, and -
+    once that question is settled - what opens any other field."""
     moved = inputs.referents.get(site)
-    out: dict[str, dict[str, Any]] = {}
-    for field in C.ASKED_FIELDS:
-        reviewed = review_finding(site, field, inputs, skipped)
-        status, finding = reviewed or (None, None)
-        if moved is not None and field in REFERENT_FIELDS:
-            why, finding = POP.WHY_REFERENT, referent_finding(moved)
-        elif field in C.FIELDS and POP.is_empty(field, stored):
-            why = POP.WHY_EMPTY
-        elif status in (WRONG, UNCLEAR):
-            why = POP.WHY_REVIEW_WRONG if status == WRONG else POP.WHY_REVIEW_UNCLEAR
-        elif field == "coordinates" and _unsourced_point(site, inputs):
-            why, finding = POP.WHY_UNSOURCED_POINT, None
-        else:
-            continue
-        earlier = [] if moved is not None else list(inputs.quotes.get((site, field), ()))
-        opened = {"why": why, "wd1": None, "made": None, "finding": finding, "earlier": earlier}
-        if _question(site, field, opened) in inputs.asked:
-            skipped[f"asked-before:{field}"] += 1
-            continue
-        out[field] = opened
+    status, finding = review_finding(site, field, inputs, skipped) or (None, None)
+    out: list[tuple[str, dict[str, Any] | None]] = []
+    if moved is not None and field in REFERENT_FIELDS:
+        out.append((POP.WHY_REFERENT, referent_finding(moved)))
+    if field in C.FIELDS and POP.is_empty(field, inputs.stored[site]):
+        out.append((POP.WHY_EMPTY, finding))
+    elif status in (WRONG, UNCLEAR):
+        why = POP.WHY_REVIEW_WRONG if status == WRONG else POP.WHY_REVIEW_UNCLEAR
+        out.append((why, finding))
+    elif field == "coordinates" and moved is None and _unsourced_point(site, inputs):
+        out.append((POP.WHY_UNSOURCED_POINT, None))
     return out
 
 
-def no_one_point(line: Mapping[str, Any]) -> str | None:
-    """Why the site has no one point - a line or an area on the map -, or None."""
-    site_type = line["fields"]["site_type"]["stored"]
+def opened_fields(site: str, inputs: Inputs, skipped: Counter[str]) -> dict[str, dict[str, Any]]:
+    """`{field: {"why", "wd1", "made", "finding", "earlier"}}` of one site, in the order asked."""
+    moved = inputs.referents.get(site)
+    # of a moved record only the quotes found since a run of this lane asked about the move
+    since = moved is None or inputs.moves.get(site) == referent_finding(moved)["source"]
+    out: dict[str, dict[str, Any]] = {}
+
+    def entry(field: str, why: str, finding: Mapping[str, Any] | None) -> dict[str, Any]:
+        earlier = list(inputs.quotes.get((site, field), ())) if since else []
+        return {"why": why, "wd1": None, "made": None, "finding": finding, "earlier": earlier}
+
+    for field in C.ASKED_FIELDS:
+        states = []
+        for why, finding in _reasons(site, field, inputs, skipped):
+            opened = entry(field, why, finding)
+            state = inputs.asked.get(_question(site, field, opened))
+            if state is None:
+                out[field] = opened
+                break
+            states.append(state)
+        else:
+            if states:
+                skipped[f"{WAITING if WAITING in states else SETTLED}:{field}"] += 1
+    place = inputs.refused_places.get(site)
+    if place is not None and since and any(field in out for field in PLACE):
+        for field in PLACE:
+            out.setdefault(field, entry(field, POP.WHY_PLACE_REFUSED, place))
+    return {field: out[field] for field in C.ASKED_FIELDS if field in out}
+
+
+def no_one_point(line: Mapping[str, Any], *, trust_type: bool = True) -> str | None:
+    """Why the site has no one point - a line or an area on the map -, or None. `trust_type`: whether
+    the stored type is the record's own (not of the place it named before, and no review calls it
+    wrong)."""
+    entry = line["fields"]["site_type"]
+    site_type = entry["stored"] if trust_type else None
     if site_type in LINEAR_TYPES or (
         site_type == MIXED_TYPE and is_linear_or_areal_class(str(line["name"]))
     ):
         return f"the site type is {site_type}"
-    labels = [str(c["label"]) for c in line["fields"]["site_type"]["evidence"].get("classes", [])]
-    shapes = [label for label in labels if not FRAMES.search(label.lower())]
-    if shapes and all(is_linear_or_areal_class(x) or AREA.search(x.lower()) for x in shapes):
-        return f"its Wikidata item is a {', '.join(labels)}"
+    classes = [(str(c["label"]), c["kind"]) for c in entry["evidence"].get("classes", [])]
+    dug = any(DUG.search(label.lower()) for label, _ in classes)
+    shapes = [
+        label.lower()
+        for label, kind in classes
+        if kind != "generic"
+        and not FRAMES.search(label.lower())
+        and not (dug and PARK.search(label.lower()))
+    ]
+    if shapes and all(is_linear_or_areal_class(x) or AREA.search(x) for x in shapes):
+        return f"its Wikidata item is a {', '.join(label for label, _ in classes)}"
     return None
 
 
@@ -430,9 +588,12 @@ def build(
         elif inputs.stored[site]["scope_status"] == "retired":
             bad.append(f"{site}: retired")
         else:
-            opened[site] = opened_fields(site, inputs, skipped)
+            passed: Counter[str] = Counter()
+            opened[site] = opened_fields(site, inputs, passed)
+            skipped.update(passed)
             if not opened[site]:
-                bad.append(f"{site}: nothing open and nothing flagged")
+                left_out = f" ({', '.join(sorted(passed))})" if passed else ""
+                bad.append(f"{site}: nothing open and nothing flagged{left_out}")
     if bad:
         raise OpenFieldsError("the listed site(s) cannot be asked: " + "; ".join(bad))
     spellings = sorted({str(site["country"]) for site in H.read_sites(root) if site["country"]})
@@ -443,7 +604,9 @@ def build(
         site = str(line["site_id"])
         mine = dict(opened[site])
         moved = inputs.referents.get(site)
-        reason = no_one_point(line) if "coordinates" in mine else None
+        doubted = mine.get("site_type", {}).get("why") == POP.WHY_REVIEW_WRONG
+        own_type = moved is None and not doubted
+        reason = no_one_point(line, trust_type=own_type) if "coordinates" in mine else None
         if reason is not None:
             point = mine.pop("coordinates")
             finding = point["finding"]
@@ -464,6 +627,8 @@ def build(
         return {
             "asked": [field for field in C.ASKED_FIELDS if field in mine],
             "open": mine,
+            # the Wikipedia cache may hold the old place's article (`handoff.own_pages`)
+            "moved": moved is not None,
             # the links on record of a moved record are the old place's
             "links": [] if moved else links[site],
             "aliases": [name for name in inputs.names.get(site, ()) if name not in old],

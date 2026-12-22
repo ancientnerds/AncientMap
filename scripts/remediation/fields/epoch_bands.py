@@ -321,10 +321,17 @@ def stated_start(year_rows: list[dict[str, Any]], key: str) -> dict[str, Any] | 
     return {"year": year, "year_quote": row["sentence"], "year_url": row.get("url")}
 
 
-def option(key: str, site: dict[str, Any], sentence: str) -> dict[str, Any]:
+def option(
+    key: str,
+    site: dict[str, Any],
+    sentence: str,
+    *,
+    late: Callable[[str, str], bool] = is_late,
+) -> dict[str, Any]:
     """The band the epoch `key` of one sentence gives the site (D136 with D137): a coarse word
     (`TYPED_COARSE`) takes the epoch of the site's own monument type (its site_type, its name or the
-    same sentence), and a "late" phase the band of the epoch's end."""
+    same sentence), and a "late" phase the band of the epoch's end. `late` tells whether the sentence
+    names that phase: the English reader, or `period_words`' of every language."""
     extra: dict[str, Any] = {}
     epoch = key
     if key in P.TYPED_COARSE:
@@ -333,7 +340,7 @@ def option(key: str, site: dict[str, Any], sentence: str) -> dict[str, Any]:
             extra = {"coarse_word": key, "type_word": typed[0]}
             epoch = typed[1]
     country = site.get("country")
-    if is_late(sentence, epoch):
+    if late(sentence, epoch):
         band = P.late_band(epoch, country=country)
         extra["late"] = True
     else:

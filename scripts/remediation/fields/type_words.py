@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import functools
 import re
+import unicodedata
 from collections.abc import Mapping
 
 from mechanical import site_type_merge as STM
@@ -36,23 +37,29 @@ _ROCK_ART = ("Rock art", "Petroglyphs", "Rock relief/carving", "Cave Structures,
 _CAVE = ("Cave Structures", "Cave Structures, Rock art")
 
 #: A word or phrase -> the types it names. A word of six letters or more is read with its endings
-#: ("asentamientos", "Siedlungen"); a shorter one as itself or with a plural "s".
+#: ("asentamientos", "Siedlungen"); a shorter one as itself or with a plural "s". One written with a
+#: capital is a German noun or a name and counts only where the quote writes its capital too: "Grab"
+#: is a tomb, "grab" is not. A word that is an ordinary English one or a place ("tell", "tour",
+#: "column", "house", "dam", "habitat", "kent") stands here only in the phrases that name a site.
 TYPE_WORDS: Mapping[str, tuple[str, ...]] = {
     # settlements
     "asentamiento": _SETTLEMENT, "poblado": _SETTLEMENT, "aldea": _SETTLEMENT, "ciudad": _SETTLEMENT,
     "cidade": _SETTLEMENT, "povoado": _SETTLEMENT, "città": _SETTLEMENT, "abitato": _SETTLEMENT,
-    "insediamento": _SETTLEMENT, "habitat": _SETTLEMENT, "ville": _SETTLEMENT, "Siedlung": _SETTLEMENT,
+    "insediamento": _SETTLEMENT, "habitat antique": _SETTLEMENT, "habitat groupé": _SETTLEMENT,
+    "habitat fortifié": (*_SETTLEMENT, *_FORTRESS), "habitat perché": _SETTLEMENT,
+    "habitat protohistorique": _SETTLEMENT, "habitat gaulois": _SETTLEMENT, "ville": _SETTLEMENT, "Siedlung": _SETTLEMENT,
     "Höhensiedlung": (*_SETTLEMENT, *_FORTRESS), "Stadt": _SETTLEMENT, "osada": _SETTLEMENT,
     "osady": _SETTLEMENT, "miasto": _SETTLEMENT, "поселение": _SETTLEMENT, "поселення": _SETTLEMENT,
     "poselennia": _SETTLEMENT, "городище": (*_SETTLEMENT, *_FORTRESS), "город": _SETTLEMENT,
     "селище": _SETTLEMENT, "yerleşim": _SETTLEMENT, "yerleşme": _SETTLEMENT, "antik kent": _SETTLEMENT,
-    "kent": _SETTLEMENT, "şehir": _SETTLEMENT, "höyük": (*_SETTLEMENT, "Mound/tumulus"),
-    "tepe": _SETTLEMENT, "tell": _SETTLEMENT, "telul": _SETTLEMENT, "polis": _SETTLEMENT,
+    "kenti": _SETTLEMENT, "kent kalıntı": _SETTLEMENT, "şehir": _SETTLEMENT, "höyük": (*_SETTLEMENT, "Mound/tumulus"),
+    "tepe": _SETTLEMENT, "is a tell": _SETTLEMENT, "tell site": _SETTLEMENT,
+    "tell settlement": _SETTLEMENT, "settlement mound": _SETTLEMENT, "telul": _SETTLEMENT, "polis": _SETTLEMENT,
     "πόλη": _SETTLEMENT, "οικισμός": _SETTLEMENT, "colonia": _SETTLEMENT, "colony": _SETTLEMENT,
     "municipium": _SETTLEMENT, "vicus": _SETTLEMENT, "oppidum": (*_SETTLEMENT, *_FORTRESS),
     "oppida": (*_SETTLEMENT, *_FORTRESS), "castro": (*_FORTRESS, *_SETTLEMENT),
     "pueblo": _SETTLEMENT, "ksar": (*_SETTLEMENT, *_FORTRESS), "crannog": _SETTLEMENT,
-    "hamlet": _SETTLEMENT, "metropolis": _SETTLEMENT, "capital city": _SETTLEMENT,
+    "hamlet": _SETTLEMENT, "metropolis": _SETTLEMENT, "ancient capital": _SETTLEMENT,
     # strongholds
     "ciudadela": _FORTRESS, "fortaleza": _FORTRESS, "fortezza": _FORTRESS, "forteresse": _FORTRESS,
     "Festung": _FORTRESS, "Burgwall": _FORTRESS, "Ringwall": _FORTRESS, "Fliehburg": _FORTRESS,
@@ -64,7 +71,7 @@ TYPE_WORDS: Mapping[str, tuple[str, ...]] = {
     "hradiště": _FORTRESS, "földvár": _FORTRESS, "gradina": _FORTRESS, "крепость": _FORTRESS,
     "фортеця": _FORTRESS, "kale": _FORTRESS, "kalesi": _FORTRESS, "hisar": _FORTRESS,
     "acropolis": _FORTRESS, "ακρόπολη": _FORTRESS, "alcazaba": _FORTRESS,
-    "nuraghe": (*_FORTRESS, "Minaret/tower"), "dun": _FORTRESS,
+    "nuraghe": (*_FORTRESS, "Minaret/tower"), "Dun": _FORTRESS, "a dun": _FORTRESS,
     "castillo": ("Castle/palace",), "castelo": ("Castle/palace",), "castello": ("Castle/palace",),
     "château": ("Castle/palace",), "Burg": ("Castle/palace",), "zamek": ("Castle/palace",),
     "palacio": ("Castle/palace", "Palace"), "palazzo": ("Castle/palace", "Palace"),
@@ -73,7 +80,8 @@ TYPE_WORDS: Mapping[str, tuple[str, ...]] = {
     "rempart": ("Wall", *_FORTRESS), "enceinte": ("Wall", *_FORTRESS), "sur duvarı": ("Wall",),
     # towers and gates
     "broch": ("Minaret/tower", "Fort"), "tower": ("Minaret/tower",), "torre": ("Minaret/tower",),
-    "tour": ("Minaret/tower",), "Turm": ("Minaret/tower",), "kule": ("Minaret/tower",),
+    "tour de guet": ("Minaret/tower",), "tour romaine": ("Minaret/tower",),
+    "tour antique": ("Minaret/tower",), "une tour": ("Minaret/tower",), "Turm": ("Minaret/tower",), "kule": ("Minaret/tower",),
     "lighthouse": ("Minaret/tower",), "pharos": ("Minaret/tower",), "faro": ("Minaret/tower",),
     "talayot": ("Minaret/tower", "Megalithic structures"), "arch": ("Gate/archway/bridge",),
     "arco": ("Gate/archway/bridge",), "kemer": (*_WATER, "Aqueduct", "Gate/archway/bridge"),
@@ -86,7 +94,7 @@ TYPE_WORDS: Mapping[str, tuple[str, ...]] = {
     "świątynia": _TEMPLE, "shrine": (*_TEMPLE, "Sacred site"), "santuario": (*_TEMPLE, "Sacred site"),
     "sanctuaire": (*_TEMPLE, "Sacred site"), "Heiligtum": (*_TEMPLE, "Sacred site"),
     "nymphaeum": ("Monument", "Sanctuary", "Bath"), "huaca": (*_TEMPLE, "Pyramid complex"),
-    "wat": ("Temple complex", "Temple"), "stupa": ("Temple complex", "Monastery", "Religious"),
+    "Wat": ("Temple complex", "Temple"), "stupa": ("Temple complex", "Monastery", "Religious"),
     "pagoda": ("Temple complex", "Temple"), "vihara": ("Monastery", "Temple complex"),
     "synagogue": ("Religious",), "basilica": ("Church/cathedral",), "iglesia": ("Church/cathedral",),
     "chiesa": ("Church/cathedral",), "église": ("Church/cathedral",), "igreja": ("Church/cathedral",),
@@ -128,7 +136,8 @@ TYPE_WORDS: Mapping[str, tuple[str, ...]] = {
     "Römerstraße": ("Road/avenue/trackway",), "via romana": ("Road/avenue/trackway",),
     "causeway": ("Road/avenue/trackway",), "trackway": ("Road/avenue/trackway",),
     "cistern": _WATER, "cisterna": _WATER, "citerne": _WATER, "Zisterne": _WATER,
-    "sarnıç": _WATER, "sarnıcı": _WATER, "stepwell": ("Well", *_WATER), "dam": _WATER,
+    "sarnıç": _WATER, "sarnıcı": _WATER, "stepwell": ("Well", *_WATER), "ancient dam": _WATER, "Roman dam": _WATER,
+    "is a dam": _WATER, "was a dam": _WATER, "gravity dam": _WATER, "masonry dam": _WATER,
     "baraj": _WATER, "presa": _WATER, "barrage": _WATER, "acueducto": (*_WATER, "Aqueduct"),
     "acquedotto": (*_WATER, "Aqueduct"), "aqueduc": (*_WATER, "Aqueduct"),
     "Aquädukt": (*_WATER, "Aqueduct"), "aqueduto": (*_WATER, "Aqueduct"), "qanat": _WATER,
@@ -140,16 +149,20 @@ TYPE_WORDS: Mapping[str, tuple[str, ...]] = {
     "Hafen": ("Harbor", "Port"), "liman": ("Harbor", "Port"), "kiln": ("Infrastructure",),
     # houses, baths, spectacles, monuments
     "farmstead": ("Residence/villa/farmhouse",), "farmhouse": ("Residence/villa/farmhouse",),
-    "domus": ("Residence/villa/farmhouse",), "house": ("Residence/villa/farmhouse",),
+    "domus": ("Residence/villa/farmhouse",), "house of": ("Residence/villa/farmhouse",),
+    "Roman house": ("Residence/villa/farmhouse",), "a house": ("Residence/villa/farmhouse",),
+    "town house": ("Residence/villa/farmhouse",), "courtyard house": ("Residence/villa/farmhouse",),
+    "roundhouse": ("Residence/villa/farmhouse",), "longhouse": ("Residence/villa/farmhouse",),
     "casa": ("Residence/villa/farmhouse",), "Gutshof": ("Residence/villa/farmhouse",),
     "villa rustica": ("Residence/villa/farmhouse",), "thermae": ("Bath",), "termas": ("Bath",),
-    "terme": ("Bath",), "thermes": ("Bath",), "Thermen": ("Bath",), "hamam": ("Bath",),
+    "terme romane": ("Bath",), "terme di": ("Bath",), "thermes": ("Bath",), "Thermen": ("Bath",), "hamam": ("Bath",),
     "bathhouse": ("Bath",), "teatro": ("Theatre",), "théâtre": ("Theatre",), "tiyatro": ("Theatre",),
     "odeon": ("Theatre",), "odeion": ("Theatre",), "bouleuterion": ("Forum", "Theatre", "Monument"),
     "anfiteatro": ("Amphitheatre",), "amphitheater": ("Amphitheatre",),
     "amphithéâtre": ("Amphitheatre",), "hippodrome": ("Stadium",), "circus": ("Stadium",),
     "agora": ("Forum",), "ball court": ("Monument",), "treasury": ("Monument",),
-    "column": ("Monument",), "columna": ("Monument",), "stele": ("Monument", "Inscription"),
+    "Column of": ("Monument",), "the column of": ("Monument",), "triumphal column": ("Monument",), "victory column": ("Monument",),
+    "commemorative column": ("Monument",), "honorific column": ("Monument",), "columna": ("Monument",), "stele": ("Monument", "Inscription"),
     "stela": ("Monument", "Inscription"), "estela": ("Monument", "Inscription"),
     "obelisk": ("Monument",), "trophy": ("Monument",), "trophaeum": ("Monument",),
     "pirámide": ("Pyramid complex",), "piramide": ("Pyramid complex",), "piramit": ("Pyramid complex",),
@@ -179,22 +192,39 @@ def folded(text: str) -> str:
     return C.fold(C.plain_letters(text), keep_parentheses=True)
 
 
-def _pattern(word: str) -> re.Pattern[str]:
-    key = folded(word)
+#: "Tell Brak", "Tell el-Amarna": a settlement mound by its name, never "tell us".
+_TELL = re.compile(r"(?<!\w)Tell (?:(?:al|el|es|as|er|et)[- ])?[A-Z]")
+
+
+def _plain(text: str) -> str:
+    """`text` without accents and with its case, for the words that count only capitalised."""
+    return "".join(
+        c
+        for c in unicodedata.normalize("NFKD", C.plain_letters(text))
+        if not unicodedata.combining(c)
+    )
+
+
+def _pattern(word: str) -> tuple[bool, re.Pattern[str]]:
+    """Whether `word` is read in the quote's own case, and its pattern."""
+    cased = word[0].isupper()
+    key = _plain(word) if cased else folded(word)
     ending = r"\w*" if len(key) >= _WITH_ENDINGS else "s?"
-    return re.compile(rf"(?<!\w){re.escape(key)}{ending}(?!\w)")
+    return cased, re.compile(rf"(?<!\w){re.escape(key)}{ending}(?!\w)")
 
 
 @functools.cache
-def _words_of(site_type: str) -> tuple[re.Pattern[str], ...]:
+def _words_of(site_type: str) -> tuple[tuple[bool, re.Pattern[str]], ...]:
     return tuple(_pattern(word) for word, types in TYPE_WORDS.items() if site_type in types)
 
 
 def names_type(quote: str, site_type: str) -> bool:
     """Whether a word of `quote` is one this database files under `site_type`: a word of
     `TYPE_WORDS`, or one the pipeline's normaliser reads as the type."""
-    text = folded(quote)
-    if any(word.search(text) for word in _words_of(site_type)):
+    text, cased = folded(quote), _plain(quote)
+    if any(word.search(cased if own_case else text) for own_case, word in _words_of(site_type)):
+        return True
+    if site_type in _SETTLEMENT and _TELL.search(cased):
         return True
     words = text.split()
     for size in (1, 2, 3):

@@ -112,10 +112,13 @@ WHY_LISTED_POINT = "listed-point"
 #: calls the stored value wrong or unclear, or D13 moved the record to another place.
 WHY_REVIEW_WRONG, WHY_REVIEW_UNCLEAR = "review-wrong", "review-unclear"
 WHY_REFERENT = "referent-changed"  # `handoff.REFERENT_CHANGED`
+#: The point and the country an earlier wd5s run answered and could not write, because the two would
+#: not have agreed: both are asked again.
+WHY_PLACE_REFUSED = "place-refused"
 WHYS = (
     WHY_EMPTY, WHY_UNRESOLVED, WHY_HELD, WHY_UNSOURCED,
     WHY_RULE_MADE, WHY_MINIMAX, WHY_UNSOURCED_POINT, WHY_READER_GAP, WHY_D99, WHY_LISTED_POINT,
-    WHY_REVIEW_WRONG, WHY_REVIEW_UNCLEAR, WHY_REFERENT,
+    WHY_REVIEW_WRONG, WHY_REVIEW_UNCLEAR, WHY_REFERENT, WHY_PLACE_REFUSED,
 )  # fmt: skip
 HELD = "held"  # `handoff.HELD`, the import's decision for a field whose pages could not be read
 

@@ -12,14 +12,21 @@ What is asked, per site in one question: `coordinates`, `period_start`, `site_ty
 | `empty` | the field holds nothing (who emptied it does not matter) |
 | `review-wrong`, `review-unclear` | the latest review round says so; a wrong location asks the country too. A value written after the review read the site is not asked |
 | `unsourced-point` | no lane sourced the point and the last pass kept none |
+| `place-refused` | an earlier run could not write the point or the country because the two would not have agreed: when one is asked again, the other comes along |
+
+The first reason that holds and is not settled opens the field. A moved record whose `referent-changed` question
+is settled is therefore asked again when a later review finds something at the new place.
 
 An `unresolved` answer changes nothing: the value stays and the site goes to the owner list. A road, wall,
-aqueduct, canal or region is not asked for a point; it stands in `LEFT_POINTS.jsonl` and on the owner list.
+aqueduct, canal, limes, valley or region is not asked for a point; it stands in `LEFT_POINTS.jsonl` and on the
+owner list. Classes that only frame a place ("archaeological site", "Kulturdenkmal", the park around a dug city)
+do not count as an area, and neither the type of a moved record nor one a review calls wrong decides this.
 OpenStreetMap, GeoNames and Mapcarta are refused as the source of a point.
 The name is not asked. A missing Wikidata id belongs to builder `ids`.
 
-On 2026-12-22, without a review and without D13: 813 sites, 1,028 fields (542 starts, 355 points, 85 types,
-46 source links).
+Measured on 2026-12-22 on a fresh export with review round 1 (4,866 sites) and without D13: 1,397 sites, 1,873
+fields (837 starts, 525 points, 344 types, 120 source links, 47 countries), 41 points left for the owner list.
+Without the review: 813 sites, 1,028 fields.
 
 ## 0. Shell
 
@@ -69,7 +76,13 @@ $PY $F/handoff.py export --run $P --handoff $H-r0 --batch-size 6
 site that is unknown, retired or has nothing to ask is refused by name and nothing is written. Leave out the
 sites D13 still has to decide. `build` counts what it did not ask (`skipped`, `left_points`).
 
-After a pilot was imported, the next `list` with a new label leaves its fields out by itself.
+After a pilot was written, the next `list` with a new label leaves its fields out by itself. The counts under
+`skipped` say why: `asked-before` is settled, `not-yet-written` is a confirmed value whose write step is not
+accepted yet, `stale-finding` is a review of a value written (or a record moved) since.
+
+A moved record and the Wikipedia cache: the cache still holds the article of the old place. The run knows its moved
+records (`moved` in `CLASSIFIED.jsonl`): `wiki-text --run` and the re-check show such a site only an article it
+names now, and tell the agent to read the new one live. The cache needs no refresh for this lane.
 
 ## 3. Ask, import, ask again
 
@@ -98,9 +111,15 @@ $PY $F/adversarial.py apply --run $P
 An agent never re-checks a site it researched. After `select` the import of step 3 is locked. `plan.py wave`
 refuses a run without `apply`.
 
-A rejected value is not written. Its site can be asked once more: run steps 1 to 4 under a new label. The
-question then shows the rejected quote and the reason, which often names the better value. A question rejected
-twice, or answered without a reject, is not asked again for the same reason.
+A rejected value is not written. A start read from a period word falls with it when it was read with that type or
+country and another band follows without it: `apply` prints `period_start:held-with-its-type` and lists the cell in
+`adv/OWNER.jsonl`.
+
+**Asking again.** Rejected, held and refused fields can be asked once more: accept the write of this run first
+(step 6), then run steps 1 to 6 under a new label (`L=2026-12-22b`) with the same `$FOUND`. `list` finds them by
+itself. The question shows the earlier quote and what became of it (the reject, or the refusal of the write), which
+often names the better value; a refused point and its country are asked together. A question is asked at most twice.
+An owner's veto and an `unresolved` answer are final for the same reason; a new review finding is a new question.
 
 ## 5. Spot check before the write
 
@@ -133,7 +152,8 @@ the last accepted step. Never `git add` a `PLAN.jsonl`.
 
 Refusals in `SKIPPED.jsonl` worth reading: `country-changes` (the point lies in another country than the one the
 site will say), `country-and-point` (country and point would disagree, so neither is written),
-`journal-disagrees` (the value changed since the export: ask the site again under a new label).
+`journal-disagrees` (the value changed since the export). All three open their question again under a new label
+("Asking again" in step 4).
 
 ## 7. After the last step
 
@@ -148,8 +168,12 @@ $PY scripts/remediation/owner_list_final.py build      # finds the run by its RU
 
 ## Known limits
 
-- A period word is dated in the country on record. When the same answer also moves the country, compare the band
-  by hand (`HANDOFF.json` lists the countries).
+- A period word is read with the type and country the same answer gives and the re-check confirms. When the write
+  plan then refuses that type or country (`SKIPPED.jsonl`), the start is still written: check its band by hand.
+- An item that is the valley or glen around the site leaves the site's point on the owner list (three cairns and
+  carvings of Kilmartin Glen); give such a site its own item first (builder `ids`).
+- The word lists of other languages hold the frequent forms. A refused answer names the period its quote was read
+  as; when a right word is missing, add it to `FOREIGN` in `period_words.py` with a test.
 - The Irish grid and a MGRS reference are not read; such a point needs degrees from another page.
 - `import` reads a page with a plain GET. Historic England and the Portuguese register may answer 403: the field
   is `held` then, and the agent should quote another page.

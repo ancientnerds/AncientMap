@@ -49,6 +49,7 @@ def line(**over: Any) -> dict[str, Any]:
             out["fields"][key]["stored"] = value
         else:
             out[key] = value
+    out["country"] = out["fields"]["country"]["stored"]
     return out
 
 
@@ -90,6 +91,38 @@ class TestTheTypeWords:
 
     def test_a_word_inside_a_longer_one_does_not(self) -> None:
         assert not TY.names_type("the campaign of 1923", "Fortress/citadel")  # not "camp"
+
+    @pytest.mark.parametrize(
+        ("quote", "site_type"),
+        [
+            ("The site lies in Kent.", "City/town/settlement"),
+            ("Historians tell us little.", "City/town/settlement"),
+            ("the natural habitat of the ibex", "City/town/settlement"),
+            ("a tour of the site starts at 9", "Minaret/tower"),
+            ("the museum houses the finds", "Residence/villa/farmhouse"),
+            ("listed in the last column", "Monument"),
+            ("flooded by the Keban Dam", "Reservoir/aqueduct/canal"),
+            ("looters grab what they find", "Tomb"),
+        ],
+    )
+    def test_an_ordinary_english_word_names_no_type(self, quote: str, site_type: str) -> None:
+        assert "no quote holds a word" in str(check("site_type", quote, site_type))
+
+    @pytest.mark.parametrize(
+        ("quote", "site_type"),
+        [
+            ("Tell Brak was excavated", "City/town/settlement"),
+            ("Tell el-Amarna", "City/town/settlement"),
+            ("the site is a tell", "City/town/settlement"),
+            ("Antik kent, tiyatrosuyla", "City/town/settlement"),
+            ("une tour romaine", "Minaret/tower"),
+            ("the House of the Faun", "Residence/villa/farmhouse"),
+            ("the Column of Marcian", "Monument"),
+            ("ein Grab der Eisenzeit", "Tomb"),
+        ],
+    )
+    def test_the_same_word_in_its_phrase_does(self, quote: str, site_type: str) -> None:
+        assert not isinstance(check("site_type", quote, site_type), str)
 
     def test_the_older_rules_read_the_stems_only(self) -> None:
         said = check("site_type", "the ancient agora", "Forum", rule=R.RECHECK, period_rule=None)
@@ -142,6 +175,47 @@ class TestThePeriodWords:
             for form in forms:
                 assert seen.setdefault(PW.folded(form), key) == key, form
 
+    @pytest.mark.parametrize(
+        ("name", "quotes"),
+        [
+            ("roman", ["villa romana", "ponte romano", "villa romaine", "théâtre romain", "Romeinse villa",
+                       "römischer Gutshof", "ein römisches Kastell", "Roma tiyatrosu", "римская вилла",
+                       "римський табір", "rzymska willa", "romersk villa", "ρωμαϊκή έπαυλη"]),
+            ("lower palaeolithic", ["Yacimiento del Paleolítico Inferior", "Paléolithique inférieur",
+                                    "Paleolitico inferiore", "ein altpaläolithischer Fundplatz",
+                                    "нижнего палеолита", "Alt Paleolitik"]),
+            ("lower paleolithic", ["Yacimiento del Paleolítico Inferior"]),
+            ("late iron age", ["segunda Edad del Hierro", "second âge du Fer", "jüngeren Eisenzeit",
+                               "seconda età del ferro", "Segunda Idade do Ferro", "späte Eisenzeit"]),
+            ("late bronze age", ["tarda età del bronzo", "Edad del Bronce Final", "âge du Bronze récent",
+                                 "spätbronzezeitliche Siedlung", "Geç Tunç Çağı", "поздней бронзы"]),
+            ("late roman", ["villa tardorromana", "fortezza tardoromana", "spätrömisches Kastell",
+                            "позднеримская крепость", "Bas-Empire", "villa romana tardía"]),
+            ("medieval", ["castillo medieval", "village médiéval", "borgo medievale",
+                          "mittelalterliche Burg", "средневековая крепость", "średniowieczny gród"]),
+            ("early medieval", ["necrópolis altomedieval", "habitat du haut Moyen Âge",
+                                "frühmittelalterlicher Burgwall", "insediamento altomedievale",
+                                "раннесредневековое городище", "wczesnośredniowieczne grodzisko"]),
+            ("middle ages", ["Burg des Mittelalters", "castillo de la Edad Media", "Moyen Âge"]),
+            ("neolithic", ["necrópolis neolítica", "neolithische Siedlung", "tombe néolithique",
+                           "неолитическое поселение", "jüngeren Steinzeit"]),
+            ("iron age", ["eisenzeitliche Höhensiedlung"]),
+            ("bronze age", ["bronzezeitlicher Grabhügel"]),
+        ],
+    )  # fmt: skip
+    def test_the_adjectives_and_phases_a_register_uses(self, name: str, quotes: list[str]) -> None:
+        assert [q for q in quotes if not PW.names_period(q, name)] == []
+
+    def test_what_only_looks_like_a_period(self) -> None:
+        assert not PW.names_period("une église romane", "roman")  # Romanesque
+        assert not PW.names_period("un sito vicino a Roma", "roman")
+        assert not PW.names_period("nécropole pré-romaine", "roman")
+        assert not PW.names_period("în România", "roman")
+
+    def test_a_refused_answer_names_the_period_the_quote_names(self) -> None:
+        said = check("period_start", "villa tardorromana", period_name="roman")
+        assert "'late roman'" in said
+
     def test_the_other_period_is_not_named(self) -> None:
         assert not PW.names_period("Siedlung der Jungsteinzeit", "bronze age")
 
@@ -169,6 +243,58 @@ class TestTheBandOfAWord:
         stone = self.dated("a prehistoric stone circle", "prehistoric")
         assert int(stone.value) == PW.band_year("neolithic", line(), ["x"])
 
+    @pytest.mark.parametrize(
+        ("country", "name", "english", "foreign"),
+        [
+            ("Spain", "copper age", "The late Copper Age settlement",
+             "Poblado de la Edad del Cobre Final"),
+            ("Spain", "chalcolithic", "a late Chalcolithic settlement",
+             "Poblado del Calcolítico Final"),
+            ("Italy", "chalcolithic", "a late Chalcolithic settlement", "insediamento tardo eneolitico"),
+            ("Germany", "copper age", "a late Copper Age settlement", "Siedlung der späten Kupferzeit"),
+            ("Bulgaria", "chalcolithic", "a late Chalcolithic settlement", "поздний энеолит"),
+            ("Türkiye", "chalcolithic", "a late Chalcolithic settlement", "Geç Kalkolitik yerleşim"),
+            ("France", "chalcolithic", "a late Chalcolithic settlement", "le Chalcolithique récent"),
+            ("Spain", "copper age", "a Copper Age settlement", "Poblado de la Edad del Cobre"),
+        ],
+    )  # fmt: skip
+    def test_a_late_phase_is_one_band_in_every_language(
+        self, country: str, name: str, english: str, foreign: str
+    ) -> None:
+        twin = self.dated(english, name, country=country)
+        assert self.dated(foreign, name, country=country).value == twin.value
+        if "late" in english:
+            whole = self.dated(f"a {name} site", name, country=country).value
+            assert (twin.value == whole) is (country == "Türkiye")  # its Copper Age ends early
+            by_name = self.dated(foreign, f"late {name}", country=country)
+            assert by_name.value == twin.value
+
+    @pytest.mark.parametrize(
+        ("name", "quote"),
+        [
+            ("bronze age", "tarda età del bronzo"),
+            ("bronze age", "a Late Bronze Age settlement"),
+            ("iron age", "eine Siedlung der jüngeren Eisenzeit"),
+            ("neolithic", "village du Néolithique final"),
+        ],
+    )
+    def test_the_wider_word_is_refused_where_the_table_holds_the_late_phase(
+        self, name: str, quote: str
+    ) -> None:
+        said = self.dated(quote, name, country="Italy")
+        assert f"'late {name}'" in str(said)
+        assert not isinstance(self.dated(quote, f"late {name}", country="Italy"), str)
+
+    def test_a_late_word_of_another_clause_or_mention_says_nothing(self) -> None:
+        for quote in (
+            "from the Bronze Age to the Late Bronze Age",
+            "poblado de la Edad del Bronce. Final del recorrido",
+        ):
+            assert not isinstance(self.dated(quote, "bronze age"), str), quote
+
+    def test_a_late_phase_no_quote_names_is_refused(self) -> None:
+        assert "no quote names" in self.dated("Edad del Cobre, 3 fases", "late copper age")
+
     def test_a_name_in_another_language_dates(self) -> None:
         got = self.dated("eine Siedlung der Eisenzeit", "iron age", country="Germany")
         assert int(got.value) == PW.band_year("iron age", line(country="Germany"), ["x"])
@@ -186,6 +312,77 @@ class TestTheBandOfAWord:
         got = check("period_start", "an Iron Age hillfort", rule=R.RECHECK, period_rule="D111",
                     period_name="iron age")  # fmt: skip
         assert got.value == "-800"
+
+
+class TestWhatAWordIsReadWith:
+    """A coarse word takes the epoch of the monument type the answers leave, never of a stored type
+    that is under question (D137)."""
+
+    QUOTE = "This monument is prehistoric."
+
+    def both(self, kind: str | None, quote: str = QUOTE, *, on: dict[str, Any] | None = None,
+             fields: tuple[str, ...] = ("period_start", "site_type"), counted: Any = None) -> Any:  # fmt: skip
+        quotes = [{"url": PAGE, "quote": quote}]
+        blocks: dict[str, Any] = {
+            "period_start": {"decision": "replace", "value": None, "period_name": "prehistoric",
+                             "quotes": quotes, "reasoning": "r"},
+            "site_type": {"decision": "replace", "value": kind, "reasoning": "r",
+                          "quotes": [{"url": PAGE, "quote": f"a {kind}"}]},
+        }  # fmt: skip
+        if kind is None:
+            blocks["site_type"].update(decision="unresolved", quotes=[])
+        text = json.dumps({"fields": {field: blocks[field] for field in fields}})
+        return A.check_shape(text, fields, on or line(), OPEN, R.D136, counted)["period_start"]
+
+    def stored(self, kind: str | None, opened: bool = True) -> dict[str, Any]:
+        return line(site_type=kind, open={"site_type": {}} if opened else {})
+
+    def test_the_type_of_the_same_answer_counts(self) -> None:
+        assert self.both("Stone circle").value == "-4500"
+        assert self.both(None).value == "-4501"
+
+    def test_the_type_under_question_does_not(self) -> None:
+        fort = "The prehistoric hillfort of Foo."
+        for kind in ("Stone circle", None):
+            assert self.both("Fortress/citadel", fort, on=self.stored(kind)).value == "-1500"
+        assert self.both(None, on=self.stored("Stone circle")).value == "-4501"
+
+    def test_a_type_nobody_asked_about_does(self) -> None:
+        alone = ("period_start",)
+        settled = self.stored("Stone circle", opened=False)
+        assert self.both(None, on=settled, fields=alone).value == "-4500"
+
+    def test_the_type_an_earlier_round_counted_does(self) -> None:
+        alone = ("period_start",)
+        asked = self.stored("Fortress/citadel")
+        assert self.both(None, on=asked, fields=alone).value == "-4501"
+        counted = {"site_type": "Stone circle"}
+        assert self.both(None, on=asked, fields=alone, counted=counted).value == "-4500"
+
+    def test_the_country_of_the_same_answer_counts(self) -> None:
+        def block(value: str | None, quote: str, **more: Any) -> dict[str, Any]:
+            quotes = [{"url": PAGE, "quote": quote}]
+            return {
+                "decision": "replace",
+                "value": value,
+                "quotes": quotes,
+                "reasoning": "r",
+                **more,
+            }
+
+        neolithic = block(None, "a Neolithic site", period_name="neolithic")
+        text = json.dumps(
+            {"fields": {"period_start": neolithic, "country": block("Peru", "in Peru")}}
+        )
+        on = line()
+        on["fields"]["country"]["evidence"]["spellings"].append("Syria")
+        moved = json.dumps(
+            {"fields": {"period_start": neolithic, "country": block("Syria", "in Syria")}}
+        )
+        asked = ("period_start", "country")
+        here = check("period_start", "a Neolithic site", period_name="neolithic").value
+        assert A.check_shape(text, asked, on, OPEN, R.D136)["period_start"].value == here
+        assert A.check_shape(moved, asked, on, OPEN, R.D136)["period_start"].value == "-4501"
 
 
 # ------------------------------------------------------------------------------ the source link

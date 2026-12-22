@@ -191,8 +191,9 @@ def _block(
     banded: Mapping[str, Any] | None = None,
 ) -> FieldAnswer:
     """One field's answer in shape. `country` is the site's, which a period-word answer's year
-    depends on (D101, `pipeline.periods.start_year`); no other field reads it. `banded`: the site's
-    line in a round dated under D136, where the year is the edge of the word's band."""
+    depends on (D101, `pipeline.periods.start_year`); no other field reads it. `banded`: the site a
+    period word is read with in a round dated under D136 (`read_beside`), where the year is the edge
+    of the word's band."""
     if not isinstance(data, dict) or not FIELD_KEYS <= set(data) <= (FIELD_KEYS | {PERIOD_KEY}):
         shown = sorted(data) if isinstance(data, dict) else type(data).__name__
         raise AnswerError(f"{field}: carries {shown}, not {sorted(FIELD_KEYS)}")
@@ -276,6 +277,30 @@ def _period_of_answer(
     return year
 
 
+#: The fields that say with which site a period word is read (`read_beside`).
+BESIDE = ("site_type", "country")
+
+
+def read_beside(line: Mapping[str, Any], given: Mapping[str, str | None]) -> dict[str, Any]:
+    """The site a period word is dated with (D136, D137): its name, and its type and country as the
+    answers leave them. `given` holds each of the two that was asked, with the value kept or replaced
+    - None when nobody could source it. A type under question that got no value is no type: the word
+    "prehistoric" beside the type of another place would date that place. The country on record holds
+    until an answer moves it."""
+    asked = "site_type" in given or "site_type" in line.get("open", {})
+    return {
+        "name": line["name"],
+        "site_type": given.get("site_type") if asked else line["fields"]["site_type"]["stored"],
+        "country": given.get("country") or line["country"],
+    }
+
+
+def _given(answer: FieldAnswer | str) -> str | None:
+    if isinstance(answer, str) or answer.decision not in (KEEP, REPLACE):
+        return None
+    return answer.value
+
+
 def parse(
     text: str,
     fields: Sequence[str],
@@ -283,20 +308,27 @@ def parse(
     *,
     country: str | None = None,
     banded: Mapping[str, Any] | None = None,
+    counted: Mapping[str, str] | None = None,
 ) -> dict[str, FieldAnswer | str]:
     """Each asked field's answer, or the problem that makes it not one. A text that is not the
-    answer object at all raises `AnswerError`. `country` and `banded` as in `_block`."""
+    answer object at all raises `AnswerError`. `country` as in `_block`; `banded` is the site's line
+    in a round dated under D136 and `counted` the type and country an earlier round of the run
+    settled: the period is read last, with what the same answer says of both."""
     data = load_object(text, ANSWER_KEYS)["fields"]
     if not isinstance(data, dict) or set(data) != set(fields):
         shown = sorted(data) if isinstance(data, dict) else type(data).__name__
         raise AnswerError(f"`fields` carries {shown}, not the asked {sorted(fields)}")
     out: dict[str, FieldAnswer | str] = {}
-    for field in fields:
+    for field in sorted(fields, key=lambda name: name == "period_start"):
+        site = None
+        if banded is not None and field == "period_start":
+            said = {name: _given(out[name]) for name in BESIDE if name in out}
+            site = read_beside(banded, {**(counted or {}), **said})
         try:
-            out[field] = _block(field, data[field], rule, country=country, banded=banded)
+            out[field] = _block(field, data[field], rule, country=country, banded=site)
         except AnswerError as exc:
             out[field] = str(exc)
-    return out
+    return {field: out[field] for field in fields}
 
 
 # ------------------------------------------------------------------------------ the values
@@ -523,11 +555,12 @@ def _check_period(
             if not dated_period(quote, name, names):
                 raise AnswerError(
                     f"period_start: the quote on {url} names no period and carries no date"
+                    + _named_instead(answer, ancient)
                 )
         if not any(names(quote, name) for _, quote in answer.quotes):
             raise AnswerError(
                 f"period_start: no quote names {name} - a period answer rests on the page saying "
-                'so ("an Iron Age hillfort")'
+                'so ("an Iron Age hillfort")' + _named_instead(answer, ancient)
             )
         for url, quote in answer.quotes:
             stated = date_stated(quote, ancient=ancient)
@@ -560,6 +593,13 @@ def _check_period(
             f"period_start: no quote states {year} itself - its year, or its century or "
             "millennium with that word"
         )
+
+
+def _named_instead(answer: FieldAnswer, ancient: bool) -> str:
+    """The period a foreign word of the quotes names, for an answer that sent another one."""
+    named = [PW.named_in(quote) for _, quote in answer.quotes] if ancient else []
+    said = sorted({name for name in named if name is not None})
+    return f" (the quotes name {', '.join(map(repr, said))})" if said else ""
 
 
 def _period_decision(answer: FieldAnswer, line: Mapping[str, Any], year: int) -> None:
@@ -686,15 +726,16 @@ def check_shape(
     line: Mapping[str, Any],
     rule: R.Rule = R.DEFAULT,
     period_rule: str | None = None,
+    counted: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Every field's answer after every check that needs no page: `{field: FieldAnswer | problem}`.
     A text that is not the answer object raises `AnswerError`. `line["country"]` is the site's
     country, which a period-word answer's year depends on (D101). `period_rule` is the round's own
     (`handoff.PERIOD_RULES`): under D136 a named period is the edge of its band and a date after 1500
-    in its quote is no year of the site."""
+    in its quote is no year of the site. `counted` as in `parse`."""
     banded = line if period_rule == R.D136 else None
     out: dict[str, Any] = {}
-    parsed = parse(text, fields, rule, country=line["country"], banded=banded)
+    parsed = parse(text, fields, rule, country=line["country"], banded=banded, counted=counted)
     for field, answer in parsed.items():
         if isinstance(answer, str) or answer.decision in (CLEAR, UNRESOLVED):
             out[field] = answer

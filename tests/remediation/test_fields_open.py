@@ -34,6 +34,7 @@ from fields import owner_list as OL  # noqa: E402
 from fields import plan as FP  # noqa: E402
 from fields import population as POP  # noqa: E402
 from fields import rule as R  # noqa: E402
+from fields import wiki as W  # noqa: E402
 from mechanical import apply as MA  # noqa: E402
 from mechanical import lane as L  # noqa: E402
 
@@ -171,7 +172,9 @@ class TestWhatIsOpened:
         entry = opened["period_start"]
         assert entry["why"] == "review-wrong"
         assert entry["finding"]["text"] == "wrong: the page says 800 BC (proposed: -800)"
-        assert [q["quote"] for q in entry["finding"]["quotes"]] == ["from 800 BC on"]
+        [quoted] = entry["finding"]["quotes"]
+        assert (quoted["url"], quoted["quote"]) == (None, "from 800 BC on")
+        assert quoted["file"].endswith("REVIEW.jsonl")
         unclear, _ = bench.opened(review(site_type={"status": "unclear", "detail": "x"}))
         assert unclear["site_type"]["why"] == "review-unclear"
 
@@ -274,6 +277,160 @@ class TestWhatIsOpened:
         assert list(bench.opened(referents=[moved()])[0]) == list(OF.REFERENT_FIELDS)
 
 
+def confirmed(field: str, value: str, stored: Any, quote: str = "q", **over: Any) -> dict[str, Any]:
+    quotes = [{"source": WIKI, "quote": quote, "outcome": "found"}]
+    decision = {**wd5_decision(field, "replace", value, stored), "quotes": quotes}
+    return {**decision, "site_id": SITE, "adversarial": {"verdict": "confirm", "reason": "r",
+                                                         "round": 0}, **over}  # fmt: skip
+
+
+def rejected(field: str, stored: Any) -> dict[str, Any]:
+    return {**wd5_decision(field, "unresolved", None, stored), "site_id": SITE,
+            "reasoning": "the page is about Pergamon",
+            "adversarial": {"verdict": "reject", "reason": "the page is about Pergamon"}}  # fmt: skip
+
+
+class TestWhatIsSettled:
+    """A question is done when its value was written or kept or no source was found, not when an
+    answer that was confirmed or held led to nothing."""
+
+    def asked(self, bench: Bench, label: str, decisions: list[dict[str, Any]], opened: Any,
+              refused: Any = (), *, accepted: bool = True, planned: bool = True) -> None:  # fmt: skip
+        run = bench.earlier(f"wd5s/{label}", decisions=decisions)
+        HO._write_jsonl(run / C.CLASSIFIED_FILE, [{"site_id": SITE, "asked": list(opened),
+                                                   "open": opened}])  # fmt: skip
+        if not planned:
+            return
+        wave = bench.fields / "wd5s" / "write" / label
+        (wave / "s001").mkdir(parents=True, exist_ok=True)
+        HO._write_json(wave / "WAVE.json", {"run": f"fields/wd5s/{label}", "steps": [[SITE]]})
+        rows = [{"site_id": SITE, "column": c, "reason": why, "note": "n"} for c, why in refused]
+        HO._write_jsonl(wave / "s001" / "SKIPPED.jsonl", rows)
+        if accepted:
+            HO._write_json(wave / "s001" / "ACCEPTED.json", {"deviations": 0})
+
+    EMPTY = {"why": "empty", "wd1": None, "made": None, "finding": None, "earlier": []}
+
+    def test_a_written_value_is_done_and_an_unplanned_one_waits(self, bench: Bench) -> None:
+        bench.store(period_start=None)
+        said = [confirmed("period_start", "-449", None)]
+        self.asked(bench, "2026-12-20", said, {"period_start": self.EMPTY}, planned=False)
+        assert bench.opened() == ({}, {"not-yet-written:period_start": 1})
+        with pytest.raises(OF.OpenFieldsError, match="not-yet-written:period_start"):
+            bench.build()
+        self.asked(bench, "2026-12-20", said, {"period_start": self.EMPTY}, accepted=False)
+        assert bench.opened()[1] == {"not-yet-written:period_start": 1}
+        self.asked(bench, "2026-12-20", said, {"period_start": self.EMPTY})
+        assert bench.opened()[1] == {"asked-before:period_start": 1}
+
+    def test_a_refused_write_is_asked_again_at_most_once(self, bench: Bench) -> None:
+        bench.store(period_start=None)
+        said = [confirmed("period_start", "-449", None)]
+        refused = [("period_start", "journal-disagrees")]
+        self.asked(bench, "2026-12-20", said, {"period_start": self.EMPTY}, refused)
+        assert list(bench.opened()[0]) == ["period_start"]
+        self.asked(bench, "2026-12-21", said, {"period_start": self.EMPTY}, refused)
+        assert bench.opened() == ({}, {"asked-before:period_start": 1})
+
+    def test_a_held_field_is_asked_again_and_an_owners_veto_is_not(self, bench: Bench) -> None:
+        bench.store(period_start=None)
+        held = {**wd5_decision("period_start", "held", None, None), "site_id": SITE}
+        self.asked(
+            bench, "2026-12-20", [{**held, "via": "exhausted"}], {"period_start": self.EMPTY}
+        )
+        assert list(bench.opened()[0]) == ["period_start"]
+        self.asked(bench, "2026-12-20", [{**held, "via": "owner"}], {"period_start": self.EMPTY})
+        assert bench.opened()[0] == {}
+
+    def place(self, bench: Bench, *decisions: dict[str, Any], refused: Any) -> Any:
+        wrong = review(location={"status": "wrong", "detail": "it is in Italy"})
+        first, _ = bench.opened(wrong)
+        self.asked(bench, "2026-12-20", list(decisions), first, refused)
+        return wrong
+
+    def test_a_point_and_its_country_are_asked_again_together(self, bench: Bench) -> None:
+        point = confirmed("coordinates", "40.8, 14.3", "37.9755, 23.7215", "40.8 N 14.3 E")
+        wrong = self.place(bench, point, rejected("country", "Greece"),
+                           refused=[("lat", "country-changes")])  # fmt: skip
+        opened, _ = bench.opened(wrong)
+        assert list(opened) == ["coordinates", "country"]
+
+    def test_a_settled_partner_comes_along_with_what_the_run_said(self, bench: Bench) -> None:
+        # the country was confirmed and refused, because no source gave the point
+        point = {**wd5_decision("coordinates", "unresolved", None, "37.9755, 23.7215"),
+                 "site_id": SITE}  # fmt: skip
+        country = confirmed("country", "Italy", "Greece", "near Naples in Italy")
+        wrong = self.place(bench, point, country, refused=[("country", "country-and-point")])
+        opened, _ = bench.opened(wrong)
+        assert {f: o["why"] for f, o in opened.items()} == {
+            "coordinates": "place-refused",
+            "country": "review-wrong",
+        }
+        finding = opened["coordinates"]["finding"]
+        assert "country-and-point" in finding["text"] and "'Italy' was confirmed" in finding["text"]
+        assert finding["quotes"] == [{"url": WIKI, "quote": "near Naples in Italy"}]
+        line = bench.build(wrong)
+        text = HO.render_prompt(line, line["asked"], rule=WD5S, period_rule=R.D136)
+        assert "the point and the country would not have agreed" in text
+
+    def test_a_place_that_was_written_brings_nothing_along(self, bench: Bench) -> None:
+        both = (confirmed("coordinates", "40.8, 14.3", "37.9755, 23.7215"),
+                confirmed("country", "Italy", "Greece"))  # fmt: skip
+        assert bench.opened(self.place(bench, *both, refused=[]))[0] == {}
+
+
+class TestAMovedRecord:
+    """D13: once the question about the new place is settled, the next reason speaks."""
+
+    LATER = "2026-12-23T10:00:00+00:00"
+
+    def settle(self, bench: Bench, *fields: str) -> None:
+        opened, _ = bench.opened(referents=[moved()])
+        said = [{**wd5_decision(f, "keep", "x", "x"), "site_id": SITE} for f in fields]
+        found = attempt("period_start", value="-449", quote="The temple dates from 449 BC.")
+        run = bench.earlier("wd5s/2026-12-22a", decisions=said, attempts=[found])
+        HO._write_jsonl(run / C.CLASSIFIED_FILE, [{"site_id": SITE, "asked": list(opened),
+                                                   "open": opened}])  # fmt: skip
+
+    def test_a_later_review_of_the_new_place_is_asked(self, bench: Bench) -> None:
+        old = attempt("period_start", value="-600", quote="The Agora was laid out in 600 BC.")
+        bench.earlier("wd5r/pilot2", attempts=[old])
+        self.settle(bench, *OF.REFERENT_FIELDS)
+        bench.written(source_url="2026-12-21T09:00:00+00:00", name="2026-12-21T09:00:00+00:00")
+        assert bench.opened(referents=[moved()])[0] == {}
+        bad = {"status": "wrong", "detail": "x", "quote": "from 800 BC on"}
+        later = {**review(2, period=bad, location=bad, site_type=bad), "read_at": self.LATER}
+        opened, _ = bench.opened(later, referents=[moved()])
+        assert set(opened) == {"coordinates", "period_start", "site_type", "country"}
+        assert {o["why"] for o in opened.values()} == {"review-wrong"}
+        # the quotes found since the move are the new place's
+        assert [q["quote"] for q in opened["period_start"]["earlier"]] == [
+            "The temple dates from 449 BC."
+        ]
+
+    def test_a_review_of_the_old_place_is_not(self, bench: Bench) -> None:
+        self.settle(bench, *OF.REFERENT_FIELDS)
+        bench.written(name="2026-12-22T09:00:00+00:00")
+        bad = {"status": "wrong", "detail": "x", "quote": "from 800 BC on"}
+        opened, skipped = bench.opened(review(period=bad), referents=[moved()])
+        assert opened == {} and skipped["stale-finding:period_start"] == 1
+
+    def test_an_empty_field_nobody_could_source_is_done(self, bench: Bench) -> None:
+        bench.store(period_start=None)
+        opened, _ = bench.opened(referents=[moved()])
+        said = {**wd5_decision("period_start", "unresolved", None, None), "site_id": SITE}
+        run = bench.earlier("wd5s/2026-12-22a", decisions=[said])
+        HO._write_jsonl(run / C.CLASSIFIED_FILE, [{"site_id": SITE, "asked": list(opened),
+                                                   "open": opened}])  # fmt: skip
+        assert "period_start" not in bench.opened(referents=[moved()])[0]
+
+    def test_the_old_places_type_does_not_keep_its_point(self, bench: Bench) -> None:
+        bench.store(site_type="Road/avenue/trackway")
+        line = bench.build(referents=[moved()])
+        assert "coordinates" in line["asked"] and line["moved"] is True
+        assert POP._read_jsonl(bench.out / OL.LEFT_FILE) == []
+
+
 # ------------------------------------------------------------------------------ the list
 class TestTheList:
     def test_it_names_every_shown_site_with_something_to_ask(self, bench: Bench) -> None:
@@ -346,10 +503,21 @@ class TestTheRun_:
         assert (SITE, "coordinates") in F.asked_cells(bench.out)
 
     def test_what_is_a_line_or_an_area(self) -> None:
-        def of(site_type: str, *labels: str, name: str = "X") -> str | None:
-            classes = [{"label": label} for label in labels]
+        frames = (
+            "archaeological site",
+            "Kulturdenkmal",
+            "World Heritage Site",
+            "archaeological park",
+        )
+
+        def of(site_type: str, *labels: str, name: str = "X", own: bool = True) -> str | None:
+            classes = [
+                {"label": label, "kind": "generic" if label in frames else "site"}
+                for label in labels
+            ]
             entry = {"stored": site_type, "evidence": {"classes": classes}}
-            return OF.no_one_point({"name": name, "fields": {"site_type": entry}})
+            line = {"name": name, "fields": {"site_type": entry}}
+            return OF.no_one_point(line, trust_type=own)
 
         assert of("Wall") and of("Aqueduct") and of("Fort", "defense line")
         assert of("Natural formation", "historical region", "World Heritage Site")
@@ -357,6 +525,18 @@ class TestTheRun_:
         assert of("Reservoir/aqueduct/canal", name="Basilica Cistern") is None
         assert of("City/town/settlement", "archaeological park", "World Heritage Site") is None
         assert of("Temple", "temple", "valley") is None and of("Temple") is None
+        # a class that only says somebody dug there does not make a frontier or a valley a point
+        limes = ("Roman limes", "Kulturdenkmal", "archaeological site", "defense line")
+        assert "Roman limes" in str(of("Fortification", *limes))
+        assert of("Necropolis/tombs complex", "valley", "archaeological site")
+        assert of("Ruin", "ancient city", "archaeological site") is None
+        assert of("Ruin", "archaeological site") is None
+        # the park around a dug city is its frame, a park alone is an area
+        assert of("Ruin", "archaeological site", "national park") is None
+        assert of("Ruin", "national park")
+        # a type that is not the record's own decides nothing
+        assert of("Road/avenue/trackway", "Greek temple", own=False) is None
+        assert of("Temple", "Roman road", own=False)
 
 
 # ------------------------------------------------------------------------------ the question
@@ -373,7 +553,9 @@ class TestTheQuestion:
         text = self.prompt(bench, review(period=bad))
         assert "- other names on record: Hephaisteion" in text
         assert "The finding (site review, round 0, read 2026-12-21): wrong: it says 800 BC" in text
-        assert '"from 800 BC on"' in text
+        # a review quote stands in the review's own packet, which has no address
+        assert '"quotes": [{"url": "https://...", "quote": "verbatim text"}], "reasoning"' in text
+        assert 'our own text): "from 800 BC on"' in text and "REVIEW.jsonl" not in text
         assert f'{WIKI}: "{BUILT["quote"]}" - answered replace' in text
         assert "found the stored value wrong" in text
 
@@ -419,6 +601,49 @@ class TestTheQuestion:
         model = RO.role("field_researcher").model
         assert f"--model {model} --role field_researcher" in text
         assert "WebSearch" in text and "calls its value wrong or unclear" in text
+        assert "no search-engine" not in text and "finding's page" not in text
+        assert f"handoff.py wiki-text --run {HO._shown(bench.out)} --label <label>" in text
+
+
+# ------------------------------------------------------------------------------ the cached article
+class TestTheCachedArticle:
+    """The cache was built before D13 moved some records: the old place's article is no source."""
+
+    def cache(self, tmp: Path, *titles: str) -> W.WikiCache:
+        rows = []
+        (tmp / "wiki" / "en").mkdir(parents=True, exist_ok=True)
+        for n, title in enumerate(titles):
+            HO._write_json(tmp / "wiki" / "en" / f"{n}.json", {
+                "lang": "en", "title": title, "resolved_title": title, "revid": n,
+                "text": f"{title} is a place."})  # fmt: skip
+            rows.append({"site_id": SITE, "lang": "en", "title": title, "file": f"en/{n}.json"})
+        HO._write_jsonl(tmp / "wiki" / "INDEX.jsonl", rows)
+        return W.WikiCache(tmp / "wiki")
+
+    def test_a_moved_record_shows_only_the_article_it_names_now(
+        self, bench: Bench, tmp_path: Path
+    ) -> None:
+        line = bench.build(referents=[moved()])
+        assert line["enwiki"] == "Temple of Hephaestus"
+        old = self.cache(tmp_path, "Beckfoot")
+        assert AD.wiki_lead(SITE, old, line) is None
+        text = HO.wiki_text(old, SITE, bench.out)
+        assert "is a place" not in text and "wiki/Temple_of_Hephaestus" in text
+        both = self.cache(tmp_path, "Beckfoot", "Temple of Hephaestus")
+        lead = AD.wiki_lead(SITE, both, line)
+        assert lead is not None and lead["title"] == "Temple of Hephaestus"
+        assert "Beckfoot" not in HO.wiki_text(both, SITE, bench.out)
+
+    def test_another_record_shows_what_is_cached(self, bench: Bench, tmp_path: Path) -> None:
+        bench.store(period_start=None)
+        line = bench.build()
+        cache = self.cache(tmp_path, "Theseion")
+        lead = AD.wiki_lead(SITE, cache, line)
+        assert lead is not None and lead["title"] == "Theseion"
+        assert "Theseion is a place." in HO.wiki_text(cache, SITE, bench.out)
+        assert "Theseion is a place." in HO.wiki_text(cache, SITE, None)
+        with pytest.raises(HO.HandoffStepError, match="is no site of"):
+            HO.wiki_text(cache, "elsewhere", bench.out)
 
 
 # ------------------------------------------------------------------------------ the answer
@@ -495,6 +720,49 @@ class TestTheReCheck:
         assert "The finding (site review, round 0): wrong: a stoa" in text
         assert "the edge of the band 1500 - 500 BC" in text and "D111" not in text
 
+    def start_and_type(self, tmp_path: Path, state: str, kind: str = "Stone circle") -> Path:
+        """An applied run: a start read as "prehistoric" beside the type of the same answer."""
+        said = "This monument is prehistoric."
+        quote = {"source": TAD.TH.WIKI, "quote": said, "outcome": "found"}
+        start = {**TAD.dec(field="period_start"), "value": "-4500", "period_name": "prehistoric",
+                 "quotes": [{**quote}]}  # fmt: skip
+        typed = {**TAD.dec(field="site_type"), "value": kind, "quotes": [{**quote}]}
+        out = TAD.make_run(tmp_path, [start, typed], TAD.A_ID)
+        (out / R.RUN_FILE).unlink()
+        R.write_run(out, WD5S, period_rule=R.D136)
+        TAD.put_page(out, TAD.TH.WIKI, f"<p>{said}</p>")
+        lines = HO.read_classified(out)
+        entry = {"why": "empty", "finding": None}
+        lines[TAD.A_ID].update(country="England", open={"period_start": entry, "site_type": entry})
+        HO._write_jsonl(out / C.CLASSIFIED_FILE, list(lines.values()))
+        AD.select(out, seed=1, wiki=None)
+        verdicts = [
+            {"cell": TAD.cell_of(TAD.A_ID, field), "round": 0, "answered_by": "b", "model": "m",
+             "verdict": verdict, "reasoning": "because of the page", "problem": None, "quotes": []}
+            for field, verdict in (("period_start", "confirm"), ("site_type", state))
+        ]  # fmt: skip
+        HO._write_jsonl(out / HO.ADV_DIR / AD.VERDICTS_FILE, verdicts)
+        return out
+
+    def test_a_cell_shows_the_word_and_what_it_was_read_with(self, tmp_path: Path) -> None:
+        out = self.start_and_type(tmp_path, "confirm")
+        cell = AD.read_cells(out / HO.ADV_DIR)[TAD.cell_of(TAD.A_ID, "period_start")]
+        text = AD.render_prompt(cell)
+        assert '- the period word: "prehistoric"' in text and "site type Stone circle" in text
+        assert f"wiki-text --run {HO._shown(out)} --label" in text
+
+    def test_a_start_falls_with_the_type_it_was_read_with(self, tmp_path: Path) -> None:
+        for state, decision in (("confirm", "replace"), ("reject", "held")):
+            (tmp_path / state).mkdir()
+            out = self.start_and_type(tmp_path / state, state)
+            AD.apply(out)
+            rows = {d["field"]: d for d in HO._read_jsonl(out / HO.DECISIONS_FILE)}
+            assert rows["period_start"]["decision"] == decision, state
+        assert "it is -4501" in rows["period_start"]["reasoning"]
+        assert rows["period_start"]["adversarial"]["original"]["value"] == "-4500"
+        owner = HO._read_jsonl(out / HO.ADV_DIR / AD.OWNER_FILE)
+        assert {row["field"] for row in owner} == {"period_start", "site_type"}
+
     def test_a_cell_of_a_wd5_run_is_the_one_it_was(self, tmp_path: Path) -> None:
         cell = self.cell(tmp_path, R.RECHECK)
         assert cell["period_rule"] == "D111" and "finding" not in cell and "rule" not in cell
@@ -507,7 +775,8 @@ class TestTheReCheck:
 # ------------------------------------------------------------------------------ the write plan
 def opened(why: str = "review-wrong", quote: str | None = "a stoa") -> dict[str, Any]:
     finding = {"source": "site review, round 0", "text": "wrong: not a city",
-               "quotes": [{"url": "REVIEW.jsonl", "quote": quote}] if quote else []}  # fmt: skip
+               "quotes": [{"url": None, "file": "REVIEW.jsonl", "quote": quote}]
+               if quote else []}  # fmt: skip
     return {"why": why, "wd1": None, "finding": None if why == "empty" else finding}
 
 
@@ -534,7 +803,8 @@ class TestTheWritePlan:
         assert out[0].rule == "wd5s-replace"
         assert {"asked_because": "review-wrong", "finding": "wrong: not a city",
                 "source": "site review, round 0"} in out[0].evidence  # fmt: skip
-        assert any(e.get("quote") == "a stoa" for e in out[0].evidence)
+        [quoted] = [e for e in out[0].evidence if e.get("quote") == "a stoa"]
+        assert quoted["source"] == "REVIEW.jsonl" and "url" not in quoted
 
     def test_a_field_the_question_did_not_ask_is_not_replaced(self) -> None:
         decision = wd5_decision("site_type", "replace", "Temple", "City")

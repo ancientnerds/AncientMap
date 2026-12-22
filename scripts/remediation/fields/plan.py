@@ -549,8 +549,9 @@ def _finding_evidence(opened: Mapping[str, Any]) -> list[dict[str, Any]]:
         said,
         *(
             {
-                "source": q["url"],
-                "url": q["url"],
+                # a review finding quotes the packet it read: the file of the review is its source
+                "source": q["url"] or q["file"],
+                **({"url": q["url"]} if q["url"] else {}),
                 "quote": q["quote"],
                 "asked_because": opened["why"],
             }

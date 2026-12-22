@@ -32,6 +32,8 @@ of
   whole in `adversarial.original`): the plan's own semantics follow - a start a rule made becomes
   `Undated`, a value a MiniMax agent wrote is restored from the journal, anything else stays - and the
   cell is listed for the owner (`OWNER.jsonl`);
+* a start of lane wd5s that rests on a period word and was read with a type or a country the check then
+  did not confirm becomes `held` too, whatever its own verdict (`_beside_changed`);
 * `unclear` after the re-ask (round 1, a new agent) - the decision becomes `held`: nothing is written,
   nothing is cleared, the cell is listed. An answer that is not in shape is read as `unclear`.
 
@@ -77,6 +79,7 @@ from fields import carry as CA  # noqa: E402
 from fields import classify as C  # noqa: E402
 from fields import handoff as HO  # noqa: E402
 from fields import harvest as H  # noqa: E402
+from fields import period_words as PW  # noqa: E402
 from fields import rule as R  # noqa: E402
 from fields import wiki as W  # noqa: E402
 
@@ -179,9 +182,13 @@ def quote_packet(quote: Mapping[str, Any], library: Q.Library) -> dict[str, Any]
     }
 
 
-def wiki_lead(site_id: str, cache: W.WikiCache) -> dict[str, Any] | None:
-    """The lead of the site's own Wikipedia article (the first cached page that exists), or `None`."""
-    for page in cache.pages(site_id):
+def wiki_lead(
+    site_id: str, cache: W.WikiCache, line: Mapping[str, Any] | None = None
+) -> dict[str, Any] | None:
+    """The lead of the site's own Wikipedia article (the first cached page that exists), or `None`.
+    `line` tells a record that was moved: the article of the place it named before is not its own
+    (`handoff.own_pages`)."""
+    for page in HO.own_pages(cache.pages(site_id), line or {}):
         if not page.get("missing"):
             return {
                 "title": page.get("resolved_title") or page["title"],
@@ -242,16 +249,42 @@ def framed(
         "reasoning": str(decision["reasoning"])[:REASONING_SHOWN],
         "value_page": decision.get("value_page"),
         "quotes": [dict(q) for q in quotes],
-        "wiki": None if wiki is None else wiki_lead(str(decision["site_id"]), wiki),
+        "wiki": None if wiki is None else wiki_lead(str(decision["site_id"]), wiki, line),
     }
 
 
 def _of_open_fields(
-    rule: R.Rule, decision: Mapping[str, Any], line: Mapping[str, Any]
+    run: Path,
+    rule: R.Rule,
+    decision: Mapping[str, Any],
+    line: Mapping[str, Any],
+    given: Mapping[str, str | None],
 ) -> dict[str, Any]:
     """What a wd5s cell carries beside `packet`: its rule, whose wider checks the prompt explains,
-    and the finding that opened the field."""
-    return {"rule": rule.name, "finding": line["open"][decision["field"]].get("finding")}
+    its run (the command that prints the cached article asks it whether the record was moved), the
+    finding that opened the field, and for a period word the word and what it was read with."""
+    out = {
+        "rule": rule.name,
+        "run": HO._shown(run),
+        "finding": line["open"][decision["field"]].get("finding"),
+    }
+    if A.PERIOD_KEY in decision:
+        out["period_word"] = {
+            "name": decision[A.PERIOD_KEY],
+            "read_with": {k: v for k, v in A.read_beside(line, given).items() if k in A.BESIDE},
+        }
+    return out
+
+
+def _given_by(decisions: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, str | None]]:
+    """`{site: {field: value}}` of the types and countries the decisions leave, None for a field
+    that was asked and got no value (`answers.read_beside`)."""
+    out: dict[str, dict[str, str | None]] = {}
+    for d in decisions:
+        if d["field"] in A.BESIDE:
+            kept = d["decision"] in (A.KEEP, A.REPLACE)
+            out.setdefault(d["site_id"], {})[d["field"]] = d["value"] if kept else None
+    return out
 
 
 def select(
@@ -285,6 +318,7 @@ def select(
         raise AdversarialError(
             f"{len(missing)} decided site(s) are not in CLASSIFIED.jsonl, e.g. {missing[0]}"
         )
+    given = _given_by(decisions)
 
     def key(d: Mapping[str, Any]) -> tuple[str, str]:
         return str(d["site_id"]), str(d["field"])
@@ -300,7 +334,11 @@ def select(
         {
             **packet(d, classified[d["site_id"]], Q.Library(REPO, pages_dir(d, run)), wiki),
             HO.PERIOD_RULE_KEY: period_rule,
-            **(_of_open_fields(rule, d, classified[d["site_id"]]) if rule.open_fields else {}),
+            **(
+                _of_open_fields(run, rule, d, classified[d["site_id"]], given.get(d["site_id"], {}))
+                if rule.open_fields
+                else {}
+            ),
         }
         for d in sorted([*replaces, *sampled], key=key)
     ]
@@ -505,6 +543,15 @@ def render_prompt(cell: Mapping[str, Any], note: str | None = None) -> str:
     out.append(f"- value: {json.dumps(cell['value'], ensure_ascii=False)}")
     if field == "period_start" and cell["value"] is not None:
         out.append(f"- the map shows only the bucket of the value: {C.bucket(int(cell['value']))}")
+    word = cell.get("period_word")
+    if word:
+        beside = word["read_with"]
+        out.append(
+            f"- the period word: {json.dumps(word['name'], ensure_ascii=False)}; the year is its "
+            f"band, read with the country {beside['country']} and the site type "
+            f"{beside['site_type'] or 'none'} (a type or country another question of this site "
+            "rejects takes this start with it)"
+        )
     if cell["why_open"]:
         out.append(f"- the field was asked because: {HO.OPEN_TEXT[cell['why_open']]}")
     if cell.get("finding"):
@@ -543,8 +590,11 @@ def render_prompt(cell: Mapping[str, Any], note: str | None = None) -> str:
             "really do not decide it.",
             "",
         ]
+    how = HOW_TO_CHECK
+    if "run" in cell:  # a wd5s cell
+        how = HO._swap(how, HO.WIKI_TEXT, f"handoff.py wiki-text --run {cell['run']} --label")
     out += [
-        HOW_TO_CHECK,
+        how,
         ANSWER.format(field=field, limit=MAX_COUNTER_QUOTES, minimum=MIN_REASON_CHARS),
     ]
     return "\n".join(out)
@@ -723,7 +773,10 @@ def brief(adv: Path, handoff: Path, batch_id: str) -> str:
     if batch_id not in record["batches"]:
         raise AdversarialError(f"{batch_id} is no batch of {handoff}")
     shown = HO._shown(handoff)
-    return BRIEF.format(
+    text = BRIEF
+    if R.read_rule(adv.parent).open_fields:
+        text = HO._swap(BRIEF, HO.WIKI_TEXT, HO.wiki_text_of(adv.parent))
+    return text.format(
         batch=batch_id,
         count=len(record["batches"][batch_id]),
         handoff=shown,
@@ -946,6 +999,45 @@ def _rewritten(
     }
 
 
+def _beside_changed(
+    decision: Mapping[str, Any], line: Mapping[str, Any], given: Mapping[str, str | None]
+) -> str | None:
+    """Why a confirmed start of lane wd5s may not be written, or None: it rests on a period word, and
+    read again with the type and country the check left the word gives another year."""
+    if A.PERIOD_KEY not in decision or decision["decision"] not in (A.KEEP, A.REPLACE):
+        return None
+    site = A.read_beside(line, given)
+    name, quotes = decision[A.PERIOD_KEY], [str(q["quote"]) for q in decision["quotes"]]
+    year = PW.band_year(name, site, quotes)
+    if year == int(decision["value"]):
+        return None
+    return (
+        f"{name!r} was read as {decision['value']} with a type or a country the re-check did not "
+        f"leave: with the site type {site['site_type'] or 'none'} and the country {site['country']} "
+        f"it is {year}"
+    )
+
+
+def _held_with(decision: Mapping[str, Any], reason: str) -> dict[str, Any]:
+    """A start held because of the fields it was read with; its own verdict is kept in the note."""
+    note = decision.get("adversarial") or {"verdict": None, "answered_by": None, "model": None}
+    original = {k: v for k, v in decision.items() if k != "adversarial"}
+    return {
+        **{k: decision[k] for k in ("site_id", "name", "field", "status", "stored", "asked")},
+        "decision": HO.HELD,
+        "value": None,
+        "via": ADVERSARIAL,
+        "round": decision["round"],
+        "counted_rounds": [],
+        "answered_by": note["answered_by"],
+        "model": note["model"],
+        "quotes": [],
+        "reasoning": f"{reason} | the researcher decided {decision['decision']} {decision['value']!r}",
+        "value_page": None,
+        "adversarial": {**note, "reason": reason, "original": original},
+    }
+
+
 def apply(run: Path) -> dict[str, Any]:
     """DECISIONS.jsonl with every verdict applied, once: the file before is kept as
     adv/DECISIONS.pre-adversarial.jsonl, adv/OWNER.jsonl lists the rejected and the held cells, and
@@ -1011,6 +1103,27 @@ def apply(run: Path) -> dict[str, Any]:
                     "researcher_quotes": decision["quotes"],
                     "reason": rewritten["adversarial"]["reason"],
                     "counter_quotes": attempt["quotes"],
+                }
+            )
+    if R.read_rule(run).open_fields:
+        classified, given = HO.read_classified(run), _given_by(out)
+        for i, decision in enumerate(out):
+            site = decision["site_id"]
+            reason = _beside_changed(decision, classified[site], given.get(site, {}))
+            if reason is None:
+                continue
+            out[i] = _held_with(decision, reason)
+            counts["period_start:held-with-its-type"] += 1
+            owner.append(
+                {
+                    **{k: decision[k] for k in ("site_id", "name", "field", "stored")},
+                    "state": HO.HELD,
+                    "researcher": {
+                        k: decision[k] for k in ("decision", "value", "via", "answered_by", "model")
+                    },
+                    "researcher_quotes": decision["quotes"],
+                    "reason": reason,
+                    "counter_quotes": [],
                 }
             )
     pre = adv / PRE_FILE
