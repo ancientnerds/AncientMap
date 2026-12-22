@@ -2,6 +2,26 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
+## 2026-12-22 04:30 UTC
+
+- **Web access runs through one page server now** (`web_server.py`, background task; address in
+  `cache/web_store/server.json`). `web_store.py read|batch` ask it; without it they do the work themselves.
+  Restart it after every change to `web_store.py`, `web_queue.py` or the quote check:
+  `exec ./.venv/Scripts/python.exe -X utf8 scripts/remediation/web_server.py` in the background, then stop the old one.
+  Five Wikimedia queues (API, media, three for cached pages); a host that refused 8 times in a row within 6 h is not
+  asked again for a while (Historic England, web.archive.org, Britannica, Cambridge and others).
+- **WebSearch** is limited to about 100 calls an hour for the whole session (owner told how to raise it). Every web
+  fleet gets the note on scarce searches: what only a search could decide stays unrecorded.
+- **Imported**: texts C round r1 (152 sites, 928 sentences, 206 drops), D59 credits B4 and B5 (73 pictures confirmed).
+- **Running fleets** (`drivers/fleet/brief-fleet.js`): cards c1 (lane fleet), c2-verify, c3-verify; pictures A7;
+  texts-c-v; fields-pilot, fields-1 (b0002-b0060); d13-r2 (87 batches); texts-a1 (49 batches, 244 sites without a text).
+- **Prepared, waiting for the write window (04:45 UTC) and the drill**: insert of the 37 sites (`d57-insert/c_steps.sh`),
+  D13 wave 2026-12-22 (10 sites, links planned), D59 INSERT wave `insert-2026-12-22-d59` (73 pictures, W0 to W3).
+- **Next fleets** when C: is above 20 GB and RAM above 2.5 GB: fields b0061-b0184 (without 70, 93, 116, 139, 162),
+  texts B in parts of 80 (`wn-2026-12-22-b1/REPLACE.txt`, 1,211 sites), pictures part C (947 sites), ids pilot.
+- **Disk**: C: fell from 61 to 24 GB since the evening; most likely Windows' restore point of 21 December (copies every
+  overwritten block of the WSL disk). The owner was told how to clear it. No new wave below 20 GB, stop below 15 GB.
+
 ## Now (2026-12-22 02:45)
 
 - **All nine tool branches are merged** (last: 9359e00 fields); after them 47bfebf (card canary: a seeded
