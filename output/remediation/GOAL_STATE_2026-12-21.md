@@ -2,6 +2,18 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
+## 2026-12-22 15:35 UTC
+
+- **D165: stop at 50 % of the weekly limit.** The percentage is not readable by a program; measured on the first login:
+  a full week was about 1,100 M weighted token units (output 5, input 1, cache write 2, cache read 0.1), all sessions of
+  the laptop together. `C:/tmp/reopen-2026-12-21/meter.py` counts them since 14:46 UTC (background task with the cap 500);
+  the owner's `/usage` reading corrects it.
+- **Economy mode** is built into `drivers/fleet/brief-fleet.js` (on by default, effort medium, `group` = batches per
+  agent). Cost before it, in thousand units: field answer 194, record of D13 258, new text 280 to write, card 395 in all,
+  picture 68. The five large fleets were stopped at 15:27 and started again in this mode: fields-e, d13-e, cards-c2-e,
+  cards-c3-e, texts-a1-e.
+- When the cap is reached: no new fleet, import and write what is answered, report, wait for the owner.
+
 ## 2026-12-22 15:10 UTC
 
 - **Stood still from 05:57 to 14:55 UTC**: the weekly usage limit of the account was reached (every agent failed at once),
