@@ -9,8 +9,10 @@
   `export --sites --defects` carry them into a site-list run like a card run's (`defect_lines`);
 * `replace-sites` writes the list and the reasons of a replacement run (decision O34, `reasons`).
 
-A finding holds only for the text the review read: every sentence it names must stand in the live
-description under the same number, word for word, or the site is left out and counted (`split`).
+A finding holds only for the text the review read. The findings do not say which text that was, the
+review's own file does (`REVIEW.jsonl`: `description_sha256` per site and round), so the live text must
+have that hash, or the site is left out and counted (`split`). A finding that the whole text does not
+read as one names no sentence: nothing else would tell that the text was replaced since.
 """
 
 from __future__ import annotations
@@ -33,31 +35,46 @@ PROVEN = frozenset({"contradicted", "other_place", "stale", "hedge_lost"})
 _ROW_KEYS = ("site_id", "aspect", "status", "round", "findings")
 
 
+def reviewed_texts(path: Path) -> dict[tuple[str, int], str | None]:
+    """`(site id, round)` -> the sha256 of the description that round read, of a `REVIEW.jsonl`."""
+    return {(row["site_id"], row["round"]): row["description_sha256"] for row in read_jsonl(path)}
+
+
 def split(
-    path: Path, sentences: Mapping[str, Sequence[str]]
+    path: Path, live: Mapping[str, tuple[str, Sequence[str]]], *, review: Path
 ) -> tuple[dict[str, dict[str, Any]], Counter[str]]:
-    """Per site of `sentences` (site id -> the live text's sentences) its description row, and how many
-    rows were left out and why."""
+    """Per site of `live` (site id -> the live text's sha256 and sentences) its description row, and
+    how many rows were left out and why. `review` is the `REVIEW.jsonl` the findings came from."""
+    read = reviewed_texts(review)
     out: dict[str, dict[str, Any]] = {}
     skipped: Counter[str] = Counter()
     for number, row in enumerate(read_jsonl(path), start=1):
+        where = f"{path}:{number}"
         missing = [key for key in _ROW_KEYS if key not in row]
         if missing:
-            raise L.LeadsError(f"{path}:{number}: a finding without {missing}")
+            raise L.LeadsError(f"{where}: a finding without {missing}")
+        site_id = row["site_id"]
         if row["aspect"] != ASPECT:
             skipped["another-aspect"] += 1
-        elif row["site_id"] in out:
-            raise L.LeadsError(f"{path}:{number}: {row['site_id']} has two description rows")
-        elif row["site_id"] not in sentences:
+            continue
+        if site_id in out:
+            raise L.LeadsError(f"{where}: {site_id} has two description rows")
+        if (site_id, row["round"]) not in read:
+            raise L.LeadsError(f"{where}: {review} does not hold round {row['round']} of {site_id}")
+        if site_id not in live:
             skipped["no-text-to-check"] += 1
-        elif not _same_text(row, sentences[row["site_id"]]):
+            continue
+        sha256, sentences = live[site_id]
+        if read[site_id, row["round"]] != sha256:
             skipped["text-changed-since"] += 1
+        elif not _same_sentences(row, sentences):
+            raise L.LeadsError(f"{where}: the review of {site_id} numbers its sentences otherwise")
         else:
-            out[row["site_id"]] = dict(row)
+            out[site_id] = dict(row)
     return out, skipped
 
 
-def _same_text(row: Mapping[str, Any], live: Sequence[str]) -> bool:
+def _same_sentences(row: Mapping[str, Any], live: Sequence[str]) -> bool:
     return all(
         1 <= part["n"] <= len(live) and part["text"].strip() == live[part["n"] - 1].strip()
         for part in row["findings"]

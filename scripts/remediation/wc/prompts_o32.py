@@ -132,10 +132,11 @@ LEADS_FINDINGS = "What a review of the site's record noted:\n"
 #: The same part of the question for a text that replaces one on the page (decision O34).
 REPLACES = """
 YOUR TEXT WOULD REPLACE ONE THAT IS ON THE PAGE NOW ({reason}). It takes its place only if, after both \
-checks, at least {sound} of your sentences stand: that is how many sentences of the old text have no \
-finding, and a visitor must not lose by the change. So look for what is sound in the old text in your own \
+checks, at least {bar} of your sentences stand: a text has no fewer than {least}, and no fewer than the \
+old one has without a finding, because a visitor must not lose by the change. Sentences of the old text \
+without a finding: {sound}. So look for what is sound in the old text in your own \
 sources and say it, right and in your own words, and set right what is wrong in it. Where your sources \
-carry more than {sound} sentences, write one or two more, within the limit of the rules. A sentence that only fills the count is worse \
+carry more than {bar} sentences, write one or two more, within the limit of the rules. A sentence that only fills the count is worse \
 than a shorter text: the old one then stays.
 """
 

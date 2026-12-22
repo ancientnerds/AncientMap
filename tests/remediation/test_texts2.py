@@ -62,7 +62,7 @@ PINS: dict[str, str] = {
     "CHECK_BRIEF": "f0a0119de62160aa188853240b9c26ee61d6bc4d9f63a6cda78dc279ee34cae6",
     "VERIFY_BRIEF": "6bac7b904835599d3543384024ed1bb5bd168659501515231697536aeb2e49b2",
     "JUDGE_BRIEF": "20064d1bf3a92b5e4aead9c4ba4785a83e996b7d666344100a1170c8f247daef",
-    "REPLACES": "0cf63b463379d8fee45671b4181ca96f073f58d9d442f40d4f2ed168b03cfac3",
+    "REPLACES": "281ab54f1ad490cf416c86b861c92885706025217f589a84e3b8e444226ffc6c",
 }
 
 
@@ -111,6 +111,15 @@ def _findings(path: Path, *rows: Mapping[str, Any]) -> Path:
     return path
 
 
+def _review(path: Path, texts: Mapping[str, str]) -> Path:
+    """The site review's own file (`REVIEW.jsonl`): which text each site's review read, by its sha256."""
+    return _findings(
+        path,
+        *({"site_id": site, "round": 1, "description_sha256": M.text_sha256(text)}
+          for site, text in texts.items()),
+    )  # fmt: skip
+
+
 def _web_pair(root: Path) -> tuple[str, dict[str, Any]]:
     """A lane-N text of the first contract, as it stands in production."""
     plan = WX.build_wn_run(root, [WX.wn_row(WEB)], {WEB: WX.good(WEB)})[1]
@@ -151,8 +160,9 @@ def build_replacements(root: Path) -> dict[str, Any]:
         finding(WEB, web_text, {3: ("unsupported", "")}),
         finding(FEW, FX.TEXT_A, {}, coherent=False),
     )
+    review = _review(root / "REVIEW.jsonl", {MARCH: FX.TEXT_A, WEB: web_text, FEW: FX.TEXT_A})
     listing = root / "replace.txt"
-    listed = cli.cmd_replace_sites(run, found, listing, thin=True)
+    listed = cli.cmd_replace_sites(run, found, listing, review=review, thin=True)
     handoff = _replace_export(root, run, listing)
     asked = [MARCH, WEB, FEW, SHORT]
     OX.record(run, handoff, {s: OX.draft(s, *OX.four()) for s in asked}, cli.check_role(run))
@@ -168,7 +178,7 @@ def build_replacements(root: Path) -> dict[str, Any]:
     drops = cli.cmd_judge_drops(run, apply=True)
     built = cli.cmd_build(run, first_batch=WC4.FIRST_BATCH)
     return {"root": root, "rows": rows, "run": run, "listing": listing, "listed": listed,
-            "drops": drops, "built": built, "handoff": handoff, "found": found}  # fmt: skip
+            "drops": drops, "built": built, "handoff": handoff, "found": found, "review": review}  # fmt: skip
 
 
 @pytest.fixture(scope="module")
@@ -231,7 +241,16 @@ def test_the_writer_sees_the_old_text_and_the_bar_it_has_to_pass(chain) -> None:
         assert "An earlier text of this database, sentence by sentence:" in text
     assert FX.SENTENCES_A[1] in prompts[MARCH]
     assert "at least 2 of your sentences stand" in prompts[MARCH]
+    assert "Sentences of the old text without a finding: 2." in prompts[MARCH]
     assert "at least 3 of your sentences stand" in prompts[FEW]
+    assert "Sentences of the old text without a finding: 3." in prompts[FEW]
+
+
+def test_an_old_text_with_nothing_sound_is_not_told_as_two_sound_sentences() -> None:
+    record = WC4.replaced_record("a review noted all", of=3, flawed=[1, 2, 3])
+    told = cli.L.replaces_block(record)
+    assert "at least 2 of your sentences stand" in told
+    assert "Sentences of the old text without a finding: 0." in told
 
 
 def test_the_old_text_stays_where_the_new_one_has_fewer_sound_sentences(chain) -> None:
@@ -417,7 +436,8 @@ def test_what_is_not_replaced_is_named(tmp_path) -> None:
         finding(FEW, unclaimed, {1: ("stale", "q")}),
         {**finding(SHORT, many, {1: ("stale", "q")})},
     )
-    report = cli.cmd_replace_sites(run, found, tmp_path / "out.txt")
+    review = _review(tmp_path / "R.jsonl", {MARCH: many, FEW: unclaimed, SHORT: many})
+    report = cli.cmd_replace_sites(run, found, tmp_path / "out.txt", review=review)
     assert report["sites"] == 0
     assert report["refused"] == {"too-many-sound-sentences": [MARCH], "unclaimed-text": [FEW]}
     assert report["findings_left_out"] == {"no-text-to-check": 1}
@@ -438,7 +458,8 @@ def _pinned_run(
                 for s in answers
             ),
         )
-        cli.cmd_review_defects(run, found, root / "d.jsonl")
+        review = _review(root / "R.jsonl", dict.fromkeys(answers, WX.P4_TEXT))
+        cli.cmd_review_defects(run, found, root / "d.jsonl", review=review)
         cli.cmd_defect_sites(run, [root / "d.jsonl"], listing)
         report = listing.with_name(listing.name + ".report.json")
     else:
@@ -624,6 +645,44 @@ def test_only_a_proven_reason_takes_a_sentence_from_a_pinned_text(pinned) -> Non
     assert reasons == {1: None, 2: "contradicted", 3: "verify-wrong"}
 
 
+def test_the_build_names_what_a_reader_has_to_look_at(pinned) -> None:
+    """A referent only one agent missed; and FIVE and THREE lost nothing proven, so no list asks again."""
+    look = pinned["built"]["pinned"]
+    assert look["proven_but_unwritten"] == []
+    assert look["referent_lost"] == {
+        FOUR: [{"n": 2, "sentence": WX.P4_SENTENCES[1], "before": WX.P4_SENTENCES[0],
+                "note": json.loads(_checked(FOUR, _lost(2)))["sentences"][1]["note"]}]
+    }  # fmt: skip
+
+
+def test_a_proven_drop_beside_an_unfound_quote_is_named_for_a_new_run(tmp_path) -> None:
+    second = FX.drop(2, "contradicted", OLDER)
+    lost = FX.answer(ONE, [FX.keep(1, FX.Q_COMPLEX), second, FX.keep(3, OX.Q_NOWHERE)])
+    run, _ = _pinned_run(tmp_path, {ONE: lost})
+    again = tmp_path / "handoff" / "reask"
+    cli.cmd_export_reask(run, again, batch_size=5)
+    OX.record(run, again, {ONE: FX.answer(ONE, [FX.keep(3, OX.Q_NOWHERE)])}, cli.check_role(run))
+    cli.cmd_import(run, again, client=FX.FakeClient(OX.PAGES), pace=0.0)
+    _verify(tmp_path, run, 1, lambda s, k: FX.verification(s, ["SUPPORTED"] * k))
+    built = cli.cmd_build(run, first_batch=WC4.FIRST_BATCH)
+    assert built["not_planned"] == {cli.UNPROVEN_DROP: [ONE]}
+    assert built["pinned"]["proven_but_unwritten"] == [ONE]
+
+
+def test_a_site_a_reader_holds_back_is_not_written(pinned, tmp_path) -> None:
+    import shutil
+
+    run = tmp_path / "runs" / pinned["run"].name
+    shutil.copytree(pinned["run"], run)
+    (run / cli.HOLD_FILE).write_text(f"{FOUR}\n", encoding="utf-8")
+    built = cli.cmd_build(run, first_batch=WC4.FIRST_BATCH + 5)
+    assert built["not_planned"][cli.HELD] == [FOUR]
+    assert set(_outcomes([run / cli.PLAN_FILE])) == {ONE}
+    (run / cli.HOLD_FILE).write_text(f"{MARCH}\n", encoding="utf-8")
+    with pytest.raises(cli.WcRunError, match="no site of the run"):
+        cli.cmd_build(run, first_batch=WC4.FIRST_BATCH + 5)
+
+
 def test_the_verifier_is_given_the_rule_and_the_article(pinned) -> None:
     text = _prompts(pinned["root"] / "handoff" / f"{pinned['run'].name}-v1")[ONE]
     assert "PINNED ARTICLE" in text and "UNSUPPORTED is not used for this text" in text
@@ -704,13 +763,13 @@ def test_a_judge_takes_from_a_pinned_text_only_what_a_found_quote_shows(pinned, 
 def test_the_reviews_defects_are_lines_a_list_run_takes(tmp_path) -> None:
     march = FX.row(MARCH, FX.TEXT_A, raw_data=OLD_RAW)
     run = _start(tmp_path, "wcl-d", [EF.p4_row(ONE), march])
-    moved = {**finding(TWO, WX.P4_TEXT, {1: ("stale", "x")}), "site_id": MARCH}
     found = _findings(
         tmp_path / "f.jsonl",
         finding(ONE, WX.P4_TEXT, {2: ("stale", "They date to about 3600 BC."), 3: ("unsupported", "")}),
-        {**moved, "findings": [{**moved["findings"][0], "text": "Another text stood here."}]},
+        finding(MARCH, WX.P4_TEXT, {1: ("stale", "x")}),
     )  # fmt: skip
-    report = cli.cmd_review_defects(run, found, tmp_path / "d.jsonl")
+    review = _review(tmp_path / "R.jsonl", {ONE: WX.P4_TEXT, MARCH: WX.P4_TEXT})
+    report = cli.cmd_review_defects(run, found, tmp_path / "d.jsonl", review=review)
     assert (report["sites"], report["lines"]) == (1, 2)
     assert report["findings_left_out"] == {"text-changed-since": 1}
     lines = read_jsonl(tmp_path / "d.jsonl")
@@ -720,7 +779,35 @@ def test_the_reviews_defects_are_lines_a_list_run_takes(tmp_path) -> None:
     only = tmp_path / "only.txt"
     only.write_text(f"{MARCH}\n", encoding="utf-8")
     with pytest.raises(cli.WcRunError, match="no finding about a live text"):
-        cli.cmd_review_defects(run, found, tmp_path / "e.jsonl", only=only)
+        cli.cmd_review_defects(run, found, tmp_path / "e.jsonl", review=review, only=only)
+
+
+def test_a_finding_about_the_whole_text_holds_only_for_the_text_the_review_read(tmp_path) -> None:
+    """It names no sentence, so nothing but the text's own hash can tell that the text was replaced."""
+    rows = [FX.row(site, FX.TEXT_A, raw_data=OLD_RAW) for site in (MARCH, FEW)]
+    run = _start(tmp_path, "wcl-e", rows)
+    found = _findings(
+        tmp_path / "f.jsonl", *(finding(s, FX.TEXT_A, {}, coherent=False) for s in (MARCH, FEW))
+    )
+    review = _review(tmp_path / "R.jsonl", {MARCH: WX.P4_TEXT, FEW: FX.TEXT_A})
+    defects = cli.cmd_review_defects(run, found, tmp_path / "d.jsonl", review=review)
+    assert defects["findings_left_out"] == {"text-changed-since": 1}
+    assert [line["site_id"] for line in read_jsonl(tmp_path / "d.jsonl")] == [FEW]
+    listed = cli.cmd_replace_sites(run, found, tmp_path / "l.txt", review=review)
+    assert listed["findings_left_out"] == {"text-changed-since": 1}
+    assert (tmp_path / "l.txt").read_text(encoding="utf-8").split() == [FEW]
+
+
+def test_a_finding_without_its_review_or_numbered_otherwise_is_refused(tmp_path) -> None:
+    run = _start(tmp_path, "wcl-f", [FX.row(MARCH, FX.TEXT_A, raw_data=OLD_RAW)])
+    row = finding(MARCH, FX.TEXT_A, {1: ("stale", "x")})
+    found = _findings(tmp_path / "f.jsonl", {**row, "round": 2})
+    review = _review(tmp_path / "R.jsonl", {MARCH: FX.TEXT_A})
+    with pytest.raises(cli.L.LeadsError, match="does not hold round 2"):
+        cli.cmd_review_defects(run, found, tmp_path / "d.jsonl", review=review)
+    _findings(found, {**row, "findings": [{**row["findings"][0], "n": 2}]})
+    with pytest.raises(cli.L.LeadsError, match="numbers its sentences otherwise"):
+        cli.cmd_review_defects(run, found, tmp_path / "d.jsonl", review=review)
 
 
 # ------------------------------------------------------------------------------ lane E and disputes
@@ -772,11 +859,29 @@ def test_a_judge_who_takes_one_position_takes_the_whole_dispute_text(tmp_path) -
     built = cli.cmd_build(run, first_batch=WC4.FIRST_BATCH)
     assert built["not_planned"] == {cli.DISPUTE_ONE_POSITION: [ONE]}
     assert _outcomes([run / cli.PLAN_FILE]) == {}
-    # the writer and the acceptance ask it of the evidence itself
+    # the acceptance asks it of the evidence itself, the writer too (the next test)
     assert WC4.dispute_problems(outcome["evidence"]) == []
     evidence = json.loads(json.dumps(outcome["evidence"]))
     evidence["sentences"][1].update(verdict="DROP", reason="judge-unsupported")
     assert WC4.dispute_problems(evidence)
+
+
+def test_the_writer_refuses_a_dispute_text_with_one_position(tmp_path, monkeypatch) -> None:
+    """A plan the build's own guard did not stop: the last check in front of production is the writer."""
+    run = _disputed_chunk(tmp_path, ["SUPPORTED", "UNSUPPORTED", "SUPPORTED"])
+    cli.cmd_judge_drops(run, apply=True)
+    with monkeypatch.context() as unguarded:
+        unguarded.setattr(cli, "_not_planned", lambda *_: None)
+        unguarded.setattr(WC4, "dispute_problems", lambda _: [])
+        cli.cmd_build(run, first_batch=WC4.FIRST_BATCH)
+        batches, outcomes = W4.load_wc_plan([run / cli.PLAN_FILE])
+        row = EF.p4_row(ONE)
+        live = {ONE: {"description": row["description"], "raw_data": row["raw_data"]}}
+        rows = W4.plan_wc(batches[0], outcomes=outcomes, live=live).rows
+    with pytest.raises(W4.W.WriteRefused, match="without \\['dispute_b'\\]: it names both"):
+        W4.validate_rows(W4.Group.WC, rows)
+    with pytest.raises(W4.W.WriteRefused, match="without \\['dispute_b'\\]: it names both"):
+        W4.plan_wc(batches[0], outcomes=outcomes, live=live)
 
 
 def test_a_judge_who_takes_the_open_question_leaves_the_two_positions(
@@ -825,7 +930,7 @@ def test_the_command_line_takes_a_replacement_from_the_findings_to_the_question(
     run = _start(tmp_path, "wn-cli", chain["rows"])
     out = tmp_path / "sites.txt"
     argv = ["replace-sites", "--run-dir", str(run), "--findings", str(chain["found"]), "--thin",
-            "--out", str(out)]  # fmt: skip
+            "--review", str(chain["review"]), "--out", str(out)]  # fmt: skip
     assert cli.main(argv) == 0
     argv = ["export", "--run-dir", str(run), "--handoff", str(tmp_path / "h"), "--wn", "--sites",
             str(out), "--replace", f"{out}{cli.REASONS_SUFFIX}"]  # fmt: skip
@@ -834,7 +939,7 @@ def test_the_command_line_takes_a_replacement_from_the_findings_to_the_question(
     assert json.loads((run / cli.POPULATION_FILE).read_text(encoding="utf-8"))["asked"] == 4
     defects = tmp_path / "d.jsonl"
     argv = ["review-defects", "--run-dir", str(run), "--findings", str(chain["found"]), "--out",
-            str(defects), "--only", str(out)]  # fmt: skip
+            str(defects), "--only", str(out), "--review", str(chain["review"])]  # fmt: skip
     assert cli.main(argv) == 0
     assert json.loads(capsys.readouterr().out.rsplit("WC_EXIT", 1)[0])["lines"] == 3
 

@@ -18,7 +18,7 @@ runs to its `WC_EXIT=` line. `N=$(next_ordinal)` is taken once per run and writt
 ## A. A site without a text (323 today)
 
     $C read   --run-dir $RUNS/$R
-    $SR findings --run $M/final-2026-12-21/review --out $RUNS/$R/FINDINGS.jsonl
+    $SR findings --run $REV --out $RUNS/$R/FINDINGS.jsonl
     $C leads  --run-dir $RUNS/$R --runs-root $RUNS --findings $RUNS/$R/FINDINGS.jsonl --out $RUNS/$R/LEADS.jsonl
     $C export --run-dir $RUNS/$R --handoff $H/$R-w --wn --sites SITES.txt --leads $RUNS/$R/LEADS.jsonl
     #   without --sites: every shown site without a text. In parts: --limit 80, the next run also --after $RUNS/$R
@@ -55,10 +55,11 @@ Go to **Write** with every run that planned something: `RS="$R $R-r1 $R-r2"`.
 Only the list and the export differ from A; the old text stays live until the new one is written.
 
     $C read   --run-dir $RUNS/$R
-    $SR findings --run $M/final-2026-12-21/review --aspect description --out $RUNS/$R/DESC.jsonl
-    $C replace-sites --run-dir $RUNS/$R --findings $RUNS/$R/DESC.jsonl --thin --out $RUNS/$R/REPLACE.txt
+    $SR findings --run $REV --aspect description --out $RUNS/$R/DESC.jsonl
+    $C replace-sites --run-dir $RUNS/$R --findings $RUNS/$R/DESC.jsonl --review $REV/REVIEW.jsonl --thin --out $RUNS/$R/REPLACE.txt
     #   REPLACE.txt, REPLACE.txt.reasons.jsonl (why, which sentences have a finding), .report.json (refused, by reason).
-    #   Without --thin: only texts with a finding. `phase4-text` among the refused is flow C.
+    #   Without --thin: only texts with a finding. `phase4-text` among the refused is flow C. A finding about a text
+    #   that is no longer live is left out (`findings_left_out`, `text-changed-since`): only a new review round names it.
     $C leads  --run-dir $RUNS/$R --runs-root $RUNS --findings $RUNS/$R/DESC.jsonl --out $RUNS/$R/LEADS.jsonl
     $C export --run-dir $RUNS/$R --handoff $H/$R-w --wn --sites $RUNS/$R/REPLACE.txt --replace $RUNS/$R/REPLACE.txt.reasons.jsonl --leads $RUNS/$R/LEADS.jsonl --limit 80
 
@@ -69,7 +70,7 @@ After R-r2 (name only the runs that exist), their sentences **proven wrong** are
 
     leftover $RUNS/$R/REPLACE.txt $R $R-r1 $R-r2 > $D/logs/$R-left.txt    # with --limit: only once every part is through
     Q=wcl-2026-12-DD; $C read --run-dir $RUNS/$Q
-    $C review-defects --run-dir $RUNS/$Q --findings $RUNS/$R/DESC.jsonl --only $D/logs/$R-left.txt --out $RUNS/$Q/DEFECTS.jsonl
+    $C review-defects --run-dir $RUNS/$Q --findings $RUNS/$R/DESC.jsonl --review $REV/REVIEW.jsonl --only $D/logs/$R-left.txt --out $RUNS/$Q/DEFECTS.jsonl
     $C defect-sites   --run-dir $RUNS/$Q --defects $RUNS/$Q/DEFECTS.jsonl --proven-only --out $RUNS/$Q/SITES.txt
 
 (`review-defects` refuses with "no finding" when none of them has one: then nothing is left to do.)
@@ -80,8 +81,8 @@ A sentence goes only when a source contradicts it, when it is about another plac
 the first two with a quote code finds.
 
     $C read           --run-dir $RUNS/$R
-    $SR findings --run $M/final-2026-12-21/review --aspect description --out $RUNS/$R/DESC.jsonl
-    $C review-defects --run-dir $RUNS/$R --findings $RUNS/$R/DESC.jsonl [--only IDS.txt] --out $RUNS/$R/DEFECTS.jsonl
+    $SR findings --run $REV --aspect description --out $RUNS/$R/DESC.jsonl
+    $C review-defects --run-dir $RUNS/$R --findings $RUNS/$R/DESC.jsonl --review $REV/REVIEW.jsonl [--only IDS.txt] --out $RUNS/$R/DEFECTS.jsonl
     $C defect-sites   --run-dir $RUNS/$R --defects $RUNS/$R/DEFECTS.jsonl --out $RUNS/$R/SITES.txt
     #   lane L and N texts are in it too unless --only lists the W and S ones: replace-sites' report, refused.phase4-text
     $C export --run-dir $RUNS/$R --handoff $H/$R-r1 --sites $RUNS/$R/SITES.txt --defects $RUNS/$R/SITES.txt.report.json --limit 100
@@ -100,7 +101,17 @@ the first two with a quote code finds.
     $C build         --run-dir $RUNS/$R --first-batch $N
 
 `not_planned`, all of them keep their text: `unchanged`; `defect-kept` (the note was wrong, `defects_kept` lists it);
-`unproven-drop` (a sentence would have gone for a reason the rule does not know). The sampled judge:
+`unproven-drop` (a sentence would have gone for a reason the rule does not know). Before the judge, read two lists of
+the build's output (`SUMMARY.json`, `pinned`):
+
+- `referent_lost`: sentences dropped on one agent's word, with the sentence before and the note. Where the sentence does
+  say what it speaks of, put the site's id into `$RUNS/$R/HOLD.txt` (one per line) and build again with the same N:
+  `held`, it keeps its text.
+- `proven_but_unwritten`: a proven error stays live because another sentence of the text stopped the write. Ask them once
+  more after this run, from `review-defects` on, as a run `$R-b` with a read of its own and `--only` this list:
+  `$PY -c "import json;print(*json.load(open('$RUNS/$R/SUMMARY.json',encoding='utf-8'))['pinned']['proven_but_unwritten'],sep='\n')" > $D/logs/$R-again.txt`
+
+The sampled judge:
 
     $C judge-export --run-dir $RUNS/$R --handoff $H/$R-j --sample 20 --seed 20261222      # at most `sites` planned
     # ROUND j judge-brief

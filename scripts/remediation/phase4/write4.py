@@ -772,12 +772,14 @@ def _enriched_problems(
     * the provenance it leaves is exactly the one derived again from the old `raw_data` and the
       evidence: a Phase-4 text keeps the old provenance whole - attribution, sources, the verbatim
       spans - and adds the appended sentences to `added`; a March text and a lane-N text name the
-      write that appended in their `ai_system`."""
+      write that appended in their `ai_system`;
+    * a text enriched on a dispute brief names both positions (`wc4.dispute_problems`, D21)."""
     record = (new or {}).get(wc4.ENRICH_KEY)
     problems = []
     if not isinstance(record, dict) or record.get("writer") != evidence["checker"]:
         problems.append("the enrichment record's writer is not the evidence's checker")
     try:
+        problems.extend(wc4.dispute_problems(evidence))
         problems.extend(wc4.enrichment_base_problems(evidence, old))
         decisions, quotes = wc4.decisions_of(evidence)
         base = wc4.base_of(evidence)

@@ -834,10 +834,14 @@ marking, and every run exported before, keeps its questions byte for byte.
 - **`unproven-drop`** (`SUMMARY.json` `not_planned`): the text would have lost a sentence for a reason the rule does
   not know, or a verifier cleared it. It stays as it is. The writer and the acceptance ask the same of the evidence
   (`wc4.pinned_problems`, decision text `wc4.EVIDENCE_DECISION_PINNED`).
-- **The offline review's findings come in as defects:** `review-defects --findings F --out D` writes them as
+- **What a reader looks at** (`SUMMARY.json` `pinned`): `referent_lost` lists the planned sentences that went without a
+  quote, on one agent's word; a site named in the run's `HOLD.txt` is not planned (`held`). `proven_but_unwritten` lists
+  the `unproven-drop` sites in which a found quote did prove an error: a new list run asks them again.
+- **The offline review's findings come in as defects:** `review-defects --findings F --review REVIEW.jsonl --out D` writes them as
   `DESCRIPTION_DEFECTS` lines (stage `site-review`), then `defect-sites` and `export --sites --defects` as in 11.3.
   The question says that an agent read the text offline without a web check; a line that comes from a web check
-  says so itself. A finding whose sentence is no longer the live one is left out and counted.
+  says so itself. A finding holds only for the text the review read (`REVIEW.jsonl`, `description_sha256` per site and
+  round): one about another text than the live one is left out and counted (`text-changed-since`).
 
 ## 12. Lane WN: a description for a site that has none ("Neu aus Webquellen", 2026-10-01)
 
@@ -1158,7 +1162,7 @@ independent.
 The chain of 12.7 over sites that **have** a text of lane L or N, or one under 300 characters of any lane. The old text
 stays live until the new one is written; the write is one journalled change old to new.
 
-    $C replace-sites --run-dir $RUNS/$R --findings F [--thin] --out LIST    # LIST, LIST.reasons.jsonl, LIST.report.json
+    $C replace-sites --run-dir $RUNS/$R --findings F --review REVIEW.jsonl [--thin] --out LIST    # LIST, LIST.reasons.jsonl, LIST.report.json
     $C export --run-dir $RUNS/$R --handoff $H/$R-w --wn --sites LIST --replace LIST.reasons.jsonl [--leads L]
     #   from here on every command of 12.7, unchanged
 
@@ -1169,7 +1173,8 @@ stays live until the new one is written; the write is one journalled change old 
   `unclaimed-text` (300 characters and more: a list run repairs them), `too-many-sound-sentences` (more than the
   eight a new text may have), and what no list run can read (11.1; an enriched text is `enriched-text`).
 - **The bar:** the new text needs at least as many judged sentences as the old one has without a finding, else
-  `fewer-than-the-old-text` and nothing is written. The writer is told the number (`prompts_o32.REPLACES`) and gets the
+  `fewer-than-the-old-text` and nothing is written. The writer is told the bar (never under two) and, apart from it, how
+  many sentences of the old text have no finding (`prompts_o32.REPLACES`), and gets the
   old sentences as leads. Build, `judge-drops`, writer and acceptance ask it (`wc4.replacement_problems`). Such a site,
   one without a new text and one whose text stays incoherent keep the old text; sentences proven wrong in it are then
   dropped by a list run (`review-defects --only`, `defect-sites --proven-only`).
@@ -1941,7 +1946,8 @@ sentence the chain missed: the final report gives the judge's measured rate per 
 **Since 2026-12-22 lane E takes O23 too** (a chunk of `export --enrich`; a pilot stays judged whole). An open question
 the judge calls INVENTED goes as `judge-unsupported`; the enrichment record names the drops (`judged`, as the check
 record does) and invariant 5 holds it the same way. A dispute text that loses one of its two positions to the judge is not
-written (`dispute-one-position`), and `wc4.dispute_problems` asks it of the writer and the acceptance as well (D21).
+written (`dispute-one-position`), and `wc4.dispute_problems` asks it again in the writer (`write4._enriched_problems`) and
+in the acceptance (D21).
 A text of lane W or S under decision O33 loses only what the judge called WRONG on a quote code found (11.4). And a text
 whose check record names a judge's drops is a checked text: until then lane E refused the 50 of them as
 `unchecked-text`, because its verified text is not the served one (`enrich.classify`).

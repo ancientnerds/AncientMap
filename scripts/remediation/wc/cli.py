@@ -266,6 +266,10 @@ O32_FEWER = "fewer-than-the-old-text"
 #: Decision O33: a sentence of a lane-W or lane-S text went for a reason that is none of the rule's (its
 #: quotes were not found, a verifier cleared the text): the site is not written.
 UNPROVEN_DROP = "unproven-drop"
+#: A site-list run's sites that a reader of the build's report holds back, one id per line in the run's
+#: folder: `build` plans none of them (`held`). It is for a drop that rests on one agent's word
+#: (`pinned_report`, `referent_lost`), and a file of the run, so every later build reads it too.
+HOLD_FILE, HELD = "HOLD.txt", "held"
 #: Written once into a source run when its sites went into a repair run: which run, which sites.
 REPAIR_FILE = "REPAIR-{after}.json"
 #: The judge's kept verdicts O23 turns into drops, and the reason each becomes.
@@ -2030,6 +2034,7 @@ def cmd_build(run: Path, *, first_batch: int, batch_size: int = wc4.BATCH_SIZE) 
     if o23 is not None and not whole and kind not in O23_KINDS:
         raise WcRunError(f"{run}: decision O23 is recorded for a {kind} run, which it never names")
     checked = checked_sites(run)
+    held = _held(run, kind, checked)
     inputs = _verification_inputs(run)
     stamps = _verification_stamps(run)
     for label, site in checked.items():
@@ -2083,6 +2088,8 @@ def cmd_build(run: Path, *, first_batch: int, batch_size: int = wc4.BATCH_SIZE) 
         if o23 is not None and label in o23["excluded"]:
             # O23: the judge called the kept text incoherent; O32 records its own reason
             why_not = o23["excluded"][label] if whole else O23_EXCLUDED
+        if why_not is None and label in held:
+            why_not = HELD
         if whole:
             problems = _whole_judged_open(problems, planned=why_not is None, judged=o23 is not None)
         if why_not in NEVER_WRITTEN:
@@ -2143,6 +2150,11 @@ def cmd_build(run: Path, *, first_batch: int, batch_size: int = wc4.BATCH_SIZE) 
             else {}
         ),
         **({} if o23 is None else {"o23": o23_summary(o23, finals)}),
+        **(
+            {"pinned": pinned_report(finals, not_planned)}
+            if any(site.pinned for site in checked.values())
+            else {}
+        ),
         "sites": len(finals),
         "cleared": sum(f["cleared"] for f in finals),
         "kept_whole": sum(f["kept"] == f["of"] for f in finals),
@@ -2185,6 +2197,54 @@ def cmd_build(run: Path, *, first_batch: int, batch_size: int = wc4.BATCH_SIZE) 
     }
     RF.write_json(run / SUMMARY_FILE, summary)
     return summary
+
+
+def _held(run: Path, kind: str, checked: Mapping[str, Checked]) -> set[str]:
+    """The sites `HOLD_FILE` holds back, none without the file."""
+    path = run / HOLD_FILE
+    if not path.exists():
+        return set()
+    if kind != KIND_LIST:
+        raise WcRunError(f"{path}: only a site-list run holds sites back, this is a {kind} run")
+    held = _ids(path)
+    if stray := sorted(held - set(checked)):
+        raise WcRunError(f"{path}: {stray} is no site of the run")
+    return held
+
+
+def pinned_report(
+    finals: Sequence[Mapping[str, Any]], not_planned: Mapping[str, Sequence[str]]
+) -> dict[str, Any]:
+    """What the build decides under O33 and a reader has to look at:
+
+    * `referent_lost`: per planned site its sentences dropped for a lost referent, with the sentence
+      before and the checker's note. That reason needs no quote, so one agent's word took the
+      sentence: who disagrees holds the site back (`HOLD_FILE`);
+    * `proven_but_unwritten`: the `unproven-drop` sites in which a found quote did prove an error,
+      although another sentence stopped the write. Their error stays live until a new run asks."""
+    unwritten = set(not_planned.get(UNPROVEN_DROP, ()))
+    lost: dict[str, list[dict[str, Any]]] = {}
+    proven = []
+    for final in finals:
+        evidence = final["evidence"]
+        if evidence["decision"] != wc4.EVIDENCE_DECISION_PINNED:
+            continue
+        label, sentences = final["site_id"], evidence["sentences"]
+        if label in unwritten and wc4.proven_drop(evidence):
+            proven.append(label)
+        if final["planned"]:
+            for entry in sentences:
+                if entry["reason"] == wc4.DropReason.REFERENT_LOST.value:
+                    before = None if entry["n"] == 1 else sentences[entry["n"] - 2]["sentence"]
+                    lost.setdefault(label, []).append(
+                        {
+                            "n": entry["n"],
+                            "sentence": entry["sentence"],
+                            "before": before,
+                            "note": entry["note"],
+                        }
+                    )
+    return {"referent_lost": lost, "proven_but_unwritten": sorted(proven)}
 
 
 def whole_judged_why(site: Checked, rounds: Sequence[Mapping[str, Any]]) -> str | None:
@@ -4287,32 +4347,35 @@ def cmd_minimax_sites(
 REASONS_SUFFIX = ".reasons.jsonl"
 
 
-def _review(run: Path, findings: Path) -> tuple[dict[str, Any], dict[str, Any], Counter[str]]:
+def _review(
+    run: Path, findings: Path, review: Path
+) -> tuple[dict[str, Any], dict[str, Any], Counter[str]]:
     """`(rows by site, findings by site, left out by reason)`: the site review's description findings
-    that hold for the live texts of the run's read (`review_findings.split`)."""
+    that hold for the live texts of the run's read (`review_findings.split`; `review` is the review's
+    own file, which knows the text each finding is about)."""
     rows = {
         row["id"]: row
         for row in read_jsonl(run / ROWS_FILE)
         if not hidden(row) and not wc4.is_empty(row["description"])
     }
-    sentences: dict[str, Sequence[str]] = {}
+    live: dict[str, tuple[str, Sequence[str]]] = {}
     for site_id, row in rows.items():
         try:
-            sentences[site_id] = wc4.checked_sentences(row["description"])
+            live[site_id] = row["description_sha256"], wc4.checked_sentences(row["description"])
         except wc4.WcError:
             continue  # `_classify` names it `not-splittable`; the review could not number it either
-    found, skipped = RV.split(findings, sentences)
+    found, skipped = RV.split(findings, live, review=review)
     return rows, found, skipped
 
 
 def cmd_replace_sites(
-    run: Path, findings: Path, out: Path, *, thin: bool = False
+    run: Path, findings: Path, out: Path, *, review: Path, thin: bool = False
 ) -> dict[str, Any]:
     """The list and the reasons (`<out>.reasons.jsonl`) of a replacement run (decision O34): every
     site whose text the site review noted something about and, with `thin`, every other text under
     300 characters, as far as `_classify_replaced` asks it. The report counts the rest by reason; a
     `phase4-text` among them goes to a site-list run instead (`review-defects`)."""
-    rows, found, skipped = _review(run, findings)
+    rows, found, skipped = _review(run, findings, review)
     reasons: dict[str, dict[str, Any]] = {}
     for site_id, row in rows.items():
         short = E.is_thin(row["description"])
@@ -4357,11 +4420,11 @@ def cmd_replace_sites(
 
 
 def cmd_review_defects(
-    run: Path, findings: Path, out: Path, *, only: Path | None = None
+    run: Path, findings: Path, out: Path, *, review: Path, only: Path | None = None
 ) -> dict[str, Any]:
     """The site review's description findings as `DESCRIPTION_DEFECTS` lines for `defect-sites`
     (`review_findings.defect_lines`), of the sites `only` lists when it is given."""
-    rows, found, skipped = _review(run, findings)
+    rows, found, skipped = _review(run, findings, review)
     wanted = set(found) if only is None else _ids(only)
     lines: list[dict[str, Any]] = []
     markings: Counter[str] = Counter()
@@ -4527,6 +4590,9 @@ def build_parser() -> argparse.ArgumentParser:
             command.add_argument("--out", type=Path, required=True)
         if name in ("replace-sites", "review-defects"):
             command.add_argument("--findings", type=Path, required=True)
+            command.add_argument(
+                "--review", type=Path, required=True, help="the REVIEW.jsonl the findings came from"
+            )
             command.add_argument("--out", type=Path, required=True)
         if name == "replace-sites":
             command.add_argument("--thin", action="store_true")
@@ -4644,10 +4710,10 @@ def run_command(args: argparse.Namespace) -> int:
     elif command == "defect-population":
         _print(cmd_defect_population(run, args.defects, args.out, asked=args.asked, lost=args.lost))
     elif command == "replace-sites":
-        report = cmd_replace_sites(run, args.findings, args.out, thin=args.thin)
+        report = cmd_replace_sites(run, args.findings, args.out, review=args.review, thin=args.thin)
         _print({**report, "refused": {why: len(ids) for why, ids in report["refused"].items()}})
     elif command == "review-defects":
-        _print(cmd_review_defects(run, args.findings, args.out, only=args.only))
+        _print(cmd_review_defects(run, args.findings, args.out, review=args.review, only=args.only))
     return 0
 
 

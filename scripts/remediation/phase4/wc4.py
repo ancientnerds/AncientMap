@@ -1887,6 +1887,22 @@ _PINNED_DROPS = frozenset(
 )
 
 
+def proven_drop(evidence: Mapping[str, Any]) -> bool:
+    """Did a quote code found show an error in the pinned text: the check's own drop, or a WRONG of any
+    verifier (O33), also where another sentence kept the site from being written?"""
+    checked = any(
+        entry["reason"] in (DropReason.CONTRADICTED.value, DropReason.OTHER_PLACE.value)
+        and entry["quotes"]
+        and all(quote["verified"] for quote in entry["quotes"])
+        for entry in evidence["sentences"]
+    )
+    return checked or any(
+        proven_verdict(verdict) == WRONG
+        for given in evidence[VERIFICATION_KEY]["rounds"]
+        for verdict in given["verdicts"]
+    )
+
+
 def _whole_judged_problems(judge: Mapping[str, Any] | None, confirmed: str | None) -> list[str]:
     """Decision O32: a kept text was read by the judge, and what the judge read is what the
     verification left (`confirmed`, before the judge's own drops)."""

@@ -10,6 +10,7 @@ D=$M/final-2026-12-21/drivers/texts
 C="$PY scripts/remediation/wc/cli.py"
 OH="$PY scripts/remediation/opus_handoff.py"
 SR="$PY scripts/remediation/site_review/run.py"
+REV=$M/final-2026-12-21/review          # the site review: its REVIEW.jsonl says which text a finding is about
 G="$PY $M/tools/write_gate4.py --group WC"
 V="$PY $M/tools/verify_writes4.py --lane p4wc --allow-stamp wb-teaser-prov-% --allow-stamp wb-card-exact-s%"
 ST="$PY $M/final-2026-10-08/drivers/lane-e-enrichment/tools/lane_state.py"

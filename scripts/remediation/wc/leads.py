@@ -158,8 +158,13 @@ def replaces_block(replaced: Mapping[str, Any] | None) -> str:
     """What a writer is told whose text replaces a stored one (`wc4.replaced_record`), else empty."""
     if replaced is None:
         return ""
-    sound = max(wc4.MIN_PUBLISHED, wc4.sound_sentences(replaced))
-    return O32.REPLACES.format(reason=replaced["reason"], sound=sound)
+    sound = wc4.sound_sentences(replaced)
+    return O32.REPLACES.format(
+        reason=replaced["reason"],
+        bar=max(wc4.MIN_PUBLISHED, sound),
+        least=wc4.MIN_PUBLISHED,
+        sound=sound,
+    )
 
 
 def _quote_lines(quotes: Sequence[Mapping[str, str]]) -> str:
