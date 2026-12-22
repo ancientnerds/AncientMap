@@ -628,9 +628,34 @@ class TestTheAnswers:
     def test_the_frozen_prompts(self) -> None:
         """Changing a prompt makes every answer stale: re-pin only with a new prompt id."""
         assert V.CHECK_PROMPT_ID == "served-check-v1"
-        assert V.REPLACE_PROMPT_ID == "served-replace-v2"
+        assert V.REPLACE_PROMPT_ID == "served-replace-v3"
         assert V.prompt_sha256(V.CHECK_PROMPT) == CHECK_PIN
-        assert V.prompt_sha256(V.REPLACE_PROMPT) == REPLACE_PIN
+        assert {name: V.prompt_sha256(text) for name, text in V.REPLACE_PROMPTS.items()} == (
+            REPLACE_PINS
+        )
+
+    def test_the_replacement_from_v3_on_asks_the_rechecks_verdict_terms(self) -> None:
+        """D127: a loose museum find the check refuses is not handed back as the replacement."""
+        assert V._VERDICT_TERMS_D127 in V.REPLACE_PROMPT_V3
+        assert V._VERDICT_TERMS not in V.REPLACE_PROMPT_V3
+        assert V.REPLACE_PROMPT_V3.replace(V._VERDICT_TERMS_D127, V._VERDICT_TERMS) == (
+            V.REPLACE_PROMPT_V2
+        )
+
+    def test_a_recorded_replacement_question_is_rendered_in_the_version_it_asked(self) -> None:
+        question = self._question()
+        old = question.as_json()
+        del old["replace_prompt_id"]  # as the runs of 2026-09-30 and 2026-10-05 recorded it
+        old = V.ReplaceQuestion.from_json(old)
+        assert old.prompt_id == "served-replace-v2" and V._VERDICT_TERMS in old.prompt()
+        new = V.ReplaceQuestion.from_json(
+            question.as_json() | {"replace_prompt_id": "served-replace-v3"}
+        )
+        assert V._VERDICT_TERMS_D127 in new.prompt()
+        assert V.ReplaceQuestion.from_json(new.as_json()) == new
+        gone = V.ReplaceQuestion.from_json(question.as_json() | {"replace_prompt_id": "v9"})
+        with pytest.raises(ST.StateError, match="a replacement version this code does not hold"):
+            gone.prompt()
 
     def test_a_check_answer_in_shape(self) -> None:
         got = V.parse_check('{"verdict": "region_or_type", "shows": "island", "basis": "NASA"}')
@@ -698,7 +723,11 @@ CHECK_PIN = "a96ac7880303e3855c634ee5afb006f23eb04e215029f299d79f9bb61d25497b"
 #: v1 (65e0c88b...) asked only about a served image the check rejected; the 2026-09-30 run's
 #: answers and their recorded prompt hashes carry it, in that run's own files. v2 adds the opening
 #: for a site that serves no image, where there is no verdict to report and no gallery to pick.
-REPLACE_PIN = "a570ebaa2ba32e03fd41caf6ed4d7fb2b93b715d2f7dd9037806b85f4adada86"
+#: v3 (2026-12-21) asks the verdict terms of D127, as the re-check has since `served-check-v4`.
+REPLACE_PINS = {
+    "served-replace-v2": "a570ebaa2ba32e03fd41caf6ed4d7fb2b93b715d2f7dd9037806b85f4adada86",
+    "served-replace-v3": "3db7793c3de1ffe13358a84445744e834ad8dde10cc38eb97d1fa195e8db10a1",
+}
 
 
 # ================================================================================ the stages

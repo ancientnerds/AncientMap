@@ -6567,7 +6567,7 @@ WD2_CASES: list[Case] = [
     guard(
         "wd2 img: an export that asked nothing",
         SERVED / "vision.py",
-        '    if stage == STAGE_REPLACE and record["questions"] == 0:',
+        '    if stage != STAGE_CHECK and record["questions"] == 0:',
         "test_an_export_that_asked_nothing_has_nothing_to_import",
         SERVED_TESTS,
     ),

@@ -53,8 +53,10 @@ from pipeline.utils.mediawiki import dereference  # noqa: E402
 from served_image.state import StateError, canonical_file  # noqa: E402
 
 COMMONS_API = "https://commons.wikimedia.org/w/api.php"
-#: English Wikipedia's API: the candidate search reads an article's lead image and its images.
-WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
+#: A Wikipedia's API: the candidate search reads an article's lead image and its images, from the
+#: English edition and from the site's articles in other languages.
+WIKIPEDIA_HOST = ".wikipedia.org"
+WIKIPEDIA_API = "https://{language}" + WIKIPEDIA_HOST + "/w/api.php"
 #: Titles per `prop=` query - the API's own limit for a client without the bot right.
 TITLES_PER_QUERY = 50
 #: A continuation chain longer than this is refused rather than recorded half.
@@ -84,6 +86,10 @@ class Unfetchable(CommonsError):
     """The address itself says no: it refuses the connection, answers that the resource is gone or
     forbidden (`GONE_STATUSES`), or serves no bytes. A timeout, HTTP 429 or a 5xx is not this - it
     is a `CommonsError` that stops the command, to be run again."""
+
+
+class Unreachable(Unfetchable):
+    """The connection failed (`REFUSED`): the host is gone, or the network was for a moment."""
 
 
 #: The HTTP answers that say the resource will not be served to us, whenever we ask.
@@ -151,6 +157,10 @@ class Commons:
     # ------------------------------------------------------------------------ transport
     def _wait(self, url: str) -> None:
         host = urlsplit(url).hostname or ""
+        if host.endswith(WIKIPEDIA_HOST):
+            # one operator serves every language edition: they share one pace, or an article in
+            # eight languages would be eight requests at once
+            host = WIKIPEDIA_HOST
         with self._pace_lock:
             last = self._last.get(host)
             if last is not None and last + self.pace > self.clock():
@@ -162,7 +172,7 @@ class Commons:
         try:
             response = self.client.get(url)
         except REFUSED as exc:
-            raise Unfetchable(f"{url}: {type(exc).__name__}: {exc}") from exc
+            raise Unreachable(f"{url}: {type(exc).__name__}: {exc}") from exc
         except httpx.HTTPError as exc:
             raise CommonsError(f"{url}: {type(exc).__name__}: {exc}") from exc
         if response.status_code in GONE_STATUSES:
@@ -174,7 +184,7 @@ class Commons:
     def api(self, params: Mapping[str, Any], url: str = COMMONS_API) -> dict[str, Any]:
         """One API query, sent as a POST: 50 long titles in a GET line answer HTTP 414 (T09
         measured it), and the API reads a query from a form body just the same. `url` is the
-        wiki's API: Commons' by default, `WIKIPEDIA_API` for an article's images."""
+        wiki's API: Commons' by default, a Wikipedia's (`WIKIPEDIA_API`) for an article's images."""
         self._wait(url)
         data = {"format": "json", "formatversion": 2, **params}
         try:
@@ -427,15 +437,18 @@ class Commons:
             self._save("geosearch", {key: entry})
         return [(str(title), float(dist)) for title, dist in entry]
 
-    def wikipedia_images(self, title: str) -> dict[str, Any]:
-        """An English Wikipedia article's lead image and the files it shows, in page order:
+    def wikipedia_images(self, title: str, language: str = "en") -> dict[str, Any]:
+        """A Wikipedia article's lead image and the files it shows, in page order:
         `{"missing": bool, "lead": title form | None, "files": [title form, ...]}`.
 
         `prop=pageimages` names the lead image and `prop=images` lists the article's file links
         (`imlimit=max`, at most 500: the search keeps the first dozen usable ones, so the rest is
         never read). A file that is not on Commons (a local `enwiki` upload) is named here all the
-        same; the Commons `imageinfo` that follows reports it `missing`. A redirect is followed."""
-        key = " ".join(title.split())
+        same; the Commons `imageinfo` that follows reports it `missing`. A redirect is followed.
+        `language` is the edition's code; an answer of another edition than the English one is
+        cached under `<language>:<title>`, a form no article title has."""
+        title = " ".join(title.split())
+        key = title if language == "en" else f"{language}:{title}"
         cached = self._load("wikipedia_images")
         entry = cached.get(key)
         if entry is None:
@@ -446,9 +459,9 @@ class Commons:
                     "piprop": "name",
                     "imlimit": "max",
                     "redirects": 1,
-                    "titles": key,
+                    "titles": title,
                 },
-                url=WIKIPEDIA_API,
+                url=WIKIPEDIA_API.format(language=language),
             )
             pages = (body.get("query") or {}).get("pages") or []
             if len(pages) != 1:
@@ -461,7 +474,11 @@ class Commons:
                 entry = {
                     "missing": False,
                     "lead": canonical_file(lead) if lead else None,
-                    "files": [canonical_file(i["title"]) for i in page.get("images") or []],
+                    # the edition names its file namespace in its own language (Datei:, Archivo:)
+                    "files": [
+                        canonical_file(i["title"].split(":", 1)[1])
+                        for i in page.get("images") or []
+                    ],
                 }
             self._save("wikipedia_images", {key: entry})
         return dict(entry)

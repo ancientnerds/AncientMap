@@ -126,6 +126,49 @@ class TestTheWikipediaImages:
         got = CM.Commons(tmp_path, _client(handler), pace=0).wikipedia_images("Troy")
         assert got == {"missing": False, "lead": None, "files": []}
 
+    def test_another_language_is_asked_at_its_own_wiki_and_cached_apart(
+        self, tmp_path: Path
+    ) -> None:
+        asked: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            asked.append(request.url.host)
+            return httpx.Response(200, json={"query": {"pages": [self._page()]}})
+
+        commons = CM.Commons(tmp_path, _client(handler), pace=0)
+        for _ in range(2):
+            assert commons.wikipedia_images("Troy", "tr")["lead"] == "Troy walls.jpg"
+            commons.wikipedia_images("Troy")
+        assert asked == ["tr.wikipedia.org", "en.wikipedia.org"]
+
+    @pytest.mark.parametrize("space", ["Datei", "Archivo", "Fichier", "Файл"])
+    def test_the_file_namespace_of_an_edition_is_no_part_of_the_name(
+        self, tmp_path: Path, space: str
+    ) -> None:
+        """The API names the files of an article in the edition's own words."""
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            images = [{"ns": 6, "title": f"{space}:Foto A: Süden.jpg"}]
+            return httpx.Response(200, json={"query": {"pages": [self._page(images=images)]}})
+
+        commons = CM.Commons(tmp_path, _client(handler), pace=0)
+        assert commons.wikipedia_images("Monte", "de")["files"] == ["Foto A: Süden.jpg"]
+
+    def test_the_language_editions_share_one_pace(self, tmp_path: Path) -> None:
+        now, waits = [0.0], []
+
+        def sleep(seconds: float) -> None:
+            waits.append(seconds)
+            now[0] += seconds
+
+        commons = CM.Commons(
+            tmp_path, _client(lambda r: httpx.Response(200, json={})), pace=1.0, sleep=sleep,
+            clock=lambda: now[0],
+        )  # fmt: skip
+        for host in ("en.wikipedia.org", "es.wikipedia.org", "commons.wikimedia.org"):
+            commons._wait(f"https://{host}/w/api.php")
+        assert waits == [1.0]
+
     def test_a_failed_request_raises(self, tmp_path: Path) -> None:
         commons = CM.Commons(tmp_path, _client(lambda r: httpx.Response(429)), pace=0)
         with pytest.raises(CM.CommonsError, match="HTTP 429"):
@@ -202,12 +245,23 @@ def _claim(value: str) -> dict[str, Any]:
 
 
 def item(
-    *, p18: list[str] = (), p373: list[str] = (), commonswiki: str | None = None
-) -> dict[str, Any]:  # type: ignore[assignment]
+    *,
+    p18: list[str] = (),  # type: ignore[assignment]
+    p373: list[str] = (),  # type: ignore[assignment]
+    commonswiki: str | None = None,
+    labels: dict[str, str] | None = None,
+    aliases: dict[str, list[str]] | None = None,
+    wikis: dict[str, str] | None = None,
+) -> dict[str, Any]:
     sitelinks = {} if commonswiki is None else {"commonswiki": {"title": commonswiki}}
+    sitelinks |= {f"{lang}wiki": {"title": title} for lang, title in (wikis or {}).items()}
     return {
         "id": "Q9",
         "claims": {"P18": [_claim(v) for v in p18], "P373": [_claim(v) for v in p373]},
+        "labels": {k: {"language": k, "value": v} for k, v in (labels or {}).items()},
+        "aliases": {
+            k: [{"language": k, "value": v} for v in vs] for k, vs in (aliases or {}).items()
+        },
         "sitelinks": sitelinks,
     }
 
@@ -231,9 +285,10 @@ class FakeCommons:
         self.asked.append(f"category:{category}")
         return self.categories.get(category, [])[:limit]
 
-    def wikipedia_images(self, title: str) -> dict[str, Any]:
-        self.asked.append(f"wikipedia:{title}")
-        return self.articles.get(title, {"missing": True, "lead": None, "files": []})
+    def wikipedia_images(self, title: str, language: str = "en") -> dict[str, Any]:
+        key = title if language == "en" else f"{language}:{title}"
+        self.asked.append(f"wikipedia:{key}")
+        return self.articles.get(key, {"missing": True, "lead": None, "files": []})
 
     def geosearch(self, lat: float, lon: float, radius: int, limit: int) -> list[tuple[str, float]]:
         self.asked.append(f"geosearch:{lat}|{lon}|{radius}|{limit}")
@@ -360,19 +415,106 @@ class TestTheRoutes:
         # the local name equal to the name (folded) is searched once, as the name
         assert commons.asked.count("Monte Lazzu filetype:bitmap") == 1
 
-    def test_the_geotag_route_runs_only_for_a_sourced_point_and_carries_the_distance(self) -> None:
+    def test_the_geotag_route_looks_around_the_point_and_carries_the_distance(self) -> None:
         commons = FakeCommons()
         commons.geo = [("Near.jpg", 41.26), ("Far.jpg", 290.0)]
         result = CS.site_candidates(commons, site(coord_sourced=True), floor=FLOOR)
         assert routes_of(result) == {"Near.jpg": "geosearch", "Far.jpg": "geosearch"}
         assert result.candidates[0]["distance_m"] == 41.3
+        assert result.candidates[0]["why"].endswith("of the site's sourced point")
         assert "geosearch:42.07|8.73|300|20" in commons.asked
 
-    def test_an_unsourced_point_is_never_searched_around_and_the_note_says_why(self) -> None:
+    def test_an_unsourced_point_is_searched_around_too_and_the_reason_says_so(self) -> None:
         commons = FakeCommons()
+        commons.geo = [("Near.jpg", 41.26)]
         result = CS.site_candidates(commons, site(coord_sourced=False), floor=FLOOR)
-        assert not any(a.startswith("geosearch") for a in commons.asked)
-        assert "geotag route skipped: the point is not sourced" in result.notes
+        assert routes_of(result) == {"Near.jpg": "geosearch"}
+        assert result.candidates[0]["why"].endswith(
+            "of the site's point (no source on record for it)"
+        )
+
+    def test_the_items_names_in_other_languages_are_searched(self) -> None:
+        commons = FakeCommons()
+        commons.hits["Μόντε Λάτσου filetype:bitmap"] = ["Greek.jpg"]
+        commons.categories["Lazu Hill"] = ["Alias.jpg"]
+        entity = item(
+            labels={"en": "Monte Lazzu", "fr": "Monte Làzzu", "el": "Μόντε Λάτσου", "ce": "Чече"},
+            aliases={"en": ["Lazu Hill"]},
+        )
+        result = CS.site_candidates(
+            commons, site(qid="Q9"), floor=FLOOR, entities=Store({"Q9": entity})
+        )
+        assert routes_of(result) == {"Alias.jpg": "item_name", "Greek.jpg": "item_name"}
+        # the same name again, or with accents only, is asked once; a language outside the list never
+        assert sum("intitle:" in a for a in commons.asked) == 3
+        assert not any("Чече" in a for a in commons.asked)
+
+    def test_a_spelling_with_accents_is_asked_as_a_category_of_its_own(self) -> None:
+        commons = FakeCommons()
+        commons.categories["Xultún"] = ["Stela.jpg"]
+        labels = {"es": "Xultún", "fr": "Xultun"}
+        aliases = {"en": [f"Alias {i}" for i in range(CS.MAX_ITEM_NAMES)]}  # they fill the limit
+        result = CS.site_candidates(
+            commons,
+            site(name="Xultun", qid="Q9"),
+            floor=FLOOR,
+            entities=Store({"Q9": item(labels=labels, aliases=aliases)}),
+        )
+        assert routes_of(result) == {"Stela.jpg": "item_name"}
+        assert [a for a in commons.asked if "ult" in a] == [
+            "Xultun filetype:bitmap", 'intitle:"Xultun" filetype:bitmap', "category:Xultun",
+            "category:Xultún",
+        ]  # fmt: skip
+
+    def test_a_researched_local_name_is_not_asked_again_as_the_items(self) -> None:
+        commons = FakeCommons()
+        entity = item(labels={"es": "Monte Lazu"})
+        CS.site_candidates(
+            commons,
+            site(qid="Q9", local_names=["Monte Lazu"]),
+            floor=FLOOR,
+            entities=Store({"Q9": entity}),
+        )
+        assert commons.asked.count("Monte Lazu filetype:bitmap") == 1
+
+    def test_at_most_six_of_the_items_names_are_asked(self) -> None:
+        commons = FakeCommons()
+        entity = item(aliases={"en": [f"Alias {i}" for i in range(9)]})
+        CS.site_candidates(commons, site(qid="Q9"), floor=FLOOR, entities=Store({"Q9": entity}))
+        assert CS.MAX_ITEM_NAMES == 6
+        assert sum(a.startswith("Alias") for a in commons.asked) == 6
+
+    def test_the_articles_of_other_wikipedias_give_their_lead_and_a_few_images(self) -> None:
+        commons = FakeCommons()
+        commons.articles["es:Monte Lazu"] = {
+            "missing": False,
+            "lead": "Es-lead.jpg",
+            "files": ["Es-lead.jpg", "Escudo.svg", *(f"Es{i}.jpg" for i in range(6))],
+        }
+        entity = item(wikis={"en": "Monte Lazzu", "es": "Monte Lazu", "ceb": "Monte Lazzu"})
+        result = CS.site_candidates(
+            commons, site(qid="Q9"), floor=FLOOR, entities=Store({"Q9": entity})
+        )
+        assert routes_of(result) == {
+            "Es-lead.jpg": "otherwiki_lead",
+            "Es0.jpg": "otherwiki_page",
+            "Es1.jpg": "otherwiki_page",
+            "Es2.jpg": "otherwiki_page",
+        }
+        assert 'the es Wikipedia article "Monte Lazu"' in result.candidates[0]["why"]
+        assert [a for a in commons.asked if a.startswith("wikipedia:")] == [
+            "wikipedia:es:Monte Lazu"
+        ]
+
+    def test_at_most_eight_other_wikipedias_are_asked(self) -> None:
+        commons = FakeCommons()
+        entity = item(wikis=dict.fromkeys(CS.LANGUAGES, "T"))
+        result = CS.site_candidates(
+            commons, site(qid="Q9"), floor=FLOOR, entities=Store({"Q9": entity})
+        )
+        asked = [a for a in commons.asked if a.startswith("wikipedia:")]
+        assert len(asked) == CS.MAX_OTHER_WIKIS == 8
+        assert "the es article 'T' does not exist" in result.notes
 
     def test_a_file_named_by_two_routes_keeps_the_first(self) -> None:
         commons = FakeCommons()
@@ -436,17 +578,17 @@ class TestTheRun:
         ).read_text()
 
     def test_the_summary_counts_candidates_by_route_and_notes(self, tmp_path: Path) -> None:
-        sites = [site(site_id="a", name="Site 1", coord_sourced=False)]
+        sites = [site(site_id="a", name="Site 1", enwiki_title="Gone")]
         summary = CS.run(tmp_path, sites, self._commons(), floor=FLOOR)
         assert summary["candidates_by_route"] == {"name": 1}
-        assert summary["notes"] == {"geotag route skipped: the point is not sourced": 1}
+        assert summary["notes"] == {"the English article 'Gone' does not exist": 1}
         row = json.loads((tmp_path / CS.CANDIDATES).read_text(encoding="utf-8"))
         assert row["notes"] and row["capped"] == [] and row["candidates"][0]["route"] == "name"
 
     def test_the_refusals_keep_their_notes(self, tmp_path: Path) -> None:
         CS.run(
             tmp_path,
-            [site(site_id="z", name="Nothing", coord_sourced=False)],
+            [site(site_id="z", name="Nothing", enwiki_title="Gone")],
             FakeCommons(),
             floor=FLOOR,
         )
@@ -463,7 +605,8 @@ class TestTheRun:
     def test_the_routes_are_a_closed_list(self) -> None:
         assert CS.ROUTES == (
             "p18", "p373", "commonswiki", "sdc_p180", "enwiki_lead", "enwiki_page",
-            "researched_category", "name", "local_name", "geosearch",
+            "otherwiki_lead", "otherwiki_page", "researched_category", "name", "local_name",
+            "item_name", "geosearch",
         )  # fmt: skip
         assert (CS.GEOSEARCH_RADIUS_M, CS.GEOSEARCH_LIMIT, CS.MAX_WORKERS) == (300, 20, 2)
 

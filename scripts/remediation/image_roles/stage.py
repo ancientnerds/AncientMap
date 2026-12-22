@@ -24,8 +24,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -124,6 +125,37 @@ def write_image(handoff: Path, name: str, data: bytes) -> Image:
     image = image_ref(name, data)
     write_once(handoff / image.path, data, source=f"the export of {name}")
     return image
+
+
+class HandoffPictures(MutableMapping[str, bytes]):
+    """The pictures of an export, kept in the handoff instead of in memory: a picture is written
+    when it is put in (`write_image`) and read back when it is asked for.
+
+    A question builder is given one so that a stage of 150 sites (about 2,000 pictures of 0.3 to 0.4
+    MB) never holds more than one of them; `export` then compares the bytes on disk with the ones
+    the question names. Without one a builder collects into a plain dict, as the calibrations do."""
+
+    def __init__(self, handoff: Path) -> None:
+        self.handoff = handoff
+        self.written: dict[str, Path] = {}
+
+    def __setitem__(self, name: str, data: bytes) -> None:
+        self.written[name] = self.handoff / write_image(self.handoff, name, data).path
+
+    def __getitem__(self, name: str) -> bytes:
+        return self.written[name].read_bytes()
+
+    def __contains__(self, name: object) -> bool:
+        return name in self.written
+
+    def __delitem__(self, name: str) -> None:
+        raise StageError(f"{name}: a picture of an export is written once and never taken back")
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.written)
+
+    def __len__(self) -> int:
+        return len(self.written)
 
 
 # ------------------------------------------------------------------------------------ export
@@ -383,6 +415,61 @@ def read_results(run: Path, spec: Spec) -> list[dict[str, Any]]:
     return [
         json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
     ]
+
+
+# ---------------------------------------------------------------------------------- pruning
+def folder_size(folder: Path) -> tuple[int, int]:
+    """`(files, bytes)` of a folder of pictures."""
+    sizes = [p.stat().st_size for p in folder.iterdir() if p.is_file()]
+    return len(sizes), sum(sizes)
+
+
+def _prunable(run: Path, handoff: Path, specs: Sequence[Spec]) -> tuple[Spec, Path]:
+    """The stage a handoff was exported for and its folder of pictures, or the reason to keep it."""
+    for spec in specs:
+        # the rounds of the re-check share one stage name: a spec is known by its own export file
+        if not (run / spec.export_file).is_file():
+            continue
+        record = _record(run, spec)
+        if Path(record["handoff"]).resolve() == handoff.resolve():
+            break
+    else:
+        raise StageError(f"{handoff} is the handoff of no stage exported from {run}")
+    answered = len(read_results(run, spec))
+    if answered != record["questions"]:
+        raise StageError(
+            f"{run / spec.result_file} answers {answered} of {record['questions']} question(s): "
+            "the pictures are still needed"
+        )
+    strangers = {line["stage"] for line in OH.manifest(handoff)} - {spec.name}
+    if strangers:
+        raise StageError(
+            f"{handoff} holds questions of {sorted(strangers)} too: nothing is deleted"
+        )
+    folder = handoff / OH.IMAGES_DIR
+    if not folder.is_dir():
+        raise StageError(f"{folder} does not exist - nothing to prune")
+    return spec, folder
+
+
+def prune_handoffs(
+    run: Path, handoffs: Sequence[Path], specs: Sequence[Spec]
+) -> list[dict[str, Any]]:
+    """Delete `<handoff>/images` of each handoff once the stage exported to it is imported.
+
+    The stage is the one of `specs` whose export record names the handoff. Its import compared every
+    picture with the sha256 its question names, those hashes stay in `spec.questions_file`, and no
+    later step reads the copies: `opus_handoff.validate` stays clean, because a stage's manifest
+    names no image (`export` hands none to `OH.export`). Refused while the result file is missing or
+    answers fewer questions than were asked, and for a handoff that holds another stage's lines.
+    Every handoff is looked at before the first one loses a picture: one refusal deletes nothing."""
+    ready = [(handoff, *_prunable(run, handoff, specs)) for handoff in handoffs]
+    gone = []
+    for handoff, spec, folder in ready:
+        files, size = folder_size(folder)
+        shutil.rmtree(folder)
+        gone.append({"handoff": str(handoff), "stage": spec.name, "pictures": files, "bytes": size})
+    return gone
 
 
 # ------------------------------------------------------------------------------------ parsing

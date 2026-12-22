@@ -47,12 +47,16 @@ each candidate carrying its `route` and `why`:
 3. `sdc_p180` - Commons structured data: `haswbstatement:P180=<item>` (files that *say* they depict
    the item);
 4. `enwiki_lead`, `enwiki_page` - the English article's lead image and its first dozen images;
-5. `researched_category` - a Commons category the identity research found for the site;
-6. `name`, `local_name` - the two searches and the category by name, for the site's name and for each
-   local name the research found;
-7. `geosearch` - files geotagged within 300 m of the site's point, nearest first, at most twenty - only
-   for a point whose `_coord_provenance` is sourced (`population.py`; before the marker lane is
-   written no point is, and the route says so in the site's notes).
+5. `otherwiki_lead`, `otherwiki_page` - the same of the item's articles in other languages
+   (`LANGUAGES`, at most `MAX_OTHER_WIKIS`), a few images of each;
+6. `researched_category` - a Commons category the identity research found for the site;
+7. `name`, `local_name`, `item_name` - the two searches and the category by name, for the site's
+   name, for each local name the research found and for the item's own names in other languages
+   (labels and English aliases, at most `MAX_ITEM_NAMES`);
+8. `geosearch` - files geotagged within 300 m of the site's point, nearest first, at most twenty. The
+   point need not be sourced: no site carried a `_coord_provenance` marker when the 956 sites of
+   2026-12-21 were read, so the route never fired. A geotag only names a candidate; its `why` says
+   whether the point is sourced, and both judges still decide on the picture.
 
 The Wikidata item is the site's single one from `site_external_ids` (`population.py`); a site with two
 has no item route and says so. Floor 800x300 (a run parameter), pace one request a second, at most two
@@ -76,6 +80,8 @@ for _path in (_ROOT, _ROOT / "scripts" / "remediation"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
+from identity.entities import en_aliases  # noqa: E402
+from import_hero.plan import fold  # noqa: E402 - the project's name folding: case, accents, spacing
 from served_image import commons as CM  # noqa: E402
 from served_image import vision as V  # noqa: E402
 
@@ -90,7 +96,22 @@ HITS_PER_QUERY = 12
 #: Files one site keeps over all routes, in route order. The prefilter looks at sixty pictures to a
 #: question, so a site that names more is capped - and says so (`SiteResult.capped`).
 MAX_CANDIDATES = 60
-#: The geotag route (D17): files within this radius of a **sourced** point, nearest first.
+#: The languages whose Wikipedias and labels name pictures of a site, in the order they are asked:
+#: those of the countries the sites without a picture lie in first (measured 2026-12-21 over the
+#: items of the 961 sites of the last population read: es 208 articles, fr 130, de 109, it 84, ru
+#: 75...). The editions written by bots (ceb, arz, azb, ce, sv...) repeat what these say.
+LANGUAGES = (
+    "es", "fr", "de", "it", "pt", "el", "tr", "ru", "ar", "fa", "zh", "ja", "ko", "he", "ka", "hy",
+    "uk", "pl", "ca", "nl", "cs", "hu", "ro", "bg", "sr", "hr", "mk", "sq", "az", "ur", "id", "vi",
+)  # fmt: skip
+#: The item's names one site is searched under beside its own, three requests each (measured on the
+#: same population: 585 of 747 items carry one, 3.1 on average, 39 at most).
+MAX_ITEM_NAMES = 6
+#: Articles in other languages read per site, and the images kept of each: the lead image and the
+#: first of the page - the later ones are the maps and logos of navigation boxes.
+MAX_OTHER_WIKIS = 8
+OTHERWIKI_PAGE_IMAGES = 4
+#: The geotag route (D17): files within this radius of the site's point, nearest first.
 GEOSEARCH_RADIUS_M = 300
 GEOSEARCH_LIMIT = 20
 #: At most this many sites are searched at once; Commons is still asked one request a second.
@@ -103,9 +124,12 @@ ROUTE_COMMONS_CATEGORY = "commonswiki"
 ROUTE_SDC = "sdc_p180"
 ROUTE_ENWIKI_LEAD = "enwiki_lead"
 ROUTE_ENWIKI_PAGE = "enwiki_page"
+ROUTE_OTHERWIKI_LEAD = "otherwiki_lead"
+ROUTE_OTHERWIKI_PAGE = "otherwiki_page"
 ROUTE_RESEARCHED_CATEGORY = "researched_category"
 ROUTE_NAME = "name"
 ROUTE_LOCAL_NAME = "local_name"
+ROUTE_ITEM_NAME = "item_name"
 ROUTE_GEOSEARCH = "geosearch"
 ROUTES = (
     ROUTE_P18,
@@ -114,11 +138,20 @@ ROUTES = (
     ROUTE_SDC,
     ROUTE_ENWIKI_LEAD,
     ROUTE_ENWIKI_PAGE,
+    ROUTE_OTHERWIKI_LEAD,
+    ROUTE_OTHERWIKI_PAGE,
     ROUTE_RESEARCHED_CATEGORY,
     ROUTE_NAME,
     ROUTE_LOCAL_NAME,
+    ROUTE_ITEM_NAME,
     ROUTE_GEOSEARCH,
 )
+#: Why a category found by a name is a candidate, by the kind of name.
+_CATEGORY_OF = {
+    ROUTE_NAME: "the site's name",
+    ROUTE_LOCAL_NAME: "a local name of the site",
+    ROUTE_ITEM_NAME: "a name its Wikidata item gives the site",
+}
 
 #: Why a file was dropped, by name - the four classes the search can produce.
 NO_NAME = "no_name"
@@ -142,8 +175,8 @@ class SiteResult:
     candidates: list[dict[str, Any]] = field(default_factory=list)
     reason: str = ""
     detail: str = ""
-    #: What a route could not do for this site and why (a missing article, a Commons gallery page, a
-    #: point that is not sourced) - named, so the report can count them.
+    #: What a route could not do for this site and why (a missing article, a Commons gallery page) -
+    #: named, so the report can count them.
     notes: list[str] = field(default_factory=list)
     #: Candidates beyond `MAX_CANDIDATES`, left out by name.
     capped: list[str] = field(default_factory=list)
@@ -195,20 +228,56 @@ def _take(found: list[Named], seen: set[str], titles: Iterable[str], route: str,
             found.append(Named(key, route, why))
 
 
-def _names_of(site: Mapping[str, Any]) -> list[tuple[str, str]]:
-    """`(name, route)` of every name the site is searched under: its own, then the researched local
-    ones, each once (compared folded)."""
-    out: list[tuple[str, str]] = []
+def item_names(entity: Mapping[str, Any]) -> list[str]:
+    """What the item calls the site: its English label and aliases, then its labels in `LANGUAGES`."""
+    labels = entity.get("labels") or {}
+    values = [labels.get(language, {}).get("value") for language in ("en", *LANGUAGES)]
+    return [name for name in (values[0], *en_aliases(entity), *values[1:]) if name]
+
+
+def _names_of(
+    site: Mapping[str, Any], of_the_item: Sequence[str] = ()
+) -> list[tuple[str, str, bool]]:
+    """`(name, route, new)` of every name the site is searched under: its own, the researched local
+    ones, then the first `MAX_ITEM_NAMES` new ones of its item, each once. `new` is False for another
+    spelling of a name already listed (accents: Xultun, Xultún): a search finds the same files for
+    both, but a category answers only to its exact title."""
+    out: list[tuple[str, str, bool]] = []
     seen: set[str] = set()
-    pairs = [(str(site.get("name") or ""), ROUTE_NAME)] + [
-        (str(n), ROUTE_LOCAL_NAME) for n in site.get("local_names") or ()
-    ]
+    spelled: set[str] = set()
+    pairs = [(str(site.get("name") or ""), ROUTE_NAME)]
+    pairs += [(str(n), ROUTE_LOCAL_NAME) for n in site.get("local_names") or ()]
+    pairs += [(n, ROUTE_ITEM_NAME) for n in of_the_item]
+    asked_of_the_item = 0
     for name, route in pairs:
         cleaned = " ".join(name.split())
-        if cleaned and cleaned.casefold() not in seen:
-            seen.add(cleaned.casefold())
-            out.append((cleaned, route))
+        if not cleaned or cleaned.casefold() in spelled:
+            continue
+        new = fold(cleaned) not in seen
+        if new and route == ROUTE_ITEM_NAME:
+            if asked_of_the_item == MAX_ITEM_NAMES:
+                continue
+            asked_of_the_item += 1
+        seen.add(fold(cleaned))
+        spelled.add(cleaned.casefold())
+        out.append((cleaned, route, new))
     return out
+
+
+def _take_article(
+    found: list[Named],
+    seen: set[str],
+    article: Mapping[str, Any],
+    where: str,
+    routes: tuple[str, str],
+    limit: int,
+) -> None:
+    """An article's lead image and its first `limit` images, without vector art and sounds."""
+    lead_route, page_route = routes
+    if article["lead"] and not article["lead"].lower().endswith(_NOT_FOR_PAGE):
+        _take(found, seen, [article["lead"]], lead_route, f"the lead image of {where}")
+    page_files = [f for f in article["files"] if not f.lower().endswith(_NOT_FOR_PAGE)]
+    _take(found, seen, page_files[:limit], page_route, f"an image on {where}")
 
 
 def named_files(
@@ -217,6 +286,7 @@ def named_files(
     """Every file the routes name for one site, first route first, each file once."""
     found: list[Named] = []
     seen: set[str] = set()
+    entity: Mapping[str, Any] = {}
     qid = site.get("qid")
     if qid and site.get("qid_conflict") is None and entities is None:
         raise SearchError(f"{site.get('site_id')}: the site has item {qid} but no entity store")
@@ -256,19 +326,19 @@ def named_files(
         if article["missing"]:
             notes.append(f"the English article {title!r} does not exist")
         else:
-            wiki_why = f'on the English Wikipedia article "{title}"'
-            if article["lead"] and not article["lead"].lower().endswith(_NOT_FOR_PAGE):
-                _take(
-                    found,
-                    seen,
-                    [article["lead"]],
-                    ROUTE_ENWIKI_LEAD,
-                    f"the lead image of {wiki_why}",
-                )
-            page_files = [f for f in article["files"] if not f.lower().endswith(_NOT_FOR_PAGE)]
-            _take(
-                found, seen, page_files[:HITS_PER_QUERY], ROUTE_ENWIKI_PAGE, f"an image {wiki_why}"
-            )
+            where = f'the English Wikipedia article "{title}"'
+            routes = (ROUTE_ENWIKI_LEAD, ROUTE_ENWIKI_PAGE)
+            _take_article(found, seen, article, where, routes, HITS_PER_QUERY)
+    links = entity.get("sitelinks") or {}
+    for language in [lang for lang in LANGUAGES if f"{lang}wiki" in links][:MAX_OTHER_WIKIS]:
+        title = links[f"{language}wiki"]["title"]
+        article = commons.wikipedia_images(title, language)
+        if article["missing"]:
+            notes.append(f"the {language} article {title!r} does not exist")
+            continue
+        where = f'the {language} Wikipedia article "{title}"'
+        routes = (ROUTE_OTHERWIKI_LEAD, ROUTE_OTHERWIKI_PAGE)
+        _take_article(found, seen, article, where, routes, OTHERWIKI_PAGE_IMAGES)
     category = site.get("commons_category")
     if category:
         _take(
@@ -278,19 +348,18 @@ def named_files(
             ROUTE_RESEARCHED_CATEGORY,
             f'in the Commons category "{category}", found by the identity research',
         )
-    for name, route in _names_of(site):
-        for query, why in terms(name):
+    for name, route, new in _names_of(site, item_names(entity)):
+        for query, why in terms(name) if new else ():
             _take(found, seen, commons.search(query, HITS_PER_QUERY), route, why)
         _take(
             found,
             seen,
             commons.members(name, HITS_PER_QUERY),
             route,
-            f'in the Commons category "{name}", the site\'s name'
-            if route == ROUTE_NAME
-            else f'in the Commons category "{name}", a local name of the site',
+            f'in the Commons category "{name}", {_CATEGORY_OF[route]}',
         )
-    if site.get("coord_sourced"):
+    if site.get("lat") is not None and "coord_sourced" in site:
+        point = "sourced point" if site["coord_sourced"] else "point (no source on record for it)"
         for title_, distance in commons.geosearch(
             float(site["lat"]), float(site["lon"]), GEOSEARCH_RADIUS_M, GEOSEARCH_LIMIT
         ):
@@ -301,12 +370,10 @@ def named_files(
                         CM.canonical_file(title_),
                         ROUTE_GEOSEARCH,
                         f"a Commons file geotagged within {GEOSEARCH_RADIUS_M} m of the site's "
-                        "sourced point",
+                        f"{point}",
                         distance,
                     )
                 )
-    elif site.get("lat") is not None and "coord_sourced" in site:
-        notes.append("geotag route skipped: the point is not sourced")
     return found
 
 

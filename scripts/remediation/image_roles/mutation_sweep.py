@@ -59,6 +59,7 @@ CALIBRATE = ROLES_DIR / "calibrate.py"
 D59_PY = ROLES_DIR / "d59.py"
 HERO_MOVES = SERVED / "hero_moves.py"
 REPICTURE = CS_DIR / "repicture.py"
+REVIEW_PY = SERVED / "review.py"
 
 T_SERVED_RECHECK = "tests/remediation/test_served_image_recheck.py"
 T_ROUTES = "tests/remediation/test_candidate_routes.py"
@@ -77,6 +78,7 @@ T_HM = "tests/remediation/test_hero_moves.py"
 T_D59 = "tests/remediation/test_d59_thumbnails.py"
 T_REPIC = "tests/remediation/test_repicture.py"
 T_BIND = "tests/remediation/test_image_recheck_binding.py"
+T_REVIEW = "tests/remediation/test_served_image_review.py"
 
 #: The D18 cases live with the other WD2 cases (`mechanical/mutation_sweep.py`, label `wd2 d18:`): one
 #: definition, run by `mutation_sweep.py wd2` and by this module's `wd2 d18` filter alike.
@@ -97,14 +99,14 @@ D15_CASES: list[Case] = [
     g(
         "d15: a recheck needs its context",
         V_PY,
-        "    if (population == RECHECK) != (context is not None):",
+        "    if (population in RECHECKS) != (context is not None):",
         "test_a_recheck_needs_its_sites_and_its_context_and_no_one_else_takes_a_context",
         T_SERVED_RECHECK,
     ),
     g(
         "d15: a recheck needs its sites",
         V_PY,
-        "    if population == RECHECK and sites is None:",
+        "    if population in RECHECKS and sites is None:",
         "test_a_recheck_needs_its_sites_and_its_context_and_no_one_else_takes_a_context",
         T_SERVED_RECHECK,
     ),
@@ -387,10 +389,10 @@ D17_CASES: list[Case] = [
     ),
     # ------------------------------------------------------------ candidate_search/search.py
     g(
-        "d17: the geotag route needs a sourced point",
+        "d17: the geotag route runs for every point of the population",
         SEARCH,
-        '    if site.get("coord_sourced"):',
-        "test_the_geotag_route_runs_only_for_a_sourced_point_and_carries_the_distance",
+        '    if site.get("lat") is not None and "coord_sourced" in site:',
+        "test_an_unsourced_point_is_searched_around_too_and_the_reason_says_so",
         T_ROUTES,
     ),
     g(
@@ -431,15 +433,15 @@ D17_CASES: list[Case] = [
     g(
         "d17: a missing article is noted",
         SEARCH,
-        '        if article["missing"]:',
+        '        if article["missing"]:\n            notes.append(f"the English article',
         "test_an_article_that_does_not_exist_is_noted_by_name",
         T_ROUTES,
     ),
     c(
         "d17: a vector lead image is no candidate",
         SEARCH,
-        '            if article["lead"] and not article["lead"].lower().endswith(_NOT_FOR_PAGE):',
-        '            if article["lead"]:',
+        '    if article["lead"] and not article["lead"].lower().endswith(_NOT_FOR_PAGE):',
+        '    if article["lead"]:',
         "test_a_lead_image_that_is_vector_art_is_not_a_candidate",
         T_ROUTES,
     ),
@@ -453,8 +455,8 @@ D17_CASES: list[Case] = [
     g(
         "d17: a local name equal to the name is searched once",
         SEARCH,
-        "        if cleaned and cleaned.casefold() not in seen:",
-        "test_the_researched_category_and_local_names_are_searched",
+        "        if not cleaned or cleaned.casefold() in spelled:",
+        "test_a_researched_local_name_is_not_asked_again_as_the_items",
         T_ROUTES,
     ),
     g(
@@ -1613,7 +1615,7 @@ FIX_CASES: list[Case] = [
     c(
         "fix: a recheck is the adversarial role's",
         V_PY,
-        "    return RECHECK_ROLE if population == RECHECK else None",
+        "    return RECHECK_ROLE if population in RECHECKS else None",
         "    return None",
         "test_a_recheck_export_records_its_role",
         T_SERVED_RECHECK,
@@ -2410,6 +2412,113 @@ A6_CASES: list[Case] = [
       "test_the_read_says_which_picture_the_owner_linked", T_HM),
 ]  # fmt: skip
 
+#: The campaign of 2026-12-21: the site review's pictures, the wider search and the disk.
+REOPEN_CASES: list[Case] = [
+    g("reopen: at most six names of the item are asked", SEARCH,
+      "            if asked_of_the_item == MAX_ITEM_NAMES:",
+      "test_at_most_six_of_the_items_names_are_asked", T_ROUTES),
+    c("reopen: at most eight other Wikipedias are asked", SEARCH,
+      ' in links][:MAX_OTHER_WIKIS]:', " in links]:",
+      "test_at_most_eight_other_wikipedias_are_asked", T_ROUTES),
+    g("reopen: a third stage waits for the first", FLOW,
+      "    if len(held) >= MAX_OPEN_STAGES:",
+      "test_a_third_stage_downloads_nothing_while_two_hold_their_pictures", T_FLOW),
+    g("reopen: a handoff with another stage's lines is not pruned", STAGE,
+      "    if strangers:", "test_another_handoff_and_a_shared_one_are_refused", T_ROLES),
+    g("reopen: an owner's view of the region stays", V_PY,
+      '    if verdict == REGION_OR_TYPE and check["owner_linked"]:',
+      "test_a_picture_goes_only_when_both_verdicts_are_against_it", T_REVIEW),
+    c("reopen: an unclear first verdict denies nothing", V_PY,
+      "    return UNSETTLED if first in (UNCLEAR, UNFETCHABLE) else DENIED", "    return DENIED",
+      "test_a_picture_goes_only_when_both_verdicts_are_against_it", T_REVIEW),
+    g("reopen: an unsettled picture is not planned", SERVED_PLAN,
+      "    if population == V.REVIEW and check is not None and V.review_result(check) == V.UNSETTLED:",
+      "test_the_plan_moves_the_denied_picture_and_nothing_else", T_REVIEW),
+    g("reopen: no plan, no pruning", SERVED_PLAN,
+      "    if not (run / CHUNKS / EXPECTED).is_file():",
+      "test_the_candidate_pictures_go_once_the_run_is_planned", T_REVIEW),
+    g("reopen: the check's handoff is not pruned", SERVED_PLAN,
+      "    if V.stage_of(run, handoff) == V.STAGE_CHECK:",
+      "test_the_candidate_pictures_go_once_the_run_is_planned", T_REVIEW),
+    g("reopen: a changed picture is not asked", REVIEW_PY,
+      '        if not _is_picture(served, row["picture_id"], snapshot[sid]["picture"]["url"]):',
+      "test_a_picture_that_changed_since_the_review_is_not_asked", T_REVIEW),
+    g("reopen: the owner's view of the region is not asked", REVIEW_PY,
+      "        if why == V.REGION_OR_TYPE and V.is_owner_link(served.as_json(), link):",
+      "test_the_owners_own_view_of_the_region_is_listed_and_not_asked", T_REVIEW),
+    g("reopen: a site whose identity is open waits", REVIEW_PY,
+      "        if sid in identity_open:", "test_a_site_whose_identity_is_open_waits", T_REVIEW),
+    g("reopen: an unknown reason is refused", REVIEW_PY,
+      "        if why not in FIRST_VERDICT:", "test_an_unknown_reason_is_refused", T_REVIEW),
+    g("reopen: the latest review round counts", REVIEW_PY,
+      '        if known is None or row["round"] > known["round"]:',
+      "test_the_latest_round_of_a_site_counts", T_REVIEW),
+    g("reopen: a second round needs a review run", REVIEW_PY,
+      "    if V.check_population(run) != V.REVIEW:",
+      "test_a_run_of_another_population_has_no_second_round", T_REVIEW),
+    # ------------------------------------------------- the review of 2026-12-21 of this package
+    c("reopen fix: every round of the re-check is known by its own export file", STAGE,
+      "        if not (run / spec.export_file).is_file():",
+      "        if not (run / {s.name: s.export_file for s in specs}[spec.name]).is_file():",
+      "test_the_last_round_is_pruned_like_the_others_and_a_refusal_deletes_nothing", T_FLOW),
+    c("reopen fix: an edition's file namespace is cut", COMMONS_PY,
+      'canonical_file(i["title"].split(":", 1)[1])', 'canonical_file(i["title"])',
+      "test_the_file_namespace_of_an_edition_is_no_part_of_the_name", T_ROUTES),
+    c("reopen fix: one depicts of two makes no hero", V_PY,
+      "    return UNSETTLED if DEPICTS in (first, second) else REGION_OR_TYPE",
+      "    return DEPICTS if DEPICTS in (first, second) else REGION_OR_TYPE",
+      "test_a_new_hero_needs_two_depicts", T_REVIEW),
+    g("reopen fix: a disputed row stays", SERVED_PLAN,
+      "        if verdict[label] == V.UNSETTLED:",
+      "test_a_disputed_row_is_what_the_page_falls_back_on_and_is_asked_again", T_REVIEW),
+    c("reopen fix: the owner's view of the region stays in the gallery", SERVED_PLAN,
+      "        elif verdict[label] == V.REGION_OR_TYPE and V.is_owner_link(picture, check):",
+      "        elif False:",
+      "test_the_owners_view_of_the_region_stays_in_the_gallery_and_is_listed", T_REVIEW),
+    g("reopen fix: no plan without the second answer", SERVED_PLAN,
+      "        if second is None:", "test_without_the_second_answer_there_is_no_plan", T_REVIEW),
+    g("reopen fix: a finding is asked once", REVIEW_PY,
+      '        if (sid, row["round"]) in asked:',
+      "test_a_finding_of_an_earlier_block_is_not_asked_again", T_REVIEW),
+    c("reopen fix: only a later row settles an identity", REVIEW_PY,
+      "        if doubted and not (sid in settled and settled[sid] > reviewed):",
+      "        if doubted and sid not in settled:",
+      "test_a_doubted_identity_is_open_until_a_later_row_settles_it", T_REVIEW),
+    c("reopen fix: a failed connection is not a missing picture", V_PY,
+      '        return UNSETTLED if check["unreachable"] and first != UNFETCHABLE else DENIED',
+      "        return DENIED", "test_an_address_that_serves_nothing", T_REVIEW),
+    c("reopen fix: another spelling is asked as a category", SEARCH,
+      "        if not cleaned or cleaned.casefold() in spelled:",
+      "        if not cleaned or fold(cleaned) in seen:",
+      "test_a_spelling_with_accents_is_asked_as_a_category_of_its_own", T_ROUTES),
+    c("reopen fix: a picture is compared with the read of its own round", REVIEW_PY,
+      '        asked.setdefault(read_of[row["round"]], set()).add(str(row["site_id"]))',
+      '        asked.setdefault(read_of[max(read_of)], set()).add(str(row["site_id"]))',
+      "test_a_picture_is_compared_with_the_read_of_its_own_round", T_REVIEW),
+    c("reopen fix: a site whose picture alone is wrong does not wait", REVIEW_PY,
+      '(WRONG, UNCLEAR) and not _only_the_picture(identity)\n        if', "(WRONG, UNCLEAR)\n        if",
+      "test_an_identity_that_only_the_picture_breaks_does_not_wait", T_REVIEW),
+    g("reopen fix: a picture only the identity finding names is asked", REVIEW_PY,
+      '    if found["status"] in (WRONG, UNCLEAR) or not _only_the_picture(identity):',
+      "test_a_wrong_and_an_unclear_picture_are_asked_an_ok_one_is_not", T_REVIEW),
+    c("reopen fix: the picture's outcome closes the identity finding too", REVIEW_PY,
+      "            for aspect in closes[sid]", "            for aspect in (ASPECT,)",
+      "test_the_pictures_outcome_closes_the_identity_finding_that_names_it", T_REVIEW),
+    c("reopen fix: the second run closes what the first would have", REVIEW_PY,
+      '        record = picture | {"closes": closes[sid]}',
+      '        record = picture | {"closes": [ASPECT]}',
+      "test_the_pictures_outcome_closes_the_identity_finding_that_names_it", T_REVIEW),
+    g("reopen fix: d15 leaves out what a review run asked", REVIEW_PY,
+      '        if hero["image_id"] in taken:',
+      "test_d15_leaves_out_what_a_review_run_asked_and_what_waits_for_its_identity", T_REVIEW),
+    c("reopen fix: d15 waits for an open identity", REVIEW_PY,
+      '        elif hero["site_id"] in identity_open:', "        elif False:",
+      "test_d15_leaves_out_what_a_review_run_asked_and_what_waits_for_its_identity", T_REVIEW),
+    c("reopen: an unapplied chunk closes nothing", REVIEW_PY,
+      "        elif sid not in stamp_of:", "        elif False:",
+      "test_each_outcome_closes_or_stays_open_by_name", T_REVIEW),
+]  # fmt: skip
+
 CASES: list[Case] = [
     *D18_CASES,
     *D15_CASES,
@@ -2423,6 +2532,7 @@ CASES: list[Case] = [
     *D125_CASES,
     *A5_CASES,
     *A6_CASES,
+    *REOPEN_CASES,
 ]
 
 

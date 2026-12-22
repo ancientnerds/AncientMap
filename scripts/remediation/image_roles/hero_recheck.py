@@ -23,7 +23,7 @@ pick is confirmed or the site has none left. Twelve pictures to an agent
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -49,16 +49,18 @@ def build_questions(
     read: Callable[[Mapping[str, Any]], bytes],
     *,
     round_number: int,
-) -> tuple[list[SG.Question], dict[str, bytes]]:
+    into: MutableMapping[str, bytes] | None = None,
+) -> tuple[list[SG.Question], MutableMapping[str, bytes]]:
     """One question per pick, twelve to a batch, batch ids `rck-<round>-NNN` and labels the site ids.
 
     A pick is `{site_id, name, country, site_type, lat, lon, qid, file, why, note, answered_by,
     description, wikipedia_title, wikipedia_lead, picture_url}`: the site, the candidate the depicts
-    role chose, its note and who judged it. `read(pick)` gives the picture at 1280 px."""
+    role chose, its note and who judged it. `read(pick)` gives the picture at 1280 px. The pictures
+    go `into` the mapping given (`stage.HandoffPictures`: straight to disk), else into a new dict."""
     if round_number < 1:
         raise SG.StageError("a round is numbered from 1")
     questions: list[SG.Question] = []
-    pictures: dict[str, bytes] = {}
+    pictures: MutableMapping[str, bytes] = {} if into is None else into
     for start in range(0, len(picks), PER_BATCH):
         batch_id = f"rck-{round_number:02d}-{start // PER_BATCH + 1:03d}"
         for pick in picks[start : start + PER_BATCH]:

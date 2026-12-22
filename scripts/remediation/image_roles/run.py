@@ -28,6 +28,8 @@ The steps, in order, for one candidate run directory `C` (`flow.py` explains eac
      in the order they ran: the runs that claim one file answer together, a fetch that got no
      answer refuses no file - `d59.refused_files`)
     run.py prune-pictures  --run-dir C                           delete the pictures, keep their hashes
+    run.py prune-handoff   --run-dir C --handoff H [H ...]       delete the copies an imported stage
+                                       showed its agents (<H>/images); refused while it is not imported
 
 The MiniMax pool (D10, C4), with `C` the population's run directory and `OLD` the 2026-10-06 run.
 Its pictures are gone since 2026-10-24; `candidate_search/repicture.py --old-run OLD --need recheck
@@ -111,6 +113,12 @@ def _print(payload: Any) -> None:
 def _spec(args: argparse.Namespace) -> SG.Spec:
     spec = STAGES[args.stage]
     return HR.spec_for_round(args.round) if args.stage == HR.SPEC.name and args.round else spec
+
+
+def _picture_specs(run: Path) -> list[SG.Spec]:
+    """The stages of the research that show pictures, the re-check once per round of the run."""
+    rounds = range(1, FL.next_round(run) + 1)
+    return [PF.SPEC, DP.SPEC, *(HR.spec_for_round(number) for number in rounds)]
 
 
 def _roots(args: argparse.Namespace) -> tuple[Path, Path]:
@@ -255,6 +263,7 @@ def build_parser() -> argparse.ArgumentParser:
         "import",
         "write-targets",
         "prune-pictures",
+        "prune-handoff",
         "pool",
         "pool-picks",
         "denied",
@@ -303,6 +312,7 @@ def build_parser() -> argparse.ArgumentParser:
         "import",
     ):
         commands[name].add_argument("--handoff", required=True, type=Path)
+    commands["prune-handoff"].add_argument("--handoff", required=True, type=Path, nargs="+")
     for name in ("identity-export", "depicts-export", "recheck-export"):
         commands[name].add_argument("--wiki-cache", type=Path, default=None)
     for name in ("brief", "check-answer", "import"):
@@ -367,6 +377,8 @@ def main(argv: list[str] | None = None) -> int:
             _print(FL.write_targets(run, D59.refused_files(args.insert_run)))
         elif command == "prune-pictures":
             _print(FL.prune_pictures(run))
+        elif command == "prune-handoff":
+            _print(SG.prune_handoffs(run, args.handoff, _picture_specs(run)))
         elif command == "pool":
             _print(FL.pool(run, args.old_run))
         elif command == "pool-picks":

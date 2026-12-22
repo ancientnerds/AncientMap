@@ -14,6 +14,8 @@ without a network and without a model:
     recheck         RECHECK_NN.jsonl                  adversarial: the best pick of every site, by round
     targets         TARGETS.jsonl                     the confirmed picks the INSERT lane fetches
     prune           PICTURES_SHA256.jsonl             the pictures deleted, their hashes kept
+                                                      (`prune-handoff`: a stage's copies in its handoff,
+                                                      as soon as the stage is imported)
 
 `PICTURES.jsonl` is also what `pool` writes for the MiniMax-judged pool, so the same steps re-judge
 it from the pictures already on disk.
@@ -23,6 +25,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import sys
 from collections.abc import Callable, Collection, Mapping, Sequence
@@ -53,6 +56,10 @@ PICTURES = "PICTURES.jsonl"
 PICTURE_REFUSALS = "PICTURE_REFUSALS.jsonl"
 VERDICTS = CJ.VERDICTS
 PICTURES_SHA = "PICTURES_SHA256.jsonl"
+#: A stage of D17, by the name of its run directory (`d17-2026-12-22-s03`), and how many stages may
+#: hold their downloaded pictures at once: the next one downloads while the one before it is judged.
+STAGE_RUN = re.compile(r"d17-.+-s[0-9]{2}[a-z]?")
+MAX_OPEN_STAGES = 2
 JUDGED_FILE = "JUDGED_NOT_DEPICTS.jsonl"
 #: Verdicts of models that were never ground truth (D10, X6): their rows do not exclude a file.
 MINIMAX_WORD = "minimax"
@@ -185,10 +192,30 @@ def search(
     return CS.run(run, prepared, commons, floor=floor, entities=entities, workers=workers)
 
 
+def open_stages(run: Path) -> list[str]:
+    """The other D17 stages beside `run` whose downloaded pictures are still on disk."""
+    return sorted(
+        path.name
+        for path in run.resolve().parent.iterdir()
+        if path.name != run.name
+        and STAGE_RUN.fullmatch(path.name)
+        and (path / CJ.PICTURES).is_dir()
+    )
+
+
 def pictures(run: Path, client: Any) -> dict[str, Any]:
     """Every candidate's rendering on disk (`<run>/pictures/`), and `PICTURES.jsonl`: the sites with
     their fetched candidates, each with its `path`. A candidate that could not be fetched is named
-    in `PICTURE_REFUSALS.jsonl`."""
+    in `PICTURE_REFUSALS.jsonl`.
+
+    A D17 stage is refused while `MAX_OPEN_STAGES` other stages still hold theirs: a stage of 150
+    sites is up to 1.6 GB, and `prune-pictures` is the step that ends one."""
+    held = open_stages(run) if STAGE_RUN.fullmatch(run.name) else []
+    if len(held) >= MAX_OPEN_STAGES:
+        raise FlowError(
+            f"{len(held)} stages still hold their pictures ({', '.join(held)}): finish and prune the "
+            "oldest (`prune-pictures`, `prune-handoff`) before this one downloads"
+        )
     sites = _jsonl(run / CS.CANDIDATES)
     fetched, refusals = CJ.download_all(run, sites, client)
     ST.write_text_once(run / PICTURES, ST.jsonl_text(fetched))
@@ -225,7 +252,7 @@ def prefilter_export(
     ]
     if limit is not None:
         flat = flat[:limit]
-    questions, pics = PF.build_questions(flat, read)
+    questions, pics = PF.build_questions(flat, read, into=SG.HandoffPictures(handoff))
     return SG.export(run, handoff, PF.SPEC, questions, pics)
 
 
@@ -271,7 +298,7 @@ def depicts_export(
     for site in sites:
         if site["lat"] is None:
             raise FlowError(f"{site['site_id']}: no site record in the population")
-    questions, pics, left_out = DP.build_questions(sites, read)
+    questions, pics, left_out = DP.build_questions(sites, read, into=SG.HandoffPictures(handoff))
     summary = SG.export(run, handoff, DP.SPEC, questions, pics)
     ST.write_text_once(run / "DEPICTS_LEFT_OUT.jsonl", ST.jsonl_text(left_out))
     return summary | {"sites": len(sites), "left_out": len(left_out)}
@@ -367,7 +394,9 @@ def recheck_export(
         else {**pick, "wikipedia_cache_file": _cache_file(cache, str(pick["site_id"]))}
         for pick in picks
     ]
-    questions, pics = HR.build_questions(picks, read, round_number=round_number)
+    questions, pics = HR.build_questions(
+        picks, read, round_number=round_number, into=SG.HandoffPictures(handoff)
+    )
     summary = SG.export(run, handoff, HR.spec_for_round(round_number), questions, pics)
     return summary | {"round": round_number, "picks": len(picks)}
 

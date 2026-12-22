@@ -267,6 +267,32 @@ class TestTheTransport:
         with pytest.raises(SG.StageError, match="import the stage first"):
             SG.read_results(tmp_path, spec)
 
+    def test_the_pictures_of_an_export_go_to_disk_and_are_not_held(self, tmp_path: Path) -> None:
+        spec, handoff = _tiny_spec(), tmp_path / "handoff"
+        pictures = SG.HandoffPictures(handoff)
+        data = jpeg(40, 30)
+        pictures["tiny-1"] = data
+        assert (handoff / "images" / "tiny-1.jpg").read_bytes() == data
+        assert not any(isinstance(v, bytes) for v in pictures.written.values())
+        assert "tiny-1" in pictures and "tiny-2" not in pictures and len(pictures) == 1
+        with pytest.raises(SG.StageError, match="written once"):
+            del pictures["tiny-1"]
+        question = SG.Question("b-001", "q1", "Look.", {}, (SG.image_ref("tiny-1", data),))
+        assert SG.export(tmp_path / "run", handoff, spec, [question], pictures)["questions"] == 1
+        # a file that changed between the question and the export is not the one it names
+        (handoff / "images" / "tiny-1.jpg").write_bytes(b"other")
+        with pytest.raises(SG.StageError, match="names other bytes"):
+            SG.export(tmp_path / "run2", handoff, spec, [question], pictures)
+
+    def test_every_picture_stage_builds_into_the_mapping_it_is_given(self, tmp_path: Path) -> None:
+        pictures = SG.HandoffPictures(tmp_path / "h")
+        _, got = PF.build_questions(_candidates(2), lambda c: jpeg(), into=pictures)
+        assert got is pictures
+        _, got, _ = DP.build_questions([_site("a", ["1.jpg"])], lambda c: jpeg(), into=pictures)
+        assert got is pictures
+        _, got = HR.build_questions([_pick()], lambda c: jpeg(), round_number=1, into=pictures)
+        assert got is pictures and len(pictures) == 4
+
     def test_the_text_helpers_refuse_what_is_out_of_shape(self) -> None:
         assert SG.text_field("  a note ", "note") == "a note"
         with pytest.raises(SG.AnswerShapeError, match="non-empty"):
@@ -277,6 +303,52 @@ class TestTheTransport:
             SG.json_object('{"b": 1}', frozenset({"a"}))
         with pytest.raises(SG.AnswerShapeError, match="no JSON object"):
             SG.json_object("no json here at all", frozenset({"a"}))
+
+
+class TestThePruningOfAHandoff:
+    def _imported(self, tmp_path: Path) -> tuple[Path, Path, SG.Spec]:
+        spec = _tiny_spec()
+        run, handoff, _ = _tiny_export(tmp_path, spec)
+        answer_all(handoff, spec, {"q1": '{"ok": true}'})
+        SG.import_answers(run, handoff, spec)
+        return run, handoff, spec
+
+    def test_an_imported_stage_gives_its_pictures_back_and_still_validates(
+        self, tmp_path: Path
+    ) -> None:
+        run, handoff, spec = self._imported(tmp_path)
+        (got,) = SG.prune_handoffs(run, [handoff], [_other_spec(), spec])
+        assert got["stage"] == "tiny-stage" and got["pictures"] == 1 and got["bytes"] > 0
+        assert not (handoff / "images").exists()
+        assert OH.validate(handoff).ok  # the answers stay provable: the hashes are in the questions
+        with pytest.raises(SG.StageError, match="nothing to prune"):
+            SG.prune_handoffs(run, [handoff], [spec])
+
+    def test_a_stage_that_is_not_imported_keeps_them(self, tmp_path: Path) -> None:
+        spec = _tiny_spec()
+        run, handoff, _ = _tiny_export(tmp_path, spec)
+        with pytest.raises(SG.StageError, match="import the stage first"):
+            SG.prune_handoffs(run, [handoff], [spec])
+        (run / spec.result_file).write_text("", encoding="utf-8")
+        with pytest.raises(SG.StageError, match="answers 0 of 1"):
+            SG.prune_handoffs(run, [handoff], [spec])
+        assert (handoff / "images" / "tiny-1.jpg").is_file()
+
+    def test_another_handoff_and_a_shared_one_are_refused(self, tmp_path: Path) -> None:
+        run, handoff, spec = self._imported(tmp_path)
+        with pytest.raises(SG.StageError, match="the handoff of no stage"):
+            SG.prune_handoffs(run, [handoff, tmp_path / "elsewhere"], [spec])
+        OH.export(
+            handoff, batch_id="b-002", stage="another", label="x", field="another", prompt="p"
+        )
+        with pytest.raises(SG.StageError, match=r"holds questions of \['another'\] too"):
+            SG.prune_handoffs(run, [handoff], [spec])
+        assert (handoff / "images").is_dir()
+
+
+def _other_spec() -> SG.Spec:
+    """A stage the run never exported."""
+    return dataclasses.replace(_tiny_spec(), name="other", export_file="EXPORT_OTHER.json")
 
 
 # ======================================================================== the pictures

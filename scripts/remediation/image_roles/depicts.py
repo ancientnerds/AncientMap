@@ -23,7 +23,7 @@ the best-quality `depicts` of a site (`image_roles/targets.py`); the hero re-che
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -99,7 +99,8 @@ def build_questions(
     first_batch: int = 1,
     prompt: str = PROMPT,
     line: Callable[[Mapping[str, Any]], str] = source_line,
-) -> tuple[list[SG.Question], dict[str, bytes], list[dict[str, Any]]]:
+    into: MutableMapping[str, bytes] | None = None,
+) -> tuple[list[SG.Question], MutableMapping[str, bytes], list[dict[str, Any]]]:
     """The questions of the depicts role, the pictures and the candidates left out by name.
 
     `sites` are `{site_id, name, country, site_type, lat, lon, description, wikipedia_lead,
@@ -108,10 +109,11 @@ def build_questions(
     first ones and the rest are returned as `left_out`, never dropped silently. `read(c)` gives a
     candidate's picture at 1280 px. `prompt` (with `PROMPT`'s fields) and `line` (what the judge is
     told about a candidate) are the lane's own unless the calibration's adjudication asks its own
-    question over the same answer shape (`calibrate.ADJUDICATE_PROMPT`)."""
+    question over the same answer shape (`calibrate.ADJUDICATE_PROMPT`). The pictures go `into` the
+    mapping given (`stage.HandoffPictures`: straight to disk), else into a new dict."""
     batches = CJ.pack(sites)
     questions: list[SG.Question] = []
-    pictures: dict[str, bytes] = {}
+    pictures: MutableMapping[str, bytes] = {} if into is None else into
     left_out: list[dict[str, Any]] = []
     for number, batch in enumerate(batches, start=first_batch):
         batch_id = f"dep-{number:04d}"
