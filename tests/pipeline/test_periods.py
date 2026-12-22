@@ -823,14 +823,16 @@ class TestTheLatePhase:
         assert P.late_band("chalcolithic", country="Portugal").label == "3000 - 1500 BC"
 
     def test_without_a_regional_successor_the_conventional_end_is_read(self) -> None:
-        band = P.late_band("inca", country="Peru")
-        assert (band.start, band.regional) == (1533, False)
-        assert band.label == categorize_period(1533)
+        band = P.late_band("chimu", country="Peru")
+        end = P.PERIODS["chimu"][1]
+        assert (band.start, band.regional) == (end, False)
+        assert band.label == categorize_period(end - 1)
 
     @pytest.mark.parametrize(
         ("name", "start", "edge"),
         [("hallstatt", -620, -1500), ("la tene", -150, -500), ("anglo saxon", 850, 500),
-         ("jomon", -2470, -3000), ("mississippian", 1400, 1000)],
+         ("jomon", -2470, -3000), ("mississippian", 1400, 1000),
+         ("archaic greece", -530, -1500), ("middle iron age", -200, -500), ("inca", 1470, 1000)],
     )  # fmt: skip
     def test_a_late_phase_with_a_known_start_begins_there(
         self, name: str, start: int, edge: int

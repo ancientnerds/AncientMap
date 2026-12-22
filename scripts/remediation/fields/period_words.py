@@ -472,7 +472,8 @@ _PHASE_AFTER = (
 _JOIN = (
     r" (?:(?:[,/]|to|and|or|until|till|through|into|the|possibly|perhaps|probably|"
     r"y|e|o|u|a|al|alla|hasta|ao|ou|et|au|ed|und|bis|oder|ve|veya|ile|и|или|до|та|або|і|i|lub|do|ili|az|"
-    r"nebo|es|και|εως|η) )+"
+    r"nebo|es|και|εως|η|"
+    r"in die|zum|zur|die|der|den|das|le|la|les|el|il) )+"
 )
 
 
@@ -492,6 +493,8 @@ _HEADS_BEFORE = _heads(rf"^(?:{_PHASE_BEFORE}) ")
 _HEADS_AFTER = _heads(rf" (?:{_PHASE_AFTER})$")
 _AGES = "stone|copper|bronze|iron"
 _ZEIT = "stein|kupfer|bronze|eisen|latene|hallstatt"
+#: "the Early and Middle Bronze Ages" names two phases of one age.
+_AGES_PLURAL = re.compile(rf"(?<!\w)({_AGES}) ages(?!\w)")
 #: "Late Bronze and Early Iron Age", "Bronze- und Eisenzeit": the first age says neither "age" nor "zeit".
 _AGE_ONCE = re.compile(
     rf"(?<!\w)({_AGES})(?=(?:{_JOIN}(?:(?:{_PHASE_BEFORE}) )?(?:{_AGES}))+ age(?!\w))"
@@ -517,7 +520,7 @@ def _marked(quote: str) -> str:
     """`quote` folded, with the ends of its clauses, its commas and its dashes still in it."""
     parts = re.split(r"([-‐‑–—/,]|[.;:!?()\[\]]+)", quote.replace("&", " and "))
     marks = ["," if p == "," else "/" if p in "-‐‑–—/" else "." for p in parts[1::2]]
-    words = [folded(p) for p in parts[::2]]
+    words = [_AGES_PLURAL.sub(r"\1 age", folded(p)) for p in parts[::2]]
     return " ".join(x for pair in zip(words, [*marks, ""], strict=True) for x in pair if x)
 
 

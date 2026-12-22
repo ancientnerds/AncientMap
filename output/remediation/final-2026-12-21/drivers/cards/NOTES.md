@@ -31,3 +31,33 @@
 2026-12-22T01:11:10Z wb-shorts-c3-2026-12-22 exported rewrite1: 47 questions
 2026-12-22T01:11:11Z wb-shorts-c2-2026-12-22 imported check: {"answers": 224, "canaries": 16, "stage": "check"}
 2026-12-22T01:11:15Z wb-shorts-c2-2026-12-22 exported rewrite1: 41 questions
+2026-12-22T01:23:31Z wb-shorts-c2-2026-12-22 imported rewrite1: {"answers": 41, "mechanical_failures": 0, "stage": "rewrite1", "thin": 0}
+2026-12-22T01:23:36Z wb-shorts-c2-2026-12-22 exported rate1: 41 questions
+2026-12-22T01:24:58Z wb-shorts-c3-2026-12-22 imported rewrite1: {"answers": 47, "mechanical_failures": 0, "stage": "rewrite1", "thin": 0}
+2026-12-22T01:25:04Z wb-shorts-c3-2026-12-22 exported rate1: 47 questions
+2026-12-22T01:27:35Z wb-shorts-c2-2026-12-22 imported rate1: {"answers": 41, "best_below_floor": 3, "diversity_failures": 0, "stage": "rate1"}
+2026-12-22T01:27:39Z wb-shorts-c2-2026-12-22 exported check1: 38 questions
+2026-12-22T01:28:19Z wb-shorts-c3-2026-12-22 imported rate1: {"answers": 47, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate1"}
+2026-12-22T01:28:23Z wb-shorts-c3-2026-12-22 exported check1: 47 questions
+2026-12-22T01:32:47Z wb-shorts-c2-2026-12-22 imported check1: {"answers": 38, "canaries": 3, "stage": "check1"}
+2026-12-22T01:32:52Z wb-shorts-c2-2026-12-22 exported rewrite2: 13 questions
+2026-12-22T01:34:31Z wb-shorts-c3-2026-12-22 imported check1: {"answers": 47, "canaries": 4, "stage": "check1"}
+2026-12-22T01:34:35Z wb-shorts-c3-2026-12-22 exported rewrite2: 9 questions
+2026-12-22T01:43:55Z wb-shorts-c3-2026-12-22 imported rewrite2: {"answers": 9, "mechanical_failures": 0, "stage": "rewrite2", "thin": 0}
+2026-12-22T01:44:03Z wb-shorts-c3-2026-12-22 exported rate2: 9 questions
+2026-12-22T01:47:46Z wb-shorts-c2-2026-12-22 imported rewrite2: {"answers": 13, "mechanical_failures": 0, "stage": "rewrite2", "thin": 0}
+2026-12-22T01:47:58Z wb-shorts-c2-2026-12-22 exported rate2: 13 questions
+2026-12-22T01:51:21Z wb-shorts-c3-2026-12-22 imported rate2: {"answers": 9, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate2"}
+2026-12-22T01:51:31Z wb-shorts-c3-2026-12-22 exported check2: 9 questions
+2026-12-22T01:55:36Z wb-shorts-c2-2026-12-22 imported rate2: {"answers": 13, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate2"}
+2026-12-22T01:55:51Z wb-shorts-c2-2026-12-22 exported check2: 13 questions
+2026-12-22T02:01:38Z wb-shorts-c3-2026-12-22 imported check2: {"answers": 9, "canaries": 2, "stage": "check2"}
+2026-12-22T02:02:04Z wb-shorts-c3-2026-12-22 exported verify: 226 questions
+2026-12-22T02:05:03Z wb-shorts-c2-2026-12-22 voided check2-001
+2026-12-22T02:10:25Z wb-shorts-c2-2026-12-22 voided check2-001
+2026-12-22T02:15:33Z wb-shorts-c2-2026-12-22 voided check2-001
+2026-12-22T02:20:35Z wb-shorts-c2-2026-12-22 voided check2-001
+2026-12-22T02:21:46Z wb-shorts-c2-2026-12-22 exported check2: 13 questions
+2026-12-22T02:21:54Z wb-shorts-c2-2026-12-22 check2 exported again: canary of check2-001 (hedge only the card stated) was a right card; old round in handoff/superseded-2026-12-22
+2026-12-22T02:30:58Z wb-shorts-c2-2026-12-22 imported check2: {"answers": 13, "canaries": 2, "stage": "check2"}
+2026-12-22T02:31:04Z wb-shorts-c2-2026-12-22 exported verify: 226 questions

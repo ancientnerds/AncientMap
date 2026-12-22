@@ -278,6 +278,11 @@ class TestThePeriodWords:
             ("Orta ve Geç Tunç Çağı", ["middle bronze age", "late bronze age", "bronze age"]),
             ("средней и поздней бронзы", ["middle bronze age", "late bronze age"]),
             ("Μέσης και Ύστερης Εποχής του Χαλκού", ["middle bronze age", "bronze age"]),
+            ("the Early and Middle Bronze Ages", ["early bronze age", "middle bronze age"]),
+            ("during the Bronze and Iron Ages", ["bronze age", "iron age"]),
+            ("vom frühen bis in die späte Bronzezeit", ["early bronze age", "late bronze age"]),
+            ("von der mittleren zur späten Bronzezeit", ["middle bronze age", "late bronze age"]),
+            ("premier et le second âge du fer", ["early iron age", "late iron age"]),
         ],
     )  # fmt: skip
     def test_a_span_of_phases_names_each_of_them(self, quote: str, names: list[str]) -> None:
@@ -288,6 +293,7 @@ class TestThePeriodWords:
             "late middle ages", "and later", "early", )  # fmt: skip
         assert not PW.names_period("the Late Bronze Age and later", "middle bronze age")
         assert not PW.names_period("walls of bronze and iron", "bronze age")
+        assert not PW.names_period("built early in the Late Bronze Age", "early bronze age")
 
     def test_the_other_period_is_not_named(self) -> None:
         assert not PW.names_period("Siedlung der Jungsteinzeit", "bronze age")

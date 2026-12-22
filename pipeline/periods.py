@@ -1012,7 +1012,8 @@ SUCCESSORS: dict[str, str] = {"copper age": "bronze age", "chalcolithic": "bronz
 #: than the phase begins in, or is only the edge of one (campaign of 2026-12-21: three Croatian sites
 #: "dating back to late La Tène culture" were read as AD 1 - 500). The conventional starts: Hallstatt D
 #: c. 620 BC, La Tène D c. 150 BC, the Late Saxon period c. AD 850, the Late Jomon c. 2470 BC, the
-#: Late Mississippian c. AD 1400.
+#: Late Mississippian c. AD 1400, the late Archaic of Greece c. 530 BC, the late Middle Iron Age c.
+#: 200 BC, the late Inca Empire c. AD 1470.
 LATE_STARTS: dict[str, int] = {
     "hallstatt": -620,
     "la tene": -150,
@@ -1020,6 +1021,9 @@ LATE_STARTS: dict[str, int] = {
     "anglo saxon": 850,
     "jomon": -2470,
     "mississippian": 1400,
+    "archaic greece": -530,
+    "middle iron age": -200,
+    "inca": 1470,
 }
 
 
