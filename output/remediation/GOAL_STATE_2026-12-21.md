@@ -2,6 +2,18 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
+## 2026-12-22 15:10 UTC
+
+- **Stood still from 05:57 to 14:55 UTC**: the weekly usage limit of the account was reached (every agent failed at once),
+  then the laptop was restarted. The session goes on under another login. Nothing recorded was lost.
+- **Restarted**: page server, guard, disk watcher (wakes below 20 GB), Commons search of stage 01 (`c01b.sh 01`), and
+  one fleet per lane over the batches still open (`C:/tmp/reopen-2026-12-21/open.py HANDOFF...` lists them):
+  texts-c-judge, texts-m1-v, texts-new37 (4), pictures-A7 (7), cards c1-verify2 (7), c2-verify (22), c3-verify (21),
+  d13-r2 (45), texts-a1 (30), fields-3 (83 up to b0120). Not started: fields b0121 to b0184, texts b1 and p4, ids pilot.
+- **Remarks of the agents** are kept in `drivers/fleet/PROBLEMS.jsonl` (`collect_problems.py SESSION_DIR`): points that are
+  wrong, sites the owner has to choose, weak sources. Read it before the point lane and before the owner list.
+- C: 37 GB free (the restart freed 20 GB of shadow copies), RAM 9 GB free with 63 agents.
+
 ## 2026-12-22 06:00 UTC
 
 - **Written to production today, 0 deviations each** (drill of the day passed 04:50): the 37 new sites, hidden
