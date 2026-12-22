@@ -2,6 +2,25 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
+## 2026-12-22 17:10 UTC (economy mode measured, first text and picture waves)
+
+- **Economy mode works**: a field answer costs 61 instead of 194 thousand weighted units, D13 104 instead of
+  258, a new text 90 instead of 280, a card's web check 120 to 140. Used since the new login: 194 M of all
+  sessions, about 17.6 % of a week (estimate; the owner was asked for `/usage`). Cap 50 % = 550 M, brake at 500 M.
+- **Written, 0 deviations**: texts C (121 sites, batches 4800-4806), m1 (7, 4807), the first 28 texts of the 37
+  new sites (4808-4809), 10 repaired ones (r1, 4810, running); pictures review1 (67 sites: 13 replaced, 54
+  removed). Closed in the ledger: 126 descriptions, 482 pictures.
+- `drivers/texts/write_texts.sh RUN...` does a whole text write end to end.
+- **Card judge by sample (D165)**: `teaser/run.py judge-sample --run R --decision D165 --seed N` after
+  `judge-export`; only the drawn batches are answered. A failed sample has the judge read every card.
+- Commons "too busy" is now retried inside the client (`served_image/commons.py`); search of stage 01 runs.
+- Disk: shadow copies again; run folders older than 20 December are being compressed (NTFS, lossless,
+  `C:/tmp/reopen-2026-12-21/squeeze.sh`), nothing is deleted.
+- Running: fields-e, cards-c2-e, cards-c3-rest, d13-e (last batch), texts a1-v, p4-w, b1-w, ids-pilot, judges-1.
+- Next: a1 build, repair, judge, write; c1 write after its sample; fields import and re-check of changed values
+  only; D13 import and re-check; pictures: 96 single verdicts (`derive-second`), 54 emptied sites and the 37 new
+  ones into the next Commons stage.
+
 ## 2026-12-22 15:35 UTC
 
 - **D165: stop at 50 % of the weekly limit.** The percentage is not readable by a program; measured on the first login:

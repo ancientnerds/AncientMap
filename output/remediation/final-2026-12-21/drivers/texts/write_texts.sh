@@ -16,7 +16,7 @@ while ! grep -q "open batches: 0 " $D/logs/$R-dry.log; do
   tail -n 2 $L/accept-$R-s$n.log | cut -c1-300
   tail -n 4 $L/accept-$R-s$n.log | grep -q "RESULT: 0 deviation" || exit 1
   $G --accept $L/accept-$R-s$n.log 2>&1 | tail -n 2 | cut -c1-200
-  $G $PLANS > $D/logs/$R-dry.log 2>&1; tail -n 1 $D/logs/$R-dry.log | grep -q "WRITE_EXIT=0" || exit 1
+  $G $PLANS > $D/logs/$R-dry.log 2>&1; echo "dry rc $?"; tail -n 1 $D/logs/$R-dry.log | grep -q "WRITE_EXIT=0" || { echo "STOPPED at the dry run after step $n"; exit 1; }
   n=$((n+1))
 done
 for r in "$@"; do
@@ -25,4 +25,4 @@ for r in "$@"; do
     f=$(echo "$f" | tr '\\' '/'); [ -n "$f" ] && $PY scripts/remediation/goal_status.py close --from "$f" 2>/dev/null | tail -n 1
   done
 done
-echo "WRITTEN $R"
+echo "WRITTEN $R"; exit 0
