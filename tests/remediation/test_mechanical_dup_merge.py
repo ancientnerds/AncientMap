@@ -1448,6 +1448,47 @@ class TestThePremisesInSQL:
         )
 
 
+class TestTheMergesOfLaneD13:
+    """D13 confirmed a merge twice (answer and re-check, each with quotes): no third question (D165)."""
+
+    MERGE = {"site_id": LOSER, "merge_with": SURVIVOR, "name": "Banias", "why": "first",
+             "quotes": [{"quote": "q1", "url": "https://a.example", "outcome": "found"}]}  # fmt: skip
+    CHECK = {"site_id": LOSER, "status": "decided",
+             "data": {"verdict": "CONFIRM", "why": "second",
+                      "quotes": [{"quote": "q2", "url": "https://b.example", "outcome": "found"}]}}  # fmt: skip
+
+    @staticmethod
+    def shown(lat: float) -> list[dict[str, Any]]:
+        return [
+            {"id": LOSER, "name": "Banias", "lat": 33.0, "lon": 35.0},
+            {"id": SURVIVOR, "name": "Caesarea Philippi", "lat": lat, "lon": 35.0},
+        ]
+
+    def test_both_answers_become_the_pair_s_evidence(self) -> None:
+        (p,) = D.decided_pairs(D.retarget_decisions([self.MERGE], [self.CHECK], self.shown(33.001)))
+        assert (p.loser, p.survivor, p.survivor_name) == (LOSER, SURVIVOR, "Caesarea Philippi")
+        assert [q["quote"] for q in p.quotes] == ["q1", "q2"]
+        assert p.metres_limit == L.DUP_RETIRE_METRES and p.limit_evidence == ()
+
+    def test_a_far_pair_carries_its_own_distance_with_the_quotes(self) -> None:
+        (p,) = D.decided_pairs(D.retarget_decisions([self.MERGE], [self.CHECK], self.shown(33.03)))
+        assert 3300 < p.metres_limit < 3400 and len(p.limit_evidence) == 2
+
+    @pytest.mark.parametrize("check", [
+        None,
+        {**CHECK, "data": {**CHECK["data"], "verdict": "REJECT"}},
+        {**CHECK, "status": "held"},
+        {**CHECK, "data": {**CHECK["data"], "quotes": []}},
+    ])  # fmt: skip
+    def test_a_merge_without_a_confirming_quoted_re_check_is_refused(self, check: Any) -> None:
+        with pytest.raises(P.PlanError, match="re-check|no quote"):
+            D.retarget_decisions([self.MERGE], [check] if check else [], self.shown(33.001))
+
+    def test_a_record_that_is_not_shown_any_more_is_refused(self) -> None:
+        with pytest.raises(P.PlanError, match="no shown record"):
+            D.retarget_decisions([self.MERGE], [self.CHECK], self.shown(33.001)[:1])
+
+
 class TestTheWavesCommandOnNothing:
     def test_the_waves_command_writes_one_file_per_wave_and_refuses_none(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]

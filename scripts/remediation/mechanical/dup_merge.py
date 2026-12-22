@@ -37,6 +37,7 @@ Operator commands (docs in `output/remediation/final-2026-10-08/HANDOVER_IDENTIT
 
     PY=./.venv/Scripts/python.exe
     $PY scripts/remediation/mechanical/dup_merge.py waves --date 2026-10-10
+    $PY scripts/remediation/mechanical/dup_merge.py waves --date 2026-12-22 --retarget   # D13's merges
     $PY scripts/remediation/mechanical/dup_merge.py plan-move   --wave 2026-10-10 --write
     $PY scripts/remediation/mechanical/dup_merge.py files --wave 2026-10-10 --copy
     $PY scripts/remediation/mechanical/apply.py --lane dup-merge-move-2026-10-10 --emit --rehearse \\
@@ -52,6 +53,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import re
 import shlex
 import subprocess
@@ -192,6 +194,52 @@ def decided_pairs(decisions: Sequence[Mapping[str, Any]]) -> list[WavePair]:
                 )
             )
     return sorted(pairs, key=lambda p: (p.cluster_id, p.loser))
+
+
+def retarget_decisions(
+    merges: Sequence[Mapping[str, Any]],
+    rechecks: Sequence[Mapping[str, Any]],
+    shown: Sequence[Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """The merges lane D13 confirmed (`retarget/MERGE_LIST.jsonl`), as decisions `decided_pairs` reads.
+
+    D13 asked which place a record means; for these its answer and an independent re-check both say
+    "the place that is already record M", each with quotes the machine found. That is the pair of
+    judgements D162 asks for, so the duplicate lane does not ask again (D165). The distance rule is the
+    duplicate lane's (O14): two readers with quotes carry a pair further apart than the default, and the
+    pair's limit is then its own distance. A record that is not shown any more is refused by name."""
+    from identity import common
+    from identity.dup_judge import LANE_SPHERE
+
+    second = {r["site_id"]: r for r in rechecks}
+    by_id = {str(s["id"]): s for s in shown}
+    out = []
+    for m in merges:
+        loser, target = m["site_id"], m["merge_with"]
+        check = second.get(loser)
+        if check is None or check["status"] != "decided" or check["data"]["verdict"] != "CONFIRM":
+            raise P.PlanError(f"{loser}: no confirming re-check stands behind this merge")
+        quotes = [
+            {"quote": q["quote"], "source": q["url"]}
+            for q in (*m["quotes"], *check["data"]["quotes"])
+        ]
+        if not m["quotes"] or not check["data"]["quotes"]:
+            raise P.PlanError(f"{loser}: one of the two answers carries no quote")
+        for sid in (loser, target):
+            if sid not in by_id:
+                raise P.PlanError(f"{loser} -> {target}: {sid} is no shown record of the export")
+        a, b = by_id[loser], by_id[target]
+        metres = common.metres(a, b) * LANE_SPHERE  # as the lanes measure the pair
+        out.append({
+            "cluster_id": f"d13-{loser[:8]}",
+            "merges": [{
+                "kind": "MERGE", "site_id": loser, "name": a["name"], "target": target,
+                "target_name": b["name"], "metres_limit": max(DUP_RETIRE_METRES, math.ceil(metres)),
+                "why": f"{m['why']} | second reader: {check['data']['why']}", "quotes": quotes,
+                "limit_evidence": quotes if metres > DUP_RETIRE_METRES else [],
+            }],
+        })  # fmt: skip
+    return out
 
 
 def wave_labels(date: str, count: int) -> list[str]:
@@ -1290,13 +1338,20 @@ def cmd_waves(args: argparse.Namespace) -> int:
     from identity import common
 
     run = args.run_dir or common.run_dir(args.root)
-    decisions = common.read_jsonl(run / "DUP_DECISIONS.jsonl")
+    source = "retarget/MERGE_LIST.jsonl" if args.retarget else "DUP_DECISIONS.jsonl"
+    decisions = common.read_jsonl(run / source)
+    if args.retarget:
+        from identity import export
+
+        rechecks = common.read_jsonl(run / "retarget" / "retarget-recheck" / "DECISIONS.jsonl")
+        shown = export.load_export(run / "EXPORT.jsonl").shown
+        decisions = retarget_decisions(decisions, rechecks, shown)
     pairs = decided_pairs(decisions)
     excluded: list[dict[str, Any]] = []
     if args.exclude is not None:
         pairs, excluded = exclude_pairs(pairs, json.loads(args.exclude.read_text(encoding="utf-8")))
     if not pairs:
-        raise P.PlanError("DUP_DECISIONS.jsonl holds no decided MERGE")
+        raise P.PlanError(f"{source} holds no decided MERGE")
     waves = split_waves(pairs, args.max_sites)
     labels = wave_labels(args.date, len(waves))
     summary: dict[str, Any] = {}
@@ -1366,6 +1421,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     waves.add_argument(
         "--exclude", type=Path, default=None,
         help='a JSON list of {"loser": id, "reason": why}: decided pairs left out of the waves',
+    )  # fmt: skip
+    waves.add_argument(
+        "--retarget", action="store_true",
+        help="the merges lane D13 confirmed twice (retarget/MERGE_LIST.jsonl) instead of DUP_DECISIONS",
     )  # fmt: skip
     for name in ("plan-move", "plan-retire"):
         cmd = sub.add_parser(name)

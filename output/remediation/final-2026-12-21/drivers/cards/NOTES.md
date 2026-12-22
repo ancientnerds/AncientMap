@@ -75,3 +75,10 @@
 2026-12-22T16:33:13Z wb-shorts-c1-2026-12-21 imported verify2: {"answers": 54, "stage": "verify2"}
 2026-12-22T16:33:28Z wb-shorts-c1-2026-12-21 outcomes: { "counts": { "accepted": 146, "kept contradicted-after-verify": 1, "kept description-defect-after-verify": 28, "kept disputed-after-verify": 8, "kept failed-after-two-rewrites": 1, "kept failed-after-verify-rewrite": 6, "kept no-description": 269, "kept unproven-after-verify": 1 }, "description_defects": 37, "outcomes": 460, "sha256": "ed401a2be5b68094fde1bda92c6d64dc0a57670dc605a4060ad6f76490b52
 2026-12-22T16:33:38Z wb-shorts-c1-2026-12-21 judge exported: { "batches": { "judge-001": 8, "judge-002": 8, "judge-003": 8, "judge-004": 8, "judge-005": 8, "judge-006": 8, "judge-007": 8, "judge-008": 8, "judge-009": 8, "judge-010": 8, "judge-011": 8, "judge-01
+2026-12-22T17:23:39Z wb-shorts-c3-2026-12-22 BLOCKED import verify: [32m2026-12-22 18:23:36[0m | [1mINFO    [0m | [36mpipeline.utils.logging[0m:[36msetup_logging[0m:[36m57[0m - [1mLogging configured: level=INFO[0m REFUSED: verify-003/1bb82113-962e-4782-9e83-9e3f19470949: malformed answer (the answer lists 5 claim(s); the card makes at least 7 (another agent's count): list every claim of the text, each fact on its own) - `check-answer` refuses it; delete the answer file and have the batch agent answer it again 
+2026-12-22T17:52:35Z wb-shorts-c3-2026-12-22 imported verify: {"answers": 226, "stage": "verify"}
+2026-12-22T17:52:40Z wb-shorts-c3-2026-12-22 exported rewrite-v: 89 questions
+2026-12-22T18:01:43Z wb-shorts-c2-2026-12-22 imported verify: {"answers": 226, "stage": "verify"}
+2026-12-22T18:01:49Z wb-shorts-c2-2026-12-22 exported rewrite-v: 79 questions
+2026-12-22T18:02:27Z wb-shorts-c3-2026-12-22 imported rewrite-v: {"answers": 89, "mechanical_failures": 0, "stage": "rewrite-v", "undrawable": 0}
+2026-12-22T18:02:31Z wb-shorts-c3-2026-12-22 exported check-v: 73 questions
