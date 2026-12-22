@@ -72,3 +72,6 @@
 2026-12-22T05:48:07Z wb-shorts-c1-2026-12-21 exported check-v: 60 questions
 2026-12-22T05:54:59Z wb-shorts-c1-2026-12-21 imported check-v: {"answers": 60, "canaries": 6, "stage": "check-v"}
 2026-12-22T05:55:04Z wb-shorts-c1-2026-12-21 exported verify2: 54 questions
+2026-12-22T16:33:13Z wb-shorts-c1-2026-12-21 imported verify2: {"answers": 54, "stage": "verify2"}
+2026-12-22T16:33:28Z wb-shorts-c1-2026-12-21 outcomes: { "counts": { "accepted": 146, "kept contradicted-after-verify": 1, "kept description-defect-after-verify": 28, "kept disputed-after-verify": 8, "kept failed-after-two-rewrites": 1, "kept failed-after-verify-rewrite": 6, "kept no-description": 269, "kept unproven-after-verify": 1 }, "description_defects": 37, "outcomes": 460, "sha256": "ed401a2be5b68094fde1bda92c6d64dc0a57670dc605a4060ad6f76490b52
+2026-12-22T16:33:38Z wb-shorts-c1-2026-12-21 judge exported: { "batches": { "judge-001": 8, "judge-002": 8, "judge-003": 8, "judge-004": 8, "judge-005": 8, "judge-006": 8, "judge-007": 8, "judge-008": 8, "judge-009": 8, "judge-010": 8, "judge-011": 8, "judge-01

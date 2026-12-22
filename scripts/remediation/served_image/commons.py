@@ -78,6 +78,13 @@ STILL_IMAGE_MIMES = frozenset(
 )
 
 
+#: Commons' search answers this while its pool is full ("Please try again later"): the same query is
+#: sent again after a pause instead of ending the run (2026-12-22: 60 of 150 sites in two hours).
+BUSY_CODE = "cirrussearch-too-busy-error"
+BUSY_WAIT_SECONDS = 15.0
+BUSY_TRIES = 40
+
+
 class CommonsError(StateError):
     """Commons did not answer the question. Nothing is recorded for it."""
 
@@ -185,18 +192,23 @@ class Commons:
         """One API query, sent as a POST: 50 long titles in a GET line answer HTTP 414 (T09
         measured it), and the API reads a query from a form body just the same. `url` is the
         wiki's API: Commons' by default, a Wikipedia's (`WIKIPEDIA_API`) for an article's images."""
-        self._wait(url)
         data = {"format": "json", "formatversion": 2, **params}
-        try:
-            response = self.client.post(url, data=data)
-        except httpx.HTTPError as exc:
-            raise CommonsError(f"{url}: {type(exc).__name__}: {exc}") from exc
-        if response.status_code != 200:
-            raise CommonsError(f"{url}: HTTP {response.status_code} for {dict(params)}")
-        body = response.json()
-        if "error" in body:
-            raise CommonsError(f"{url} refused {dict(params)}: {body['error']}")
-        return body
+        tries = 0
+        while True:
+            tries += 1
+            self._wait(url)
+            try:
+                response = self.client.post(url, data=data)
+            except httpx.HTTPError as exc:
+                raise CommonsError(f"{url}: {type(exc).__name__}: {exc}") from exc
+            if response.status_code != 200:
+                raise CommonsError(f"{url}: HTTP {response.status_code} for {dict(params)}")
+            body = response.json()
+            if "error" not in body:
+                return body
+            if body["error"].get("code") != BUSY_CODE or tries == BUSY_TRIES:
+                raise CommonsError(f"{url} refused {dict(params)}: {body['error']}")
+            self.sleep(BUSY_WAIT_SECONDS)
 
     # ------------------------------------------------------------------------ the cache
     def _load(self, name: str) -> dict[str, Any]:

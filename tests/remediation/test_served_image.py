@@ -477,6 +477,28 @@ def _client(handler: Any) -> httpx.Client:
     return httpx.Client(transport=httpx.MockTransport(handler), headers=research_web.HEADERS)
 
 
+def test_a_busy_commons_search_is_asked_again_and_any_other_error_is_not(tmp_path: Path) -> None:
+    """2026-12-22: `cirrussearch-too-busy-error` ended a search run at every full pool."""
+    answers = [{"error": {"code": C.BUSY_CODE}}] * 2 + [{"query": {}}]
+    slept: list[float] = []
+
+    def client(bodies: list[dict[str, Any]]) -> C.Commons:
+        left = iter(bodies)
+        return C.Commons(
+            tmp_path / "commons",
+            client=_client(lambda request: httpx.Response(200, json=next(left))),
+            pace=0,
+            sleep=slept.append,
+        )
+
+    assert client(answers).api({"list": "search"}) == {"query": {}}
+    assert slept == [C.BUSY_WAIT_SECONDS] * 2
+    with pytest.raises(C.CommonsError, match="badvalue"):
+        client([{"error": {"code": "badvalue"}}]).api({"list": "search"})
+    with pytest.raises(C.CommonsError, match=C.BUSY_CODE):
+        client([{"error": {"code": C.BUSY_CODE}}] * C.BUSY_TRIES).api({"list": "search"})
+
+
 class TestCommons:
     def test_the_user_agent_names_no_person(self) -> None:
         assert "@" not in research_web.USER_AGENT
