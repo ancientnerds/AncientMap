@@ -71,6 +71,7 @@ import roles as RO  # noqa: E402
 from candidate_search import judge_run as JR  # noqa: E402
 from candidate_search import population as PP  # noqa: E402
 from candidate_search import repicture as RP  # noqa: E402
+from candidate_search import search as CS  # noqa: E402
 from gallery_audit import persist_verdicts as pv  # noqa: E402
 from identity import common as IC  # noqa: E402
 from identity import entities as IE  # noqa: E402
@@ -184,6 +185,8 @@ def cmd_search(run: Path, args: argparse.Namespace) -> dict[str, Any]:
         workers=args.workers,
         judged=judged,
         limit=args.limit,
+        text_search=not args.no_text_search,
+        keep=args.keep,
     )
 
 
@@ -289,6 +292,8 @@ def build_parser() -> argparse.ArgumentParser:
     commands["search"].add_argument("--min-height", type=int, default=IH.OWNER_FLOOR_HEIGHT)
     commands["search"].add_argument("--workers", type=int, default=1)
     commands["search"].add_argument("--limit", type=int, default=None)
+    commands["search"].add_argument("--no-text-search", action="store_true")
+    commands["search"].add_argument("--keep", type=int, default=CS.MAX_CANDIDATES)
     commands["prefilter-export"].add_argument("--limit", type=int, default=None)
     commands["recheck-export"].add_argument("--picks", type=Path, default=None)
     for name in ("recheck-export", "write-targets"):

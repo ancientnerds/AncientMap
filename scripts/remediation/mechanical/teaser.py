@@ -1362,7 +1362,9 @@ def standing_writes(
 ) -> tuple[list[str], int]:
     """Why a step's writes are not all undone - empty when every planned cell holds its value from
     before the step and every write of it has exactly one reversal, its inverse - and how many
-    cells were written and reversed. Pure."""
+    cells were written and reversed. A cell this step has no journal row for was never written by it
+    (a write and its row are one transaction): when it moved to a value the step did not plan, another
+    lane wrote it between `plan` and `apply`, and nothing of this step stands there. Pure."""
     found: list[str] = []
     reversed_cells = 0
     for kind, rows in ((PROV, prov_rows), (CARD, card_rows)):
@@ -1380,7 +1382,8 @@ def standing_writes(
                 for j in journal
                 if j["row_pk"] == site_id and j["run_stamp"] == lane.rollback_run_stamp
             ]
-            if same(held) != same(row["old_value"]):
+            moved_by_others = not writes and not undos and same(held) != same(row["new_value"])
+            if same(held) != same(row["old_value"]) and not moved_by_others:
                 found.append(f"{lane.name} {site_id}: does not hold its value from before the step")
             if len(writes) > 1 or len(undos) != len(writes):
                 found.append(

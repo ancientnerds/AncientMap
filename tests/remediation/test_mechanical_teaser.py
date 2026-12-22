@@ -9,6 +9,7 @@ by the refusal it produces (`mechanical/mutation_sweep.py "teaser:"`).
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import sys
 from dataclasses import replace
@@ -589,6 +590,24 @@ class TestTheUndo:
         assert code == 0 and W.reverted(1, root)
         record = json.loads((root / "REVERTED" / "step-001.json").read_text(encoding="utf-8"))
         assert (record["reversed_cells"], record["unwritten_cells"]) == (0, 4)
+
+    def test_a_step_never_applied_is_closed_although_another_lane_moved_its_cells(
+        self, tmp_path: Path
+    ) -> None:
+        """Measured 2026-12-22 (s055): a text write moved `raw_data` of 9 sites between `plan` and
+        `apply`; the rehearsal refused the step, and its closing must not wait for the old value."""
+        lives = [
+            dataclasses.replace(live, raw_data=json.dumps({"written": "by another lane"}))
+            for live in LIVES
+        ]
+        code, found, root = self._close(tmp_path, lives, [])
+        assert (code, found) == (0, []) and W.reverted(1, root)
+
+    def test_a_planned_value_without_a_journal_row_is_refused(self, tmp_path: Path) -> None:
+        lives, _journal = written_state()
+        code, found, root = self._close(tmp_path, lives, [])
+        assert code == 1 and not W.reverted(1, root)
+        assert any("does not hold its value from before the step" in line for line in found)
 
     def test_a_write_still_standing_is_refused(self, tmp_path: Path) -> None:
         lives, journal = written_state()

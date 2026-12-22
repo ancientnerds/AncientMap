@@ -319,6 +319,47 @@ def routes_of(result: CS.SiteResult) -> dict[str, str]:
     return {c["file"]: c["route"] for c in result.candidates}
 
 
+class TestWithoutTheTextSearch:
+    """D165: Commons' full-text index is busy for hours; every other route answers without it."""
+
+    def test_no_route_asks_the_full_text_index_and_the_result_says_so(self) -> None:
+        commons = FakeCommons()
+        commons.categories["Lazzu ruins"] = ["Lazzu gate.jpg"]
+        store = Store({"Q9": item(p18=["Lazzu.jpg"], p373=["Lazzu ruins"], labels={"it": "Lazzo"})})
+        result = CS.site_candidates(
+            commons,
+            site(qid="Q9", enwiki_title="Monte Lazzu", coord_sourced=False),
+            floor=FLOOR,
+            entities=store,
+            text_search=False,
+        )
+        assert routes_of(result) == {"Lazzu.jpg": "p18", "Lazzu gate.jpg": "p373"}
+        assert not [q for q in commons.asked if "filetype:" in q]
+        assert "category:Lazzo" in commons.asked and commons.asked[-1].startswith("geosearch:")
+        assert CS.NO_TEXT_SEARCH in result.notes
+
+    def test_a_site_without_a_file_carries_the_note_in_its_refusal(self, tmp_path: Path) -> None:
+        summary = CS.run(tmp_path, [site()], FakeCommons(), floor=FLOOR, text_search=False)
+        assert summary["text_search"] is False and summary["refusals"] == {"no_candidate": 1}
+        line = json.loads((tmp_path / CS.REFUSALS).read_text(encoding="utf-8"))
+        assert line["notes"] == [CS.NO_TEXT_SEARCH]
+
+    def test_only_the_first_files_are_kept_and_the_rest_is_named(self) -> None:
+        commons = FakeCommons()
+        commons.categories["Lazzu ruins"] = [f"Lazzu {i}.jpg" for i in range(5)]
+        store = Store({"Q9": item(p18=["Lazzu.jpg"], p373=["Lazzu ruins"])})
+        result = CS.site_candidates(
+            commons, site(qid="Q9"), floor=FLOOR, entities=store, text_search=False, keep=3
+        )
+        assert [c["file"] for c in result.candidates] == ["Lazzu.jpg", "Lazzu 0.jpg", "Lazzu 1.jpg"]
+        assert result.capped == ["Lazzu 2.jpg", "Lazzu 3.jpg", "Lazzu 4.jpg"]
+
+    @pytest.mark.parametrize("keep", [0, CS.MAX_CANDIDATES + 1])
+    def test_a_cap_outside_the_bounds_is_refused(self, tmp_path: Path, keep: int) -> None:
+        with pytest.raises(CS.SearchError, match="keep must be"):
+            CS.run(tmp_path, [site()], FakeCommons(), floor=FLOOR, keep=keep)
+
+
 class TestTheRoutes:
     def test_a_name_only_site_asks_exactly_what_it_always_asked(self) -> None:
         commons = FakeCommons()

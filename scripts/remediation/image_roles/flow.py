@@ -182,6 +182,8 @@ def search(
     workers: int = 1,
     judged: Mapping[str, Sequence[str]] | None = None,
     limit: int | None = None,
+    text_search: bool = True,
+    keep: int = CS.MAX_CANDIDATES,
 ) -> dict[str, Any]:
     """Every route's candidates for the population (the merged one when the identity stage ran)."""
     sites = _population(run)
@@ -189,7 +191,16 @@ def search(
         sites = sites[:limit]
     judged = judged or {}
     prepared = [{**s, "judged_not_depicts": judged.get(str(s["site_id"]), [])} for s in sites]
-    return CS.run(run, prepared, commons, floor=floor, entities=entities, workers=workers)
+    return CS.run(
+        run,
+        prepared,
+        commons,
+        floor=floor,
+        entities=entities,
+        workers=workers,
+        text_search=text_search,
+        keep=keep,
+    )
 
 
 def open_stages(run: Path) -> list[str]:

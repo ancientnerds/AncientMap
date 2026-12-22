@@ -59,7 +59,10 @@ each candidate carrying its `route` and `why`:
    whether the point is sourced, and both judges still decide on the picture.
 
 The Wikidata item is the site's single one from `site_external_ids` (`population.py`); a site with two
-has no item route and says so. Floor 800x300 (a run parameter), pace one request a second, at most two
+has no item route and says so. **Without the text search** (D165, `--no-text-search`): the routes
+that need Commons' full-text index - `sdc_p180` and the two name queries - are left out, and the result
+says so; the index answers this machine a few sites an hour when it is busy, the other routes always.
+`--keep N` offers a site's first N files only, the most precise routes first. Floor 800x300 (a run parameter), pace one request a second, at most two
 sites at once. Files the site holds in its gallery - excluded rows too - and files an earlier pass
 judged not to depict it are never offered again.
 """
@@ -159,6 +162,7 @@ NO_CANDIDATE = "no_candidate"
 ALL_TOO_SMALL = "all_too_small"
 NOT_A_PICTURE = "not_a_picture"
 EXCLUDED = "already_in_the_gallery"
+NO_TEXT_SEARCH = "Commons' full-text search was not asked"
 
 #: An article image that is no photograph of the site: vector art, a sound, a video, an icon.
 _NOT_FOR_PAGE = (".svg", ".ogg", ".oga", ".mp3", ".webm", ".ogv", ".wav", ".flac", ".pdf", ".djvu")
@@ -281,9 +285,17 @@ def _take_article(
 
 
 def named_files(
-    commons: Any, site: Mapping[str, Any], entities: Any | None, notes: list[str]
+    commons: Any,
+    site: Mapping[str, Any],
+    entities: Any | None,
+    notes: list[str],
+    *,
+    text_search: bool = True,
 ) -> list[Named]:
-    """Every file the routes name for one site, first route first, each file once."""
+    """Every file the routes name for one site, first route first, each file once. Without
+    `text_search` the routes that need Commons' full-text index are left out, and `notes` says so."""
+    if not text_search:
+        notes.append(NO_TEXT_SEARCH)
     found: list[Named] = []
     seen: set[str] = set()
     entity: Mapping[str, Any] = {}
@@ -309,13 +321,14 @@ def named_files(
             )
         elif link:
             notes.append(f"the commonswiki link {link!r} is a gallery page, not a category")
-        _take(
-            found,
-            seen,
-            commons.search(f"haswbstatement:P180={qid} filetype:bitmap", HITS_PER_QUERY),
-            ROUTE_SDC,
-            f"a Commons file whose structured data says it depicts {qid} (P180)",
-        )
+        if text_search:
+            _take(
+                found,
+                seen,
+                commons.search(f"haswbstatement:P180={qid} filetype:bitmap", HITS_PER_QUERY),
+                ROUTE_SDC,
+                f"a Commons file whose structured data says it depicts {qid} (P180)",
+            )
     title = site.get("enwiki_title")
     if site.get("enwiki_conflict"):
         notes.append(
@@ -349,7 +362,7 @@ def named_files(
             f'in the Commons category "{category}", found by the identity research',
         )
     for name, route, new in _names_of(site, item_names(entity)):
-        for query, why in terms(name) if new else ():
+        for query, why in terms(name) if new and text_search else ():
             _take(found, seen, commons.search(query, HITS_PER_QUERY), route, why)
         _take(
             found,
@@ -384,13 +397,15 @@ def site_candidates(
     floor: tuple[int, int],
     exclude: Iterable[str] = (),
     entities: Any | None = None,
+    text_search: bool = True,
+    keep: int = MAX_CANDIDATES,
 ) -> SiteResult:
     """One site's candidates over every route, and the reason it has none.
 
     A file is kept when it is a still picture (`picture_url` serves one), reaches the floor, and is
     not a file the site holds - in its gallery (`held_files`, excluded rows too), among `exclude` -
     or one an earlier pass judged not to depict it (`judged_not_depicts`). Candidates keep the route
-    order; the first `MAX_CANDIDATES` are kept and the rest named in `capped`."""
+    order; the first `keep` are kept and the rest named in `capped`."""
     sid = str(site.get("site_id") or "")
     name = str(site.get("name") or "")
     if not name.strip():
@@ -404,7 +419,7 @@ def site_candidates(
             *(site.get("judged_not_depicts") or ()),
         )
     }
-    titles = named_files(commons, site, entities, notes)
+    titles = named_files(commons, site, entities, notes, text_search=text_search)
     if not titles:
         return SiteResult(
             reason=NO_CANDIDATE, detail=f"{sid}: Commons names no file for {name!r}", notes=notes
@@ -441,9 +456,9 @@ def site_candidates(
         out.append(row)
     if out:
         return SiteResult(
-            candidates=out[:MAX_CANDIDATES],
+            candidates=out[:keep],
             notes=notes,
-            capped=[row["file"] for row in out[MAX_CANDIDATES:]],
+            capped=[row["file"] for row in out[keep:]],
         )
     if too_small:
         return SiteResult(
@@ -479,6 +494,8 @@ def run(
     exclude: Iterable[str] = (),
     entities: Any | None = None,
     workers: int = 1,
+    text_search: bool = True,
+    keep: int = MAX_CANDIDATES,
 ) -> dict[str, Any]:
     """The whole population's candidates, and the refusals, written once into `out`.
 
@@ -486,10 +503,20 @@ def run(
     one request a second whatever the number (`served_image.commons.Commons._wait`)."""
     if not 1 <= workers <= MAX_WORKERS:
         raise SearchError(f"workers must be 1..{MAX_WORKERS}, not {workers}")
+    if not 1 <= keep <= MAX_CANDIDATES:
+        raise SearchError(f"keep must be 1..{MAX_CANDIDATES}, not {keep}")
     excluded = list(exclude)
 
     def search(site: Mapping[str, Any]) -> SiteResult:
-        return site_candidates(commons, site, floor=floor, exclude=excluded, entities=entities)
+        return site_candidates(
+            commons,
+            site,
+            floor=floor,
+            exclude=excluded,
+            entities=entities,
+            text_search=text_search,
+            keep=keep,
+        )
 
     if workers == 1:
         results = [search(site) for site in sites]
@@ -556,6 +583,8 @@ def run(
         },
         "floor": {"min_width": floor[0], "min_height": floor[1]},
         "hits_per_query": HITS_PER_QUERY,
+        "text_search": text_search,
+        "kept_per_site": keep,
     }
     (out / SUMMARY).write_text(
         json.dumps(summary, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8"
