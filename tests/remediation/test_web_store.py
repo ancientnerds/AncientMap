@@ -9,6 +9,7 @@ import gzip
 import hashlib
 import io
 import json
+import os
 import re
 import socket
 import sqlite3
@@ -119,6 +120,86 @@ class TestTheStore:
         assert record["url"] == record["final_url"] == MUSEUM and record["status"] == 200
         assert record["body_sha256"] == hashlib.sha256(HTML.encode()).hexdigest()
 
+    def test_a_large_pdf_is_kept_as_the_text_the_quote_check_reads(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        pdf = b"%PDF-1.4 " + b"x" * WS.TEXT_ONLY_BYTES
+        monkeypatch.setattr(WS.Q, "pdftotext", lambda body: "The  ring\nwas raised [2] \u00e9.")
+        kind = "application/pdf"
+        web = Web(lambda _: httpx.Response(200, headers={"Content-Type": kind}, content=pdf))
+        with client_on(tmp_path, web) as client:
+            answers = [client.get(MUSEUM), client.get(MUSEUM)]
+        assert web.urls == [MUSEUM] and not bodies(tmp_path)
+        (path,) = (tmp_path / WS.PAGES).rglob("*.json")
+        record = json.loads(path.read_text())
+        assert record["content_type"] == kind and record["bytes"] == len(pdf)
+        assert record["body_sha256"] == hashlib.sha256(pdf).hexdigest()
+        as_pdf = WS.Q.page_source(kind, pdf, WS.Q.pdftotext).texts[0][1]
+        for answer in answers:
+            read = WS.Q.page_source(answer.headers["Content-Type"], answer.content)
+            assert read.texts[0][1] == as_pdf == "The ring was raised \u00e9."
+        next((tmp_path / WS.PAGES).rglob("*.text.gz")).write_bytes(gzip.compress(b"other"))
+        with client_on(tmp_path, web) as client, pytest.raises(WS.StoreError, match="its record"):
+            client.get(MUSEUM)
+
+    @pytest.mark.parametrize("why", ["small", "unreadable", "too slow"])
+    def test_a_pdf_without_a_kept_text_keeps_its_body(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, why: str
+    ) -> None:
+        def fail(body: bytes) -> str:
+            raise (
+                WS.Q.PdfUnreadable("exit 1")
+                if why == "unreadable"
+                else (subprocess.TimeoutExpired("pdftotext", 300))
+            )
+
+        monkeypatch.setattr(WS.Q, "pdftotext", fail)
+        pdf = b"%PDF-1.4 " + b"x" * (10 if why == "small" else WS.TEXT_ONLY_BYTES)
+        web = Web(lambda _: httpx.Response(200, content=pdf, headers={"Content-Type": "a/b"}))
+        with client_on(tmp_path, web) as client:
+            assert client.get(MUSEUM).content == client.get(MUSEUM).content == pdf
+        assert len(bodies(tmp_path)) == 1
+
+    def test_slim_turns_the_large_pdfs_kept_before_into_text(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        noise = os.urandom(WS.TEXT_ONLY_BYTES)
+        served = {
+            "/big.pdf": ("application/pdf", b"%PDF-1.4 " + noise),
+            "/bad.pdf": ("application/pdf", b"%PDF-1.4 bad" + noise),
+            "/big.txt": ("text/plain; charset=latin-1", noise),
+            "/small": ("text/plain", b"x"),
+        }
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            kind, body = served[request.url.path]
+            return httpx.Response(200, headers={"Content-Type": kind}, content=body)
+
+        def text(body: bytes) -> str:
+            if body.startswith(b"%PDF-1.4 bad"):
+                raise WS.Q.PdfUnreadable("exit 1")
+            return "its text"
+
+        web = Web(handler)
+        monkeypatch.setattr(WS.Q, "pdftotext", text)
+        urls = [f"https://example.org{path}" for path in served]
+        with client_on(tmp_path, web) as client:
+            with monkeypatch.context() as before:
+                before.setattr(WS, "TEXT_ONLY_BYTES", 10**9)
+                for url in urls:
+                    client.get(url)
+            assert len(bodies(tmp_path)) == 4
+            found = WS.slim(tmp_path)
+            assert found["kept_as_text"] == found["pdf_kept_whole"] == 1
+            assert found["freed_bytes"] > WS.TEXT_ONLY_BYTES
+            assert len(bodies(tmp_path)) == 3
+            assert client.get(urls[0]).text == "its text"
+            assert [client.get(url).content for url in urls[1:]] == [
+                served[path][1] for path in list(served)[1:]
+            ]
+        assert len(web.asked) == 4
+        assert WS.slim(tmp_path)["kept_as_text"] == 0
+
     def test_a_body_that_is_not_its_record_s_is_refused(self, tmp_path: Path) -> None:
         with client_on(tmp_path, Web()) as client:
             client.get(MUSEUM)
@@ -210,7 +291,7 @@ class TestTheStore:
                 json.loads((tmp_path / run / url).read_text())["fetched_at"]
                 for run in ("first", "second")
             )
-            assert first == "now of first" and second == record["fetched_at"]
+            assert first == second == record["fetched_at"]
             assert FH.get_page(client, MUSEUM)["fetched_at"] == record["fetched_at"]
 
     @pytest.mark.parametrize(

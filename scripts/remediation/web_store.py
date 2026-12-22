@@ -5,6 +5,7 @@
     ./.venv/Scripts/python.exe scripts/remediation/web_store.py refresh --url URL
     ./.venv/Scripts/python.exe scripts/remediation/web_store.py prefetch --sites titles.out
     ./.venv/Scripts/python.exe scripts/remediation/web_store.py status
+    ./.venv/Scripts/python.exe scripts/remediation/web_store.py slim
 
 `read` is how an agent reads a page: it prints the page's text as the quote check reads it
 (`opus_audit/quotes.page_source`), or only the passages around the words asked for, so a quote copied
@@ -31,11 +32,17 @@ be checked on would only fill the disk).
 
     pages/<2>/<38 hex>/<UTC time>.json      the fetch: url, status, final_url, hops, content_type,
                                             bytes, body_sha256, fetched_at
-    pages/<2>/<38 hex>/<UTC time>.body.gz   its body
+    pages/<2>/<38 hex>/<UTC time>.body.gz   its body, or
+    pages/<2>/<38 hex>/<UTC time>.text.gz   a large PDF's text (`text_of`), its record then has `text_sha256`
     wiki_titles/<index state>.json          the titles of the shared Wikipedia cache, by file
     queue.sqlite3                           the queue's state and the request log
 
-A version is written once and never changed; the newest is served and `refresh` adds one, so what an
+**A PDF of `TEXT_ONLY_BYTES` or more is kept as its text**, the text `quotes.pdftotext` gives the quote check
+and nothing else of it: 132 such files took 2.6 of the store's 3.5 GB on 2026-12-22, and every import copied
+them once more. It is served as `text/plain`, and its record still names the PDF's type, size and sha256.
+`slim` does the same to the versions kept before.
+
+A version is written once and never changed (`slim` apart); the newest is served and `refresh` adds one, so what an
 earlier answer quoted stays. A file a crash damaged raises `StoreError`, which names it and that way
 out. Two processes that ask for one URL at once make one request: the page's
 own turn is held over the fetch, and the second one finds the first one's version.
@@ -59,6 +66,7 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import threading
 import zlib
 from collections.abc import Callable, Iterable, Sequence
@@ -93,6 +101,9 @@ MAX_CHARS = 6000
 BATCH_AT_ONCE = 6
 #: The page texts a process keeps in memory (`page_text`).
 KEPT_TEXTS = 150
+#: From this size on a PDF is kept as its text.
+TEXT_ONLY_BYTES = 1_000_000
+TEXT_TYPE = "text/plain; charset=utf-8"
 
 #: Pleiades answers its HTML pages with a bot check since December 2026 and serves each place's data
 #: at an address of its own.
@@ -118,7 +129,7 @@ def page_url(url: str) -> str:
 
 @dataclass(frozen=True)
 class Page:
-    """One kept fetch: its record and its body."""
+    """One kept fetch: its record and what is kept of the page: its body, or a large PDF's text."""
 
     record: dict[str, Any]
     body: bytes
@@ -130,12 +141,27 @@ class Page:
         ]
         return httpx.Response(
             200,
-            headers={"Content-Type": self.record["content_type"]},
+            headers={
+                "Content-Type": TEXT_TYPE
+                if "text_sha256" in self.record
+                else self.record["content_type"]
+            },
             content=self.body,
             request=httpx.Request("GET", self.record["final_url"]),
             history=hops,
             extensions={Q.FETCHED_AT: self.record["fetched_at"]},
         )
+
+
+def text_of(content_type: str, body: bytes) -> bytes | None:
+    """The text a large PDF is kept as, or None for a page whose body is kept: a small or another one,
+    and a PDF the quote check cannot read, so that it says so again."""
+    if len(body) < TEXT_ONLY_BYTES or Q.page_kind(content_type, body) != "pdf":
+        return None
+    try:
+        return Q.pdftotext(body).encode("utf-8")
+    except (Q.PdfUnreadable, subprocess.TimeoutExpired):
+        return None
 
 
 class Store:
@@ -161,40 +187,84 @@ class Store:
         if not versions:
             return None
         path = versions[-1]
-        kept = path.with_suffix(".body.gz")
         way_out = f"fetch it again: web_store.py refresh --url '{page_url(url)}'"
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
+            text = "text_sha256" in record
+            kept = path.with_suffix(".text.gz" if text else ".body.gz")
             body = gzip.decompress(kept.read_bytes())
         except (OSError, EOFError, zlib.error, ValueError) as exc:  # a cut or zeroed file
             raise StoreError(f"{path} or its body is damaged ({exc!r}); {way_out}") from exc
-        if hashlib.sha256(body).hexdigest() != record["body_sha256"]:
+        if hashlib.sha256(body).hexdigest() != record["text_sha256" if text else "body_sha256"]:
             raise StoreError(f"{kept} is not the body its record names; {way_out}")
         return Page(record, body)
 
-    def save(self, url: str, response: httpx.Response) -> None:
-        """Keep a fetched page as its newest version: the body, then the record that names it."""
-        body = response.content
+    def save(self, url: str, response: httpx.Response) -> Page:
+        """Keep a fetched page as its newest version: the body or the text, then the record that
+        names it."""
+        body, content_type = response.content, response.headers.get("Content-Type", "")
+        text = text_of(content_type, body)
         fetched = datetime.now(UTC)
         directory = self.directory(url)
         directory.mkdir(parents=True, exist_ok=True)
         path = directory / f"{fetched:%Y%m%dT%H%M%S%f}Z.json"
-        path.with_suffix(".body.gz").write_bytes(gzip.compress(body, mtime=0))
-        partial = path.with_suffix(".tmp")
-        RF.write_json(
-            partial,
-            {
-                "url": page_url(url),
-                "status": response.status_code,
-                "final_url": str(response.url),
-                "hops": [str(hop.url) for hop in response.history],
-                "content_type": response.headers.get("Content-Type", ""),
-                "bytes": len(body),
-                "body_sha256": hashlib.sha256(body).hexdigest(),
-                "fetched_at": fetched.isoformat(timespec="seconds"),
-            },
-        )
-        partial.rename(path)
+        record = {
+            "url": page_url(url),
+            "status": response.status_code,
+            "final_url": str(response.url),
+            "hops": [str(hop.url) for hop in response.history],
+            "content_type": content_type,
+            "bytes": len(body),
+            "body_sha256": hashlib.sha256(body).hexdigest(),
+            "fetched_at": fetched.isoformat(timespec="seconds"),
+        }
+        if text is None:
+            path.with_suffix(".body.gz").write_bytes(gzip.compress(body, mtime=0))
+            _write_record(path, record)
+            return Page(record, body)
+        return _keep_text(path, record, text)
+
+
+def _write_record(path: Path, record: dict[str, Any]) -> None:
+    """A record appears whole or not at all, also over an older one."""
+    partial = path.with_suffix(".tmp")
+    RF.write_json(partial, record)
+    partial.replace(path)
+
+
+def _keep_text(path: Path, record: dict[str, Any], text: bytes) -> Page:
+    record = {**record, "text_sha256": hashlib.sha256(text).hexdigest()}
+    path.with_suffix(".text.gz").write_bytes(gzip.compress(text, mtime=0))
+    _write_record(path, record)
+    return Page(record, text)
+
+
+def slim(root: Path) -> dict[str, int]:
+    """Keep the large PDFs of the store as their text. A body goes only after its record names the
+    text, and all of them at the end, so a reader that has just read the old record finds its body."""
+    done: list[Path] = []
+    unreadable = 0
+    for kept in sorted((root / PAGES).glob("*/*/*.body.gz")):
+        path = kept.with_name(kept.name.removesuffix(".body.gz") + ".json")
+        if kept.stat().st_size < TEXT_ONLY_BYTES // 10 or not path.exists():
+            continue  # no PDF of that size packs ten times smaller: the many small pages stay unread
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if "text_sha256" in record:  # an earlier `slim` that did not reach its end
+            done.append(kept)
+            continue
+        body = gzip.decompress(kept.read_bytes())
+        if hashlib.sha256(body).hexdigest() != record["body_sha256"]:
+            raise StoreError(f"{kept} is not the body its record names")
+        text = text_of(record["content_type"], body)
+        if text is None:
+            unreadable += Q.page_kind(record["content_type"], body) == "pdf"
+            continue
+        _keep_text(path, record, text)
+        done.append(kept)
+    freed = sum(kept.stat().st_size for kept in done)
+    for kept in done:
+        kept.unlink()
+    return {"kept_as_text": len(done), "freed_bytes": freed, "pdf_kept_whole": unreadable}
 
 
 def is_page(response: httpx.Response) -> bool:
@@ -261,9 +331,7 @@ class StoreClient(httpx.Client):
                 if kept is not None:
                     return kept.response()
                 response = super().get(url)
-                if is_page(response):
-                    self.store.save(url, response)
-                return response
+                return self.store.save(url, response).response() if is_page(response) else response
         except WQ.NoTurn as exc:
             why = f"THROTTLED, another process is still fetching {url}: {exc}. Run this again."
             if WQ.queue_of(httpx.URL(url).host) == WQ.WIKIMEDIA:
@@ -523,6 +591,7 @@ def parser() -> argparse.ArgumentParser:
     many = sub.add_parser("prefetch", help="keep the Wikipedia pages the sites name (resumable)")
     many.add_argument("--sites", type=Path, required=True, help="titles.out of tools/titles.sql")
     sub.add_parser("status", help="the queue, the last hour's requests per host, the refusals")
+    sub.add_parser("slim", help="keep the large PDFs of the store as their text")
     return commands
 
 
@@ -573,6 +642,9 @@ def run(args: argparse.Namespace, client: StoreClient) -> int:
         return code
     if args.command == "status":
         _print(client.queue.status())
+        return 0
+    if args.command == "slim":
+        _print(slim(client.store.root))
         return 0
     if args.command == "prefetch":
         result = prefetch(site_articles(args.sites), client)
