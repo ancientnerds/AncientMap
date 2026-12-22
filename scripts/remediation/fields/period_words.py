@@ -4,24 +4,29 @@
 own words, and an answer that quoted it was refused although the source dated the site. `FOREIGN` maps
 those words onto the table's own keys; the answer sends the English name, the quote stays in its
 language. A word that means different periods in different regions stays out, as it does in the
-table: `arcaico`, `formativo`, a bare `clásico`.
+table: `arcaico`, `formativo`, a bare `clásico`, the French `époque classique`.
 
 A **late phase** is read in every language (`_BEFORE`, `_GLUED`, `_AFTER`: "Edad del Cobre Final",
 "späte Kupferzeit", "Spätlatène", "tarda età del bronzo"). Where the table has a key of its own for it
 ("late bronze age") the wider word is refused with that key; where it has none ("late chalcolithic")
-the name may be sent with "late" before it, and the band is the epoch's end (`periods.late_band`),
+the name may be sent with "late" before it, and the band is the late phase's (`periods.late_band`),
 whichever language the page is in.
+
+A **span of phases** says its epoch once: "Middle to Late Bronze Age", "Bronce Medio y Final", "Früh- und
+Spätbronzezeit". It is read with the epoch beside each phase (`_clauses`), so the first phase answers, the
+wider word does too, and the late phase alone is not what the page names.
 
 `band_year` is the year of a period-word answer under D136: the edge of the project's band in which
 the epoch begins in the site's country, read by the rule the period correction of 2026-11-07 used
 (`epoch_bands.option`: a coarse word takes the epoch of the site's own monument type, a "late" phase
-the epoch's end).
+its own band).
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
+from functools import lru_cache
 from typing import Any
 
 from fields import classify as C
@@ -29,19 +34,35 @@ from fields import epoch_bands as EB
 from pipeline import periods as P
 
 #: Key of `pipeline.periods.PERIODS` -> the words other languages (and English variants) name it by,
-#: with the case forms a sentence prints. A form that ends in `*` is read with any ending: the
-#: adjectives ("neolithische", "неолитическое", "romana" is written out, because "roman*" is Romania).
+#: with the case forms a sentence prints. A word that ends in `*` is read with any ending: the
+#: adjectives ("neolithische", "неолитическое") and the cases ("Tunç Çağından", "gvozdenog doba"; "romana"
+#: is written out, because "roman*" is Romania, and "romane" stands beside its noun: in French it is
+#: Romanesque).
 FOREIGN: Mapping[str, tuple[str, ...]] = {
+    "prehistoric": (
+        "prehistóric*", "prehistoria", "pré-históric*", "pré-história", "preistoric*", "preistoria",
+        "préhistorique*", "préhistoire", "prähistorisch*", "vorgeschichtlich*", "urgeschichtlich*",
+        "prehistorisch*", "prehistorie", "forhistorisk*",
+        "förhistorisk*", "prehistoryczn*", "pradziejow*", "prehistorick*", "pravěk*", "prapovijesn*",
+        "pretpovijesn*", "praistorijsk*", "prazgodovinsk*", "праисторијск*", "преисторијск*",
+        "праисторическ*", "доисторическ*", "первобытн*", "доісторичн*", "первісн*", "προϊστορικ*",
+        "tarih öncesi*", "prehistorik*", "őskori", "preistorie",
+    ),
+    "late prehistoric": (
+        "late prehistory", "Prehistoria Reciente", "Prehistoria Tardía",
+    ),
     "stone age": (
         "Edad de Piedra", "Idade da Pedra", "âge de la pierre", "età della pietra", "Steinzeit",
         "epoka kamienia", "epoki kamienia", "каменный век", "каменного века", "кам'яна доба",
-        "Taş Devri", "Taş Çağı", "steentijd", "steinzeitlich*", "stenalder*", "steinalder*",
+        "Taş Devri*", "Taş Çağı*", "steentijd", "steinzeitlich*", "stenalder*", "steinalder*",
         "Edat de Pedra", "epoca pietrei",
+        "каменног* доба", "камено доба", "kamen* doba", "kamen* dobu",
     ),
     "palaeolithic": (
         "Paläolithikum", "Altsteinzeit", "paleolit", "paleolitu", "paleolític*", "paléolithique*",
         "paläolithisch*", "altsteinzeitlich*", "Paläolithikums", "paleolityczn*", "палеолит*",
         "палеоліт*", "Paleolitik*", "Παλαιολιθικ*",
+        "Yontma Taş Devri*", "Yontma Taş Çağı*", "starij* kamen* doba",
     ),
     "lower palaeolithic": (
         "Paleolítico Inferior", "Paléolithique inférieur", "Paleolitico inferiore",
@@ -71,11 +92,14 @@ FOREIGN: Mapping[str, tuple[str, ...]] = {
         "nieuwe steentijd", "neolític*", "néolithique*", "neolithisch*", "jungsteinzeitlich*",
         "Neolithikums", "neolityczn*", "неолит*", "неоліт*", "Neolitik*", "neolitsk*", "Νεολιθικ*",
         "jüngere Steinzeit", "jüngeren Steinzeit", "yngre stenålder*", "újkőkor*",
+        "Cilalı Taş Devri*", "Cilalı Taş Çağı*", "mlađ* kamen* doba", "млађ* камен* доба",
+        "neolitikum*",
     ),
     "early neolithic": (
         "Neolítico Antiguo", "Neolítico Inicial", "Néolithique ancien", "Neolitico antico",
         "Frühneolithikum", "ранний неолит", "раннего неолита", "Erken Neolitik", "İlk Neolitik",
         "frühneolithisch*", "Frühneolithikums", "ранненеолитическ*",
+        "rani neolit*", "ranog neolita", "рани неолит*", "раног неолита",
     ),
     "middle neolithic": (
         "Neolítico Medio", "Néolithique moyen", "Mittelneolithikum", "mittelneolithisch*",
@@ -94,54 +118,65 @@ FOREIGN: Mapping[str, tuple[str, ...]] = {
         "енеоліт*", "енеолит*", "халколит*", "Kalkolitik*", "Χαλκολιθικ*",
     ),
     "copper age": (
-        "Edad del Cobre", "Idade do Cobre", "âge du cuivre", "età del rame", "Kupferzeit",
-        "медный век", "rézkor", "bakreno doba", "doba měděná", "kupferzeitlich*", "Edat del Coure",
-        "медного века", "epoka miedzi", "epoki miedzi", "Bakır Çağı", "rézkori", "epoca cuprului",
+        "Edad* del Cobre", "Idade do Cobre", "âge* du cuivre", "età del rame", "Kupferzeit",
+        "медный век", "rézkor*", "bakren* doba", "bakarn* doba", "бакарн* доба", "doba měděná",
+        "kupferzeitlich*", "Edat del Coure",
+        "медного века", "epoka miedzi", "epoki miedzi", "Bakır Çağı*", "epoca cuprului",
     ),
     "bronze age": (
-        "Edad del Bronce", "Edad de Bronce", "Idade do Bronze", "âge du bronze", "età del bronzo",
+        "Edad* del Bronce", "Edad de Bronce", "Idade do Bronze", "âge* du bronze", "età del bronzo",
         "Edat del Bronze", "Bronzezeit", "epoka brązu", "epoki brązu", "doba bronzová",
-        "době bronzové", "doby bronzové", "бронзовый век", "бронзового века", "эпоха бронзы",
-        "эпохи бронзы", "бронзова доба", "бронзової доби", "доби бронзи", "епоха бронзи",
-        "бронзовата епоха", "Tunç Çağı", "Bronz Çağı", "Tunç Devri", "bronzkor", "bronzkori",
-        "brončano doba", "bronstijd", "Εποχή του Χαλκού", "Εποχής του Χαλκού", "bronzezeitlich*",
-        "бронзовой эпохи", "доба бронзи", "bronzealder*", "bronsealder*", "bronsålder*", "bronzová",
+        "době bronzové", "doby bronzové", "бронзов* век*", "эпох* бронзы",
+        "бронзов* доб*", "доб* бронзи", "епох* бронзи",
+        "бронзовата епоха", "Tunç Çağı*", "Bronz Çağı*", "Tunç Devri*", "bronzkor*",
+        "brončan* doba", "brončan* dobu", "bronzan* doba", "bronzan* dobu", "brončanodobn*",
+        "bronzanodobn*", "бронзан* доба", "бронзан* добу", "бронзанодобн*", "bronast* dob*",
+        "bronstijd", "Εποχ* του Χαλκού", "bronzezeitlich*",
+        "бронзовой эпохи", "bronzealder*", "bronsealder*", "bronsålder*", "bronzová",
         "epoca bronzului",
+        "epoce brązu", "epocii bronzului", "epoca de bronz",
     ),
     "early bronze age": (
         "Bronce Antiguo", "Bronce Inicial", "Bronze ancien", "Bronzo antico", "Frühbronzezeit",
         "frühe Bronzezeit", "frühen Bronzezeit", "ранний бронзовый век", "раннего бронзового века",
-        "ранней бронзы", "Erken Tunç Çağı", "İlk Tunç Çağı", "Πρώιμη Εποχή του Χαλκού",
+        "ранней бронзы", "Erken Tunç Çağı*", "İlk Tunç Çağı*", "Πρώιμ* Εποχ* του Χαλκού",
         "frühbronzezeitlich*", "wczesna epoka brązu", "wczesnej epoki brązu",
         "Primera Edad del Bronce", "prima età del bronzo",
+        "Eski Tunç Çağı*", "ran* brončan* doba", "ran* bronzan* doba", "ран* бронзан* доба",
     ),
     "middle bronze age": (
         "Bronce Medio", "Bronce Pleno", "Bronze moyen", "Bronzo medio", "Mittelbronzezeit",
         "mittlere Bronzezeit", "mittleren Bronzezeit", "среднего бронзового века", "средней бронзы",
-        "Orta Tunç Çağı", "Μέση Εποχή του Χαλκού", "mittelbronzezeitlich*", "среднебронзов*",
+        "Orta Tunç Çağı*", "Μέση* Εποχ* του Χαλκού", "mittelbronzezeitlich*", "среднебронзов*",
+        "srednj* brončan* doba", "srednj* bronzan* doba", "средњ* бронзан* доба",
     ),
     "late bronze age": (
         "Bronce Final", "Bronce Tardío", "Bronze final", "Bronzo finale", "Bronzo recente",
         "Spätbronzezeit", "späte Bronzezeit", "späten Bronzezeit", "поздний бронзовый век",
-        "позднего бронзового века", "поздней бронзы", "Geç Tunç Çağı", "Son Tunç Çağı",
-        "Ύστερη Εποχή του Χαλκού", "jüngere Bronzezeit", "jüngeren Bronzezeit",
+        "позднего бронзового века", "поздней бронзы", "Geç Tunç Çağı*", "Son Tunç Çağı*",
+        "Ύστερ* Εποχ* του Χαλκού", "jüngere Bronzezeit", "jüngeren Bronzezeit",
         "młodsza epoka brązu", "młodszej epoki brązu", "mladší doba bronzová",
         "mladší doby bronzové",
+        "Urnenfelderzeit*", "urnenfelderzeitlich*", "Urnenfelderkultur",
     ),
     "iron age": (
-        "Edad del Hierro", "Edad de Hierro", "Idade do Ferro", "âge du fer", "età del ferro",
+        "Edad* del Hierro", "Edad de Hierro", "Idade do Ferro", "âge* du fer", "età del ferro",
         "Edat del Ferro", "Eisenzeit", "epoka żelaza", "epoki żelaza", "doba železná",
-        "době železné", "doby železné", "железный век", "железного века", "залізна доба",
-        "залізної доби", "залізний вік", "железната епоха", "Demir Çağı", "Demir Devri", "vaskor",
-        "vaskori", "željezno doba", "ijzertijd", "Εποχή του Σιδήρου", "Εποχής του Σιδήρου",
+        "době železné", "doby železné", "железн* век*", "залізн* доб*",
+        "залізн* вік*", "залізн* віц*", "железната епоха", "Demir Çağı*", "Demir Devri*", "vaskor*",
+        "željezn* doba", "željezn* dobu", "gvozden* doba", "gvozden* dobu", "željeznodobn*",
+        "gvozdenodobn*", "гвозден* доба", "гвозден* добу", "гвозденодобн*", "železn* dob*",
+        "ijzertijd", "Εποχ* του Σιδήρου",
         "eisenzeitlich*", "jernalder*", "järnålder*", "железной эпохи", "epoca fierului",
+        "epoce żelaza", "epocii fierului", "epoca de fier",
     ),
     "early iron age": (
         "Hierro Antiguo", "premier âge du fer", "prima età del ferro", "Früheisenzeit",
         "frühe Eisenzeit", "frühen Eisenzeit", "раннего железного века", "ранний железный век",
-        "Erken Demir Çağı", "wczesna epoka żelaza", "wczesnej epoki żelaza", "früheisenzeitlich*",
+        "Erken Demir Çağı*", "wczesna epoka żelaza", "wczesnej epoki żelaza", "früheisenzeitlich*",
         "ältere Eisenzeit", "älteren Eisenzeit", "Primera Edad del Hierro", "Edad del Hierro I",
-        "Primeira Idade do Ferro", "раннежелезн*", "ранній залізний вік",
+        "Primeira Idade do Ferro", "раннежелезн*", "ранн* залізн* вік*", "ранн* залізн* віку",
+        "Πρώιμ* Εποχ* του Σιδήρου", "ran* željezn* doba", "ran* gvozden* doba", "ран* гвозден* доба",
     ),
     "late iron age": (
         "Segunda Edad del Hierro", "Edad del Hierro II", "Segunda Idade do Ferro",
@@ -149,12 +184,63 @@ FOREIGN: Mapping[str, tuple[str, ...]] = {
         "jüngeren Eisenzeit", "młodsza epoka żelaza", "młodszej epoki żelaza",
     ),
     "hallstatt": (
-        "Hallstattzeit", "Hallstattkultur", "Hallstattien", "kultura halsztacka",
+        "Hallstatt", "Hallstattzeit", "Hallstattkultur", "Hallstattien", "kultura halsztacka",
         "hallstattzeitlich*", "halštatsk*", "halsztack*",
     ),
     "la tene": (
         "La Tène", "Latène", "Latènezeit", "Latènekultur", "kultura lateńska", "latènezeitlich*",
         "La-Tène-Zeit", "latènien*", "laténsk*",
+    ),
+    "mycenaean": (
+        "micénic*", "miceneo", "micenea", "micenei", "micenee", "mycénien*", "mykenisch*", "mykeńsk*",
+        "микенск*", "Μυκηναϊκ*", "Miken dönem*", "Miken uygarlı*", "Miken kültür*",
+    ),
+    "minoan": (
+        "minoic*", "minoen*", "minoisch*", "minojsk*", "минойск*", "μινωικ*", "Minos dönem*",
+        "Minos uygarlı*",
+    ),
+    "early minoan": (
+        "Πρωτομινωικ*",
+    ),
+    "early helladic": (
+        "Πρωτοελλαδικ*",
+    ),
+    "early cycladic": (
+        "Πρωτοκυκλαδικ*",
+    ),
+    "middle minoan": (
+        "Μεσομινωικ*",
+    ),
+    "middle helladic": (
+        "Μεσοελλαδικ*",
+    ),
+    "middle cycladic": (
+        "Μεσοκυκλαδικ*",
+    ),
+    "late minoan": (
+        "Υστερομινωικ*",
+    ),
+    "late helladic": (
+        "Υστεροελλαδικ*",
+    ),
+    "late cycladic": (
+        "Υστεροκυκλαδικ*",
+    ),
+    "archaic greece": (
+        "αρχαϊκ*", "Grecia arcaica", "Grèce archaïque",
+    ),
+    "classical": (
+        "κλασ* εποχ*", "κλασ* περιόδ*", "κλασ* περίοδ*", "κλασ* χρόν*", "κλασ* αρχαιότητ*",
+        "Grecia clásica", "Grecia classica", "Grèce classique", "klassisches Griechenland",
+    ),
+    "geometric": (
+        "γεωμετρικ* εποχ*", "γεωμετρικ* περιόδ*", "γεωμετρικ* περίοδ*", "γεωμετρικ* χρόν*",
+    ),
+    "hittite": (
+        "hitit*", "ittit*", "hittite*", "hethitisch*", "Hethiter*", "hetyck*", "хеттск*", "χεττιτικ*",
+    ),
+    "nuragic": (
+        "nuragic*", "nuragique*", "nuragisch*",
     ),
     "phoenician": (
         "fenici*", "phénicien*", "phönizisch*", "phönikisch*", "финикийск*", "fenicki*",
@@ -183,6 +269,8 @@ FOREIGN: Mapping[str, tuple[str, ...]] = {
         "Roma yolu*", "Roma mezar*", "Roma nekropol*", "Roma kalesi*", "Roma yerleşim*",
         "Roma kolonisi*", "Roma su kemer*", "Roma sarnı*", "Roma stadyumu*", "Roma garnizon*",
         "Roma imparatorlu*",
+        "ville romane", "terme romane", "rovine romane", "mura romane", "cisterne romane",
+        "necropoli romane", "epoche romane", "vestigia romane", "rimskodobn*", "римскодобн*",
     ),
     "roman imperial": (
         "época imperial", "época altoimperial", "altoimperial*", "Alto Imperio", "Alto Impero",
@@ -213,6 +301,7 @@ FOREIGN: Mapping[str, tuple[str, ...]] = {
         "mittelalterlich*", "średniowieczn*", "средневеков*", "середньовічн*", "middeleeuws*",
         "middelalderlig*", "medeltida", "středověk*", "srednjovjekovn*", "srednjovekovn*",
         "középkori", "Μεσαιωνικ*",
+        "mediaeval",
     ),
     "middle ages": (
         "Edad Media", "Idade Média", "Edat Mitjana", "Moyen Âge", "Medioevo", "Medio Evo",
@@ -227,6 +316,7 @@ FOREIGN: Mapping[str, tuple[str, ...]] = {
         "wczesnośredniowieczn*", "wczesne średniowiecze", "wczesnego średniowiecza",
         "Erken Orta Çağ*", "Erken Ortaçağ*", "vroege middeleeuwen", "vroegmiddeleeuws*",
         "raně středověk*", "ranosrednjovjekovn*", "kora középkori",
+        "early mediaeval",
     ),
     "high medieval": (
         "Plena Edad Media", "plenomedieval*", "Hochmittelalter*", "hohen Mittelalter*",
@@ -236,6 +326,13 @@ FOREIGN: Mapping[str, tuple[str, ...]] = {
         "Moyen Âge tardif", "basso medioevo", "bassomedieval*", "tardomedieval*",
         "Spätmittelalter*", "późne średniowiecze", "późnego średniowiecza", "позднее средневековье",
         "позднего средневековья",
+        "late medieval", "late mediaeval",
+    ),
+    "tiwanaku": (
+        "Tiahuanaco", "Tiwanaku", "Tihuanaco",
+    ),
+    "chanka": (
+        "Chanca*", "Chanka*",
     ),
     "early horizon": (
         "Horizonte Temprano",
@@ -253,7 +350,8 @@ FOREIGN: Mapping[str, tuple[str, ...]] = {
         "Horizonte Tardío",
     ),
     "inca": (
-        "época inca", "periodo inca", "incaico", "incaica", "época incaica",
+        "época inca", "periodo inca", "incaic*", "incásic*", "Tahuantinsuyo",
+        "Tawantinsuyu",
     ),
     "wari": (
         "cultura Wari", "cultura Huari", "época Wari", "época Huari",
@@ -307,13 +405,16 @@ FOREIGN: Mapping[str, tuple[str, ...]] = {
 _BEFORE = (
     r"late|laat|spate[mnrs]?|ausgehende[mnrs]?|tard[oa]|sen|gec|"
     r"son(?= (?:tunc|bronz|demir|neolitik|kalkolitik|helenistik))|"
-    r"(?:поздн|пізн|късн|pozn|pozdn|kasn|keso|υστερ)\w*"
+    r"(?:поздн|пізн|късн|касн|pozn|pozdn|kasn|keso|υστερ)\w*"
 )
 _GLUED = "spat|tardo|поздне|пізньо|късно|pozno|pozdne|kasno|keso"
 _AFTER = r"final(?:e|es|s)?|tardi[oa]s?|tardiv[eo]|tardifs?|tarda|recente?s?|reciente|tarziu|tarzie"
 #: Two spellings of one period, each a key of the table.
-_SPELLINGS = tuple((f"{phase}palaeolithic", f"{phase}paleolithic") for phase in
-                   ("", "lower ", "middle ", "upper "))  # fmt: skip
+_SPELLINGS = (("prehistoric", "prehistory"), *(
+    (f"{phase}palaeolithic", f"{phase}paleolithic") for phase in ("", "lower ", "middle ", "upper ")
+))  # fmt: skip
+#: The epochs whose late phase the table holds under a name that is not "late <epoch>".
+_LATE_KEYS = {"medieval": "late middle ages", "prehistory": "late prehistoric"}
 
 
 def folded(text: str) -> str:
@@ -321,9 +422,16 @@ def folded(text: str) -> str:
     return P.fold_name(C.plain_letters(text))
 
 
+def _form(form: str) -> str:
+    """The pattern of one form on the folded text: a word that ends in `*` with any ending."""
+    return " ".join(
+        re.escape(folded(word.rstrip("*"))) + (r"\w*" if word.endswith("*") else "")
+        for word in form.split()
+    )
+
+
 def _forms(forms: Sequence[str]) -> str:
-    words = [re.escape(folded(f.rstrip("*"))) + (r"\w*" if f.endswith("*") else "") for f in forms]
-    return "|".join(sorted(words, key=len, reverse=True))
+    return "|".join(sorted(map(_form, forms), key=len, reverse=True))
 
 
 #: The mentions of each period in a folded clause, with the word that makes one the late phase. What
@@ -339,16 +447,118 @@ _ENGLISH = {
     key: re.compile(rf"(?<!\w)(?P<before>late )?(?:{_forms(forms)})(?!\w)")
     for key, forms in P._FORMS.items()
 }
-#: A clause ends here: "the Iron Age. Recent excavations" names no late phase.
-_CLAUSE = re.compile(r"[.,;:!?()\[\]]+")
+
+# ---- a span of phases that says its epoch once
+#: A phase before its epoch ("Middle to Late Bronze Age", "ältere und jüngere Eisenzeit", "Orta ve Geç
+#: Tunç Çağı", "premier et second âge du fer", "Alta y Baja Edad Media"), on the folded text.
+_PHASE_BEFORE = (
+    r"early|earlier|mid|middle|high|late|later|terminal|lower|upper|first|second|old|new|"
+    r"fruhe[mnrs]?|mittlere[mnrs]?|spate[mnrs]?|altere[mnrs]?|jungere[mnrs]?|hohe[mnrs]?|"
+    r"premiere?|seconde?|deuxieme|haut|bas|primera|segunda|primeira|prima|seconda|"
+    r"alt[ao]|baj[ao]|baixa|basso|plena|erken|ilk|orta|gec|son|"
+    r"(?:ранн|раннь|средн|середн|поздн|пізн|средњ|касн|srednj|kasn|wczesn|pozn|pozdn|starsz|mlodsz)\w*|"
+    r"ран(?:о|ог|и)|ran(?:o|og|oga|i)|starsi|stredni|mladsi|korai?|kozepso|keso|"
+    r"πρωιμ\w*|μεσης?|υστερ\w*"
+)
+#: The same grown together with it: "Früh- und Spätbronzezeit".
+_PHASE_GLUED = "fruh|mittel|spat|jung|alt|end|hoch"
+#: A phase after its epoch: "Bronce Medio y Final", "Bronze moyen et final", "Clásico Temprano y Tardío".
+_PHASE_AFTER = (
+    r"antigu[ao]|antig[ao]|antic[ao]|ancien(?:ne)?|inicial|tempran[ao]|medi[ao]|moyen(?:ne)?|plen[ao]|"
+    r"final(?:e|es|s)?|tardi[ao]|tardif|tard[ao]|recente?s?|reciente|superiore?|superieur|inferiore?|"
+    r"inferieur|terminal"
+)
+#: What stands between two phases of one epoch. A dash and a slash are kept as "/" (`_marked`).
+_JOIN = (
+    r" (?:(?:[,/]|to|and|or|until|till|through|into|the|possibly|perhaps|probably|"
+    r"y|e|o|u|a|al|alla|hasta|ao|ou|et|au|ed|und|bis|oder|ve|veya|ile|и|или|до|та|або|і|i|lub|do|ili|az|"
+    r"nebo|es|και|εως|η) )+"
+)
 
 
-def _matches(key: str, clause: str) -> list[re.Match[str]]:
+def _heads(phase: str) -> str:
+    """The pattern of what a phase stands beside: every form, and what is left of it without `phase`
+    ("Bronce" of "Bronce Medio", "бронзы" of "ранней бронзы", "horizon" of "early horizon")."""
+    found = set()
+    for forms in (*FOREIGN.values(), *P._FORMS.values()):
+        for form in forms:
+            plain = " ".join(folded(w) + "*" * w.endswith("*") for w in form.split())
+            found |= {plain, re.sub(phase, "", plain)}
+    # "ages" alone would split "late middle ages"
+    return _forms(sorted(found - {"ages"}))
+
+
+_HEADS_BEFORE = _heads(rf"^(?:{_PHASE_BEFORE}) ")
+_HEADS_AFTER = _heads(rf" (?:{_PHASE_AFTER})$")
+_AGES = "stone|copper|bronze|iron"
+_ZEIT = "stein|kupfer|bronze|eisen|latene|hallstatt"
+#: "Late Bronze and Early Iron Age", "Bronze- und Eisenzeit": the first age says neither "age" nor "zeit".
+_AGE_ONCE = re.compile(
+    rf"(?<!\w)({_AGES})(?=(?:{_JOIN}(?:(?:{_PHASE_BEFORE}) )?(?:{_AGES}))+ age(?!\w))"
+)
+_ZEIT_ONCE = re.compile(
+    rf"(?<!\w)((?:{_PHASE_GLUED})?(?:{_ZEIT}))(?=(?: /{_JOIN}(?:{_PHASE_GLUED})?(?:{_ZEIT}))+zeit)"
+)
+_SPAN_BEFORE = re.compile(
+    rf"(?<!\w)(?P<first>(?:(?:{_PHASE_BEFORE}){_JOIN})+)(?P<last>{_PHASE_BEFORE}) "
+    rf"(?P<epoch>{_HEADS_BEFORE})(?!\w)"
+)
+_SPAN_GLUED = re.compile(
+    rf"(?<!\w)(?P<first>(?:(?:{_PHASE_GLUED}){_JOIN})+)(?P<last>{_PHASE_GLUED})"
+    rf"(?P<epoch>{_HEADS_BEFORE})(?!\w)"
+)
+_SPAN_AFTER = re.compile(
+    rf"(?<!\w)(?P<epoch>{_HEADS_AFTER}) (?P<first>{_PHASE_AFTER})"
+    rf"(?P<rest>(?:{_JOIN}(?:{_PHASE_AFTER}))+)(?!\w)"
+)
+
+
+def _marked(quote: str) -> str:
+    """`quote` folded, with the ends of its clauses, its commas and its dashes still in it."""
+    parts = re.split(r"([-‐‑–—/,]|[.;:!?()\[\]]+)", quote.replace("&", " and "))
+    marks = ["," if p == "," else "/" if p in "-‐‑–—/" else "." for p in parts[1::2]]
+    words = [folded(p) for p in parts[::2]]
+    return " ".join(x for pair in zip(words, [*marks, ""], strict=True) for x in pair if x)
+
+
+@lru_cache(maxsize=4096)
+def _clauses(quote: str) -> tuple[str, ...]:
+    """The clauses of `quote` ("the Iron Age. Recent excavations" names no late phase), folded, with
+    the epoch of a span beside each of its phases: "middle to late bronze age" reads "middle bronze age
+    to late bronze age"."""
+
+    def before(m: re.Match[str], phases: str = _PHASE_BEFORE, space: str = " ") -> str:
+        first = re.sub(rf"(?<!\w)(?:{phases})(?!\w)", rf"\g<0>{space}{m['epoch']}", m["first"])
+        return f"{first}{m['last']}{space}{m['epoch']}"
+
+    def glued(m: re.Match[str]) -> str:
+        return before(m, _PHASE_GLUED, "")
+
+    def after(m: re.Match[str]) -> str:
+        rest = re.sub(rf"(?<!\w)(?:{_PHASE_AFTER})(?!\w)", rf"{m['epoch']} \g<0>", m["rest"])
+        return f"{m['epoch']} {m['first']}{rest}"
+
+    text = _ZEIT_ONCE.sub(r"\1zeit", _AGE_ONCE.sub(r"\1 age", _marked(quote)))
+    text = _SPAN_AFTER.sub(after, _SPAN_GLUED.sub(glued, _SPAN_BEFORE.sub(before, text)))
+    return tuple(" ".join(c.replace("/", " ").split()) for c in re.split("[.,]", text))
+
+
+def _late_key(key: str) -> str | None:
+    """The table's own key of the late phase of `key`, or None when it holds none."""
+    late = _LATE_KEYS.get(key, f"late {key}")
+    return late if late in P.PERIODS else None
+
+
+def _matches(key: str | None, clause: str) -> list[re.Match[str]]:
     return list(_FOREIGN[key].finditer(clause)) if key in _FOREIGN else []
 
 
 def _foreign(quote: str, key: str) -> list[re.Match[str]]:
-    return [m for clause in _CLAUSE.split(quote) for m in _matches(key, folded(clause))]
+    return [m for clause in _clauses(quote) for m in _matches(key, clause)]
+
+
+def _spellings(key: str) -> tuple[str, ...]:
+    return next((pair for pair in _SPELLINGS if key in pair), (key,))
 
 
 def _is_late(mention: re.Match[str]) -> bool:
@@ -357,12 +567,14 @@ def _is_late(mention: re.Match[str]) -> bool:
 
 def _mentions(quote: str, key: str) -> list[bool]:
     """Each mention of the epoch `key` in `quote`, in any language: whether it is the late phase, by
-    the word beside it or because a form of the late key holds it ("jüngeren Eisenzeit")."""
+    the word beside it - in either reading of the same words: "La Tène" is English and French - or
+    because a form of the late key holds it ("jüngeren Eisenzeit")."""
     said = []
-    for clause in map(folded, _CLAUSE.split(quote)):
-        own = [m.span() for m in _matches(f"late {key}", clause)]
-        for m in (*_ENGLISH[key].finditer(clause), *_matches(key, clause)):
-            said.append(_is_late(m) or any(a <= m.start() and m.end() <= b for a, b in own))
+    keys = _spellings(key)
+    for clause in _clauses(quote):
+        found = [m for k in keys for m in (*_ENGLISH[k].finditer(clause), *_matches(k, clause))]
+        late = [m.span() for m in (*_matches(_late_key(key), clause), *filter(_is_late, found))]
+        said += [any(a <= m.start() and m.end() <= b for a, b in late) for m in found]
     return said
 
 
@@ -373,12 +585,13 @@ def _only_late(quote: str, key: str) -> bool:
 
 
 def _late_without_key(quote: str, key: str) -> bool:
-    return f"late {key}" not in P.PERIODS and _only_late(quote, key)
+    return _late_key(key) is None and _only_late(quote, key)
 
 
 def _read(name: str) -> tuple[str, bool]:
     """The table's key a period name is read under and whether it names the late phase of it: "late
-    chalcolithic" is no key, its epoch is. `PeriodError` for a name neither way reads."""
+    chalcolithic" is no key, its epoch is; "late medieval" is the key "late middle ages".
+    `PeriodError` for a name neither way reads."""
     key = P._key_of(name)
     if key is not None:
         return key, False
@@ -386,15 +599,21 @@ def _read(name: str) -> tuple[str, bool]:
     epoch = P._key_of(words.removeprefix("late ")) if words.startswith("late ") else None
     if epoch is None:
         P.period_of(name)  # raises: the vocabulary does not know it
-    return str(epoch), True
+    own = _late_key(str(epoch))
+    return (own, False) if own is not None else (str(epoch), True)
 
 
 def _names_key(quote: str, key: str) -> bool:
-    epoch = key.removeprefix("late ")
     return (
         P.states_period(quote, key)
+        or any(P.states_period(clause, key) for clause in _clauses(quote))
         or bool(_foreign(quote, key))
-        or (epoch != key and any(map(_is_late, _foreign(quote, epoch))))
+        or any(
+            _is_late(m)
+            for epoch in _FOREIGN
+            if _late_key(epoch) == key
+            for m in _foreign(quote, epoch)
+        )
     )
 
 
@@ -404,8 +623,7 @@ def names_period(quote: str, name: str) -> bool:
     key, late = _read(name)
     if late:
         return any(_mentions(quote, key))
-    spelled = next((pair for pair in _SPELLINGS if key in pair), (key,))
-    return any(_names_key(quote, spelling) for spelling in spelled)
+    return any(_names_key(quote, spelling) for spelling in _spellings(key))
 
 
 def named_in(quote: str) -> str | None:
@@ -415,7 +633,7 @@ def named_in(quote: str) -> str | None:
     if not found:
         return None
     _length, key, late = max(found)
-    return f"late {key}" if late and not key.startswith("late ") else key
+    return (_late_key(key) or f"late {key}") if late and not key.startswith("late ") else key
 
 
 def band_year(name: str, site: Mapping[str, Any], quotes: Sequence[str]) -> int:
@@ -429,9 +647,10 @@ def band_year(name: str, site: Mapping[str, Any], quotes: Sequence[str]) -> int:
         return P.late_band(key, country=site["country"]).edge
     naming = [quote for quote in quotes if names_period(quote, name)]
     phase = next((quote for quote in naming if _only_late(quote, key)), None)
-    if phase is not None and f"late {key}" in P.PERIODS:
+    own = _late_key(key)
+    if phase is not None and own is not None:
         raise P.PeriodError(
-            f"the quote names the late phase of {name!r}: answer with 'late {key}', which the "
+            f"the quote names the late phase of {name!r}: answer with {own!r}, which the "
             "vocabulary holds"
         )
     sentence = phase or next(iter(naming), "")

@@ -523,6 +523,10 @@ class TestTheRun_:
         assert of("Natural formation", "historical region", "World Heritage Site")
         assert of("Reservoir/aqueduct/canal", name="Canal of the Pharaohs")
         assert of("Reservoir/aqueduct/canal", name="Basilica Cistern") is None
+        for wall in ("Serpent's Wall", "Wat's Dyke", "Danubian Limes"):
+            assert of("Earthwork", "archaeological site", name=wall), wall
+        for ring in ("Goosehill Camp", "Road Castle", "Wallbury Ring"):
+            assert of("Earthwork", "archaeological site", name=ring) is None, ring
         assert of("City/town/settlement", "archaeological park", "World Heritage Site") is None
         assert of("Temple", "temple", "valley") is None and of("Temple") is None
         # a class that only says somebody dug there does not make a frontier or a valley a point
@@ -571,6 +575,9 @@ class TestTheQuestion:
     def test_the_period_question_follows_d136_and_offers_no_merged_type(self, bench: Bench) -> None:
         text = self.prompt(bench, period_start=None, site_type=None)
         assert "-1500 is written" in text and "Every epoch word dates the site" in text
+        assert '"late la tene"' in text and "the phase the span begins with" in text
+        check = AD.criteria("period_start", R.D136)
+        assert "about 150 BC, so -500" in check and "the first phase counts" in check
         assert "A coarse period word gives no year" not in text  # D111's rule, which D136 lifted
         assert "D111" not in text
         assert "SE7060407233" not in text  # the point is not asked

@@ -99,6 +99,9 @@ REFERENT_FIELDS = ("coordinates", "period_start", "site_type")
 LINEAR_TYPES = frozenset({"Road", "Road/avenue/trackway", "Aqueduct", "Wall", "Megalithic walls"})
 #: The one type that holds both: a cistern has a point, a canal has none. The name says which.
 MIXED_TYPE = "Reservoir/aqueduct/canal"
+#: An earthwork is mostly a camp or a ring, which has a point. One whose name says wall or dyke is a line.
+EARTHWORK = "Earthwork"
+LINEAR_NAME = re.compile(r"(?i)\b(walls?|dykes?|dikes?|ditch(es)?|limes)\b")
 #: Classes of an item that is an area, beside `bcases.classify.LINEAR_OR_AREAL_WORDS`.
 AREA = re.compile(r"\b(region|valley|defen[cs]e line|geographic(al)? area)\b")
 #: Classes that frame a site and say nothing of its shape: a ruined city that is a park has a point.
@@ -518,8 +521,11 @@ def no_one_point(line: Mapping[str, Any], *, trust_type: bool = True) -> str | N
     wrong)."""
     entry = line["fields"]["site_type"]
     site_type = entry["stored"] if trust_type else None
-    if site_type in LINEAR_TYPES or (
-        site_type == MIXED_TYPE and is_linear_or_areal_class(str(line["name"]))
+    name = str(line["name"])
+    if (
+        site_type in LINEAR_TYPES
+        or (site_type == MIXED_TYPE and is_linear_or_areal_class(name))
+        or (site_type == EARTHWORK and LINEAR_NAME.search(name))
     ):
         return f"the site type is {site_type}"
     classes = [(str(c["label"]), c["kind"]) for c in entry["evidence"].get("classes", [])]

@@ -454,7 +454,11 @@ _D136_CLAUSE = (
     "a period word (the value is then the first year of the band of this database in which that "
     'period begins in the site\'s country, D136: "iron age" begins about 800 BC in England, so the '
     "value is -1500, the edge of the band 1500 - 500 BC - that is no error; a coarse word such as "
-    '"prehistoric" is read with the site\'s own monument type) - and a period word is no answer where '
+    '"prehistoric" is read with the site\'s own monument type; a late phase the table holds no name of '
+    'its own for is dated by the band that phase begins in where its start is known ("late la tene" about '
+    '150 BC, so -500; "late hallstatt" about 620 BC, so -1500) and else by the band the epoch ends in '
+    '("late chalcolithic"); of a span such as "Middle to Late Bronze Age" the first phase counts) - and a '
+    "period word is no answer where "
     "the page states a year, century or BP age before 1500 AD for the site's start: that date is the "
     "value. Reject a word that stands only in the site's name or dates finds of its surroundings or a "
     "later renewal; "

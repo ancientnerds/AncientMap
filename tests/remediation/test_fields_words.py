@@ -200,7 +200,34 @@ class TestThePeriodWords:
             ("neolithic", ["necrópolis neolítica", "neolithische Siedlung", "tombe néolithique",
                            "неолитическое поселение", "jüngeren Steinzeit"]),
             ("iron age", ["eisenzeitliche Höhensiedlung"]),
-            ("bronze age", ["bronzezeitlicher Grabhügel"]),
+            ("bronze age", ["bronzezeitlicher Grabhügel", "из бронзаног доба", "naselje iz bronzanog doba",
+                            "iz brončanog doba", "u brončanom dobu", "Tunç Çağından", "Tunç Çağı'nda",
+                            "aux âges du Bronze et du Fer", "в бронзовом веке"]),
+            ("iron age", ["iz gvozdenog doba", "из гвозденог доба", "iz željeznog doba", "Demir Çağında",
+                          "у залізному віці", "στην Εποχή του Σιδήρου"]),
+            ("early bronze age", ["İlk Tunç Çağından", "Πρώιμης Εποχής του Χαλκού"]),
+            ("late bronze age", ["Siedlung der Urnenfelderzeit", "kasnog brončanog doba",
+                                 "касног бронзаног доба", "Geç Tunç Çağından"]),
+            ("prehistoric", ["yacimiento prehistórico", "sito preistorico", "grotte préhistorique",
+                             "prähistorische Siedlung", "vorgeschichtlicher Grabhügel",
+                             "povoado pré-histórico", "tarih öncesi yerleşim", "προϊστορικός οικισμός",
+                             "доисторическое поселение", "доісторичне поселення", "праисторијско насеље",
+                             "praistorijsko naselje", "prapovijesna gradina", "osada prehistoryczna",
+                             "a site of Prehistory"]),
+            ("prehistory", ["yacimiento prehistórico"]),
+            ("late prehistoric", ["la Prehistoria Reciente", "a late prehistoric enclosure"]),
+            ("mycenaean", ["Μυκηναϊκός τάφος", "tumba micénica", "tomba micenea", "tombe mycénienne",
+                           "mykenisches Grab", "Miken dönemi"]),
+            ("minoan", ["μινωική έπαυλη", "villa minoica", "villa minoenne", "minoische Villa"]),
+            ("late minoan", ["Υστερομινωική έπαυλη"]),
+            ("classical", ["κλασικής περιόδου", "της κλασσικής εποχής", "των κλασικών χρόνων"]),
+            ("archaic greece", ["αρχαϊκός ναός"]),
+            ("hittite", ["Hitit dönemi", "ciudad hitita", "città ittita", "hethitische Stadt",
+                         "cité hittite", "хеттский город"]),
+            ("nuragic", ["villaggio nuragico"]),
+            ("inca", ["sitio de la época incásica"]),
+            ("roman", ["terme romane", "rimska vila", "castru roman"]),
+            ("late middle ages", ["a late medieval castle", "castillo bajomedieval"]),
         ],
     )  # fmt: skip
     def test_the_adjectives_and_phases_a_register_uses(self, name: str, quotes: list[str]) -> None:
@@ -211,10 +238,56 @@ class TestThePeriodWords:
         assert not PW.names_period("un sito vicino a Roma", "roman")
         assert not PW.names_period("nécropole pré-romaine", "roman")
         assert not PW.names_period("în România", "roman")
+        assert not PW.names_period("κλασικό παράδειγμα", "classical")  # a classic example
+        assert not PW.names_period("ruinas de Micenas", "mycenaean")
+        assert not PW.names_period("dobro bronzano ogledalo", "bronze age")  # a mirror
 
     def test_a_refused_answer_names_the_period_the_quote_names(self) -> None:
         said = check("period_start", "villa tardorromana", period_name="roman")
         assert "'late roman'" in said
+
+    @pytest.mark.parametrize(
+        ("quote", "names"),
+        [
+            ("a Middle to Late Bronze Age enclosure", ["middle bronze age", "late bronze age", "bronze age"]),
+            ("Early to Late Iron Age settlement", ["early iron age", "late iron age", "iron age"]),
+            ("Early, Middle and Late Neolithic pits",
+             ["early neolithic", "middle neolithic", "late neolithic", "neolithic"]),
+            ("a Middle/Late Bronze Age town", ["middle bronze age"]),
+            ("a Middle–Late Bronze Age town", ["middle bronze age"]),
+            ("Middle & Late Preclassic mounds", ["middle preclassic", "late preclassic"]),
+            ("Early to Late Classic", ["early classic", "late classic"]),
+            ("a Late to Terminal Classic palace", ["late classic", "terminal classic"]),
+            ("a mid-to-late Iron Age farmstead", ["late iron age", "iron age"]),
+            ("Early and Late Intermediate Period", ["early intermediate period"]),
+            ("Late Bronze and Early Iron Age", ["late bronze age", "early iron age", "bronze age"]),
+            ("Middle to Late Bronze/Early Iron Age", ["middle bronze age"]),
+            ("Bronce Medio y Final", ["middle bronze age", "late bronze age"]),
+            ("del Neolítico Medio-Final", ["middle neolithic", "late neolithic"]),
+            ("Edad del Bronce Antiguo, Medio y Final", ["bronze age", "middle bronze age"]),
+            ("Bronze moyen et final", ["middle bronze age", "late bronze age"]),
+            ("Bronzo medio e recente", ["middle bronze age", "late bronze age"]),
+            ("Clásico Temprano y Tardío", ["early classic", "late classic"]),
+            ("Früh- und Spätbronzezeit", ["early bronze age", "late bronze age"]),
+            ("Früh-, Mittel- und Spätbronzezeit", ["early bronze age", "middle bronze age"]),
+            ("mittleren und späten Bronzezeit", ["middle bronze age", "bronze age"]),
+            ("der älteren und jüngeren Eisenzeit", ["early iron age", "late iron age", "iron age"]),
+            ("Bronze- und Eisenzeit", ["bronze age", "iron age"]),
+            ("premier et second âge du Fer", ["early iron age", "late iron age", "iron age"]),
+            ("Alta y Baja Edad Media", ["early medieval", "late middle ages", "middle ages"]),
+            ("Orta ve Geç Tunç Çağı", ["middle bronze age", "late bronze age", "bronze age"]),
+            ("средней и поздней бронзы", ["middle bronze age", "late bronze age"]),
+            ("Μέσης και Ύστερης Εποχής του Χαλκού", ["middle bronze age", "bronze age"]),
+        ],
+    )  # fmt: skip
+    def test_a_span_of_phases_names_each_of_them(self, quote: str, names: list[str]) -> None:
+        assert [name for name in names if not PW.names_period(quote, name)] == []
+
+    def test_a_phase_without_a_span_stays_itself(self) -> None:
+        assert PW._clauses("the late Middle Ages, and later. Early") == (
+            "late middle ages", "and later", "early", )  # fmt: skip
+        assert not PW.names_period("the Late Bronze Age and later", "middle bronze age")
+        assert not PW.names_period("walls of bronze and iron", "bronze age")
 
     def test_the_other_period_is_not_named(self) -> None:
         assert not PW.names_period("Siedlung der Jungsteinzeit", "bronze age")
@@ -276,14 +349,73 @@ class TestTheBandOfAWord:
             ("bronze age", "a Late Bronze Age settlement"),
             ("iron age", "eine Siedlung der jüngeren Eisenzeit"),
             ("neolithic", "village du Néolithique final"),
+            ("prehistory", "a late prehistoric village"),
         ],
     )
     def test_the_wider_word_is_refused_where_the_table_holds_the_late_phase(
         self, name: str, quote: str
     ) -> None:
         said = self.dated(quote, name, country="Italy")
-        assert f"'late {name}'" in str(said)
-        assert not isinstance(self.dated(quote, f"late {name}", country="Italy"), str)
+        late = "late prehistoric" if name == "prehistory" else f"late {name}"
+        assert f"{late!r}" in str(said)
+        assert not isinstance(self.dated(quote, late, country="Italy"), str)
+
+    @pytest.mark.parametrize(
+        ("country", "quote", "name", "year"),
+        [
+            ("England", "occupied from the Middle to Late Bronze Age", "bronze age", "-3000"),
+            (
+                "England",
+                "occupied from the Middle to Late Bronze Age",
+                "middle bronze age",
+                "-1500",
+            ),
+            ("England", "Early to Late Iron Age settlement", "iron age", "-1500"),
+            ("England", "Early to Late Iron Age settlement", "early iron age", "-1500"),
+            ("Greece", "Middle and Late Bronze Age town", "bronze age", "-4500"),
+            ("Spain", "Bronce Medio y Final", "middle bronze age", "-3000"),
+            ("Türkiye", "a Middle to Late Chalcolithic mound", "chalcolithic", "-4500"),
+        ],
+    )
+    def test_a_span_is_dated_by_the_phase_it_begins_with(
+        self, country: str, quote: str, name: str, year: str
+    ) -> None:
+        assert self.dated(quote, name, country=country).value == year
+
+    @pytest.mark.parametrize(
+        ("country", "quote", "epoch", "year"),
+        [
+            ("Croatia", "dating back to late La Tène culture", "la tene", "-500"),
+            ("Germany", "in der Spätlatènezeit angelegt", "la tene", "-500"),
+            ("France", "oppidum de La Tène finale", "la tene", "-500"),
+            ("Germany", "Fürstensitz der Späthallstattzeit", "hallstatt", "-1500"),
+            ("France", "a late Hallstatt princely seat", "hallstatt", "-1500"),
+            ("France", "du Hallstatt final", "hallstatt", "-1500"),
+            ("England", "a late Saxon burh", "saxon", "500"),
+        ],
+    )
+    def test_a_late_phase_with_a_start_of_its_own(
+        self, country: str, quote: str, epoch: str, year: str
+    ) -> None:
+        for name in (epoch, f"late {epoch}"):
+            assert self.dated(quote, name, country=country).value == year
+
+    def test_late_medieval_is_the_late_middle_ages(self) -> None:
+        for quote in (
+            "a late medieval castle",
+            "spätmittelalterliche Burg",
+            "castillo medieval tardío",
+        ):
+            assert self.dated(quote, "late medieval").value == "1000"
+            assert "'late middle ages'" in self.dated(quote, "medieval")
+        assert "'late middle ages'" in self.dated("castillo bajomedieval", "medieval")
+
+    def test_a_coarse_word_of_another_language_takes_the_monument_type(self) -> None:
+        assert self.dated("a dolmen, prähistorisch", "prehistoric").value == "-4500"
+        for quote in ("sepulcro prehistórico", "tarih öncesi mezar", "προϊστορικός τάφος"):
+            assert self.dated(quote, "prehistoric").value == "-4501"
+            typed = self.dated(quote, "prehistoric", site_type="Stone circle")
+            assert typed.value == "-4500"
 
     def test_a_late_word_of_another_clause_or_mention_says_nothing(self) -> None:
         for quote in (

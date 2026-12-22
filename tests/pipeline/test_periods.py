@@ -827,6 +827,27 @@ class TestTheLatePhase:
         assert (band.start, band.regional) == (1533, False)
         assert band.label == categorize_period(1533)
 
+    @pytest.mark.parametrize(
+        ("name", "start", "edge"),
+        [("hallstatt", -620, -1500), ("la tene", -150, -500), ("anglo saxon", 850, 500),
+         ("jomon", -2470, -3000), ("mississippian", 1400, 1000)],
+    )  # fmt: skip
+    def test_a_late_phase_with_a_known_start_begins_there(
+        self, name: str, start: int, edge: int
+    ) -> None:
+        band = P.late_band(name, country="Germany")
+        assert (band.start, band.edge) == (start, edge)
+
+    def test_an_end_on_the_edge_of_a_band_closes_the_band_before_it(self) -> None:
+        for name, label in (("medieval", "1000 - 1500 AD"), ("predynastic", "4500 - 3000 BC"),
+                            ("vinca", "< 4500 BC"), ("tiwanaku", "500 - 1000 AD")):  # fmt: skip
+            assert P.late_band(name, country=None).label == label
+
+    def test_the_late_starts_lie_inside_their_epoch(self) -> None:
+        for name, start in P.LATE_STARTS.items():
+            first, last = P.PERIODS[name]
+            assert first < start < last and f"late {name}" not in P.PERIODS
+
     def test_a_late_phase_the_vocabulary_holds_is_not_read_here(self) -> None:
         with pytest.raises(P.PeriodError, match="late neolithic"):
             P.late_band("neolithic", country="England")

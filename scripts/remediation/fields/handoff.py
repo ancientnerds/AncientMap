@@ -757,7 +757,10 @@ _D136_SENTENCE = (
     'stays in the language of its page ("Edad del Hierro", "Jungsteinzeit", "\u043f\u043e\u0441\u0435\u043b\u0435\u043d\u0438\u0435 '
     '\u0431\u0440\u043e\u043d\u0437\u043e\u0432\u043e\u0433\u043e \u0432\u0435\u043a\u0430"). '
     'A late phase the list holds no name of is sent with "late" before it ("late chalcolithic", '
-    '"late copper age"); where it holds one ("late bronze age"), the wider word is refused. '
+    '"late copper age", "late la tene"); where it holds one ("late bronze age", "late middle ages" for '
+    'late medieval), the wider word is refused. A page that names a span of phases ("Middle to Late '
+    'Bronze Age") dates the site by the phase the span begins with ("middle bronze age"; the whole epoch '
+    "where the list holds no name of that phase). "
     "Four rules. (1) Every epoch word dates the site, a wide one too: a bare "
     '"bronze age", "stone age" or "prehistoric" is an answer, never a reason for unresolved; the '
     "table reads a coarse word with the site's own monument type. The word must date the site "

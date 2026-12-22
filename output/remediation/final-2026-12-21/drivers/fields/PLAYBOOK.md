@@ -18,15 +18,15 @@ The first reason that holds and is not settled opens the field. A moved record w
 is settled is therefore asked again when a later review finds something at the new place.
 
 An `unresolved` answer changes nothing: the value stays and the site goes to the owner list. A road, wall,
-aqueduct, canal, limes, valley or region is not asked for a point; it stands in `LEFT_POINTS.jsonl` and on the
-owner list. Classes that only frame a place ("archaeological site", "Kulturdenkmal", the park around a dug city)
+aqueduct, canal, limes, valley or region is not asked for a point, nor an earthwork whose name says wall, dyke or
+ditch; it stands in `LEFT_POINTS.jsonl` and on the owner list. Classes that only frame a place ("archaeological site", "Kulturdenkmal", the park around a dug city)
 do not count as an area, and neither the type of a moved record nor one a review calls wrong decides this.
 OpenStreetMap, GeoNames and Mapcarta are refused as the source of a point.
 The name is not asked. A missing Wikidata id belongs to builder `ids`.
 
-Measured on 2026-12-22 on a fresh export with review round 1 (4,866 sites) and without D13: 1,397 sites, 1,873
-fields (837 starts, 525 points, 344 types, 120 source links, 47 countries), 41 points left for the owner list.
-Without the review: 813 sites, 1,028 fields.
+Measured on 2026-12-22 on a fresh export with review round 1 (4,866 sites) and without D13: 1,397 sites, 1,871
+fields (837 starts, 523 points, 344 types, 120 source links, 47 countries), 43 points left for the owner list.
+Without the review: 813 sites, about 1,030 fields.
 
 ## 0. Shell
 
@@ -172,6 +172,9 @@ $PY scripts/remediation/owner_list_final.py build      # finds the run by its RU
   plan then refuses that type or country (`SKIPPED.jsonl`), the start is still written: check its band by hand.
 - An item that is the valley or glen around the site leaves the site's point on the owner list (three cairns and
   carvings of Kilmartin Glen); give such a site its own item first (builder `ids`).
+- "Middle to Late Bronze Age" is read as both phases, in every language of the word list, and the question asks for
+  the first. A late phase without a name of its own is dated by its own start where `periods.LATE_STARTS` holds one
+  (late La Tène, late Hallstatt, Late Saxon) and else by the end of the epoch.
 - The word lists of other languages hold the frequent forms. A refused answer names the period its quote was read
   as; when a right word is missing, add it to `FOREIGN` in `period_words.py` with a test.
 - The Irish grid and a MGRS reference are not read; such a point needs degrees from another page.
