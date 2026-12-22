@@ -198,6 +198,21 @@ class TestTheQuestion:
             "DUPLICATE", ""
         )
 
+    def test_a_pair_of_the_site_review_is_asked_with_its_distance_and_no_verdict(self) -> None:
+        exported = export_of([site(id=A_ID, name="Banias"), site(id=B_ID, name="Paneas")])
+        [cluster], _ = dup_clusters.build_review(exported, [(A_ID, B_ID)])
+        text = J._why(cluster, {A_ID: "Banias", B_ID: "Paneas"})
+        assert text == (
+            "  - Banias, Paneas: 0 m apart, a review of every record asked whether they are one place"
+        )
+
+    def test_the_run_directory_can_be_named(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        with pytest.raises(FileNotFoundError) as caught:
+            J.main(["--run-dir", str(tmp_path / "review-run"), "decisions"])
+        assert "review-run" in str(caught.value)
+
     def test_a_reask_carries_why_the_earlier_answer_was_held(self) -> None:
         text = J.verdict_prompt(CLUSTER, CTX, "a quote does not count")
         assert (
@@ -1122,6 +1137,27 @@ class TestTheRounds:
         assert written["merges"] == 1 and written["status"] == {"complete": 1}
         [record] = common.read_jsonl(run / J.DUP_DECISIONS)
         assert record["merges"][0]["site_id"] == A_ID
+
+    def test_what_the_readers_do_not_agree_on_goes_to_the_owner(self, tmp_path: Path) -> None:
+        """D162: a split verdict goes on the owner list."""
+        run = self.run_dir(tmp_path)
+        J.export_verdicts(run, CTX, tmp_path / "h1", now=lambda: NOW)
+        write_answer(tmp_path / "h1", "r1-b01", J.STAGE_VERDICT, CID, a_merge_answer())
+        import_round(run, J.STAGE_VERDICT, "r1", CTX, fake_fetch(PAGES), now=lambda: NOW)
+        J.export_rechecks(run, CTX, tmp_path / "h2", now=lambda: NOW)
+        recheck = answer([{"site_id": A_ID, "decision": "REJECT", "target": None, "why": "two forts", "quotes": [{"source": URL_BANIAS, "quote": "also known as"}]}])  # fmt: skip
+        write_answer(tmp_path / "h2", "r1-b01", J.STAGE_RECHECK, CID, recheck, by="adversarial:r1")  # fmt: skip
+        import_round(run, J.STAGE_RECHECK, "r1", CTX, fake_fetch(PAGES), now=lambda: NOW)
+        assert J.write_decisions(run, CTX)["merges"] == 0
+        [row] = common.read_jsonl(run / J.DUP_DIR / J.OWNER_LIST)
+        assert (row["site_id"], row["state"], row["cluster_id"]) == (A_ID, "held", CID)
+        assert row["reason"] == "the recheck REJECTs (two forts)"
+
+    def test_an_answer_out_of_shape_lists_every_member_of_its_cluster(self) -> None:
+        held = [{"site_id": None, "name": CID, "reason": "not JSON"}]
+        rows = J.owner_rows([{"cluster_id": CID, "held": held}], CTX.clusters)
+        assert {r["site_id"] for r in rows} == {m["id"] for m in CTX.clusters[CID]["members"]}
+        assert {r["reason"] for r in rows} == {"not JSON"}
 
     def test_a_merge_beyond_two_kilometres_reaches_the_recheck_and_its_confirm_merges_it(
         self, tmp_path: Path

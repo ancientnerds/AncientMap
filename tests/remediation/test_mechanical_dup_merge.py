@@ -1272,6 +1272,10 @@ class TestTheCLI:
         monkeypatch.setattr(common, "run_dir", lambda root=None: run)
         assert D.main(["--out", str(tmp_path / "out"), "waves", "--date", WAVE]) == 0
         assert json.loads(capsys.readouterr().out)[WAVE]["pairs"] == 1
+        monkeypatch.setattr(common, "run_dir", lambda root=None: tmp_path / "another")
+        argv = ["--run-dir", str(run), "--out", str(tmp_path / "out2"), "waves", "--date", WAVE]
+        assert D.main(argv) == 0
+        assert json.loads(capsys.readouterr().out)[WAVE]["pairs"] == 1
         assert (tmp_path / "out" / L.DUP_MERGE_ROOT / WAVE / "PAIRS.json").exists()
 
     def test_a_plan_command_without_write_only_says_what_it_would_do(

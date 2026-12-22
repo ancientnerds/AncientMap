@@ -2420,7 +2420,7 @@ IMAGE_CASES: list[Case] = [
     guard(
         "img chunk: the delivered bytes are the render",
         CHUNK,
-        "        if text != render_statement(chunk, rollback=rollback):",
+        '        if text not in (rendered, rendered.replace(TRANSACTION_BOUNDS, "", 1)):',
         "test_a_file_that_is_not_the_plans_is_refused_before_anything_is_sent",
         CHUNK_TESTS,
     ),
@@ -15339,7 +15339,7 @@ D25_OWNER_CASES: list[Case] = [
     guard(
         "d25-owner: a5 a lane without a run list is a missing source",
         OWNER_FINAL,
-        "        if not found:",
+        "        if not found and not run_lane.optional:",
         "test_a_missing_run_list_is_named_and_refused_when_final",
         OWNER_FINAL_TESTS,
     ),

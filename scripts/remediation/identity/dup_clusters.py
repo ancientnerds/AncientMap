@@ -20,6 +20,19 @@ whose name is no name row of their survivor, are written beside the clusters as 
 records (22 of 25 hold images, 12 hold links, one - Ciudad Romana de Caparra - only its name): the
 merge lane has to move them.
 
+**A run on the site review's findings** (D162): `--review-pairs FILE` builds the clusters from those
+pairs alone (edge kind `review`), so the 90 clusters judged in November are not asked again. FILE is
+what `site_review/run.py findings --aspect duplicate --status wrong --out FILE` writes, or JSON
+lines `{"a": <site id>, "b": <site id>}`; both sites must be shown. It gets a run directory of its
+own (`--run-dir`, also of `export.py`, `dup_judge.py` and `mechanical/dup_merge.py waves`); the
+retired losers belong to the standing run and are not listed there. D is
+`output/remediation/final-2026-12-21/<label>`: what its readers do not agree on is in
+`D/dup/OWNER_LIST.jsonl`, which `owner_list_final.py` finds there.
+
+    export.py --run-dir D && dup_clusters.py --run-dir D --review-pairs FILE
+    dup_judge.py --run-dir D export --stage dup-verdict --handoff H        (import, dup-recheck, decisions)
+    mechanical/dup_merge.py --run-dir D waves --date W
+
 Output `DUP_CLUSTERS.jsonl`: first the clusters (largest first), then the retired losers.
 """
 
@@ -112,6 +125,28 @@ def load_bcases(path: Path = DUP_PAIRS) -> list[dict[str, Any]]:
     return [r for r in common.read_jsonl(path) if r["class"] in BCASES_CLASSES]
 
 
+def review_pairs(rows: Sequence[Mapping[str, Any]]) -> list[tuple[str, str]]:
+    """The pairs of a `--review-pairs` file, each once: `{"a", "b"}`, or a finding of the site review
+    whose duplicate entry names the neighbour (`of`)."""
+    found: set[tuple[str, str]] = set()
+    for number, row in enumerate(rows, start=1):
+        if set(row) == {"a", "b"}:
+            ends = [(row["a"], row["b"])]
+        elif row.get("aspect") == "duplicate":
+            ends = [(row["site_id"], part["of"]) for part in row["findings"]]
+        else:
+            raise common.IdentityError(
+                f"review pair {number}: neither a pair nor a duplicate finding"
+            )
+        for a, b in ends:
+            if a == b:
+                raise common.IdentityError(f"review pair {number}: {a} is paired with itself")
+            found.add((min(a, b), max(a, b)))
+    if not found:
+        raise common.IdentityError("the review names no pair")
+    return sorted(found)
+
+
 def member(row: Mapping[str, Any], qids: Sequence[str], enwiki: Sequence[str]) -> dict[str, Any]:
     return {
         "id": row["id"],
@@ -148,6 +183,64 @@ def holds(loser: Mapping[str, Any]) -> list[str]:
     if not loser["name_is_alias_on_survivor"]:
         held.append(NAME)
     return held
+
+
+def cluster_records(
+    exported: export.Export, clusters: Clusters, counts: dict[str, Any], kinds: Sequence[str]
+) -> list[dict[str, Any]]:
+    """One record per cluster, largest first, with the facts of its members; the counts of the
+    clusters are added to `counts`."""
+    shown = common.rows_by_id(exported.shown)
+    qids = export.qids_by_site(exported.ext_ids)
+    enwiki = export.enwiki_by_site(exported.ext_ids)
+    records: list[dict[str, Any]] = []
+    for sites in clusters.groups().values():
+        rows = sorted((shown[s] for s in sites), key=lambda r: (r["created_at"], r["id"]))
+        distances = [common.metres(a, b) for a, b in combinations(rows, 2)]
+        members = [member(r, qids.get(r["id"], []), enwiki.get(r["id"], [])) for r in rows]
+        edges = [e for e in clusters.edges if e["sites"][0] in set(sites)]
+        records.append(
+            {
+                "record": "cluster",
+                "cluster_id": cluster_id(sites),
+                "size": len(rows),
+                "kinds": sorted({e["kind"] for e in edges}),
+                "bcases_classes": sorted({e["class"] for e in edges if e["kind"] == "bcases"}),
+                "max_distance_m": round(max(distances), 1),
+                "min_distance_m": round(min(distances), 1),
+                "distance_band": band(max(distances)),
+                "edges": edges,
+                "members": members,
+            }
+        )
+    records.sort(key=lambda r: (-r["size"], r["cluster_id"]))
+    counts["clusters"] = len(records)
+    counts["cluster_sites"] = sum(r["size"] for r in records)
+    counts["largest_cluster"] = max((r["size"] for r in records), default=0)
+    counts["bands"] = {
+        label: sum(1 for r in records if r["distance_band"] == label)
+        for label in [b[1] for b in BANDS] + [FAR]
+    }
+    counts["kinds"] = {kind: sum(1 for r in records if kind in r["kinds"]) for kind in kinds}
+    return records
+
+
+def build_review(
+    exported: export.Export, pairs: Sequence[tuple[str, str]]
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The clusters of the site review's pairs alone, in the shape `build` gives."""
+    shown = common.rows_by_id(exported.shown)
+    hidden = sorted({s for pair in pairs for s in pair} - set(shown))
+    if hidden:
+        raise common.IdentityError(
+            f"{len(hidden)} site(s) of the review's pairs are not shown curated sites: {hidden[:3]}"
+        )
+    clusters = Clusters()
+    for a, b in pairs:
+        metres = round(common.metres(shown[a], shown[b]), 1)
+        clusters.join((a, b), {"kind": "review", "metres": metres})
+    counts: dict[str, Any] = {"review_pairs": len(clusters.edges)}
+    return cluster_records(exported, clusters, counts, ("review",)), counts
 
 
 def build(
@@ -193,39 +286,9 @@ def build(
         )
     counts["bcases_pairs"] = len(clusters.edges) - before
     counts["bcases_pairs_left_out_not_shown"] = left_out
-
-    records: list[dict[str, Any]] = []
-    for sites in clusters.groups().values():
-        rows = sorted((shown[s] for s in sites), key=lambda r: (r["created_at"], r["id"]))
-        distances = [common.metres(a, b) for a, b in combinations(rows, 2)]
-        members = [member(r, qids.get(r["id"], []), enwiki.get(r["id"], [])) for r in rows]
-        edges = [e for e in clusters.edges if e["sites"][0] in set(sites)]
-        records.append(
-            {
-                "record": "cluster",
-                "cluster_id": cluster_id(sites),
-                "size": len(rows),
-                "kinds": sorted({e["kind"] for e in edges}),
-                "bcases_classes": sorted({e["class"] for e in edges if e["kind"] == "bcases"}),
-                "max_distance_m": round(max(distances), 1),
-                "min_distance_m": round(min(distances), 1),
-                "distance_band": band(max(distances)),
-                "edges": edges,
-                "members": members,
-            }
-        )
-    records.sort(key=lambda r: (-r["size"], r["cluster_id"]))
-    counts["clusters"] = len(records)
-    counts["cluster_sites"] = sum(r["size"] for r in records)
-    counts["largest_cluster"] = max((r["size"] for r in records), default=0)
-    counts["bands"] = {
-        label: sum(1 for r in records if r["distance_band"] == label)
-        for label in [b[1] for b in BANDS] + [FAR]
-    }
-    counts["kinds"] = {
-        kind: sum(1 for r in records if kind in r["kinds"])
-        for kind in ("shared_qid", "shared_enwiki", "name_point", "bcases")
-    }
+    records = cluster_records(
+        exported, clusters, counts, ("shared_qid", "shared_enwiki", "name_point", "bcases")
+    )
 
     losers = [
         {"record": "retired_loser", **loser, "holds": holds(loser)}
@@ -246,10 +309,22 @@ def build(
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="D14 duplicate clusters.")
     parser.add_argument("--root", type=Path, default=None, help="main checkout (default: found)")
+    parser.add_argument("--run-dir", type=Path, default=None, help="the discovery's directory")
+    parser.add_argument(
+        "--review-pairs", type=Path, default=None, help="cluster the site review's pairs alone"
+    )
     args = parser.parse_args(argv)
-    run = common.run_dir(args.root)
+    if args.review_pairs is not None and args.run_dir is None:
+        parser.error(
+            "--review-pairs needs --run-dir: a run on the site review's findings never replaces the "
+            "standing discovery"
+        )
+    run = args.run_dir or common.run_dir(args.root)
     exported = export.load_export(run / common.EXPORT_FILE)
-    records, counts = build(exported, load_bcases())
+    if args.review_pairs is None:
+        records, counts = build(exported, load_bcases())
+    else:
+        records, counts = build_review(exported, review_pairs(common.read_jsonl(args.review_pairs)))
     common.write_jsonl(run / OUTPUT, records)
     common.record_counts(run, "dup_clusters", counts)
     print(counts)

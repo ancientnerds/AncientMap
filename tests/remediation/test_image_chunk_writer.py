@@ -724,6 +724,31 @@ def test_a_file_that_is_not_the_plans_is_refused_before_anything_is_sent(
     assert psql.sent == []
 
 
+def test_both_statements_bound_their_transaction_and_an_older_chunk_stays_provable(world):
+    """`SET LOCAL lock_timeout` and `statement_timeout` right after BEGIN, as the mechanical lanes
+    have them; a chunk delivered without them (before 2026-12-21) is proved as it was delivered."""
+    psql, _, directory = world
+    for name in ("APPLY.sql", "ROLLBACK.sql"):
+        sql = (directory / name).read_text(encoding="utf-8")
+        assert (
+            "\nBEGIN;\nSET LOCAL lock_timeout = '10s';\nSET LOCAL statement_timeout = '120s';\n"
+            in sql
+        ), name
+        before = "".join(x for x in sql.splitlines(keepends=True) if "SET LOCAL" not in x)
+        (directory / name).write_text(before, encoding="utf-8", newline="\n")
+    assert C.check_delivered(directory).number == 1
+    path = directory / "APPLY.sql"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(
+        text.replace("BEGIN;\n", "BEGIN;\nSET LOCAL lock_timeout = '9min';\n", 1),
+        encoding="utf-8",
+        newline="\n",
+    )
+    with pytest.raises(C.ChunkError, match="not the statement its plan renders"):
+        C.check_delivered(directory)
+    assert psql.sent == []
+
+
 # --------------------------------------------------------------------------------------------
 # production steps against the fake
 # --------------------------------------------------------------------------------------------

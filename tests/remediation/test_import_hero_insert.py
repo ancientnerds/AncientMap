@@ -736,6 +736,35 @@ class TestTheWriterChecksAtTheRunsOwnFloor:
             IN.HERO_MIN_HEIGHT,
         )
 
+    def test_both_statements_bound_their_transaction_like_the_mechanical_lanes(
+        self, tmp_path: Path
+    ) -> None:
+        directory = self._written(tmp_path)
+        for name in ("APPLY.sql", "ROLLBACK.sql"):
+            sql = (directory / name).read_text(encoding="utf-8")
+            assert (
+                "\nBEGIN;\nSET LOCAL lock_timeout = '10s';\nSET LOCAL statement_timeout = '120s';\n"
+            ) in sql, name
+
+    def test_a_chunk_written_before_the_bounds_is_still_proved_and_a_changed_bound_is_not(
+        self, tmp_path: Path
+    ) -> None:
+        from import_hero import insert_writer as IW
+
+        directory = self._written(tmp_path)
+        delivered = {
+            n: (directory / n).read_text(encoding="utf-8") for n in ("APPLY.sql", "ROLLBACK.sql")
+        }
+        for name, sql in delivered.items():
+            before = "".join(x for x in sql.splitlines(keepends=True) if "SET LOCAL" not in x)
+            (directory / name).write_text(before, encoding="utf-8", newline="\n")
+        assert IW.check_delivered(directory).number == 1
+        (directory / "APPLY.sql").write_text(
+            delivered["APPLY.sql"].replace("'10s'", "'10min'"), encoding="utf-8", newline="\n"
+        )
+        with pytest.raises(IW.InsertChunkError, match="not the statement its plan renders"):
+            IW.check_delivered(directory)
+
     def test_the_check_still_refuses_a_statement_edited_at_a_lowered_floor(
         self, tmp_path: Path
     ) -> None:

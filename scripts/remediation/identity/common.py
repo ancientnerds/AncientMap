@@ -26,6 +26,7 @@ RUN_SUBDIR = Path("output") / "remediation" / "final-2026-10-08" / "identity"
 HARVEST_SUBDIR = Path("output") / "remediation" / "fields" / "harvest"
 EXPORT_FILE = "EXPORT.jsonl"
 COUNTS_FILE = "COUNTS.json"
+_SITE_ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
 class IdentityError(RuntimeError):
@@ -46,6 +47,20 @@ def main_checkout() -> Path:
 
 def run_dir(root: Path | None = None) -> Path:
     return (root or main_checkout()) / RUN_SUBDIR
+
+
+def read_site_ids(path: Path) -> list[str]:
+    """One site id per line (the site review's `findings --ids`), blank lines aside. A line that is no
+    id, an id listed twice and an empty file are refused."""
+    ids = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if not ids:
+        raise IdentityError(f"{path} names no site")
+    for sid in ids:
+        if _SITE_ID.fullmatch(sid) is None:
+            raise IdentityError(f"{path}: {sid!r} is not a site id")
+    if len(set(ids)) != len(ids):
+        raise IdentityError(f"{path} lists a site twice")
+    return ids
 
 
 def harvest_dir(root: Path | None = None) -> Path:

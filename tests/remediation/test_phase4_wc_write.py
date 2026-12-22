@@ -14,6 +14,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,9 @@ for _path in (REPO / "output" / "remediation" / "tools", REPO / "scripts" / "rem
 import lanes  # noqa: E402
 import verify_writes4 as A  # noqa: E402
 import write_gate4 as G  # noqa: E402
+from mechanical import card_disclosure_exact as EXACT  # noqa: E402
+from mechanical import field_prov as FIELD_PROV  # noqa: E402
+from mechanical import teaser as TEASER  # noqa: E402
 from phase4 import revert4 as R  # noqa: E402
 
 from tests.remediation import phase4_write_fixtures as PFX  # noqa: E402
@@ -975,6 +979,27 @@ def test_one_site_planned_by_two_batches_stops_the_gate_before_anything_is_rende
 
 
 # ------------------------------------------------------------------------------ the registry
+def test_the_write_script_allows_the_later_raw_data_lanes_and_no_other() -> None:
+    """`orchestration/wc_write.sh`: the lanes that move their own `raw_data` key after a WC write are
+    named to the acceptance by the stamps their code makes; a text, card or period lane is not."""
+    script = REPO / "output" / "remediation" / "orchestration" / "wc_write.sh"
+    allowed = re.findall(r"--allow-stamp (\S+?)[\s\"]", script.read_text(encoding="utf-8"))
+    later = [
+        TEASER.teaser_lane("prov", 51),
+        EXACT.exact_lane(1),
+        FIELD_PROV.prov_lane("period", "2026-12-21", 1),
+        FIELD_PROV.prov_lane("coord", "2026-12-21b", 12),
+    ]
+    for lane in later:
+        assert any(G.like_matches(p, lane.run_stamp) for p in allowed), lane.run_stamp
+    for stamp in (
+        "phase4wc:p4wc-4300:chunk-0001",
+        "wb-teaser-card-s051",
+        "2026-12-21_period-fix-s001",
+    ):
+        assert not any(G.like_matches(p, stamp) for p in allowed), stamp
+
+
 def test_the_wc_lane_is_registered_from_the_writers_own_table() -> None:
     lane = lanes.lane("p4wc")
     assert (lane.family, lane.stamp_like) == ("phase4wc", "phase4wc:p4wc-%")

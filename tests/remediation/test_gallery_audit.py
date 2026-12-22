@@ -780,6 +780,17 @@ def test_both_delivered_scripts_carry_the_plan_digest(tmp_path, monkeypatch):
     assert pv.verify_delivered(tmp_path / "ROLLBACK.sql", records, invert=True) == expected
 
 
+def test_both_delivered_scripts_bound_their_transaction(tmp_path, monkeypatch):
+    """The two bounds of the mechanical lanes, right after BEGIN (campaign of 2026-12-21)."""
+    monkeypatch.setattr(pv, "OUTPUT", tmp_path)
+    pv.emit([_verdict(1)], [], {1: _state(1)})
+    for name in ("APPLY.sql", "ROLLBACK.sql"):
+        assert (
+            "\nBEGIN;\nSET LOCAL lock_timeout = '10s';\nSET LOCAL statement_timeout = '120s';\n"
+            in (tmp_path / name).read_text(encoding="utf-8")
+        ), name
+
+
 def test_script_records_reads_back_the_record_set_the_script_carries(tmp_path, monkeypatch):
     monkeypatch.setattr(pv, "OUTPUT", tmp_path)
     pv.emit([_verdict(1), _verdict(2)], [], {1: _state(1), 2: _state(2)})

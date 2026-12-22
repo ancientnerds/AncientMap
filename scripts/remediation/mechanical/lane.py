@@ -604,6 +604,12 @@ T05 = Lane(
 #: outcome `apply.py --apply` can settle as NOT COMMITTED from the journal alone.
 LOCK_TIMEOUT = "10s"
 STATEMENT_TIMEOUT = "120s"
+#: Both as the lines a statement carries right after its `BEGIN;`, for the writers that render their
+#: own statement (`gallery_audit/`, `import_hero/insert.py`; campaign of 2026-12-21).
+TRANSACTION_BOUNDS = (
+    f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}';\n"
+    f"SET LOCAL statement_timeout = '{STATEMENT_TIMEOUT}';\n"
+)
 
 #: The United Kingdom's parts, spelled by region (owner decision B9, 2026-09-21). The lane owns the
 #: four Natural Earth geo units of the United Kingdom and nothing else, and every row's value is
@@ -3144,9 +3150,10 @@ CARD_DISCLOSURE_LANE = re.compile(r"^card-disclosure-s(\d{3})\Z")
 CARD_EXACT_LANE = re.compile(r"^card-exact-s(\d{3})\Z")
 #: The identity package's wave lanes (`mechanical/identity_lanes.py`, owner decisions D13, D20, D23 of
 #: 2026-10-08): `scope-window-<wave>`, `name-clean-<wave>`, `retarget-name-<wave>`, `spoken-<wave>`,
-#: the un-retire `scope-unretire-<wave>` (D58, D50) and its D84 country lane `country-d84-<wave>`.
+#: the un-retire `scope-unretire-<wave>` (D58, D50) and its D84 country lane `country-d84-<wave>`,
+#: and the two pinned points of 2026-12-21, `country-point-<wave>`.
 IDENTITY_WAVE_LANE = re.compile(
-    r"^(?:scope-window|scope-unretire|country-d84|name-clean|retarget-name|spoken)"
+    r"^(?:scope-window|scope-unretire|country-d84|country-point|name-clean|retarget-name|spoken)"
     r"-\d{4}-\d{2}-\d{2}[a-z]?\Z"
 )
 

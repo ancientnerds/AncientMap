@@ -1,6 +1,6 @@
 """The write lanes of the identity package (final repair 2026-10-08): scope window, names, spoken names.
 
-Six lane families, each a wave of at most 100 sites with a run stamp of its own (`<wave>` is a date
+Seven lane families, each a wave of at most 100 sites with a run stamp of its own (`<wave>` is a date
 label like `2026-10-12` or `2026-10-12b`; a stamp is applied once):
 
 * `scope-window-<wave>` (owner decision D20) - `scope_status` and `scope_reason` of one site in one
@@ -26,7 +26,11 @@ label like `2026-10-12` or `2026-10-12b`; a stamp is applied once):
 * `country-d84-<wave>` (D84 and D149) - `country` of a site D84 leaves without one, emptied while
   the site is retired (`mechanical/country_d84.py` plans it). The premise holds the scope status,
   so the lane's apply and its `ROLLBACK.sql` both refuse a shown site: the un-retire shows such a
-  site only without a country, and the country comes back only after the site is retired again.
+  site only without a country, and the country comes back only after the site is retired again;
+* `country-point-<wave>` (campaign of 2026-12-21) - `lat`, `lon`, `geom` and, where the old point lay
+  in another country, `country` of the two sites whose confirmed point the wd5 country guard refused
+  (`COUNTRY_POINT_SITES`, `mechanical/country_point.py` plans it), one transaction. An invariant
+  checks that each site ends at its pinned country and point, another that `geom` is that point.
 
 `mechanical.lane.resolve_lane` reaches these lazily (`lane_of`), like the other wave families.
 """
@@ -35,6 +39,7 @@ from __future__ import annotations
 
 import functools
 import re
+from dataclasses import dataclass
 
 from mechanical.lane import (
     _CARD_COUNTRY,
@@ -45,6 +50,8 @@ from mechanical.lane import (
     D50_REASON_PREFIX,
     D57_STAGED_PREFIX,
     D84_NO_COUNTRY_SITES,
+    FIELDS_CELLS,
+    FIELDS_INVARIANTS,
     LOCK_TIMEOUT,
     NAME_CELLS,
     NAME_FIX_PREMISE_SQL,
@@ -83,6 +90,7 @@ RETARGET_NAME_LANE = re.compile(rf"^retarget-name-{WAVE}\Z")
 SPOKEN_LANE = re.compile(rf"^spoken-{WAVE}\Z")
 SCOPE_UNRETIRE_LANE = re.compile(rf"^scope-unretire-{WAVE}\Z")
 COUNTRY_D84_LANE = re.compile(rf"^country-d84-{WAVE}\Z")
+COUNTRY_POINT_LANE = re.compile(rf"^country-point-{WAVE}\Z")
 #: The lane families of this module, for `resolve_lane` and the read-back choice.
 LANE_PATTERNS = (
     SCOPE_WINDOW_LANE,
@@ -91,6 +99,7 @@ LANE_PATTERNS = (
     SPOKEN_LANE,
     SCOPE_UNRETIRE_LANE,
     COUNTRY_D84_LANE,
+    COUNTRY_POINT_LANE,
 )
 
 SCOPE_WINDOW_ROOT = "mechanical_scope_window"
@@ -98,6 +107,7 @@ NAME_ROOT = "mechanical_names"
 SPOKEN_ROOT = "mechanical_spoken"
 SCOPE_UNRETIRE_ROOT = "mechanical_scope_unretire"
 COUNTRY_D84_ROOT = "mechanical_country_d84"
+COUNTRY_POINT_ROOT = "mechanical_country_point"
 #: The reason prefix of a retirement for the date (`E3: period_start N is past the cutoff; <quote>`).
 DATE_RETIRED_PREFIX = "E3: period_start"
 #: The reason prefix of a retirement by the label (D58: a borderline entry whose subject is
@@ -766,13 +776,145 @@ def country_d84_readback(lane: Lane) -> str:
     )
 
 
+# ---------------------------------------------- the pinned country and point lane (2026-12-21)
+@dataclass(frozen=True)
+class PinnedPoint:
+    """One site's confirmed country and point, and what it held when they were confirmed."""
+
+    name: str
+    qid: str
+    country_from: str
+    country: str
+    country_qid: str
+    point_from: tuple[float, float]  # lat, lon
+    point: tuple[float, float]
+    #: How far (km) the point may lie outside the country's polygon of the boundary file; None: it
+    #: must lie inside.
+    outside_km: float | None = None
+
+
+#: The sites whose point the wd5 run found and its adversarial check confirmed, and which
+#: `fields/plan.py` refused as `country-changes` (`fields/wd5/DECISIONS.jsonl`, 2026-10-18).
+#: Flevum is the Roman fort at Velsen in the Netherlands and held a point and country in East
+#: Frisia. Narona lies at Vid, Croatia; the generalised boundary draws it 2.2 km inside Bosnia.
+COUNTRY_POINT_SITES: dict[str, PinnedPoint] = {
+    "edfde098-e28e-4206-83d9-bb2846ba735d": PinnedPoint(
+        name="Flevum",
+        qid="Q615397",
+        country_from="Germany",
+        country="Netherlands",
+        country_qid="Q55",
+        point_from=(53.48332050379842, 7.566688155012994),
+        point=(52.451944, 4.669444),
+    ),
+    "4f616866-4a3f-4754-9855-193df8e63fdc": PinnedPoint(
+        name="Narona",
+        qid="Q1965337",
+        country_from="Croatia",
+        country="Croatia",
+        country_qid="Q224",
+        point_from=(43.04655352450502, 17.59865401208795),
+        point=(43.081, 17.624),
+        outside_km=3.0,
+    ),
+}
+
+
+def _pinned_sql(alias: str) -> str:
+    """TRUE for a row that holds its pinned country and point."""
+    return "({})".format(
+        " OR ".join(
+            f"(CAST({alias}id AS text) = {sql_literal(site_id)} "
+            f"AND {alias}country = {sql_literal(pin.country)} "
+            f"AND {alias}lat = {pin.point[0]!r} AND {alias}lon = {pin.point[1]!r})"
+            for site_id, pin in COUNTRY_POINT_SITES.items()
+        )
+    )
+
+
+_COUNTRY_POINT_OPEN = Residual(
+    "pinned sites not at their confirmed country and point",
+    "(CAST(id AS text) IN ({}) AND {} IS NOT TRUE)".format(
+        ", ".join(sql_literal(site_id) for site_id in COUNTRY_POINT_SITES), _pinned_sql("")
+    ),
+)
+
+
+def country_point_lane(wave: str) -> Lane:
+    """The pinned country and point lane of one wave (`country_point.py --write --wave <wave>`). A
+    wave like every lane of this module: a write that was undone is made again under the next label.
+    The premise holds the name and the scope status and none of the written cells (the reversal
+    checks it too); those are guard 3's."""
+    if COUNTRY_POINT_LANE.match(f"country-point-{wave}") is None:
+        raise ValueError(f"{wave!r} is not a wave label like 2026-12-21 or 2026-12-21b")
+    return Lane(
+        name=f"country-point-{wave}",
+        key_prefix=f"country-point-{wave}",
+        run_stamp=f"{wave}_mechanical-country-point",
+        test_id="T02/country-point",
+        # WD5's rule: one quote found on its page, confirmed by the adversarial check
+        confidence="one_source",
+        label="confirmed country and point",
+        plan_table="_country_point_plan",
+        out_dir_name=f"{COUNTRY_POINT_ROOT}/{wave}",
+        post_commit_residual=_COUNTRY_POINT_OPEN,
+        rehearsal_residual=_COUNTRY_POINT_OPEN,
+        premise_sql="concat_ws(' | ', u.name, coalesce(u.scope_status, 'NULL'))",
+        lock_timeout=LOCK_TIMEOUT,
+        statement_timeout=STATEMENT_TIMEOUT,
+        target=UNIFIED_SITES,
+        cells=(
+            Column(
+                "country",
+                "character varying",
+                max_chars=100,
+                allowed_new_values=tuple(
+                    p.country for p in COUNTRY_POINT_SITES.values() if p.country != p.country_from
+                ),
+            ),
+            *(column for column in FIELDS_CELLS if column.name in ("lat", "lon", "geom")),
+        ),
+        site_invariants=(
+            FIELDS_INVARIANTS[0],
+            SiteInvariant(
+                says="planned site(s) do not end at their pinned country and point",
+                predicate=f"{_pinned_sql('u.')} IS NOT TRUE",
+                probe_column="lat",
+                probe_values=("10.5", "11.5", "12.5"),
+            ),
+        ),
+    )
+
+
+@functools.cache
+def country_point_readback(lane: Lane) -> str:
+    """The read-only verification of a pinned country and point wave, before and after its write."""
+    return journal_readback(
+        lane,
+        [
+            (_COUNTRY_POINT_OPEN.metric, _CURATED_ROWS + _COUNTRY_POINT_OPEN.predicate),
+            (
+                "curated rows whose geom is not their point",
+                _CURATED_ROWS + "geom IS DISTINCT FROM ST_SetSRID(ST_MakePoint(lon, lat), 4326)",
+            ),
+            *_country_rows(
+                sorted(
+                    {c for p in COUNTRY_POINT_SITES.values() for c in (p.country_from, p.country)}
+                )
+            ),
+            _CARD_COUNTRY,
+        ],
+    )
+
+
 def lane_of(name: str) -> Lane:
-    """`scope-window-2026-10-12`, `scope-unretire-...`, `country-d84-...`, `name-clean-...`,
-    `retarget-name-...` or `spoken-...` -> the lane; `KeyError` for any other name."""
+    """`scope-window-2026-10-12`, `scope-unretire-...`, `country-d84-...`, `country-point-...`,
+    `name-clean-...`, `retarget-name-...` or `spoken-...` -> the lane; `KeyError` otherwise."""
     for pattern, build in (
         (SCOPE_WINDOW_LANE, scope_window_lane),
         (SCOPE_UNRETIRE_LANE, scope_unretire_lane),
         (COUNTRY_D84_LANE, country_d84_lane),
+        (COUNTRY_POINT_LANE, country_point_lane),
         (SPOKEN_LANE, spoken_lane),
         (NAME_CLEAN_LANE, lambda wave: name_lane("name-clean", wave)),
         (RETARGET_NAME_LANE, lambda wave: name_lane("retarget-name", wave)),
@@ -791,6 +933,8 @@ def readback(lane: Lane) -> str:
         return scope_unretire_readback(lane)
     if COUNTRY_D84_LANE.match(lane.name):
         return country_d84_readback(lane)
+    if COUNTRY_POINT_LANE.match(lane.name):
+        return country_point_readback(lane)
     if SPOKEN_LANE.match(lane.name):
         return spoken_readback(lane)
     if NAME_CLEAN_LANE.match(lane.name) or RETARGET_NAME_LANE.match(lane.name):

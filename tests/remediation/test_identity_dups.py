@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
+
+import pytest
 
 REPO = Path(__file__).resolve().parents[2]
 if str(REPO / "scripts" / "remediation") not in sys.path:
     sys.path.insert(0, str(REPO / "scripts" / "remediation"))
 
+from identity import common  # noqa: E402
 from identity import dup_clusters as D  # noqa: E402
 
 from tests.remediation.identity_fixtures import export_of, ext, site  # noqa: E402
@@ -190,3 +194,72 @@ class TestTheRetiredLosers:
             export_of([site()], losers=[loser(survivor_scope_status="retired")]), []
         )
         assert counts["retired_losers_survivor_not_shown"] == 1
+
+
+def duplicate_finding(site_id: str, *of: str) -> dict:
+    """A row of `site_review/run.py findings --aspect duplicate`."""
+    return {
+        "site_id": site_id,
+        "name": "x",
+        "round": "r1",
+        "at": "t",
+        "aspect": "duplicate",
+        "status": "wrong",
+        "coherent": None,
+        "detail": None,
+        "findings": [{"status": "same_place", "of": o, "detail": "d"} for o in of],
+    }
+
+
+class TestTheSiteReviewsPairs:
+    def test_a_finding_names_its_neighbour_and_a_pair_counts_once(self) -> None:
+        rows = [duplicate_finding("b", "a"), duplicate_finding("a", "b"), {"a": "c", "b": "a"}]
+        assert D.review_pairs(rows) == [("a", "b"), ("a", "c")]
+
+    @pytest.mark.parametrize(
+        ("rows", "message"),
+        [
+            ([], "names no pair"),
+            ([{"a": "x", "b": "x"}], "paired with itself"),
+            ([{"site_id": "x", "aspect": "scope", "findings": []}], "neither a pair"),
+        ],
+    )
+    def test_a_file_that_holds_no_pairs_is_refused(self, rows: list, message: str) -> None:
+        with pytest.raises(common.IdentityError, match=message):
+            D.review_pairs(rows)
+
+    def test_only_the_review_s_pairs_are_clustered(self) -> None:
+        a, b, c, d = (site(lat=38.0 + i / 1000) for i in range(4))
+        exported = export_of(
+            [a, b, c, d],
+            ext_ids=[ext(c["id"], "wikidata_qid", "Q1"), ext(d["id"], "wikidata_qid", "Q1")],
+            losers=[loser(images=2)],
+        )
+        records, counts = D.build_review(exported, [(a["id"], b["id"])])
+        assert [r["record"] for r in records] == ["cluster"]
+        assert {m["id"] for m in records[0]["members"]} == {a["id"], b["id"]}
+        [edge] = records[0]["edges"]
+        assert edge["kind"] == "review" and 110 < edge["metres"] < 112
+        assert counts["review_pairs"] == 1 and counts["kinds"] == {"review": 1}
+
+    def test_a_pair_with_a_site_that_is_not_shown_is_refused(self) -> None:
+        a = site()
+        with pytest.raises(common.IdentityError, match="not shown"):
+            D.build_review(export_of([a]), [(a["id"], "gone")])
+
+    def test_the_command_writes_the_clusters_into_its_own_run_directory(self, tmp_path) -> None:
+        a, b = site(), site()
+        run = tmp_path / "run"
+        run.mkdir()
+        lines = [{"kind": "shown", "row": s} for s in (a, b)]
+        lines.append({"kind": "snapshot", "row": {"exported_at": "2026-12-22 08:00:00+00"}})
+        (run / common.EXPORT_FILE).write_text(
+            "".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8"
+        )
+        pairs = tmp_path / "pairs.jsonl"
+        common.write_jsonl(pairs, [duplicate_finding(a["id"], b["id"])])
+        assert D.main(["--run-dir", str(run), "--review-pairs", str(pairs)]) == 0
+        [cluster] = common.read_jsonl(run / D.OUTPUT)
+        assert cluster["kinds"] == ["review"]
+        with pytest.raises(SystemExit):
+            D.main(["--review-pairs", str(pairs)])

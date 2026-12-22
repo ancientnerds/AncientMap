@@ -8,7 +8,10 @@ PY=C:/PythonProjects/AncientMap/.venv/Scripts/python.exe
 M=output/remediation; L=$M/logs/p4wc; mkdir -p $L
 PLANS=""; for p in "$@"; do PLANS="$PLANS --wc-plan $p"; done
 G="$PY $M/tools/write_gate4.py --group WC"
-V="$PY $M/tools/verify_writes4.py --lane p4wc --allow-stamp wb-teaser-prov-%"
+# Later lanes that move a key of their own in a WC site's raw_data: the card provenance and its
+# exact disclosure (O29), and the period and point markers (mechanical/field_prov.py).
+V="$PY $M/tools/verify_writes4.py --lane p4wc --allow-stamp wb-teaser-prov-% --allow-stamp wb-card-exact-s%"
+V="$V --allow-stamp %_period-prov-s% --allow-stamp %_coord-prov-s%"
 OUT=$($G $PLANS 2>&1); echo "$OUT" | grep -v "Logging configured" | tail -6
 echo "$OUT" | grep -q "WRITE_EXIT=0" || { echo "dry run failed"; exit 1; }
 OUT=$($G $PLANS --rehearse 2>&1); echo "$OUT" | grep -E "rehearsed|WRITE_EXIT" | tail -3

@@ -1289,7 +1289,7 @@ def _lanes(wave: str, pairs: Sequence[WavePair]) -> tuple[Lane, Lane]:
 def cmd_waves(args: argparse.Namespace) -> int:
     from identity import common
 
-    run = common.run_dir(args.root)
+    run = args.run_dir or common.run_dir(args.root)
     decisions = common.read_jsonl(run / "DUP_DECISIONS.jsonl")
     pairs = decided_pairs(decisions)
     excluded: list[dict[str, Any]] = []
@@ -1355,6 +1355,9 @@ def cmd_files(args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="D14: waves, move plan and retire plan of the merges")
     ap.add_argument("--root", type=Path, default=None, help="main checkout of the run data")
+    ap.add_argument(
+        "--run-dir", type=Path, default=None, help="waves: the directory of DUP_DECISIONS.jsonl"
+    )
     ap.add_argument("--out", type=Path, default=None, help="default: output/remediation")
     sub = ap.add_subparsers(dest="command", required=True)
     waves = sub.add_parser("waves", help="split DUP_DECISIONS.jsonl into waves (PAIRS.json each)")

@@ -27,6 +27,9 @@ The parts (the kind names the line's meaning):
               their survivor still hold;
 * `period_journal` - the last journalled write of `period_start`, `period_end` and `period_name`
               of the sites the scope module studies, and the models the write's evidence names.
+
+`--sites FILE` (one site id per line) reads the period journal of those sites too, for a scope run on
+the site review's findings (`scope_window.py --sites`); the ids are recorded in `COUNTS.json`.
 """
 
 from __future__ import annotations
@@ -48,6 +51,7 @@ from mechanical.lane import (  # noqa: E402
     label_borderline_sql,
     label_open_question_sql,
     outside_label_window,
+    sql_literal,
 )
 from mechanical.plan import (  # noqa: E402
     parse_tagged_export,
@@ -60,6 +64,9 @@ from identity import common  # noqa: E402
 QUIET = "\\set QUIET on\n"
 READ_ONLY_SET = "SET default_transaction_read_only = on;\n"
 KINDS = ("shown", "ext_ids", "names", "pairs", "losers", "period_journal")
+
+#: The key of `COUNTS.json`'s export record that names the sites `--sites` read the journal of.
+JOURNAL_SITES = "journal_sites"
 
 #: The pinned id prefix of "Hadrian's Wall Path" (a footpath opened in 2003, no scope decision).
 HADRIANS_WALL_PATH_PREFIX = "360a4afb"
@@ -169,10 +176,19 @@ PARTS: tuple[tuple[str, str], ...] = (
 )
 
 
-def build_script() -> str:
+def parts_for(journal_sites: Sequence[str]) -> tuple[tuple[str, str], ...]:
+    """The parts, the period journal read for `journal_sites` as well as for the studied ones."""
+    if not journal_sites:
+        return PARTS
+    ids = ", ".join(f"{sql_literal(sid)}::uuid" for sid in sorted(journal_sites))
+    wider = PERIOD_JOURNAL_SQL.replace(STUDIED, f"({STUDIED} OR u.id IN ({ids}))")
+    return tuple((kind, wider if kind == "period_journal" else sql) for kind, sql in PARTS)
+
+
+def build_script(journal_sites: Sequence[str] = ()) -> str:
     """The statement sent to production: `SET default_transaction_read_only = on`, then the
     tagged export's own read-only repeatable-read transaction."""
-    script = tagged_export_script(PARTS)
+    script = tagged_export_script(parts_for(journal_sites))
     if not script.startswith(QUIET):
         raise common.IdentityError("the tagged export no longer starts with \\set QUIET on")
     return QUIET + READ_ONLY_SET + script[len(QUIET) :]
@@ -218,13 +234,23 @@ def enwiki_by_site(ext_ids: Sequence[Mapping[str, Any]]) -> dict[str, list[str]]
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Read production once, read-only.")
     parser.add_argument("--root", type=Path, default=None, help="main checkout (default: found)")
+    parser.add_argument("--run-dir", type=Path, default=None, help="the discovery's directory")
+    parser.add_argument(
+        "--sites", type=Path, default=None, help="read the period journal of these sites too"
+    )
     args = parser.parse_args(argv)
-    target = common.run_dir(args.root) / common.EXPORT_FILE
-    write_tagged_export(build_script(), target)
+    if args.sites is not None and args.run_dir is None:
+        parser.error(
+            "--sites needs --run-dir: a run on the site review's findings never replaces the "
+            "standing discovery"
+        )
+    sites = common.read_site_ids(args.sites) if args.sites else []
+    target = (args.run_dir or common.run_dir(args.root)) / common.EXPORT_FILE
+    write_tagged_export(build_script(sites), target)
     export = load_export(target)
     counts: dict[str, Any] = {kind: len(getattr(export, kind)) for kind in KINDS}
     counts["exported_at"] = export.exported_at
-    common.record_counts(target.parent, "export", counts)
+    common.record_counts(target.parent, "export", {**counts, JOURNAL_SITES: sorted(sites)})
     print(counts)
     return 0
 

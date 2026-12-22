@@ -83,6 +83,8 @@ DEFAULT_METRES = 2000
 #: pair's own distance is that distance as the lanes read it.
 LANE_SPHERE = 6371008.7714 / 6371000.0
 DUP_DECISIONS = "DUP_DECISIONS.jsonl"
+#: The held members under `dup/`: what the two readers left to the owner (D162).
+OWNER_LIST = "OWNER_LIST.jsonl"
 OVERRIDES_FILE = "OVERRIDES.json"
 DUP_DIR = "dup"
 MEMBER_KEYS = frozenset({"site_id", "verdict", "survivor", "parent", "why", "quotes"})
@@ -268,6 +270,11 @@ def _why(cluster: Mapping[str, Any], names: Mapping[str, str]) -> str:
             lines.append(
                 f"  - {sites}: {edge['metres']:.0f} m apart with similar names "
                 f"(similarity {edge['similarity']})"
+            )
+        elif edge["kind"] == "review":
+            lines.append(
+                f"  - {sites}: {edge['metres']:.0f} m apart, a review of every record asked whether "
+                "they are one place"
             )
         else:
             lines.append(
@@ -784,6 +791,25 @@ def build_decisions(
     return records
 
 
+def owner_rows(
+    records: Sequence[Mapping[str, Any]], clusters: Mapping[str, Mapping[str, Any]]
+) -> list[dict[str, Any]]:
+    """One row per held site, for `owner_list_final.py`. An answer that was not in shape names no
+    site: every member of its cluster is listed."""
+    rows = []
+    for record in records:
+        for held in record["held"]:
+            members = (
+                [(m["id"], m["name"]) for m in clusters[record["cluster_id"]]["members"]]
+                if held["site_id"] is None
+                else [(held["site_id"], held["name"])]
+            )
+            for site, name in members:
+                rows.append({"site_id": site, "name": name, "state": "held",
+                             "cluster_id": record["cluster_id"], "reason": held["reason"]})  # fmt: skip
+    return rows
+
+
 def decisions_summary(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     return {
         "clusters": len(records),
@@ -892,11 +918,12 @@ def import_round(
 
 
 def write_decisions(run: Path, ctx: Context) -> dict[str, Any]:
-    """Build `DUP_DECISIONS.jsonl` from the imported verdicts and rechecks."""
+    """Build `DUP_DECISIONS.jsonl` from the imported verdicts and rechecks, and the owner's rows."""
     records = build_decisions(
         ctx, load_decisions(run, STAGE_VERDICT), load_decisions(run, STAGE_RECHECK)
     )
     common.write_jsonl(run / DUP_DECISIONS, records)
+    common.write_jsonl(dup_run(run) / OWNER_LIST, owner_rows(records, ctx.clusters))
     return decisions_summary(records)
 
 
@@ -1016,6 +1043,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         stream.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
     ap = argparse.ArgumentParser(description="D14 duplicate verdicts, rechecks and decisions.")
     ap.add_argument("--root", type=Path, default=None, help="main checkout (default: found)")
+    ap.add_argument("--run-dir", type=Path, default=None, help="the discovery's directory")
     sub = ap.add_subparsers(dest="command", required=True)
     for name in ("export", "import"):
         cmd = sub.add_parser(name)
@@ -1047,7 +1075,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     check.add_argument("--text-file", type=Path, required=True)
     sub.add_parser("decisions", help="build DUP_DECISIONS.jsonl from the imported rounds")
     args = ap.parse_args(argv)
-    run = common.run_dir(args.root)
+    run = args.run_dir or common.run_dir(args.root)
     try:
         if args.command == "brief":
             # a brief reads only the round record: no context, so a calibration's gold round is

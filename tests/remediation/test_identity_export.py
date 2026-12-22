@@ -70,6 +70,44 @@ class TestTheReadIsReadOnly:
         assert "NOT LIKE '%probe%'" in export.PERIOD_JOURNAL_SQL
 
 
+class TestTheSitesOfTheReview:
+    SID = "0a0a0a0a-0000-4000-8000-000000000001"
+
+    def test_their_period_journal_is_read_beside_the_studied_sites(self) -> None:
+        wider = dict(export.parts_for([self.SID]))
+        assert f"({export.STUDIED} OR u.id IN ('{self.SID}'::uuid))" in wider["period_journal"]
+        assert {k: v for k, v in wider.items() if k != "period_journal"} == {
+            k: v for k, v in export.PARTS if k != "period_journal"
+        }
+        assert self.SID in export.build_script([self.SID])
+        assert export.parts_for([]) == export.PARTS
+
+    def test_the_command_records_the_sites_it_read_the_journal_of(
+        self, tmp_path, monkeypatch, capsys
+    ) -> None:
+        def answered(script: str, target: Path) -> None:
+            assert self.SID in script
+            row = {"kind": "shown", "row": {"id": self.SID}}
+            clock = {"kind": "snapshot", "row": {"exported_at": "2026-12-22 08:00:00+00"}}
+            target.write_text(json.dumps(row) + "\n" + json.dumps(clock) + "\n", encoding="utf-8")
+
+        monkeypatch.setattr(export, "write_tagged_export", answered)
+        ids = tmp_path / "ids.txt"
+        ids.write_text(self.SID + "\n", encoding="utf-8")
+        assert export.main(["--run-dir", str(tmp_path), "--sites", str(ids)]) == 0
+        counts = json.loads((tmp_path / common.COUNTS_FILE).read_text(encoding="utf-8"))
+        assert counts["export"][export.JOURNAL_SITES] == [self.SID]
+        with pytest.raises(SystemExit):
+            export.main(["--sites", str(ids)])
+
+    @pytest.mark.parametrize("text", ["", "not-an-id\n", f"{SID}\n{SID}\n"])
+    def test_a_list_that_is_none_is_refused(self, tmp_path, text: str) -> None:
+        path = tmp_path / "ids.txt"
+        path.write_text(text, encoding="utf-8")
+        with pytest.raises(common.IdentityError):
+            common.read_site_ids(path)
+
+
 class TestTheAnswerIsReadBack:
     def lines(self, shown: list[dict]) -> str:
         parts = [json.dumps({"kind": "shown", "row": s}) for s in shown] + [

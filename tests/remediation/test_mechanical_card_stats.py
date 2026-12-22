@@ -326,12 +326,16 @@ def bases_in(root: Path) -> Any:
 
 
 def plan_wave(
-    rows: list[dict[str, Any]], journal: tuple[dict, ...], root: Path, wave: str = WAVE
+    rows: list[dict[str, Any]],
+    journal: tuple[dict, ...],
+    root: Path,
+    wave: str = WAVE,
+    hold: C.Hold = C.NO_HOLD,
 ) -> C.CardStatsPlan:
     """Plan a wave and keep its `BASIS.json` the way `main --write` does."""
     ex = export(rows, journal)
     result = C.build_card_stats_plan(
-        ex, C.card_stats_lane(wave), built_at="t", bases=bases_in(root)
+        ex, C.card_stats_lane(wave), built_at="t", bases=bases_in(root), hold=hold
     )
     C.write_basis_json(C.basis_record(result, ex, wave), root / wave / C.BASIS_FILE)
     return result
@@ -484,6 +488,66 @@ class TestTheBasis:
         )
         assert not result.plan.changes
         assert result.proof.counters["counterfactual_cells_compared"] == len(C.COLUMNS) - 1
+
+    def test_a_held_card_keeps_its_values_and_no_later_proof_compares_them(
+        self, tmp_path: Path
+    ) -> None:
+        """The owner's hold (`--hold`): the UNESCO keyword leaves two texts, one card is held. Its
+        cells are skipped with the decision, the other card is written, and the next waves prove
+        and plan 0 cells with the list - and plan the held cells again without it."""
+        before = with_stored([row(description=UNESCO), row(SITE_B, description=UNESCO)])
+        now = [{**r, "description": "A temple."} for r in before]
+        journal = tuple(
+            jrow(i, site, "description", UNESCO, "A temple.")
+            for i, site in enumerate((SITE_A, SITE_B), start=1)
+        )
+        hold = C.Hold("the card keeps its values", "decisions, 2026-12-18", {SITE_A: "a site"})
+        wave = plan_wave(now, journal, tmp_path, hold=hold)
+        assert {c.site_id for c in wave.plan.changes} == {SITE_B}
+        written = {(c.column, c.old_value, c.new_value) for c in wave.plan.changes}
+        held = {(s.column, s.old_value, s.new_value) for s in wave.plan.skipped}
+        assert held == written and "legacy" in {column for column, _, _ in held}
+        assert {(s.site_id, s.reason) for s in wave.plan.skipped} == {(SITE_A, "owner-hold")}
+        assert all("decisions, 2026-12-18" in s.note for s in wave.plan.skipped)
+
+        rows, entries = applied(now, journal, wave, first_id=10)
+        again = plan_wave(rows, entries, tmp_path, wave="2026-09-24", hold=hold)
+        assert not again.plan.changes
+        assert again.proof.counters["counterfactual_cells_compared"] == (
+            2 * len(C.COLUMNS) - len(held)
+        )
+        without = C.build_card_stats_plan(
+            export(rows, entries), NEXT, built_at="t", bases=bases_in(tmp_path)
+        )
+        assert {c.site_id for c in without.plan.changes} == {SITE_A}
+
+    def test_a_held_site_the_export_lacks_refuses(self) -> None:
+        hold = C.Hold("d", "s", {SITE_B: "gone"})
+        with pytest.raises(P.PlanError, match=f"the export lacks.*{SITE_B}"):
+            C.build_card_stats_plan(export(with_stored([row()])), LANE, built_at="t", hold=hold)
+
+    def test_the_owner_s_hold_list_names_the_14_cards_and_the_decision(self) -> None:
+        hold = C.load_hold(REPO / "scripts/remediation/mechanical/card_stats_hold.json")
+        assert len(hold.sites) == 14 and hold.sites["af8e0293-7e40-45db-986b-b2382e5bc272"]
+        assert "2026-12-18" in hold.decision and "ENTSCHEIDUNGEN.md" in hold.source
+
+    @pytest.mark.parametrize(
+        ("change", "says"),
+        [
+            ({"sites": []}, "at least one site"),
+            ({"decision": " "}, "name the decision"),
+            ({"sites": [{"site_id": "x", "name": "n"}]}, "no site id"),
+            ({"sites": [{"site_id": SITE_A, "name": "n"}] * 2}, "twice"),
+        ],
+    )
+    def test_a_hold_list_that_says_too_little_refuses(
+        self, tmp_path: Path, change: dict[str, Any], says: str
+    ) -> None:
+        good = {"decision": "d", "source": "s", "sites": [{"site_id": SITE_A, "name": "n"}]}
+        path = tmp_path / "hold.json"
+        path.write_text(json.dumps(good | change), encoding="utf-8")
+        with pytest.raises(P.PlanError, match=says):
+            C.load_hold(path)
 
     def scenario(self, tmp_path: Path) -> tuple[list[dict], tuple[dict, ...], C.CardStatsPlan]:
         """Wave W applied: two journalled field writes, several card cells."""
