@@ -85,6 +85,7 @@ from bcases.collect import (  # noqa: E402 - the Wikimedia API seam, never copie
 )
 from census.fetch import Fetcher, chunked  # noqa: E402
 from mechanical.plan import _claims, psql_json_reader  # noqa: E402
+from opus_audit import quotes as Q  # noqa: E402
 from phase4.route_stage import wikipedia_title  # noqa: E402 - `(lang, title)` of an article URL
 
 from pipeline.lyra.prospector.wiki import CONTROL_RE  # noqa: E402 - migration 0023's control set
@@ -505,7 +506,8 @@ def get_page(client: httpx.Client, url: str) -> dict[str, Any]:
     try:
         response = client.get(url)
     except httpx.HTTPError as exc:
-        return {"status": None, "error": f"{type(exc).__name__}: {exc}", "hops": []}
+        error = f"{type(exc).__name__}: {exc}"
+        return {"status": None, "error": error, "hops": [], "fetched_at": now()}
     hops = [str(r.url) for r in response.history]
     content_type = response.headers.get("Content-Type", "")
     title = None
@@ -518,6 +520,7 @@ def get_page(client: httpx.Client, url: str) -> dict[str, Any]:
         "content_type": content_type,
         "page_title": title,
         "error": None,
+        "fetched_at": Q.fetched_at(response, now),
     }
 
 
@@ -566,7 +569,7 @@ def fetch_urls(
         if host in last and last[host] + pace > clock():
             sleep(last[host] + pace - clock())
         last[host] = clock()
-        record = {**base, **get_page(client, url), "fetched_at": now()}
+        record = {**base, **get_page(client, url)}
         _write_json(url_path(root, site["site_id"]), record)
     for number, (lang, by_title) in enumerate(sorted(wiki.items())):
         for part, chunk in enumerate(chunked(sorted(by_title), BATCH)):

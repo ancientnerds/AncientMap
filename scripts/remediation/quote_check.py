@@ -40,7 +40,8 @@ for _path in (ROOT, ROOT / "scripts" / "remediation"):
 import research_web  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 from wc.answers import url_problem  # noqa: E402 - lane WC's source rule, by code
-from web_queue import WikimediaThrottled  # noqa: E402
+from web_queue import QueueDamaged, WikimediaThrottled  # noqa: E402
+from web_store import StoreError  # noqa: E402
 
 #: What a hint shows of the page after the part of the quote it holds.
 HINT_CHARS = 120
@@ -124,7 +125,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     ):
         try:
             result = self_check(args.url, quote, client, Path(tmp) / "pages")
-        except WikimediaThrottled as exc:
+        except (WikimediaThrottled, StoreError, QueueDamaged) as exc:
             print(f"REFUSED: {exc}", file=sys.stderr)
             return 2
     print(json.dumps(result, ensure_ascii=False, indent=1, sort_keys=True))

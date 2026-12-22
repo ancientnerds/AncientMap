@@ -23,6 +23,7 @@ if str(REPO / "scripts" / "remediation") not in sys.path:
 
 import mcode_driver as D  # noqa: E402
 import opus_handoff as OH  # noqa: E402
+import web_rules as WR  # noqa: E402
 from identity import common, dup_judge, export, parent_judge  # noqa: E402
 from identity import label_rounds as rounds  # noqa: E402
 from identity import pair_calibration as C  # noqa: E402
@@ -360,6 +361,22 @@ class TestTheGoldCheck:
             report["negative_merges"],
         ) == ([], [], [])
 
+    def test_a_gold_round_of_before_the_page_store_is_still_read_back(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Its questions carry the earlier politeness: only the rebuilt wording differs."""
+        ctx = C.dup_context(dup_facts(), CASES, None)
+        monkeypatch.setattr(C, "dup_context", lambda *_: ctx)
+        prompt = dup_judge.verdict_prompt
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                dup_judge, "verdict_prompt",
+                lambda *a, **k: prompt(*a, **k).replace(WR.POLITENESS, WR.POLITENESS_CURL),
+            )  # fmt: skip
+            self.run(tmp_path, {"dup-pos-1": {A: B}, "dup-neg-1": {}})
+        (record,) = rounds.load_rounds(tmp_path / "cal", dup_judge.STAGE_VERDICT)
+        assert C.gold_check(tmp_path / "gold", ctx, CASES, batches=record.batches)["answered"] == 2
+
     def test_a_positive_the_gold_does_not_merge_is_listed(self, tmp_path: Path) -> None:
         report = self.run(tmp_path, {"dup-pos-1": {}, "dup-neg-1": {}})
         assert [d["case"] for d in report["positive_disagreements"]] == ["dup-pos-1"]
@@ -500,7 +517,13 @@ class TestTheParentCases:
         text = parent_judge.verdict_prompt(question, ctx)
         assert A in text and "Abu Simbel Small Temple" in text
 
-    def test_the_gold_is_checked_against_the_heuristic_classes(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize(
+        "politeness", [WR.POLITENESS, WR.POLITENESS_CURL], ids=["now", "before"]
+    )
+    def test_the_gold_is_checked_against_the_heuristic_classes(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, politeness: str
+    ) -> None:
+        """Also a round exported before the page store, whose questions carry the earlier politeness."""
         rows = [site(id=A, name="Abu Simbel", lat=22.3, lon=31.6), site(id=B, name="Abu Simbel Small Temple", lat=22.3005, lon=31.6),
                 site(id=C_, name="Delphi", lat=38.4, lon=22.5), site(id=D_, name="Delphi Museum", lat=38.4005, lon=22.5)]  # fmt: skip
         cases = [
@@ -509,7 +532,13 @@ class TestTheParentCases:
             C.Case("par-neg-1", "negative", A, D_, None, "t"),
         ]
         ctx = C.parent_context(facts_of(rows), cases, None)
-        record = C.export_parent_gold(tmp_path / "cal", ctx, cases, tmp_path / "gold")
+        prompt = parent_judge.verdict_prompt
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                parent_judge, "verdict_prompt",
+                lambda *a, **k: prompt(*a, **k).replace(WR.POLITENESS, politeness),
+            )  # fmt: skip
+            record = C.export_parent_gold(tmp_path / "cal", ctx, cases, tmp_path / "gold")
         verdicts = {
             "par-pos-1": ("PART", A, B),
             "par-pos-2": ("NOT_PART", C_, D_),

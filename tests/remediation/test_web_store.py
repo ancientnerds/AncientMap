@@ -33,11 +33,16 @@ import research_web  # noqa: E402
 import web_queue as WQ  # noqa: E402
 import web_rules as WR  # noqa: E402
 import web_store as WS  # noqa: E402
+from acceptance import judge as AJ  # noqa: E402
 from census.fetch import Fetcher  # noqa: E402
+from fields import handoff as HO  # noqa: E402
 from fields import harvest as FH  # noqa: E402
+from l5 import handoff as L5H  # noqa: E402
 from l5 import web as L5  # noqa: E402
 from mechanical import plan as MP  # noqa: E402
+from mechanical import scope_review as SR  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
+from phase3 import fetch_stage as F  # noqa: E402
 from wc import answers as A  # noqa: E402
 
 ARTICLE = "https://en.wikipedia.org/wiki/Stonehenge"
@@ -134,14 +139,97 @@ class TestTheStore:
 
     @pytest.mark.parametrize(
         "headers",
-        [{"Content-Type": "image/jpeg"}, {"MediaWiki-API-Error": "maxlag"}],
-        ids=["a picture", "an API error"],
+        [
+            {"Content-Type": "image/jpeg"},
+            {"Content-Type": "application/zip"},
+            {"Content-Type": "application/octet-stream"},
+            {"Content-Type": "text/html", "MediaWiki-API-Error": "maxlag"},
+        ],
+        ids=["a picture", "an archive", "a download", "an API error"],
     )
     def test_a_200_that_is_no_page_is_not_kept(self, tmp_path: Path, headers: Any) -> None:
         web = Web(lambda _: httpx.Response(200, headers=headers, content=b"x"))
         with client_on(tmp_path, web, Clock()) as client:
             assert client.get(MUSEUM).status_code == 200
         assert not bodies(tmp_path)
+
+    @pytest.mark.parametrize(
+        ("kind", "body"),
+        [
+            ("application/json", b"{}"),
+            ("application/ld+json; charset=utf-8", b"{}"),
+            ("text/plain", b"x"),
+            ("application/xhtml+xml", b"<p>x</p>"),
+            ("application/octet-stream", b"%PDF-1.4 x"),
+        ],
+    )
+    def test_what_the_quote_check_can_read_is_kept(
+        self, tmp_path: Path, kind: str, body: bytes
+    ) -> None:
+        web = Web(lambda _: httpx.Response(200, headers={"Content-Type": kind}, content=body))
+        with client_on(tmp_path, web, Clock()) as client:
+            client.get(MUSEUM)
+        assert len(bodies(tmp_path)) == 1
+
+    @pytest.mark.parametrize("damage", ["cut body", "zeroed body", "zeroed record", "no body"])
+    def test_a_file_a_crash_damaged_is_named_with_the_way_out(
+        self, tmp_path: Path, damage: str
+    ) -> None:
+        with client_on(tmp_path, Web(), Clock()) as client:
+            client.get(MUSEUM)
+            (body,) = bodies(tmp_path)
+            record = body.with_name(body.name.replace(".body.gz", ".json"))
+            if damage == "no body":
+                body.unlink()
+            elif damage == "cut body":
+                body.write_bytes(body.read_bytes()[:-12])
+            else:
+                path = body if damage == "zeroed body" else record
+                path.write_bytes(bytes(path.stat().st_size))
+            with pytest.raises(WS.StoreError, match=f"refresh --url '{re.escape(MUSEUM)}'"):
+                client.get(MUSEUM)
+            client.refresh(MUSEUM)
+            assert client.get(MUSEUM).text == HTML
+
+    def test_a_run_s_record_of_a_kept_page_names_the_fetch_not_the_reading(
+        self, tmp_path: Path
+    ) -> None:
+        with client_on(tmp_path / "s", Web(), Clock()) as client:
+            for run in ("first", "second"):
+                Q.collect([MUSEUM], tmp_path / run, client, now=lambda run=run: f"now of {run}")
+            (body,) = bodies(tmp_path / "s")
+            record = json.loads(body.with_name(body.name.replace(".body.gz", ".json")).read_text())
+            url = f"{Q.url_key(MUSEUM)}.json"
+            first, second = (
+                json.loads((tmp_path / run / url).read_text())["fetched_at"]
+                for run in ("first", "second")
+            )
+            assert first == "now of first" and second == record["fetched_at"]
+            assert FH.get_page(client, MUSEUM)["fetched_at"] == record["fetched_at"]
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://example.invalid:abc/",
+            "https://exam\u200bple.invalid/",
+            "https://example.invalid/a\x7fb",
+            "https://xn--a.invalid/",
+            "https://-é.invalid/",
+        ],
+    )
+    def test_a_url_no_request_can_be_sent_to_is_that_page_s_failed_fetch(
+        self, tmp_path: Path, url: str
+    ) -> None:
+        web = Web()
+        with client_on(tmp_path / "s", web, Clock()) as client:
+            Q.collect(
+                [url, MUSEUM], tmp_path / "run", client, now=lambda: "now", errors=A.FETCH_ERRORS
+            )
+            with pytest.raises(httpx.UnsupportedProtocol):
+                client.refresh(url)
+        record = json.loads((tmp_path / "run" / f"{Q.url_key(url)}.json").read_text())
+        assert record["status"] is None and "UnsupportedProtocol" in record["error"]
+        assert web.urls == [MUSEUM]
 
     def test_a_query_takes_its_turn_and_is_never_kept(self, tmp_path: Path) -> None:
         web = Web(lambda _: httpx.Response(200, json={"n": 1}))
@@ -198,6 +286,7 @@ class TestTheStore:
         old = "https://museum.example.org/old"
         with client_on(tmp_path, Web(move), Clock()) as client:
             fresh, kept = FH.get_page(client, old), FH.get_page(client, old)
+        assert fresh.pop("fetched_at") and kept.pop("fetched_at")
         assert fresh == kept and kept["hops"] == [old] and kept["final_url"] == MUSEUM
 
 
@@ -341,6 +430,37 @@ class TestTheQueue:
         with pytest.raises(WQ.NoTurn, match=r"1 request\(s\) are ahead"):
             with queue.turn("h", wait_seconds=30):
                 pass
+
+    def test_a_clock_set_back_costs_one_interval_and_not_the_hour(self, tmp_path: Path) -> None:
+        clock = Clock()
+        queue = WQ.Queue(tmp_path, clock=clock.time, sleep=clock.sleep)
+        with queue.turn("h"):
+            pass
+        clock.now -= 3600
+        before = clock.now
+        with queue.turn("h"):
+            assert WQ.INTERVAL_SECONDS <= clock.now - before < 2 * WQ.INTERVAL_SECONDS
+        with queue._write() as db:  # a holder killed before the clock was set back
+            held_until = clock.now + WQ.LEASE_SECONDS
+            db.execute("UPDATE turns SET holder = 99, held_until = ?", (held_until,))
+        clock.now -= 3600
+        before = clock.now
+        with queue.turn("h"):
+            assert clock.now - before < WQ.LEASE_SECONDS + 10
+
+    def test_a_damaged_queue_file_is_named_and_may_be_deleted(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        with client_on(tmp_path, Web(), Clock()) as client:
+            client.get(MUSEUM)
+        path = tmp_path / WQ.QUEUE_FILE
+        path.write_bytes(bytes(100) + path.read_bytes()[100:])
+        with client_on(tmp_path, Web(), Clock()) as client:
+            assert client.get(MUSEUM).text == HTML  # the store answers without the queue
+            with pytest.raises(WQ.QueueDamaged, match="delete it while nothing runs"):
+                client.get(ARTICLE)
+        assert WS.main(["--store", str(tmp_path), "status"]) == WS.EXIT_NOT_READ
+        assert WQ.QUEUE_FILE in capsys.readouterr().err
 
 
 # ------------------------------------------------------------------------------ real processes
@@ -504,6 +624,17 @@ class TestTheFactories:
         with pytest.raises(MP.PlanError, match="request failed"):
             MP.get_json(endpoint, {"ids": "Q1"})
 
+    def test_the_evidence_fetches_wait_in_the_same_queue(self, shared: Web) -> None:
+        """Phase 3 and Phase 4 (`phase3/fetch_stage.HttpFetcher`): never kept in the store, and a
+        stop of the queue is "could not ask", as a dead host is."""
+        with F.HttpFetcher(max_bytes=20) as fetcher:
+            page = fetcher.get("https://en.wikipedia.org/w/api.php?titles=A")
+            assert page.body == HTML.encode()[:20] and page.truncated
+            assert WQ.Queue().status()["wikimedia_last_hour"] == 1
+            shared.handler = lambda _: httpx.Response(429, headers={"Retry-After": "7200"})
+            with pytest.raises(F.TransportFailure, match="THROTTLED"):
+                fetcher.get("https://en.wikipedia.org/w/api.php?titles=B")
+
     def test_a_loop_over_kept_pages_does_not_pause(self, tmp_path: Path, shared: Web) -> None:
         with Q.http_client() as client:
             client.get(MUSEUM)
@@ -602,6 +733,42 @@ class TestRead:
         assert "The RING was raised." in out and "a ring ditch" in out and len(out) < 500
         assert "NOT ON THIS PAGE: no such words" in out and "LENGTH: 15" in out
 
+    def test_two_find_options_are_both_looked_for(
+        self, shared: Web, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        assert WS.main(["read", "--url", MUSEUM, "--find", "the ring", "--find", "by its", "gone",
+                        "--around", "1"]) == 0  # fmt: skip
+        out = capsys.readouterr().out
+        assert "] The ring" in out and "] by its" in out and "NOT ON THIS PAGE: gone" in out
+
+    def test_a_json_page_is_read_as_the_quote_check_reads_it(
+        self, shared: Web, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Wikidata serves its letters as `\\u` escapes: the words are in the decoded strings, a
+        number only in the JSON as served."""
+        body = {"it": {"value": "reperti della citt\u00e0 di Napoli storica"}, "latitude": 40.85}
+        served = json.dumps(body).encode()
+        assert b"\\u00e0" in served
+        shared.handler = lambda _: httpx.Response(
+            200, headers={"Content-Type": "application/json"}, content=served
+        )
+        words = "reperti della citt\u00e0 di Napoli storica"
+        find = ["read", "--url", MUSEUM, "--find"]
+        assert WS.main([*find, words, '"latitude": 40.85', "value reperti"]) == 0
+        out = capsys.readouterr().out
+        assert words in out and '"latitude": 40.85' in out
+        assert out.endswith("NOT ON THIS PAGE: value reperti\n")  # two strings, no quote
+        with WS.StoreClient() as client:
+            for quote, found in (
+                (words, True),
+                ('"latitude": 40.85', True),
+                ("value reperti", False),
+            ):
+                assert quote_check.self_check(MUSEUM, quote, client, tmp_path / "p")["ok"] is found
+        assert WS.main(["read", "--url", MUSEUM]) == 0
+        out = capsys.readouterr().out
+        assert words in out and "\\u00e0" not in out and "JSON" in out
+
     def test_a_cut_text_says_so(self, shared: Web, capsys: pytest.CaptureFixture[str]) -> None:
         assert WS.main(["read", "--url", MUSEUM, "--max", "10"]) == 0
         assert "[CUT at 10 of 47 characters" in capsys.readouterr().out
@@ -676,6 +843,13 @@ class TestTheRules:
             rule = WR.rule_for_role(role)
             assert "web_store.py read --url" in rule and "curl -A" not in rule
             assert "An HTTP 403 or 429 is a throttle and NEVER a finding" in rule
+
+    def test_every_brief_that_sends_an_agent_to_the_web_names_the_command(self) -> None:
+        """The lanes whose exported prompt does not carry the politeness say it in the brief."""
+        for name, parts in HO.BRIEF_PARTS.items():
+            assert WR.POLITENESS in parts["evidence"], name
+        for module in (L5H, SR, AJ):
+            assert "{politeness}" in module.BRIEF and "own web research" in module.BRIEF
 
     def test_the_width_is_one_number(self) -> None:
         from teaser import run as TR

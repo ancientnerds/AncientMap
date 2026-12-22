@@ -1360,7 +1360,7 @@ BRIEF_PARTS = {
         "evidence": (
             "Your evidence is your own web research, as each prompt says: heritage registers, "
             "Wikidata, Wikipedia in any language, Pleiades, excavation reports, museum and "
-            "university pages."
+            "university pages. " + WR.POLITENESS
         ),
         "unsourced": 'is "clear" (or "unresolved" for coordinates)',
         "model": f"<the model id you run as: {RECHECK_MODEL}>",
@@ -1374,7 +1374,7 @@ BRIEF_PARTS = {
             "Wikidata item, its Wikipedia article in any language, its stored source_url and the "
             "pages listed in the prompt, then reputable sources - heritage registers, museums, "
             "universities, journals, Pleiades, excavation reports. Never ancientnerds.com, AI "
-            "content farms or Wikipedia mirrors."
+            "content farms or Wikipedia mirrors. " + WR.POLITENESS
         ),
         "unsourced": 'is "unresolved"',
         "model": RECHECK_MODEL,
@@ -1388,7 +1388,7 @@ BRIEF_PARTS = {
             "Wikidata item, its Wikipedia article in any language, its stored source_url and the "
             "pages listed in the prompt, then reputable sources - heritage registers, museums, "
             "universities, journals, Pleiades, excavation reports. Never ancientnerds.com, AI "
-            "content farms or Wikipedia mirrors."
+            "content farms or Wikipedia mirrors. " + WR.POLITENESS
         ),
         "unsourced": 'is "unresolved"',
         "model": RECHECK_MODEL,

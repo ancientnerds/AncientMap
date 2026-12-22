@@ -171,6 +171,7 @@ if str(REPO) not in sys.path:
     sys.path.append(str(REPO))
 
 from census.fetch import USER_AGENT  # noqa: E402  - the project's one User-Agent string
+from web_queue import QueuedTransport, WikimediaThrottled  # noqa: E402
 
 from phase3 import ledger as L  # noqa: E402
 from phase3.model import Stage  # noqa: E402
@@ -614,6 +615,10 @@ def _read_capped(chunks: Iterable[bytes], max_bytes: int = MAX_PAGE_BYTES) -> tu
 class HttpFetcher:
     """The real client: httpx, a descriptive User-Agent, redirects followed, cap enforced.
 
+    Without a `transport` every request waits in the machine's one queue (`web_queue.py`), which reads
+    a whole body off the wire before the cap keeps its start; nothing is taken from the page store,
+    whose readers want whole pages. A stop of that queue is a `TransportFailure`: nothing was asked.
+
     `transport` is the injectable seam (`census/fetch.py` takes an `httpx.BaseTransport` the
     same way): tests pass `httpx.MockTransport` or a counting stream and never open a socket.
 
@@ -639,7 +644,7 @@ class HttpFetcher:
         self._max_bytes = max_bytes
         self._clock = clock
         self._client = httpx.Client(
-            transport=transport,
+            transport=transport or QueuedTransport(),
             timeout=timeout,
             follow_redirects=True,
             headers={"User-Agent": user_agent, "Accept": "*/*"},
@@ -664,7 +669,7 @@ class HttpFetcher:
                         response.headers.get("retry-after"), received_at=self._clock()
                     ),
                 )
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, WikimediaThrottled) as exc:
             # No response, or the body died mid-stream: both are "could not ask". A partial
             # body is not a result and is not returned.
             raise TransportFailure(f"GET {url}: {type(exc).__name__}: {exc}") from exc

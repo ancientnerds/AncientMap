@@ -1,4 +1,9 @@
-"""The one queue every web request of the remediation passes, shared by all processes of this machine.
+"""The one queue of the remediation's web requests, shared by all processes of this machine: the page
+store and every lane client on it (`web_store.py`), the API clients (`census/fetch.Fetcher`,
+`mechanical/plan.get_json`) and the evidence fetches of Phases 3 and 4 (`phase3/fetch_stage.HttpFetcher`).
+Outside it are the reads of this project's own site, the model endpoints, one boundary download of the
+census (`census/tests/t02_admin_country.py`) - and `tools/wiki_cache.py` of the closing run, the one
+client of Wikimedia with a pace of its own: nothing else asks Wikimedia while it refreshes the cache.
 
 Wikimedia throttles this office's address from four parallel readers on (2026-10-07), and until
 2026-12-21 every process paced itself alone: four agents with `curl` were four unsynchronised
@@ -15,7 +20,8 @@ clients, so at most three agents could use the web. Here a request first gets a 
 The state is one SQLite file (`<store>/queue.sqlite3`), because its write lock is the operating
 system's: a killed process never leaves it locked. A waiter states in its row until when it is alive
 and a holder renews its lease (`LEASE_SECONDS`) from a thread, so a crash costs the others at most
-that long. The file is bookkeeping, not evidence: it can be deleted while nothing runs.
+that long. The file is bookkeeping, not evidence: it can be deleted while nothing runs, and one a
+power cut damaged says so (`QueueDamaged`).
 
 `QueuedTransport` puts the queue under any `httpx.Client`; every redirect hop takes a turn of its own
 host. What reaches the socket is `RequestsWire`: measured 2026-09-26 with the same User-Agent,
@@ -84,6 +90,10 @@ class NoTurn(RuntimeError):
     """The queue gave no turn in time: the message says why and until when."""
 
 
+class QueueDamaged(RuntimeError):
+    """The queue file is no database any more (it is written without waiting for the disk)."""
+
+
 class WikimediaThrottled(RuntimeError):
     """Wikimedia told this machine to wait, for longer than a request waits. Not an
     `httpx.HTTPError` on purpose: the callers record those as "this page failed", and a throttle is
@@ -134,7 +144,23 @@ class Queue:
 
     @contextmanager
     def _write(self) -> Iterator[sqlite3.Connection]:
-        """One short exclusive transaction. The connection is per call: a thread owns its own."""
+        """One short exclusive transaction; `QueueDamaged` when the file is no database."""
+        try:
+            with self._transaction() as db:
+                yield db
+        except sqlite3.DatabaseError as exc:
+            # the low byte is the primary code; a busy or full disk is another error and stays one
+            code = getattr(exc, "sqlite_errorcode", 0) & 0xFF
+            if code not in (sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT):
+                raise
+            raise QueueDamaged(
+                f"{self.path} is damaged ({exc}): delete it while nothing runs, it holds only the "
+                "queue and the request log"
+            ) from exc
+
+    @contextmanager
+    def _transaction(self) -> Iterator[sqlite3.Connection]:
+        """The connection is per call: a thread owns its own."""
         path = self.path
         if not self._ready:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -192,6 +218,13 @@ class Queue:
         while True:
             with self._write() as db:
                 now = self._clock()
+                # a time ahead of now is from before the clock was set back: it counts as now, so
+                # that costs an interval and not the hours until the clock catches up
+                db.execute(
+                    "UPDATE turns SET started = min(started, ?), held_until = min(held_until, ?) "
+                    "WHERE queue = ?",
+                    (now, now + LEASE_SECONDS, queue),
+                )
                 started, holder, held_until, blocked_until, why = db.execute(
                     "SELECT started, holder, held_until, blocked_until, why FROM turns "
                     "WHERE queue = ?",

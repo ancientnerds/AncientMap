@@ -223,6 +223,11 @@ def pdftotext(body: bytes) -> str:
         return txt.read_text(encoding="utf-8", errors="replace")
 
 
+#: The readings of a text and of a JSON body: the body as it came, and each string it holds, decoded.
+AS_SERVED = "as served"
+JSON_FIELD = "json text field"
+
+
 @dataclass(frozen=True)
 class Source:
     """What a cited source reads as - its normalised readings - or why it cannot be read."""
@@ -233,27 +238,40 @@ class Source:
 
 
 def _readings(text: str) -> tuple[tuple[str, str], ...]:
-    readings = [("as served", normalise(text))]
+    readings = [(AS_SERVED, normalise(text))]
     if _is_json(text):
-        readings += [("json text field", normalise(s)) for s in json_texts(text)]
+        readings += [(JSON_FIELD, normalise(s)) for s in json_texts(text)]
     return tuple(readings)
+
+
+def page_kind(content_type: str, body: bytes) -> str:
+    """What `page_source` reads a body as: `pdf`, `json`, `html`, `text`, or "" for what it cannot."""
+    media = content_type.split(";", 1)[0].strip().lower()
+    if body.startswith(b"%PDF-") or media == "application/pdf":
+        return "pdf"
+    if media == "application/json" or media.endswith("+json"):
+        return "json"
+    if media in ("text/html", "application/xhtml+xml"):
+        return "html"
+    return "text" if media.startswith("text/") else ""
 
 
 def page_source(
     content_type: str, body: bytes, pdf_text: Callable[[bytes], str] = pdftotext
 ) -> Source:
     """A fetched body's readings, by what the body is (module docstring)."""
-    media = content_type.split(";", 1)[0].strip().lower()
-    if body.startswith(b"%PDF-") or media == "application/pdf":
+    kind = page_kind(content_type, body)
+    if kind == "pdf":
         try:
             return Source((("pdf text", normalise(pdf_text(body))),))
         except PdfUnreadable as exc:
             return Source(failure=UNREADABLE, detail=f"application/pdf: {exc}")
-    if media == "application/json" or media.endswith("+json"):
+    if kind == "json":
         return Source(_readings(body.decode("utf-8-sig", errors="replace")))
-    html = media in ("text/html", "application/xhtml+xml")
-    if not (html or media.startswith("text/")):
+    if not kind:
+        media = content_type.split(";", 1)[0].strip().lower()
         return Source(failure=UNREADABLE, detail=media or "no Content-Type")
+    html = kind == "html"
     charset = _charset(content_type, body, html)
     try:
         codecs.lookup(charset)
@@ -289,6 +307,16 @@ def not_fetchable(url: str) -> str:
     if not is_public_http_url(url):
         return "not a public http(s) URL"
     return ""
+
+
+#: The extension of a response that comes from a page store: when its body was fetched.
+FETCHED_AT = "fetched_at"
+
+
+def fetched_at(response: Any, now: Callable[[], str]) -> str:
+    """When a client's answer left its host: the fetch a page store names, else this moment - so a
+    run's record of a kept page shows the evidence's age."""
+    return getattr(response, "extensions", {}).get(FETCHED_AT) or now()
 
 
 def store_page(
@@ -377,7 +405,7 @@ def collect(
                 content_type=response.headers.get("Content-Type", ""),
                 body=response.content,
                 error="",
-                fetched_at=now(),
+                fetched_at=fetched_at(response, now),
             )
         counts["fetched"] += 1
     return counts

@@ -17,9 +17,10 @@ quote check, `check-answer` and import reads the same store and waits in the sam
 from the store, or fetched once and kept. Any other call (a query with `params`, a POST) is no page:
 it takes its turn in the queue and is never kept.
 
-**What is kept:** a 200 answer whose body is text or a PDF. A refusal, an error, a throttle and a
-transport failure never are, so asking again asks the web again; a picture is not either (the image
-lanes keep their own files, and a second copy of each would fill the disk).
+**What is kept:** a 200 answer the quote check can read (`quotes.page_kind`: HTML, JSON, a PDF, any
+other `text/*`). A refusal, an error, a throttle and a transport failure never are, so asking again
+asks the web again; a picture, an archive or another download is not either (the image lanes keep
+their own files, and what no quote can be checked on would only fill the disk).
 
 **Layout** (`output/remediation/cache/web_store/` of the main checkout):
 
@@ -29,7 +30,8 @@ lanes keep their own files, and a second copy of each would fill the disk).
     queue.sqlite3                           the queue's state and the request log
 
 A version is written once and never changed; the newest is served and `refresh` adds one, so what an
-earlier answer quoted stays. Two processes that ask for one URL at once make one request: the page's
+earlier answer quoted stays. A file a crash damaged raises `StoreError`, which names it and that way
+out. Two processes that ask for one URL at once make one request: the page's
 own turn is held over the fetch, and the second one finds the first one's version.
 """
 
@@ -41,6 +43,7 @@ import hashlib
 import json
 import re
 import sys
+import zlib
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -63,8 +66,6 @@ from identity import wiki as IW  # noqa: E402 - the shared Wikipedia cache and i
 from opus_audit import quotes as Q  # noqa: E402
 
 PAGES = "pages"
-#: What is no page: the image lanes keep their own files, and no quote is checked on one.
-MEDIA = ("image/", "video/", "audio/")
 AROUND_CHARS = 600
 MAX_CHARS = 6000
 
@@ -94,7 +95,7 @@ class Page:
     body: bytes
 
     def response(self) -> httpx.Response:
-        """The answer as the client gave it, the redirect hops included."""
+        """The answer as the client gave it, the redirect hops included, and when it was fetched."""
         hops = [
             httpx.Response(302, request=httpx.Request("GET", hop)) for hop in self.record["hops"]
         ]
@@ -104,6 +105,7 @@ class Page:
             content=self.body,
             request=httpx.Request("GET", self.record["final_url"]),
             history=hops,
+            extensions={Q.FETCHED_AT: self.record["fetched_at"]},
         )
 
 
@@ -120,15 +122,21 @@ class Store:
         return self._root / PAGES / key[:2] / key[2:40]
 
     def load(self, url: str) -> Page | None:
-        """The newest kept version of a page, or None. A body that is not its record's raises."""
+        """The newest kept version of a page, or None. One that cannot be read, or whose body is not
+        its record's, raises: an older version is not what the page says now."""
         versions = sorted(self.directory(url).glob("*.json"))
         if not versions:
             return None
         path = versions[-1]
-        record = json.loads(path.read_text(encoding="utf-8"))
-        body = gzip.decompress(path.with_suffix(".body.gz").read_bytes())
+        kept = path.with_suffix(".body.gz")
+        way_out = f"fetch it again: web_store.py refresh --url '{page_url(url)}'"
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+            body = gzip.decompress(kept.read_bytes())
+        except (OSError, EOFError, zlib.error, ValueError) as exc:  # a cut or zeroed file
+            raise StoreError(f"{path} or its body is damaged ({exc!r}); {way_out}") from exc
         if hashlib.sha256(body).hexdigest() != record["body_sha256"]:
-            raise StoreError(f"{path.with_suffix('.body.gz')} is not the body its record names")
+            raise StoreError(f"{kept} is not the body its record names; {way_out}")
         return Page(record, body)
 
     def save(self, url: str, response: httpx.Response) -> None:
@@ -164,7 +172,7 @@ def is_page(response: httpx.Response) -> bool:
         and bool(response.content)
         and "Retry-After" not in response.headers
         and "MediaWiki-API-Error" not in response.headers
-        and not response.headers.get("Content-Type", "").lower().startswith(MEDIA)
+        and Q.page_kind(response.headers.get("Content-Type", ""), response.content) != ""
     )
 
 
@@ -199,6 +207,14 @@ class StoreClient(httpx.Client):
         kept = self.store.load(url)
         return self._fetch(url, refresh=False) if kept is None else kept.response()
 
+    def request(self, method: str, url: Any, **kwargs: Any) -> httpx.Response:
+        """httpx's own request, with its one family of errors: a URL it cannot parse (a bad port, a
+        host IDNA refuses) is that page's failed fetch and not the end of a whole import."""
+        try:
+            return super().request(method, url, **kwargs)
+        except (httpx.InvalidURL, UnicodeError) as exc:
+            raise httpx.UnsupportedProtocol(f"{url!r} is no URL to ask: {exc}") from exc
+
     def refresh(self, url: str) -> httpx.Response:
         """Fetch a page again and keep it as the newest version."""
         return self._fetch(url, refresh=True)
@@ -230,6 +246,8 @@ class Reading:
     text: str
     #: The page's text without its tables and infobox: what is missing here may stand on the page.
     partial: bool = False
+    #: The JSON as served, where `text` is its decoded strings: a number stands only here.
+    served: str = ""
 
 
 class NotRead(RuntimeError):
@@ -286,7 +304,15 @@ def read(
     origin = "fetched now" if kept is None else f"web store, fetched {kept.record['fetched_at']}"
     if str(response.url) != url:
         origin += f", final address {response.url}"
-    return Reading(origin, source.texts[0][1])
+    fields = [text for name, text in source.texts if name == Q.JSON_FIELD and text]
+    if not fields:
+        return Reading(origin, source.texts[0][1])
+    return Reading(
+        f"{origin} (JSON: its strings, one a line - quote from within one line; its numbers are not "
+        "shown, --find looks for them in the JSON as served)",
+        "\n".join(fields),
+        served=source.texts[0][1],
+    )
 
 
 def passages(
@@ -325,13 +351,17 @@ def render(url: str, reading: Reading, wanted: Sequence[str], around: int, limit
         if len(text) > limit:
             out.append(f"[CUT at {limit} of {len(text)} characters: use --find, or a larger --max]")
         return "\n".join(out)
-    found, missing = passages(text, wanted, around)
+    in_text, missing = passages(text, wanted, around)
+    found = [(f"at {start}", passage) for start, passage in in_text]
+    if reading.served and missing:
+        in_served, missing = passages(reading.served, missing, around)
+        found += [(f"at {start} of the JSON as served", passage) for start, passage in in_served]
     left = limit
-    for number, (start, passage) in enumerate(found):
+    for number, (place, passage) in enumerate(found):
         if left <= 0:
             out.append(f"[{len(found) - number} more passage(s) not shown: use a larger --max]")
             break
-        out.append(f"[at {start}] {passage[:left]}")
+        out.append(f"[{place}] {passage[:left]}")
         if len(passage) > left:
             out.append("[CUT: use a larger --max]")
         left -= len(passage)
@@ -396,7 +426,10 @@ def _parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     one = sub.add_parser("read", help="print a page's text, or the passages around words")
     one.add_argument("--url", required=True)
-    one.add_argument("--find", nargs="+", default=[], metavar="WORDS", help="show only these")
+    one.add_argument(
+        "--find", nargs="+", action="extend", default=[], metavar="WORDS",
+        help="show only the passages around each of these (repeatable)",
+    )  # fmt: skip
     one.add_argument("--around", type=int, default=AROUND_CHARS, help="characters per passage")
     one.add_argument("--max", type=int, default=MAX_CHARS, help="characters printed at most")
     one.add_argument("--page", action="store_true", help="the page itself, not the Wikipedia cache")
@@ -444,7 +477,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (WQ.WikimediaThrottled, WQ.HostThrottled) as exc:
         print(exc, file=sys.stderr)
         return EXIT_THROTTLED
-    except (NotRead, StoreError, httpx.HTTPError) as exc:
+    except (NotRead, StoreError, WQ.QueueDamaged, httpx.HTTPError) as exc:
         print(f"NOT READ: {args.command}: {exc}", file=sys.stderr)
         return EXIT_NOT_READ
 
