@@ -31,7 +31,7 @@ other-language sitelink pilot failed its threshold and wrote nothing. So the exp
 from `site_external_ids` and nowhere else.
 
 **Read-only, everywhere.** Production is asked one `SELECT` (`export`); the web is asked with GET
-only, through httpx, with the User-Agent `USER_AGENT` - the project's public URL as its contact
+only, through the machine's one queue (`web_queue.py`), with the User-Agent `USER_AGENT` - the project's public URL as its contact
 (Wikimedia's User-Agent policy), no personal data. Wikimedia API answers go
 through `census.fetch.Fetcher` (its cache, its retry and back-off) and `bcases.collect.api_json`
 (an API error in a 200 raises; a transient one is asked again), one request at a time, `pace`
@@ -77,6 +77,7 @@ for _root in (str(REPO), str(REPO / "scripts" / "remediation")):
     if _root not in sys.path:
         sys.path.insert(0, _root)
 
+import research_web  # noqa: E402
 from bcases.collect import (  # noqa: E402 - the Wikimedia API seam, never copied
     WIKIDATA_API,
     api_json,
@@ -84,6 +85,7 @@ from bcases.collect import (  # noqa: E402 - the Wikimedia API seam, never copie
 )
 from census.fetch import Fetcher, chunked  # noqa: E402
 from mechanical.plan import _claims, psql_json_reader  # noqa: E402
+from opus_audit import quotes as Q  # noqa: E402
 from phase4.route_stage import wikipedia_title  # noqa: E402 - `(lang, title)` of an article URL
 
 from pipeline.lyra.prospector.wiki import CONTROL_RE  # noqa: E402 - migration 0023's control set
@@ -91,10 +93,11 @@ from pipeline.utils.http import is_public_http_url  # noqa: E402 - Lyra's own SS
 
 log = logging.getLogger("fields.harvest")
 
-#: The only User-Agent the WD1 lane sends - the harvest and the quote check alike. The FINISH_PLAN
-#: standing rule allows no personal data in any web request (no e-mail address, no name); Wikimedia's
-#: User-Agent policy asks for a contact, so the agent names the project's public site.
-USER_AGENT = "AncientMapRemediation/1.0 (https://ancientnerds.com; research)"
+#: The only User-Agent the WD1 lane sends - the harvest and the quote check alike: the lanes' one
+#: (`research_web.py`; until 2026-12-21 this lane wrote its two parts the other way round). The
+#: FINISH_PLAN standing rule allows no personal data in any web request (no e-mail address, no name);
+#: Wikimedia's User-Agent policy asks for a contact, so the agent names the project's public site.
+USER_AGENT = research_web.USER_AGENT
 DEFAULT_ROOT = REPO / "output" / "remediation" / "fields" / "harvest"
 
 SITES_FILE = "SITES.jsonl"
@@ -503,7 +506,8 @@ def get_page(client: httpx.Client, url: str) -> dict[str, Any]:
     try:
         response = client.get(url)
     except httpx.HTTPError as exc:
-        return {"status": None, "error": f"{type(exc).__name__}: {exc}", "hops": []}
+        error = f"{type(exc).__name__}: {exc}"
+        return {"status": None, "error": error, "hops": [], "fetched_at": now()}
     hops = [str(r.url) for r in response.history]
     content_type = response.headers.get("Content-Type", "")
     title = None
@@ -516,6 +520,7 @@ def get_page(client: httpx.Client, url: str) -> dict[str, Any]:
         "content_type": content_type,
         "page_title": title,
         "error": None,
+        "fetched_at": Q.fetched_at(response, now),
     }
 
 
@@ -564,7 +569,7 @@ def fetch_urls(
         if host in last and last[host] + pace > clock():
             sleep(last[host] + pace - clock())
         last[host] = clock()
-        record = {**base, **get_page(client, url), "fetched_at": now()}
+        record = {**base, **get_page(client, url)}
         _write_json(url_path(root, site["site_id"]), record)
     for number, (lang, by_title) in enumerate(sorted(wiki.items())):
         for part, chunk in enumerate(chunked(sorted(by_title), BATCH)):
@@ -928,11 +933,9 @@ def open_fetcher(root: Path) -> Fetcher:
 
 
 def open_client() -> httpx.Client:
-    """The client for the stored source pages and the quoted pages: this lane's agent, redirects
-    followed."""
-    return httpx.Client(
-        headers={"User-Agent": USER_AGENT}, follow_redirects=True, timeout=TIMEOUT_SECONDS
-    )
+    """The client for the stored source pages and the quoted pages: the shared page store and the
+    machine's one queue (`web_store.py`)."""
+    return research_web.client()
 
 
 def fetch(

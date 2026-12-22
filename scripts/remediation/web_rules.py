@@ -21,9 +21,32 @@ in it, it is never independent confirmation. The briefs of every lane that point
 
 from __future__ import annotations
 
-#: Politeness (Wikimedia throttles this office IP from four parallel readers, memory 2026-10-07):
-#: kept in every role. It limits how a page is requested, never how many pages are read.
+import hashlib
+
+#: How many agents that read the web may run at the same time, over all lanes. Until 2026-12-21 it was
+#: 3: Wikimedia throttles this office IP from four parallel readers (2026-10-07) and every agent was a
+#: client of its own. Now they all wait in one queue of one Wikimedia request a second
+#: (`web_queue.py`), so the number no longer changes what Wikimedia sees; 12 keeps an agent's wait for
+#: a page at a few seconds and the laptop's memory in hand. A chosen start, not a measured limit:
+#: `web_store.py status` shows the queue and the refusals to raise it on.
+MAX_PARALLEL_WEB = 12
+
+#: Politeness, kept in every role: how a page is requested, never how many pages are read. Every page
+#: is read through the machine's one store and queue (`web_store.py`), so no agent is a client of its
+#: own. It is part of questions that are exported: `as_asked` below keeps the older ones provable.
 POLITENESS = (
+    "Read every web page with this command, from the repository root: "
+    "./.venv/Scripts/python.exe scripts/remediation/web_store.py read --url '<url>' --find '<words>' "
+    "'<other words>' - it prints the passages around the words, as the machine check reads them; "
+    "without --find the start of the page (--max 20000 for more). All agents of this machine share "
+    "its queue and each page is fetched once, so never request a page with curl or WebFetch, also "
+    "where a prompt still names them; WebSearch finds pages. "
+    "An HTTP 403 or 429 is a throttle and NEVER a finding: when the command says THROTTLED, run it "
+    "again, and quote another page where a host refuses, before you call a source unreachable or a "
+    "claim unverifiable."
+)
+#: The politeness of the questions exported from 2026-10-09 until the page store (2026-12-21).
+POLITENESS_CURL = (
     "Request pages one at a time, with the project's User-Agent "
     "(curl -A 'AncientMapRemediation/1.0 (research; https://ancientnerds.com)'). "
     "An HTTP 403 or 429 is a throttle and NEVER a finding: fetch the page again yourself with curl, "
@@ -115,6 +138,10 @@ VERIFIER_ROLES = frozenset(
 RESEARCHER_ROLES = frozenset({"field_researcher", "card_writer", "enrich_writer"})
 
 
+#: The verifier's rule as those questions carry it.
+VERIFIER_RULE_CURL = VERIFIER_RULE.replace(POLITENESS, POLITENESS_CURL)
+
+
 class WebRuleError(ValueError):
     """A role that is in neither set of web rules: the rule it reads is not decided."""
 
@@ -128,3 +155,12 @@ def rule_for_role(role: str) -> str:
     raise WebRuleError(
         f"role {role!r} has no web rule: add it to VERIFIER_ROLES or RESEARCHER_ROLES in web_rules.py"
     )
+
+
+def as_asked(prompt: str, prompt_sha256: str) -> str:
+    """A rebuilt question as it was exported: with the politeness of `prompt_sha256`, the hash the
+    export's manifest names. A question from before the page store carries the curl wording; any other
+    difference stays one, and the caller's own comparison refuses it."""
+    earlier = prompt.replace(POLITENESS, POLITENESS_CURL)
+    asked = hashlib.sha256(earlier.encode("utf-8")).hexdigest() == prompt_sha256
+    return earlier if asked else prompt

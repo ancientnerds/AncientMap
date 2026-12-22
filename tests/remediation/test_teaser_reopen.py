@@ -737,7 +737,7 @@ class TestTheTruthCheck:
             assert word not in brief.split("WEB RESEARCH")[0].lower()
         assert "pilot_judge" in brief and R.HERITAGE_NOTE in brief
         (job,) = R.agent_jobs(run, tmp_path / "handoff-truth-b")
-        assert job["effort"] == RO.role("pilot_judge").effort and job["max_parallel"] == 3
+        assert job["effort"] == RO.role("pilot_judge").effort and job["max_parallel"] == 12
 
     def test_a_nameless_card_is_asked_the_nameless_question(self, tmp_path: Path) -> None:
         text = "A short text."

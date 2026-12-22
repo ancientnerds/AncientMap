@@ -77,6 +77,7 @@ for _root in (str(REPO), str(REPO / "scripts" / "remediation")):
 import opus_handoff as OH  # noqa: E402
 import research_web  # noqa: E402
 import roles as RO  # noqa: E402
+import web_rules as WR  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 from phase3.run import InputError, read_jsonl  # noqa: E402 - the one JSONL reader
 from served_image.precheck import Harvest, load_harvest  # noqa: E402
@@ -560,7 +561,7 @@ each one on its own.
 Read ONLY your prompt files: {handoff}/{batch}/MANIFEST.jsonl lists them, one JSON line per \
 question with its "label" and its "prompt_path" (relative to {handoff}). Open no other file of the \
 repository - no other batch, nothing else under output/ or docs/, no database. Your evidence is \
-your own web research.
+your own web research. {politeness}
 
 For each question:
 1. Read {handoff}/<prompt_path>.
@@ -599,6 +600,7 @@ def brief(out: Path, round_no: int, batch_id: str) -> str:
         stage=STAGE,
         out=out.resolve().as_posix(),
         model=RO.ROLELESS_MODEL,
+        politeness=WR.POLITENESS,
     )
 
 

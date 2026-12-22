@@ -16,8 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
-import requests
 
 REPO = Path(__file__).resolve().parents[2]
 for _path in (REPO / "scripts" / "remediation", REPO / "output" / "remediation" / "tools"):
@@ -168,7 +168,7 @@ class FakeClient:
         if url in self.status:
             return _Response(self.status[url], url, {"Content-Type": "text/html"}, b"refused")
         if url not in self.pages:
-            raise requests.ConnectionError(f"no route to {url}")
+            raise httpx.ConnectError(f"no route to {url}")
         body = self.pages[url].encode("utf-8")
         return _Response(200, url, {"Content-Type": "text/html; charset=utf-8"}, body)
 

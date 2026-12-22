@@ -65,3 +65,20 @@ def registry_until_d153(_registry_of_the_test: None) -> Mapping[str, RO.Role]:
     list here, and it is held to the same two checks `roles.py` runs at import. A subprocess a test
     starts does not see it: the recorder's own tests name the registered model."""
     return RO.ROLES
+
+
+@pytest.fixture(autouse=True)
+def _no_test_reaches_the_shared_page_store() -> Iterator[None]:
+    """The page store and the web queue live in the main checkout, where agents work while tests run:
+    a test that uses them names a root of its own (`web_queue.store_root`).
+
+    It patches in a context of its own: asking for `monkeypatch` here would set that fixture up before
+    `_registry_of_the_test`, and a test's own patch of the registry would then be undone after it."""
+    import web_queue
+
+    def refuse() -> Path:
+        raise AssertionError("this test reached for the shared page store: give it a root")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(web_queue, "store_root", refuse)
+        yield

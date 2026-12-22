@@ -69,6 +69,7 @@ for _path in (
 import opus_handoff as OH  # noqa: E402
 import persist_verdicts as pv  # noqa: E402
 import roles as RO  # noqa: E402
+import web_rules as WR  # noqa: E402
 from mechanical.lane import sql_literal  # noqa: E402
 from mechanical.plan import PlanError, parse_tagged_export  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
@@ -517,7 +518,7 @@ BRIEF = """You are Opus judge {batch} of the Phase-6 acceptance test (stage {num
 Read ONLY your prompt files: {handoff}/{batch}/MANIFEST.jsonl lists them, one JSON line per question \
 with its "label" and its "prompt_path" (relative to {handoff}). Open no other file of the repository - \
 no other batch, nothing else under output/ or docs/, no database, no git history. Your evidence is your \
-own web research, as each prompt says.
+own web research, as each prompt says. {politeness}
 
 For each question:
 1. Read {handoff}/<prompt_path>.
@@ -553,6 +554,7 @@ def brief(run: Path, handoff: Path, batch_id: str) -> str:
         scratch=f"{shown}-scratch/{batch_id}",
         run=_shown(run),
         model=RO.ROLELESS_MODEL,
+        politeness=WR.POLITENESS,
     )
 
 

@@ -200,7 +200,8 @@ Its text is cached: read {cache} first
 The site's description begins: {description}
 
 Look at the picture itself, then check it against the web: the picture's Commons file page and its categories, the Wikipedia article (the cache first), the Wikidata item. """
-    + WR.VERIFIER_RULE
+    # frozen with its versions v2-v4; the brief says how a page is read since 2026-12-21
+    + WR.VERIFIER_RULE_CURL
     + """ You may overturn the earlier verdict or confirm it. Do not confirm it because it was said before, and do not overturn it because the picture looks plausible: a verdict rests on what the picture shows and on what the pages say.
 If you answer other_site you must say in "shows" which monument or place the picture shows, and you must have opened the picture's Commons file page or category: put its address (commons.wikimedia.org/...) in "basis".
 

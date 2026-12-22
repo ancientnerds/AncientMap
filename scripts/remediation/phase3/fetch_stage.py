@@ -171,6 +171,7 @@ if str(REPO) not in sys.path:
     sys.path.append(str(REPO))
 
 from census.fetch import USER_AGENT  # noqa: E402  - the project's one User-Agent string
+from web_queue import QueuedTransport, WikimediaThrottled  # noqa: E402
 
 from phase3 import ledger as L  # noqa: E402
 from phase3.model import Stage  # noqa: E402
@@ -208,8 +209,7 @@ TRUNCATION_MARKER = (
 
 #: The User-Agent this client sends, re-exported under this module's own name so the string is
 #: visible where the request is built. `census.fetch.USER_AGENT` is the project's one spelling of
-#: it: `AncientNerdsSiteAudit/1.0 (https://ancientnerds.com; database audit;
-#: ancient.nerds@protonmail.com)` - a named client, a real site and a contact address.
+#: it (`research_web.USER_AGENT` since 2026-12-21) - a named client and a real site, no mailbox.
 #:
 #: Why this is pinned here: overpass-api.de answers a request it will not serve with 89 bytes of
 #: plain text (`output/remediation/phase3_pilot/evidence/Didnauri%2Foverpass_shiraki.txt`):
@@ -217,7 +217,7 @@ TRUNCATION_MARKER = (
 #:     Please include a meaningful User-Agent string with your requests to avoid rate-limiting.
 #:
 #: The pilot's own client did send one (`http_get.py:UA`, `AncientMap-Phase3-Pilot/1.0
-#: (https://github.com/ancientnerds; martin@example.invalid)`) and still got that body - with
+#: (https://github.com/ancientnerds; <a mailbox>)`) and still got that body - with
 #: **HTTP 429** from `overpass.kumi.systems` (`fetch_log.jsonl`, 2026-09-20T22:22:35), i.e. it is
 #: this service's rate-limit body, not proof of a missing header. "Meaningful" is the service's
 #: word and no source states what satisfies it: whether the runner's own string is accepted is
@@ -615,6 +615,10 @@ def _read_capped(chunks: Iterable[bytes], max_bytes: int = MAX_PAGE_BYTES) -> tu
 class HttpFetcher:
     """The real client: httpx, a descriptive User-Agent, redirects followed, cap enforced.
 
+    Without a `transport` every request waits in the machine's one queue (`web_queue.py`), which reads
+    a whole body off the wire before the cap keeps its start; nothing is taken from the page store,
+    whose readers want whole pages. A stop of that queue is a `TransportFailure`: nothing was asked.
+
     `transport` is the injectable seam (`census/fetch.py` takes an `httpx.BaseTransport` the
     same way): tests pass `httpx.MockTransport` or a counting stream and never open a socket.
 
@@ -640,7 +644,7 @@ class HttpFetcher:
         self._max_bytes = max_bytes
         self._clock = clock
         self._client = httpx.Client(
-            transport=transport,
+            transport=transport or QueuedTransport(),
             timeout=timeout,
             follow_redirects=True,
             headers={"User-Agent": user_agent, "Accept": "*/*"},
@@ -665,7 +669,7 @@ class HttpFetcher:
                         response.headers.get("retry-after"), received_at=self._clock()
                     ),
                 )
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, WikimediaThrottled) as exc:
             # No response, or the body died mid-stream: both are "could not ask". A partial
             # body is not a result and is not returned.
             raise TransportFailure(f"GET {url}: {type(exc).__name__}: {exc}") from exc

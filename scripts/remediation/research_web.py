@@ -1,8 +1,8 @@
 """The web identity of the 2026-09-26 remediation lanes (WD2: served images and scope).
 
 Every request these lanes make carries this User-Agent and nothing else that names a person: no
-e-mail address, no name (owner rule, 2026-09-26). The project's older identity
-(`census.fetch.USER_AGENT`) carries a mailbox, so it is not used here.
+e-mail address, no name (owner rule, 2026-09-26). Since 2026-12-21 it is the one User-Agent of all of
+`scripts/remediation`; the older identities, two of them with a mailbox, are gone.
 
 **Why the project URL is in it.** The bare string `AncientMapRemediation/1.0 (research)` was asked
 for; measured 2026-09-26 against `www.wikidata.org`, `commons.wikimedia.org` and `en.wikipedia.org`
@@ -22,5 +22,7 @@ TIMEOUT_SECONDS = 60.0
 
 
 def client() -> httpx.Client:
-    """An HTTP/1.1 client with the lanes' User-Agent that follows redirects."""
-    return httpx.Client(headers=HEADERS, follow_redirects=True, timeout=TIMEOUT_SECONDS)
+    """The lanes' client: the shared page store and the machine's one queue (`web_store.py`)."""
+    from web_store import StoreClient  # it reads this module's User-Agent
+
+    return StoreClient()

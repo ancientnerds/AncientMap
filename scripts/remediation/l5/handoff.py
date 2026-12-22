@@ -44,6 +44,7 @@ for _root in (REPO, REPO / "scripts" / "remediation", REPO / "output" / "remedia
 
 import opus_handoff as OH  # noqa: E402
 import roles as RO  # noqa: E402
+import web_rules as WR  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 
 from l5 import decide as D  # noqa: E402
@@ -228,7 +229,7 @@ its English Wikipedia article exactly this site{names}? Answer each one on its o
 Read ONLY your prompt files: {handoff}/{batch}/MANIFEST.jsonl lists them, one JSON line per question \
 with its "label" (the site id) and its "prompt_path" (relative to {handoff}). Open no other file of \
 the repository, no database, no git history. Your evidence is your own web research, as each prompt \
-says. The machine fetches every URL you cite with a plain HTTP GET and looks for your quote in what \
+says. {politeness} The machine fetches every URL you cite with a plain HTTP GET and looks for your quote in what \
 it serves (for an HTML page: its visible text; for Special:EntityData/<QID>.json: the JSON's \
 strings) - quote verbatim, and cite the page you quote, never a search result page. Keep each quote short (one clause, about 5 to 25 words) and never let it run across a footnote marker such as [1], a table cell or a list item: the served text carries those markers where you may not see them.
 
@@ -268,6 +269,7 @@ def brief(out: Path, round_name: str, batch_id: str) -> str:
         run="scripts/remediation/l5/run.py",
         handoff_tool="scripts/remediation/opus_handoff.py",
         model=RO.ROLELESS_MODEL,
+        politeness=WR.POLITENESS,
     )
 
 

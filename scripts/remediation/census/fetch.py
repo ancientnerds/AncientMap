@@ -29,6 +29,8 @@ from typing import Any
 from urllib.parse import urlencode
 
 import httpx
+import research_web
+from web_queue import QueuedTransport
 
 log = logging.getLogger("census.fetch")
 
@@ -61,10 +63,8 @@ def _retry_after_seconds(header: str | None) -> float | None:
     return value if 0 <= value <= 300 else None
 
 
-USER_AGENT = (
-    "AncientNerdsSiteAudit/1.0 "
-    "(https://ancientnerds.com; database audit; ancient.nerds@protonmail.com)"
-)
+#: The lanes' one User-Agent, no personal data (`research_web.py`).
+USER_AGENT = research_web.USER_AGENT
 
 DEFAULT_ROOT = Path("output/remediation/cache")
 
@@ -85,8 +85,7 @@ class Fetcher:
         transport: httpx.BaseTransport | None = None,
         user_agent: str = USER_AGENT,
     ) -> None:
-        """`user_agent` is the census's own by default. A lane that must send no personal data
-        (the fields harvest, `fields/harvest.py`) names its own."""
+        """Without a `transport` every request waits in the machine's one queue (`web_queue.py`)."""
         self.root = Path(root)
         self.workers = workers
         self.max_retries = max_retries
@@ -98,7 +97,7 @@ class Fetcher:
             follow_redirects=True,
             headers={"User-Agent": user_agent, "Accept-Encoding": "gzip, deflate"},
             limits=httpx.Limits(max_connections=workers * 2, max_keepalive_connections=workers),
-            transport=transport,
+            transport=transport or QueuedTransport(),
         )
 
     # ------------------------------------------------------------------ cache

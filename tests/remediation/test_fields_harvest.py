@@ -22,6 +22,7 @@ if str(REPO / "scripts" / "remediation") not in sys.path:
 
 from census.fetch import Fetcher  # noqa: E402
 from fields import harvest as H  # noqa: E402
+from web_queue import QueuedTransport  # noqa: E402
 
 A_ID = "0025b0ba-fd74-4c08-96e3-acc17956aa44"
 B_ID = "786cada5-1feb-4c5c-9e79-b8ffdf8aacc6"
@@ -297,13 +298,13 @@ class TestTheAgent:
     challenge, Historic England's 403) is recorded as unreadable, never worked around."""
 
     def test_the_agent_names_the_project_and_carries_no_personal_data(self) -> None:
-        assert H.USER_AGENT == "AncientMapRemediation/1.0 (https://ancientnerds.com; research)"
+        assert H.USER_AGENT == "AncientMapRemediation/1.0 (research; https://ancientnerds.com)"
         assert "@" not in H.USER_AGENT
 
-    def test_both_clients_send_it_through_httpx_s_own_transport(self, tmp_path: Path) -> None:
+    def test_both_clients_send_it_through_the_machine_s_one_queue(self, tmp_path: Path) -> None:
         with H.open_client() as client:
             assert client.headers["User-Agent"] == H.USER_AGENT
-            assert type(client._transport) is httpx.HTTPTransport
+            assert type(client._transport) is QueuedTransport
         with H.open_fetcher(tmp_path) as net:
             assert net._client.headers["User-Agent"] == H.USER_AGENT
-            assert type(net._client._transport) is httpx.HTTPTransport
+            assert type(net._client._transport) is QueuedTransport

@@ -66,6 +66,7 @@ for _root in (REPO, REPO / "scripts" / "remediation"):
         sys.path.insert(0, str(_root))
 
 import opus_handoff as OH  # noqa: E402
+import web_rules as WR  # noqa: E402
 from fields import harvest as H  # noqa: E402
 from mechanical import dups  # noqa: E402
 from mechanical import plan as P  # noqa: E402
@@ -310,10 +311,11 @@ def gold_check(
     by_label = {label: batch for batch, labels in batches.items() for label in labels}
     report: dict[str, Any] = {"cases": len(cases), "answered": 0, "positive_disagreements": [],
                               "survivor_differs": [], "negative_merges": [], "gold_models": []}  # fmt: skip
+    asked = {line["label"]: line["prompt_sha256"] for line in OH.manifest(handoff)}
     for case in cases:
         batch = by_label[case.case_id]
         cluster = ctx.clusters[case.case_id]
-        prompt = dup_judge.verdict_prompt(cluster, ctx)
+        prompt = WR.as_asked(dup_judge.verdict_prompt(cluster, ctx), asked[case.case_id])
         answer = OH.read_answer(
             handoff,
             batch_id=batch,
@@ -622,11 +624,13 @@ def parent_gold_check(
     by_label = {label: batch for batch, labels in batches.items() for label in labels}
     report: dict[str, Any] = {"cases": len(cases), "answered": 0, "positive_not_part": [],
                               "negative_part": [], "gold_models": []}  # fmt: skip
+    asked = {line["label"]: line["prompt_sha256"] for line in OH.manifest(handoff)}
     for case in cases:
         question = ctx.questions[case.case_id]
         answer = OH.read_answer(
             handoff, batch_id=by_label[case.case_id], stage=parent_judge.STAGE_VERDICT,
-            label=case.case_id, prompt=parent_judge.verdict_prompt(question, ctx),
+            label=case.case_id,
+            prompt=WR.as_asked(parent_judge.verdict_prompt(question, ctx), asked[case.case_id]),
         )  # fmt: skip
         problem = rounds.role_problem(answer, (GOLD_ROLE,))
         if problem is not None:

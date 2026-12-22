@@ -36,7 +36,7 @@ for _path in (_ROOT, _ROOT / "scripts" / "remediation"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-import httpx  # noqa: E402
+import research_web  # noqa: E402
 from import_hero import plan as IH  # noqa: E402
 from served_image import commons as CM  # noqa: E402
 
@@ -45,10 +45,6 @@ from candidate_search import search as CS  # noqa: E402
 DEFAULT_POPULATION = (
     _ROOT / "output" / "remediation" / "import_hero" / "RESTBESTAND_2026-10-06.jsonl"
 )
-HEADERS = {
-    "User-Agent": "AncientNerdsMap/1.0 (https://ancientnerds.com; contact@ancientnerds.com)",
-    "Accept": "application/json",
-}
 PACE = 1.0
 CACHE = "cache"
 
@@ -113,8 +109,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.limit is not None:
             sites = sites[: args.limit]
         args.out.mkdir(parents=True, exist_ok=True)
-        client = httpx.Client(timeout=30, follow_redirects=True, headers=HEADERS)
-        commons = CM.Commons(cache=args.out / CACHE, client=client, pace=PACE, sleep=time.sleep)
+        commons = CM.Commons(
+            cache=args.out / CACHE, client=research_web.client(), pace=PACE, sleep=time.sleep
+        )
         summary = CS.run(
             args.out,
             sites,

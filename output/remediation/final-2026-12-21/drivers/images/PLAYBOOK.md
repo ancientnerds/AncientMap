@@ -27,7 +27,7 @@ thumbnail only; 128 with an uncredited Commons thumbnail only (D59); 47 live her
   UTC. One backup and restore drill per day before the first `--apply` (section 2).
 - Disk: no new stage below 20 GB free on C:, stop below 15 GB. Read `df -h /c` before `pictures`,
   before every export and before every `fetch`.
-- One fresh agent per batch; the brief is its whole prompt. Web stages: at most 3 agents over all
+- One fresh agent per batch; the brief is its whole prompt. Web stages: at most 12 agents over all
   lanes. Picture stages without web: at most 6.
 - No new picture for a site whose identity is open (GOAL section 2). Open is a site whose identity the
   review calls wrong or unclear while `$LEDGER` holds no later `fixed` or `confirmed` row for it. One
@@ -39,7 +39,7 @@ thumbnail only; 128 with an uncredited Commons thumbnail only (D59); 47 live her
 - Every wave starts with a spot check: 10 of 100 written pictures are looked at by an agent outside
   the lane. Below 95 % right the lane stops.
 - `REFUSED: ...` is never repaired by deleting a record. Record files are written once.
-- Wikimedia: one lane, one download at a time until the shared queue of the builder `web` is merged.
+- Wikimedia: the shared queue (`web_queue.py`, merged 2026-12-22) paces every request; one download job at a time.
   Until then an HTTP 429 in `PICTURE_REFUSALS.jsonl` or `CANDIDATE_REFUSALS.jsonl` is a missing
   answer, not a finding about the file: stop the lane for the time the answer names.
 

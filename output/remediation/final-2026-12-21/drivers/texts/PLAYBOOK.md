@@ -12,7 +12,7 @@ Run everything from the main checkout after the branch is merged. Every call sta
                                            # whole instruction; the brief names the model and role it records with
     $OH validate --dir $H/$R-<suffix>      # "ok": true, nothing missing, stale or malformed; else re-ask that batch
 
-At most 3 agents that use the web over all lanes, none while an import of ours fetches pages. An import, once started,
+At most 12 agents that use the web over all lanes (`web_rules.MAX_PARALLEL_WEB`; one shared queue). An import, once started,
 runs to its `WC_EXIT=` line. `N=$(next_ordinal)` is taken once per run and written down: both builds use the same N.
 
 ## A. A site without a text (323 today)

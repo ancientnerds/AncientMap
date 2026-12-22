@@ -47,17 +47,13 @@ for _path in (_ROOT, _ROOT / "scripts" / "remediation"):
     if str(_path) not in sys.path:
         sys.path.insert(0, str(_path))
 
-import httpx  # noqa: E402
+import research_web  # noqa: E402
 from served_image import commons as CM  # noqa: E402
 
 from candidate_search import judge as CJ  # noqa: E402
 from candidate_search import run as CR  # noqa: E402
 from candidate_search import search as CS  # noqa: E402
 
-HEADERS = {
-    "User-Agent": "AncientNerdsMap/1.0 (https://ancientnerds.com; contact@ancientnerds.com)",
-    "Accept": "application/json",
-}
 PACE = 1.0
 
 
@@ -162,10 +158,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "judge-export":
-            client = PacedDownloads(
-                httpx.Client(timeout=60, follow_redirects=True, headers=HEADERS),
-                args.run_dir / CR.CACHE,
-            )
+            client = PacedDownloads(research_web.client(), args.run_dir / CR.CACHE)
             sites = read_jsonl(args.run_dir / CS.CANDIDATES)
             if args.limit is not None:
                 sites = sites[: args.limit]

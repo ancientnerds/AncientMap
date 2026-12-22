@@ -20,6 +20,7 @@ if str(REPO / "scripts" / "remediation") not in sys.path:
 
 import opus_handoff as OH  # noqa: E402
 import roles as RO  # noqa: E402
+import web_rules as WR  # noqa: E402
 from acceptance.answers import AnswerError  # noqa: E402
 from fields import adversarial as AD  # noqa: E402
 from fields import carry as CA  # noqa: E402
@@ -527,6 +528,24 @@ class TestTheImport:
         (adv / AD.CELLS_FILE).write_text(json.dumps(cells), encoding="utf-8")
         with pytest.raises(AD.AdversarialError, match="not this question's"):
             self.imported(adv)
+
+    def test_a_round_asked_with_the_curl_wording_is_still_read(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        run = make_run(tmp_path, [dec(A_ID)])
+        AD.select(run, seed=1, wiki=None)
+        today = AD.render_prompt
+        with monkeypatch.context() as before_the_store:
+            before_the_store.setattr(
+                AD,
+                "render_prompt",
+                lambda *a: today(*a).replace(WR.VERIFIER_RULE, WR.VERIFIER_RULE_CURL),
+            )
+            AD.export(run / HO.ADV_DIR, tmp_path / "h-r0")
+        (line,) = OH.manifest(tmp_path / "h-r0")
+        assert "curl -A" in (tmp_path / "h-r0" / line["prompt_path"]).read_text(encoding="utf-8")
+        self.answer_all(tmp_path, {A_ID: "confirm"})
+        assert self.imported(run / HO.ADV_DIR)["states"] == {"confirm": 1}
 
     def test_a_counter_quote_is_found_in_its_page_or_reported(
         self, adv: Path, tmp_path: Path

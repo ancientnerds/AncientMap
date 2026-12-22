@@ -634,6 +634,7 @@ def import_round(
             "`opus_handoff.py validate` and have the questions answered first"
         )
     contexts = _contexts(out, round_name)
+    asked = {line["label"]: line["prompt_sha256"] for line in OH.manifest(root)}
     raw: dict[str, OH.Answer] = {}
     for batch_id, sids in record.batches.items():
         for sid in sids:
@@ -642,7 +643,7 @@ def import_round(
                 batch_id=batch_id,
                 stage=spec.stage,
                 label=sid,
-                prompt=spec.render(contexts[sid], record.earlier.get(sid)),
+                prompt=WR.as_asked(spec.render(contexts[sid], record.earlier.get(sid)), asked[sid]),
             )
     problems = _role_problems(spec, raw)
     if problems:

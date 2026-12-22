@@ -121,8 +121,9 @@ def research_population(
 
 
 # ------------------------------------------------------------------------------------ prompts
-VERIFY_PROMPT_ID = "identity-verify-v1"
-RESEARCH_PROMPT_ID = "identity-research-v1"
+# v2 (2026-12-21): the pages are read through the shared page store (`web_rules.POLITENESS`)
+VERIFY_PROMPT_ID = "identity-verify-v2"
+RESEARCH_PROMPT_ID = "identity-research-v2"
 
 _ANSWER = """Return JSON only, no prose:
 {{"sites": {{{labels}}}}}

@@ -18,6 +18,11 @@ only the two things the lane lacked:
         (`wiki.py`), the item's other-language articles and its Wikidata date claims (the wd5x
         harvest, `harvest.py fetch-dating`), its Pleiades record (through P1584) and the
         non-Wikipedia pages earlier field runs cited (`harvest.cited_page_refs`)
+    d99.py bundle --sites FILE --out DIR [--harvest DIR]
+        the same text for every listed site (JSON lines with a `site_id`), one `DIR/<site id>.txt`
+        each, in one process: a call of `sources` reads all field runs first, so a fleet of agents
+        is given files instead. A site whose sources are not all on disk gets no file and is named
+        in `DIR/BUNDLE.json` with the reason
 
 Nothing here fetches, decides or writes production.
 """
@@ -29,6 +34,7 @@ import json
 import random
 import sys
 from collections.abc import Callable, Mapping, Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote as url_quote
@@ -38,6 +44,8 @@ REPO = _HERE.parents[3]
 for _root in (str(REPO), str(REPO / "scripts" / "remediation")):
     if _root not in sys.path:
         sys.path.insert(0, _root)
+
+import run_files as RF  # noqa: E402
 
 from fields import dating as DT  # noqa: E402
 from fields import harvest as H  # noqa: E402
@@ -182,10 +190,12 @@ def render_sources(
     wiki: W.WikiCache,
     pages: Mapping[str, list[dict[str, Any]]],
     pleiades: Callable[[str], Mapping[str, Any] | None],
+    sites: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> str:
     """Everything on disk for one site, as the agent reads it: each source under a heading with the
-    URL to cite."""
-    sites = {s["site_id"]: s for s in H.read_sites(harvest)}
+    URL to cite. `sites` is the harvest's SITES.jsonl by id, read here when it is not given."""
+    if sites is None:
+        sites = {s["site_id"]: s for s in H.read_sites(harvest)}
     site = sites.get(site_id)
     if site is None:
         raise D99Error(f"{site_id} is not a site of {harvest / H.SITES_FILE}")
@@ -246,6 +256,34 @@ def render_sources(
     return "\n".join(out)
 
 
+def bundle(
+    site_ids: Sequence[str], out: Path, *, harvest: Path, render: Callable[..., str]
+) -> dict[str, Any]:
+    """`render_sources` (bound to its sources as `render`) for every site, written to `out`."""
+    sites = {s["site_id"]: s for s in H.read_sites(harvest)}
+    out.mkdir(parents=True, exist_ok=True)
+    written: dict[str, int] = {}
+    refused: dict[str, str] = {}
+    for site_id in site_ids:
+        try:
+            text = render(site_id, harvest=harvest, sites=sites)
+        except (D99Error, H.HarvestError, W.WikiCacheError) as exc:
+            refused[site_id] = str(exc)
+            continue
+        (out / f"{site_id}.txt").write_text(text + "\n", encoding="utf-8", newline="\n")
+        written[site_id] = len(text)
+    RF.write_json(
+        out / "BUNDLE.json",
+        {
+            "harvest": str(harvest),
+            "written_at": RF.now(),
+            "characters": written,
+            "refused": refused,
+        },
+    )
+    return {"out": str(out), "written": len(written), "refused": len(refused)}
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
@@ -269,10 +307,14 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--pilot", default="D99 pilot", help="the name the reason gives the pilot")
     s = sub.add_parser("sources", help="what is on disk for one site, for the agent")
     s.add_argument("--label", required=True, help="the question's label: the site id")
-    s.add_argument("--harvest", type=Path, default=HARVEST)
-    s.add_argument("--wiki-cache", type=Path, default=W.WIKI_CACHE)
-    s.add_argument("--fields-dir", type=Path, default=FIELDS_DIR)
-    s.add_argument("--pleiades", type=Path, default=PLEIADES_CSV)
+    b = sub.add_parser("bundle", help="the same for every listed site, one file each")
+    b.add_argument("--sites", type=Path, required=True, help='JSON lines with "site_id"')
+    b.add_argument("--out", type=Path, required=True)
+    for command in (s, b):
+        command.add_argument("--harvest", type=Path, default=HARVEST)
+        command.add_argument("--wiki-cache", type=Path, default=W.WIKI_CACHE)
+        command.add_argument("--fields-dir", type=Path, default=FIELDS_DIR)
+        command.add_argument("--pleiades", type=Path, default=PLEIADES_CSV)
     args = parser.parse_args(argv)
     try:
         if args.command == "draw":
@@ -302,16 +344,18 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"out": str(args.out), "sites": len(rows), "strata": counts}))
             return 0
         table = DT.read_pleiades(args.pleiades)
-        print(
-            render_sources(
-                args.label,
-                harvest=args.harvest,
-                wiki=W.WikiCache(args.wiki_cache),
-                pages=H.cited_page_refs(args.fields_dir),
-                pleiades=lambda pid: table.get(str(pid)),
-            )
+        render = partial(
+            render_sources,
+            wiki=W.WikiCache(args.wiki_cache),
+            pages=H.cited_page_refs(args.fields_dir),
+            pleiades=lambda pid: table.get(str(pid)),
         )
-        return 0
+        if args.command == "sources":
+            print(render(args.label, harvest=args.harvest))
+            return 0
+        result = bundle(H.read_site_ids(args.sites), args.out, harvest=args.harvest, render=render)
+        print(json.dumps(result))
+        return 1 if result["refused"] else 0
     except (D99Error, H.HarvestError, W.WikiCacheError, DT.DatingError) as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 1

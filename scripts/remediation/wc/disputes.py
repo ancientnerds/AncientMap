@@ -80,6 +80,7 @@ for _root in (str(REPO), str(REPO / "scripts" / "remediation")):
 import opus_handoff as OH  # noqa: E402
 import roles as RO  # noqa: E402
 import run_files as RF  # noqa: E402
+import web_rules as WR  # noqa: E402 - how an agent reads a page
 from acceptance.answers import AnswerError, load_object  # noqa: E402
 from mechanical.lane import D50_DISPUTED_SITES  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
@@ -424,10 +425,10 @@ def cmd_fetch_categories(
 
 
 def api_get(params: dict[str, Any], *, client: Any | None = None) -> Mapping[str, Any]:
-    """One MediaWiki query over `requests` with the lanes' User-Agent."""
+    """One MediaWiki query with the lanes' client."""
     own = client or A.Client()
     try:
-        response = own.session.get(API_URL, params=params, timeout=Q.TIMEOUT_SECONDS)
+        response = own.get(API_URL, params=params)
         response.raise_for_status()
         return response.json()
     finally:
@@ -537,7 +538,7 @@ the only one.
 Read ONLY your prompt files: {handoff}/{batch}/MANIFEST.jsonl lists them, one JSON line per \
 question with its "label" (the site id) and its "prompt_path" (relative to {handoff}). Open no \
 other file of the repository - no other batch, nothing else under output/ or docs/, no database, \
-no git history. Your evidence is your own web research (WebSearch, WebFetch){wiki}. Run every \
+no git history. Your evidence is your own web research (WebSearch, web_store.py read){wiki}. {politeness} Run every \
 command below from the repository root, {repo}.
 
 For each question:
@@ -757,6 +758,7 @@ def brief(run: Path, handoff: Path, batch_id: str, *, stage: str = RESEARCH_STAG
         python=Path(sys.executable).as_posix(),
         repo=REPO.as_posix(),
         wiki=", and the Wikipedia cache is yours to read" if research else "",
+        politeness=WR.POLITENESS,
         fetch=" (it fetches every page you quote, as the import will)" if research else "",
         check="check-answer" if research else "adjudicate-check-answer",
         stage=stage,

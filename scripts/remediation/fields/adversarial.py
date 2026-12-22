@@ -719,7 +719,9 @@ def _attempts(adv: Path, cells: Mapping[str, Mapping[str, Any]]) -> list[dict[st
         if set(manifest) != asked:
             raise AdversarialError(f"{record['handoff']}: the manifest is not the round's record")
         for (batch_id, label), line in sorted(manifest.items()):
-            prompt = render_prompt(cells[label], record["notes"].get(label))
+            prompt = WR.as_asked(
+                render_prompt(cells[label], record["notes"].get(label)), line["prompt_sha256"]
+            )
             if OH.prompt_sha256(prompt) != line["prompt_sha256"]:
                 raise AdversarialError(
                     f"{batch_id}/{label}: the exported prompt is not this question's"

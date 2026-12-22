@@ -1164,7 +1164,7 @@ def agent_jobs(
             "model": fixed["model"],
             "effort": fixed["effort"],
             "cases": len(keys),
-            "max_parallel": R.MAX_PARALLEL_WEB if web else None,
+            "max_parallel": WR.MAX_PARALLEL_WEB if web else None,
             "brief": BRIEF.format(
                 batch=batch,
                 calibration=run_dir.name,

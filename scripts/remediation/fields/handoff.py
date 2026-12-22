@@ -1360,7 +1360,7 @@ BRIEF_PARTS = {
         "evidence": (
             "Your evidence is your own web research, as each prompt says: heritage registers, "
             "Wikidata, Wikipedia in any language, Pleiades, excavation reports, museum and "
-            "university pages."
+            "university pages. " + WR.POLITENESS
         ),
         "unsourced": 'is "clear" (or "unresolved" for coordinates)',
         "model": f"<the model id you run as: {RECHECK_MODEL}>",
@@ -1374,7 +1374,7 @@ BRIEF_PARTS = {
             "Wikidata item, its Wikipedia article in any language, its stored source_url and the "
             "pages listed in the prompt, then reputable sources - heritage registers, museums, "
             "universities, journals, Pleiades, excavation reports. Never ancientnerds.com, AI "
-            "content farms or Wikipedia mirrors."
+            "content farms or Wikipedia mirrors. " + WR.POLITENESS
         ),
         "unsourced": 'is "unresolved"',
         "model": RECHECK_MODEL,
@@ -1388,7 +1388,7 @@ BRIEF_PARTS = {
             "Wikidata item, its Wikipedia article in any language, its stored source_url and the "
             "pages listed in the prompt, then reputable sources - heritage registers, museums, "
             "universities, journals, Pleiades, excavation reports. Never ancientnerds.com, AI "
-            "content farms or Wikipedia mirrors."
+            "content farms or Wikipedia mirrors. " + WR.POLITENESS
         ),
         "unsourced": 'is "unresolved"',
         "model": RECHECK_MODEL,
@@ -1404,8 +1404,7 @@ BRIEF_PARTS = {
             "universities, journals, Pleiades, excavation reports. Never ancientnerds.com, AI "
             "content farms or Wikipedia mirrors.\n"
             "\n"
-            "**Read Wikipedia from the cache first.** Wikimedia throttles this office when several "
-            "agents fetch at once (403 and 429 are a throttle, never a finding), so the Wikipedia "
+            "**Read Wikipedia from the cache first.** The Wikipedia "
             "articles the database ties to a site are on disk. For a question, before you fetch "
             "any Wikipedia page, run\n"
             "   ./.venv/Scripts/python.exe scripts/remediation/fields/handoff.py wiki-text "
@@ -1413,7 +1412,7 @@ BRIEF_PARTS = {
             "It prints the cached text of each such article with its own URL and revision. Quote "
             "from that text and cite that URL: the checker reads the live article at import, and "
             "a quote must match it character for character (footnote markers such as [22] are "
-            "ignored on both sides). Everything else you fetch live, no search-engine crawling.\n"
+            "ignored on both sides).\n"
             "\n"
             "This is a re-check of a stored value, so the cached article is never your "
             "confirmation of it. " + WR.VERIFIER_RULE
@@ -1439,10 +1438,7 @@ D99_EVIDENCE = (
     "The site's own article in any language is a source you may quote for its start; read the WHOLE "
     "article and its other-language versions for an earlier start before you answer, and where "
     "reputable sources give different starts for the site itself, answer the earliest one a source "
-    "states and name the others in your reasoning. Request pages one at a time, with the project's "
-    "User-Agent (curl -A 'AncientMapRemediation/1.0 (research; https://ancientnerds.com)'). An HTTP "
-    "403 or 429 is a throttle and NEVER a finding: fetch the page again yourself with curl, or quote "
-    "another page, before you call a source unreachable."
+    "states and name the others in your reasoning. " + WR.POLITENESS
 )
 
 

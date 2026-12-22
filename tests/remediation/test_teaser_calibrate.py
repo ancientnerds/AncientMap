@@ -762,7 +762,7 @@ class TestTheQuestions:
             "claude-opus-5-5",
             "high",
         )
-        assert job["cases"] == 4 and job["max_parallel"] == 3
+        assert job["cases"] == 4 and job["max_parallel"] == 12
         assert job["batch_id"] == "card-web-verifier-001"
         brief = job["brief"]
         assert (

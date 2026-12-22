@@ -703,9 +703,9 @@ def test_a_fresh_judge_answer_to_another_prompt_is_stale(tmp_path: Path) -> None
 @pytest.mark.parametrize(
     ("kind", "moved_texts"),
     [
-        ("check", ["CHECK_BRIEF"]),
-        ("verify", ["VERIFY_BRIEF"]),
-        ("judge", ["JUDGE_BRIEF", "JUDGE_QUESTION", "JUDGE_QUESTION_WN"]),
+        ("check", ["CHECK_BRIEF", "WIKI_CACHE_NOTE"]),
+        ("verify", ["VERIFY_BRIEF", "WIKI_CACHE_NOTE"]),
+        ("judge", ["JUDGE_BRIEF", "JUDGE_QUESTION", "JUDGE_QUESTION_WN", "WIKI_CACHE_NOTE"]),
     ],
 )
 def test_a_seal_made_before_the_texts_were_bound_binds_the_texts_of_its_day(
@@ -713,8 +713,9 @@ def test_a_seal_made_before_the_texts_were_bound_binds_the_texts_of_its_day(
 ) -> None:
     """Every lane WC seal of 2026-10-24 carries no `templates`: it binds `TEMPLATES_BEFORE_X15`. The
     judge question and brief were sharpened by X15, the check and verify briefs by D80/O6
-    (2026-11-05), so a seal of that day is refused - its agents answered the old texts. The re-runs
-    are sealed anew (wc-pj-1o/2o, then wc-fc-*o2, wc-wv-*o2, wc-pj-*o2)."""
+    (2026-11-05), and the cache note names the page store since 2026-12-21, so a seal of that day is
+    refused - its agents answered the old texts. The re-runs are sealed anew (wc-pj-1o/2o, then
+    wc-fc-*o2, wc-wv-*o2, wc-pj-*o2)."""
     run = _pilot(tmp_path)
     root = _seal(tmp_path, run, kind)
     path = root / CC.THRESHOLDS_FILE

@@ -32,7 +32,8 @@ source's readings (`Source.texts`), and the reading that held it is recorded:
 
 **A verdict counts** only when it has at least one quote and every quote is found.
 
-URLs are fetched once each (`collect`), with the project's User-Agent, following redirects, and
+URLs are fetched once each (`collect`) through the shared page store (`web_store.py`, the client of
+`http_client`), with the project's User-Agent, following redirects, and
 kept under `pages/<sha256 of the URL>.body` (the raw bytes) beside `pages/<sha256>.json` (the URL,
 status, final URL, Content-Type, time, size and sha256 of the body). A URL written with `&amp;` where
 `&` was meant is the same URL: it is fetched and keyed as `&`, and the quote's record says so.
@@ -73,8 +74,6 @@ from pipeline.utils.http import is_public_http_url  # noqa: E402 - Lyra's own SS
 HEADERS = {"User-Agent": USER_AGENT}
 #: Seconds between two requests to one host. A chosen courtesy, not a measured limit.
 PACE_SECONDS = 1.0
-#: The whole request, redirects included, may take this long before it is a failed fetch.
-TIMEOUT_SECONDS = 60.0
 #: Production. The audit does not touch it, and a page of the database under audit is no evidence.
 PRODUCTION_HOSTS = frozenset({"ancientnerds.com", "www.ancientnerds.com"})
 
@@ -224,6 +223,11 @@ def pdftotext(body: bytes) -> str:
         return txt.read_text(encoding="utf-8", errors="replace")
 
 
+#: The readings of a text and of a JSON body: the body as it came, and each string it holds, decoded.
+AS_SERVED = "as served"
+JSON_FIELD = "json text field"
+
+
 @dataclass(frozen=True)
 class Source:
     """What a cited source reads as - its normalised readings - or why it cannot be read."""
@@ -234,27 +238,40 @@ class Source:
 
 
 def _readings(text: str) -> tuple[tuple[str, str], ...]:
-    readings = [("as served", normalise(text))]
+    readings = [(AS_SERVED, normalise(text))]
     if _is_json(text):
-        readings += [("json text field", normalise(s)) for s in json_texts(text)]
+        readings += [(JSON_FIELD, normalise(s)) for s in json_texts(text)]
     return tuple(readings)
+
+
+def page_kind(content_type: str, body: bytes) -> str:
+    """What `page_source` reads a body as: `pdf`, `json`, `html`, `text`, or "" for what it cannot."""
+    media = content_type.split(";", 1)[0].strip().lower()
+    if body.startswith(b"%PDF-") or media == "application/pdf":
+        return "pdf"
+    if media == "application/json" or media.endswith("+json"):
+        return "json"
+    if media in ("text/html", "application/xhtml+xml"):
+        return "html"
+    return "text" if media.startswith("text/") else ""
 
 
 def page_source(
     content_type: str, body: bytes, pdf_text: Callable[[bytes], str] = pdftotext
 ) -> Source:
     """A fetched body's readings, by what the body is (module docstring)."""
-    media = content_type.split(";", 1)[0].strip().lower()
-    if body.startswith(b"%PDF-") or media == "application/pdf":
+    kind = page_kind(content_type, body)
+    if kind == "pdf":
         try:
             return Source((("pdf text", normalise(pdf_text(body))),))
         except PdfUnreadable as exc:
             return Source(failure=UNREADABLE, detail=f"application/pdf: {exc}")
-    if media == "application/json" or media.endswith("+json"):
+    if kind == "json":
         return Source(_readings(body.decode("utf-8-sig", errors="replace")))
-    html = media in ("text/html", "application/xhtml+xml")
-    if not (html or media.startswith("text/")):
+    if not kind:
+        media = content_type.split(";", 1)[0].strip().lower()
         return Source(failure=UNREADABLE, detail=media or "no Content-Type")
+    html = kind == "html"
     charset = _charset(content_type, body, html)
     try:
         codecs.lookup(charset)
@@ -290,6 +307,16 @@ def not_fetchable(url: str) -> str:
     if not is_public_http_url(url):
         return "not a public http(s) URL"
     return ""
+
+
+#: The extension of a response that comes from a page store: when its body was fetched.
+FETCHED_AT = "fetched_at"
+
+
+def fetched_at(response: Any, now: Callable[[], str]) -> str:
+    """When a client's answer left its host: the fetch a page store names, else this moment - so a
+    run's record of a kept page shows the evidence's age."""
+    return getattr(response, "extensions", {}).get(FETCHED_AT) or now()
 
 
 def store_page(
@@ -338,7 +365,10 @@ def collect(
 
     `client` is an `httpx.Client` (`http_client`) or any object with the same `get(url)` whose
     response has `status_code`, `url`, `headers` and `content`; `errors` are the exceptions its
-    failed fetch raises (lane WC fetches with `requests`, `wc/answers.Client`)."""
+    failed fetch raises. A client that is `paced` (`web_store.StoreClient`) waits in the machine's
+    queue itself, so no pause is added here to a page the store holds."""
+    if getattr(client, "paced", False):
+        pace = 0.0
     counts = {"fetched": 0, "cached": 0, "not fetched": 0}
     last: dict[str, float] = {}
     for url in sorted({canonical_url(u)[0] for u in urls}):
@@ -375,7 +405,7 @@ def collect(
                 content_type=response.headers.get("Content-Type", ""),
                 body=response.content,
                 error="",
-                fetched_at=now(),
+                fetched_at=fetched_at(response, now),
             )
         counts["fetched"] += 1
     return counts
@@ -397,13 +427,10 @@ def page_index(urls: Iterable[str], pages: Path) -> list[dict[str, Any]]:
 
 
 def http_client(user_agent: str = USER_AGENT) -> httpx.Client:
-    """The audit's client. A caller that asks the web under its own name passes its User-Agent
-    (lane WB's pilot judge: `AncientMapRemediation/1.0 (research)`, no personal data)."""
-    return httpx.Client(
-        headers={**HEADERS, "User-Agent": user_agent},
-        follow_redirects=True,
-        timeout=TIMEOUT_SECONDS,
-    )
+    """The checks' client: the shared page store and the machine's one queue (`web_store.py`)."""
+    from web_store import StoreClient  # it reads a page with this module
+
+    return StoreClient(user_agent)
 
 
 # ------------------------------------------------------------------------------ the check
