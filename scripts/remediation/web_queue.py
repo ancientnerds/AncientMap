@@ -9,8 +9,9 @@ Wikimedia throttles this office's address from four parallel readers on (2026-10
 2026-12-21 every process paced itself alone: four agents with `curl` were four unsynchronised
 clients, so at most three agents could use the web. Here a request first gets a **turn**:
 
-* all Wikimedia hosts are three queues, the pages its cache answers (`WIKIMEDIA_PAGES`), the media
-  files (`WIKIMEDIA_MEDIA`) and everything else (`WIKIMEDIA`), every other host is its own;
+* all Wikimedia hosts are five queues, three of the pages its cache answers (`WIKIMEDIA_PAGES`: a page
+  has its own by its address), one of the media files (`WIKIMEDIA_MEDIA`) and one of everything else
+  (`WIKIMEDIA`), every other host is its own;
 * the turns of a queue start at least `INTERVAL_SECONDS` apart (`WIKIMEDIA_INTERVAL_SECONDS` there), in
   the order they were asked for, and one at a time - the next request is sent after the running one is
   answered, so what a holder does during its turn is done before the next one starts;
@@ -40,6 +41,7 @@ import re
 import sqlite3
 import threading
 import time
+import zlib
 from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
@@ -72,9 +74,10 @@ WAITER_GRACE_SECONDS = 15.0
 #: How long a process waits for another one's write to the queue file.
 SQLITE_TIMEOUT_SECONDS = 60.0
 
-#: The queue of Wikimedia's API, the one of the pages its cache answers and the one of its files.
-WIKIMEDIA, WIKIMEDIA_PAGES, WIKIMEDIA_MEDIA = "wikimedia", "wikimedia pages", "wikimedia media"
-_WIKIMEDIA_QUEUES = (WIKIMEDIA, WIKIMEDIA_PAGES, WIKIMEDIA_MEDIA)
+#: The queue of Wikimedia's API, the one of its files and those of the pages its cache answers.
+WIKIMEDIA, WIKIMEDIA_MEDIA = "wikimedia", "wikimedia media"
+WIKIMEDIA_PAGES = ("wikimedia pages 1", "wikimedia pages 2", "wikimedia pages 3")
+_WIKIMEDIA_QUEUES = (WIKIMEDIA, WIKIMEDIA_MEDIA, *WIKIMEDIA_PAGES)
 #: A page at `/wiki/`: an article, or the data of a Wikidata item; no other special page.
 _CACHED_PAGE = re.compile(r"/wiki/(?!Special:)|/wiki/Special:EntityData/")
 _WIKIMEDIA_HOST = re.compile(
@@ -131,14 +134,16 @@ def queue_of(host: str) -> str:
 
 
 def queue_for(url: httpx.URL) -> str:
-    """The queue a request waits in: its host's; at Wikimedia the one of the files, of the pages (without
-    a query: with one the cache does not answer) or of everything else."""
+    """The queue a request waits in: its host's; at Wikimedia the one of the files, one of the pages
+    (without a query: with one the cache does not answer) or the one of everything else."""
     queue = queue_of(url.host)
     if queue != WIKIMEDIA:
         return queue
     if url.host == "upload.wikimedia.org":
         return WIKIMEDIA_MEDIA
-    return WIKIMEDIA_PAGES if _CACHED_PAGE.match(url.path) and not url.query else WIKIMEDIA
+    if url.query or not _CACHED_PAGE.match(url.path):
+        return WIKIMEDIA
+    return WIKIMEDIA_PAGES[zlib.crc32(str(url).encode()) % len(WIKIMEDIA_PAGES)]
 
 
 def _utc(stamp: float) -> str:
@@ -338,8 +343,8 @@ class Queue:
                 )
             )
             wikimedia = db.execute(
-                "SELECT count(*) FROM requests WHERE at > ? AND queue IN (?, ?, ?)",
-                (now - 3600, *_WIKIMEDIA_QUEUES),
+                "SELECT count(*) FROM requests WHERE at > ? AND queue LIKE ?",
+                (now - 3600, WIKIMEDIA + "%"),
             ).fetchone()[0]
             refusals = db.execute(
                 "SELECT at, host, status, refused, url FROM requests WHERE at > ? "

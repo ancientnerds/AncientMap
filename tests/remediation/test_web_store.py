@@ -9,6 +9,7 @@ import gzip
 import hashlib
 import json
 import re
+import sqlite3
 import subprocess
 import sys
 import textwrap
@@ -302,15 +303,13 @@ class TestTheQueue:
     @pytest.mark.parametrize(
         ("urls", "queue"),
         [
-            (["https://en.wikipedia.org/wiki/A", "https://commons.wikimedia.org/wiki/File:A.jpg",
-              "https://www.wikidata.org/wiki/Special:EntityData/Q1.json"], WQ.WIKIMEDIA_PAGES),
             (["https://en.wikipedia.org/w/api.php?a=1", "https://en.wikipedia.org/w/index.php?b=1",
               "https://www.wikidata.org/wiki/Special:Search",
               "https://en.wikipedia.org/wiki/A?action=raw"], WQ.WIKIMEDIA),
             (["https://upload.wikimedia.org/a.jpg", "https://upload.wikimedia.org/b.jpg"],
              WQ.WIKIMEDIA_MEDIA),
         ],
-        ids=["pages", "the rest", "files"],
+        ids=["the rest", "files"],
     )  # fmt: skip
     def test_the_turns_of_a_wikimedia_queue_keep_its_published_pace(
         self, tmp_path: Path, urls: list[str], queue: str
@@ -326,12 +325,30 @@ class TestTheQueue:
         assert len(gaps) == len(urls) - 1 and all(0.4 <= gap < 1.0 for gap in gaps)
         assert 60 / WQ.WIKIMEDIA_INTERVAL_SECONDS < 200
 
+    def test_a_page_has_its_own_one_of_three_queues(self, tmp_path: Path) -> None:
+        """At most three pages at a time and 7.5 a second; Wikimedia allows 10 and 20."""
+        assert len(WQ.WIKIMEDIA_PAGES) == 3
+        urls = [f"https://en.wikipedia.org/wiki/A{number}" for number in range(60)]
+        urls += ["https://commons.wikimedia.org/wiki/File:A.jpg", "https://de.wikipedia.org/wiki/B"]
+        urls += [f"https://www.wikidata.org/wiki/Special:EntityData/Q{n}.json" for n in range(9)]
+        queues = [WQ.queue_for(httpx.URL(url)) for url in urls]
+        assert set(queues) == set(WQ.WIKIMEDIA_PAGES)
+        assert queues == [WQ.queue_for(httpx.URL(url)) for url in urls]
+        one_queue = [url for url, queue in zip(urls, queues, strict=True) if queue == queues[0]]
+        clock, at = Clock(), []
+        web = Web(lambda _: (at.append(clock.now), httpx.Response(200, html=HTML))[1])
+        with client_on(tmp_path, web, clock) as client:
+            for url in one_queue[:3]:
+                client.get(url)
+        gaps = [round(b - a, 3) for a, b in zip(at, at[1:], strict=False)]
+        assert all(0.4 <= gap < 1.0 for gap in gaps)
+
     def test_a_page_does_not_wait_for_the_api_but_a_throttle_stops_both(
         self, tmp_path: Path
     ) -> None:
         clock = Clock()
         api = "https://en.wikipedia.org/w/api.php?a="
-        answers = iter([200, 200, 429, 200, 200])
+        answers = iter([200, 200, 429, 200])
         web = Web(lambda _: httpx.Response(next(answers), html=HTML))
         with client_on(tmp_path, web, clock) as client:
             client.get(api + "1")
@@ -340,8 +357,14 @@ class TestTheQueue:
             client.get(api + "2")  # throttled, and asked again after the stop
             assert clock.now >= 1_000_000 + WQ.DEFAULT_BLOCK_SECONDS
             assert client.queue.status()["wikimedia_last_hour"] == 4
-            client.queue.block(WQ.WIKIMEDIA_PAGES, 1.0, "still")
-            client.get(ARTICLE + "_2")
+            with sqlite3.connect(client.queue.path) as db:
+                stops = dict(
+                    db.execute(
+                        "SELECT queue, blocked_until FROM turns WHERE queue LIKE 'wikimedia%'"
+                    )
+                )
+        assert set(stops) == {WQ.WIKIMEDIA, WQ.WIKIMEDIA_MEDIA, *WQ.WIKIMEDIA_PAGES}
+        assert set(stops.values()) == {1_000_000 + WQ.DEFAULT_BLOCK_SECONDS + 0.4}
 
     @pytest.mark.parametrize(("took", "rest"), [(0.9, 0.0), (1.2, 5.0)])
     def test_after_an_answer_the_api_was_slow_with_it_rests(
