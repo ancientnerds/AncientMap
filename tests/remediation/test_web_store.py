@@ -856,6 +856,31 @@ class TestRead:
             assert f"SOURCE: {origin}" in capsys.readouterr().out
         assert shared.urls == [url]
 
+    def test_a_host_that_always_refuses_is_not_asked_again(
+        self, shared: Web, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(WQ, "INTERVAL_SECONDS", 0.0)
+        shared.handler = lambda _: httpx.Response(403)
+        last = WQ.REFUSING_AFTER
+        for number in range(last + 2):
+            assert WS.main(["read", "--url", f"{MUSEUM}/{number}"]) == WS.EXIT_NOT_READ
+        assert len(shared.urls) == last
+        assert "refused each of the last 8 requests" in capsys.readouterr().err.splitlines()[-1]
+        assert WS.main(["read", "--url", "https://other.example.org/a"]) == WS.EXIT_NOT_READ
+        assert len(shared.urls) == last + 1
+
+    def test_one_answer_among_the_refusals_keeps_a_host_in_reach(self, tmp_path: Path) -> None:
+        clock = Clock()
+        queue = WQ.Queue(tmp_path, clock=clock.time, sleep=clock.sleep)
+        for status in (200, *[403] * 7):
+            queue.log("h", "h", "https://h/a", status, None)
+            clock.sleep(1.0)
+        assert queue.refuses("h") is None
+        queue.log("h", "h", "https://h/a", None, "ConnectError")
+        assert "(HTTP 403, no answer)" in (queue.refuses("h") or "")
+        clock.sleep(WQ.REFUSING_SECONDS)
+        assert queue.refuses("h") is None
+
     def test_a_process_reads_a_pdf_once(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Its text takes a program of its own, and an agent asks it for one passage after another."""
         read: list[bytes] = []

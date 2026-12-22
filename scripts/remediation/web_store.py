@@ -11,7 +11,8 @@
 from it is found at import. An English Wikipedia article the shared cache holds is answered from there
 without a request (its plain text: no table, no infobox - `--page` reads the page itself). `batch` reads
 several pages in one process, `BATCH_AT_ONCE` at a time: most of a `read`'s work is starting Python.
-While `web_server.py` runs, it answers both commands (`web_client.py`), with the same output.
+While `web_server.py` runs, it answers both commands (`web_client.py`), with the same output. A host
+that refused every one of its last requests is not asked again for a while (`web_queue.Queue.refuses`).
 
 `StoreClient` is the `httpx.Client` the lanes' client factories return (`opus_audit/quotes.http_client`,
 `research_web.client`, `l5/web.client`, `wc/answers.Client`, `fields/harvest.open_client`), so every
@@ -369,6 +370,11 @@ def read(
     if cached is not None:
         return cached
     kept = client.store.load(url)
+    if kept is None and (refused := client.queue.refuses(httpx.URL(url).host)) is not None:
+        raise NotRead(
+            f"{refused}: none of its pages can be read here now. Take another source; that a host "
+            "refuses is no finding about the site"
+        )
     response = client.get(url) if kept is None else kept.response()
     if response.status_code != 200:
         raise NotRead(f"HTTP {response.status_code} from {response.url}")

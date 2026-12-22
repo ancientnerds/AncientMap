@@ -73,6 +73,8 @@ DEFAULT_BLOCK_SECONDS = 60.0
 MAX_POLL_SECONDS = 5.0
 MIN_POLL_SECONDS = 0.05
 WAITER_GRACE_SECONDS = 15.0
+#: A host that refused so many requests in a row within that time is not asked for a reader's page.
+REFUSING_AFTER, REFUSING_SECONDS = 8, 6 * 3600.0
 #: How long a process waits for another one's write to the queue file.
 SQLITE_TIMEOUT_SECONDS = 60.0
 
@@ -313,6 +315,20 @@ class Queue:
                 "INSERT INTO requests VALUES (?, ?, ?, ?, ?, ?)",
                 (self._clock(), queue, host, url, status, refused),
             )
+
+    def refuses(self, host: str) -> str | None:
+        """Why no page of this host can be read here for now: none of its last `REFUSING_AFTER`
+        requests of the last hours was answered (401, 403, 429, 451, or no answer at all)."""
+        with self._write() as db:
+            last = db.execute(
+                "SELECT status FROM requests WHERE at > ? AND host = ? ORDER BY at DESC LIMIT ?",
+                (self._clock() - REFUSING_SECONDS, host, REFUSING_AFTER),
+            ).fetchall()
+        statuses = {status for (status,) in last}
+        if len(last) < REFUSING_AFTER or statuses - {None, 401, 403, 429, 451}:
+            return None
+        how = ", ".join(sorted("no answer" if s is None else f"HTTP {s}" for s in statuses))
+        return f"{host} refused each of the last {REFUSING_AFTER} requests of this machine ({how})"
 
     def status(self, *, last_refusals: int = 20) -> dict[str, Any]:
         """The queues with a waiter, a holder or a stop, the last hour's requests per host and the
