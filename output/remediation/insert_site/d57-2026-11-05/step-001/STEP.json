@@ -1,0 +1,101 @@
+{
+ "digest": "43a3a89cb85ac808e301993d7f59f6093cecee4d72a7e9eb3e75e97f7ba47db1",
+ "name_proposals": {
+  "Q189417": [
+   {
+    "evidence_count": 1,
+    "name": "Appian Way",
+    "proposal_id": "bbc446a4-1130-46ed-8954-a10f5c3745bb",
+    "qid": "Q189417",
+    "status": "not_a_place"
+   }
+  ],
+  "Q200441": [
+   {
+    "evidence_count": 4,
+    "name": "Antioch",
+    "proposal_id": "18d14c8c-0531-4cb8-9a21-c1a41af29c72",
+    "qid": "Q200441",
+    "status": "not_a_place"
+   }
+  ],
+  "Q213679": [
+   {
+    "evidence_count": 2,
+    "name": "Pella",
+    "proposal_id": "6c0fc410-4b25-4408-b2de-1fed25d627bd",
+    "qid": "Q213679",
+    "status": "not_a_place"
+   }
+  ],
+  "Q319242": [
+   {
+    "evidence_count": 1,
+    "name": "Caesarea Maritima",
+    "proposal_id": "9a3733f0-77a8-4d8d-a526-7d09d553108c",
+    "qid": "Q319242",
+    "status": "not_a_place"
+   }
+  ],
+  "Q5680": [
+   {
+    "evidence_count": 2,
+    "name": "Nineveh",
+    "proposal_id": "1c2fa837-1f4f-4661-9e8d-6870beaa07cb",
+    "qid": "Q5680",
+    "status": "not_a_place"
+   }
+  ],
+  "Q5715": [
+   {
+    "evidence_count": 4,
+    "name": "Memphis",
+    "proposal_id": "f64a1f57-c3e7-4840-8446-977c08477197",
+    "qid": "Q5715",
+    "status": "not_a_place"
+   }
+  ],
+  "Q6343": [
+   {
+    "evidence_count": 3,
+    "name": "Carthage",
+    "proposal_id": "3682c8cd-45e6-4495-8fe2-12496c8b5dbf",
+    "qid": "Q6343",
+    "status": "not_a_place"
+   }
+  ]
+ },
+ "notes": {},
+ "planned_at": "2026-12-22T01:28:54+00:00",
+ "probe": {
+  "retired": {
+   "country": "Japan",
+   "kind": "retired",
+   "lat": 24.435614420858442,
+   "lon": 123.01160647366301,
+   "name": "Yonaguni Monument",
+   "name_normalized": "yonaguni monument",
+   "qid": null,
+   "site_id": "01296632-a2a1-4610-a4a9-d0c3be77b788",
+   "source_record_id": "01296632-a2a1-4610-a4a9-d0c3be77b788"
+  },
+  "shown": {
+   "country": "France",
+   "kind": "shown",
+   "lat": 42.07188981410792,
+   "lon": 8.73689962552986,
+   "name": "Monte Lazzu",
+   "name_normalized": "monte lazzu",
+   "qid": "Q6904806",
+   "site_id": "000da27c-0797-4e58-a979-ae97b3d5016f",
+   "source_record_id": "000da27c-0797-4e58-a979-ae97b3d5016f"
+  }
+ },
+ "read_at": "2026-12-22 01:28:20.966349+00",
+ "refused": 0,
+ "rollback_stamp": "d57-2026-11-05_insert-site-s001-rollback",
+ "run": "d57-2026-11-05",
+ "run_stamp": "d57-2026-11-05_insert-site-s001",
+ "sites": 37,
+ "step": 1
+}
