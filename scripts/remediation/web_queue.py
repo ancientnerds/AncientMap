@@ -9,15 +9,15 @@ Wikimedia throttles this office's address from four parallel readers on (2026-10
 2026-12-21 every process paced itself alone: four agents with `curl` were four unsynchronised
 clients, so at most three agents could use the web. Here a request first gets a **turn**:
 
-* all Wikimedia hosts are two queues, the article pages (`WIKIMEDIA_PAGES`) and everything else
-  (`WIKIMEDIA`), every other host is its own;
+* all Wikimedia hosts are three queues, the pages its cache answers (`WIKIMEDIA_PAGES`), the media
+  files (`WIKIMEDIA_MEDIA`) and everything else (`WIKIMEDIA`), every other host is its own;
 * the turns of a queue start at least `INTERVAL_SECONDS` apart (`WIKIMEDIA_INTERVAL_SECONDS` there), in
   the order they were asked for, and one at a time - the next request is sent after the running one is
   answered, so what a holder does during its turn is done before the next one starts;
 * Wikimedia's own limits decide its pace (`Robot_policy` on wikitech and `Wikimedia_APIs/Rate_limits` on
   mediawiki.org, both read 2026-12-22): the Action API one request at a time, below 5 a second and 200
   a minute, 5 seconds of rest after an answer that took more than one; pages at `/wiki/<title>` below
-  20 a second and 10 at a time; the limits count all Wikimedia sites together;
+  20 a second and 10 at a time; media files 2 at a time; the limits count all Wikimedia sites together;
 * a throttle stops the queue for the whole machine (`Queue.block`): HTTP 429, any answer with a
   `Retry-After` (MediaWiki's `maxlag` answers one with HTTP 200), and Wikimedia's "respect our robot
   policy" 403, which is about the client and not about the page.
@@ -54,9 +54,10 @@ from requests.adapters import HTTPAdapter
 
 #: Seconds between the starts of two turns of one queue.
 INTERVAL_SECONDS = 1.0
-#: The same for a Wikimedia queue: at most 150 requests a minute from each of the two.
+#: The same for a Wikimedia queue: at most 150 requests a minute from each.
 WIKIMEDIA_INTERVAL_SECONDS = 0.4
-#: An answer of the Action API that took longer than this is followed by that long a rest.
+#: An answer of the Action API that took longer than this is followed by that long a rest. What counts
+#: is the server's time (`_TimedConnection`): on a busy machine the connection alone takes a second.
 SLOW_SECONDS, SLOW_REST_SECONDS = 1.0, 5.0
 #: How long a request waits for its turn, throttles included, before it says so.
 WAIT_SECONDS = 600.0
@@ -71,9 +72,11 @@ WAITER_GRACE_SECONDS = 15.0
 #: How long a process waits for another one's write to the queue file.
 SQLITE_TIMEOUT_SECONDS = 60.0
 
-#: The queue of every Wikimedia host, and the one of its article pages, which its cache answers.
-WIKIMEDIA, WIKIMEDIA_PAGES = "wikimedia", "wikimedia pages"
-_WIKIMEDIA_QUEUES = (WIKIMEDIA, WIKIMEDIA_PAGES)
+#: The queue of Wikimedia's API, the one of the pages its cache answers and the one of its files.
+WIKIMEDIA, WIKIMEDIA_PAGES, WIKIMEDIA_MEDIA = "wikimedia", "wikimedia pages", "wikimedia media"
+_WIKIMEDIA_QUEUES = (WIKIMEDIA, WIKIMEDIA_PAGES, WIKIMEDIA_MEDIA)
+#: A page at `/wiki/`: an article, or the data of a Wikidata item; no other special page.
+_CACHED_PAGE = re.compile(r"/wiki/(?!Special:)|/wiki/Special:EntityData/")
 _WIKIMEDIA_HOST = re.compile(
     r"(?:^|\.)(?:wikipedia|wikimedia|wikidata|wiktionary|wikisource|wikivoyage|wikibooks|wikiquote|"
     r"wikinews|wikiversity|mediawiki|wikimediafoundation)\.org\Z"
@@ -128,11 +131,14 @@ def queue_of(host: str) -> str:
 
 
 def queue_for(url: httpx.URL) -> str:
-    """The queue a request waits in: its host's, and for an article page of a wiki (`/wiki/<title>`
-    without a query, no special page) the one of the pages."""
+    """The queue a request waits in: its host's; at Wikimedia the one of the files, of the pages (without
+    a query: with one the cache does not answer) or of everything else."""
     queue = queue_of(url.host)
-    page = url.path.startswith("/wiki/") and not url.path.startswith("/wiki/Special:")
-    return WIKIMEDIA_PAGES if queue == WIKIMEDIA and page and not url.query else queue
+    if queue != WIKIMEDIA:
+        return queue
+    if url.host == "upload.wikimedia.org":
+        return WIKIMEDIA_MEDIA
+    return WIKIMEDIA_PAGES if _CACHED_PAGE.match(url.path) and not url.query else WIKIMEDIA
 
 
 def _utc(stamp: float) -> str:
@@ -332,7 +338,7 @@ class Queue:
                 )
             )
             wikimedia = db.execute(
-                "SELECT count(*) FROM requests WHERE at > ? AND queue IN (?, ?)",
+                "SELECT count(*) FROM requests WHERE at > ? AND queue IN (?, ?, ?)",
                 (now - 3600, *_WIKIMEDIA_QUEUES),
             ).fetchone()[0]
             refusals = db.execute(
@@ -380,12 +386,32 @@ def throttle(response: httpx.Response, queue: str, now: float) -> float | None:
     return DEFAULT_BLOCK_SECONDS if response.status_code == 429 or policy else None
 
 
+class _TimedConnection(urllib3.connection.HTTPSConnection):
+    """Notes on its answer how long the server took: from the request, which a pool sends when the
+    connection stands, to the answer's head."""
+
+    def request(self, *args: Any, **kwargs: Any) -> None:
+        self._asked = time.monotonic()
+        super().request(*args, **kwargs)
+
+    def getresponse(self) -> urllib3.HTTPResponse:
+        answer = super().getresponse()
+        answer.server_seconds = time.monotonic() - self._asked
+        return answer
+
+
+class _TimedPool(urllib3.HTTPSConnectionPool):
+    ConnectionCls = _TimedConnection
+
+
 class RequestsWire(httpx.BaseTransport):
     """One request over `requests`' own connection pool: no redirect, no cookie jar, the headers of
     the httpx client. Its failures are httpx's, so a caller knows one family of errors."""
 
     def __init__(self) -> None:
         self._adapter = HTTPAdapter()
+        manager = self._adapter.poolmanager
+        manager.pool_classes_by_scheme = {**manager.pool_classes_by_scheme, "https": _TimedPool}
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         limits = request.extensions.get("timeout", {})
@@ -417,7 +443,14 @@ class RequestsWire(httpx.BaseTransport):
             raise httpx.RemoteProtocolError(str(exc), request=request) from exc
         headers = list(answer.raw.headers.items())
         answer.close()
-        return httpx.Response(answer.status_code, headers=headers, content=body, request=request)
+        timed = getattr(answer.raw, "server_seconds", None)  # plain http is not timed
+        return httpx.Response(
+            answer.status_code,
+            headers=headers,
+            content=body,
+            request=request,
+            extensions={} if timed is None else {"server_seconds": timed},
+        )
 
     def close(self) -> None:
         self._adapter.close()
@@ -453,7 +486,6 @@ class QueuedTransport(httpx.BaseTransport):
             try:
                 left = deadline - self._clock()
                 with self.queue.turn(queue, interval=interval, wait_seconds=left):
-                    asked = self._clock()
                     try:
                         response = self.wire.handle_request(request)
                         response.read()
@@ -471,7 +503,7 @@ class QueuedTransport(httpx.BaseTransport):
                     elif (
                         ours
                         and request.url.path.endswith("/api.php")
-                        and self._clock() - asked > SLOW_SECONDS
+                        and response.extensions.get("server_seconds", 0.0) > SLOW_SECONDS
                     ):
                         self.queue.block(queue, SLOW_REST_SECONDS, "a slow answer of the API")
                     self.queue.log(queue, host, url, response.status_code, refused)

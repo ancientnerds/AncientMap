@@ -303,12 +303,14 @@ class TestTheQueue:
         ("urls", "queue"),
         [
             (["https://en.wikipedia.org/wiki/A", "https://commons.wikimedia.org/wiki/File:A.jpg",
-              "https://www.wikidata.org/wiki/Q1"], WQ.WIKIMEDIA_PAGES),
-            (["https://en.wikipedia.org/w/api.php?a=1", "https://upload.wikimedia.org/a.jpg",
-              "https://www.wikidata.org/wiki/Special:EntityData/Q1.json",
+              "https://www.wikidata.org/wiki/Special:EntityData/Q1.json"], WQ.WIKIMEDIA_PAGES),
+            (["https://en.wikipedia.org/w/api.php?a=1", "https://en.wikipedia.org/w/index.php?b=1",
+              "https://www.wikidata.org/wiki/Special:Search",
               "https://en.wikipedia.org/wiki/A?action=raw"], WQ.WIKIMEDIA),
+            (["https://upload.wikimedia.org/a.jpg", "https://upload.wikimedia.org/b.jpg"],
+             WQ.WIKIMEDIA_MEDIA),
         ],
-        ids=["pages", "the rest"],
+        ids=["pages", "the rest", "files"],
     )  # fmt: skip
     def test_the_turns_of_a_wikimedia_queue_keep_its_published_pace(
         self, tmp_path: Path, urls: list[str], queue: str
@@ -342,20 +344,20 @@ class TestTheQueue:
             client.get(ARTICLE + "_2")
 
     @pytest.mark.parametrize(("took", "rest"), [(0.9, 0.0), (1.2, 5.0)])
-    def test_after_a_slow_answer_of_the_api_it_rests(
+    def test_after_an_answer_the_api_was_slow_with_it_rests(
         self, tmp_path: Path, took: float, rest: float
     ) -> None:
         clock, at = Clock(), []
 
         def web(request: httpx.Request) -> httpx.Response:
             at.append(clock.now)
-            clock.sleep(took)
-            return httpx.Response(200, html=HTML)
+            clock.sleep(3.0)  # a busy machine's connection is no work of the server
+            return httpx.Response(200, html=HTML, extensions={"server_seconds": took})
 
         with client_on(tmp_path, web, clock) as client:
             for number in range(2):
                 client.get(f"https://www.wikidata.org/w/api.php?a={number}")
-        assert at[1] - at[0] == pytest.approx(took + rest, abs=0.2)
+        assert at[1] - at[0] == pytest.approx(3.0 + rest, abs=0.2)
 
     def test_another_host_does_not_wait_for_wikimedia(self, tmp_path: Path) -> None:
         clock = Clock()
