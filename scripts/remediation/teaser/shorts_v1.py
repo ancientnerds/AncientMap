@@ -735,19 +735,21 @@ _HEDGES = (
     "about",
     "around",
     "circa",
-    "some",
 )
 
 
 def seed_defect(card: str, site: C.Basis, kind: str) -> str:
     """`card` with one seeded flaw of `kind`; `ValueError` when the card has nothing to flaw that
-    way (no hedge to remove, no numeral to move)."""
+    way (no hedge of the description to remove, no numeral to move)."""
     if kind == "hedge":
+        # Only a hedge the fact basis states too, on the same word. A card is free to be more careful
+        # than its sentences ("some of the arch stones may be Roman" for "retains Roman voussoirs"):
+        # without that hedge it is right, and a checker who passes it has missed nothing.
         for hedge in _HEDGES:
-            pattern = re.compile(rf"\b{re.escape(hedge)}\b ?", re.IGNORECASE)
-            if pattern.search(card):
-                return pattern.sub("", card, count=1)
-        raise ValueError("no hedge in the card to remove")
+            for found in re.finditer(rf"\b{re.escape(hedge)} (?P<next>\w+)", card, re.IGNORECASE):
+                if re.search(rf"\b{re.escape(found.group(0))}\b", site.grounding(), re.IGNORECASE):
+                    return card[: found.start()] + card[found.start("next") :]
+        raise ValueError("no hedge in the card to remove that the description states")
     if kind == "superlative":
         return f"{card} It is the oldest known example of its kind in the world."
     if kind == "unknown":

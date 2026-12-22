@@ -581,13 +581,27 @@ class TestThin:
 
 
 # ------------------------------------------------------------------------------ the canary
+def hedged(sentence: str) -> SV.ShortsBasis:
+    """The site with one more sentence, which states a hedge."""
+    return SV.shorts_basis(
+        site_id=SITE.site_id,
+        name=SITE.name,
+        country=SITE.country,
+        description=f"{DESCRIPTION} {sentence}",
+        alt_names=["Sleeping Ox Fort", "Fort"],
+        pool_images=8,
+        image_titles=["Basalt wall.jpg", "Gate passage.jpg"],
+    )
+
+
 class TestTheCanary:
     @pytest.mark.parametrize("kind", SV.DEFECT_KINDS)
     def test_each_seeded_defect_breaks_the_card_in_one_way(self, kind: str) -> None:
-        card = (
-            BASE.replace("The fort burned", "The fort possibly burned") if kind == "hedge" else BASE
-        )
-        flawed = SV.seed_defect(card, SITE, kind)
+        card, site = BASE, SITE
+        if kind == "hedge":
+            card = BASE.replace("The fort burned", "The fort possibly burned")
+            site = hedged("The fort possibly burned in 1200 BC.")
+        flawed = SV.seed_defect(card, site, kind)
         assert flawed != card
         if kind == "superlative":
             assert "oldest" in flawed
@@ -616,9 +630,24 @@ class TestTheCanary:
     def test_the_hedge_defect_removes_the_hedge(self) -> None:
         card = "The fort is possibly older than the wall, and roughly half is lost."
         assert (
-            SV.seed_defect(card, SITE, "hedge")
+            SV.seed_defect(card, hedged("The fort is possibly older than the wall."), "hedge")
             == "The fort is older than the wall, and roughly half is lost."
         )
+
+    def test_a_hedge_only_the_card_states_is_no_defect_when_it_goes(self) -> None:
+        """Run wb-shorts-c2-2026-12-22, batch check2-001: the canary was a right card, and two checkers
+        who passed it had their batch voided."""
+        site = hedged(
+            "The bridge retains Roman voussoirs near the left bank, about 5 km from the town."
+        )
+        for card in (
+            "Some of the arch stones near the left bank are possibly Roman work.",
+            "The bridge stands about halfway along the road.",  # the hedge is another fact's
+            "Some of the arch stones are Roman work.",
+        ):
+            with pytest.raises(ValueError, match="no hedge"):
+                SV.seed_defect(card, site, "hedge")
+            assert SV.canary_card(card, site, 0)[0] == "superlative"
 
     def test_the_canary_rotates_through_the_defects_and_skips_the_ones_that_do_not_apply(
         self,
