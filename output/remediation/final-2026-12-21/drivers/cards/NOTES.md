@@ -61,3 +61,14 @@
 2026-12-22T02:21:54Z wb-shorts-c2-2026-12-22 check2 exported again: canary of check2-001 (hedge only the card stated) was a right card; old round in handoff/superseded-2026-12-22
 2026-12-22T02:30:58Z wb-shorts-c2-2026-12-22 imported check2: {"answers": 13, "canaries": 2, "stage": "check2"}
 2026-12-22T02:31:04Z wb-shorts-c2-2026-12-22 exported verify: 226 questions
+2026-12-22T04:47:05Z wb-shorts-c1-2026-12-21 imported verify: {"answers": 190, "stage": "verify"}
+2026-12-22T04:59:11Z wb-shorts-c1-2026-12-21 imported verify: {"answers": 190, "stage": "verify"}
+2026-12-22T05:11:04Z wb-shorts-c1-2026-12-21 imported verify: {"answers": 190, "stage": "verify"}
+2026-12-22T05:22:38Z wb-shorts-c1-2026-12-21 imported verify: {"answers": 190, "stage": "verify"}
+2026-12-22T05:33:56Z wb-shorts-c1-2026-12-21 imported verify: {"answers": 190, "stage": "verify"}
+2026-12-22T05:33:56Z wb-shorts-c1-2026-12-21 verify: 1 page(s) still failing after 4 tries, going on
+2026-12-22T05:34:02Z wb-shorts-c1-2026-12-21 exported rewrite-v: 88 questions
+2026-12-22T05:48:00Z wb-shorts-c1-2026-12-21 imported rewrite-v: {"answers": 88, "mechanical_failures": 0, "stage": "rewrite-v", "undrawable": 0}
+2026-12-22T05:48:07Z wb-shorts-c1-2026-12-21 exported check-v: 60 questions
+2026-12-22T05:54:59Z wb-shorts-c1-2026-12-21 imported check-v: {"answers": 60, "canaries": 6, "stage": "check-v"}
+2026-12-22T05:55:04Z wb-shorts-c1-2026-12-21 exported verify2: 54 questions

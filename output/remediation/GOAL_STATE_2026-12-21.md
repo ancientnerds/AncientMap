@@ -2,6 +2,23 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
+## 2026-12-22 06:00 UTC
+
+- **Written to production today, 0 deviations each** (drill of the day passed 04:50): the 37 new sites, hidden
+  (`d57-2026-11-05_insert-site-s001`); D13 wave `2026-12-22` (10 sites: links, names, aliases; point, type, picture,
+  card and text still to follow, lists `waves/2026-12-22/HANDOFF_*.jsonl`); D59 INSERT wave (73 pictures; small copies
+  made). `final-2026-12-21/LEDGER.jsonl` holds the closings.
+- **Texts**: C `wcl-2026-12-22` built with N=4800 (122 sites), its judge runs (`wf_ca22b727-cba`); then Write, then the
+  nine sites of `runs/wn-2026-12-22-p4/AFTER_C.txt` get reasons of their own (their text changes with C). m1 (8 moved
+  records, 59 sentences) in verify (`wf_4334090c-f28`); a1 (49 batches) and the 37 new sites (8 batches) in write;
+  b1 (16 batches) and p4 (6 batches: Axum, El Paraíso, Easter Island and others whose text never says what the site is)
+  exported, no fleet yet. Since 8c517fa a text that does not read as one is replaced whatever its lane.
+- **ids**: leads complete (922 sites); pilot `handoff/ids-web-r1` exported (5 batches, 25 sites), no fleet yet.
+- **Cards**: c1 in verify2; c2 and c3 in verify. **Fields**: b0002 to b0120 in two fleets; b0121 to b0184 not started.
+  **D13**: r2 45 of 87. **Pictures**: A7 35 of 42; part C stage 01 waits for the Commons search.
+- **Disk**: proven that Windows' shadow copies take the space (event log `volsnap`), each up to its limit, because the
+  WSL disk changes all the time. C: 19 GB. No new fleet below 20 GB, only the next round of started work; stop below 15.
+
 ## 2026-12-22 04:30 UTC
 
 - **Web access runs through one page server now** (`web_server.py`, background task; address in
