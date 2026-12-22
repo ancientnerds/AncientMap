@@ -87,6 +87,12 @@ def flawed(row: Mapping[str, Any]) -> list[int]:
     return sorted({part["n"] for part in row["findings"] if "n" in part})
 
 
+def not_standing(row: Mapping[str, Any], of: int) -> list[int]:
+    """The sentences a new text need not match: those with a finding, and every one of the `of` when
+    the text as a whole does not read as one."""
+    return list(range(1, of + 1)) if row.get("coherent") is False else flawed(row)
+
+
 def reason(row: Mapping[str, Any], of: int) -> str:
     """Why the text is replaced, in one line."""
     numbers = flawed(row)

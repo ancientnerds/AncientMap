@@ -1159,8 +1159,9 @@ independent.
 
 ### 12.8 A flawed text is replaced, not patched (decision O34, 2026-12-22)
 
-The chain of 12.7 over sites that **have** a text of lane L or N, or one under 300 characters of any lane. The old text
-stays live until the new one is written; the write is one journalled change old to new.
+The chain of 12.7 over sites that **have** a text of lane L or N, or of any other lane one under 300 characters or one
+of which no sentence stands. The old text stays live until the new one is written; the write is one journalled change
+old to new.
 
     $C replace-sites --run-dir $RUNS/$R --findings F --review REVIEW.jsonl [--thin] --out LIST    # LIST, LIST.reasons.jsonl, LIST.report.json
     $C export --run-dir $RUNS/$R --handoff $H/$R-w --wn --sites LIST --replace LIST.reasons.jsonl [--leads L]
@@ -1168,9 +1169,12 @@ stays live until the new one is written; the write is one journalled change old 
 
 - **The reasons** (`{site_id, desc_sha256, reason, flawed}`, one row per listed site) say why the text is replaced and
   which of its sentences have a finding. `replace-sites` writes them from the site review's description findings
-  (and, with `--thin`, for every other text under 300 characters); another source writes the same four keys.
+  (and, with `--thin`, for every other text under 300 characters); another source writes the same four keys. A text
+  that does not read as one is listed with **every** sentence in `flawed`: no sentence of it stands as a description,
+  so the new text has only the floor of two to pass, and a longer Wikipedia-based text is replaced as well (a list run
+  drops sentences and cannot make a text of them that says what the site is).
 - **Refused, by reason:** `text-changed-since` (the reason was written about another text), `phase4-text` and
-  `unclaimed-text` (300 characters and more: a list run repairs them), `too-many-sound-sentences` (more than the
+  `unclaimed-text` (300 characters and more with a sentence that stands: a list run repairs them), `too-many-sound-sentences` (more than the
   eight a new text may have), and what no list run can read (11.1; an enriched text is `enriched-text`).
 - **The bar:** the new text needs at least as many judged sentences as the old one has without a finding, else
   `fewer-than-the-old-text` and nothing is written. The writer is told the bar (never under two) and, apart from it, how

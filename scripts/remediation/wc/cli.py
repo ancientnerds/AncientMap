@@ -580,10 +580,11 @@ def _classify_replaced(
     excluded: set[str],
     earlier: set[str],
 ) -> tuple[str | None, str | None, tuple[str, ...]]:
-    """Decision O34's population: a text of lane L or N, or one under 300 characters of any lane. What
-    no site-list run can read is not replaced either (`_classify`). A longer text copied from an
-    article is repaired sentence by sentence, and a text with more sound sentences than a new one may
-    have would stay in any case."""
+    """Decision O34's population: a text of lane L or N, and of any other lane one under 300
+    characters or one of which no sentence stands. What no site-list run can read is not replaced
+    either (`_classify`). A longer text copied from an article is repaired sentence by sentence as
+    long as one of its sentences stands, and a text with more sound sentences than a new one may have
+    would stay in any case."""
     reason, marking, sentences = _classify(
         row, site, excluded=excluded, earlier=earlier, kind=KIND_LIST, named=True
     )
@@ -591,9 +592,10 @@ def _classify_replaced(
         return reason, None, ()
     if M.text_sha256(str(site.description)) != replaced["desc_sha256"]:
         return "text-changed-since", None, ()
-    if marking not in REPLACEABLE and not E.is_thin(str(site.description)):
+    standing = len(sentences) - len(replaced["flawed"])
+    if marking not in REPLACEABLE and standing and not E.is_thin(str(site.description)):
         return f"{marking}-text", None, ()
-    if len(sentences) - len(replaced["flawed"]) > A2.MAX_SENTENCES:
+    if standing > A2.MAX_SENTENCES:
         return "too-many-sound-sentences", None, ()
     return None, marking, sentences
 
@@ -4383,14 +4385,16 @@ def cmd_replace_sites(
         if site_id not in found and not (thin and short):
             continue
         said = [f"under {E.THIN_CHARS} characters"] if short else []
+        flawed: list[int] = []
         if site_id in found:
             of = len(wc4.checked_sentences(row["description"]))
             said = [RV.reason(found[site_id], of), *said]
+            flawed = RV.not_standing(found[site_id], of)
         reasons[site_id] = {
             "site_id": site_id,
             "desc_sha256": row["description_sha256"],
             "reason": "; ".join(said),
-            "flawed": RV.flawed(found[site_id]) if site_id in found else [],
+            "flawed": flawed,
         }
     asked, listed = population(
         list(rows.values()),

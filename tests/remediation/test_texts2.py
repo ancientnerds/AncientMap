@@ -85,6 +85,8 @@ def test_the_new_texts_are_pinned() -> None:
 # ------------------------------------------------------------------------------ the review's findings
 MARCH, WEB, FEW, SHORT = FX.SITE_A, WX.SITE_N, FX.SITE_B, FX.SITE_C
 OLD_RAW = FX.legacy_raw(FX.TEXT_A)
+#: Four sentences, the second with a finding: three stand, one more than the new text will have.
+TEXT_FEW = f"{FX.TEXT_A} The complex keeps three carved blocks in its western court today."
 
 
 def finding(
@@ -150,7 +152,7 @@ def build_replacements(root: Path) -> dict[str, Any]:
     rows = [
         FX.row(MARCH, FX.TEXT_A, raw_data=OLD_RAW),
         FX.row(WEB, web_text, raw_data=web_raw),
-        FX.row(FEW, FX.TEXT_A, raw_data=OLD_RAW),
+        FX.row(FEW, TEXT_FEW, raw_data=FX.legacy_raw(TEXT_FEW)),
         FX.row(SHORT, WX.P4_TEXT, raw_data=WX.p4_site_raw()),
     ]
     run = _start(root, "wn-replace", rows)
@@ -158,9 +160,9 @@ def build_replacements(root: Path) -> dict[str, Any]:
         root / "findings.jsonl",
         finding(MARCH, FX.TEXT_A, {2: ("contradicted", "They date to approximately 3150 BC.")}),
         finding(WEB, web_text, {3: ("unsupported", "")}),
-        finding(FEW, FX.TEXT_A, {}, coherent=False),
+        finding(FEW, TEXT_FEW, {2: ("contradicted", "They date to approximately 3150 BC.")}),
     )
-    review = _review(root / "REVIEW.jsonl", {MARCH: FX.TEXT_A, WEB: web_text, FEW: FX.TEXT_A})
+    review = _review(root / "REVIEW.jsonl", {MARCH: FX.TEXT_A, WEB: web_text, FEW: TEXT_FEW})
     listing = root / "replace.txt"
     listed = cli.cmd_replace_sites(run, found, listing, review=review, thin=True)
     handoff = _replace_export(root, run, listing)
@@ -185,8 +187,8 @@ def build_replacements(root: Path) -> dict[str, Any]:
 def chain(tmp_path_factory) -> dict[str, Any]:
     """Four texts on the page: MARCH (lane L, one bad sentence of three) is replaced and loses one new
     sentence to the judge; WEB (lane N, one bad of three) is doubted, repaired and replaced; SHORT (a
-    lane-W text under 300 characters) is replaced; FEW (lane L, nothing but its flow is bad) gets a
-    text the judge leaves with two sentences against its three: the old one stays."""
+    lane-W text under 300 characters) is replaced; FEW (lane L, one bad of four) gets a text
+    the judge leaves with two sentences against its three sound ones: the old one stays."""
     root = tmp_path_factory.mktemp("o34")
     cache = root / "wiki_cache"
     cache.mkdir()
@@ -225,10 +227,9 @@ def test_the_list_names_what_is_replaced_and_why(chain) -> None:
     listed = chain["listed"]
     assert listed["sites"] == 4 and listed["by_marking"] == {"L": 2, "phase4": 1, "web": 1}
     reasons = {r["site_id"]: r for r in read_jsonl(chain["root"] / "replace.txt.reasons.jsonl")}
-    assert reasons[MARCH]["flawed"] == [2] and reasons[FEW]["flawed"] == []
+    assert reasons[MARCH]["flawed"] == [2] and reasons[FEW]["flawed"] == [2]
     assert reasons[SHORT]["reason"] == "under 300 characters"
     assert "a review noted 1 of its 3 sentences (contradicted)" in reasons[MARCH]["reason"]
-    assert "the text does not read as one (two texts in one)" in reasons[FEW]["reason"]
 
 
 def test_the_writer_sees_the_old_text_and_the_bar_it_has_to_pass(chain) -> None:
@@ -299,7 +300,7 @@ def test_the_write_is_one_journalled_change_old_to_new_and_is_accepted(
     assert WC4.strip_markers(db.sites[WEB].description) == " ".join(
         [OX.S1, OX.S2_BOTH, OX.S3, OX.S4]
     )
-    assert db.sites[FEW].description == FX.TEXT_A
+    assert db.sites[FEW].description == TEXT_FEW
     accepted = WNW._accept_output(
         tmp_path,
         capsys,
@@ -418,6 +419,31 @@ def test_a_replacement_run_says_why_and_never_guesses(chain, tmp_path) -> None:
 
 def _long(raw: Any) -> str:
     return " ".join(f"The complex keeps {n} carved blocks in its western court today." for n in raw)
+
+
+def test_a_text_that_does_not_read_as_one_has_no_sentence_that_stands(tmp_path) -> None:
+    """A long Wikipedia-based text is repaired sentence by sentence while one of them stands; one that
+    never says what the site is has none, and is replaced like a text of lane L."""
+    blocks = ", ".join(f"a carved block with {n} spirals" for n in range(10, 20))
+    long = WX.P4_TEXT.replace("in 1915 [1].", f"in 1915, who found {blocks} [1].")
+    assert not E.is_thin(long)
+    raw = WX.p4_site_raw(long)
+    rows = [FX.row(site, long, raw_data=raw) for site in (WEB, SHORT)]
+    rows.append(FX.row(MARCH, FX.TEXT_A, raw_data=OLD_RAW))
+    run = _start(tmp_path, "wn-whole", rows)
+    found = _findings(
+        tmp_path / "f.jsonl",
+        finding(WEB, long, {}, coherent=False),
+        finding(SHORT, long, {1: ("stale", "q")}),
+        finding(MARCH, FX.TEXT_A, {}, coherent=False),
+    )
+    review = _review(tmp_path / "R.jsonl", {WEB: long, SHORT: long, MARCH: FX.TEXT_A})
+    report = cli.cmd_replace_sites(run, found, tmp_path / "out.txt", review=review)
+    assert report["by_marking"] == {"L": 1, "phase4": 1}
+    assert report["refused"] == {"phase4-text": [SHORT]}
+    rows_of = {r["site_id"]: r for r in read_jsonl(tmp_path / "out.txt.reasons.jsonl")}
+    assert rows_of[WEB]["flawed"] == rows_of[MARCH]["flawed"] == [1, 2, 3]
+    assert rows_of[WEB]["reason"] == "the text does not read as one (two texts in one)"
 
 
 def test_what_is_not_replaced_is_named(tmp_path) -> None:
