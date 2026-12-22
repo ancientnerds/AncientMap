@@ -11763,8 +11763,8 @@ TEASER_SHORTS_CASES: list[Case] = [
             ),
             (
                 "the canary removes the first hedge it finds",
-                '                return pattern.sub("", card, count=1)',
-                "                return card",
+                '                    return card[: found.start()] + card[found.start("next") :]',
+                "                    return card",
                 "test_the_hedge_defect_removes_the_hedge",
             ),
         )
