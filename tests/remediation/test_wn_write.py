@@ -616,6 +616,17 @@ def test_an_allowed_stamp_between_two_own_writes_of_a_cell_is_bridged(
     assert any(d.startswith("CHANGED LATER") and "wrote between" in d for d in foreign)
     assert any(d.startswith("PLANNED TWICE") for d in foreign)
 
+    # the second own write still waits for its step (2026-12-22): the allowed run ends at the live
+    # value, which is what the waiting row was planned from
+    production.journal = [e for e in production.journal if ":p4wc-4002:" not in e["run_stamp"]]
+    production.sites[FX.SITE_C].update(description="Between.", raw_data=None)
+    waiting = result(("wb-other-s%",))
+    assert waiting.deviations == [] and waiting.untouched == 2
+    assert any(d.startswith("PLANNED TWICE") for d in result(()).deviations)
+    production.sites[FX.SITE_C]["description"] = "Moved."
+    moved = result(("wb-other-s%",)).deviations
+    assert any(d.startswith("PLANNED TWICE") for d in moved)
+
 
 def test_taking_the_wn_text_back_leaves_the_clear_standing_and_the_acceptance_clean(
     tmp_path, capsys, monkeypatch

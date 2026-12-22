@@ -124,8 +124,8 @@ Go to **Write** with `RS="$R"`.
 
 ## Write (all three; one writer on lane `p4wc` at a time, the day's backup and drill done)
 
-    RS="$R"; ADD=""; for r in $RS; do ADD="$ADD $RUNS/$r/WC4.jsonl"; done      # every run with plan.batches > 0
-    PLANS=$($ST --plans-only --add $ADD)                                        # the chain, the plain WC pilot first
+    RS="$R"; ADD=""; for r in $RS; do ADD="$ADD --add $RUNS/$r/WC4.jsonl"; done      # every run with plan.batches > 0
+    PLANS=$($ST --plans-only $ADD)                                        # the chain, the plain WC pilot first
     $G $PLANS             > $D/logs/$R-dry.log 2>&1;      tail -12 $D/logs/$R-dry.log        # WRITE_EXIT=0
     $SLOT --stamp "phase4wc:p4wc-*" -- $G $PLANS --rehearse  > $D/logs/$R-rehearse.log 2>&1; tail -8  $D/logs/$R-rehearse.log   # every open batch rehearsed
     $SLOT --stamp "phase4wc:p4wc-*" -- $G $PLANS --apply --step 100 > $D/logs/$R-apply-1.log 2>&1; tail -8 $D/logs/$R-apply-1.log

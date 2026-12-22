@@ -321,15 +321,20 @@ def accept4(
 
         for index in indexes:
             before, after = written_as(rows[index - 1]), written_as(rows[index])
+            # The later row may still wait for its step (2026-12-22, lane plan step 35): then the
+            # allowed run has to end at the live value, and that has to be the row's old value.
+            waits = after is None and not complete
+            until = canonical(key[0], key[1], rows[index]["old_value"])
+            end = len(chain) if after is None else ids_in_chain.index(after.id)
             bridged = (
                 before is not None
-                and after is not None
-                and ids_in_chain.index(before.id) < ids_in_chain.index(after.id)
+                and (after is not None or (waits and live.get(key) == until))
+                and ids_in_chain.index(before.id) < end
                 and superseding(
                     key,
-                    chain[ids_in_chain.index(before.id) + 1 : ids_in_chain.index(after.id)],
+                    chain[ids_in_chain.index(before.id) + 1 : end],
                     start=before.new,
-                    live=after.old,
+                    live=until,
                     allowed=allowed,
                     own_stamps=own_stamps,
                 )
