@@ -26,7 +26,8 @@ that fails a gate is **held** with its reason and asked again (two re-asks at mo
 
 **Two contracts.** A context without `contract` is the first question's (the gold labelling
 `ident-retarget-1`), whose target needs both an item and an English article; its prompt, answer shape
-and rules are kept as they were. A new context carries `CONTRACT` (`d13-v2`), which adds:
+and rules are kept as they were. A new context carries `CONTRACT` (`d13-v3`; the pilot's 20 sites
+were asked as `d13-v2`, `PILOT_CONTRACT`), which adds:
 
 * **D83**: `qid` and `enwiki_title` may be null. An ancient site without either is named and placed by
   quotes: its `source_url` is the scholarly page, a name quote comes from that page, and the
@@ -40,6 +41,10 @@ and rules are kept as they were. A new context carries `CONTRACT` (`d13-v2`), wh
 * **`modern_text`**, for every verdict: a clause of the stored description (shown whole, not the
   export's first 600 characters) that is about the modern place, or null. A record that is kept with
   such a text goes to the text and picture lanes.
+* since `d13-v3`, from the check of the pilot: the shown records within `NEIGHBOUR_M` of the point are
+  merge candidates too (79 of 431 questions had one within a kilometre that was not listed); a target
+  may **keep the record's own name** when that is the site's English name and its item has none;
+  **`UNDECIDED`** is a verdict: no single ancient site can be proven, the site is held for the owner.
 * **`lead`**: what the offline site review said about the record's identity (`load_leads`), shown as
   a lead and never to the re-check.
 
@@ -107,9 +112,13 @@ from pipeline.utils.geo import haversine_distance  # noqa: E402
 LANE = "retarget"
 WEB, RECHECK = "retarget-web", "retarget-recheck"
 KEEP, RETARGET, RETIRE, MERGE = "KEEP", "RETARGET", "RETIRE", "MERGE"
-VERDICTS = (KEEP, RETARGET, RETIRE, MERGE)
+UNDECIDED = "UNDECIDED"
+VERDICTS = (KEEP, RETARGET, RETIRE, MERGE, UNDECIDED)
 #: The contract a new context names: the prompt, the answer keys and the target's rules.
-CONTRACT = "d13-v2"
+CONTRACT = "d13-v3"
+#: The contract of the pilot of 2026-12-22 (round r1 of both stages, imported): same keys and rules, an
+#: earlier wording of the question.
+PILOT_CONTRACT = "d13-v2"
 #: The source families that are no scholarly page: a target without an English article may not take
 #: its `source_url` from them, one without an item may not take its point from them either.
 #: The re-check is shown the page and asked about it: this list is what a machine can refuse.
@@ -123,12 +132,15 @@ ENWIKI = "https://en.wikipedia.org/wiki/"
 ENTITY_DATA = "https://www.wikidata.org/wiki/Special:EntityData/{}.json"
 QID_RE = re.compile(r"Q[1-9][0-9]*")
 NAME_CHARS = 500
+METRES_PER_DEGREE = 110_500.0  # of latitude, at its shortest
 #: L5's position gate: the item (or its article) must lie within 1 km of the coordinates given.
 GATE_M = QR.GATE_M
 #: The ancient site may lie this far from the stored point of a modern-town record. Further away,
 #: the record's point is a coordinate question (lane wd5), not a re-target.
 MAX_MOVE_M = 25_000.0
-#: Merge candidates: curated records within this distance whose names look alike (the export's pairs).
+#: Merge candidates: every shown record this near, whatever its name ("Hisarya" is Diocletianopolis),
+#: but no more than the nearest `NEIGHBOURS` of a dense place.
+NEIGHBOUR_M, NEIGHBOURS = 3_000.0, 12
 ANSWER_KEYS = frozenset({"site_id", "verdict", "why", "quotes", "target", "merge_with"})
 ANSWER_KEYS_V2 = ANSWER_KEYS | {"modern_text"}
 TARGET_KEYS = ("name", "qid", "enwiki_title", "source_url", "coordinates")
@@ -146,9 +158,11 @@ def merge_candidates(
     shared: Sequence[Mapping[str, Any]],
     pairs: Sequence[Mapping[str, Any]],
     names: Mapping[str, str],
+    near: Sequence[tuple[float, str]] = (),
 ) -> list[dict[str, Any]]:
-    """The records a MERGE may name: those carrying one of this record's items (`shared_with`) and
-    those within 300 m with a similar name (the export's `pairs`), nearest first."""
+    """The records a MERGE may name: those carrying one of this record's items (`shared_with`), those
+    within 300 m with a similar name (the export's `pairs`) and the `near` ones (`neighbours`),
+    nearest first."""
     found: dict[str, dict[str, Any]] = {}
     for other in shared:
         found[str(other["id"])] = {
@@ -169,7 +183,29 @@ def merge_candidates(
         entry["why"] = (entry["why"] + "; " if entry["why"] else "") + (
             f"{pair['metres']:.0f} m away with a similar name (trigram {pair['similarity']})"
         )
+    for metres, other in near:
+        entry = found.setdefault(
+            other, {"id": other, "name": names[other], "why": "", "metres": metres}
+        )
+        if not entry["why"]:
+            entry["why"] = f"{metres:.0f} m away"
     return sorted(found.values(), key=lambda c: (c["metres"] is None, c["metres"] or 0, c["id"]))
+
+
+def neighbours(
+    row: Mapping[str, Any], shown: Sequence[Mapping[str, Any]]
+) -> list[tuple[float, str]]:
+    """`(metres, id)` of the shown records nearest to `row`, within `NEIGHBOUR_M` (`NEIGHBOURS` at
+    most)."""
+    lat, lon = float(row["lat"]), float(row["lon"])
+    found = [
+        (metres, str(other["id"]))
+        for other in shown
+        if other["id"] != row["id"]
+        and abs(float(other["lat"]) - lat) * METRES_PER_DEGREE <= NEIGHBOUR_M
+        and (metres := _metres(lat, lon, float(other["lat"]), float(other["lon"]))) <= NEIGHBOUR_M
+    ]
+    return sorted(found)[:NEIGHBOURS]
 
 
 def site_context(
@@ -272,7 +308,13 @@ def web_questions(
                 by_id[sid],
                 funnel[sid],
                 ext.get(sid, {}),
-                merge_candidates(sid, funnel[sid]["shared_with"], exported.pairs, names),
+                merge_candidates(
+                    sid,
+                    funnel[sid]["shared_with"],
+                    exported.pairs,
+                    names,
+                    neighbours(by_id[sid], exported.shown),
+                ),
                 cache.get(sid, []),
                 exported.exported_at,
                 leads.get(sid),
@@ -399,8 +441,11 @@ It needs neither: a site that only a scholarly page names and places is a RETARG
 for what does not exist.
   RETIRE    nothing ancient is designated at or near the stored point: the record is the modern \
 place only.
-  MERGE     the ancient site is already another record of the map (the candidates above): this \
-record duplicates it. Give that record's id.
+  MERGE     the ancient site is already another record of the map (the candidates above; read what \
+each one is, a town and its ancient city often stand there under two names): this record duplicates \
+it. Give that record's id.
+  UNDECIDED the pages prove no single ancient site: the text names several, or none can be proven. Never \
+pick one by its distance. Name the candidates in "why" and what is missing; the owner decides.
 
 THE RULES
 1. A target names exactly the ancient site: the item, the article and the pages are about it - not \
@@ -422,6 +467,9 @@ item's entry is one, unless that title only redirects.
 (a bracketed qualifier such as "(Roman fort)" may be left off). With an item and no article, a label \
 or alias of the item in any language, the English one where it has one. Without an item, or when the \
 item has no name in Latin letters, the name the source_url page gives the site, quoted from that page. \
+Keep the record's own name when it is the site's English name already ("Stenseby Passage Grave", whose \
+item has a Danish label only): give it as it stands, with a quote that names the site. Never drop what \
+tells namesakes apart ("(Dar Kulayb)", ", Thrace"). \
 It is the public name on an English map: always in Latin letters, the English or usual transliterated \
 form. The quote holds the name word for word.
 5. source_url: the article's URL, or another page about exactly the ancient site. Without an article \
@@ -433,19 +481,24 @@ source_url. Quote that page.
 6. coordinates: decimal degrees of the ancient site, within {max_km} km of the stored point. Quote a \
 page that states them. Without an item every quote is the coordinate pair alone as the page prints it, \
 no other words in it (decimal degrees, or degrees and minutes with their N/S and E/W letters), within \
-1 km of the values you give, and the page is a scholarly one as in rule 5.
+1 km of the values you give, and the page is a scholarly one as in rule 5. The point is the site's: the \
+coordinates of the modern town or commune are not, and neither is a gazetteer's point given to a \
+kilometre or more.
 7. Every verdict carries at least one quote: verbatim text (whitespace may differ) of a page you \
 cite by its URL. The machine fetches every cited URL and does not count a verdict whose quote it \
 cannot find there. Never cite ancientnerds.com.
 8. modern_text, for every verdict: does the description above tell about the modern place - its \
 population, administration, economy, modern sights - instead of the ancient site? Then copy one \
 clause that does, word for word from the description above. null when it does not; a clause that only \
-says where the site lies does not count.
+says where the site lies does not count, but an opening "X is a town (village, municipality) in Y" \
+always does, for a KEEP too.
+9. A KEEP whose Wikidata item above is the modern place's: look for the site's own item, under its \
+ancient names too, and end "why" with "own item: Q..." when it has one.
 
 ANSWER with only this JSON object:
 {{
  "site_id": "{site_id}",
- "verdict": "KEEP | RETARGET | RETIRE | MERGE",
+ "verdict": "KEEP | RETARGET | RETIRE | MERGE | UNDECIDED",
  "why": "one or two sentences",
  "quotes": [{{"url": "https://...", "quote": "..."}}],
  "target": null,
@@ -588,7 +641,7 @@ def render_web(ctx: Mapping[str, Any], earlier: str | None = None) -> str:
 def _is_new(ctx: Mapping[str, Any]) -> bool:
     """Whether the question is asked under `CONTRACT`; a context without one is the first question's."""
     contract = ctx.get("contract")
-    if contract not in (None, CONTRACT):
+    if contract not in (None, PILOT_CONTRACT, CONTRACT):
         raise common.IdentityError(f"{ctx['site_id']}: unknown contract {contract!r}")
     return contract is not None
 
@@ -712,7 +765,10 @@ def parse_target(data: Any, ctx: Mapping[str, Any]) -> Target:
             f"target.name: {name.value!r} is not in Latin letters - give the English or usual "
             "transliterated form"
         )
-    if not any(Q.normalise(name.value) in Q.normalise(q["quote"]) for q in name.quotes):
+    kept = _is_new(ctx) and name.value == ctx["name"]  # the site's English name, on no page perhaps
+    if not kept and not any(
+        Q.normalise(name.value) in Q.normalise(q["quote"]) for q in name.quotes
+    ):
         raise AnswerError("target.name: a quote holds the name word for word")
     if url.value == ctx["source_url"]:
         raise AnswerError("target.source_url: it is the record's current source_url")
@@ -737,8 +793,9 @@ def parse_web(text: str, ctx: Mapping[str, Any]) -> Answer:
     if data["site_id"] != ctx["site_id"]:
         raise AnswerError(f"site_id {data['site_id']!r} is not this question's {ctx['site_id']}")
     verdict = data["verdict"]
-    if verdict not in VERDICTS:
-        raise AnswerError(f"verdict {verdict!r} is not one of {', '.join(VERDICTS)}")
+    verdicts = VERDICTS if new else [v for v in VERDICTS if v != UNDECIDED]
+    if verdict not in verdicts:
+        raise AnswerError(f"verdict {verdict!r} is not one of {', '.join(verdicts)}")
     why = A.text_of(data["why"], "why", max_chars=600)
     quotes = A.quotes_of(data["quotes"], "quotes", minimum=1)
     target = merge = None
@@ -814,6 +871,10 @@ def _quotes_found(
     return noted
 
 
+#: The machine's note on a target that keeps the record's name: the re-check judges it.
+KEPT_NAME = "the record's own name, kept: no label of the item proves it"
+
+
 def check_target(
     target: Target,
     ctx: Mapping[str, Any],
@@ -854,7 +915,11 @@ def check_target(
     if item is None:
         # the page and the quotes were checked in the answer's own shape (`_placed_by_quotes`)
         cells["qid"]["note"] = "no Wikidata item of its own (D83)"
-        cells["name"]["note"] = f"{target.name.value!r} is the name {target.source_url.value} gives"
+        cells["name"]["note"] = (
+            KEPT_NAME
+            if target.name.value == ctx["name"]
+            else f"{target.name.value!r} is the name {target.source_url.value} gives"
+        )
         cells["coordinates"]["note"] += "; the quote states the point"
         facts = dict.fromkeys(("label", "description", "p625", "article"))
         return {"cells": cells, "facts": {**facts, "moved_m": round(moved)}}
@@ -892,7 +957,11 @@ def check_target(
     )
     attested = attested_names(entity, title)
     page = target.source_url.value
-    if not attested and A.cites(target.name.quotes, page):  # only an item without an article (D83)
+    if _is_new(ctx) and target.name.value == ctx["name"]:
+        cells["name"]["note"] = KEPT_NAME
+    elif not attested and A.cites(
+        target.name.quotes, page
+    ):  # only an item without an article (D83)
         cells["name"]["note"] = (
             f"{target.name.value!r} is the name {page} gives; {item} has no name in Latin letters"
         )
@@ -949,6 +1018,8 @@ def decide_web(
         return Outcome(HELD, str(exc), data)
     except L5D.Held as exc:  # a page read or an article gate of l5/decide.py
         return Outcome(HELD, str(exc), data)
+    if answer.verdict == UNDECIDED:
+        return Outcome(HELD, f"undecided: {answer.why}", data)
     return Outcome(DECIDED, "", data)
 
 
@@ -1029,7 +1100,8 @@ def _proposal_text(proposal: Mapping[str, Any]) -> str:
 D83_QUESTION = (
     " The proposal says that the ancient site has no {missing} of its own: search for one under the "
     "site's names, and answer REJECT with its id or title when you find one (a title that redirects to "
-    "another article is none). Is the source_url a "
+    "another article is none; an item without coordinates and without an English article is none "
+    "either: the rules leave it out, because nothing proves that it is this place). Is the source_url a "
     "scholarly page about exactly this site, and does it give this name? Is the name the English or "
     "usual transliterated form?"
 )
@@ -1040,10 +1112,21 @@ POINT_QUESTION = (
 )
 
 
+#: On top of it for a target that keeps the record's name (`KEPT_NAME`).
+NAME_QUESTION = (
+    " The proposal keeps the record's name: is that the English name of the ancient site itself, and not "
+    "only the modern place's?"
+)
+
+
 def _recheck_question(proposal: Mapping[str, Any]) -> str:
     question = QUESTIONS[proposal["verdict"]]
     target = proposal["target"]
-    if target is None or target["enwiki_title"]["value"] is not None:
+    if target is None:
+        return question
+    if target["name"]["note"] == KEPT_NAME:
+        question += NAME_QUESTION
+    if target["enwiki_title"]["value"] is not None:
         return question
     missing, point = "English Wikipedia article", ""
     if target["qid"]["value"] is None:

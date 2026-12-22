@@ -141,6 +141,20 @@ class TestTheContext:
         only_shared = RT.merge_candidates("x", shared, [], {})
         assert only_shared[0]["metres"] is None
 
+    def test_the_nearest_shown_records_are_candidates_whatever_their_name(self) -> None:
+        """Hisarya and Diocletianopolis lie 30 m apart, Ravenglass and Glannoventa 700 m."""
+        here = {"id": "x", "lat": 42.5, "lon": 24.7}
+        shown = [here, {"id": "far", "lat": 42.53, "lon": 24.7}, {"id": "east", "lat": 42.5, "lon": 24.75},
+                 *({"id": f"n{i:02d}", "lat": 42.5 + i / 1000, "lon": 24.7} for i in range(1, 15))]  # fmt: skip
+        near = RT.neighbours(here, shown)
+        assert [other for _, other in near] == [f"n{i:02d}" for i in range(1, RT.NEIGHBOURS + 1)]
+        assert near[0][0] == pytest.approx(111, abs=1)
+        assert RT.neighbours(here, shown[:3]) == []  # 3.3 and 4.1 km
+        pairs = [{"a": "x", "b": "n01", "metres": 111.0, "similarity": 0.6}]
+        got = RT.merge_candidates("x", [], pairs, {"n01": "One", "n02": "Two"}, near[:2])
+        assert [(c["name"], c["why"]) for c in got] == [
+            ("One", "111 m away with a similar name (trigram 0.6)"), ("Two", "222 m away")]  # fmt: skip
+
     def test_the_cache_index_gives_absolute_paths_per_site(self, tmp_path: Path) -> None:
         (tmp_path / "INDEX.jsonl").write_text(
             json.dumps({"site_id": "s", "lang": "en", "title": "T", "file": "en\\abc.json"}) + "\n",
@@ -181,7 +195,8 @@ class TestTheQuestion:
         assert "RECORDS A MERGE MAY NAME" in text and f"Kydonia ({OTHER})" in text
         assert 'en.wikipedia "Chania": C:/cache/en/abc.json' in text
         assert "within 25 km of the stored point" in text
-        assert '"verdict": "KEEP | RETARGET | RETIRE | MERGE"' in text
+        assert '"verdict": "KEEP | RETARGET | RETIRE | MERGE | UNDECIDED"' in text
+        assert "own item: Q..." in text and "Keep the record's own name" in text
         assert "EARLIER ANSWER" not in text
 
     def test_a_re_ask_shows_why_the_earlier_answer_was_held(self) -> None:
@@ -952,8 +967,23 @@ class TestATargetWithoutAnItem:
         assert PAPER in note and "Q200 has no name in Latin letters" in note
         other = got({"ar": arabic, "tr": "Hanya Höyük"})
         assert other.status == R.HELD and "'Hanya Höyük'" in other.reason
-        elsewhere = {"value": "Chania", "quotes": [q(WP + "Chania", "Chania is a city")]}
+        elsewhere = {"value": "a city", "quotes": [q(WP + "Chania", "Chania is a city")]}
         assert got({"ar": arabic}, name=elsewhere).status == R.HELD
+
+    def test_the_record_s_own_name_may_stay_and_the_re_check_is_asked_about_it(
+        self, paper: Q.Library
+    ) -> None:
+        """Stenseby Passage Grave: its item has a Danish label only, and the Danish name was refused."""
+        own = {"value": "Chania", "quotes": [q(PAPER, "Kydonia")]}  # the page names it in Danish
+        for over in ({}, {"qid": target()["qid"]}):
+            out = decide(answer(target=d83(name=own, **over)), paper)
+            assert out.status == R.DECIDED, out.reason
+            assert out.data["target"]["name"]["note"] == RT.KEPT_NAME
+            row = {"site_id": CHANIA, "status": out.status, "data": out.data}
+            (got,) = RT.recheck_questions([R.Question(CHANIA, context())], {CHANIA: row})
+            assert "The proposal keeps the record's name" in RT.render_recheck(got.context)
+        with pytest.raises(R.AnswerError, match="word for word"):
+            parse(answer(target=d83(name={**own, "value": "Hania"})))
 
     def test_its_latin_label_in_any_language_attests_the_name(self) -> None:
         ent = {"labels": {"tr": {"value": "Höyük"}, "en": {"value": "Mound"},
@@ -988,6 +1018,21 @@ class TestATargetWithoutAnItem:
 def rechecked(verdict: str = "CONFIRM") -> dict[str, Any]:
     return {"site_id": CHANIA, "status": R.DECIDED, "round": "r1",
             "data": {"verdict": verdict, "why": "w", "quotes": [q(WP + "Kydonia", KYDONIA_TEXT)]}}  # fmt: skip
+
+
+class TestUndecided:
+    def test_it_holds_the_site_with_its_reason(self, library: Q.Library) -> None:
+        why = "The text names Gilching and Schoengeising; no page says which one is meant."
+        got = decide(answer("UNDECIDED", why=why), library)
+        assert (got.status, got.reason) == (R.HELD, f"undecided: {why}")
+        with pytest.raises(R.AnswerError, match="target is null"):
+            parse(answer("UNDECIDED", target=target()))
+
+    def test_the_first_contract_did_not_know_it(self) -> None:
+        old = {k: v for k, v in context().items() if k != "contract"}
+        data = {k: v for k, v in answer("UNDECIDED").items() if k != "modern_text"}
+        with pytest.raises(R.AnswerError, match="is not one of KEEP, RETARGET, RETIRE, MERGE$"):
+            parse(data, old)
 
 
 class TestTheModernText:
