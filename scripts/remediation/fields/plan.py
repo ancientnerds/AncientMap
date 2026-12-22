@@ -100,6 +100,7 @@ import json
 import sys
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -154,6 +155,8 @@ HANDOFF_FILE = "HANDOFF.json"
 ACCEPTED_FILE = "ACCEPTED.json"
 NOTHING_FILE = "NOTHING_TO_WRITE.json"
 WRITTEN_FIELDS = ("lat", "lon", "geom", "period_start", "period_name", "site_type", "source_url")
+#: Lane wd5s writes the country too, where a finding placed the site in another one.
+COUNTRY = "country"
 #: Lane wd5: the open reasons whose `unresolved` answer may write (a rule's start is cleared, a
 #: MiniMax value restored); an unsourced point that nobody wrote has nothing to withdraw.
 WITHDRAWABLE = (POP.WHY_RULE_MADE, POP.WHY_MINIMAX)
@@ -352,7 +355,7 @@ def build_wave(run: Path, wave: str) -> dict[str, Any]:
             key: d[key]
             for key in ("site_id", "name", "field", "decision", "via", "stored", "reasoning")
         }
-        for d in sorted(decisions, key=lambda d: (d["site_id"], C.FIELDS.index(d["field"])))
+        for d in sorted(decisions, key=lambda d: (d["site_id"], C.ASKED_FIELDS.index(d["field"])))
         if d["decision"] in (A.UNRESOLVED, HO.HELD)
     ]
     record = {
@@ -507,8 +510,8 @@ def _action(answer: str, field: str, kinds: Mapping[str, str | None], under: R.R
     start (all 265 MiniMax starts of 2026-10-08 filled an empty cell), the restored state is an
     empty start, and the label that follows it is `UNDATED` (the period invariant; the master plan
     item 9 and the fields map line 244) - the label was NULL before, which that invariant forbids."""
-    if not (under.recheck and answer == A.UNRESOLVED):
-        return answer
+    if under.open_fields or not (under.recheck and answer == A.UNRESOLVED):
+        return answer  # wd5s withdraws nothing: the value stays and goes to the owner's list
     kind = POP.field_kind(kinds, field)
     if field == "period_start" and kind == POP.RULE:
         return A.CLEAR
@@ -536,10 +539,36 @@ def _withdrawal_evidence(action: str, field: str) -> dict[str, Any]:
     }
 
 
-def _replaceable(line: Mapping[str, Any], field: str, kinds: Mapping[str, str | None]) -> bool:
+def _finding_evidence(opened: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The journal's reason for asking a wd5s field: why it was open, the finding and its quotes."""
+    finding = opened.get("finding")
+    if finding is None:
+        return []
+    said = {"source": finding["source"], "asked_because": opened["why"], "finding": finding["text"]}
+    return [
+        said,
+        *(
+            {
+                # a review finding quotes the packet it read: the file of the review is its source
+                "source": q["url"] or q["file"],
+                **({"url": q["url"]} if q["url"] else {}),
+                "quote": q["quote"],
+                "asked_because": opened["why"],
+            }
+            for q in finding["quotes"]
+        ),
+    ]
+
+
+def _replaceable(
+    line: Mapping[str, Any], field: str, kinds: Mapping[str, str | None], under: R.Rule
+) -> bool:
     """Whether a stored value may be replaced under the recheck rule: the question named the field
     open for a reason, and the journal says it was made by who that reason names (`REPLACEABLE`).
-    Another lane's sourced write is neither."""
+    Another lane's sourced write is neither. Lane wd5s asks a sourced value only on a finding, which
+    is the reason on record: whatever it asked may be replaced."""
+    if under.open_fields:
+        return field in line["open"]
     why = line["open"].get(field, {}).get("why")
     return why in REPLACEABLE and POP.field_kind(kinds, field) in REPLACEABLE[why]
 
@@ -562,6 +591,32 @@ def _restored_point(
     lat = journals["lat"][-1].old_value if kinds.get("lat") == POP.MINIMAX else live["lat_text"]
     lon = journals["lon"][-1].old_value if kinds.get("lon") == POP.MINIMAX else live["lon_text"]
     return float(lat), float(lon)
+
+
+def _place_whole(
+    live: Mapping[str, Any],
+    cells: Sequence[Verdict],
+    country_check: Callable[[str, float, float], Mapping[str, Any]],
+) -> list[Verdict]:
+    """The site's cells, with the country and the point refused together when what the step would
+    leave does not agree: a new country without its point, or a point in a country that is refused."""
+    after = {v.column: v.new_value for v in cells if v.ok}
+    place = str(after.get(COUNTRY, live[COUNTRY]))
+    lat = float(after.get("lat") or live["lat_text"])
+    lon = float(after.get("lon") or live["lon_text"])
+    verdict = country_check(place, lat, lon)
+    if verdict["agrees"]:
+        return list(cells)
+    note = (
+        f"the site would lie at {_point_text(lat)}, {_point_text(lon)}, which is in "
+        f"{verdict['polygon'] or 'no country polygon'}, and say {place}"
+    )
+    return [
+        replace(v, ok=False, rule="", reason="country-and-point", note=note, evidence=())
+        if v.ok and v.column in (COUNTRY, "lat", "lon", "geom")
+        else v
+        for v in cells
+    ]
 
 
 def site_cells(
@@ -615,7 +670,14 @@ def site_cells(
 
     start = live["period_start"]
     final_start: int | None = None if start is None else int(start)
-    for field in C.FIELDS:
+    placed = decisions.get(COUNTRY)
+    # a point is checked against the country the same step writes, when it writes one (wd5s)
+    home = (
+        str(placed["value"])
+        if placed is not None and placed["decision"] == A.REPLACE
+        else str(live[COUNTRY])
+    )
+    for field in C.ASKED_FIELDS:
         decision = decisions.get(field)
         if decision is None or decision["decision"] == A.KEEP:
             continue
@@ -644,6 +706,8 @@ def site_cells(
         evidence = _decision_evidence(decision, under)
         if action != decision["decision"]:
             evidence = [*evidence, _withdrawal_evidence(action, field)]
+        if under.open_fields:
+            evidence = [*evidence, *_finding_evidence(line["open"][field])]
         replaces = f"{tag}-restore" if action == RESTORE else f"{tag}-replace"
         if field == "coordinates":
             live_point = f"{float(live['lat_text'])}, {float(live['lon_text'])}"
@@ -657,7 +721,11 @@ def site_cells(
             if action == A.UNRESOLVED:
                 refuse("lat", "coordinates-unresolved", decision["reasoning"], live_point)
                 continue
-            if under.recheck and action == A.REPLACE and not _replaceable(line, field, kinds):
+            if (
+                under.recheck
+                and action == A.REPLACE
+                and not _replaceable(line, field, kinds, under)
+            ):
                 refuse("lat", "sourced-value", _sourced_note(line, field, kinds), live_point,
                        str(decision["value"]))  # fmt: skip
                 continue
@@ -668,12 +736,12 @@ def site_cells(
             if not (live["geom_text"] is None or live["geom_is_point"]):
                 refuse("geom", "geom-not-point", "the live geom is neither NULL nor the live point")
                 continue
-            country = country_check(str(live["country"]), lat, lon)
+            country = country_check(home, lat, lon)
             if not country["agrees"]:
                 refuse(
                     "lat",
                     "country-changes",
-                    f"the new point lies in {country['polygon'] or 'no country polygon, beyond the coast tolerance'}, the site says {live['country']}",
+                    f"the new point lies in {country['polygon'] or 'no country polygon, beyond the coast tolerance'}, the site says {home}",
                     live_point,
                     f"{_point_text(lat)}, {_point_text(lon)}",
                 )
@@ -729,7 +797,7 @@ def site_cells(
             and action == A.REPLACE
             and current_text is not None
             and current_text.strip()
-            and not _replaceable(line, field, kinds)
+            and not _replaceable(line, field, kinds, under)
         ):
             refuse(field, "sourced-value", _sourced_note(line, field, kinds), current_text, new)
             continue
@@ -748,6 +816,8 @@ def site_cells(
         write(field, current_text, new, rule, f"{current_text!r} -> {new!r}", evidence)
         if field == "period_start" and out[-1].ok:
             final_start = None if new is None else int(new)
+    if any(v.ok and v.column == COUNTRY for v in out) or home != str(live[COUNTRY]):
+        out = _place_whole(live, out, country_check)
     unchained = [v for v in out if v.column == "period_start" and v.reason.startswith("journal-")]
     if unchained:
         refuse(
@@ -863,7 +933,8 @@ def build_step(
     missing = sorted(set(sites) - set(rows))
     if missing:
         raise PlanError(f"{len(missing)} site(s) of the step no longer exist: {missing[:3]}")
-    journals = {column: load_journal(reader, column, sites) for column in WRITTEN_FIELDS}
+    columns = (*WRITTEN_FIELDS, COUNTRY) if rule.open_fields else WRITTEN_FIELDS
+    journals = {column: load_journal(reader, column, sites) for column in columns}
     made = (
         {(str(r["site_id"]), str(r["column_name"])): r for r in reader(POP.made_sql(sites))}
         if rule.recheck
@@ -876,7 +947,7 @@ def build_step(
                 rows[sid],
                 classified[sid],
                 decisions.get(sid, {}),
-                {column: journals[column].get(sid, ()) for column in WRITTEN_FIELDS},
+                {column: journals[column].get(sid, ()) for column in columns},
                 country_check=country_check,
                 frontend=frontend,
                 under=rule,
@@ -1064,7 +1135,8 @@ def handoff(wave: str, stage: str = R.DEFAULT.stage) -> dict[str, Any]:
     written source_url with the item its new article names, from which a journalled
     site_external_ids pass (the qid_repair / L5 tool) re-derives the site's `wikidata_qid` and
     `enwiki_title` (a cleared URL: the ids derived from the old one are stale); `starts` - each
-    written or cleared period_start, which the scope check (WD2) reads against the E3 window."""
+    written or cleared period_start, which the scope check (WD2) reads against the E3 window;
+    `countries` (wd5s) - each replaced country."""
     record = read_wave(wave, stage)
     rule = wave_rule(record, stage)
     written: list[MA.ChangeRecord] = []
@@ -1103,6 +1175,12 @@ def handoff(wave: str, stage: str = R.DEFAULT.stage) -> dict[str, Any]:
             if r.column == "period_start"
         ],
     }
+    if rule.open_fields:  # the text of the site may still name the old country
+        result["countries"] = [
+            {"site_id": r.site_id, "name": r.site_name, "old": r.old_value, "new": r.new_value}
+            for r in sorted(written, key=lambda r: r.site_id)
+            if r.column == COUNTRY
+        ]
     HO._write_json(wave_dir(wave, stage) / HANDOFF_FILE, result)
     return result
 

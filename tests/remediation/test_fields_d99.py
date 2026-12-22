@@ -15,14 +15,14 @@ from fields import d99 as D99  # noqa: E402  (sys.path set by the imports above)
 
 from tests.remediation import test_fields_wd3 as TW
 from tests.remediation import test_fields_wd5_reask as TR
-from tests.remediation.test_fields_wd5 import SITE_ID, made_of, made_row
+from tests.remediation.test_fields_wd5 import SITE_ID
 from tests.remediation.test_fields_wd5_reask import HO, POP, R
 
 
 class TestTheQuestion:
     def test_a_d99_site_is_asked_under_its_own_reason(self) -> None:
         opened, skipped = POP.reader_gap_fields(
-            TW.line_of(), TW.stored_row(period_start=None), [], {},
+            TW.line_of(), TW.stored_row(period_start=None), [],
             listed="D99 pilot, stratum peru", detect=False, listed_why=POP.WHY_D99,
         )  # fmt: skip
         assert skipped is None
@@ -39,16 +39,15 @@ class TestTheQuestion:
                         "no dating stated", "discovered, excavated"):  # fmt: skip
             assert mistake in text
 
-    def test_a_sourced_site_is_still_refused(self) -> None:
-        sourced = made_of(made_row("period_start", None, confidence="two_source"))
+    def test_a_dated_site_is_still_refused(self) -> None:
         assert POP.reader_gap_fields(
-            TW.line_of(), TW.stored_row(period_start=None), [], sourced,
+            TW.line_of(), TW.stored_row(period_start=-700), [],
             listed="r", detect=False, listed_why=POP.WHY_D99,
-        ) == ({}, "sourced")  # fmt: skip
+        ) == ({}, "not-empty")  # fmt: skip
 
     def test_an_unknown_reason_is_refused(self) -> None:
         with pytest.raises(POP.PopulationError, match="is asked as"):
-            POP.reader_gap_fields(TW.line_of(), TW.stored_row(period_start=None), [], {},
+            POP.reader_gap_fields(TW.line_of(), TW.stored_row(period_start=None), [],
                                   listed="r", detect=False, listed_why="empty")  # fmt: skip
 
 

@@ -75,18 +75,24 @@ UNRESOLVED, HELD, REFUSED, NO_WRITE, PENDING, RULE = (
     "pending",
     "rule",
 )
+#: A point nobody was asked about: a road, a wall, a canal or a region has no one point, so the
+#: stored one stays and the site is listed (`open_fields.py`, `LEFT_POINTS.jsonl`).
+LEFT = "left"
 #: The states the owner reads, in the order the list shows them.
-LISTED = (RULE, UNRESOLVED, HELD, REFUSED, NO_WRITE)
+LISTED = (RULE, UNRESOLVED, HELD, REFUSED, NO_WRITE, LEFT)
 OWNER_MD, OWNER_JSONL = "OWNER_LIST.md", "OWNER_LIST.jsonl"
 #: The run's own record of what it put to the model, one line per round (a re-ask round is a line
 #: of its own). Written when the round is exported, so it exists before any answer does.
 ROUNDS_FILE = "ROUNDS.jsonl"
+#: The points a wd5s run names and does not ask (`open_fields.py build`).
+LEFT_FILE = "LEFT_POINTS.jsonl"
 #: The rules whose runs the list can read: both lanes ask the same question under one source family -
 #: WD3 (owner decisions of 2026-10-01) and WD4 (2026-10-04, the same plus a named period as a
 #: value). They differ in name and stage only, and the stage is in every batch id and write lane, so
 #: a WD4 run can never be mistaken for a WD3 one; the list itself reads neither. Lane wd5 (2026-10-08)
-#: is WD4's rule aimed at values no source stands behind. WD1 wants two families and is refused.
-OWNED_RULES = (R.ONE_FAMILY, R.ONE_FAMILY_PERIOD, R.RECHECK)
+#: is WD4's rule aimed at values no source stands behind, and wd5s (2026-12-21) wd5's for a list of
+#: sites. WD1 wants two families and is refused.
+OWNED_RULES = (R.ONE_FAMILY, R.ONE_FAMILY_PERIOD, R.RECHECK, R.OPEN_FIELDS)
 DEFAULT_RUNS = tuple(POP.FIELDS_DIR / name for name in ("wd3-pilot", "wd3"))
 REASON_CHARS = 500
 #: The columns a field is written through (a point is three cells).
@@ -95,6 +101,7 @@ COLUMNS = {
     "period_start": ("period_start", "period_name"),
     "site_type": ("site_type",),
     "source_url": ("source_url",),
+    "country": ("country",),
 }
 FIELD_OF_COLUMN = {column: field for field, columns in COLUMNS.items() for column in columns}
 #: The cells a plan derives from the value it writes: the period label and the point's geometry.
@@ -297,12 +304,32 @@ def asked_by_rounds(run: Path) -> set[tuple[str, str]] | None:
     }
 
 
+def left_points(run: Path) -> list[dict[str, Any]]:
+    """The rows of the points a wd5s run left as they are; none for a run of another rule."""
+    if not R.read_rule(run).open_fields:
+        return []
+    return [
+        {
+            "site_id": row["site_id"],
+            "name": row["name"],
+            "country": row["country"],
+            "field": "coordinates",
+            "state": LEFT,
+            "open_because": row["why"],
+            "stored": row["stored"],
+            "reason": row["reason"],
+            "asked": None,
+        }
+        for row in _rows(run / LEFT_FILE)
+    ]
+
+
 def build(runs: Sequence[Path], waves: Path | None) -> dict[str, Any]:
     """The rows of the list and its counts, from the runs' files."""
     for run in runs:
         if R.read_rule(run) not in OWNED_RULES:
             raise OwnerListError(
-                f"{run} is not a WD3, WD4 or wd5 run (its RUN.json pins {R.read_rule(run).name!r})"
+                f"{run} is not a WD3, WD4, wd5 or wd5s run (its RUN.json pins {R.read_rule(run).name!r})"
             )
     cells, settled = read_waves(runs, waves)
     rows: list[dict[str, Any]] = []
@@ -325,7 +352,7 @@ def build(runs: Sequence[Path], waves: Path | None) -> dict[str, Any]:
                     asked += 1
                 decision = decisions.get((site, field))
                 state, reason = state_of(decision, cells.get((site, field)), site in settled)
-                counts[field][state] += 1
+                counts.setdefault(field, Counter())[state] += 1
                 if state == SOURCED or state == FILLED:
                     continue
                 rows.append(
@@ -341,8 +368,9 @@ def build(runs: Sequence[Path], waves: Path | None) -> dict[str, Any]:
                         "asked": None if decision is None else decision["asked"],
                     }
                 )
+        rows.extend(left_points(run))
     rows.sort(
-        key=lambda r: (C.FIELDS.index(r["field"]), str(r["country"]), r["name"], r["site_id"])
+        key=lambda r: (C.ASKED_FIELDS.index(r["field"]), str(r["country"]), r["name"], r["site_id"])
     )
     return {
         "rows": rows,
@@ -358,6 +386,7 @@ STATE_TITLE = {
     HELD: "the pages the agents cited could not be read by the checker, or the re-check could not decide",
     REFUSED: "a sourced value the write plan refused",
     NO_WRITE: "decided, nothing written",
+    LEFT: "the point of a road, a wall, a canal or a region, left as it is",
     PENDING: "not finished yet",
 }
 FIELD_TITLE = {
@@ -365,6 +394,7 @@ FIELD_TITLE = {
     "period_start": "period_start (the field stays as it is)",
     "site_type": "site_type (the field stays as it is)",
     "source_url": "source_url (the field stays as it is)",
+    "country": "country (the field stays as it is)",
 }
 
 
@@ -392,14 +422,15 @@ def render(result: Mapping[str, Any], runs: Sequence[Path]) -> str:
         "no write | pending |",
         "|---|---|---|---|---|---|---|---|---|---|",
     ]
-    for field in C.FIELDS:
+    shown = [field for field in C.ASKED_FIELDS if field in counts]
+    for field in shown:
         c = counts[field]
         out.append(
             f"| {field} | {sum(c.values())} | {c.get(FILLED, 0)} | {c.get(SOURCED, 0)} | "
             f"{c.get(RULE, 0)} | {c.get(UNRESOLVED, 0)} | {c.get(HELD, 0)} | {c.get(REFUSED, 0)} | "
             f"{c.get(NO_WRITE, 0)} | {c.get(PENDING, 0)} |"
         )
-    for field in C.FIELDS:
+    for field in shown:
         mine = [r for r in result["rows"] if r["field"] == field]
         if not mine:
             continue

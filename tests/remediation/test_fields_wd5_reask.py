@@ -57,10 +57,9 @@ def answer(reasoning: str = HUNGARIAN, *, decision: str = "unresolved", model: s
 
 
 def gap(*rows: tuple[str, dict[str, Any]], row: dict[str, Any] | None = None,
-        made: dict[Any, Any] | None = None, listed: str | None = None,
-        detect: bool = True) -> tuple[dict[str, Any], str | None]:  # fmt: skip
+        listed: str | None = None, detect: bool = True) -> tuple[dict[str, Any], str | None]:  # fmt: skip
     return POP.reader_gap_fields(
-        TW.line_of(), row or TW.stored_row(period_start=None), list(rows), made or {},
+        TW.line_of(), row or TW.stored_row(period_start=None), list(rows),
         listed=listed, detect=detect,
     )  # fmt: skip
 
@@ -137,13 +136,6 @@ class TestWhatAReaderGapRunAsks:
         assert gap(("wd5", answer()), row=row) == ({}, "not-empty")
         assert gap(row=row, listed="r") == ({}, "not-empty")
 
-    def test_another_lanes_sourced_write_is_never_asked(self) -> None:
-        sourced = made_of(made_row("period_start", None, confidence="two_source"))
-        assert gap(("wd5", answer()), made=sourced) == ({}, "sourced")
-        assert gap(made=sourced, listed="r") == ({}, "sourced")
-        cleared = made_of(made_row("period_start", None, withdrawn=True))
-        assert gap(("wd5", answer()), made=cleared)[1] is None  # wd5's own clear is not a source
-
     def test_a_listed_site_is_asked_with_the_orchestrators_reason(self) -> None:
         opened, skipped = gap(listed="a source states the 6th century BC in Polish")
         assert skipped is None
@@ -189,21 +181,19 @@ class TestTheListedSites:
 
     def test_a_listed_site_must_be_askable(self) -> None:
         empty = TW.stored_row(period_start=None)
-        POP.check_listed({SITE_ID: "r"}, {SITE_ID: empty}, {})
+        POP.check_listed({SITE_ID: "r"}, {SITE_ID: empty})
         cases = (
-            ({}, {}, "not a curated site"),
-            ({SITE_ID: {**empty, "scope_status": "retired"}}, {}, "retired"),
-            ({SITE_ID: TW.stored_row(period_start=-700)}, {}, "holds period_start -700 now"),
-            ({SITE_ID: empty}, made_of(made_row("period_start", None, confidence="two_source")),
-             "another lane's sourced write"),
-        )  # fmt: skip
-        for stored, made, message in cases:
+            ({}, "not a curated site"),
+            ({SITE_ID: {**empty, "scope_status": "retired"}}, "retired"),
+            ({SITE_ID: TW.stored_row(period_start=-700)}, "holds period_start -700 now"),
+        )
+        for stored, message in cases:
             with pytest.raises(POP.PopulationError, match=message):
-                POP.check_listed({SITE_ID: "r"}, stored, made)
+                POP.check_listed({SITE_ID: "r"}, stored)
 
     def test_every_offender_is_named(self) -> None:
         with pytest.raises(POP.PopulationError) as caught:
-            POP.check_listed({"x": "r", "y": "r"}, {}, {})
+            POP.check_listed({"x": "r", "y": "r"}, {})
         assert "x: not a curated" in str(caught.value) and "y: not a curated" in str(caught.value)
 
 

@@ -358,7 +358,7 @@ class TestTheWaveScript:
     def test_it_runs_the_wd5_lanes_and_no_other(self) -> None:
         text = self.SCRIPT.read_text(encoding="utf-8")
         # the stage argument (D70, 2026-11-05): wd5 by default, wd5x for the dating extractor
-        assert "STAGE=${3:-wd5}" in text and "wd5|wd5x) ;;" in text
+        assert "STAGE=${3:-wd5}" in text and "wd5|wd5x|wd5s) ;;" in text
         assert "fields-$STAGE-$W-s$S" in text and "output/remediation/fields/$STAGE/write" in text
         commands = re.findall(r"plan\.py (step|accept|status|wave)([^\n]*)", text)
         assert {name for name, _ in commands} == {"step", "accept", "status", "wave"}

@@ -1100,7 +1100,7 @@ class TestTheOwnerList:
     def test_only_a_wd3_or_wd4_run_has_an_owner_list(self, tmp_path: Path) -> None:
         run = tmp_path / "wd1"
         run.mkdir()
-        with pytest.raises(OL.OwnerListError, match="not a WD3, WD4 or wd5 run"):
+        with pytest.raises(OL.OwnerListError, match="not a WD3, WD4, wd5 or wd5s run"):
             OL.build([run], tmp_path / "none")
 
     def test_a_period_run_has_an_owner_list_too(

@@ -1,6 +1,6 @@
 """The rule a field run decides under, pinned in the run's own files.
 
-Three rules share every module of this package (`answers`, `handoff`, `plan`, the writer in
+The rules share every module of this package (`answers`, `handoff`, `plan`, the writer in
 `mechanical/lane.py`); a run says which one it is in `RUN.json`, written once when the run is built.
 
 * **two-families** (lane WD1, owner decision O6 of 2026-09-26): a value is replaced only with a
@@ -35,6 +35,18 @@ Three rules share every module of this package (`answers`, `handoff`, `plan`, th
   label. Its gates are not a calibration and a re-check but a sealed gold measurement
   (`dating_gold.py`, D71: >= 95 %) and the shown cells (`OWNER_SHOWN.json`, D71/O3) - `plan.py wave`.
 
+* **open-fields** (lane wd5s, owner decision D160 of 2026-12-20: everything open, unclear or wrong
+  is asked again): the recheck's rule for a list of sites. One question asks every open field of a
+  site and every field a finding names - the site review's (`REVIEW.jsonl`), or D13's, which moved
+  the record to another place - and a sourced value may be asked and replaced then, with the finding
+  as the reason on record. Nothing is cleared: a value nobody could source stays and goes to the
+  owner list. Its machine checks read synonyms and other languages (`type_words`, `period_words`),
+  other names on record and grid references (`grids`), and refuse OpenStreetMap and GeoNames as the
+  source of a point; the finished lanes keep the checks their answers were read with.
+
+The **period rule** is a second pin of `RUN.json` (`run_period_rule`): D136 for every run built since
+the campaign of 2026-12-21, D111 for the runs before, whose file names none.
+
 A run without `RUN.json` is a WD1 run: the files of those runs were written before the switch
 existed, and their prompts are pinned by hash - `read_rule` names the default instead of guessing.
 """
@@ -47,6 +59,12 @@ from pathlib import Path
 from typing import Any
 
 RUN_FILE = "RUN.json"
+#: The key of RUN.json, of a round's record and of an adversarial cell that names the rule a period
+#: is dated under. D111: a named period is the first year of its table entry. D136: it is the edge of
+#: the band in which it begins in the site's country (`period_words.band_year`).
+PERIOD_RULE_KEY = "period_rule"
+D111 = "D111"
+D136 = "D136"
 
 #: Never a source of WD3 (the rule's brief says so too): the project's own site, the mirrors and
 #: re-publishers of Wikipedia the agents are known to reach through a search engine, and the archive,
@@ -95,7 +113,8 @@ class Rule:
     only and never rewrites a period label that no written start asks for (WD3). `recheck`: the
     question is asked of a stored value that no source stands behind, and the plan replaces such a
     value (and only such a value); it writes a period label only beside a start it writes or
-    clears, like a fill-only rule.
+    clears, like a fill-only rule. `open_fields`: the question carries the finding that opened a
+    field, the wider machine checks apply and an `unresolved` value stays (wd5s).
     """
 
     name: str
@@ -106,6 +125,7 @@ class Rule:
     clearable: bool
     fill_only: bool
     recheck: bool = False
+    open_fields: bool = False
 
     @property
     def asks_open_fields(self) -> bool:
@@ -132,8 +152,10 @@ ONE_FAMILY = Rule("one-family", "wd3", 1, 1, FORBIDDEN_FAMILIES, False, True)
 ONE_FAMILY_PERIOD = Rule("one-family-period", "wd4", 1, 1, FORBIDDEN_FAMILIES, False, True)
 RECHECK = Rule("recheck", "wd5", 1, 1, FORBIDDEN_FAMILIES, False, False, True)
 EXTRACT = Rule("extract", "wd5x", 1, 1, FORBIDDEN_FAMILIES, clearable=False, fill_only=True)
+OPEN_FIELDS = Rule("open-fields", "wd5s", 1, 1, FORBIDDEN_FAMILIES, False, False, True, True)
 RULES = {
-    rule.name: rule for rule in (TWO_FAMILIES, ONE_FAMILY, ONE_FAMILY_PERIOD, RECHECK, EXTRACT)
+    rule.name: rule
+    for rule in (TWO_FAMILIES, ONE_FAMILY, ONE_FAMILY_PERIOD, RECHECK, EXTRACT, OPEN_FIELDS)
 }
 #: The rules no agent answers under: no question, no brief (`handoff.TEXTS` holds none for them).
 MACHINE_RULES = frozenset({EXTRACT.name})
@@ -154,6 +176,17 @@ def read_rule(run: Path) -> Rule:
     if data.get("stage") != rule.stage:
         raise RuleError(f"{path}: stage {data.get('stage')!r} is not {rule.name}'s {rule.stage!r}")
     return rule
+
+
+def run_period_rule(run: Path) -> str:
+    """The rule `run` dates a named period under: its `RUN.json`'s, D111 for a run that names none."""
+    path = run / RUN_FILE
+    if not path.exists():
+        return D111
+    named = str(json.loads(path.read_text(encoding="utf-8")).get(PERIOD_RULE_KEY, D111))
+    if named not in (D111, D136):
+        raise RuleError(f"{path}: {PERIOD_RULE_KEY} {named!r} is not {D111!r} or {D136!r}")
+    return named
 
 
 def write_run(run: Path, rule: Rule, **facts: Any) -> None:

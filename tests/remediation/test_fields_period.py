@@ -85,7 +85,7 @@ class TestTheRule:
         assert R.ONE_FAMILY.min_quotes == 1 and not R.ONE_FAMILY.clearable
         assert R.DEFAULT is R.TWO_FAMILIES
         assert sorted(R.RULES) == [
-            "extract", "one-family", "one-family-period", "recheck", "two-families"
+            "extract", "one-family", "one-family-period", "open-fields", "recheck", "two-families"
         ]
 
     def test_the_run_pins_its_own_rule(self, tmp_path: Path) -> None:

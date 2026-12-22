@@ -88,6 +88,7 @@ from fields import carry as CA  # noqa: E402
 from fields import classify as C  # noqa: E402
 from fields import harvest as H  # noqa: E402
 from fields import rule as R  # noqa: E402
+from fields import type_words as TY  # noqa: E402
 from fields import wiki as W  # noqa: E402
 from pipeline import periods as P  # noqa: E402
 
@@ -141,7 +142,7 @@ ADV_APPLIED = Path(ADV_DIR) / "APPLIED.json"
 #: The role that must have given every answer of a rule's rounds (`roles.ROLES`): the registry says
 #: which model that is, and an answer that names another role or another stamp is refused at import
 #: (the model census of 2026-10-01 found 8,471 answers stamped Opus that Sonnet had written).
-RULE_ROLE = {R.RECHECK.name: "field_researcher"}
+RULE_ROLE = {R.RECHECK.name: "field_researcher", R.OPEN_FIELDS.name: "field_researcher"}
 #: The model of lane wd5's brief is the registry's for that role, never written out again: a tier move
 #: (2026-10-09, Sonnet to Opus) would otherwise leave the brief naming a model the import refuses.
 RECHECK_MODEL = RO.role(RULE_ROLE[R.RECHECK.name]).model
@@ -630,18 +631,81 @@ RESEARCH_WD5 = _swap(
 
 ANSWER_FORMAT_WD5 = ANSWER_FORMAT_WD4
 
+
+# --------------------------------------------------------------------------- lane wd5s' texts
+#: wd5s' rules per field (campaign of 2026-12-21, `rule.OPEN_FIELDS`): WD4's - an `unresolved` field
+#: stays and is listed, which is this lane's rule for every field - with the readers wd5 added and
+#: the ones that refused right answers until then. The country is asked where a finding names it.
+FIELD_RULES_WD5S = {
+    **FIELD_RULES_WD4,
+    "coordinates": _swap(
+        FIELD_RULES_WD4["coordinates"],
+        " A grid reference (OSGB, UTM) is not read.",
+        _WD5_POINTS_ANY_LANGUAGE
+        + "\nA grid reference is read too when the page prints no degrees: an Ordnance Survey "
+        'reference of at least two figures each way ("SE7060407233", "SP 78865 91693", "SJ 569 091") '
+        'or a UTM easting and northing ("19L 192420 8504473", "8 181 271 N, 763 804 E"). Quote it as '
+        "the page prints it and give the point in decimal degrees, which this command works out:\n"
+        "   ./.venv/Scripts/python.exe scripts/remediation/fields/grids.py --near "
+        '"<stored point>" "<the reference>"\n'
+        "OpenStreetMap, GeoNames and Mapcarta are no source of a point and are refused.",
+    ),
+    "period_start": _swap(
+        FIELD_RULES_WD4["period_start"],
+        ' A year worked out from "4,500 years ago" or a BP date is not read.',
+        _WD5_BP + _WD5_DATES_ANY_LANGUAGE,
+    ),
+    "site_type": FIELD_RULES_WD4["site_type"]
+    + ' A word that means the type counts in any language: "broch" for Minaret/tower, "hillfort" for '
+    'Fortress/citadel, "asentamiento" or "tell" for City/town/settlement, "kurgan" for '
+    'Mound/tumulus, "sarn\u0131\u00e7" for Reservoir/aqueduct/canal. When check-answer finds no word '
+    "of the type in a quote, quote the sentence in which the page says what the site is.",
+    "source_url": FIELD_RULES_WD4["source_url"] + " Any of the names on record above names it.",
+    "country": (
+        "country is the modern state the site lies in; in the United Kingdom its part (England, "
+        "Scotland, Wales, Northern Ireland).\n"
+        "- keep: a source places the site in the stored country. value = the stored value.\n"
+        "- replace: a source places it in another one. value = that country in the spelling this "
+        "database uses (listed above).\n"
+        "- unresolved: no source says where this very site lies. The field stays as it is and the "
+        "site goes to the owner's list.\n"
+        "A quote must name the country, in English or in the spelling above, as the place of this "
+        "very site."
+    ),
+}
+
+RESEARCH_WD5S = _swap(
+    RESEARCH_WD3,
+    "- A national register's own record is often",
+    "- Search in English and in the language of the country, with every name on record above, and "
+    "look for the site in the national or regional register of its country before you give up: most "
+    "sites that no English page dates have a record there.\n"
+    "- A national register's own record is often",
+)
+#: WD4's answer object with its `quotes` key written out: its text named the key behind the list.
+ANSWER_FORMAT_WD5S = _swap(
+    ANSWER_FORMAT_WD4,
+    '{{"url": "https://...", "quote": "verbatim text"}} quotes, ',
+    '"quotes": [{{"url": "https://...", "quote": "verbatim text"}}], ',
+)
+
 #: Owner decision D101 (2026-11-06): a period word writes the start of that period in the site's own
 #: country (`pipeline.periods.REGIONAL_STARTS`), and a year the source states beats the period word
 #: (`answers.date_stated`). A round exported since records `PERIOD_RULE_KEY: D101` (D111 from 2026-11-06 on) and is asked
 #: the sentence below in place of the fixed-table one; a round exported before records no key and
 #: keeps the text it was asked, because import renders every prompt again and compares its hash.
-PERIOD_RULE_KEY = "period_rule"
+PERIOD_RULE_KEY = R.PERIOD_RULE_KEY
+#: A wd5s round's record of the types and countries its earlier rounds settled (`_counted_beside`).
+COUNTED_BESIDE = "counted_beside"
 D101 = "D101"
 #: Owner decision D111 (2026-11-06, after the D99 pilot dated 7 of 50 sites and 2 of those wrongly):
 #: the D101 sentence plus `_D111_SENTENCE`. A round exported from now on records D111; a D101 round
 #: keeps the text it was asked.
-D111 = "D111"
-PERIOD_RULES = (D101, D111)
+D111 = R.D111
+#: Owner decision D136 (2026-11-07) with D137: every epoch word dates, by the band it begins in. The
+#: rounds of a run built since the campaign of 2026-12-21 record it (`rule.run_period_rule`).
+D136 = R.D136
+PERIOD_RULES = (D101, D111, D136)
 _FIXED_TABLE_SENTENCE = (
     "The year is then read from a fixed table, not from you: the one start the vocabulary "
     'holds for that name ("iron age" -> -800, "neolithic" -> -4000, "victorian" -> 1837). '
@@ -681,6 +745,29 @@ _D111_SENTENCE = (
 )
 
 
+#: The text of a D136 round in place of the fixed-table sentence. Its rules 2 to 4 are D111's own.
+_D136_SENTENCE = (
+    "The year is then read from a fixed table, not from you: it is the first year of the band of "
+    "this database in which that epoch begins in the site's own country (owner decision D136: "
+    '"iron age" begins about 800 BC in England, so the site is filed under 1500 - 500 BC and -1500 '
+    "is written). A year beats a period word: when a page you quote states a year, century, "
+    "millennium or BP age for the START of this site, answer with that year and no period_name - a "
+    "period-word answer whose quote states a date before 1500 AD is refused (leave out a quote whose "
+    "date is not the start). The period_name you send is English, from the list below; the quote "
+    'stays in the language of its page ("Edad del Hierro", "Jungsteinzeit", "\u043f\u043e\u0441\u0435\u043b\u0435\u043d\u0438\u0435 '
+    '\u0431\u0440\u043e\u043d\u0437\u043e\u0432\u043e\u0433\u043e \u0432\u0435\u043a\u0430"). '
+    'A late phase the list holds no name of is sent with "late" before it ("late chalcolithic", '
+    '"late copper age", "late la tene"); where it holds one ("late bronze age", "late middle ages" for '
+    'late medieval), the wider word is refused. A page that names a span of phases ("Middle to Late '
+    'Bronze Age") dates the site by the phase the span begins with ("middle bronze age"; the whole epoch '
+    "where the list holds no name of that phase). "
+    "Four rules. (1) Every epoch word dates the site, a wide one too: a bare "
+    '"bronze age", "stone age" or "prehistoric" is an answer, never a reason for unresolved; the '
+    "table reads a coarse word with the site's own monument type. The word must date the site "
+    "itself: not a word inside its name, not finds of its surroundings, not a later renewal. "
+) + _D111_SENTENCE[_D111_SENTENCE.index("(2) Answer") :]
+
+
 #: The names `pipeline.periods.PERIODS` gained after rounds had been asked, each with the moment it
 #: came in (D113: commit 86d9b82, 2026-11-06T15:37:58Z). The period_start rule lists every name
 #: (`_period_list`), so a round exported before an addition was asked the list without it, and its
@@ -710,7 +797,8 @@ def _as_listed(text: str, asked_at: str) -> str:
 
 def period_rule_text(text: str, period_rule: str | None, asked_at: str | None = None) -> str:
     """A field rule's text as a round with `period_rule` asks it: the D101 sentence in place of the
-    fixed-table one for a D101 round, the D101 and the D111 sentence for a D111 round, the text
+    fixed-table one for a D101 round, the D101 and the D111 sentence for a D111 round, the D136
+    text for a D136 round, the text
     unchanged for a round exported before D101 (None).
     Any other value is refused: a round names the rule it was asked under or none. `asked_at` is
     the round's `exported_at` when an import renders the round again (the period list as it was
@@ -721,10 +809,13 @@ def period_rule_text(text: str, period_rule: str | None, asked_at: str | None = 
         return text
     if period_rule not in PERIOD_RULES:
         raise HandoffStepError(
-            f"a round's {PERIOD_RULE_KEY} {period_rule!r} is not {D101!r} or {D111!r}"
+            f"a round's {PERIOD_RULE_KEY} {period_rule!r} is not {D101!r} or {D111!r} "
+            f"(nor {D136!r}, a run's own since 2026-12-21)"
         )
     if _FIXED_TABLE_SENTENCE not in text:
         return text
+    if period_rule == D136:
+        return _swap(text, _FIXED_TABLE_SENTENCE, _D136_SENTENCE)
     sentence = _D101_SENTENCE + (_D111_SENTENCE if period_rule == D111 else "")
     return _swap(text, _FIXED_TABLE_SENTENCE, sentence)
 
@@ -798,7 +889,21 @@ OPEN_TEXT = {
     "listed-point": "the stored point is asked once more: no source stands behind it, and a later "
     "finding puts it in doubt - what was found is below, under 'What stands'. The point of "
     "another site of a similar name, of the modern town or of the region is not this site's point",
+    # lane wd5s (`open_fields.py`): the finding stands below the reason
+    "review-wrong": "a review of this site's page found the stored value wrong (below). The review "
+    "read our record, the site's article and our own text and opened no other page: look its "
+    "statement up in the article before you follow it. A source may confirm the stored value (keep) "
+    "or give another (replace)",
+    "review-unclear": "a review of this site's page could not tell whether the stored value is "
+    "right (below). A source that confirms it is a keep; a source for another value is a replace",
+    "referent-changed": "this record was moved to another place of the same or a similar name "
+    "(below): its name, its item and its source page are the new place's, and its point, its type and "
+    "its start may still be the old one's. Decide the field for the place the record names now",
+    "place-refused": "an earlier answer about this site's place was not written, because the point "
+    "and the country would not have agreed (below). Both are asked again: decide each for this very "
+    "site, so that the point lies in the country",
 }
+REFERENT_CHANGED = "referent-changed"
 WD1_SHOWN_CHARS = 600
 #: How many of a site's own links a WD3 question lists (best first).
 LINKS_SHOWN = 10
@@ -819,7 +924,7 @@ ORIGINAL_CLAIM = (
 
 
 #: The stages that show the original import's claim: WD4's and the recheck's.
-HINT_STAGES = (R.ONE_FAMILY_PERIOD.stage, R.RECHECK.stage)
+HINT_STAGES = (R.ONE_FAMILY_PERIOD.stage, R.RECHECK.stage, R.OPEN_FIELDS.stage)
 
 
 def _original_claim(hint: Mapping[str, Any] | None, rule: R.Rule) -> list[str]:
@@ -866,6 +971,8 @@ def _evidence_lines(field: str, status: Mapping[str, Any]) -> list[str]:
     elif field == "site_type":
         for c in ev.get("classes", []):
             lines.append(f"  - the item is an instance of: {c['label']} ({c['qid']})")
+    elif field == "country":
+        lines.append("  - the spellings of this database: " + ", ".join(ev["spellings"]))
     else:
         kind = ev.get("kind")
         if kind == H.URL_WIKIPEDIA:
@@ -973,6 +1080,25 @@ TEXTS = {
         research=RESEARCH_WD5 + "\n" + KNOWN_FETCH_TROUBLE,
         answer_format=ANSWER_FORMAT_WD5,
     ),
+    R.OPEN_FIELDS.name: Texts(
+        intro=(
+            "You are a researcher in the repair of open fields (lane wd5s) of a curated database of "
+            "ancient sites. This question is about ONE site and the fields listed below: each is "
+            "empty, or holds a value a finding calls wrong or unclear. Research each field on its "
+            "own and decide it from a source you quote."
+        ),
+        field_rules=FIELD_RULES_WD5S,
+        empty_note=(
+            "The field is empty, so keep is no answer: replace with a sourced value or a sourced "
+            "period name, or answer unresolved to leave it empty."
+        ),
+        retry_note=(
+            "An earlier answer to this field did not count: {why}. Answer it again "
+            "from a source the checker can read - or answer unresolved when none can be quoted."
+        ),
+        research=RESEARCH_WD5S + "\n" + KNOWN_FETCH_TROUBLE,
+        answer_format=ANSWER_FORMAT_WD5S,
+    ),
 }
 
 
@@ -1001,7 +1127,24 @@ def _site_lines(line: Mapping[str, Any], rule: R.Rule) -> list[str]:
             )
         else:
             out.append("- pages the site's own page links to: none")
+    if rule.open_fields:
+        out.append(f"- other names on record: {'; '.join(line['aliases']) or 'none'}")
     return out
+
+
+#: Where the quote of a review finding stands: the review's packet, no page of its own.
+REVIEWED = "in what the review read (our record, the site's article or our own text)"
+
+
+def finding_lines(finding: Mapping[str, Any]) -> list[str]:
+    """A wd5s finding as a question shows it: whose it is, what it says, its quotes."""
+    return [
+        f"The finding ({finding['source']}): {finding['text']}",
+        *(
+            f"  - {q['url'] or REVIEWED}: {json.dumps(q['quote'], ensure_ascii=False)}"
+            for q in finding["quotes"]
+        ),
+    ]
 
 
 def _open_lines(line: Mapping[str, Any], field: str) -> list[str]:
@@ -1019,7 +1162,28 @@ def _open_lines(line: Mapping[str, Any], field: str) -> list[str]:
             f"{earlier['decision']}: {earlier['reasoning'][:WD1_SHOWN_CHARS]} "
             "(a lead to check, not evidence)."
         )
+    finding = opened.get("finding")
+    if finding is not None:
+        out.extend(finding_lines(finding))
+    if opened.get("earlier"):
+        out.append(
+            "Quotes on record for this field, found on their page by an earlier pass, with what "
+            "became of the answer (leads: read the page again before you quote it):"
+        )
+        out.extend(
+            f"  - {q['url']}: {json.dumps(q['quote'], ensure_ascii=False)} - {q['became']}"
+            for q in opened["earlier"]
+        )
     return out
+
+
+def vocabulary_of(field: str, rule: R.Rule) -> str:
+    """The values a field can hold: the acceptance's own text, and in lane wd5s the site types
+    without the merged aliases (D25), which its check refuses."""
+    if field == "site_type" and rule.open_fields:
+        types = ", ".join(f"`{name}`" for name in TY.offered_types())
+        return f"The canonical types - the only values this field can hold: {types}."
+    return definitions(field)
 
 
 def render_prompt(
@@ -1038,7 +1202,7 @@ def render_prompt(
     export) and, in a re-ask, of why each field's last answer did not count (`notes`, kept in the
     round's record)."""
     notes = notes or {}
-    fields = [f for f in C.FIELDS if f in fields]
+    fields = [f for f in C.ASKED_FIELDS if f in fields]
     if not fields:
         raise HandoffStepError(f"{line['site_id']}: a question needs at least one field")
     texts = TEXTS[rule.name]
@@ -1065,7 +1229,9 @@ def render_prompt(
             out.append("What the machine read:")
             out.extend(evidence)
         if field == "period_start":
-            claim = _original_claim(hint, rule)
+            moved = "open" in line and line["open"][field]["why"] == REFERENT_CHANGED
+            # the import's claim was made for the place the record named before
+            claim = [] if moved else _original_claim(hint, rule)
             if claim:
                 out.extend(claim)
         if status["flags"]:
@@ -1080,7 +1246,7 @@ def render_prompt(
             out.append(texts.retry_note.format(why=notes[field]))
         out.append("")
         out.append(period_rule_text(texts.field_rules[field], period_rule, asked_at))
-        vocabulary = definitions(field)
+        vocabulary = vocabulary_of(field, rule)
         if vocabulary:
             out.append("")
             out.append(vocabulary)
@@ -1131,6 +1297,17 @@ def _answering_model(run: Path, model: str | None) -> str | None:
     return model
 
 
+def _counted_beside(run: Path, fields_of: Mapping[str, Sequence[str]]) -> dict[str, dict[str, str]]:
+    """The type and the country the earlier rounds of a run settled for the sites asked again: a
+    period word of the new round is read with them (`answers.read_beside`)."""
+    out: dict[str, dict[str, str]] = {}
+    for a in _read_jsonl(run / ATTEMPTS_FILE):
+        if a["counted"] and a["field"] in A.BESIDE and a["site_id"] in fields_of:
+            if a["answer"]["decision"] in (A.KEEP, A.REPLACE):
+                out.setdefault(a["site_id"], {})[a["field"]] = a["answer"]["value"]
+    return out
+
+
 def _export_round(
     run: Path,
     handoff: Path,
@@ -1151,6 +1328,7 @@ def _export_round(
         raise HandoffStepError(f"{handoff} is not empty: a round gets a directory of its own")
     classified = read_classified(run)
     hints = read_hints(run)
+    period_rule = R.run_period_rule(run)
     groups = batches(list(fields_of), classified, round_no, rule.stage, batch_size)
     for batch_id, labels in groups:
         for label in labels:
@@ -1166,7 +1344,7 @@ def _export_round(
                     notes.get(label),
                     rule,
                     hints.get(label),
-                    D111,
+                    period_rule,
                 ),
             )
     record = {
@@ -1177,9 +1355,11 @@ def _export_round(
         "batches": dict(groups),
         "fields": {label: list(fields_of[label]) for label in sorted(fields_of)},
         "notes": {label: dict(notes[label]) for label in sorted(notes)},
-        PERIOD_RULE_KEY: D111,
+        PERIOD_RULE_KEY: period_rule,
         "exported_at": H.now(),
     }
+    if rule.open_fields:
+        record[COUNTED_BESIDE] = _counted_beside(run, fields_of) if rounds else {}
     _write_jsonl(run / ROUNDS_FILE, [*rounds, record])
     return {
         "round": round_no,
@@ -1310,7 +1490,14 @@ def check_answer(run: Path, handoff: Path, batch_id: str, label: str, text: str)
         raise HandoffStepError(f"{batch_id}/{label} is no question of {handoff}")
     line = read_classified(run)[label]
     try:
-        checked = A.check_shape(text, record["fields"][label], line, R.read_rule(run))
+        checked = A.check_shape(
+            text,
+            record["fields"][label],
+            line,
+            R.read_rule(run),
+            record.get(PERIOD_RULE_KEY),
+            record.get(COUNTED_BESIDE, {}).get(label),
+        )
     except AnswerError as exc:
         return {"ok": False, "problems": {"answer": str(exc)}}
     problems = {f: a for f, a in checked.items() if isinstance(a, str)}
@@ -1424,6 +1611,18 @@ BRIEF_PARTS = {
 }
 
 
+#: A wd5s question asks an empty field or one with a finding, so the re-check's warning about the
+#: cached article gives way to what is true here.
+OPEN_FIELDS_EVIDENCE = (
+    "A field of this question is empty, or a finding calls its value wrong or unclear. The site's own "
+    "article is a source you may quote. A finding of the site review quotes what the review read - our "
+    "record, the article or our own text - and names no page: look the statement up in the article, "
+    "and where the two differ decide which is about this very site. Search with the WebSearch tool, in "
+    "English and in the language of the country, with every name on record, and look into the "
+    "national or regional heritage register before you answer unresolved. "
+)
+
+
 #: A D99 run asks an EMPTY start (no stored value to confirm), so the re-check's warning about the
 #: cached article gives way to what D99 asks: the site's own sources first (`d99.py sources`).
 D99_REPLACED_EVIDENCE = (
@@ -1440,6 +1639,65 @@ D99_EVIDENCE = (
     "reputable sources give different starts for the site itself, answer the earliest one a source "
     "states and name the others in your reasoning. " + WR.POLITENESS
 )
+
+
+BRIEF_PARTS[R.OPEN_FIELDS.name] = {
+    **BRIEF_PARTS[R.RECHECK.name],
+    "lane": "WD5S",
+    "work": "repair of open fields",
+    "evidence": _swap(
+        BRIEF_PARTS[R.RECHECK.name]["evidence"],
+        D99_REPLACED_EVIDENCE,
+        OPEN_FIELDS_EVIDENCE + WR.POLITENESS,
+    ),
+}
+
+
+#: The command every brief of lane wd5 names for the cached articles, and a wd5s run's own: only the
+#: run knows which of its records were moved (`own_pages`).
+WIKI_TEXT = "handoff.py wiki-text --label"
+
+
+def wiki_text_of(run: Path) -> str:
+    return f"handoff.py wiki-text --run {_shown(run)} --label"
+
+
+def own_pages(pages: Sequence[dict[str, Any]], line: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The cached articles that are about the place the record names. The cache is keyed by site and
+    was built before D13 moved some records: of such a record (`moved` in its line) only a page that
+    its English article or its source link names now is its own."""
+    if not line.get("moved"):
+        return list(pages)
+    link = wikipedia_title(str(line["fields"]["source_url"]["stored"] or ""))
+    named = {("en", line["enwiki"]), link}
+    return [
+        page
+        for page in pages
+        if any(
+            title and (page["lang"], str(title).replace("_", " ")) in named
+            for title in (page["title"], page.get("resolved_title"))
+        )
+    ]
+
+
+def wiki_text(cache: W.WikiCache, label: str, run: Path | None) -> str:
+    """The cached articles of a site for an agent. With the `run` of its question the old article of
+    a moved record is left out, and the agent is told where the new one is."""
+    pages = cache.pages(label)
+    if run is None:
+        return W.render(label, pages)
+    line = read_classified(run).get(label)
+    if line is None:
+        raise HandoffStepError(f"{label} is no site of {_shown(run)}")
+    own = own_pages(pages, line)
+    if own or not line.get("moved"):
+        return W.render(label, own)
+    article = line["enwiki"] and W.article_url({"lang": "en", "title": line["enwiki"]})
+    return (
+        f"No cached Wikipedia page of {line['name']}: the record was moved to this place, and the "
+        "cache holds the article of the place it named before. "
+        + (f"Read the article live: {article}\n" if article else "It has no English article.\n")
+    )
 
 
 def is_d99_run(run: Path) -> bool:
@@ -1483,6 +1741,8 @@ def brief(run: Path, handoff: Path, batch_id: str) -> str:
             # before an owner move without calibration (D153, D157, D159) took the role from the
             # model the round recorded (`roles.model_now`)
             parts["model"] = RO.model_now(RULE_ROLE[rule.name], record["model"])
+    if rule.open_fields:
+        parts["evidence"] = _swap(parts["evidence"], WIKI_TEXT, wiki_text_of(run))
     if is_d99_run(run):
         parts["evidence"] = _swap(parts["evidence"], D99_REPLACED_EVIDENCE, D99_EVIDENCE)
     return BRIEF.format(
@@ -1653,7 +1913,14 @@ def import_rounds(
             if problem is not None:
                 raise HandoffStepError(f"{batch_id}/{label}: {problem}")
             try:
-                checked = A.check_shape(answer.text, fields, classified[label], rule)
+                checked = A.check_shape(
+                    answer.text,
+                    fields,
+                    classified[label],
+                    rule,
+                    record.get(PERIOD_RULE_KEY),
+                    record.get(COUNTED_BESIDE, {}).get(label),
+                )
             except AnswerError as exc:
                 checked = dict.fromkeys(fields, f"malformed answer: {exc}")
             for field in fields:
@@ -1839,6 +2106,12 @@ def _decide(
                     "quotes": chosen["quotes"],
                     "reasoning": answer["reasoning"],
                     "value_page": chosen["value_page"],
+                    # the re-check reads the band again with the type and country that stand then
+                    **(
+                        {A.PERIOD_KEY: answer[A.PERIOD_KEY]}
+                        if rule.open_fields and answer[A.PERIOD_KEY] is not None
+                        else {}
+                    ),
                 }
             )
         elif tries[-1]["round"] >= MAX_ROUND:
@@ -1866,7 +2139,9 @@ def _decide(
             )
         else:
             waiting.setdefault(site, []).append(field)
-    return decisions, {site: sorted(f, key=C.FIELDS.index) for site, f in sorted(waiting.items())}
+    return decisions, {
+        site: sorted(f, key=C.ASKED_FIELDS.index) for site, f in sorted(waiting.items())
+    }
 
 
 def pilot_report(run: Path) -> dict[str, Any]:
@@ -2030,6 +2305,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     wiki.add_argument("--label", required=True, help="the question's label: the site id")
     wiki.add_argument("--cache", type=Path, default=W.WIKI_CACHE)
+    wiki.add_argument("--run", type=Path, help="the wd5s run of the question: its moved records")
     for name in ("export", "export-reask", "brief", "check-answer"):
         commands[name].add_argument("--handoff", type=Path, required=True)
     for name in ("brief", "check-answer"):
@@ -2058,8 +2334,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "wiki-text":
         try:
-            print(W.render(args.label, W.WikiCache(args.cache).pages(args.label)), end="")
-        except W.WikiCacheError as exc:
+            asked_in = None if args.run is None else _resolve(args.run)
+            print(wiki_text(W.WikiCache(args.cache), args.label, asked_in), end="")
+        except (W.WikiCacheError, HandoffStepError) as exc:
             print(f"REFUSED: {exc}", file=sys.stderr)
             return 1
         return 0

@@ -108,9 +108,17 @@ WHY_D99 = "d99-undated"
 #: a site the orchestrator names, asked once more (follow-up 1 of the close-out of 2026-10-24:
 #: Sybaris on the Traeis holds the point of Sybaris).
 WHY_LISTED_POINT = "listed-point"
+#: The reasons of a wd5s run beside `empty` and `unsourced-point` (`open_fields.py`): the site review
+#: calls the stored value wrong or unclear, or D13 moved the record to another place.
+WHY_REVIEW_WRONG, WHY_REVIEW_UNCLEAR = "review-wrong", "review-unclear"
+WHY_REFERENT = "referent-changed"  # `handoff.REFERENT_CHANGED`
+#: The point and the country an earlier wd5s run answered and could not write, because the two would
+#: not have agreed: both are asked again.
+WHY_PLACE_REFUSED = "place-refused"
 WHYS = (
     WHY_EMPTY, WHY_UNRESOLVED, WHY_HELD, WHY_UNSOURCED,
     WHY_RULE_MADE, WHY_MINIMAX, WHY_UNSOURCED_POINT, WHY_READER_GAP, WHY_D99, WHY_LISTED_POINT,
+    WHY_REVIEW_WRONG, WHY_REVIEW_UNCLEAR, WHY_REFERENT, WHY_PLACE_REFUSED,
 )  # fmt: skip
 HELD = "held"  # `handoff.HELD`, the import's decision for a field whose pages could not be read
 
@@ -506,8 +514,11 @@ def column_kind(column: str, stored: Mapping[str, Any], made: Mapping[tuple[str,
                 site: str) -> str | None:  # fmt: skip
     """Who made the value `column` holds now, from its newest journal row: `rule` (evidence status
     RULE), `minimax` (an evidence entry names a MiniMax model), `sourced` (another lane's write at
-    a sourced confidence), or None - no journal row, a row of a confidence no source backs, a
-    withdrawal (wd5 cleared or restored the value on an `unresolved` answer), or one that no longer ends at the stored value (written around the journal: nothing is claimed of it)."""
+    a sourced confidence), or None - no journal row, a row of a confidence no source backs, a row
+    that emptied the cell (an empty cell has no source, whatever the confidence of the lane that
+    emptied it: 169 undated sites were refused as sourced until 2026-12-21), a withdrawal (wd5
+    cleared or restored the value on an `unresolved` answer), or one that no longer ends at the
+    stored value (written around the journal: nothing is claimed of it)."""
     row = made.get((site, column))
     if row is None:
         return None
@@ -527,7 +538,8 @@ def column_kind(column: str, stored: Mapping[str, Any], made: Mapping[tuple[str,
         return RULE
     if row["minimax"]:
         return MINIMAX
-    return SOURCED if row["confidence"] in SOURCED_CONFIDENCE else None
+    sourced = row["new_value"] is not None and row["confidence"] in SOURCED_CONFIDENCE
+    return SOURCED if sourced else None
 
 
 def field_kind(kinds: Mapping[str, str | None], field: str) -> str | None:
@@ -655,7 +667,7 @@ READER_BLAME = re.compile(
 )
 READER_GAP_SHOWN_CHARS = 400
 #: Why a site a reader-gap build looked at is left alone (counted in COUNTS.json).
-SKIP_NOT_EMPTY, SKIP_SOURCED, SKIP_ALREADY = "not-empty", "sourced", "already-reasked"
+SKIP_NOT_EMPTY, SKIP_ALREADY = "not-empty", "already-reasked"
 
 
 def _answered_by_claude(decision: Mapping[str, Any]) -> bool:
@@ -720,7 +732,6 @@ def reader_gap_fields(
     line: Mapping[str, Any],
     stored: Mapping[str, Any],
     answers: Sequence[tuple[str, Mapping[str, Any]]],
-    made: Mapping[tuple[str, str], Mapping[str, Any]],
     *,
     listed: str | None,
     detect: bool,
@@ -728,20 +739,16 @@ def reader_gap_fields(
 ) -> tuple[dict[str, dict[str, Any]], str | None]:
     """The one field a reader-gap run asks of a site, `{"period_start": {"why", "wd1", "made"}}`
     (empty when the site is not one), and the reason it is left alone (`SKIP_NOT_EMPTY`: a period is
-    stored now; `SKIP_SOURCED`: the newest journal row of the period is another lane's sourced
-    write), or None. A site is asked when `listed` names it (the orchestrator's reason) or, with
+    stored now), or None. A site is asked when `listed` names it (the orchestrator's reason) or, with
     `detect`, when its period answers are a reader gap (`reader_gap_reading`). `listed_why` is the
     reason a listed site is asked under: `WHY_READER_GAP`, or `WHY_D99` for a D99 dating run."""
     if listed_why not in (WHY_READER_GAP, WHY_D99):
         raise PopulationError(f"a listed site is asked as {WHY_READER_GAP!r} or {WHY_D99!r}")
-    site = str(line["site_id"])
     reading = reader_gap_reading(answers) if detect else None
     if listed is None and reading is None:
         return {}, None
     if not is_empty("period_start", stored):
         return {}, SKIP_NOT_EMPTY
-    if column_kind("period_start", stored, made, site) == SOURCED:
-        return {}, SKIP_SOURCED
     why = WHY_READER_GAP
     if listed is not None and listed_why == WHY_D99:
         kind, why = READER_GAP_D99, WHY_D99
@@ -844,14 +851,10 @@ class Reask:
     why: str = WHY_READER_GAP
 
 
-def check_listed(
-    listed: Mapping[str, str],
-    stored: Mapping[str, Mapping[str, Any]],
-    made: Mapping[tuple[str, str], Mapping[str, Any]],
-) -> None:
+def check_listed(listed: Mapping[str, str], stored: Mapping[str, Mapping[str, Any]]) -> None:
     """Refuses (every offender named, nothing written) a listed site that is no curated site of the
-    export, a retired one, one whose period is not empty now and one whose period's newest journal
-    row is another lane's sourced write."""
+    export, a retired one and one whose period is not empty now. Who emptied it does not matter: an
+    empty cell has no source."""
     bad = []
     for site in sorted(listed):
         row = stored.get(site)
@@ -861,8 +864,6 @@ def check_listed(
             bad.append(f"{site}: retired")
         elif not is_empty("period_start", row):
             bad.append(f"{site}: holds period_start {row['period_start']!r} now")
-        elif column_kind("period_start", row, made, site) == SOURCED:
-            bad.append(f"{site}: its period was written by another lane's sourced write")
     if bad:
         raise PopulationError("the listed site(s) cannot be asked again: " + "; ".join(bad))
 
@@ -936,6 +937,8 @@ def build(
     rule = R.BY_STAGE.get(stage)
     if rule is None:
         raise R.RuleError(f"stage {stage!r} is not one of {sorted(R.BY_STAGE)}")
+    if rule.open_fields:
+        raise PopulationError(f"a {stage} run is built by open_fields.py, from a list of sites")
     extract = rule is R.EXTRACT
     if extract != (listed is not None):
         raise PopulationError(
@@ -971,11 +974,11 @@ def build(
     points = read_points(out)
     made = read_made(out) if rule.recheck or extract else {}
     if listed is not None:
-        check_listed(listed, stored_all, made)
+        check_listed(listed, stored_all)
     if point is not None:
         check_listed_points(point.listed, stored_all, made, point.answers)
     elif reask is not None:
-        check_listed(reask.listed, stored_all, made)
+        check_listed(reask.listed, stored_all)
         again = sorted(set(reask.listed) & reask.already)
         if again:
             raise PopulationError(
@@ -1004,7 +1007,7 @@ def build(
                 gap_skipped[SKIP_ALREADY] += 1
                 return None
             opened, skipped = reader_gap_fields(
-                line, stored, reask.answers.get((site, "period_start"), ()), made,
+                line, stored, reask.answers.get((site, "period_start"), ()),
                 listed=reask.listed.get(site), detect=reask.detect, listed_why=reask.why,
             )  # fmt: skip
             if skipped is not None:
@@ -1049,6 +1052,8 @@ def build(
         pilot=None if pilot is None else {"size": pilot[0], "seed": pilot[1]},
         without=None if without is None else _shown(without),
         listed=None if listed is None else dict(sorted(listed.items())),
+        # the agents of a new run date an epoch word by its band (D136); no agent answers an extract
+        **({} if extract else {R.PERIOD_RULE_KEY: R.D136}),
     )
     counts = C.classify_all(
         root, out, table=table, part="all", pilot=pilot, without=without, refine=refine

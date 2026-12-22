@@ -67,6 +67,7 @@ __all__ = [
     "COARSE",
     "PERIODS",
     "EpochBand",
+    "LATE_STARTS",
     "MONUMENT_EPOCHS",
     "REGIONAL_STARTS",
     "SUBPHASE_REQUIRED",
@@ -1007,13 +1008,28 @@ def monument_epoch(*texts: str | None) -> tuple[str, str] | None:
 #: D137: the epoch that follows another, where the late phase of the first ends at the regional
 #: start of the second ("the late Copper Age" of Spain ends where its Bronze Age begins).
 SUCCESSORS: dict[str, str] = {"copper age": "bronze age", "chalcolithic": "bronze age"}
+#: The late phases that have a start of their own, because the end of the epoch lies in a later band
+#: than the phase begins in, or is only the edge of one (campaign of 2026-12-21: three Croatian sites
+#: "dating back to late La Tène culture" were read as AD 1 - 500). The conventional starts: Hallstatt D
+#: c. 620 BC, La Tène D c. 150 BC, the Late Saxon period c. AD 850, the Late Jomon c. 2470 BC, the
+#: Late Mississippian c. AD 1400.
+LATE_STARTS: dict[str, int] = {
+    "hallstatt": -620,
+    "la tene": -150,
+    "saxon": 850,
+    "anglo saxon": 850,
+    "jomon": -2470,
+    "mississippian": 1400,
+}
 
 
 def late_band(name: str, *, country: str | None) -> EpochBand:
     """The band of "the late <epoch>" where the vocabulary has no `late ...` key (D137: a dropped
-    "late" moved La Ribera de Algaida from the Argaric to the start of the Copper Age). The late
-    phase lies at the epoch's end: the start of its successor (`SUCCESSORS`) in the site's country
-    where `REGIONAL_STARTS` holds one, else the conventional end of `PERIODS`. `PeriodError` for a
+    "late" moved La Ribera de Algaida from the Argaric to the start of the Copper Age). It is the
+    band the late phase begins in where `LATE_STARTS` holds that year. Otherwise the late phase lies at
+    the epoch's end: the start of its successor (`SUCCESSORS`) in the site's country where
+    `REGIONAL_STARTS` holds one, else the conventional end of `PERIODS`. An end that is the first year
+    of a band closes the band before it (AD 500 ends 1 - 500 AD). `PeriodError` for a
     word the vocabulary does not know and for one whose late phase is a key of its own (read that
     key with `epoch_band`)."""
     end = period_of(name)[1]
@@ -1028,9 +1044,15 @@ def late_band(name: str, *, country: str | None) -> EpochBand:
     )
     if found is not None:
         end = found
-    label = categorize_period(end)
+    start = LATE_STARTS.get(key)
+    label = categorize_period(end - 1 if start is None else start)
     assert label is not None  # a year always has a bucket
-    return EpochBand(label=label, edge=bucket_edge(label), start=end, regional=found is not None)
+    return EpochBand(
+        label=label,
+        edge=bucket_edge(label),
+        start=end if start is None else start,
+        regional=found is not None,
+    )
 
 
 def states_period(quote: str, name: str) -> bool:

@@ -2094,10 +2094,14 @@ PERIOD_FIX_LANE = re.compile(r"^period-fix-(\d{4}-\d{2}-\d{2}[a-z]?)-s(\d{3})\Z"
 #: WD3's question with WD3's rules, plus a named period as a value) write through the same cells and
 #: invariants as `fields-wd3-<wave>-s<NNN>` and `fields-wd4-<wave>-s<NNN>`: a stamp, a test id, a
 #: table and a directory of their own, so no step of one lane can be mistaken for a step of another.
-FIELDS_LANE = re.compile(r"^fields-(wd1|wd3|wd4|wd5|wd5x)-(\d{4}-\d{2}-\d{2}[a-z]?)-s(\d{3})\Z")
+FIELDS_LANE = re.compile(
+    r"^fields-(wd1|wd3|wd4|wd5|wd5x|wd5s)-(\d{4}-\d{2}-\d{2}[a-z]?)-s(\d{3})\Z"
+)
 #: wd5x (D70, 2026-11-05) is the dating extractor's lane: `fields/dating.py` decides, no agent; it
 #: fills an empty `period_start` with its label, every cell one verbatim quote and its URL.
-FIELDS_STAGES = ("wd1", "wd3", "wd4", "wd5", "wd5x")
+#: wd5s (D160, 2026-12-21) asks a list of sites its open fields and those a finding names
+#: (`fields/open_fields.py`), and is the one stage that may write `country`.
+FIELDS_STAGES = ("wd1", "wd3", "wd4", "wd5", "wd5x", "wd5s")
 #: Where each stage's waves live: `output/remediation/<FIELDS_ROOTS[stage]>/<wave>/sNNN`.
 FIELDS_ROOTS = {stage: f"fields/{stage}/write" for stage in FIELDS_STAGES}
 #: The journal's `confidence` of a stage's writes: WD1 rests on two quotes of two source families,
@@ -2111,6 +2115,7 @@ FIELDS_CONFIDENCE = {
     "wd4": "one_source",
     "wd5": "one_source",
     "wd5x": "one_source",
+    "wd5s": "one_source",
 }
 #: The test id of a stage's journal rows, where it is not `<STAGE>/structured-fields` (design
 #: D70_EXTRACTOR_DESIGN.md section 8: the extractor's rows say what made them).
@@ -2155,6 +2160,15 @@ FIELDS_CELLS_WD5 = tuple(
     else cell
     for cell in FIELDS_CELLS
 )
+FIELDS_CELLS_WD5S = (
+    *FIELDS_CELLS_WD5,
+    Column("country", "character varying", max_chars=100, fills_null=True),
+)
+_STAGE_CELLS = {
+    "wd5": FIELDS_CELLS_WD5,
+    "wd5x": FIELDS_CELLS_WD5,
+    "wd5s": FIELDS_CELLS_WD5S,
+}
 _POINT = "ST_SetSRID(ST_MakePoint(u.lon, u.lat), 4326)"
 FIELDS_INVARIANTS = (
     SiteInvariant(
@@ -2188,7 +2202,7 @@ _GEOM_NOT_POINT = Residual(
 
 
 def fields_lane(wave: str, step: int, stage: str = "wd1") -> Lane:
-    """Step `step` of the `stage` (`wd1`, `wd3`, `wd4`, `wd5` or `wd5x`) wave `wave` (a date label,
+    """Step `step` of the `stage` (`wd1`, `wd3`, `wd4`, `wd5`, `wd5x` or `wd5s`) wave `wave` (a date label,
     `2026-09-27` or `2026-09-27b`)."""
     name = f"fields-{stage}-{wave}-s{step:03d}"
     if FIELDS_LANE.match(name) is None or step < 1:
@@ -2208,7 +2222,7 @@ def fields_lane(wave: str, step: int, stage: str = "wd1") -> Lane:
         rehearsal_residual=_PERIOD_MISMATCH,
         lock_timeout=LOCK_TIMEOUT,
         statement_timeout=STATEMENT_TIMEOUT,
-        cells=FIELDS_CELLS_WD5 if stage in ("wd5", "wd5x") else FIELDS_CELLS,
+        cells=_STAGE_CELLS.get(stage, FIELDS_CELLS),
         site_invariants=FIELDS_INVARIANTS,
     )
 
