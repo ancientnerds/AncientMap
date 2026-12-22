@@ -2,7 +2,27 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
-## Now (2026-12-21 23:30)
+## Now (2026-12-22 00:40)
+
+- **P1 done**: 4,866 of 4,866 sites reviewed (`final-2026-12-21/review/REVIEW.jsonl`, imported,
+  pruned). `goal_status.py` at 00:11: open cards 1,813, descriptions 1,638, identity/duplicate/scope
+  771, fields 1,360, pictures 1,750, new sites 37; about 1,520 sites are clean in every point. The work
+  lists come from `work/sort.py`.
+- **Merged into the run branch**: review, d13, cards, images, write (9bfeb70). Open in the builder
+  workflow `wf_3f82ae86-66c`: web, fields, ids, texts (each in its fix round). After the last merge: the
+  whole `tests/remediation` once in parallel parts, then remove the worktrees `r-*` and
+  `wip/d159-base`.
+- **P2 running** (script `lane-fleet`): c1 (190 sites) in the web stage `verify`, fleet
+  `wf_2ddd965b-740`, 3 web agents; c2 and c3 (229 sites each) in `write`, fleets `wf_98ea8a62-36c` and
+  `wf_b04e65b5-d2d`, no web agents: each returns `web-needed` when it reaches its web stage.
+- **P4**: D13 pilot exported (`handoff/ident-retarget-web-r1`, 4 batches, 20 sites), not asked yet.
+  Playbook `drivers/d13/PLAYBOOK.md`.
+- Other-language articles are complete; the Wikimedia budget (at most 3 web agents until `web_store.py`
+  is merged) belongs to the c1 stage now, then to the D13 pilot, then Pella (P7, round 5).
+- First production write after the new day's backup and drill, about 04:45 UTC.
+- Guard: background task `guard2.sh 20 700`; stop it before the final evaluation of the goal.
+
+## Earlier (2026-12-21 23:30)
 
 - The laptop was restarted by accident at 22:37 (nothing lost; all files checked).
 - D159 is committed (36f3969, suite 12,575 passed). All builder branches were replayed onto 2e39116; the
