@@ -63,6 +63,8 @@ WIKIMEDIA_INTERVAL_SECONDS = 0.4
 #: An answer of the Action API that took longer than this is followed by that long a rest. What counts
 #: is the server's time (`_TimedConnection`): on a busy machine the connection alone takes a second.
 SLOW_SECONDS, SLOW_REST_SECONDS = 1.0, 5.0
+#: A larger file is not read: a PDF of 1.3 GB held the reader for ten minutes on 2026-12-22.
+MAX_BODY_BYTES = 250_000_000
 #: How long a request waits for its turn, throttles included, before it says so.
 WAIT_SECONDS = 600.0
 #: A holder that does not renew its turn for this long is dead.
@@ -122,6 +124,10 @@ class WikimediaThrottled(RuntimeError):
 
 class HostThrottled(httpx.TransportError):
     """Another host told this machine to wait: a failed fetch of its pages, like a timeout."""
+
+
+class TooLarge(httpx.TransportError):
+    """A file over `MAX_BODY_BYTES`: a failed fetch of that page, and nothing about its host."""
 
 
 def store_root() -> Path:
@@ -445,6 +451,24 @@ class _Adapter(HTTPAdapter):
         conn.cert_reqs = "CERT_REQUIRED"
 
 
+def _limited_body(raw: Any, request: httpx.Request) -> bytes:
+    """The body as it is served, read in parts so that one over the limit ends early."""
+    parts, read, size = [], 0, raw.length_remaining or 0
+    while size <= MAX_BODY_BYTES and (part := raw.read(1_000_000, decode_content=False)):
+        parts.append(part)
+        read += len(part)
+        size = max(size, read)
+    if size > MAX_BODY_BYTES:
+        raw.close()
+        limit = MAX_BODY_BYTES // 1_000_000
+        raise TooLarge(
+            f"the file has more than {limit} MB and is not read here: take another source, or the "
+            "chapter or article of its own",
+            request=request,
+        )
+    return b"".join(parts)
+
+
 class RequestsWire(httpx.BaseTransport):
     """One request over `requests`' own connection pool: no redirect, no cookie jar, the headers of
     the httpx client. Its failures are httpx's, so a caller knows one family of errors."""
@@ -466,7 +490,7 @@ class RequestsWire(httpx.BaseTransport):
                 stream=True,
                 timeout=(limits.get("connect"), limits.get("read")),
             )
-            body = answer.raw.read(decode_content=False)
+            body = _limited_body(answer.raw, request)
         except requests.exceptions.ConnectTimeout as exc:
             raise httpx.ConnectTimeout(str(exc), request=request) from exc
         except (requests.exceptions.Timeout, urllib3.exceptions.ReadTimeoutError) as exc:

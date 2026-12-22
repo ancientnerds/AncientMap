@@ -727,6 +727,39 @@ def test_the_wire_sends_what_the_client_says_and_maps_a_dead_host(
             client.get("http://127.0.0.1:9/")
 
 
+def test_a_file_over_the_limit_is_not_read(
+    server: tuple[str, list[tuple[float, str]]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    base, _ = server
+    with httpx.Client(transport=WQ.RequestsWire()) as client:
+        size = len(client.get(base + "/a").content)
+        monkeypatch.setattr(WQ, "MAX_BODY_BYTES", size)
+        assert len(client.get(base + "/a").content) == size
+        monkeypatch.setattr(WQ, "MAX_BODY_BYTES", size - 1)
+        with pytest.raises(WQ.TooLarge, match="take another source"):
+            client.get(base + "/a")
+
+
+def test_a_body_without_a_length_is_limited_while_it_is_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Endless:
+        length_remaining, given, closed = None, 0, False
+
+        def read(self, amount: int, decode_content: bool) -> bytes:
+            self.given += amount
+            return b"x" * amount
+
+        def close(self) -> None:
+            self.closed = True
+
+    raw = Endless()
+    monkeypatch.setattr(WQ, "MAX_BODY_BYTES", 2_500_000)
+    with pytest.raises(WQ.TooLarge):
+        WQ._limited_body(raw, httpx.Request("GET", "http://h/"))
+    assert raw.given == 3_000_000 and raw.closed
+
+
 # ------------------------------------------------------------------------------ the factories
 FACTORIES: dict[str, Callable[[], httpx.Client]] = {
     "opus_audit/quotes.http_client": Q.http_client,
