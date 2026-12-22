@@ -51,6 +51,7 @@ SAYS = {
     "guard1": "site(s) are not curated sites",
     "guard2": "source_url value(s) no longer hold the planned old value",
     "guard3": "external-id row(s) no longer hold the planned old value",
+    "guard4": "site(s) already hold a row of a kind planned as new",
     "guard5": "planned item(s) are carried by another curated site",
     "guard6": "item(s) are planned for more than one site",
     "invariant4": "site(s) left without a link on an English Wikipedia source_url",
@@ -146,6 +147,12 @@ def probe_cases(
         cases.append(
             ("guard2", [*rows[:i], replace(urls[0], old_value=NEVER_STORED), *rows[i + 1 :]])
         )
+    inserted = [r for r in ext if r.old_value is None and r.new_value is not None]
+    if inserted:
+        # the first new row goes to the probed site, as a second row of a kind that site holds
+        held = str(live["probed"])
+        again = replace(inserted[0], site_id=held, kind=str(live["links"][0][0]))
+        cases.append(("guard4", [*(r for r in rows if r.site_id != held), again]))
     replaced = [r for r in ext if r.kind == "wikidata_qid" and r.new_value is not None]
     if replaced:
         i = rows.index(replaced[0])

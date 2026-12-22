@@ -61,7 +61,7 @@ import opus_handoff as OH  # noqa: E402
 import roles as RO  # noqa: E402
 from mechanical.scope_review import parse_export as parse_scope_export  # noqa: E402
 
-from identity import common, export, funnel, names_judge, retarget, scope_judge  # noqa: E402
+from identity import common, export, funnel, ids, names_judge, retarget, scope_judge  # noqa: E402
 from identity import rounds as R  # noqa: E402
 from identity.prompts import cache_entries, wiki_cache_dir  # noqa: E402
 from identity.scope_window import ORIGIN_IMPORT  # noqa: E402
@@ -317,6 +317,7 @@ def spec_of(lane: str) -> R.StageSpec:
         "retarget": lambda: retarget.web_spec({}),
         "scope-window": scope_judge.web_spec,
         "names": names_judge.clean_spec,
+        "ids": lambda: ids.spec(ids.WEB),
     }[lane]()
 
 

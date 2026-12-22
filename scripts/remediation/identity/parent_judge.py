@@ -1,8 +1,9 @@
 """D25: the parent question - one per parent - its answer, its adversarial recheck and the decisions
 the `parent-<wave>` lanes are planned from.
 
-`parents.py` lists the shown sites whose name contains another shown site's name within 2 km
-(`PARENT_CANDIDATES.jsonl`, one record per parent with its children), and the duplicate verdicts
+`parents.py` lists the shown sites whose name contains another shown site's name within 2 km or whose
+Wikidata item names another shown site's as what it lies in within 5 km (`PARENT_CANDIDATES.jsonl`,
+one record per parent with its children), and the duplicate verdicts
 (`dup_judge.py`) add the children they decided `PART_OF`. A candidate is not a component: "Abu
 Simbel Small Temple" is part of Abu Simbel, "Temple of Apollo" next to "Apollo" is not. Two Claude
 stages decide it (owner decision D6), both through the handoff:
@@ -45,7 +46,7 @@ import web_rules as WR  # noqa: E402 - what an agent may take from the cache, an
 from fields import harvest as H  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 
-from identity import common, export  # noqa: E402
+from identity import common, export, parents  # noqa: E402
 from identity import label_rounds as rounds  # noqa: E402
 from identity.entities import EntityStore  # noqa: E402
 from identity.wiki import WikiIndex, article_url, load_cache  # noqa: E402
@@ -101,7 +102,7 @@ def merge_questions(
     qids: Mapping[str, Sequence[str]],
     losers: set[str],
 ) -> dict[str, dict[str, Any]]:
-    """The parent questions: the name-contained candidates plus the children D14 decided `PART_OF`,
+    """The parent questions: the discovery's candidates (`parents.py`) plus the children D14 decided `PART_OF`,
     without a site a decided MERGE retires and without a child that already names a parent."""
     out: dict[str, dict[str, Any]] = {}
     for record in candidates:
@@ -109,7 +110,7 @@ def merge_questions(
         if parent["id"] in losers or parent["id"] not in shown:
             continue
         kids = {
-            c["id"]: {**c, "sources": ["name-contained"]}
+            c["id"]: {**c, "sources": list(c["sources"])}
             for c in record["children"]
             if c["id"] not in losers and c["id"] in shown and c["parent_site_id"] is None
         }
@@ -134,14 +135,15 @@ def merge_questions(
                 "sources": [],
             },
         )
-        kid["sources"].append("dup-part-of")
-    competing: dict[str, set[str]] = defaultdict(set)
-    for parent, entry in out.items():
-        for child in entry["children"]:
-            competing[child].add(parent)
+        kid["sources"].append(parents.DUP_SOURCE)
+    competing: dict[str, dict[str, tuple[int, float]]] = defaultdict(dict)
     for parent, entry in out.items():
         for child, kid in entry["children"].items():
-            kid["competing_parents"] = sorted(competing[child] - {parent})
+            competing[child][parent] = parents.rank(kid["sources"], kid["metres"])
+    for parent, entry in out.items():
+        for child, kid in entry["children"].items():
+            ranked = sorted(competing[child], key=lambda p, _r=competing[child]: (_r[p], p))
+            kid["competing_parents"] = [p for p in ranked if p != parent]
         entry["children"] = [entry["children"][c] for c in sorted(entry["children"])]
         entry["parent_is_child"] = parent in competing
     return out
@@ -232,6 +234,31 @@ ANSWER with only this JSON object (one entry per candidate child):
 )
 
 
+#: How the question names its children, and how it does when Wikidata made one of them a candidate (a
+#: question of name-contained children only keeps the text the finished rounds were asked with).
+NEAR_BY_NAME = "other records near it whose names contain its name."
+NEAR_BY_LINK = (
+    "other records near it: their names contain its name, or their Wikidata items name its item as "
+    "what they lie in (each record says which)."
+)
+CONTAINER_WORDS = {"P361": "part of", "P276": "location", "P706": "located in/on physical feature"}
+
+
+def linked_by(child: Mapping[str, Any]) -> list[str]:
+    """The Wikidata properties that make a child a candidate, best first."""
+    return [p for p in parents.CONTAINERS if f"wikidata-{p}" in child["sources"]]
+
+
+def _link_line(child: Mapping[str, Any]) -> str:
+    named = ", ".join(f"{CONTAINER_WORDS[p]} ({p})" for p in linked_by(child))
+    return (
+        f"      its Wikidata item names the parent's item as: {named} - a lead to check, and only "
+        "P361 is a proof\n"
+        if named
+        else ""
+    )
+
+
 def _record_block(m: Mapping[str, Any], ctx: Context, *, extra: str = "") -> str:
     shown = ctx.shown[m["id"]]
     pages = ""
@@ -281,6 +308,7 @@ def verdict_prompt(question: Mapping[str, Any], ctx: Context, earlier: str | Non
                     else ""
                 )
                 + "\n"
+                + _link_line(c)
             ),
         )
         for c in question["children"]
@@ -290,7 +318,10 @@ def verdict_prompt(question: Mapping[str, Any], ctx: Context, earlier: str | Non
         if question.get("parent_is_child")
         else ""
     )
-    return VERDICT_TEMPLATE.format(
+    template = VERDICT_TEMPLATE
+    if any(linked_by(c) for c in question["children"]):
+        template = template.replace(NEAR_BY_NAME, NEAR_BY_LINK)
+    return template.format(
         n=len(question["children"]),
         read_at=ctx.basis,
         parent=_record_block(parent, ctx, extra=note),

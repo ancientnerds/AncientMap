@@ -13,7 +13,7 @@ if str(REPO / "scripts" / "remediation") not in sys.path:
 
 from identity import common, export, parents, scope_window  # noqa: E402
 
-from tests.remediation.identity_fixtures import export_of, ext, site  # noqa: E402
+from tests.remediation.identity_fixtures import entity, export_of, ext, site, store_of  # noqa: E402
 
 HADRIAN_ID = f"{export.HADRIANS_WALL_PATH_PREFIX}-0000-4000-8000-000000000001"
 
@@ -318,7 +318,9 @@ class TestTheParentCandidates:
         pairs = parents.candidate_pairs([a, far, near])
         assert [c["id"] for _, _, c in pairs] == [near["id"], far["id"]]
 
-    def test_the_parent_record_lists_its_children_nearest_first_with_the_flags(self) -> None:
+    def test_the_parent_record_lists_its_children_nearest_first_with_the_flags(
+        self, tmp_path
+    ) -> None:
         a = self.place("Abu Simbel")
         near = self.place("Abu Simbel Small Temple", lon=23.002)
         far = self.place("Abu Simbel Hathor Shrine", lon=23.012)
@@ -329,7 +331,8 @@ class TestTheParentCandidates:
                     ext(a["id"], "wikidata_qid", "Q1"),
                     ext(near["id"], "wikidata_qid", "Q1"),
                 ],
-            )
+            ),
+            store_of(tmp_path, {"Q1": entity("Q1")}, {}),
         )
         assert len(records) == 1 and records[0]["n_children"] == 2
         children = records[0]["children"]
@@ -338,11 +341,11 @@ class TestTheParentCandidates:
         assert records[0]["parent_is_child"] is False
         assert counts["pairs"] == 2 and counts["parents"] == 1 and counts["children"] == 2
 
-    def test_a_chain_is_flagged_and_a_child_with_two_parents_is_flagged(self) -> None:
+    def test_a_chain_is_flagged_and_a_child_with_two_parents_is_flagged(self, tmp_path) -> None:
         root = self.place("Abu Simbel")
         mid = self.place("Abu Simbel Temple Hall", lon=23.001)
         leaf = self.place("Abu Simbel Temple Hall Annex", lon=23.002)
-        records, counts = parents.build(export_of([root, mid, leaf]))
+        records, counts = parents.build(export_of([root, mid, leaf]), store_of(tmp_path, {}, {}))
         by_name = {r["parent"]["name"]: r for r in records}
         assert by_name["Abu Simbel Temple Hall"]["parent_is_child"] is True
         assert by_name["Abu Simbel"]["parent_is_child"] is False
@@ -351,7 +354,76 @@ class TestTheParentCandidates:
         assert counts["children_with_competing_parents"] == 1
         assert counts["parents_that_are_children"] == 1
 
-    def test_the_parent_column_already_set_is_counted(self) -> None:
+    def linked(self, qid: str, **named: tuple[str, ...]) -> dict:
+        """An item that names others through the given properties."""
+        item = entity(qid)
+        for prop, values in named.items():
+            item["claims"][prop] = [
+                {"mainsnak": {"datavalue": {"value": {"id": v}}}, "rank": "normal"} for v in values
+            ]
+        return item
+
+    def family(self, tmp_path, *rows, links, items):
+        exported = export_of(
+            list(rows), ext_ids=[ext(r["id"], "wikidata_qid", q) for r, q in links]
+        )
+        return parents.build(exported, store_of(tmp_path, items, {}))
+
+    def test_an_item_that_names_another_sites_item_makes_a_pair_with_its_source(
+        self, tmp_path
+    ) -> None:
+        acropolis = self.place("Acropolis of Athens")
+        nike = self.place("Temple of Nike", lon=23.03)  # about 2.6 km: past the name rule's reach
+        records, counts = self.family(
+            tmp_path, acropolis, nike, links=[(acropolis, "Q1"), (nike, "Q2")],
+            items={"Q1": entity("Q1"), "Q2": self.linked("Q2", P361=("Q1",), P276=("Q1", "Q9"))},
+        )  # fmt: skip
+        assert [r["parent"]["id"] for r in records] == [acropolis["id"]]
+        (child,) = records[0]["children"]
+        assert child["id"] == nike["id"]
+        assert child["sources"] == ["wikidata-P361", "wikidata-P276"]
+        assert counts["pairs_by_wikidata_only"] == 1 and counts["pairs"] == 1
+
+    def test_another_country_five_kilometres_and_a_shared_item_make_no_wikidata_pair(
+        self, tmp_path
+    ) -> None:
+        parent, twin = self.place("Alpha"), self.place("Beta")
+        near = self.place("Gamma", lon=23.05)  # about 4.4 km
+        far = self.place("Delta", lon=23.07)  # about 6.1 km
+        abroad = self.place("Epsilon", country="Sudan")
+        items = {
+            "Q1": entity("Q1"),
+            **{q: self.linked(q, P706=("Q1",)) for q in ("Q2", "Q3", "Q4")},
+        }
+        links = [(parent, "Q1"), (near, "Q2"), (far, "Q3"), (abroad, "Q4")]
+        rows = (parent, near, far, abroad)
+        records, _ = self.family(tmp_path, *rows, links=links, items=items)
+        assert [c["id"] for r in records for c in r["children"]] == [near["id"]]
+        records, _ = self.family(tmp_path, *rows, twin, links=[*links, (twin, "Q1")], items=items)
+        assert records == [], "an item two sites carry names no one of them"
+
+    def test_an_item_the_harvest_does_not_hold_is_counted(self, tmp_path) -> None:
+        a = self.place("Alpha")
+        _, counts = self.family(tmp_path, a, links=[(a, "Q1")], items={})
+        assert counts["items_not_harvested"] == 1
+
+    def test_the_best_supported_parent_comes_first_then_the_nearest(self, tmp_path) -> None:
+        child = self.place("Abu Simbel Small Temple")
+        named = self.place("Abu Simbel", lon=23.0001)
+        linked = self.place("Nubian Monuments", lon=23.02)
+        third = self.place("Simbel Small", lon=23.001)
+        records, _ = self.family(
+            tmp_path, child, named, linked, third, links=[(child, "Q2"), (linked, "Q1")],
+            items={"Q1": entity("Q1"), "Q2": self.linked("Q2", P361=("Q1",))},
+        )  # fmt: skip
+        rivals = {
+            r["parent"]["id"]: c["competing_parents"]
+            for r in records for c in r["children"] if c["id"] == child["id"]
+        }  # fmt: skip
+        assert rivals[third["id"]] == [linked["id"], named["id"]]
+        assert rivals[linked["id"]] == [named["id"], third["id"]]
+
+    def test_the_parent_column_already_set_is_counted(self, tmp_path) -> None:
         a = site(parent_site_id="some-id")
-        _, counts = parents.build(export_of([a]))
+        _, counts = parents.build(export_of([a]), store_of(tmp_path, {}, {}))
         assert counts["parent_site_id_already_set"] == 1

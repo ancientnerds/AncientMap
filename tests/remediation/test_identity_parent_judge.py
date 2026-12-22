@@ -81,6 +81,7 @@ def make_ctx(store: Any = None) -> J.Context:
                     "metres": m,
                     "shared_qid": False,
                     "competing_parents": [],
+                    "sources": ["name-contained"],
                 }
                 for k, m in ((KID_A, 120.0), (KID_B, 900.0), (KID_C, 1500.0))
             ],
@@ -128,6 +129,19 @@ def library(tmp_path: Path, pages: dict[str, str] | None = None) -> Q.Library:
     return Q.Library(REPO, store)
 
 
+def self_candidates(sources: list[str]) -> list[dict[str, Any]]:
+    """The parent's record with one child, found by `sources`."""
+    kid = {
+        **brief_of(CTX.shown[KID_A], ["Q1"]),
+        "metres": 10.0,
+        "shared_qid": False,
+        "competing_parents": [],
+        "sources": sources,
+    }
+    parent = brief_of(CTX.shown[PARENT], ["Q5586"])
+    return [{"parent": parent, "parent_is_child": False, "children": [kid]}]
+
+
 # ---------------------------------------------------------------------------------- questions
 class TestTheQuestions:
     def test_a_candidate_becomes_a_child_of_its_parent_question(self) -> None:
@@ -138,7 +152,7 @@ class TestTheQuestions:
     def candidates(self) -> list[dict[str, Any]]:
         rows = CTX.shown
         return [{"parent": brief_of(rows[PARENT], ["Q5586"]), "parent_is_child": False,
-                 "children": [{**brief_of(rows[KID_A], ["Q1"]), "metres": 10.0, "shared_qid": False, "competing_parents": []}]}]  # fmt: skip
+                 "children": [{**brief_of(rows[KID_A], ["Q1"]), "metres": 10.0, "shared_qid": False, "competing_parents": [], "sources": ["name-contained"]}]}]  # fmt: skip
 
     def test_a_site_a_merge_retires_is_asked_about_neither_way(self) -> None:
         for lost in (PARENT, KID_A):
@@ -182,7 +196,7 @@ class TestTheQuestions:
 
     def test_a_parent_that_is_a_candidate_child_is_flagged(self) -> None:
         other = {"parent": brief_of(CTX.shown[KID_B], ["Q2"]), "parent_is_child": False,
-                 "children": [{**brief_of(CTX.shown[PARENT], ["Q1"]), "metres": 5.0, "shared_qid": False, "competing_parents": []}]}  # fmt: skip
+                 "children": [{**brief_of(CTX.shown[PARENT], ["Q1"]), "metres": 5.0, "shared_qid": False, "competing_parents": [], "sources": ["name-contained"]}]}  # fmt: skip
         questions = J.merge_questions([*self.candidates(), other], [], CTX.shown, {}, set())
         assert questions[PARENT]["parent_is_child"] is True
 
@@ -218,6 +232,27 @@ class TestThePrompt:
         question = {**QUESTION, "parent_is_child": True}
         assert "itself a candidate component of another record" in J.verdict_prompt(question, CTX)
         assert "itself a candidate component" not in J.verdict_prompt(QUESTION, CTX)
+
+    def test_a_child_wikidata_names_says_so_and_the_question_says_why_it_is_listed(self) -> None:
+        plain = J.verdict_prompt(QUESTION, CTX)
+        assert J.NEAR_BY_NAME in plain and "names the parent's item as" not in plain
+        kids = [
+            {**QUESTION["children"][0], "sources": ["wikidata-P361", "wikidata-P276"]},
+            *QUESTION["children"][1:],
+        ]
+        text = J.verdict_prompt({**QUESTION, "children": kids}, CTX)
+        assert J.NEAR_BY_LINK in text and J.NEAR_BY_NAME not in text
+        assert "names the parent's item as: part of (P361), location (P276)" in text
+        assert text.count("names the parent's item as") == 1
+
+    def test_the_sources_and_the_best_parent_reach_the_question(self) -> None:
+        mine, other = self_candidates(["name-contained"]), self_candidates(["wikidata-P706"])
+        third = self_candidates(["wikidata-P361"])
+        other[0]["parent"] = brief_of(CTX.shown[KID_B], ["Q2"])
+        third[0]["parent"] = brief_of(CTX.shown[KID_C], ["Q3"])
+        questions = J.merge_questions([*mine, *other, *third], [], CTX.shown, {}, set())
+        assert questions[PARENT]["children"][0]["competing_parents"] == [KID_C, KID_B]
+        assert questions[KID_B]["children"][0]["sources"] == ["wikidata-P706"]
 
     def test_a_competing_parent_is_named_beside_the_child(self) -> None:
         kids = [

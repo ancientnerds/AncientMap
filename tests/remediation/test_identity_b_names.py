@@ -22,10 +22,11 @@ for _p in (REPO, REPO / "scripts" / "remediation", REPO / "output" / "remediatio
 from identity import name_write as NW  # noqa: E402
 from identity import names_judge as NJ  # noqa: E402
 from identity import rounds as R  # noqa: E402
+from identity.findings import Finding  # noqa: E402
 from mechanical import plan as MP  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 
-from tests.remediation.identity_b_fixtures import ENT, WP, entity, html, store  # noqa: E402
+from tests.remediation.identity_b_fixtures import ENT, NOW, WP, entity, html, store  # noqa: E402
 from tests.remediation.identity_fixtures import export_of, ext, site  # noqa: E402
 
 DOLMEN = "d2300000-0000-4000-8000-000000000001"
@@ -45,7 +46,7 @@ def triage(sid: str = DOLMEN, **over: Any) -> dict[str, Any]:
         "id": sid, "name": "Dolmen de Menga", "country": "Spain", "site_type": "Dolmen",
         "defects": ["foreign_prefix"], "differs_from_label": False, "enwiki": ["Menga Dolmen"],
         "label": "Menga Dolmen", "aliases": ["Dolmen of Menga"], "severity": "hard",
-        "suggestion": None, "needs_model": True,
+        "suggestion": None, "needs_model": True, "english_form": False,
     }  # fmt: skip
     base.update(over)
     return base
@@ -127,6 +128,13 @@ class TestTheCleanQuestion:
         assert [x.site_id for x in NJ.clean_questions(tmp_path)] == [DOLMEN]
         assert [x.site_id for x in NJ.clean_questions(tmp_path, rule_made=True)] == [ALBANIANA]
         assert NJ.clean_questions(tmp_path, exclude=[DOLMEN]) == []
+
+    def test_the_hard_questions_leave_out_comma_only_names_and_english_forms(self) -> None:
+        assert NJ.is_hard(triage())
+        assert not NJ.is_hard(triage(severity="comma_only"))
+        assert not NJ.is_hard(triage(english_form=True))
+        flagged = triage(severity="hard", english_form=True, defects=["review_finding"])
+        assert NJ.is_hard(flagged)
 
 
 class TestTheCleanAnswerShape:
@@ -281,11 +289,146 @@ class TestTheCleanGates:
         assert decide(clean("KEEP"), library).status == R.DECIDED
 
 
+# ------------------------------------------------------------------------------ an English source
+MUSEUM = "https://museum.example/limyra"
+MUSEUM_TEXT = "Limyra lies in Lycia, in south-western Turkey, near Finike."
+
+
+def bare_context(**over: Any) -> dict[str, Any]:
+    """A site without an item and without an article."""
+    row = site(id=DOLMEN, name="Limyra Antik Kenti", description="")
+    ctx = NJ.clean_context(
+        triage(label=None, aliases=[], enwiki=[], defects=["foreign_word"]), row, {}, [], "t"
+    )
+    return {**ctx, "name": "Limyra Antik Kenti", **over}
+
+
+def sourced(**over: Any) -> dict[str, Any]:
+    return clean(
+        **{"new_name": "Limyra", "attested_as": "english_source",
+           "quotes": [q(MUSEUM, MUSEUM_TEXT)], **over}
+    )  # fmt: skip
+
+
+class TestAnEnglishSource:
+    def test_only_a_site_without_a_label_and_an_article_is_asked_for_one(self) -> None:
+        assert NJ.ENGLISH_SOURCE in bare_context()
+        row = site(id=DOLMEN)
+        for one, links in ((triage(), {}), (triage(label=None), {"enwiki_title": ["Limyra"]})):
+            assert NJ.ENGLISH_SOURCE not in NJ.clean_context(one, row, links, [], "t")
+
+    def test_the_two_prompts_are_worded_for_it_and_the_others_keep_their_wording(self) -> None:
+        text = NJ.render_clean(bare_context())
+        assert '"attested_as" is "english_source"' in text and "a ministry or heritage" in text
+        assert (
+            "the English label or an English alias of its Wikidata item, or the title" not in text
+        )
+        assert "english_source" not in NJ.render_clean(context())
+        proposal = {"source": NJ.MODEL, "new_name": "Limyra", "attested_as": "english_source",
+                    "why": "w", "quotes": []}  # fmt: skip
+        again = NJ.render_recheck({**bare_context(), "proposal": proposal})
+        assert "such a text has to attest the name" in again
+        assert "such a text" not in NJ.render_recheck({**context(), "proposal": proposal})
+        for template, variant in (
+            (NJ.CLEAN_TEMPLATE, NJ.CLEAN_VARIANT),
+            (NJ.RECHECK_TEMPLATE, NJ.RECHECK_VARIANT),
+        ):
+            assert [template.count(usual) for usual, _ in variant] == [1] * len(variant)
+
+    def test_the_answer_may_say_it_only_where_the_question_offers_it(self) -> None:
+        assert parse(sourced(), bare_context()).attested_as == "english_source"
+        with pytest.raises(R.AnswerError, match="is not one of label"):
+            parse(sourced())
+        with pytest.raises(R.AnswerError, match="is not one of alias, english_source"):
+            parse(sourced(attested_as="label"), bare_context())
+
+    def pages(self, tmp_path: Path, *urls: str) -> Q.Library:
+        for url in urls:
+            store(tmp_path / "pages", url, html(MUSEUM_TEXT))
+        return Q.Library(REPO, tmp_path / "pages")
+
+    def test_a_museum_page_that_holds_the_name_attests_it(self, tmp_path: Path) -> None:
+        got = decide(sourced(), self.pages(tmp_path, MUSEUM), bare_context())
+        assert got.status == R.DECIDED and "an English source uses" in got.data["note"]
+
+    def test_a_wiki_page_and_a_denied_host_do_not(self, tmp_path: Path) -> None:
+        for url, why in (
+            ("https://tr.wikipedia.org/wiki/Limyra", "a page of wikipedia.org"),
+            ("https://ancient.fandom.com/wiki/Limyra", "is a page of fandom.com"),
+            ("https://en.wiktionary.org/wiki/Limyra", "is a page of wiktionary.org"),
+            ("https://en.wikisource.org/wiki/Limyra", "is a page of wikisource.org"),
+            (f"{MUSEUM}?utm_source=x", "utm_"),
+        ):
+            library = self.pages(tmp_path, url)
+            got = decide(sourced(quotes=[q(url, MUSEUM_TEXT)]), library, bare_context())
+            assert got.status == R.HELD and why in got.reason
+
+    def test_a_name_that_is_itself_foreign_is_not_attested(self, tmp_path: Path) -> None:
+        url = MUSEUM + "/2"
+        store(tmp_path / "pages", url, html("Limyra Kenti lies in Lycia."))
+        got = decide(
+            sourced(new_name="Limyra Kenti", quotes=[q(url, "Limyra Kenti lies in Lycia.")]),
+            Q.Library(REPO, tmp_path / "pages"), bare_context(),
+        )  # fmt: skip
+        assert got.status == R.HELD and "itself defective (foreign_word)" in got.reason
+
+
+class TestTheClosingRows:
+    def test_a_kept_review_finding_quotes_a_phrase_the_goal_status_takes(self) -> None:
+        found = context(defects=["review_finding"])
+        short = {"verdict": "KEEP", "new_name": None, "attested_as": None, "quotes": [q(MUSEUM, "Limyra")]}  # fmt: skip
+        with pytest.raises(R.AnswerError, match="one quote has at least 8 characters"):
+            parse(clean(**short), found)
+        assert parse(clean(**short)).verdict == "KEEP", "the other questions keep their rules"
+        assert parse(clean(**{**short, "quotes": []}), found).quotes == ()
+
+    #: before the answers (`NOW`), between them and the write, after the write
+    BEFORE, WROTE, AFTER = (f"2026-12-22T0{hour}:00:00+00:00" for hour in (1, 5, 8))
+
+    def state(self) -> tuple[Any, Any, Any, Any]:
+        keep, answered = {"site_id": "x", "state": "keep"}, {"answered_at": NOW}
+        final = [{"site_id": "fixed", "state": "confirmed"}, {**keep, "site_id": "kept"},
+                 {**keep, "site_id": "bare"}, {"site_id": "open", "state": "rejected"},
+                 {"site_id": "to-write", "state": "confirmed"}, {"site_id": "held", "state": "held"},
+                 {**keep, "site_id": "mine"}]  # fmt: skip
+        web = {
+            "kept": {**answered, "data": {"quotes": [q(MUSEUM, MUSEUM_TEXT)]}},
+            "bare": {**answered, "data": {"quotes": []}},
+        }
+        recheck = {s: answered for s in ("fixed", "open", "to-write")}
+        return final, web, recheck, {"fixed": {"stamp": "stamp-1", "at": self.WROTE}}
+
+    def found(self, at: str) -> dict[str, Finding]:
+        return {s: Finding(at, None) for s in ("fixed", "kept", "bare", "open", "to-write", "held")}
+
+    def test_the_review_findings_a_rename_or_a_keep_settles_are_closed(self) -> None:
+        rows = NJ.closing_rows(*self.state(), self.found(self.BEFORE), "DECISIONS.jsonl")
+        assert [(r["site_id"], r["outcome"], r["evidence"], r["at"]) for r in rows] == [
+            ("fixed", "fixed", {"run_stamp": "stamp-1"}, self.WROTE),
+            ("kept", "confirmed", {"path": "DECISIONS.jsonl", "quote": MUSEUM_TEXT}, NOW),
+            ("bare", "no-source", {"path": "DECISIONS.jsonl"}, NOW),
+        ]
+        assert all(r["aspect"] == "name" for r in rows)
+
+    def test_a_name_flagged_again_after_its_answer_is_asked_again_not_closed(self) -> None:
+        def again(at: str, skipped: Any = ()) -> set[str]:
+            return set(NJ.ask_again(*self.state(), self.found(at), skipped))
+
+        assert NJ.closing_rows(*self.state(), self.found(self.AFTER), "D") == []
+        assert again(self.AFTER) == {"fixed", "kept", "bare", "open"}
+        assert again(self.AFTER, {"to-write"}) == {"fixed", "kept", "bare", "open", "to-write"}
+        assert again(self.BEFORE) == set()
+        between = "2026-12-22T04:00:00+00:00"
+        assert again(between) == {"kept", "bare", "open"}, "the write came after the review"
+        rows = NJ.closing_rows(*self.state(), self.found(between), "D")
+        assert [r["site_id"] for r in rows] == ["fixed"]
+
+
 # ------------------------------------------------------------------------------ the re-check
 def web_decision(library: Q.Library, **over: Any) -> dict[str, Any]:
     out = decide(clean(**over), library)
     return {"site_id": DOLMEN, "status": out.status, "round": "r1", "answered_by": "web_verifier:r1-b01",
-            "reason": out.reason, "data": out.data}  # fmt: skip
+            "answered_at": NOW, "reason": out.reason, "data": out.data}  # fmt: skip
 
 
 def rule_ctx() -> dict[str, Any]:
@@ -351,8 +494,8 @@ class TestTheRecheck:
         assert NJ.decide_recheck(bad, ctx, R.Env(library, {})).status == R.HELD
 
     def test_the_final_state_of_a_model_made_and_a_rule_made_rename(self) -> None:
-        def d(verdict: str, status: str = R.DECIDED) -> dict[str, Any]:
-            return {"status": status, "data": {"verdict": verdict}}
+        def d(verdict: str, status: str = R.DECIDED, at: str = NOW) -> dict[str, Any]:
+            return {"status": status, "answered_at": at, "data": {"verdict": verdict}}
 
         web = {
             "a": d("KEEP"),
@@ -360,8 +503,10 @@ class TestTheRecheck:
             "c": d("RENAME"),
             "e": d("RENAME", R.HELD),
             "f": d("RENAME"),
+            "g": d("RENAME", at="2026-12-23T02:00:00+00:00"),
         }
         second = {
+            "g": d("CONFIRM"),
             "b": d("CONFIRM"),
             "c": d("REJECT"),
             "r1": d("CONFIRM"),
@@ -375,6 +520,7 @@ class TestTheRecheck:
         assert got == {
             "a": ("model", "keep"), "b": ("model", "confirmed"), "c": ("model", "rejected"),
             "e": ("model", "held"), "f": ("model", "waiting-for-recheck"),
+            "g": ("model", "waiting-for-recheck"),
             "r1": ("rule", "confirmed"), "r2": ("rule", "rejected"), "r3": ("rule", "waiting-for-recheck"),
         }  # fmt: skip
 
@@ -383,10 +529,10 @@ class TestTheRecheck:
 def renames(library: Q.Library) -> dict[str, dict[str, Any]]:
     web = {DOLMEN: web_decision(library)}
     recheck = {
-        DOLMEN: {"site_id": DOLMEN, "status": R.DECIDED, "round": "r1", "answered_by": "adversarial:r1-b01",
+        DOLMEN: {"site_id": DOLMEN, "status": R.DECIDED, "round": "r1", "answered_by": "adversarial:r1-b01", "answered_at": NOW,
                  "data": {"verdict": "CONFIRM", "why": "read the item", "quotes": [
                      {**q(WP + "Menga_Dolmen", DOLMEN_TEXT), "outcome": "found", "detail": "visible text"}]}},
-        ALBANIANA: {"site_id": ALBANIANA, "status": R.DECIDED, "round": "r1", "answered_by": "adversarial:r1-b02",
+        ALBANIANA: {"site_id": ALBANIANA, "status": R.DECIDED, "round": "r1", "answered_by": "adversarial:r1-b02", "answered_at": NOW,
                     "data": {"verdict": "CONFIRM", "why": "read the fort", "quotes": [
                         {**q(WP + "Albaniana", ALBANIANA_TEXT), "outcome": "found", "detail": "visible text"}]}},
     }  # fmt: skip

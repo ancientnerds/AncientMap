@@ -945,6 +945,26 @@ class TestALinkStep:
 
         assert LK.cmd_apply(1, sender=timeout, read=prod.read) == A.EXIT_UNKNOWN
 
+    def test_a_step_that_gives_a_site_its_first_link_probes_the_insert_guard(
+        self, step: list[QR.Change]
+    ) -> None:
+        """An insert is refused where a row of its kind stands, so it is probed on the site whose
+        stored links the step read. The probed site's own planned rows make room for it."""
+        first = replace(step[0], kind="enwiki_title", old_value=None, new_value="Tikal")
+        live_state = {"foreign": OTHER, "shared": "Q555", "probed": ZOQUE,
+                      "links": [("wikidata_qid", "Q7")]}  # fmt: skip
+        assert "guard4" not in dict(LK.probe_cases(step, live_state)), "the step inserts nothing"
+        for planned in ([first], [first, replace(first, site_id=ZOQUE, old_value="x")]):
+            rows = dict(LK.probe_cases(planned, live_state))["guard4"]
+            assert rows[0] == first
+            assert [(c.site_id, c.kind, c.old_value) for c in rows[1:]] == [
+                (ZOQUE, "wikidata_qid", None)
+            ]
+            sql = QR.render_split(
+                rows, reversal=False, rehearsal=True, wave=L5P.step_wave(1), removals=True
+            )
+            assert LK.SAYS["guard4"] in sql
+
     def test_the_probes_corrupt_one_thing_each(self, step: list[QR.Change]) -> None:
         live_state = {
             "foreign": OTHER,

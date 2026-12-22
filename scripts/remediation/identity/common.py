@@ -82,6 +82,11 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in jsonl_lines(text) if line.strip()]
 
 
+def read_ids(path: Path) -> list[str]:
+    """A list of site ids, one per line, in the file's order; an empty file is an empty list."""
+    return [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
 def record_counts(directory: Path, module: str, counts: Mapping[str, Any]) -> None:
     """The counts of one module, kept beside the others in `COUNTS.json`."""
     path = directory / COUNTS_FILE

@@ -9,7 +9,9 @@ taken, its links have not landed) is not selected again: the lane's `result` lis
 wave and the reason, in `WAVE_SKIPS.jsonl` (and in the owner list where the lane has one), so no
 skip disappears with the wave that made it. One skip is taken up again: a site the plan skipped
 because its entry had moved and that was asked again since on the entry as it is now (D20:
-`scope_judge.moved_questions`) is **released** by the wave that took it and open for a new one.
+`scope_judge.moved_questions`) is **released** by the wave that took it and open for a new one. The
+names and the ids lane release every site asked again since (`asked_since`), and those whose skip had a
+cause that is over (an open identity, another record's item).
 
 `<lane dir>/waves/<wave>/` also holds the wave's plan files, written by the lane's own planner.
 """
@@ -17,15 +19,17 @@ because its entry had moved and that was asked again since on the entry as it is
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from identity import common
+from identity.findings import later
 
 SITES_PER_WAVE = 100
 WAVE_FILE = "WAVE.json"
 SKIPS_FILE = "WAVE_SKIPS.jsonl"
+LANDED_FILE = "LANDED.jsonl"
 #: The skips that leave nothing to write: the state the question asked for is already there.
 NOTHING_LEFT = frozenset(
     {"already-decided", "already-retired", "already-set", "name-unchanged", "same-as-name"}
@@ -85,6 +89,49 @@ def load_wave(lane_dir: Path, wave: str) -> dict[str, Any]:
     if not path.exists():
         raise WaveError(f"{path} does not exist: select the wave first")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_landed(lane_dir: Path, wave: str, written_at: Mapping[str, str], stamp: str) -> None:
+    """The sites of a wave that production was read back for as planned, with the write's run stamp
+    and its time in the journal (`written_at`: `verify.written_at`)."""
+    common.write_jsonl(
+        wave_dir(lane_dir, wave) / LANDED_FILE,
+        [{"site_id": s, "stamp": stamp, "at": at} for s, at in sorted(written_at.items())],
+    )
+
+
+def landed_sites(lane_dir: Path) -> dict[str, dict[str, str]]:
+    """`site -> {stamp, at}` of its last write, over the waves that were read back (`write_landed`)."""
+    out: dict[str, dict[str, str]] = {}
+    for record in all_waves(lane_dir):
+        path = wave_dir(lane_dir, record["wave"]) / LANDED_FILE
+        for r in common.read_jsonl(path) if path.exists() else []:
+            known = out.get(r["site_id"])
+            if known is None or later(r["at"], known["at"]):
+                out[r["site_id"]] = {"stamp": r["stamp"], "at": r["at"]}
+    return out
+
+
+def asked_since(lane_dir: Path, answered: Mapping[str, str]) -> set[tuple[str, str]]:
+    """The `(site, wave)` pairs of the waves chosen before the site's first-stage answer that stands
+    now (`answered`: its time): the site was asked again, and its new answer is a new wave's."""
+    return {
+        (sid, record["wave"])
+        for record in all_waves(lane_dir)
+        for sid in record["sites"]
+        if sid in answered and later(answered[sid], record["built_at"])
+    }
+
+
+def taken_later(lane_dir: Path, record: Mapping[str, Any]) -> set[str]:
+    """The sites of a wave that a wave selected after it holds as well: released by this one, they
+    are the later one's to plan."""
+    return {
+        s
+        for other in all_waves(lane_dir)
+        if other["wave"] != record["wave"] and other["built_at"] > record["built_at"]
+        for s in set(other["sites"]) & set(record["sites"])
+    }
 
 
 def all_waves(lane_dir: Path) -> list[dict[str, Any]]:
