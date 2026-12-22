@@ -540,6 +540,7 @@ CONFIRMED = "confirmed"
 NAME_CHANGED = "name-changed"
 #: Owner decision D53 (2026-10-19): the pilot judge (Opus xhigh) judges every accepted version-3 card
 #: as the last gate before the write; a card with a claim it did not prove SUPPORTED is not written.
+#: Since D165 (2026-12-22) it may read a sample of the run's cards instead (`_read_judged`).
 JUDGE_NOT_CLEAN = "judge-not-clean"
 #: A re-check clear (contract recheck-v1) judged another card than the one the site holds now: a
 #: newer card was written through the journal after the run seeded the live one. The spelling is
@@ -1041,9 +1042,19 @@ def _read_outcomes(run: str) -> list[dict[str, Any]]:
 
 
 def _read_judged(run: str) -> dict[str, dict[str, Any]] | None:
-    """The run's judge verdicts by site (`JUDGE.jsonl`), or `None` for a run that has none."""
+    """The run's judge verdicts by site (`JUDGE.jsonl`), or `None` for a run that has none. A judge
+    who read a sample that passed (`JUDGE_SAMPLE.json`, owner decision D165) speaks for the run's
+    other cards too: each stands here with the card as the sample recorded it and no claim."""
     path = RUNS / run / "JUDGE.jsonl"
-    return {row["site_id"]: row for row in read_jsonl(path)} if path.exists() else None
+    if not path.exists():
+        return None
+    judged = {row["site_id"]: row for row in read_jsonl(path)}
+    drawn = RUNS / run / "JUDGE_SAMPLE.json"
+    sample = json.loads(drawn.read_text(encoding="utf-8")) if drawn.exists() else None
+    if sample is not None and sample["result"] is not None and sample["result"]["passed"]:
+        for row in sample["unjudged"]:
+            judged.setdefault(row["site_id"], {**row, "claims": []})
+    return judged
 
 
 def _read_defects(run: str) -> dict[str, frozenset[str]]:

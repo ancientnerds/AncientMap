@@ -26,6 +26,7 @@ if str(REPO / "scripts" / "remediation") not in sys.path:
 import opus_handoff as OH  # noqa: E402
 import roles as RO  # noqa: E402
 import web_rules as WR  # noqa: E402
+from mechanical import teaser as W  # noqa: E402
 from phase4 import model4 as M  # noqa: E402
 from teaser import answers as A  # noqa: E402
 from teaser import answers_shorts as AS  # noqa: E402
@@ -1308,6 +1309,75 @@ class TestTheBriefs:
         text = R.brief(run, handoff, "judge-001")
         assert "**pilot_judge**: your model is **claude-opus-5-5**, effort xhigh" in text
         assert "Wikipedia cache" in text
+
+
+class TestTheJudgeReadsASample:
+    """Owner decision D165 (2026-12-22): the judge is the third look at a card, so only a sample."""
+
+    @staticmethod
+    def _drawn(tmp_path: Path) -> tuple[Path, Path, list[str]]:
+        run = make_run(tmp_path, NAMES)
+        chain(run, tmp_path, NAMES)
+        R.outcomes(run)
+        handoff = tmp_path / "handoff-judge"
+        R.export_judge(run, handoff, batch_size=1)
+        assert R.sample_judge(run, seed=7, decision="D165", batches=2)["unjudged"] == 2
+        return run, handoff, R.read_judge_sample(run)["drawn"]
+
+    @staticmethod
+    def _answer(run: Path, handoff: Path, batches: list[str], text: str = VERIFIED_ANSWER) -> None:
+        asked = R._round(run, R.JUDGE_STAGE)["batches"]
+        for batch_id in batches:
+            put(handoff, "judge", batch_id, asked[batch_id][0], text, "pilot_judge")
+
+    def test_a_clean_sample_lets_the_other_cards_be_written(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        run, handoff, drawn = self._drawn(tmp_path)
+        monkeypatch.setattr(W, "RUNS", run.parent)
+        with pytest.raises(R.RunError, match="not every judge answer"):
+            R.import_judge(run, client=judge_client(), pace=0)
+        self._answer(run, handoff, drawn)
+        result = R.import_judge(run, client=judge_client(), pace=0)
+        assert result["cards"] == 2
+        assert result["sample"] == {"passed": True, "unclean_cards": 0, "written_unjudged": 2}
+        judged = W._read_judged(run.name)
+        rows = [r for r in R.read_outcomes(run) if r["status"] == R.ACCEPTED]
+        assert len(rows) == 4 and all(W.judge_problem(row, judged) is None for row in rows)
+        other = next(r for r in rows if not judged[r["site_id"]]["claims"])
+        with pytest.raises(W.PlanError, match="another card"):
+            W.judge_problem({**other, "card": "Another card."}, judged)
+
+    def test_a_sample_with_a_contradiction_has_the_judge_read_every_card(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        run, handoff, drawn = self._drawn(tmp_path)
+        monkeypatch.setattr(W, "RUNS", run.parent)
+        wrong = T.judge_answer(T.judged_claim(verdict="CONTRADICTED"))
+        self._answer(run, handoff, drawn[:1], wrong)
+        self._answer(run, handoff, drawn[1:])
+        result = R.import_judge(run, client=judge_client(), pace=0)
+        assert result["sample"] == {"passed": False, "unclean_cards": 1, "written_unjudged": 0}
+        judged = W._read_judged(run.name)
+        rows = {r["site_id"]: r for r in R.read_outcomes(run)}
+        unread = next(s for s in rows if s not in judged)
+        with pytest.raises(W.PlanError, match="D53"):
+            W.judge_problem(rows[unread], judged)
+        with pytest.raises(R.RunError, match="not every judge answer"):
+            R.import_judge(run, client=judge_client(), pace=0)
+        rest = [b for b in R._round(run, R.JUDGE_STAGE)["batches"] if b not in drawn]
+        self._answer(run, handoff, rest)
+        whole = R.import_judge(run, client=judge_client(), pace=0)
+        assert whole["cards"] == 4 and "sample" not in whole
+        assert set(W._read_judged(run.name)) == set(rows)
+
+    def test_a_sample_is_drawn_once_and_is_smaller_than_the_round(self, tmp_path: Path) -> None:
+        run, _, _ = self._drawn(tmp_path)
+        with pytest.raises(R.RunError, match="drawn once"):
+            R.sample_judge(run, seed=8, decision="D165", batches=1)
+        (run / R.JUDGE_SAMPLE_FILE).unlink()
+        with pytest.raises(R.RunError, match="is none"):
+            R.sample_judge(run, seed=8, decision="D165", batches=4)
 
 
 # ------------------------------------------------------------------------------ the re-check run

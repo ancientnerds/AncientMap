@@ -24,6 +24,7 @@ write is `scripts/remediation/mechanical/teaser.py` (plan) and `mechanical/apply
     $T status --run R                                      who is due where, accepted, cleared
     $T outcomes --run R                                    OUTCOMES.jsonl, DESCRIPTION_DEFECTS.jsonl
     $T judge-export --run R --handoff $H-judge             pilot gate: a fresh independent web judge
+    $T judge-sample --run R --decision D165 --seed N       only the drawn batches are answered (D165)
     $T judge-import --run R                                quotes fetched and checked: JUDGE.md
 
 and for the contracts after v1 (`select --contract shorts-v1`; see "The contracts"):
@@ -243,6 +244,14 @@ STAGES = (
     SECOND_VERIFY,
 )
 JUDGE_STAGE = "judge"
+#: The judge as a sample (owner decision D165, 2026-12-22: a third look only as a sample). The batches
+#: drawn from the exported round stand here with their result; `mechanical/teaser.py` writes the cards
+#: of the other batches unjudged once the sample passed (`_read_judged`).
+JUDGE_SAMPLE_FILE = "JUDGE_SAMPLE.json"
+JUDGE_SAMPLE_BATCHES = 3
+#: A sample passes without a contradicted claim and with at most this share of its cards carrying a
+#: disputed or unproven one. Otherwise the judge reads every card of the run (D53).
+JUDGE_SAMPLE_MAX_UNCLEAN = 1 / 6
 #: A card's verification (`card_verification`): VERIFIED is the provenance's; the other two send
 #: the card to the one rewrite round, or clear the site after it.
 VERIFIED = CP.VERIFIED
@@ -3375,6 +3384,50 @@ def export_judge(run: Path, handoff: Path, batch_size: int | None = None) -> dic
     return {"judge_questions": len(ordered), "batches": {b: len(m) for b, m in groups}}
 
 
+def sample_judge(
+    run: Path, *, seed: int, decision: str, batches: int = JUDGE_SAMPLE_BATCHES
+) -> dict[str, Any]:
+    """Draw the batches of the exported judge round that are answered (`JUDGE_SAMPLE_FILE`); the cards
+    of the others are written on the sample's result. Drawn once, before the round is imported."""
+    record = _round(run, JUDGE_STAGE)
+    if record is None:
+        raise RunError("the judge round was never exported")
+    path = run / JUDGE_SAMPLE_FILE
+    if path.exists() or (run / "JUDGE.jsonl").exists():
+        raise RunError("the judge's sample is drawn once, before the round is imported")
+    if not 0 < batches < len(record["batches"]):
+        raise RunError(f"a sample of {batches} of {len(record['batches'])} batches is none")
+    # a seeded draw that must repeat, not a secret: the seed is recorded
+    drawn = sorted(random.Random(seed).sample(sorted(record["batches"]), batches))  # noqa: S311
+    cards = {r["site_id"]: r["card"] for r in read_outcomes(run) if r["status"] == ACCEPTED}
+    sample = {
+        "decision": decision,
+        "seed": seed,
+        "drawn": drawn,
+        "drawn_at": _now(),
+        "judged": sum(len(record["batches"][b]) for b in drawn),
+        "unjudged": [
+            {"site_id": site_id, "card": cards[site_id]}
+            for batch_id, members in sorted(record["batches"].items())
+            if batch_id not in drawn
+            for site_id in members
+        ],
+        "result": None,
+    }
+    _write_sample(path, sample)
+    return {"drawn": drawn, "judged": sample["judged"], "unjudged": len(sample["unjudged"])}
+
+
+def _write_sample(path: Path, sample: Mapping[str, Any]) -> None:
+    text = json.dumps(sample, ensure_ascii=False, indent=1) + "\n"
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def read_judge_sample(run: Path) -> dict[str, Any] | None:
+    path = run / JUDGE_SAMPLE_FILE
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
 def judge_client() -> httpx.Client:
     """The HTTP client of the verify imports and the pilot judge's: the audit's
     (`quotes.http_client`) under the lanes' one User-Agent, no personal data."""
@@ -3422,6 +3475,13 @@ def import_judge(
         raise RunError("the judge round was never exported")
     handoff = _resolve(Path(record["handoff"]))
     check = OH.validate(handoff)
+    sample = read_judge_sample(run)
+    asked = dict(record["batches"])
+    # a sample that failed has the judge read every card: from then on the whole round is asked
+    sampled = sample is not None and (sample["result"] is None or sample["result"]["passed"])
+    if sample is not None and sampled:
+        asked = {b: members for b, members in asked.items() if b in sample["drawn"]}
+        check.missing = [entry for entry in check.missing if entry["batch_id"] in asked]
     if not check.ok:
         raise RunError(f"{record['handoff']}: not every judge answer is in, in shape, by Opus")
     spec = spec_of(run)
@@ -3431,7 +3491,7 @@ def import_judge(
     cards = {site_id: row["card"] for site_id, row in accepted.items()}
     workers = {row["answered_by"] for rows in stage_records(run).values() for row in rows.values()}
     parsed: dict[str, tuple[Any, tuple[A.Judged, ...]]] = {}
-    for batch_id, members in record["batches"].items():
+    for batch_id, members in asked.items():
         for site_id in members:
             site = sites[site_id]
             prompt = judge_prompt_for(run, site.name, site.country, cards[site_id])
@@ -3510,6 +3570,17 @@ def import_judge(
         "transient_failures": failing,
         "pilot": "PASS" if tally.passed else "FAIL",
     }
+    if sample is not None and sampled:
+        unclean = [r["site_id"] for r in rows if not all(proves(c) for c in r["claims"])]
+        no_contradiction = tally.contradicted == 0 and tally.contradicted_unproven == 0
+        passed = no_contradiction and len(unclean) <= JUDGE_SAMPLE_MAX_UNCLEAN * len(rows)
+        sample["result"] = {"passed": passed, "unclean_cards": unclean, "at": _now()}
+        _write_sample(run / JUDGE_SAMPLE_FILE, sample)
+        summary["sample"] = {
+            "passed": passed,
+            "unclean_cards": len(unclean),
+            "written_unjudged": len(sample["unjudged"]) if passed else 0,
+        }
     (run / "JUDGE.md").write_text(
         judge_markdown(run, rows, summary), encoding="utf-8", newline="\n"
     )
@@ -3972,6 +4043,7 @@ def main(argv: list[str] | None = None) -> int:
         ("outcomes", "OUTCOMES.jsonl/.md and DESCRIPTION_DEFECTS.jsonl, every site settled"),
         ("judge-export", "the pilot gate: its final cards to a fresh web judge"),
         ("judge-import", "the judges' answers, quotes fetched and checked: JUDGE.md"),
+        ("judge-sample", "D165: draw the batches of the judge round that are answered"),
         ("agents", "the workflow jobs of an exported round: role, model, effort, brief"),
         ("void-batch", "set aside a batch whose checker passed its seeded-defect card"),
         ("seed-live", "record the live cards of a run as a re-check run (read-only)"),
@@ -3997,7 +4069,10 @@ def main(argv: list[str] | None = None) -> int:
     commands["seed-live"].add_argument("--provenance-run", required=True)
     commands["escalate"].add_argument("--role", required=True, choices=sorted(RO.ROLES))
     commands["escalate"].add_argument("--verdict", required=True, type=Path)
-    commands["economy"].add_argument("--decision", required=True, help="the owner decision")
+    for name in ("economy", "judge-sample"):
+        commands[name].add_argument("--decision", required=True, help="the owner decision")
+    commands["judge-sample"].add_argument("--seed", type=int, required=True)
+    commands["judge-sample"].add_argument("--batches", type=int, default=JUDGE_SAMPLE_BATCHES)
     commands["select"].add_argument(
         "--contract",
         choices=(V1, SHORTS),
@@ -4102,10 +4177,13 @@ def main(argv: list[str] | None = None) -> int:
             _print(escalate_role(run, args.role, args.verdict))
         elif args.command == "economy":
             _print(record_economy(run, args.decision))
+        elif args.command == "judge-sample":
+            _print(sample_judge(run, seed=args.seed, decision=args.decision, batches=args.batches))
         else:
             result = import_judge(run)
             _print(result)
-            return 0 if result["pilot"] == "PASS" else 1
+            passed = result["sample"]["passed"] if "sample" in result else result["pilot"] == "PASS"
+            return 0 if passed else 1
     except (RunError, OH.HandoffError, Q.AuditError, PlanError) as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 1
