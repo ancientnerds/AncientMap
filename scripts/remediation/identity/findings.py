@@ -20,10 +20,14 @@ from identity import common
 
 @dataclass(frozen=True)
 class Finding:
-    """When the review judged a site's aspect wrong or unclear, and of an identity which part."""
+    """When the review judged a site's aspect wrong or unclear, of an identity which part, and what it
+    said (the first finding of the row): the first of the two checks a change rests on (D165)."""
 
     at: str
     part: str | None
+    status: str | None = None
+    detail: str = ""
+    quote: str | None = None
 
 
 def read_findings(path: Path | None, aspect: str) -> dict[str, Finding]:
@@ -37,7 +41,14 @@ def read_findings(path: Path | None, aspect: str) -> dict[str, Finding]:
             raise common.IdentityError(
                 f"{path} holds a finding about {row['aspect']!r}: make it with --aspect {aspect}"
             )
-        out[row["site_id"]] = Finding(row["at"], row["findings"][0].get("part"))
+        first = row["findings"][0]
+        out[row["site_id"]] = Finding(
+            row["at"],
+            first.get("part"),
+            first.get("status"),
+            first.get("detail") or "",
+            first.get("quote"),
+        )
     return out
 
 

@@ -683,6 +683,11 @@ class TestTheReadBack:
         (got,) = self.verify(self.landed())
         assert got == {"site_id": CHANIA, "state": "landed", "deviations": []}
 
+    def test_a_rename_that_keeps_the_key_needs_no_alias(self) -> None:
+        label = {"id": 7, "site_id": CHANIA, "name": "Chania", "name_normalized": "kydonia", "name_type": "label"}  # fmt: skip
+        (got,) = self.verify(self.landed(), rows=[label])
+        assert got["state"] == "landed", got
+
     def test_a_site_a_plan_skipped_is_reported_as_skipped_not_as_a_deviation(self) -> None:
         (got,) = self.verify(None, skipped={CHANIA: "links-not-landed: waits"})
         assert got["state"] == "skipped" and got["deviations"] == [] and "waits" in got["why"]

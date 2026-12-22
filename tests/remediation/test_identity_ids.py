@@ -176,7 +176,9 @@ class TestThePopulation:
     def test_the_findings_are_read_with_their_part_and_time(self, tmp_path: Path) -> None:
         path = tmp_path / "f.jsonl"
         common.write_jsonl(path, [review_row(A1, "article")])
-        assert read_findings(path, "identity") == {A1: Finding(REVIEWED, "article")}
+        assert read_findings(path, "identity") == {
+            A1: Finding(REVIEWED, "article", "wrong", "d", "q")
+        }
         assert read_findings(None, "identity") == {}
         with pytest.raises(common.IdentityError, match="make it with --aspect name"):
             read_findings(path, "name")
@@ -479,6 +481,37 @@ class TestTheAgreement:
         got = self.state(decision(none()), decision(none(), R.HELD))
         assert got["state"] == "held" and got["reason"] == "ids-confirm: why"
 
+    def test_the_review_and_one_later_answer_that_gives_the_link_up_settle_it(self) -> None:
+        stored = {A1: context(qids=["Q9"], enwiki=["T"])}
+        before, after = REVIEWED, "2027-01-01T00:00:00+00:00"
+        assert before < ANSWERED < after
+
+        def settled(first: Any, part: str = "item", status: str = "wrong", at: str = before) -> Any:
+            found = {A1: Finding(at, part, status, "the living town", "is a town")}
+            return I.settled_by_review({A1: first}, stored, found)
+
+        given_up = settled(decision(none()))
+        assert list(given_up) == [A1]
+        exported = export_of([row(A1)])
+        (got,) = I.final_state({A1: decision(none())}, {}, {}, exported, given_up)
+        assert got["state"] == "none" and len(got["agreed"]) == 1 and got["review"].part == "item"
+        lines = P._evidence(got, "wikidata_qid", None)
+        assert "the site review and an independent reader find" in lines[0]
+        assert any(line.endswith('item wrong: the living town - "is a town"') for line in lines)
+        asked = [R.Question(A1, stored[A1])]
+        assert I.confirm_questions(asked, {A1: decision(none())}, given_up) == []
+        # a second reader who was asked counts as before
+        second = {A1: decision(item())}
+        (both,) = I.final_state({A1: decision(none())}, second, {}, exported, given_up)
+        assert both["review"] is None and both["reason"] == "ids-settle is not answered yet"
+
+        keeps = decision(item(qid="Q9"))
+        assert settled(keeps) == {}, "the answer keeps what the review calls wrong"
+        assert list(settled(keeps, status="unclear")) == [A1]
+        assert settled(decision(item()), part="article", at=after) == {}, "older than the finding"
+        assert settled(decision(none(), R.HELD)) == {} and settled(None) == {}
+        assert settled(decision(none()), part="description") == {}
+
     def test_a_third_reader_decides_between_two_and_a_third_opinion_disputes(self) -> None:
         first, second = decision(item()), decision(none())
         assert self.state(first, second)["reason"] == "ids-settle is not answered yet"
@@ -542,7 +575,7 @@ def live(*rows: dict[str, Any], holders: dict[str, Any] | None = None) -> RP.Liv
 def final(data: dict[str, Any], sid: str = A1) -> dict[str, Any]:
     state = "none" if data["verdict"] == "NONE" else "item"
     return {"site_id": sid, "state": state, "reason": "", "agreed": [decision(data)] * 2,
-            "dissent": None, "answered_at": ANSWERED}  # fmt: skip
+            "dissent": None, "review": None, "answered_at": ANSWERED}  # fmt: skip
 
 
 class TestThePlan:

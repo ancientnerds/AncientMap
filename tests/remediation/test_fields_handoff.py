@@ -343,6 +343,34 @@ class TestTheImport:
         with pytest.raises(HO.HandoffStepError, match="1 missing"):
             HO.import_rounds(run, client=pages_client(), net=api(tmp_path), pace=0)
 
+    def test_an_unanswered_question_waits_for_the_re_ask_when_asked_to(
+        self, run: Path, tmp_path: Path
+    ) -> None:
+        HO.export(run, tmp_path / "h-r0")
+        result = HO.import_rounds(
+            run, client=pages_client(), net=api(tmp_path), pace=0, unanswered_again=True
+        )
+        assert result["not_counted"] == {"not answered": 1} and result["waiting_sites"] == 1
+        assert HO._read_jsonl(run / HO.DECISIONS_FILE) == []
+        assert HO.export_reask(run, tmp_path / "h-r1")["sites"] == 1
+        record(tmp_path / "h-r1", "wd1-r1-b0001", A_ID, answer(period_start=KEEP))
+        result = HO.import_rounds(
+            run, client=pages_client(), net=api(tmp_path), pace=0, unanswered_again=True
+        )
+        assert result["counted"] == 1 and result["waiting_sites"] == 0
+
+    def test_a_malformed_answer_refuses_the_import_with_the_flag_too(
+        self, run: Path, tmp_path: Path
+    ) -> None:
+        handoff = tmp_path / "h-r0"
+        HO.export(run, handoff)
+        record(handoff, "wd1-r0-b0001", A_ID, answer(period_start=KEEP))
+        (next(handoff.rglob("*.answer.json"))).write_text("{", encoding="utf-8")
+        with pytest.raises(HO.HandoffStepError, match="1 malformed"):
+            HO.import_rounds(
+                run, client=pages_client(), net=api(tmp_path), pace=0, unanswered_again=True
+            )
+
     def test_after_the_last_round_a_field_is_cleared_and_a_point_held(
         self, run: Path, tmp_path: Path
     ) -> None:

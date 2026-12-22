@@ -481,8 +481,13 @@ def _read_back(
         parts["name"].append(
             f"name_normalized is {now['name_normalized']!r}, not the key of the name"
         )
+    # a rename that keeps the key ("Roman Villa" -> "Roman villa") plans no alias: the old name's
+    # row, whatever its type, answers to the new name's key (`name_write.plan_rename`)
     old_rows = [r for r in live.name_rows.get(sid, []) if r["name"] == old_name]
-    if old_name != new_name and not any(r["name_type"] != name_write.LABEL for r in old_rows):
+    if old_name != new_name and not any(
+        r["name_type"] != name_write.LABEL or r["name_normalized"] == now["name_normalized"]
+        for r in old_rows
+    ):
         parts["alias"].append(
             f"the old name {old_name!r} is not searchable: no row of it is an alias"
         )

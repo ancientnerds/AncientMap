@@ -82,3 +82,15 @@
 2026-12-22T18:01:49Z wb-shorts-c2-2026-12-22 exported rewrite-v: 79 questions
 2026-12-22T18:02:27Z wb-shorts-c3-2026-12-22 imported rewrite-v: {"answers": 89, "mechanical_failures": 0, "stage": "rewrite-v", "undrawable": 0}
 2026-12-22T18:02:31Z wb-shorts-c3-2026-12-22 exported check-v: 73 questions
+2026-12-22T18:07:14Z wb-shorts-c3-2026-12-22 imported check-v: {"answers": 73, "canaries": 6, "stage": "check-v"}
+2026-12-22T18:07:19Z wb-shorts-c3-2026-12-22 exported verify2: 67 questions
+2026-12-22T18:10:11Z wb-shorts-c2-2026-12-22 imported rewrite-v: {"answers": 79, "mechanical_failures": 0, "stage": "rewrite-v", "undrawable": 0}
+2026-12-22T18:10:15Z wb-shorts-c2-2026-12-22 exported check-v: 71 questions
+2026-12-22T18:16:13Z wb-shorts-c2-2026-12-22 imported check-v: {"answers": 71, "canaries": 6, "stage": "check-v"}
+2026-12-22T18:16:17Z wb-shorts-c2-2026-12-22 exported verify2: 55 questions
+2026-12-22T18:31:35Z wb-shorts-c3-2026-12-22 imported verify2: {"answers": 67, "stage": "verify2"}
+2026-12-22T18:31:39Z wb-shorts-c3-2026-12-22 outcomes: { "counts": { "accepted": 182, "kept description-defect-after-verify": 16, "kept disputed-after-verify": 5, "kept failed-after-two-rewrites": 3, "kept failed-after-verify-rewrite": 6, "kept no-description": 269, "kept unproven-after-verify": 17 }, "description_defects": 18, "outcomes": 498, "sha256": "617fbb6f267e07dbd4171e3f7e4a74059f86938c0ae10366a22baec49a5ffce9" }
+2026-12-22T18:31:44Z wb-shorts-c3-2026-12-22 judge exported: { "batches": { "judge-001": 8, "judge-002": 8, "judge-003": 8, "judge-004": 8, "judge-005": 8, "judge-006": 8, "judge-007": 8, "judge-008": 8, "judge-009": 8, "judge-010": 8, "judge-011": 8, "judge-01
+2026-12-22T18:34:20Z wb-shorts-c2-2026-12-22 imported verify2: {"answers": 55, "stage": "verify2"}
+2026-12-22T18:34:24Z wb-shorts-c2-2026-12-22 outcomes: { "counts": { "accepted": 181, "kept description-defect-after-verify": 8, "kept disputed-after-verify": 4, "kept failed-after-two-rewrites": 3, "kept failed-after-verify-rewrite": 16, "kept no-description": 269, "kept unproven-after-verify": 17 }, "description_defects": 11, "outcomes": 498, "sha256": "bb28e0e2b37a58da00baea75ba67e0b3ec8fcd167c58d531491c3e40e9e2479b" }
+2026-12-22T18:34:27Z wb-shorts-c2-2026-12-22 judge exported: { "batches": { "judge-001": 8, "judge-002": 8, "judge-003": 8, "judge-004": 8, "judge-005": 8, "judge-006": 8, "judge-007": 8, "judge-008": 8, "judge-009": 8, "judge-010": 8, "judge-011": 8, "judge-01

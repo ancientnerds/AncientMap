@@ -740,3 +740,13 @@
 {"aspect": "picture", "at": "2026-12-22T18:02:28+00:00", "by": "image_adversarial:check-008", "evidence": {"run_stamp": "served-image-2026-12-22-review1b-001"}, "outcome": "fixed", "site_id": "edfde098-e28e-4206-83d9-bb2846ba735d"}
 {"aspect": "picture", "at": "2026-12-22T18:02:28+00:00", "by": "image_adversarial:check-008", "evidence": {"run_stamp": "served-image-2026-12-22-review1b-001"}, "outcome": "fixed", "site_id": "f510b136-b416-4769-b5eb-e9eb314bf001"}
 {"aspect": "picture", "at": "2026-12-22T18:02:28+00:00", "by": "image_adversarial:check-008", "evidence": {"run_stamp": "served-image-2026-12-22-review1b-001"}, "outcome": "fixed", "site_id": "f5def4fa-8b29-49bc-badc-5415a75f79b9"}
+{"aspect": "description", "at": "2026-12-22T18:35:12+00:00", "by": "texts", "evidence": {"run_stamp": "phase4wc:p4wc-4828:chunk-0001"}, "outcome": "fixed", "site_id": "0fb3b6cd-57cc-4ed6-b4a3-97a580cadfcc"}
+{"aspect": "description", "at": "2026-12-22T18:35:12+00:00", "by": "texts", "evidence": {"run_stamp": "phase4wc:p4wc-4828:chunk-0001"}, "outcome": "fixed", "site_id": "64d602b0-c9e8-4313-aa2b-a96ed1d7cf5f"}
+{"aspect": "description", "at": "2026-12-22T18:35:12+00:00", "by": "texts", "evidence": {"run_stamp": "phase4wc:p4wc-4828:chunk-0001"}, "outcome": "fixed", "site_id": "77aa7ece-0acc-4765-b8ae-be5e0763d9ef"}
+{"aspect": "description", "at": "2026-12-22T18:35:12+00:00", "by": "texts", "evidence": {"run_stamp": "phase4wc:p4wc-4828:chunk-0001"}, "outcome": "fixed", "site_id": "7830c6d4-496b-4799-9ef5-637ff48bd1fd"}
+{"aspect": "description", "at": "2026-12-22T18:35:12+00:00", "by": "texts", "evidence": {"run_stamp": "phase4wc:p4wc-4828:chunk-0001"}, "outcome": "fixed", "site_id": "7e45502b-80d5-404a-9b46-cfd630d2be3a"}
+{"aspect": "description", "at": "2026-12-22T18:35:12+00:00", "by": "texts", "evidence": {"run_stamp": "phase4wc:p4wc-4828:chunk-0001"}, "outcome": "fixed", "site_id": "903285ef-5216-4d41-88ee-8d386d6865f3"}
+{"aspect": "description", "at": "2026-12-22T18:35:12+00:00", "by": "texts", "evidence": {"run_stamp": "phase4wc:p4wc-4828:chunk-0001"}, "outcome": "fixed", "site_id": "9c1414b7-dda6-4bbc-ad6f-541dd811763d"}
+{"aspect": "description", "at": "2026-12-22T18:35:12+00:00", "by": "texts", "evidence": {"run_stamp": "phase4wc:p4wc-4828:chunk-0001"}, "outcome": "fixed", "site_id": "a3316d5c-ee94-49c8-a428-6355708a4d64"}
+{"aspect": "description", "at": "2026-12-22T18:35:12+00:00", "by": "texts", "evidence": {"run_stamp": "phase4wc:p4wc-4828:chunk-0001"}, "outcome": "fixed", "site_id": "baf13030-1578-4edc-a351-ca627828a326"}
+{"aspect": "description", "at": "2026-12-22T18:35:12+00:00", "by": "texts", "evidence": {"run_stamp": "phase4wc:p4wc-4828:chunk-0001"}, "outcome": "fixed", "site_id": "f23a32f2-4b00-4b17-9cfd-2f30f753276e"}

@@ -143,6 +143,8 @@ def writable(
 def _support(row: Mapping[str, Any], kind: str, new: str | None) -> str:
     """Who stands behind one planned value, in the journal's words."""
     who = "two independent readers"
+    if row["review"] is not None:
+        who = "the site review and an independent reader"
     if row["dissent"] is not None:
         who = "two of three independent readers"
     named = sources_named(row["agreed"])
@@ -173,6 +175,10 @@ def _evidence(row: Mapping[str, Any], kind: str, new: str | None) -> tuple[str, 
         lines += [f'{q["url"]}: "{q["quote"]}"' for q in data["quotes"]]
         if data["facts"] is not None:
             lines.append(f"machine check: {data['facts']['note']}")
+    if row["review"] is not None:
+        said = row["review"]
+        quoted = "" if said.quote is None else f' - "{said.quote}"'
+        lines.append(f"site review {said.at}: {said.part} {said.status}: {said.detail}{quoted}")
     if row["dissent"] is not None:
         lines.append(f"the third reader answered otherwise: {_read(row['dissent'])}")
     return tuple(lines)

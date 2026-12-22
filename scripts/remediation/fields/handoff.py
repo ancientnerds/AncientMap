@@ -1855,14 +1855,23 @@ def role_problem(rule: R.Rule, answer: OH.Answer) -> str | None:
     return RO.answer_problem(answer.answered_by, answer.model, answered_at=answer.answered_at)
 
 
+#: Why a question without an answer file does not count (`--unanswered-again`).
+NOT_ANSWERED = "not answered: no agent recorded an answer in this round"
+
+
 def import_rounds(
     run: Path,
     *,
     client: httpx.Client | None = None,
     net: Fetcher | None = None,
     pace: float = Q.PACE_SECONDS,
+    unanswered_again: bool = False,
 ) -> dict[str, Any]:
-    """Every round's answers: validated, parsed, quote-checked, decided."""
+    """Every round's answers: validated, parsed, quote-checked, decided.
+
+    `unanswered_again` (`--unanswered-again`): a question no agent recorded an answer to is one that
+    does not count (`NOT_ANSWERED`), so its fields wait for the next round's re-ask, and the answered
+    ones are decided now. Without it an unanswered question refuses the import."""
     rule = R.read_rule(run)
     _refuse_machine_rule(run, rule)
     if (run / ADV_SELECTED).exists():
@@ -1880,7 +1889,10 @@ def import_rounds(
     for record in rounds:
         handoff = _resolve(Path(record["handoff"]))
         check = OH.validate(handoff)
-        if not check.ok:
+        unanswered = {(m["batch_id"], m["label"]) for m in check.missing}
+        if not check.ok and not (
+            unanswered_again and not (check.stale or check.malformed or check.orphans)
+        ):
             raise HandoffStepError(
                 f"{record['handoff']}: {len(check.missing)} missing, {len(check.stale)} stale, "
                 f"{len(check.malformed)} malformed, {len(check.orphans)} orphan answer(s) - every "
@@ -1906,6 +1918,22 @@ def import_rounds(
                 raise HandoffStepError(
                     f"{batch_id}/{label}: the exported prompt is not this question's"
                 )
+            if (batch_id, label) in unanswered:
+                attempts.extend(
+                    {
+                        "round": record["round"],
+                        "batch_id": batch_id,
+                        "site_id": label,
+                        "field": field,
+                        "answered_by": None,
+                        "model": None,
+                        "answered_at": None,
+                        "answer": None,
+                        "problem": NOT_ANSWERED,
+                    }
+                    for field in fields
+                )
+                continue
             answer = OH.read_answer(
                 handoff, batch_id=batch_id, stage=rule.stage, label=label, prompt=prompt
             )
@@ -2331,6 +2359,11 @@ def main(argv: list[str] | None = None) -> int:
     commands["check-answer"].add_argument("--label", required=True)
     commands["check-answer"].add_argument("--text-file", type=Path, required=True)
     commands["import"].add_argument("--pace", type=float, default=Q.PACE_SECONDS)
+    commands["import"].add_argument(
+        "--unanswered-again",
+        action="store_true",
+        help="decide the answered questions now; the unanswered ones wait for the next re-ask",
+    )
     args = parser.parse_args(argv)
     if args.command == "wiki-text":
         try:
@@ -2361,7 +2394,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(result, ensure_ascii=False, indent=1, sort_keys=True))
             return 0 if result["ok"] else 1
         elif args.command == "import":
-            result = import_rounds(run, pace=args.pace)
+            result = import_rounds(run, pace=args.pace, unanswered_again=args.unanswered_again)
         elif args.command == "copy-hints":
             result = copy_hints(run, _resolve(args.source))
         elif args.command == "pilot-report":

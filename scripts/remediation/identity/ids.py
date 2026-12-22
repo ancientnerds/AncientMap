@@ -65,7 +65,7 @@ from wc.answers import url_problem  # noqa: E402
 
 from identity import answers as A  # noqa: E402
 from identity import common, export  # noqa: E402
-from identity.findings import Finding, current  # noqa: E402
+from identity.findings import Finding, current, later  # noqa: E402
 from identity.prompts import (  # noqa: E402
     cache_entries,
     cache_section,
@@ -103,6 +103,8 @@ ANSWER_KEYS = frozenset(
 #: The parts of an identity finding this lane answers (`site_review/questions.py` IDENTITY_PART), as a
 #: question names them.
 PARTS = {"article": "English Wikipedia article", "item": "Wikidata item"}
+#: Where a question's context and an answer hold the link a finding's part names.
+PART_LINKS = {"article": ("enwiki", "enwiki_title"), "item": ("qids", "qid")}
 CANDIDATES_FILE = "CANDIDATES.jsonl"
 #: English articles about a kind of thing, a period or a subject: never one site's article.
 GENERIC_TITLES = frozenset(
@@ -738,12 +740,34 @@ def _decided(decision: Mapping[str, Any] | None) -> bool:
     return decision is not None and decision["status"] == DECIDED
 
 
+def settled_by_review(
+    web: Mapping[str, Mapping[str, Any]],
+    asked: Mapping[str, Mapping[str, Any]],
+    found: Mapping[str, Finding],
+) -> dict[str, Finding]:
+    """The sites one answer settles (D165: the review is the first check of a finding, the answer the
+    second): the review named the stored item or article, the answer came after it and is decided, and
+    either it gives the named link up, or the review only had doubts and it keeps the link. An answer
+    that keeps a link the review calls wrong contradicts it: a second reader is asked."""
+    out = {}
+    for sid, finding in own_findings(found).items():
+        first = web.get(sid)
+        if first is None or not _decided(first) or not later(first["answered_at"], finding.at):
+            continue
+        kind, answer = PART_LINKS[str(finding.part)]
+        if (asked[sid][kind] or [None])[0] != first["data"][answer] or finding.status == "unclear":
+            out[sid] = finding
+    return out
+
+
 def confirm_questions(
-    asked: Sequence[Question], web: Mapping[str, Mapping[str, Any]]
+    asked: Sequence[Question],
+    web: Mapping[str, Mapping[str, Any]],
+    settled: Collection[str] = (),
 ) -> list[Question]:
     """Every site with a decided first answer, on the context that answer was given on: nothing in it
-    says that there is one."""
-    return [q for q in asked if _decided(web.get(q.site_id))]
+    says that there is one. Without the sites one answer settles (`settled_by_review`)."""
+    return [q for q in asked if _decided(web.get(q.site_id)) and q.site_id not in settled]
 
 
 def settle_questions(
@@ -767,6 +791,7 @@ def settle_questions(
 S_HELD, S_WAITING, S_DISPUTED = "held", "waiting", "disputed"
 S_ITEM, S_NONE, S_UNPLACED, S_DUPLICATE = "item", "none", "unplaced", "duplicate"
 SETTLED = (S_ITEM, S_NONE)
+STATE_OF = {ITEM: S_ITEM, UNPLACED: S_UNPLACED, NONE: S_NONE}
 
 
 def final_state(
@@ -774,8 +799,11 @@ def final_state(
     confirm: Mapping[str, Mapping[str, Any]],
     settle: Mapping[str, Mapping[str, Any]],
     exported: export.Export,
+    settled: Mapping[str, Finding] | None = None,
 ) -> list[dict[str, Any]]:
-    """Where every asked site stands: `{site_id, state, reason, agreed, dissent, answered_at}`. `agreed`
+    """Where every asked site stands: `{site_id, state, reason, agreed, dissent, review, answered_at}`.
+    `review` is the finding that makes one answer enough (`settled`, `settled_by_review`), used only
+    while no second reader was asked; `agreed` then holds that one answer. Else `agreed`
     is the pair of decisions that name the same thing (`item`, `none`, `unplaced`, `duplicate`), else
     empty; `dissent` the third one where a pair needed three; `answered_at` the time of the last answer
     once every one is decided. `exported` says who carries an item now."""
@@ -785,9 +813,13 @@ def final_state(
     for sid, first in sorted(web.items()):
         row: dict[str, Any] = {
             "site_id": sid, "state": S_WAITING, "reason": "", "agreed": [], "dissent": None,
-            "answered_at": None,
+            "review": None, "answered_at": None,
         }  # fmt: skip
         out.append(row)
+        if settled and sid in settled and sid not in confirm:
+            row["agreed"], row["review"] = [first], settled[sid]
+            row["answered_at"], row["state"] = first["answered_at"], STATE_OF[_named(first)[0]]
+            continue
         chain = [(WEB, first), (CONFIRM, confirm.get(sid))]
         if _decided(first) and _decided(confirm.get(sid)) and _named(first) != _named(confirm[sid]):
             chain.append((SETTLE, settle.get(sid)))
@@ -807,7 +839,7 @@ def final_state(
                 continue
             row["agreed"] = [pair[0], last]
             row["dissent"] = next((d for d in before if d is not pair[0]), None)
-            row["state"] = {ITEM: S_ITEM, UNPLACED: S_UNPLACED, NONE: S_NONE}[_named(last)[0]]
+            row["state"] = STATE_OF[_named(last)[0]]
     _mark_duplicates(out, exported)
     return out
 

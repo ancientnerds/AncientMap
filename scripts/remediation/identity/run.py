@@ -219,7 +219,9 @@ def stage_def(args: argparse.Namespace, run: Path) -> StageDef:
             IDS.WEB: lambda: IDS.web_questions(
                 run, root=root, found=_findings(args), again=_ids_moved(args, run)
             ),
-            IDS.CONFIRM: lambda: IDS.confirm_questions(_judged(web), R.decisions_by_site(web)),
+            IDS.CONFIRM: lambda: IDS.confirm_questions(
+                _judged(web), R.decisions_by_site(web), _ids_settled(web, _findings(args))
+            ),
             IDS.SETTLE: lambda: IDS.settle_questions(
                 _judged(web), R.decisions_by_site(web), R.decisions_by_site(confirm)
             ),
@@ -358,7 +360,7 @@ def _flagged_again(
             ahead.append(current(R.decisions_by_site(_ids_dir(run, IDS.CONFIRM)), *ahead))
         again = _stale(decided, ahead)
     elif args.stage == IDS.WEB:
-        again = _ids_again(run, _ids_state(run), _findings(args))
+        again = _ids_again(run, _ids_state(run, _findings(args)), _findings(args))
     elif args.stage in (names_judge.CLEAN_WEB, names_judge.CLEAN_RECHECK):
         web = R.decisions_by_site(R.stage_dir(run, names_judge.clean_spec()))
         again = _names_again(args, run)
@@ -999,7 +1001,12 @@ class IdsState:
     final: Sequence[Mapping[str, Any]]
 
 
-def _ids_state(run: Path) -> IdsState:
+def _ids_settled(web_dir: Path, found: Mapping[str, Finding]) -> dict[str, Finding]:
+    """The sites the review and one answer settle; none without `--findings`."""
+    return IDS.settled_by_review(R.decisions_by_site(web_dir), R.judged_contexts(web_dir), found)
+
+
+def _ids_state(run: Path, found: Mapping[str, Finding]) -> IdsState:
     web_dir = _ids_dir(run, IDS.WEB)
     exported = export.load_export(run / common.EXPORT_FILE)
     web = R.decisions_by_site(web_dir)
@@ -1008,6 +1015,7 @@ def _ids_state(run: Path) -> IdsState:
         R.decisions_by_site(_ids_dir(run, IDS.CONFIRM)),
         R.decisions_by_site(_ids_dir(run, IDS.SETTLE)),
         exported,
+        _ids_settled(web_dir, found),
     )
     return IdsState(exported, R.judged_contexts(web_dir), web, final)
 
@@ -1030,7 +1038,9 @@ def _ids_skips(run: Path) -> list[dict[str, Any]]:
 def _ids_moved(args: argparse.Namespace, run: Path) -> Collection[str]:
     """The sites a moved round of `ids-web` asks: its questions hold them whatever the export says."""
     return (
-        () if args.command != "export-moved" else _ids_again(run, _ids_state(run), _findings(args))
+        ()
+        if args.command != "export-moved"
+        else _ids_again(run, _ids_state(run, _findings(args)), _findings(args))
     )
 
 
@@ -1066,7 +1076,7 @@ def cmd_ids(args: argparse.Namespace, run: Path) -> int:
         raise UsageError(f"no command {command!r} in lane ids")
     if command == "plan-links":
         ids_plan.require_unplanned(args.wave)
-    state = _ids_state(run)
+    state = _ids_state(run, _findings(args))
     if command == "result":
         return _ids_result(run, state, _findings(args))
     if command == "wave":
@@ -1298,6 +1308,8 @@ def build_parser() -> argparse.ArgumentParser:
             cmd.add_argument("--limit", type=int, default=waves.SITES_PER_WAVE)
         if name in ("wave", "plan"):
             hold_option(cmd)
+        if name in ("wave", "plan-links"):
+            findings_option(cmd)
     sub.choices["step"].add_argument(
         "step_command",
         choices=["check", "rehearse", "probe-guards", "apply", "verify", "rehearse-rollback"],
