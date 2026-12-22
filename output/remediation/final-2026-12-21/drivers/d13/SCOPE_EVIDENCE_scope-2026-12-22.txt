@@ -1,0 +1,564 @@
+## 01c36727-31bd-45ae-9908-5c7043403cd2 - MUSEUM_KEEP, kept: is it a site inside the scope?
+web_verifier:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): MUSEUM_KEEP: The regional museum in the Palacio Canton shows prehispanic Maya archaeological material: INAH names a permanent exhibition on prehispanic Maya society on the main floor. The same INAH page also says its focus moved to temporary exhibitions in 2012; a 2025 IMER report still describes the prehispanic pieces on display.
+  quote: Desde 1980, su exposición permanente acerca de la sociedad maya prehispánica se presenta en la planta principal.
+    at https://www.inah.gob.mx/museos/museo-regional-de-antropologia-de-yucatan-palacio-canton (found)
+  quote: tiene su exposición permanente, en la planta baja, en la que da un panorama de lo que fue la sociedad maya prehispánica.
+    at https://noticias.imer.mx/blog/el-museo-palacio-canton/ (found)
+
+## 0569a73d-875d-4d49-bc8a-74c9a7fa4704 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The hill of Melan at Nepravishte, where Justinianopolis is located, already carried an ancient fortification with pottery of the 4th century BC; its wall was only rebuilt in the 5th or 6th century AD. The place is therefore older than Justinian's refoundation.
+  quote: Kjo mbështetet edhe nga gjetje qeramike të shekullit të IV p.e.s. Muri është rindërtuar më vonë në shekullin e V ose VI e.j.
+    at https://sq.wikipedia.org/wiki/Teqeja_e_Melanit (found)
+  quote: Its site is located near Bregu i Melanit, Nepravishtë, in Albania.
+    at https://en.wikipedia.org/wiki/Justinianopolis_(Epirus) (found)
+
+## 0d938cf2-c77d-4741-83cb-c3413761d2c1 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The entry is the prehistoric hillfort on Ivinghoe Beacon. Its excavators date its creation to the early 6th century BC, with bronzes of Late Bronze Age type, so it lies well inside the window.
+  quote: Our conclusion is that the hill-fort was created early in the sixth century B.c. by a mainly pastoral people still using bronze implements
+    at http://www.bucksas.org.uk/rob/rob_18_3_187.pdf (found)
+
+## 0db1078f-012b-42ef-a9b4-e5e482c92767 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The dates obtained at Orongo run from 800 AD to 1810 and lie overwhelmingly in the 15th and 16th centuries, so the ceremonial site was in use before 1500 AD; 1401 stands for the 15th century. The Spanish Wikipedia puts the building of the stone village itself in the late 16th century.
+  quote: Die weit überwiegende Zahl der Datierungen liegt jedoch im 15. und 16. Jahrhundert n. Chr.
+    at https://de.wikipedia.org/wiki/Orongo_(Osterinsel) (found)
+
+## 0eec5ffa-1383-4b6b-92d1-cdc1f1dc0cfb - OUT_OF_WINDOW, rejected: is it a site inside the scope?
+web_verifier:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): OUT_OF_WINDOW: The church is a medieval building of the 13th century, at the earliest with a 10th or 11th century forerunner, and excavation around it found nothing older than a coin of Sigismund of Luxemburg. The Roman stones in it are reused, and the story of a Roman temple on the spot is a modern interpretation going back to 1767.
+  quote: the analysis of the church indicates it was rebuilt around the pillar square in the naos between 1250 and 1400 CE.
+    at https://en.wikipedia.org/wiki/Densu%C8%99_Church (found)
+  quote: Since the oldest finding was a coin from the time of Sigismund of Luxemburg
+    at https://en.wikipedia.org/wiki/Densu%C8%99_Church (found)
+  quote: Cet édifice fut bâti vers la fin du XIIIe siècle.
+    at https://fr.wikipedia.org/wiki/%C3%89glise_Saint-Nicolas_de_Densu%C8%99 (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The standing church is 13th century, but the Romanian Wikipedia reports it as raised, apparently, on the ruins of a 4th-century construction and gives the church historiography's Roman funerary monument Christianised in the 4th-5th century; the building is also made of reused Roman remains, its four pillars of Roman altars. A source therefore does date an earlier phase to before the cutoff, disputed as it is, so the proposal is not proven.
+  quote: ridicată, se pare, pe ruinele unei construcții din secolul IV d.Hr.
+    at https://ro.wikipedia.org/wiki/Biserica_Sf%C3%A2ntul_Nicolae_din_Densu%C8%99 (found)
+
+## 102d6fc1-6d23-418c-85a5-27039abee01d - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The Byzantine village reused much older rock-cut tombs: the earliest traces found at Canalotto are two tombs of the late Copper Age, followed by archaic Greek and Roman ones. The year is the start of the late Copper Age Malpasso culture in Sicily (2500 BC), as the source names the period and no year.
+  quote: Le tracce di frequentazione più antiche ad oggi rinvenute, sono riferibili alla tarda Età del Rame
+    at https://www.enjoysicilia.it/it/enna-villa-del-casale/calascibetta/villaggio-bizantino-a-calascibetta/ (found)
+  quote: Cultura di Malpasso (2.500-2.250 a.C.)
+    at https://it.wikipedia.org/wiki/Preistoria_della_Sicilia (found)
+  quote: riutilizzando ipogei funerari di età protostorica e tardoantica. Si tratta dei già citati villaggi rupestri di Realmese e di Canalotto
+    at https://www.mappalab.eu/wp-content/uploads/2025/09/sRGB_IV.13_Ianni-et-al.pdf (found)
+
+## 1130f0c2-f133-4699-b2ea-c93999faa564 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-orchestrator (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: No page gives a year. The summit carries worked rocks of a pre-Columbian huaca, so the place is no mere mountain; the year stands for the Inca period and is not proven.
+  quote: has been considered a wak'a by the local people
+    at https://en.wikipedia.org/wiki/Wiraqucha_(Cusco) (found)
+
+## 18253743-256d-497f-be7b-6a7400d33593 - MUSEUM_KEEP, kept: is it a site inside the scope?
+web_verifier:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): MUSEUM_KEEP: The museum exhibits prehistoric to early medieval archaeology, including finds from Stonehenge and the Amesbury Archer.
+  quote: including artefacts from the Stonehenge World Heritage Site, the Pitt Rivers Wessex Collection and the Amesbury Archer.
+    at https://en.wikipedia.org/wiki/The_Salisbury_Museum (found)
+  quote: Discover finds from Stonehenge
+    at https://www.salisburymuseum.org.uk/ (found)
+
+## 1ac14890-b87e-43e5-a108-57fc4c51c6b2 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The pillars are a natural formation, but not one without human traces: rock drawings of the Ymyyakhtakh culture are reported on them, and that culture's burials in the same nature park are dated to the 2nd millennium BC. The year is the start of that millennium and dates the human traces, not the rock.
+  quote: позже пришедшие сюда представители ымыяхтахской культуры тоже оставили свой след – многочисленные наскальные рисунки и петроглифы.
+    at https://ekra.ru/company/news/nasha-rossiya-lenskie-stolby/ (found)
+  quote: погребения эпохи позднего неолита (ымыяхтахская культура, II тыс. до н. э.)
+    at https://ru.wikipedia.org/wiki/Ленские_столбы (found)
+  quote: evidence of human activity from ancient times
+    at https://whc.unesco.org/en/list/1299/ (found)
+
+## 270a7cb6-a601-4414-9f4a-6105c74ba674 - OUT_OF_WINDOW, confirmed: is it a site inside the scope?
+web_verifier:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): OUT_OF_WINDOW: The entry is the Taplow Barrow, an Anglo-Saxon burial mound constructed in the 7th century AD. It stands inside an earlier Iron Age hillfort, but that is a separate monument, and nothing of the barrow itself is older.
+  quote: Constructed in the seventh century, when the region was part of an Anglo-Saxon kingdom
+    at https://en.wikipedia.org/wiki/Taplow_Barrow (found)
+  quote: The Taplow barrow is located within an earlier Iron Age hillfort.
+    at https://en.wikipedia.org/wiki/Taplow_Barrow (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): CONFIRM: The entry is the barrow, a burial mound built in the 7th century. The flints and Romano-British sherds in it were only mixed into the soil its builders used, and the Iron Age hillfort around it is a separate monument; no page read dates a part of the barrow itself to 500 AD or earlier.
+  quote: Constructed in the seventh century, when the region was part of an Anglo-Saxon kingdom
+    at https://en.wikipedia.org/wiki/Taplow_Barrow (found)
+  quote: This material was unlikely to be deliberately placed there
+    at https://en.wikipedia.org/wiki/Taplow_Barrow (found)
+
+## 360a4afb-9c39-427b-bed1-9b0201a59ae5 - OUT_OF_WINDOW, confirmed: is it a site inside the scope?
+web_verifier:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): OUT_OF_WINDOW: The entry is the modern long-distance footpath, which became a National Trail in 2003. It runs close to Hadrian's Wall, but the Roman wall is another monument and not this entry.
+  quote: Hadrian's Wall Path is a long-distance footpath in the north of England, which became the 15th National Trail in 2003.
+    at https://en.wikipedia.org/wiki/Hadrian's_Wall_Path (found)
+  quote: For most of its length it is close to the remains of Hadrian's Wall
+    at https://en.wikipedia.org/wiki/Hadrian's_Wall_Path (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): CONFIRM: The entry is the modern long-distance footpath, a National Trail since 2003. It runs beside Hadrian's Wall and does not follow the crest of the Wall; the Roman wall and its forts are other monuments.
+  quote: Hadrian's Wall Path is a long-distance footpath in the north of England, which became the 15th National Trail in 2003.
+    at https://en.wikipedia.org/wiki/Hadrian's_Wall_Path (found)
+  quote: nowhere along the route does the Trail follow the crest of Hadrian's Wall
+    at https://en.wikipedia.org/wiki/Hadrian's_Wall_Path (found)
+
+## 36359f5c-4989-4417-8b4b-dc534b6dceea - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The naviform houses of Mallorca and Menorca are Bronze Age dwellings, the first of them built around 1600 BC, far inside the window. The English Wikipedia gives a wider span from about 2500 BC. The entry describes a building type, not one place.
+  quote: Die ersten naviformen Wohnhäuser entstanden um 1600 v. Chr.
+    at https://de.wikipedia.org/wiki/Naviforme (found)
+  quote: structures dating from the Bronze Age (1600 BCE) to the Late Iron Age (123 BCE)
+    at https://whc.unesco.org/en/list/1528/ (found)
+
+## 365696cd-688a-412c-bb9f-66ff88fc7f35 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: Bulstrode Camp is a bivallate hillfort. The Atlas of Hillforts places its principal activity in 800-400 BC, on three sherds of possible early Iron Age pottery.
+  quote: Three sherds of possible early Iron Age pottery Reliability: B - Medium
+    at https://hillforts.arch.ox.ac.uk/records/EN3442.html (found)
+  quote: 800BC - 400BC ✓
+    at https://hillforts.arch.ox.ac.uk/records/EN3442.html (found)
+
+## 3bcf804a-ff18-4066-89bd-cfaa8a3b5a46 - MUSEUM_KEEP, kept: is it a site inside the scope?
+web_verifier:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): MUSEUM_KEEP: The museum exhibits the ancient Matres Matutae statues, finds from the Fondo Patturelli and a large collection of ancient inscriptions.
+  quote: La sezione archeologica ospita al suo interno la più importante collezione mondiale di Matres Matutae
+    at https://it.wikipedia.org/wiki/Museo_provinciale_campano_di_Capua (found)
+  quote: Included in the collections housed on site are terracotta sculptures and adornments from the Mater Matuta temple near Capua
+    at https://en.wikipedia.org/wiki/Museo_Campano (found)
+
+## 3cb81240-5b1e-4505-a73a-4c0d02fd439c - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: Heritage Ireland, the state body in charge of the monument, says the monastery was probably founded in the 5th century AD, inside the window; 401 stands for that century. Another local source puts the occupation probably as early as the 6th century.
+  quote: The monastery was probably founded in the 5th century
+    at https://heritageireland.ie/unguided-sites/reask-ecclesiastical-site/ (found)
+
+## 48130c20-c762-482d-bf8f-1474186dda0f - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The county history gives the enclosure a possible Romano-British origin with medieval re-use, and Roman pottery was found on the site; an Iron Age origin is unproven. The year is the start of the Romano-British period (AD 43), hedged as the source hedges it.
+  quote: may be of Romano-British origin but was re-used in the early Middle Ages.
+    at https://www.british-history.ac.uk/vch/wilts/vol12/pp105-119 (found)
+  quote: Pottery found on site has been Roman or later in date.
+    at https://en.wikipedia.org/wiki/Bincknoll_Castle (found)
+
+## 4e240612-152f-48a1-aee8-59dd9027a990 - OUT_OF_WINDOW, rejected: is it a site inside the scope?
+web_verifier:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): OUT_OF_WINDOW: The entry is the living village: its earliest record is the grant of the manor to Ramsey Abbey in 1044, and no page read reports anything older of the village itself. The Iron Age hillfort Sharpenhoe Clappers lies outside it to the southwest and is another site. 1044 is the first record, not a founding year.
+  quote: It was given to the abbey in 1044 by Eadnoth, bishop of Dorchester;
+    at https://www.british-history.ac.uk/vch/beds/vol2/pp308-313 (found)
+  quote: The village has existed since at least 1066 and is mentioned in the Domesday Book.
+    at https://en.wikipedia.org/wiki/Barton-le-Clay (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: 1044 is only the first record of the manor, not a beginning, and a search result reports an archaeological evaluation at Barton-le-Clay (Roman Britain site reports, TL 08237 31868 to TL 09592 34649) with Iron Age occupation extended in the early Roman period. That report could not be opened (HTTP 403), so whether older settlement belongs to the village stays open and the proposal is unproven.
+
+## 5ed144bd-59e1-4611-a462-a3098bea5231 - MUSEUM_KEEP, kept: is it a site inside the scope?
+web_verifier:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): MUSEUM_KEEP: The museum in Maria Reiche's former house shows a Nazca mummy, skulls and precolonial artifacts beside her working tools.
+  quote: A wealth of artifacts from the precolonial era are also on view.
+    at https://www.atlasobscura.com/places/maria-reiche-museum (found)
+  quote: The Nazca mummy at the Maria Reiche Museum.
+    at https://www.atlasobscura.com/places/maria-reiche-museum (found)
+
+## 70466849-1cf9-4af9-a442-7a4ffa6e24c9 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The ruins north of Silifke, spelled Karaböcülü in the literature, were settled from the Hellenistic period and went on through Roman and Late Antique times. The sources name the period, not a year; -323 is the start of the Hellenistic period, and the stored -100 lies inside it.
+  quote: Yerleşimin sahip olduğu kalıntılar, Hellenistik Dönem’den itibaren iskan gördüğüne; Roma ve Geç Antik Dönem’de büyük bir kırsal yerleşim olduğuna dair kanıtlar sunar.
+    at https://www.bilginyayinevi.com/kilikia-arkeolojisi-serisi-3 (found)
+  quote: Karaböcülü antik yerleşimi Silifke’nin 10 km kuzeyinde, yüksek tepelik bir alanda kurulmuştur.
+    at https://akmedmedia.ku.edu.tr/Adalya/Adalya_2017/13_Aydinoglu.pdf (found)
+
+## 7155aa5a-4eff-4b1d-a105-b15d17b786c6 - NOT_A_SITE, rejected: is it a site inside the scope?
+web_verifier:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): NOT_A_SITE: Kirkdale Cave is a natural limestone cave and fossil site: the bones in it were dragged in by hyenas about 120,000 years ago, and no page read reports human-made remains in it.
+  quote: determined that the bones were the remains of animals brought in by hyenas who used it for a den
+    at https://en.wikipedia.org/wiki/Kirkdale_Cave (found)
+  quote: A limestone cavern which had been previously quarried yielded in 1821 remains of extinct animals.
+    at https://www.british-history.ac.uk/vch/yorks/north/vol1/pp517-523 (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The proposal says no page reports human-made remains in the cave, but the British Cave Research Association's page on fossils and archaeology in Yorkshire caves says it contains Palaeolithic flints. That is one line without a find report, but it contradicts the claim that nothing archaeological is there.
+  quote: Kirkdale Cave: animal den of hyenas contains Palaeolithic flints.
+    at https://bcra.org.uk/cavelife/yorkshire/fossils_and_archeology.html (found)
+
+## 72599653-52d6-4d02-8c11-a7654f010780 - OUT_OF_WINDOW, rejected: is it a site inside the scope?
+web_verifier:r1-orchestrator (anthropic/claude-opus-5-6 (Claude Code agent)): OUT_OF_WINDOW: The town is first recorded in a will of 965 to 971. Whether something older stands at the point is not proven: finds of the Iron Age and Roman period are reported from the surroundings.
+  quote: is in the will of Ælfheah, the ealdorman of Hampshire, and dates from between 965 and 971
+    at https://en.wikipedia.org/wiki/Wendover (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: 965-971 is only the first written mention. The Buckinghamshire Heritage Portal reports Roman finds in the town itself (Back Street, Patton Close, Canal Wharf, Dobbin Lane), and a news report of November 2026 describes a Roman settlement of the 1st to 4th century excavated in Wendover.
+  quote: A Roman tessera and shells were found whilst gardening at 11 Back Street.
+    at https://heritageportal.buckinghamshire.gov.uk/theme/tbc358 (found)
+  quote: archaeologists uncovered remains of a Roman settlement that thrived from the 1st century through the late 4th century AD
+    at https://inkorr.com/en/arheologi-viavili-zaliski-rimskogo-poselenna-i-iv-stolit-u-vendoveri-bakingemsir-355718 (found)
+
+## 73228e20-288b-42a1-9bbf-bcad94fecbbc - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-orchestrator (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The date of the hillfort itself is unknown; only the settlement and cemetery beside it are Iron Age. The year is the start of the Iron Age there and not proven for the fort.
+  quote: An Iron Age residence and a cemetery are also located near the castle.
+    at https://en.wikipedia.org/wiki/Aulanko_Castle (found)
+
+## 763e4a8b-eed2-495d-81db-35f83a3d5d82 - NOT_A_SITE, confirmed: is it a site inside the scope?
+web_verifier:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): NOT_A_SITE: The Blowing Stone is a loose sarsen boulder with holes, first recorded in 1761 and carried down to a smithy in the valley, probably in the early 18th century; it now lies in a garden. An Iron Age use is only an 1887 suggestion, and no page read reports an ancient setting or find.
+  quote: The parish smith brought the stone down into the valley, probably sometime in the early 18th century, and set it up adjoining his smithy.
+    at http://www.berkshirehistory.com/archaeology/blowing_stone.html (found)
+  quote: It is first recorded on Roque’s map of 1761.
+    at http://www.berkshirehistory.com/archaeology/blowing_stone.html (found)
+  quote: The Blowing Stone is a perforated sarsen in Kingston Lisle, Oxfordshire, England
+    at https://en.wikipedia.org/wiki/Blowing_Stone (found)
+  quote: In the garden of a cottage on the Blowing Stone Hill is the celebrated 'Blowing Stone'; the apertures are now kept covered with a lid.
+    at https://www.british-history.ac.uk/vch/berks/vol4/pp311-319 (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): CONFIRM: A loose sarsen first recorded in 1761, carried down to a smithy probably in the early 18th century and now in a cottage garden. The Iron Age use is an 1887 suggestion that a local history page calls speculation; no page read reports an ancient setting, working or find, and it is reported as neither listed nor scheduled.
+  quote: The parish smith brought the stone down into the valley, probably sometime in the early 18th century, and set it up adjoining his smithy.
+    at http://www.berkshirehistory.com/archaeology/blowing_stone.html (found)
+  quote: In 1887 Cooper King suggested instead that it had been a sacred stone of the local Iron Age people; that too is speculation.
+    at https://wantage.com/historic-places/blowing-stone/ (found)
+
+## 78123025-5f8c-433a-9623-a60ea4105600 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The entry stands for the Sardinian giants' tombs as a class; they were used from the Early to the Final Bronze Age, 1800-1100 BC, so the stored -1800 is right and inside the window.
+  quote: presumibilmente utilizzate tra il Bronzo Antico e il Bronzo Finale (1800-1100 a.C.)
+    at https://it.wikipedia.org/wiki/Tomba_dei_giganti (found)
+
+## 78da2ae0-bbc4-41f1-a5d0-5671e83d51e7 - NOT_A_SITE, confirmed: is it a site inside the scope?
+web_verifier:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): NOT_A_SITE: La Parisienne is a fragment of a wall painting from Knossos that hangs in the Heraklion museum: a movable object, not a place.
+  quote: The Minoan fresco fragment known as La Parisienne, or sometimes the Minoan Lady, is part of the Camp Stool Fresco
+    at https://en.wikipedia.org/wiki/La_Parisienne_(fresco) (found)
+  quote: and is now in the Heraklion Archaeological Museum.
+    at https://en.wikipedia.org/wiki/La_Parisienne_(fresco) (found)
+  quote: La Parisienne fresco, also known as the Minoan Lady. 1450-1350/1300 BCE.
+    at https://www.ancient-greece.org/art/minoan-art.html (found)
+  quote: La Parisienne, Minoan fresco
+    at https://www.explorecrete.com/archaeology/heraklion-museum.html (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): CONFIRM: The entry is a single fresco fragment kept in the Heraklion museum, a movable object. The place it came from, the palace of Knossos, is a site of its own and not this entry.
+  quote: and is now in the Heraklion Archaeological Museum.
+    at https://en.wikipedia.org/wiki/La_Parisienne_(fresco) (found)
+  quote: The Minoan fresco fragment known as La Parisienne, or sometimes the Minoan Lady, is part of the Camp Stool Fresco
+    at https://en.wikipedia.org/wiki/La_Parisienne_(fresco) (found)
+
+## 79132373-7a68-45e3-a174-3b1e429a12b3 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-orchestrator (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: A cape; the pages name Roman artefacts and a harbour of debated date in the area around it. The year stands for the Roman period and is not proven for the point.
+  quote: other Roman artefacts confirm the importance of maritime activity in the area during antiquity
+    at https://en.wikipedia.org/wiki/Punta_de_Estaca_de_Bares (found)
+
+## 7a0fa7b4-88fb-49d0-bfd7-9ebe9c5109d8 - OUT_OF_WINDOW, rejected: is it a site inside the scope?
+web_verifier:r1-orchestrator (anthropic/claude-opus-5-6 (Claude Code agent)): OUT_OF_WINDOW: The town was formed in 1956 from two villages; the ancient city nearby is Limyra, another place. The age of the two villages is not stated.
+  quote: In 1956, two former villages named Çavdır and Bağyaka were merged to form the town of Turunçova.
+    at https://en.wikipedia.org/wiki/Turun%C3%A7ova (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: 1956 is only the merger of two older villages whose age no page gives. The Antalya heritage inventory places the Limyra rock tombs of the 5th-4th century BC in the Turunçova neighbourhood, and a press report names a Lycian rock tomb at Delicedere in Turunçova, so ancient remains lie within the place itself.
+  quote: Mahalle/Köy : Turunçova Mevkii : Kaya Mezarları Harabesi
+    at https://www.antalyakulturenvanteri.com/limyra-kaya-mezarlari/ (found)
+  quote: Turunçova Mahallesi Delicedere mevkiinde, Likya dönemine ait kaya mezarını
+    at https://www.cnnturk.com/yerel-haberler/antalya/finike/likya-donemi-kaya-mezarinin-eyp-ile-tahrip-edilmesine-tepki-1049460 (found)
+
+## 7b061e76-f20f-447d-9650-c334492b86dc - MUSEUM_KEEP, kept: is it a site inside the scope?
+web_verifier:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): MUSEUM_KEEP: The museum exhibits Mexico's pre-Columbian heritage, among it the Stone of the Sun and Olmec stone heads.
+  quote: The museum contains significant archaeological and anthropological artifacts from Mexico's pre-Columbian heritage, such as the Stone of the Sun
+    at https://en.wikipedia.org/wiki/National_Museum_of_Anthropology_(Mexico) (found)
+  quote: giant stone heads of the Olmec civilization
+    at https://en.wikipedia.org/wiki/National_Museum_of_Anthropology_(Mexico) (found)
+
+## 7ca988d4-73af-4ed2-b4ab-d93d080aa486 - MUSEUM_KEEP, kept: is it a site inside the scope?
+web_verifier:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): MUSEUM_KEEP: The museum exhibits the finds from the excavations at Ephesus, among them two ancient statues of Artemis Ephesia.
+  quote: The most famous exhibits of the Ephesus Archaeological Museum are in the Hall of Artemis Ephesia, where there are two statues of this goddess.
+    at https://turkisharchaeonews.net/museum/ephesus-museum-sel%C3%A7uk (found)
+  quote: It houses finds from the nearby Ephesus excavation site.
+    at https://en.wikipedia.org/wiki/Ephesus_Archaeological_Museum (found)
+
+## 82a98ba6-5bd5-4a0c-8170-5ac93df1a89b - None, held: is it a site inside the scope?
+web_verifier:r1-orchestrator (anthropic/claude-opus-5-6 (Claude Code agent)): OUT_OF_WINDOW: The only page knows the road from early charters and thinks of an access road to a quarry; no page gives a year, so the start is not proven.
+  quote: It is mentioned in early charters, sometimes as Rechergate, sometimes as Rogergate.
+    at https://en.wikipedia.org/wiki/Ruthergate (not found)
+
+## 8382ce85-cfd3-485e-b738-58f21611091e - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p003 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The excavation report finds thick prehistoric occupation layers under the medieval houses on the Mankby plot itself, radiocarbon dated to 2400-2000 cal BC, so the site does not begin with the village. The village called Mankby is a second settlement, founded by the early 13th century at the latest, after more than a thousand years without occupation.
+  quote: Underneath the medieval structures and occupation layers, occurred thick cultural layers from late Stone Age or Early Metal Age radiocarbon dated to 2400–2000 cal BC.
+    at http://www.skas.fi/wp-content/uploads/2021/04/Manbky_net.pdf (found)
+  quote: in the early 13th century at the latest, the site was settled again and a village called Mankby was founded here.
+    at http://www.skas.fi/wp-content/uploads/2021/04/Manbky_net.pdf (found)
+
+## 8de5905a-6fa0-4b74-a68e-2e9c5da8c212 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p003 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: Encyclopaedia Iranica dates the Sasanian long wall at Besh Barmak, the fortification by the mountain, to the second reign of Kawad I, probably after 508 AD (it calls the date disputed). That is well inside the window to 1500 AD.
+  quote: Probably after 508, though the date is disputed, the long fortification walls at Besh Barmak
+    at https://www.iranicaonline.org/articles/darband-i-ancient-city/ (found)
+  quote: It is possible to identify the Barmaki wall as the fortification near mount Besh-Barmak
+    at https://www.iranicaonline.org/articles/apzut-kawat-wall/ (found)
+
+## 9108b193-4370-4997-a271-7d20836efeed - MUSEUM_KEEP, kept: is it a site inside the scope?
+web_verifier:r1-p003 (anthropic/claude-opus-5-6 (Claude Code agent)): MUSEUM_KEEP: The INAH page of the museum lists ancient Maya material on display: the grave goods of Structure VII at Calakmul, and columns, jambs, lintels, stelae and panels from Xcalumkin, Edzna, Itzimte and other Maya sites.
+  quote: Se pueden observar también columnas, jambas, dinteles estelas, paneles y figuras antropomorfas de sitios como Xcalumkín, Edzná, Itzimté, Kankí y el Palmar.
+    at https://www.inah.gob.mx/museos/museo-de-arquitectura-maya-baluarte-de-la-soledad (found)
+
+## 934ed584-2c13-46fc-bf38-eadd53b68d6f - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p003 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The stored date is already right: the settlements belong to a culture dated to about 5500 to 2750 BC, far inside the window. The entry stands for a whole group of settlements, not one place, which none of the retiring verdicts covers.
+  quote: from approximately 5500 to 2750 BC, left behind thousands of settlement ruins
+    at https://en.wikipedia.org/wiki/Settlements_of_the_Cucuteni%E2%80%93Trypillia_culture (found)
+
+## 9aa9f2ff-0dbc-46d3-af26-fea8cafd030b - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p003 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: A Neolithic stone axe of the Lengyel culture was found in Požun, so it cannot be said that nothing there is older than the village, whose own founding is not recorded (probably 16th to 17th century). The year is the one the Ozalj museum gives for the Lengyel culture at the castle across the river (4000/3000 BC); Wikipedia's '5th century B.C.' does not fit a Neolithic culture.
+  quote: The museum in Ozalj Castle holds a stone axe found in Požun from the Neolithic Lengyel culture
+    at https://en.wikipedia.org/wiki/Po%C5%BEun,_Croatia (found)
+  quote: This testifies to ancient settlement in the area, but it is unknown when the modern village of Požun was founded.
+    at https://en.wikipedia.org/wiki/Po%C5%BEun,_Croatia (found)
+  quote: Otkrivena je neolitska nastamba lenđelske kulture (4000./3000. g. pr. Krista)
+    at https://www.zmo.hr/povijest-muzeja.asp (found)
+
+## a29a678a-721c-48ae-9d1d-02fdda6c4aa5 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p003 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The Herefordshire Historic Environment Record classes this camp at Thornbury as an Iron Age hillfort, 800 BC to 42 AD; the gazetteer calls it an early Iron Age hillfort.
+  quote: HILLFORT (Iron Age - 800 BC to 42 AD)
+    at https://htt.herefordshire.gov.uk/her-search/monuments-search/search/monument?ID=913 (found)
+  quote: Wall Hills is an early iron Age hillfort near Thornbury, Herefordshire.
+    at https://gazetteer.org.uk/place/Wall_Hills,_Herefordshire_305374 (found)
+
+## a3047874-7d9a-429c-ba0a-b2448e6e88e6 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p003 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The Victoria County History records early and middle Bronze Age finds as signs of early activity on Tan Hill, so the hill has remains far older than 500 AD; the year stands for the start of the early Bronze Age, the source names no year. The lost white horse on the hill is undated and may be no older than the Tan Hill Fair, so this year must not be given to the horse.
+  quote: Archaeological discoveries of the early and middle Bronze Ages indicate early activity on Allington Down and Tan Hill.
+    at https://www.british-history.ac.uk/vch/wilts/vol10/pp20-33 (found)
+
+## a457cbdf-37c9-4b06-b59c-fdfecc8ba582 - MUSEUM_KEEP, kept: is it a site inside the scope?
+web_verifier:r1-p003 (anthropic/claude-opus-5-6 (Claude Code agent)): MUSEUM_KEEP: Peru's Ministry of Culture says the museum, opened in 1996, exhibits ceramics, stone objects, textiles and monoliths from the excavations at Wari.
+  quote: El museo fue inaugurado en 1996 y exhibe bienes culturales procedentes de las excavaciones arqueológicas en la zona arqueológica monumental Wari: cerámicas, líticos, textiles, monolitos, entre otros
+    at https://museos.cultura.pe/museos/museo-de-sitio-wari (found)
+
+## a6d480fd-bb81-4339-bb85-59c7e8bf8d63 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p003 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The monuments register of the Serbian Academy gives the period of construction of Kaljaja at Teneš Do as pre-Roman, so it began before 500 AD. The register names no year: -1 is only the latest year that 'pre-Roman' allows, not a dated start.
+  quote: Период градње предримско доба
+    at http://spomenicikulture.mi.sanu.ac.rs/spomenik.php?id=415 (found)
+
+## b0fdd6ca-3571-4452-9e64-9689ceb1445b - OUT_OF_WINDOW, rejected: is it a site inside the scope?
+web_verifier:r1-p003 (anthropic/claude-opus-5-6 (Claude Code agent)): OUT_OF_WINDOW: The remains at Pisissarfik itself are Inuit graves with mummies, dated to the 16th to 17th century by the Danish National Museum and to the 17th century by Trap Greenland; 1501 is the earliest year this allows. The older Norse farms lie along the fjord and none of the pages read places one at the mountain itself.
+  quote: found that they were in fact Inuit graves dating from the 16th to 17th century.
+    at https://en.wikipedia.org/wiki/Pisissarfik (found)
+  quote: The four mummies found at Pisissarfik in Nuuk Fjord are estimated to have been buried in the 17th century.
+    at https://trap.gl/en/historie/the-mummies-from-qilakitsoq-pisissarfik-and-uunartoq/ (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The Inuit graves are dated to the 16th-17th century, right at the cutoff, and no page read gives a measured date. The German article on the mountain places the remains of eight Norse farms on the north shore of the Kapisillit fjord, the shore the mountain stands on, and no page settles how near they are; pre-1500 remains at the place are not excluded.
+  quote: befinden sich die Überreste von acht Höfen der Grænlendingar.
+    at https://de.wikipedia.org/wiki/Pisissarfik_(Berg,_Nuuk) (found)
+
+## b8117d4b-647c-4efd-815f-e0a427adf357 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p003 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: Burgenwelt, after the information board at the site, says the ringwork was built in Celtic times and used again in the Middle Ages; German Wikipedia also holds a prehistoric origin most likely, while others think a purely medieval castle possible. The sources name no year: -500 stands for the Celtic (La Tène) period.
+  quote: Die Anlage wurde in keltischer Zeit erbaut und im Mittelalter weiter genutzt.
+    at https://www.burgenwelt.org/deutschland/schanzenkopfbyab/object.php (found)
+  quote: der höchstwahrscheinlich in vorgeschichtlicher Zeit errichtet und im Mittelalter genutzt wurde
+    at https://de.wikipedia.org/wiki/Schanzenkopf_(Spessart) (found)
+
+## bbae3db6-eb55-418c-9478-babfe5e087d2 - NOT_A_SITE, rejected: is it a site inside the scope?
+web_verifier:r1-p003 (anthropic/claude-opus-5-6 (Claude Code agent)): NOT_A_SITE: The 2008 survey of the Karelian Research Centre found no trace of ancient people on the mountain or within 15 km, and a geologist judged the stones natural; the national park says most of them are natural and no cultural layer or find supports a cult site. Against this stand the 1994 listing as a 'sanctuary' and two archaeologists' Sámi reading, which no dated or material find backs.
+  quote: Геолог сделал заключение, что это природные объекты.
+    at https://stolicaonego.ru/articles/118120/ (found)
+  quote: памятников саамской или какой-то другой культуры там нет.
+    at https://stolicaonego.ru/articles/118120/ (found)
+  quote: большинство таких объектов, по данным национального парка, имеет природное происхождение.
+    at https://karelia.news/news/10240691/nauchnogo-podtverzhdeniya-statusa-svyatilishha-vottovaary-poka-ne-nashli/ (found)
+  quote: не обнаружила убедительных археологических материалов
+    at https://karelia.news/news/10240691/nauchnogo-podtverzhdeniya-statusa-svyatilishha-vottovaary-poka-ne-nashli/ (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The sources disagree. The mountain has been on the list of archaeological monuments as the 'Sanctuary Vottovaara' since 1994, two archaeologists read the stones as a Sámi cult place, and the page the proposal quotes says human work on some of the stone structures is still debated. The negative survey of 2008 makes a natural origin likely but does not prove that nothing ancient is there.
+  quote: Антропогенное воздействие на отдельные каменные сооружения остается предметом научных споров.
+    at https://karelia.news/news/10240691/nauchnogo-podtverzhdeniya-statusa-svyatilishha-vottovaary-poka-ne-nashli/ (found)
+  quote: В 1994 году объект включили в перечень недвижимых памятников археологии местного значения
+    at https://karelia.news/news/10240691/nauchnogo-podtverzhdeniya-statusa-svyatilishha-vottovaary-poka-ne-nashli/ (found)
+
+## c3bf5c7e-26d4-4441-95ea-990a5c82c4ae - NOT_A_SITE, confirmed: is it a site inside the scope?
+web_verifier:r1-p003 (anthropic/claude-opus-5-6 (Claude Code agent)): NOT_A_SITE: The entry is a signposted holiday road for motorists, opened in 2009, not an ancient road or a single place. The tombs of about 3500-2800 BC that it leads to are separate monuments along 330 km; the route itself has no ancient remains.
+  quote: was first created as a tourist route that meanders from Osnabrück to Oldenburg in North-West Germany.
+    at https://en.wikipedia.org/wiki/Route_of_Megalithic_Culture (found)
+  quote: The whole 310-kilometre-long route was officially opened on 14 May 2009.
+    at https://en.wikipedia.org/wiki/Route_of_Megalithic_Culture (found)
+  quote: Auf 330 Kilometern leitet Sie die Ferienstraße zu 33 spannenden archäologischen Stationen durch Nordwestdeutschland.
+    at https://www.strassedermegalithkultur.de/ (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): CONFIRM: The entry is a signposted modern holiday road for visitors, about 310-330 km long, not an ancient road, a single place or a bounded heritage area. The megalithic tombs it leads to are separate monuments.
+  quote: Auf 330 Kilometern leitet Sie die Ferienstraße zu 33 spannenden archäologischen Stationen durch Nordwestdeutschland.
+    at https://www.strassedermegalithkultur.de/ (found)
+  quote: The whole 310-kilometre-long route was officially opened on 14 May 2009.
+    at https://en.wikipedia.org/wiki/Route_of_Megalithic_Culture (found)
+
+## c5c5f2da-a5ea-41c6-807d-4c8ad7af03ba - NOT_A_SITE, confirmed: is it a site inside the scope?
+web_verifier:r1-p003 (anthropic/claude-opus-5-6 (Claude Code agent)): NOT_A_SITE: The entry is a single movable object, a bronze shield facing of about 400-300 BC taken from the River Witham in 1826 and now in the British Museum. The Iron Age causeway found near the find spot is a different subject.
+  quote: The Witham Shield is an Iron Age decorative bronze shield facing of La Tène style, dating from about the 4th century BC.
+    at https://en.wikipedia.org/wiki/Witham_Shield (found)
+  quote: The shield is now in the British Museum.
+    at https://en.wikipedia.org/wiki/Witham_Shield (found)
+  quote: This bronze shield dates to 400-300 BCE and is also in the British Museum.
+    at https://brewminate.com/iron-age-celtic-bronze-shields/ (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): CONFIRM: The entry is one movable object, a bronze shield facing found in the River Witham in 1826 and now in the British Museum. The Iron Age causeway excavated near the find spot at Fiskerton is another subject.
+  quote: The Witham Shield is an Iron Age decorative bronze shield facing of La Tène style, dating from about the 4th century BC.
+    at https://en.wikipedia.org/wiki/Witham_Shield (found)
+  quote: The shield is now in the British Museum.
+    at https://en.wikipedia.org/wiki/Witham_Shield (found)
+
+## c87764f1-460f-46b0-8fc3-ddd115a6c9f3 - NOT_A_SITE, confirmed: is it a site inside the scope?
+web_verifier:r1-p003 (anthropic/claude-opus-5-6 (Claude Code agent)): NOT_A_SITE: The entry is one carved Assyrian monolith, excavated at Nineveh in 1853, shipped to London and held as a registered object of the British Museum; nothing of it stands at the point, and Nineveh is the site.
+  quote: It was then shipped to London via Bombay in March 1854
+    at https://en.wikipedia.org/wiki/White_Obelisk (found)
+  quote: Both are now preserved in the British Museum.
+    at https://en.wikipedia.org/wiki/White_Obelisk (found)
+  quote: This four-sided obelisk was discovered by the excavator Hormuzd Rassam in 1853.
+    at https://artsandculture.google.com/asset/the-white-obelisk/dwFIsI9hVhLqgg (found)
+  quote: Registration number: 1856,0909.58 Place: Excavated/Findspot Kouyunjik
+    at https://artsandculture.google.com/asset/the-white-obelisk/dwFIsI9hVhLqgg (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): CONFIRM: The entry is one carved monolith, excavated at Nineveh in 1853, shipped to London and registered in the British Museum. The place it came from, Nineveh, is the site; the obelisk is an object.
+  quote: It was then shipped to London via Bombay in March 1854
+    at https://en.wikipedia.org/wiki/White_Obelisk (found)
+  quote: This four-sided obelisk was discovered by the excavator Hormuzd Rassam in 1853.
+    at https://artsandculture.google.com/asset/the-white-obelisk/dwFIsI9hVhLqgg (found)
+
+## d3b11ebc-593d-4f1f-bf1d-6a55902d93a6 - OUT_OF_WINDOW, confirmed: is it a site inside the scope?
+web_verifier:r1-p004 (anthropic/claude-opus-5-6 (Claude Code agent)): OUT_OF_WINDOW: The entry is the modern village opposite Platamon Castle, created when the people of Palaios Panteleimonas moved down from the mountain: 1958 by the NTUA landscape database, 1967-1973 by the Greek Wikipedia. The castle and ancient Herakleion are separate places; no source found names older remains of the village itself.
+  quote: δημιούργησαν τον Νέο Παντελεήμονα απέναντι από το Κάστρο το 1958
+    at https://filotis.itia.ntua.gr/biotopes/c/AT4011043/ (found)
+  quote: Αναγκάστηκαν να εγκατασταθούν στη σημερινή τοποθεσία την περίοδο 1967 - 1973
+    at https://el.wikipedia.org/wiki/%CE%9D%CE%AD%CE%BF%CF%82_%CE%A0%CE%B1%CE%BD%CF%84%CE%B5%CE%BB%CE%B5%CE%AE%CE%BC%CF%89%CE%BD_%CE%A0%CE%B9%CE%B5%CF%81%CE%AF%CE%B1%CF%82 (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): CONFIRM: The village was created when the people of the mountain village Palaios Panteleimonas moved down, in 1958 or in 1967-1973 by the two sources, both modern. Ancient Herakleion at the castle hill opposite and the Bronze Age site Rema Xydias, which its excavators assign to Platamonas, are other places; no page read dates a part of this village to antiquity.
+  quote: δημιούργησαν τον Νέο Παντελεήμονα απέναντι από το Κάστρο το 1958
+    at https://filotis.itia.ntua.gr/biotopes/c/AT4011043/ (found)
+  quote: Αναγκάστηκαν να εγκατασταθούν στη σημερινή τοποθεσία την περίοδο 1967 - 1973
+    at https://el.wikipedia.org/wiki/%CE%9D%CE%AD%CE%BF%CF%82_%CE%A0%CE%B1%CE%BD%CF%84%CE%B5%CE%BB%CE%B5%CE%AE%CE%BC%CF%89%CE%BD_%CE%A0%CE%B9%CE%B5%CF%81%CE%AF%CE%B1%CF%82 (found)
+
+## d9bf804c-0891-424e-a272-cb3681d3497a - MUSEUM_KEEP, kept: is it a site inside the scope?
+web_verifier:r1-p004 (anthropic/claude-opus-5-6 (Claude Code agent)): MUSEUM_KEEP: An archaeological museum that exhibits pre-Hispanic material (Guitarrero Cave, Chavin, Moche, Recuay, Wari) and more than 150 stone monoliths, mostly Recuay.
+  quote: así destaca la muestra de la Cueva de Guitarrero, de las culturas Chavín, Moche, Recuay, Wari, Chimú e Inka
+    at https://es.wikipedia.org/wiki/Museo_Arqueol%C3%B3gico_de_%C3%81ncash_Augusto_Soriano_Infante (found)
+  quote: más de 150 monolitos de piedra, principalmente de la cultura Recuay
+    at https://es.wikipedia.org/wiki/Museo_Arqueol%C3%B3gico_de_%C3%81ncash_Augusto_Soriano_Infante (found)
+
+## dc9fd8fe-77ad-439d-8374-2b5563c00b15 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p004 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The tower itself is medieval (11th-12th century), but it stands on the acropolis of Arpino inside its pre-Roman polygonal walls, which the entry also describes; both pages date the walls to the 7th-6th century BC. The wall date is debated (other scholars put it later, some in the Roman period), always before 500 AD.
+  quote: The Cyclopean walls date back to the 7th–6th centuries BC, and were built dry with enormous stone blocks.
+    at https://www.italia.it/en/lazio/arpino/cicero-s-tower (found)
+  quote: Età di fondazione: VII secolo a.C.
+    at https://www.lazionascosto.it/siti-archeologici-lazio/acropoli-di-arpino-civitavecchia/ (found)
+
+## e364d6eb-f92a-44d7-80b2-025092a81561 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p004 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The 17th-century Mughal walls are not the beginning: Multan Fort was captured in the rising of 1041, and the tomb of Shah Rukn-e-Alam of 1320-1324 stands inside it. 1041 is the earliest year found that names the fort; its founding year is not known.
+  quote: secretly started leading an Ismaili faction and rebelled in 1041 after
+    at https://en.wikipedia.org/wiki/Emirate_of_Multan (found)
+  quote: His men succeeded in capturing the Multan Fort but were forced to abandon the city
+    at https://en.wikipedia.org/wiki/Emirate_of_Multan (found)
+  quote: between 1320 and 1324 AD
+    at https://whc.unesco.org/en/tentativelists/1884/ (found)
+  quote: stands within its own compound at the north-western edge of the Fort
+    at https://whc.unesco.org/en/tentativelists/1884/ (found)
+
+## e4631001-b923-4f36-be7f-c961f9e287ba - NOT_A_SITE, confirmed: is it a site inside the scope?
+web_verifier:r1-p004 (anthropic/claude-opus-5-6 (Claude Code agent)): NOT_A_SITE: The entry is a single Minoan relief painting, found in fragments at Knossos and now shown in the Heraklion Archaeological Museum: an object, not a place. Its place of origin is the palace of Knossos.
+  quote: is a celebrated Minoan painting excavated in pieces from the palace of Knossos
+    at https://en.wikipedia.org/wiki/Prince_of_the_Lilies (found)
+  quote: The mostly reconstructed original is now in the Heraklion Archaeological Museum
+    at https://en.wikipedia.org/wiki/Prince_of_the_Lilies (found)
+  quote: The reconstructed fresco is displayed at the Heraklion Archaeological Museum; a copy is also visible on site at the Palace of Knossos
+    at https://www.atlasobscura.com/places/the-prince-of-the-lilies-fresco (found)
+adversarial:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): CONFIRM: The entry is one Minoan stucco relief, put together from fragments and shown in the Heraklion museum, with a copy at Knossos. The place it came from is the palace of Knossos; no page treats the painting as a place of its own.
+  quote: The reconstructed fresco is displayed at the Heraklion Archaeological Museum; a copy is also visible on site at the Palace of Knossos
+    at https://www.atlasobscura.com/places/the-prince-of-the-lilies-fresco (found)
+
+## e74b1d0f-c8e8-46f2-97e6-54a05a4cf2f6 - NOT_A_SITE, confirmed: is it a site inside the scope?
+web_verifier:r1-p004 (anthropic/claude-opus-5-6 (Claude Code agent)): NOT_A_SITE: The entry is a group of Bronze Age gold ornaments in a pot, found by metal detectorists and now in the British Museum: a collection of movable objects. No page read describes a site or structure at the findspot.
+  quote: The hoard consisted of two torcs, three bracelets, and a fragment of bronze rod contained in a pottery vessel.
+    at https://en.wikipedia.org/wiki/Milton_Keynes_Hoard (found)
+  quote: The hoard was valued at £290,000 and is now in the British Museum.
+    at https://en.wikipedia.org/wiki/Milton_Keynes_Hoard (found)
+  quote: The group consists of two decorated gold neckrings and three gold bracelets, dated to around 1150-800 BC.
+    at https://www.memorialfund.org.uk/projects/milton-keynes-bronze-age-hoard (found)
+adversarial:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): CONFIRM: The entry is a set of movable gold ornaments in a pottery bowl, found by detectorists and now in the British Museum. The pages read and a search for the findspot name no structure, settlement or visible remains there.
+  quote: The hoard comprises two gold torcs, three bracelets and a tiny fragment of bronze rod or wire found within an undecorated pottery bowl.
+    at https://artsandculture.google.com/asset/the-milton-keynes-hoard/QQGgqMW-vTh2rA?hl=en (found)
+  quote: They were discovered by metal detectorists at Monkston Park, Milton Keynes.
+    at https://www.memorialfund.org.uk/projects/milton-keynes-bronze-age-hoard (found)
+
+## e93e16aa-f555-4ad7-8ede-d8120fdf29a1 - MUSEUM_KEEP, kept: is it a site inside the scope?
+web_verifier:r1-p004 (anthropic/claude-opus-5-6 (Claude Code agent)): MUSEUM_KEEP: A history museum whose permanent collection begins in prehistory and includes 171 archaeological objects.
+  quote: It has a permanent collection dedicated to man's activities in the area of Podrinje from prehistory until 1950.
+    at https://en.wikipedia.org/wiki/Jadar_Museum (found)
+  quote: now has 171 archaeological objects
+    at https://en.wikipedia.org/wiki/Jadar_Museum (found)
+
+## eb56629d-c8e4-4f74-bebf-85b06ee5ba20 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p004 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: The well was never excavated and has no date of its own; the scheduling calls it probably late prehistoric or early medieval and takes it for the water supply of the fort it lies in. 300 is the fort's earliest radiocarbon-based building date in the Historic Environment Scotland statement, which elsewhere gives the 4th to 6th centuries.
+  quote: Radiocarbon dates indicate that the fort may have been constructed around this time, although more recent work in the town suggests that the fort's origins may reach back to the pre-Roman Iron Age.
+    at https://app-hes-pubs-prod-neu-01.azurewebsites.net/api/file/45f8ce33-8165-4d71-9668-b0d800e8dea0 (found)
+  quote: The monument consists of a rock-cut well of probable late prehistoric or early medieval date.
+    at https://portal.historicenvironment.scot/designation/SM90044 (found)
+  quote: may be supposed to be the water supply for the fort
+    at https://portal.historicenvironment.scot/designation/SM90044 (found)
+
+## ee3d64b9-9207-4bff-8b91-3007ee811ecb - OUT_OF_WINDOW, rejected: is it a site inside the scope?
+web_verifier:r1-p004 (anthropic/claude-opus-5-6 (Claude Code agent)): OUT_OF_WINDOW: The Beaumont Cut is the barge canal that Guy's Hospital had dug, opened in 1832. Wikipedia mentions a suggested Roman predecessor, but the local archaeological group's article knows only Roman salt-making and pottery near the quay, no Roman canal; no remains of an older canal are named anywhere.
+  quote: It was opened in 1832 but fell into disuse and was closed at some time in the 1930s.
+    at https://en.wikipedia.org/wiki/Beaumont_Cut (found)
+  quote: The Governors of Guys Hospital decided that the time was right for a resumption of river traffic for commercial purposes
+    at https://caguk.net/wp-content/uploads/2013/01/Bulletin-54.pdf (found)
+adversarial:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: A source does date an earlier phase before 500 AD: Wikipedia reports archaeological studies suggesting a first, Roman canal on the site, and the Colchester Archaeological Group's article reports excavated salt-making sites with late-Roman tile and pottery at Beaumont Quay and thinks Roman water traffic likely. The present cut is of 1832, but the absence of an earlier phase is not proven.
+  quote: Archaeological studies suggest that the first canal on the site was built by the Romans
+    at https://en.wikipedia.org/wiki/Beaumont_Cut (found)
+  quote: it would seem likely that there was water-borne traffic here at that time
+    at https://caguk.net/wp-content/uploads/2013/01/Bulletin-54.pdf (found)
+
+## ef91e19e-db13-4475-b6a8-feb6f3298146 - MUSEUM_KEEP, kept: is it a site inside the scope?
+web_verifier:r1-p004 (anthropic/claude-opus-5-6 (Claude Code agent)): MUSEUM_KEEP: An archaeological open-air museum that shows archaeological finds and reconstructed pile dwellings of the Stone and Bronze Age.
+  quote: Im Pfahlbaumuseum werden archäologische Funde und Nachbauten von Pfahldörfern aus der Stein- und Bronzezeit präsentiert.
+    at http://www.badische-seiten.de/unteruhldingen/pfahlbaumuseum.php (found)
+
+## f10115c4-5ca9-4d69-990c-8054f9962ea3 - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-p004 (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: Buhagiar's study of the hypogea finds that the chi-rho excludes a date before the mid-fourth century and that the decorated tombs point to a date after the 4th century; it was still in use in the early 7th. UNESCO's tentative list places the rural catacombs, Salina among them, in Late Roman times.
+  quote: in Hypogea 1, 3 and 5 all point to a post 4th century date
+    at https://www.um.edu.mt/library/oar/bitstream/123456789/16633/1/The%20Salina%20hypogea%20at%20St.%20Paul's%20Bay.pdf (found)
+  quote: The chi-rho monogram excludes a date prior to the mid-fourth century.
+    at https://www.um.edu.mt/library/oar/bitstream/123456789/16633/1/The%20Salina%20hypogea%20at%20St.%20Paul's%20Bay.pdf (found)
+  quote: These rural catacombs are our best surviving monuments to describe rural Maltese society in Late Roman times.
+    at https://whc.unesco.org/en/tentativelists/1113/ (found)
+
+## f1ec1e6c-f23c-40a9-ac6e-293965a8bd60 - MUSEUM_KEEP, kept: is it a site inside the scope?
+web_verifier:r1-p004 (anthropic/claude-opus-5-6 (Claude Code agent)): MUSEUM_KEEP: The archaeological museum of Leptis Magna, which exhibits the Punic, Phoenician and Roman finds of the ancient city.
+  quote: Many of these archaeological finds are now housed in the museum, including statues and stelaes of Tannit, Bal, El, Zeus, Mars
+    at https://www.temehu.com/Cities_sites/museum-of-leptis-magna.htm (found)
+  quote: The remains preserved in the museum include statues of characters from numerous classical mythologies such as Zeus and Apollo statues.
+    at https://en.wikipedia.org/wiki/Leptis_Magna_Museum (found)
+
+## f336bdb9-c53b-4eed-91d2-353e9e1b4566 - NOT_A_SITE, confirmed: is it a site inside the scope?
+web_verifier:r1-p004 (anthropic/claude-opus-5-6 (Claude Code agent)): NOT_A_SITE: The entry is a single Bronze Age boat, dredged from the old River Ancholme in 1943 and on display in the North Lincolnshire Museum: a movable object, not a place.
+  quote: The boat is on public display at North Lincolnshire Museum.
+    at https://en.wikipedia.org/wiki/Appleby_logboat (found)
+  quote: The Appleby Logboat was found on 7 May 1943, on the bed of the Old River Ancholme during dredging operations.
+    at https://northlincolnshiremuseum.co.uk/discover/curators_choice_appleby_logboat/ (found)
+  quote: After the timber was recognised as a logboat it was moved to the Museum where it remains on display today.
+    at https://northlincolnshiremuseum.co.uk/discover/curators_choice_appleby_logboat/ (found)
+adversarial:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): CONFIRM: The entry is a single Bronze Age boat, dredged from the river bed in 1943 and since then a museum exhibit. The museum's page names no remains at the findspot.
+  quote: The Appleby Logboat was found on 7 May 1943, on the bed of the Old River Ancholme during dredging operations.
+    at https://northlincolnshiremuseum.co.uk/discover/curators_choice_appleby_logboat/ (found)
+  quote: After the timber was recognised as a logboat it was moved to the Museum where it remains on display today.
+    at https://northlincolnshiremuseum.co.uk/discover/curators_choice_appleby_logboat/ (found)
+
+## f3c2a268-f63e-41be-b587-1885a7e1cfae - OUT_OF_WINDOW, rejected: is it a site inside the scope?
+web_verifier:r1-p004 (anthropic/claude-opus-5-6 (Claude Code agent)): OUT_OF_WINDOW: Birka is the Viking Age town on Björkö, founded about 750 and abandoned in the later 10th century. The small Bronze Age burial ground the description mentions lies elsewhere on the island, on its southern part, and belonged to seasonal visitors, not to Birka.
+  quote: Birka was founded around AD 750 and it flourished for more than 200 years.
+    at https://en.wikipedia.org/wiki/Birka (found)
+  quote: Birka är en vikingatida plats som existerade från slutet av 700-talet och fram till slutet av 900-talet.
+    at https://birkaportalen.historiska.se/ (found)
+  quote: The Birka archaeological site is located on Björkö Island in Lake Mälar and was occupied in the 9th and 10th centuries.
+    at https://whc.unesco.org/en/list/555 (found)
+adversarial:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The Viking town began about 750, but the entry's own description covers the island of Björkö, and Wikipedia's article on the island dates a burial ground there to the Bronze Age (1800-500 BC) and the first permanent settlement to a period beginning in 400 AD. So a source dates part of what the entry describes before 500 AD.
+  quote: The oldest of the ancient remains on the island is a small burial ground on the elevated section on the southern part of the island.
+    at https://en.wikipedia.org/wiki/Björkö_(Ekerö) (found)
+  quote: The first permanent settlement on the island dates back to the late Germanic Iron Age (400-800 AD).
+    at https://en.wikipedia.org/wiki/Björkö_(Ekerö) (found)
+
+## f6daed37-710f-4512-a494-bb4ecddd4d2c - NOT_A_SITE, confirmed: is it a site inside the scope?
+web_verifier:r1-p004 (anthropic/claude-opus-5-6 (Claude Code agent)): NOT_A_SITE: A natural karst cave, first entered by miners in the early 20th century and known for its mineral formations. No page read reports ancient human remains or rock art in it; the only human traces named are those of modern mining.
+  quote: con motivo de la explotación de las minas de La Florida, es considerada una de las grandes maravillas de la geología
+    at https://www.elsoplao.es/ (found)
+  quote: Durante miles de años, el agua ha estado esculpiendo una serie de galerías naturales
+    at https://aytorionansa.com/rionansa/cuevas/el-soplao/ (found)
+  quote: The cave was accidentally discovered during drilling for mining, subsequently being exploited for the extraction of minerals.
+    at https://en.wikipedia.org/wiki/Cave_of_El_Soplao (found)
+adversarial:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): CONFIRM: A natural karst cave that miners broke into in 1908, known for its mineral formations; no page read names ancient human remains or rock art in it. The geological survey says the La Florida ore deposit was first worked in Roman times, but that concerns the deposit, names no remains, and cannot concern a cave found only in 1908.
+  quote: debe su reconocimiento al Grupo Minero de La Florida, que la descubrió en el año 1908
+    at https://aytorionansa.com/rionansa/cuevas/el-soplao/ (found)
+  quote: La cavidad fue descubierta accidentalmente durante las labores de perforación minera
+    at https://es.wikipedia.org/wiki/Cueva_de_El_Soplao (found)
+
+## f9c5d633-ef9c-48e5-aac2-a8802efa3021 - OUT_OF_WINDOW, rejected: is it a site inside the scope?
+web_verifier:r1-p005 (anthropic/claude-opus-5-6 (Claude Code agent)): OUT_OF_WINDOW: The entry is the rock painting that gives the place its name: Guaman Poma's chronicle, followed by the archaeologist who recorded it, says Manco Inca had it painted at Ollantaytambo after his failed attempt to retake Cusco, a revolt that began in May 1536. No page read dates the painting earlier; the undated Inca defensive wall in the pass below it is a separate structure, not the rock art of this entry.
+  quote: sabemos que esta pictografía incaica fue hecha a instancias de Manco Inca Yupanqui, uno de los últimos incas libres, en la circunstancia en que luego de su frustrado intento de recuperar la ciudad del Cusco de manos de los españoles, se atrincheró en Ollantaytambo
+    at https://www.arqueologiadelperu.com.ar/incapintay.htm (found)
+  quote: sobre un farallón rocoso se encuentra la pintura que mandó hacer Manco Inca Yupanqui a la entrada de Ollantaytambo
+    at https://www.arqueologiadelperu.com.ar/incapintay.htm (found)
+  quote: Manco Inca rebelled in May 1536, and besieged a Spanish garrison in the city of Cusco
+    at https://en.wikipedia.org/wiki/Battle_of_Ollantaytambo (found)
+adversarial:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: Not only the painting is there: the project's final report describes an Inca wall of fine masonry at Inkapintay that closed the pass to Ollantaytambo, and no page read dates it after 1500. The report also quotes Protzen that it is hard to determine whether these are the paintings Guaman Poma means, so the start in 1536 is not proven for the site.
+  quote: Es difícil determinar si estas son las pinturas a las que hace referencia Guaman Poma
+    at https://ukhupacha.com/wp-content/uploads/2022/11/Info-Final-Incapintay-1.pdf (found)
+  quote: recio muro de fina cantería Inca que fue semidestruido para la construcción de la vía del tren y la carretera actual
+    at https://www.arqueologiadelperu.com.ar/incapintay.htm (found)
+
+## fc4faaa4-8ba5-47d3-a055-b194ebc0162e - PERIOD_WRONG, kept: is it a site inside the scope?
+web_verifier:r1-orchestrator (anthropic/claude-opus-5-6 (Claude Code agent)): PERIOD_WRONG: No page names Saba. The nearest ancient place is Sebeda, a Hellenistic settlement about 1.2 km away; that both are the same is not proven.
+  quote: Sebeda
+    at https://pleiades.stoa.org/places/639097/json (found)
+
+## fee2da6d-ac67-4e7c-92b9-fbb82ae6bf8a - NOT_A_SITE, confirmed: is it a site inside the scope?
+web_verifier:r1-p005 (anthropic/claude-opus-5-6 (Claude Code agent)): NOT_A_SITE: The entry is a modern tourism project, a 600 km itinerary launched by the archaeologist Miomir Korac that links many separate Roman sites across Serbia; it is no archaeological site of its own, and its point in Belgrade marks none.
+  quote: a project meant to combine dozens of antique places across the country into a 600-kilometre-long tourist itinerary
+    at http://rogueclassicism.com/2010/04/05/itinerarium-romanum-serbiae/ (found)
+  quote: is a tourism and archaeology project in Serbia, a route spanning 600 km with several ancient Roman sites
+    at https://en.wikipedia.org/wiki/Roman_Emperors_Route (found)
+adversarial:r1-p002 (anthropic/claude-opus-5-6 (Claude Code agent)): CONFIRM: The entry is a modern tourism project that joins many separate Roman places across Serbia into one 600 km itinerary; it is neither an ancient road nor one heritage area with remains of its own. The ancient places on it are sites in their own right.
+  quote: a project meant to combine dozens of antique places across the country into a 600-kilometre-long tourist itinerary
+    at http://rogueclassicism.com/2010/04/05/itinerarium-romanum-serbiae/ (found)
+
+## ff1c4702-9115-43fc-b64f-15a9729bc6d9 - MUSEUM_KEEP, kept: is it a site inside the scope?
+web_verifier:r1-p005 (anthropic/claude-opus-5-6 (Claude Code agent)): MUSEUM_KEEP: The museum at Kharkhorin exhibits archaeological finds from the Upper Paleolithic and the Hunnu period to the Mongol Empire's capital Karakorum, so it holds ancient material.
+  quote: a total of 3,128 artifacts have been registered in the collection of the Kharakhorum Museum, of which over 80 percent is taken by various archeological findings
+    at https://www.montsame.mn/en/read/240396 (found)
+  quote: The museum collection also keeps some interesting findings stretching from the time of the Upper Paleolithic period to the 13th-14th century
+    at https://www.montsame.mn/en/read/240396 (found)
+  quote: The museum contains artifacts from excavations in the ruins of Kharkhorum
+    at https://en.wikipedia.org/wiki/Kharakhorum_Museum (found)

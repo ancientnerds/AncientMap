@@ -29,10 +29,10 @@ ROLE = {"scope-window-web": "web_verifier", "scope-window-recheck": "adversarial
 HEAD = """You are agent {packet} of the Ancient Nerds final repair (lane {lane}, {stage}, role {role}; owner decision D165: sparing, but strict). You answer {n} questions, each about one entry; answer each on its own.
 Everything you need is in this file: first THE RULES every question shares (printed once; <site_id> is the entry's own id), then per question its own lines and PAGES, the text we fetched: the articles about the place and the pages they cite. Open this file once, whole. No repository, no database, no git.
 How you work:
-- Decide from PAGES. Where they leave a real doubt that a page could settle, open pages, all questions together in at most five calls: {py} -X utf8 scripts/remediation/web_store.py batch <<'E' (one line per page: '<url>' --find '<words>' '<other words>'; then a line E). For a question PAGES hold nothing about, one WebSearch is allowed; a refused search is not replaced by another search tool.
+- Decide from PAGES. Where they leave a real doubt that a page could settle, open pages, all questions together in at most five calls: {py} -X utf8 scripts/remediation/web_store.py batch <<'E' (one line per page: --url '<url>' --find '<words>' '<other words>'; then a line E). For a question PAGES hold nothing about, one WebSearch is allowed; a refused search is not replaced by another search tool.
 - Is the passage about THIS place at THIS point, or about the modern town, a namesake, the region? Only the first counts.
 - Quotes are copied character for character from the page (one line, not across a "[... at" mark, no footnote mark) with that page's URL. An item is quoted from https://www.wikidata.org/wiki/Special:EntityData/<QID>.json.
-- An answer you cannot prove with a quote is not given: leave that question unrecorded and name it in your report.
+- Answer every question. Where no page settles one, give the answer the evidence comes closest to, with its quote, and begin the reason with "Not proven:"; a second check of such an answer rejects it, and the entry goes to the owner.
 STEPS (from C:/PythonProjects/AncientMap)
 1. With one Python script write every answer, only its JSON object, to {scratch}/<site_id>.json
 2. {py} -X utf8 {tool} check --lane {lane} --run-dir {run} --handoff {handoff} --round {round} --packet {packet}

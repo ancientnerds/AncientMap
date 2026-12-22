@@ -2,6 +2,28 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
+## State 2026-12-22 22:20 UTC
+
+- `goal_status.py` 22:16: 1,458 of 4,788 visible sites open (70 % finished). Open points: picture 1,121,
+  description 504, card 315, location 112, name 87, period 69, identity 68, source_url 34, site_type 30.
+- D166 (owner, 20:50 UTC): no weekly cap any more; the sparing way of working of D165 stays.
+- Written today with 0 deviations: merges `2026-12-22m` (34), scope wave `2026-12-22w` (13 retired, 24 kept),
+  pictures `served-image-2026-12-22-review2` (62 sites), card run `card-repair-2026-12-22b` (401), flow C
+  `wcl-2026-12-22b`, texts q1; `wn-2026-12-22-q2e` with `-r1` is being written (plans p4-4866 to 4869).
+- Texts: `wn-2026-12-22-q2` (p4-4870 to 4882) judged and built, `-q2-r1` (p4-4883, 4884) at its judge; then a last
+  repair `-r2` of what the judges left out, then `write_texts.sh wn-2026-12-22-q2 wn-2026-12-22-q2-r1`. 93 sites
+  stayed without a text because their packet held too little (`C:/tmp/reopen-2026-12-21/q3-empty.txt`): run q3 with
+  one search a site, what stays empty then closes as `no-source`.
+- Fields: run `fields/wd5s/2026-12-22b` (211 sites, packets by `drivers/fields/ask_packets.py`), first answers run.
+- Names: `names-web-2026-12-22` exported (84 sites), pages in `names-2026-12-22/REFS.jsonl`; three sites
+  (04c8399c, cf6f7651, fe252099) need `export-moved`.
+- Pictures: stage s01 search and stage s02 download run; the picture questions go through `drivers/images/sheets.py`
+  (contact sheets). 48 sites lost a wrong picture and need stage s03.
+- Owner list so far: 113 records whose place D13 could not decide (all their points closed as `owner`), 12 scope cases,
+  31 picture points.
+- Next: card repair run 3 for the sites whose text, identity or merge changed; new sites (37) pictures and phase F;
+  drill again after 23:00 UTC; no writes 02:10 to 04:45 UTC.
+
 ## 2026-12-22 19:30 UTC (packets: the cheapest way so far)
 
 - **Packets (D165)**: one file per batch holds the questions, the rules once and the page texts we fetched before; the agent

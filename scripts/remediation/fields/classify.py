@@ -124,7 +124,7 @@ ASKED_FIELDS = (*FIELDS, "country")
 TABLE = _HERE.parent / "p31_site_types.json"
 #: sha256 of the table's LF text. The table is reviewed data: a changed table is refused until this
 #: pin is moved with it, in one reviewed commit.
-TABLE_SHA256 = "4959d2a39d4daca5ec6aeecd8966ea3f572c1777061b7a9400da7e3f8e351893"
+TABLE_SHA256 = "00720060ea6cce4a355e18c862133b3990331500266becfc2b137a4283f6dbf8"
 #: `other`: the item is no place at all - an object, a person, a deity, a concept, a Wikimedia page.
 KINDS = frozenset({"site", "generic", "container", "other"})
 #: The kinds that put the item's identity in doubt unless the stored type is one they list.

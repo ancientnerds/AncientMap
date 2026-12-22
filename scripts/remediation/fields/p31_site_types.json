@@ -1,5 +1,5 @@
 {
- "about": "WD1's reviewed map from Wikidata P31 classes to the canonical site types (pipeline/normalizers/site_type.py). kind: site = a kind of site, consistent with the listed types; generic = an archaeological or heritage class that confirms only the generic types it lists; container = the item is a settlement, administrative unit, natural feature, park or museum - the site is in doubt unless the stored type is one listed; other = the item is no place at all (an object, a person, a deity, a concept, a Wikimedia page). Built 2026-09-26 from the P31 classes of every item in the full harvest (766 classes; 769 since the production harvest of 2026-09-26 17:00 UTC added Delphinion, hammam and flatiron; 773 since lane WD3's refreshed harvest of 2026-10-01 added Luoyang, Ingapirca and Aramu Muru: former capital, tourist attraction, prefecture-level city of China, portal); 775 since the D99 pilot build of 2026-11-06 met the wd5x harvest's cirque (Deir el-Bahari) and street (Moorgate), both containers; 783 since the wd5s harvest of 2026-12-22 added a Danish urban area (Egtved, Gevninge, Gudme), rock art site, Iberian sanctuary, vestibule (Split), archaeological excavation, geographic location, tautological place name and mythological concrete object; without the site_type aliases the merge map (mechanical/site_type_merge.json, sha256 56418e49a550e57e) moved into their targets; pinned by fields/classify.py TABLE_SHA256.",
+ "about": "WD1's reviewed map from Wikidata P31 classes to the canonical site types (pipeline/normalizers/site_type.py). kind: site = a kind of site, consistent with the listed types; generic = an archaeological or heritage class that confirms only the generic types it lists; container = the item is a settlement, administrative unit, natural feature, park or museum - the site is in doubt unless the stored type is one listed; other = the item is no place at all (an object, a person, a deity, a concept, a Wikimedia page). Built 2026-09-26 from the P31 classes of every item in the full harvest (766 classes; 769 since the production harvest of 2026-09-26 17:00 UTC added Delphinion, hammam and flatiron; 773 since lane WD3's refreshed harvest of 2026-10-01 added Luoyang, Ingapirca and Aramu Muru: former capital, tourist attraction, prefecture-level city of China, portal); 775 since the D99 pilot build of 2026-11-06 met the wd5x harvest's cirque (Deir el-Bahari) and street (Moorgate), both containers; 783 since the wd5s harvest of 2026-12-22 added a Danish urban area (Egtved, Gevninge, Gudme), rock art site, Iberian sanctuary, vestibule (Split), archaeological excavation, geographic location, tautological place name and mythological concrete object; 794 since the second wd5s harvest of that day added a stone object in Asuka, small town, rock-cut church, milecastle, lithic core, moved building, water well, banjo enclosure, labyrinth, proto-city and Metroon; without the site_type aliases the merge map (mechanical/site_type_merge.json, sha256 56418e49a550e57e) moved into their targets; pinned by fields/classify.py TABLE_SHA256.",
  "classes": {
   "Q5": {
    "label": "human",
@@ -7573,6 +7573,105 @@
     "Temple",
     "Temple complex",
     "Religious"
+   ]
+  },
+  "Q11665937": {
+   "label": "stone object in Asuka",
+   "kind": "site",
+   "types": [
+    "Megalithic stones",
+    "Sculptured stone",
+    "Megalithic",
+    "Megalithic structures",
+    "Megalithic statues",
+    "Monument"
+   ]
+  },
+  "Q129098277": {
+   "label": "small town",
+   "kind": "container",
+   "types": [
+    "City/town/settlement",
+    "Village"
+   ]
+  },
+  "Q1404292": {
+   "label": "rock-cut church",
+   "kind": "site",
+   "types": [
+    "Church/cathedral",
+    "Religious",
+    "Monastery",
+    "Cave Structures"
+   ]
+  },
+  "Q1568283": {
+   "label": "milecastle",
+   "kind": "site",
+   "types": [
+    "Fort",
+    "Fortress/citadel",
+    "Fortification",
+    "Military"
+   ]
+  },
+  "Q1669978": {
+   "label": "lithic core",
+   "kind": "other",
+   "types": []
+  },
+  "Q33316032": {
+   "label": "moved building",
+   "kind": "generic",
+   "types": []
+  },
+  "Q43483": {
+   "label": "water well",
+   "kind": "site",
+   "types": [
+    "Well",
+    "Reservoir/aqueduct/canal",
+    "Infrastructure",
+    "Sacred site"
+   ]
+  },
+  "Q4855859": {
+   "label": "banjo enclosure",
+   "kind": "site",
+   "types": [
+    "Earthwork",
+    "City/town/settlement",
+    "Village",
+    "Residence/villa/farmhouse"
+   ]
+  },
+  "Q48963": {
+   "label": "labyrinth",
+   "kind": "site",
+   "types": [
+    "Earthwork",
+    "Geoglyphs",
+    "Megalithic structures",
+    "Monument"
+   ]
+  },
+  "Q7251867": {
+   "label": "proto-city",
+   "kind": "site",
+   "types": [
+    "City/town/settlement",
+    "Village",
+    "Mound/tumulus"
+   ]
+  },
+  "Q739798": {
+   "label": "Metroon",
+   "kind": "site",
+   "types": [
+    "Temple",
+    "Sanctuary",
+    "Religious",
+    "Sacred site"
    ]
   }
  }

@@ -4,8 +4,8 @@
     ... goal_status.py close --from <the file it prints>
 
 `retarget/OWNER_LIST.jsonl` holds the records a web round left `undecided` or whose change the re-check rejected. Each
-open `identity` point of such a record becomes `owner`, and so does its open `location` point: which place is meant
-decides where it lies. The evidence is one text file with every answer of both rounds: verdict, reason, quotes.
+open point of such a record becomes `owner`: which place is meant decides where it lies, what it is, when it dates
+from and what its text, card and pictures must show. The evidence is one text file with every answer of both rounds: verdict, reason, quotes.
 """
 
 from __future__ import annotations
@@ -23,7 +23,6 @@ import goal_status as G  # noqa: E402
 
 HERE = Path("output/remediation/final-2026-12-21")
 LANE = ROOT / "output/remediation/final-2026-10-08/identity/retarget"
-ASPECTS = ("identity", "location")
 
 
 def rows_of(path: Path) -> list[dict]:
@@ -52,7 +51,7 @@ def main() -> int:
     rows = [
         {"site_id": p.site_id, "aspect": p.aspect, "outcome": "owner", "evidence": {"path": evidence.as_posix()}, "by": "d13", "at": now}
         for p in G.open_points(G.read_live(), campaign.review, campaign.ledger)
-        if p.site_id in listed and p.aspect in ASPECTS
+        if p.site_id in listed
     ]
     print(json.dumps(collections.Counter(r["aspect"] for r in rows)), "without an answer:", [s for s in listed if not answers[s]])
     if args.dry_run:
@@ -62,7 +61,7 @@ def main() -> int:
         for s, r in sorted(listed.items(), key=lambda pair: pair[1]["name"])
     ]
     (ROOT / evidence).write_text("\n\n".join(text) + "\n", encoding="utf-8", newline="\n")
-    out = HERE / "closings/d13-owner-2026-12-22.jsonl"
+    out = HERE / "closings/d13-owner-2026-12-22b.jsonl"
     (ROOT / out).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
     print(out.as_posix())
     return 0

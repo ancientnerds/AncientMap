@@ -508,7 +508,10 @@ class RequestsWire(httpx.BaseTransport):
             raise httpx.ConnectError(str(exc), request=request) from exc
         except (requests.exceptions.RequestException, urllib3.exceptions.HTTPError) as exc:
             raise httpx.RemoteProtocolError(str(exc), request=request) from exc
-        headers = list(answer.raw.headers.items())
+        # http.client reads a header as Latin-1; httpx would write a str as ASCII and refuse a file name
+        headers = [
+            (k.encode("latin-1"), v.encode("latin-1")) for k, v in answer.raw.headers.items()
+        ]
         answer.close()
         timed = getattr(answer.raw, "server_seconds", None)  # plain http is not timed
         return httpx.Response(

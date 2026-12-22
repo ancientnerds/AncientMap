@@ -727,6 +727,23 @@ def test_the_wire_sends_what_the_client_says_and_maps_a_dead_host(
             client.get("http://127.0.0.1:9/")
 
 
+def test_a_header_with_a_name_outside_ascii_is_passed_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Wikimedia names a picture's file in a header as raw UTF-8, which http.client reads as Latin-1."""
+    name = "carro_\u00edbero.jpg".encode()
+
+    class Raw:
+        length_remaining, headers = 0, {"Content-Disposition": name.decode("latin-1")}
+
+        def read(self, _amount: int, decode_content: bool) -> bytes:
+            return b""
+
+    answer = type("Answer", (), {"status_code": 200, "raw": Raw(), "close": lambda _self: None})()
+    wire = WQ.RequestsWire()
+    monkeypatch.setattr(wire._adapter, "send", lambda *_args, **_kwargs: answer)
+    response = wire.handle_request(httpx.Request("GET", "http://h/"))
+    assert dict(response.headers.raw)[b"Content-Disposition"] == name
+
+
 def test_a_file_over_the_limit_is_not_read(
     server: tuple[str, list[tuple[float, str]]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
