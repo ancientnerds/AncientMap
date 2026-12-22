@@ -299,16 +299,63 @@ class TestTheQueue:
         assert WQ.queue_of("notwikipedia.org") == "notwikipedia.org"
         assert WQ.queue_of("Museum.example.org") == "museum.example.org"
 
-    def test_the_starts_of_two_turns_are_a_second_apart_across_wikimedia(
-        self, tmp_path: Path
+    @pytest.mark.parametrize(
+        ("urls", "queue"),
+        [
+            (["https://en.wikipedia.org/wiki/A", "https://commons.wikimedia.org/wiki/File:A.jpg",
+              "https://www.wikidata.org/wiki/Q1"], WQ.WIKIMEDIA_PAGES),
+            (["https://en.wikipedia.org/w/api.php?a=1", "https://upload.wikimedia.org/a.jpg",
+              "https://www.wikidata.org/wiki/Special:EntityData/Q1.json",
+              "https://en.wikipedia.org/wiki/A?action=raw"], WQ.WIKIMEDIA),
+        ],
+        ids=["pages", "the rest"],
+    )  # fmt: skip
+    def test_the_turns_of_a_wikimedia_queue_keep_its_published_pace(
+        self, tmp_path: Path, urls: list[str], queue: str
     ) -> None:
+        """Below 5 requests a second and 200 a minute, over all its sites, one at a time."""
+        assert {WQ.queue_for(httpx.URL(url)) for url in urls} == {queue}
         clock, at = Clock(), []
         web = Web(lambda _: (at.append(clock.now), httpx.Response(200, html=HTML))[1])
         with client_on(tmp_path, web, clock) as one, client_on(tmp_path, web, clock) as two:
-            one.get(ARTICLE)
-            two.get("https://commons.wikimedia.org/wiki/File:A.jpg")
-            one.get("https://www.wikidata.org/wiki/Q1")
-        assert [round(b - a, 3) >= 1.0 for a, b in zip(at, at[1:], strict=False)] == [True, True]
+            for number, url in enumerate(urls):
+                (one, two)[number % 2].get(url)
+        gaps = [round(b - a, 3) for a, b in zip(at, at[1:], strict=False)]
+        assert len(gaps) == len(urls) - 1 and all(0.4 <= gap < 1.0 for gap in gaps)
+        assert 60 / WQ.WIKIMEDIA_INTERVAL_SECONDS < 200
+
+    def test_a_page_does_not_wait_for_the_api_but_a_throttle_stops_both(
+        self, tmp_path: Path
+    ) -> None:
+        clock = Clock()
+        api = "https://en.wikipedia.org/w/api.php?a="
+        answers = iter([200, 200, 429, 200, 200])
+        web = Web(lambda _: httpx.Response(next(answers), html=HTML))
+        with client_on(tmp_path, web, clock) as client:
+            client.get(api + "1")
+            client.get(ARTICLE)
+            assert clock.now == 1_000_000.0
+            client.get(api + "2")  # throttled, and asked again after the stop
+            assert clock.now >= 1_000_000 + WQ.DEFAULT_BLOCK_SECONDS
+            assert client.queue.status()["wikimedia_last_hour"] == 4
+            client.queue.block(WQ.WIKIMEDIA_PAGES, 1.0, "still")
+            client.get(ARTICLE + "_2")
+
+    @pytest.mark.parametrize(("took", "rest"), [(0.9, 0.0), (1.2, 5.0)])
+    def test_after_a_slow_answer_of_the_api_it_rests(
+        self, tmp_path: Path, took: float, rest: float
+    ) -> None:
+        clock, at = Clock(), []
+
+        def web(request: httpx.Request) -> httpx.Response:
+            at.append(clock.now)
+            clock.sleep(took)
+            return httpx.Response(200, html=HTML)
+
+        with client_on(tmp_path, web, clock) as client:
+            for number in range(2):
+                client.get(f"https://www.wikidata.org/w/api.php?a={number}")
+        assert at[1] - at[0] == pytest.approx(took + rest, abs=0.2)
 
     def test_another_host_does_not_wait_for_wikimedia(self, tmp_path: Path) -> None:
         clock = Clock()

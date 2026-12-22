@@ -9,10 +9,15 @@ Wikimedia throttles this office's address from four parallel readers on (2026-10
 2026-12-21 every process paced itself alone: four agents with `curl` were four unsynchronised
 clients, so at most three agents could use the web. Here a request first gets a **turn**:
 
-* all Wikimedia hosts are one queue (`WIKIMEDIA`), every other host is its own;
-* the turns of a queue start at least `INTERVAL_SECONDS` apart, in the order they were asked for,
-  and one at a time - the next request is sent after the running one is answered (Wikimedia asks for
-  requests in series), so what a holder does during its turn is done before the next one starts;
+* all Wikimedia hosts are two queues, the article pages (`WIKIMEDIA_PAGES`) and everything else
+  (`WIKIMEDIA`), every other host is its own;
+* the turns of a queue start at least `INTERVAL_SECONDS` apart (`WIKIMEDIA_INTERVAL_SECONDS` there), in
+  the order they were asked for, and one at a time - the next request is sent after the running one is
+  answered, so what a holder does during its turn is done before the next one starts;
+* Wikimedia's own limits decide its pace (`Robot_policy` on wikitech and `Wikimedia_APIs/Rate_limits` on
+  mediawiki.org, both read 2026-12-22): the Action API one request at a time, below 5 a second and 200
+  a minute, 5 seconds of rest after an answer that took more than one; pages at `/wiki/<title>` below
+  20 a second and 10 at a time; the limits count all Wikimedia sites together;
 * a throttle stops the queue for the whole machine (`Queue.block`): HTTP 429, any answer with a
   `Retry-After` (MediaWiki's `maxlag` answers one with HTTP 200), and Wikimedia's "respect our robot
   policy" 403, which is about the client and not about the page.
@@ -49,6 +54,10 @@ from requests.adapters import HTTPAdapter
 
 #: Seconds between the starts of two turns of one queue.
 INTERVAL_SECONDS = 1.0
+#: The same for a Wikimedia queue: at most 150 requests a minute from each of the two.
+WIKIMEDIA_INTERVAL_SECONDS = 0.4
+#: An answer of the Action API that took longer than this is followed by that long a rest.
+SLOW_SECONDS, SLOW_REST_SECONDS = 1.0, 5.0
 #: How long a request waits for its turn, throttles included, before it says so.
 WAIT_SECONDS = 600.0
 #: A holder that does not renew its turn for this long is dead.
@@ -62,8 +71,9 @@ WAITER_GRACE_SECONDS = 15.0
 #: How long a process waits for another one's write to the queue file.
 SQLITE_TIMEOUT_SECONDS = 60.0
 
-#: The one queue of every Wikimedia host.
-WIKIMEDIA = "wikimedia"
+#: The queue of every Wikimedia host, and the one of its article pages, which its cache answers.
+WIKIMEDIA, WIKIMEDIA_PAGES = "wikimedia", "wikimedia pages"
+_WIKIMEDIA_QUEUES = (WIKIMEDIA, WIKIMEDIA_PAGES)
 _WIKIMEDIA_HOST = re.compile(
     r"(?:^|\.)(?:wikipedia|wikimedia|wikidata|wiktionary|wikisource|wikivoyage|wikibooks|wikiquote|"
     r"wikinews|wikiversity|mediawiki|wikimediafoundation)\.org\Z"
@@ -115,6 +125,14 @@ def queue_of(host: str) -> str:
     """The queue a host's requests wait in."""
     host = host.lower()
     return WIKIMEDIA if _WIKIMEDIA_HOST.search(host) else host
+
+
+def queue_for(url: httpx.URL) -> str:
+    """The queue a request waits in: its host's, and for an article page of a wiki (`/wiki/<title>`
+    without a query, no special page) the one of the pages."""
+    queue = queue_of(url.host)
+    page = url.path.startswith("/wiki/") and not url.path.startswith("/wiki/Special:")
+    return WIKIMEDIA_PAGES if queue == WIKIMEDIA and page and not url.query else queue
 
 
 def _utc(stamp: float) -> str:
@@ -314,7 +332,8 @@ class Queue:
                 )
             )
             wikimedia = db.execute(
-                "SELECT count(*) FROM requests WHERE at > ? AND queue = ?", (now - 3600, WIKIMEDIA)
+                "SELECT count(*) FROM requests WHERE at > ? AND queue IN (?, ?)",
+                (now - 3600, *_WIKIMEDIA_QUEUES),
             ).fetchone()[0]
             refusals = db.execute(
                 "SELECT at, host, status, refused, url FROM requests WHERE at > ? "
@@ -354,7 +373,7 @@ def throttle(response: httpx.Response, queue: str, now: float) -> float | None:
     if asked is not None:
         return asked
     policy = (
-        queue == WIKIMEDIA
+        queue in _WIKIMEDIA_QUEUES
         and response.status_code == 403
         and _ROBOT_POLICY in response.content.lower()
     )
@@ -426,11 +445,15 @@ class QueuedTransport(httpx.BaseTransport):
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         host, url = request.url.host, str(request.url)
-        queue = queue_of(host)
+        queue = queue_for(request.url)
+        ours = queue in _WIKIMEDIA_QUEUES
+        interval = WIKIMEDIA_INTERVAL_SECONDS if ours else INTERVAL_SECONDS
         deadline = self._clock() + self._wait_seconds
         while True:
             try:
-                with self.queue.turn(queue, wait_seconds=deadline - self._clock()):
+                left = deadline - self._clock()
+                with self.queue.turn(queue, interval=interval, wait_seconds=left):
+                    asked = self._clock()
                     try:
                         response = self.wire.handle_request(request)
                         response.read()
@@ -441,16 +464,23 @@ class QueuedTransport(httpx.BaseTransport):
                     refused = None
                     if pause is not None:
                         refused = f"HTTP {response.status_code}, wait {pause:.0f} s"
-                        self.queue.block(queue, pause, refused)
+                        for stopped in _WIKIMEDIA_QUEUES if ours else (queue,):
+                            self.queue.block(stopped, pause, refused)
                     elif response.status_code in (401, 403, 451) or response.status_code >= 500:
                         refused = f"HTTP {response.status_code}"
+                    elif (
+                        ours
+                        and request.url.path.endswith("/api.php")
+                        and self._clock() - asked > SLOW_SECONDS
+                    ):
+                        self.queue.block(queue, SLOW_REST_SECONDS, "a slow answer of the API")
                     self.queue.log(queue, host, url, response.status_code, refused)
             except NoTurn as exc:
                 why = f"THROTTLED, nothing was read from {url}: {exc}. Run this again then."
-                if queue == WIKIMEDIA:
+                if ours:
                     raise WikimediaThrottled(why) from exc
                 raise HostThrottled(why, request=request) from exc
-            if pause is None or queue != WIKIMEDIA:
+            if pause is None or not ours:
                 return response
 
     def close(self) -> None:
