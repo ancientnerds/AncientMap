@@ -57,8 +57,9 @@ def build(adv: Path, handoff: Path, group: int) -> dict:
             question = (handoff / line["prompt_path"]).read_text(encoding="utf-8")
             cut = question.index(RULES)
             tail = question[cut:]
-            assert rules.setdefault(field, tail).strip()[:40] == tail.strip()[:40]
-            own = "" if rules[field] == tail else "\n" + tail
+            rules.setdefault(field, "\n".join(x for x in tail.splitlines() if not x.startswith("An earlier answer")))
+            known = set(rules[field].splitlines())
+            own = "".join("\n" + x for x in tail.splitlines() if x not in known)
             intro = question.index("## The site")
             asked.append(f"\n########## QUESTION {i} of {len(lines)} - label {label}\n{question[intro:cut].rstrip()}{own}")
         head = HEAD.format(packet=packet, n=len(lines), py=PY, scratch=scratch.as_posix(), adv=adv.as_posix(), handoff=handoff.as_posix(),

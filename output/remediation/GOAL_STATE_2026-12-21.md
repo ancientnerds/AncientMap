@@ -2,6 +2,24 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
+## 2026-12-22 19:30 UTC (packets: the cheapest way so far)
+
+- **Packets (D165)**: one file per batch holds the questions, the rules once and the page texts we fetched before; the agent
+  reads it once, writes all answers, checks, records. `drivers/texts/packets.py` (write, verify, judge of lane WN),
+  `drivers/fields/adv_packets.py` (second check of field values), `drivers/ids/packets.py` (item and article). A new text
+  costs about 36 instead of 90 thousand units to write. Same contracts, same machine checks at the import.
+- **Written today since 17:10, 0 deviations**: texts a1 (189), b1+p4+a1-r1 (81), p4-r1 (34), b1-r1 (32), pictures review1b (94),
+  D13 waves b and c (117), merge of 31 duplicates, cards c1 (141), card repair (843 accepted, steps s056 onward running), then
+  c3 (182) and c2 (181): both samples FAILED the 1-in-6 gate, so the judge read all 363 cards; the contradicted, disputed and unproven ones were not written.
+- **Card lane rule**: never plan a card step while a text write runs (s055 was refused and closed with
+  `teaser.py close-reverted --step 55`; the close now accepts a never-applied step whose rows another lane moved).
+- **Running**: texts q1 (728 sites, run `wn-2026-12-22-q1`, stage w), fields second check (`fields-wd5s-2026-12-22-adv-r0`, 20
+  packets), picture search stage 02 (808 sites, `--no-text-search --keep 6`) beside stage 01.
+- **Next**: q1 verify, repair, judge, write; fields import, spot check, `wd5_wave.sh`; ids round r2 (284 sites,
+  `handoff/ids-web-r2x`), then text run q2 for the sites that become free (156 now, moved D13 sites, ids results); second card
+  repair run; pictures C7 to C15 for both stages; 2 retirements of D13; 113 disputed identities to the owner list.
+- **Quota**: 33 % at 19:15 UTC (estimate, see 15:35). Goal status 19:06 UTC: 2,997 of 4,835 sites open.
+
 ## 2026-12-22 17:10 UTC (economy mode measured, first text and picture waves)
 
 - **Economy mode works**: a field answer costs 61 instead of 194 thousand weighted units, D13 104 instead of

@@ -70,6 +70,7 @@ judged not to depict it are never offered again.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -184,6 +185,10 @@ class SiteResult:
     notes: list[str] = field(default_factory=list)
     #: Candidates beyond `MAX_CANDIDATES`, left out by name.
     capped: list[str] = field(default_factory=list)
+
+
+#: The characters no MediaWiki title holds: the API answers a category of such a name with `invalidtitle`.
+_NO_TITLE = re.compile(r"[#<>\[\]{}|]")
 
 
 def terms(name: str) -> list[tuple[str, str]]:
@@ -364,6 +369,9 @@ def named_files(
     for name, route, new in _names_of(site, item_names(entity)):
         for query, why in terms(name) if new and text_search else ():
             _take(found, seen, commons.search(query, HITS_PER_QUERY), route, why)
+        if _NO_TITLE.search(name):
+            notes.append(f"{name!r} can be no page title on Commons: no category of that name")
+            continue
         _take(
             found,
             seen,

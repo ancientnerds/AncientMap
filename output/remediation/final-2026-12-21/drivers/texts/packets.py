@@ -2,7 +2,7 @@
 
     PY=./.venv/Scripts/python.exe; T=output/remediation/final-2026-12-21/drivers/texts/packets.py
     $PY -X utf8 $T pages  --run R                                # the pages of the run's sites, once
-    $PY -X utf8 $T build  --run R --handoff H --round w|v|j      # H/../<name>-packets/<batch>.txt
+    $PY -X utf8 $T build  --run R --handoff H [--group 3]        # H/../<name>-packets/<batch>.txt, or g01.txt of 3 batches
     $PY -X utf8 $T check  --run R --handoff H --batch-id B       # every answer file of the batch
     $PY -X utf8 $T record --run R --handoff H --batch-id B
 
@@ -15,28 +15,32 @@ code against the live page at `check-answer` and at the import; nothing of the c
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import re
-import subprocess
 import sys
 import textwrap
 from collections import defaultdict
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 ROOT = Path("C:/PythonProjects/AncientMap")
 sys.path[:0] = [str(ROOT / "scripts/remediation"), str(ROOT)]
+import opus_handoff  # noqa: E402
 import web_store as WS  # noqa: E402
+from wc import cli  # noqa: E402
 
 PY = "./.venv/Scripts/python.exe"
-CLI, HANDOFF = "scripts/remediation/wc/cli.py", "scripts/remediation/opus_handoff.py"
 CACHE = Path("output/remediation/final-2026-10-08/wiki_cache")
 NEVER = ("ancientnerds", "grokipedia", "wikiwand", "kiddle", "dbpedia", "alchetron", "aroundus", "archive.org",
          "youtube", "facebook", "tripadvisor", "wikidata.org")
 WORDS = ("archaeolog", "excavat", "ruins", "ancient", "century BC", "BCE", "Roman", "prehistoric", "tomb", "temple")
 STAGE = {
     "w": ("write", "check-answer", "fact_checker"),
+    "r": ("revise", "check-answer", "fact_checker"),
     "v": ("verify", "verify-check-answer", "wc_web_verifier"),
     "j": ("judge", "judge-check-answer", "pilot_judge"),
 }
@@ -111,6 +115,18 @@ def pages(run: Path) -> dict:
 
 
 HEAD = {
+    "r": """You are Opus repairer {batch} of the Ancient Nerds web-sourced descriptions (lane WN, economy round of owner decision D165). You settle the objections of {n} text(s), each on its own.
+Everything you need is in this file: per site its QUESTION (the text, its quotes, the objections) and then PAGES, the text of the pages the text was written from. PAGES take the place of the web research the question asks for: no WebSearch, no other page, no other file.
+- A sentence the objector proves wrong is reworded so that the quotes carry it (the proposed wording is often right), or deleted. A sentence no page supports loses the unsupported piece, or is deleted.
+- The text keeps at least 4 sentences and 320 characters where PAGES allow it: put another fact of PAGES in the place of a deleted sentence. Below 2 supported sentences withdraw it.
+- Quotes are copied character for character from PAGES (not across a "[... at" mark), 20 to 500 characters.
+STEPS (run from C:/PythonProjects/AncientMap)
+1. With one Python script write every answer, only its JSON object, to {scratch}/<site_id>.json
+2. Check them all: {py} -X utf8 {tool} check --run {run} --handoff {handoff} --batch-id {batch}
+3. Correct what it names and check again, at most twice.
+4. Record them all: {py} -X utf8 {tool} record --run {run} --handoff {handoff} --batch-id {batch}
+Then report in one or two sentences how many you recorded and which texts you withdrew, and why.
+""",
     "w": """You are Opus writer {batch} of the Ancient Nerds web-sourced descriptions (lane WN, economy round of owner decision D165). You answer {n} question(s), each about another site, each on its own.
 Everything you need is in this file: per site its QUESTION and then PAGES, the text of the pages we fetched for it. PAGES take the place of the web research the question asks for: no WebSearch, no other page, no other file of the repository.
 What decides whether your text is published:
@@ -155,7 +171,9 @@ def names(handoff: Path) -> tuple[Path, Path]:
 
 
 def round_of(handoff: Path) -> str:
-    return handoff.name.rsplit("-", 1)[-1][0]
+    """The round by the last letter of the handoff's name; a write round of a repair run holds `revise` questions."""
+    kind = handoff.name.rsplit("-", 1)[-1][0]
+    return "r" if kind == "w" and any(handoff.glob("*/revise")) else kind
 
 
 def wrapped(text: str) -> str:
@@ -163,67 +181,83 @@ def wrapped(text: str) -> str:
     return "\n".join(part for line in text.splitlines() for part in (textwrap.wrap(line, 1000, break_long_words=False, break_on_hyphens=False) or [""]))
 
 
-def shared_end(asked: list[list[str]]) -> int:
-    """How many lines every question of the batch ends with alike: the rules, which one print covers."""
+def shared_lines(asked: list[list[str]]) -> list[str]:
+    """The lines every question of the batch holds, in order: the rules, which one print covers."""
     if len(asked) < 2:
-        return 0
-    count, shortest = 0, min(map(len, asked))
-    while count < shortest and len({q[-1 - count] for q in asked}) == 1:
-        count += 1
-    return count
+        return []
+    everywhere = set(asked[0]).intersection(*map(set, asked[1:]))
+    return [x for x in asked[0] if len(x) > 60 and x in everywhere]
 
 
-def build(run: Path, handoff: Path) -> dict:
+def build(run: Path, handoff: Path, group: int) -> dict:
     kind = round_of(handoff)
     held = {d["site_id"]: d for d in rows(run / "PACKET_PAGES.jsonl")} if kind != "j" else {}
     packets, scratch = names(handoff)
     packets.mkdir(exist_ok=True)
     sizes = {}
-    for manifest in sorted(handoff.glob("*/MANIFEST.jsonl")):
-        batch = manifest.parent.name
-        lines = rows(manifest)
-        (scratch / batch).mkdir(parents=True, exist_ok=True)
+    batches = [m.parent.name for m in sorted(handoff.glob("*/MANIFEST.jsonl"))]
+    for start in range(0, len(batches), group):
+        members = batches[start : start + group]
+        batch = ",".join(members)
+        lines = [line for b in members for line in rows(handoff / b / "MANIFEST.jsonl")]
+        (scratch / members[0]).mkdir(parents=True, exist_ok=True)
         parts = [HEAD[kind].format(batch=batch, n=len(lines), py=PY, tool=Path(__file__).resolve().relative_to(ROOT).as_posix(),
-                                   run=run.as_posix(), handoff=handoff.as_posix(), scratch=(scratch / batch).as_posix())]
+                                   run=run.as_posix(), handoff=handoff.as_posix(), scratch=(scratch / members[0]).as_posix())]
         asked = [(handoff / line["prompt_path"]).read_text(encoding="utf-8").replace(line["label"], "<site_id>").splitlines() for line in lines]
-        common = shared_end(asked)
-        if common:
-            parts.append("\nTHE RULES AND THE ANSWER FORMAT OF EVERY QUESTION BELOW (printed once; <site_id> is the site's own id)\n" + "\n".join(asked[0][-common:]))
+        rules = shared_lines(asked)
+        if rules:
+            parts.append("\nTHE RULES AND THE ANSWER FORMAT OF EVERY QUESTION BELOW (printed once; <site_id> is the site's own id)\n" + "\n".join(rules))
         for number, (line, question) in enumerate(zip(lines, asked, strict=True), 1):
             sid = line["label"]
-            parts.append(f"\n########## SITE {number} of {len(lines)}: {sid}\nQUESTION\n" + "\n".join(question[: len(question) - common]))
+            parts.append(f"\n########## SITE {number} of {len(lines)}: {sid}\nQUESTION\n" + "\n".join(x for x in question if x not in rules))
             if kind != "j":
                 parts.append("\nPAGES of this site")
                 for page in held[sid]["pages"]:
-                    if "text" in page:
+                    if "text" in page and "oldid=" not in page["url"]:
                         text = page["text"][: 6000 if "en.wikipedia" in page["url"] else 3000]
                         parts.append(f"--- {page['url']} ({page['chars']} characters)\n{wrapped(text)}")
         text = "\n".join(parts)
-        (packets / f"{batch}.txt").write_text(text, encoding="utf-8", newline="\n")
-        sizes[batch] = len(text)
+        packet = members[0] if group == 1 else f"g{start // group + 1:02d}"
+        (packets / f"{packet}.txt").write_text(text, encoding="utf-8", newline="\n")
+        sizes[packet] = len(text)
     return {"packets": str(packets), "batches": list(sizes), "chars": sum(sizes.values()), "largest": max(sizes.values())}
 
 
-def each(run: Path, handoff: Path, batch: str, recording: bool) -> int:
+def called(main: Callable[[list[str]], int], args: list[str]) -> tuple[int, str]:
+    """One command of a lane's tool in this process: its exit code and what it said."""
+    said = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+    with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+        try:
+            code = int(main(args) or 0)
+        except SystemExit as stop:
+            code = stop.code if isinstance(stop.code, int) else 1
+        except Exception as exc:  # noqa: BLE001 - one answer's fault is named and the others are still read
+            print(f"{type(exc).__name__}: {exc}")
+            code = 1
+    said.flush()
+    return code, "\n".join(x for x in said.buffer.getvalue().decode("utf-8").splitlines() if "Logging configured" not in x)
+
+
+def each(run: Path, handoff: Path, batches: str, recording: bool) -> int:
     stage, command, role = STAGE[round_of(handoff)]
     _, scratch = names(handoff)
     bad = 0
-    for line in rows(handoff / batch / "MANIFEST.jsonl"):
-        sid, source = line["label"], scratch / batch / f"{line['label']}.json"
+    members = batches.split(",")
+    for batch, line in [(b, line) for b in members for line in rows(handoff / b / "MANIFEST.jsonl")]:
+        sid, source = line["label"], scratch / members[0] / f"{line['label']}.json"
         if not source.exists():
             print(f"{sid}: NO ANSWER FILE {source.as_posix()}")
             bad += 1
             continue
         if recording:
-            args = [HANDOFF, "answer", "--dir", handoff.as_posix(), "--batch-id", batch, "--stage", stage, "--label", sid,
+            args = ["answer", "--dir", handoff.as_posix(), "--batch-id", batch, "--stage", stage, "--label", sid,
                     "--answered-by", f"opus-{handoff.name.rsplit('-', 1)[0]}-{batch}", "--model", "claude-opus-5-6",
                     "--role", role, "--text-file", source.as_posix()]
         else:
-            args = [CLI, command, "--run-dir", run.as_posix(), "--handoff", handoff.as_posix(), "--batch-id", batch,
+            args = [command, "--run-dir", run.as_posix(), "--handoff", handoff.as_posix(), "--batch-id", batch,
                     "--label", sid, "--text-file", source.as_posix()]
-        done = subprocess.run([PY, "-X", "utf8", *args], capture_output=True, text=True, encoding="utf-8")
-        said = "\n".join(x for x in (done.stdout + done.stderr).splitlines() if "Logging configured" not in x)
-        if done.returncode == 0 and (recording or '"ok": false' not in said):
+        code, said = called(opus_handoff.main if recording else cli.main, args)
+        if code == 0 and (recording or '"ok": false' not in said):
             print(f"{sid}: {'recorded' if recording else 'ok'}" + ("" if recording else shown(said)))
         else:
             bad += 1
@@ -243,13 +277,14 @@ def main() -> int:
     parser.add_argument("command", choices=("pages", "build", "check", "record"))
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--handoff", type=Path)
-    parser.add_argument("--batch-id")
+    parser.add_argument("--batch-id", help="one batch, or the batches of a packet joined by commas")
+    parser.add_argument("--group", type=int, default=1, help="build: so many batches in one packet")
     args = parser.parse_args()
     if args.command == "pages":
         print(json.dumps(pages(args.run)))
         return 0
     if args.command == "build":
-        print(json.dumps(build(args.run, args.handoff)))
+        print(json.dumps(build(args.run, args.handoff, args.group)))
         return 0
     return each(args.run, args.handoff, args.batch_id, args.command == "record")
 

@@ -344,6 +344,15 @@ class TestWithoutTheTextSearch:
         line = json.loads((tmp_path / CS.REFUSALS).read_text(encoding="utf-8"))
         assert line["notes"] == [CS.NO_TEXT_SEARCH]
 
+    @pytest.mark.parametrize(
+        "name", ["Syk[o]yrion", "Lazzu #2", "Lazzu|Lazzo", "<Lazzu>", "{Lazzu}"]
+    )
+    def test_a_name_no_page_title_can_have_asks_for_no_category(self, name: str) -> None:
+        commons = FakeCommons()
+        result = CS.site_candidates(commons, site(name=name), floor=FLOOR, text_search=False)
+        assert not [q for q in commons.asked if q.startswith("category:")]
+        assert f"{name!r} can be no page title on Commons: no category of that name" in result.notes
+
     def test_only_the_first_files_are_kept_and_the_rest_is_named(self) -> None:
         commons = FakeCommons()
         commons.categories["Lazzu ruins"] = [f"Lazzu {i}.jpg" for i in range(5)]

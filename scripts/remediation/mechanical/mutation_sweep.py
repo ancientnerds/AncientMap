@@ -5025,7 +5025,7 @@ TEASER_CASES: list[Case] = [
             ),
             (
                 "an undone step holds its old values",
-                '            if same(held) != same(row["old_value"]):',
+                '            if same(held) != same(row["old_value"]) and not moved_by_others:',
                 "test_a_write_still_standing_is_refused",
             ),
             (
@@ -5061,6 +5061,20 @@ TEASER_CASES: list[Case] = [
                 "    return _closing(REVERTED_DIR, step, root).exists()",
                 "    return False",
                 "test_an_undone_step_is_closed_and_its_sites_are_planned_again",
+            ),
+            (
+                "a cell another lane moved does not hold a never-applied step open",
+                "            moved_by_others = not writes and not undos and same(held) != "
+                'same(row["new_value"])',
+                "            moved_by_others = False",
+                "test_a_step_never_applied_is_closed_although_another_lane_moved_its_cells",
+            ),
+            (
+                "a planned value without a journal row is not another lane's",
+                "            moved_by_others = not writes and not undos and same(held) != "
+                'same(row["new_value"])',
+                "            moved_by_others = not writes and not undos",
+                "test_a_planned_value_without_a_journal_row_is_refused",
             ),
             (
                 "an acceptance is recorded once",
@@ -14081,9 +14095,7 @@ UNRETIRE_D50_SQL = "test_a_d50_site_passes_only_with_its_dispute_text"
 UNRETIRE_D50_KEPT_SQL = "test_a_d50_site_passes_only_with_both_positions_kept"
 UNRETIRE_D50_KEPT = "test_a_d50_site_whose_text_kept_one_position_waits"
 #: The export's own SQL, run in SQLite and handed to the planner (review of B4, 2026-11-11).
-UNRETIRE_D50_EXPORT = (
-    "test_the_dispute_export_hands_the_gate_the_run_and_the_record_it_decides_on"
-)
+UNRETIRE_D50_EXPORT = "test_the_dispute_export_hands_the_gate_the_run_and_the_record_it_decides_on"
 UNRETIRE_DATE_SQL = "test_a_label_un_retirement_inside_the_window_passes_and_every_other_fails"
 UNRETIRE_MUSEUM_SQL = "test_a_museum_un_retirement_needs_a_museum_outside_the_medieval_old_world"
 UNRETIRE_JOURNAL = "test_only_a_journalled_retirement_is_taken_back"
@@ -14626,7 +14638,7 @@ D58_CASES: list[Case] = [
         "d50 export: the run is the one the evidence names, not the stamp",
         UNRETIRE,
         "    f\"l.evidence->>'run' AS run, u.raw_data->",
-        "    f\"l.run_stamp AS run, u.raw_data->",
+        '    f"l.run_stamp AS run, u.raw_data->',
         UNRETIRE_D50_EXPORT,
         UNRETIRE_TESTS,
     ),
@@ -16695,7 +16707,11 @@ D50_UNRETIRE_CASES: list[Case] = [
             ("a curated row only", '    if row["source_id"] != P.CURATED_SOURCE:', _D84_REFUSED),
             ("the row is still the site D84 names", '    if row["name"] != name:', _D84_REFUSED),
             ("a row without a country is listed", '    if row["country"] is None:', _D84_REFUSED),
-            ("the row holds the country D84 empties", '    if row["country"] != held:', _D84_REFUSED),
+            (
+                "the row holds the country D84 empties",
+                '    if row["country"] != held:',
+                _D84_REFUSED,
+            ),
             (
                 "a shown row is not planned",
                 '    if row["scope_status"] != RETIRED:',
@@ -16707,7 +16723,11 @@ D50_UNRETIRE_CASES: list[Case] = [
                 "test_a_journal_that_does_not_end_at_the_live_value_refuses",
             ),
             ("a wave that has written is not re-planned", "    if written:", _D84_STOPPED),
-            ("a row the read lost stops the plan", "        if site_id not in sites:", _D84_STOPPED),
+            (
+                "a row the read lost stops the plan",
+                "        if site_id not in sites:",
+                _D84_STOPPED,
+            ),
             (
                 "a delivered plan is never replaced",
                 '    if (out / "PLAN.jsonl").exists():',

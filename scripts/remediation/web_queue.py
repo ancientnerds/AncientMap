@@ -206,8 +206,11 @@ class Queue:
         with closing(
             sqlite3.connect(path, timeout=SQLITE_TIMEOUT_SECONDS, isolation_level=None)
         ) as db:
-            # the state is worth nothing after a power cut, so no write waits for the disk
+            # the state is worth nothing after a power cut, so no write waits for the disk, and the undo
+            # journal stays in memory: a file made and deleted per poll wrote 10 GB in five hours, each
+            # time into other clusters, which Windows then kept a second time in its shadow copies
             db.execute("PRAGMA synchronous=OFF")
+            db.execute("PRAGMA journal_mode=MEMORY").fetchone()
             db.execute("BEGIN IMMEDIATE")
             try:
                 if not self._ready:
