@@ -412,6 +412,7 @@ def test_a_listed_wn_run_that_names_no_retired_site_exports_from_a_read_without_
         exclude=None,
         after=[],
         wn=True,
+        wn_contract=1,
         sites=sites,
         pilot=None,
         seed=None,
@@ -446,7 +447,15 @@ def test_a_listed_wn_run_writes_a_staged_site_its_description_end_to_end(tmp_pat
     cli.cmd_read(other, runner=FX.ReadRunner(_staged_rows()[:2]))
     with pytest.raises(cli.WcRunError, match="a pilot of 2 from a population of 0"):
         cli.cmd_export(
-            other, tmp_path / "h2", batch_size=5, exclude=None, after=[], wn=True, pilot=2, seed=1
+            other,
+            tmp_path / "h2",
+            batch_size=5,
+            exclude=None,
+            after=[],
+            wn=True,
+            wn_contract=1,
+            pilot=2,
+            seed=1,
         )
 
 
@@ -660,7 +669,9 @@ def test_a_verifier_that_wrote_the_site_is_refused(tmp_path: Path) -> None:
     run, handoff = tmp_path / "runs" / "wn", tmp_path / "handoff" / "wn-w"
     run.mkdir(parents=True)
     cli.cmd_read(run, runner=FX.ReadRunner(rows))
-    cli.cmd_export(run, handoff, batch_size=5, exclude=None, after=[], pilot=1, seed=1, wn=True)
+    cli.cmd_export(
+        run, handoff, batch_size=5, exclude=None, after=[], pilot=1, seed=1, wn=True, wn_contract=1
+    )
     WX.record_written(handoff, {WX.SITE_N: WX.good(WX.SITE_N)})
     cli.cmd_import(run, handoff, client=FX.FakeClient(), pace=0.0)
     verify = tmp_path / "handoff" / "wn-verify"
@@ -682,7 +693,9 @@ def test_a_malformed_write_answer_refuses_the_import_it_is_not_silently_empty(
     run, handoff = tmp_path / "runs" / "wn", tmp_path / "handoff" / "wn-w"
     run.mkdir(parents=True)
     cli.cmd_read(run, runner=FX.ReadRunner(rows))
-    cli.cmd_export(run, handoff, batch_size=5, exclude=None, after=[], pilot=1, seed=1, wn=True)
+    cli.cmd_export(
+        run, handoff, batch_size=5, exclude=None, after=[], pilot=1, seed=1, wn=True, wn_contract=1
+    )
     WX.record_written(handoff, {WX.SITE_N: _answer(_sentence())})  # one sentence: out of shape
     with pytest.raises(cli.WcRunError, match="malformed answer.*delete the answer file"):
         cli.cmd_import(run, handoff, client=FX.FakeClient(), pace=0.0)
@@ -832,7 +845,15 @@ def test_a_wn_pilot_draws_twenty_sites_or_the_whole_smaller_population(tmp_path:
     cli.cmd_read(run, runner=FX.ReadRunner([WX.wn_row(site_id) for site_id in _sites(25)]))
     with pytest.raises(cli.WcRunError, match="a WN pilot draws 20 sites"):
         cli.cmd_export(
-            run, tmp_path / "h", batch_size=5, exclude=None, after=[], wn=True, pilot=5, seed=1
+            run,
+            tmp_path / "h",
+            batch_size=5,
+            exclude=None,
+            after=[],
+            wn=True,
+            wn_contract=1,
+            pilot=5,
+            seed=1,
         )
     assert not (run / cli.SITES_FILE).exists()
     # a plan whose population record names a smaller pilot than the one the gate requires

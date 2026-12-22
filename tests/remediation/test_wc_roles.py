@@ -129,7 +129,17 @@ def test_the_write_brief_of_lane_wn_is_the_fact_checkers_too(tmp_path: Path) -> 
     run.mkdir()
     C.cmd_read(run, runner=FX.ReadRunner([WX.wn_row(WX.SITE_N)]))
     handoff = tmp_path / "wn-w"
-    C.cmd_export(run, handoff, batch_size=5, exclude=None, after=[], pilot=None, seed=None, wn=True)
+    C.cmd_export(
+        run,
+        handoff,
+        batch_size=5,
+        exclude=None,
+        after=[],
+        pilot=None,
+        seed=None,
+        wn=True,
+        wn_contract=1,
+    )
     text = C.brief(run, handoff, "wn-0001")
     assert "You are Opus writer wn-0001" in text
     assert "--answered-by opus-write-wn-0001 --model claude-opus-5-5 --role fact_checker" in text
@@ -272,7 +282,7 @@ def _adversarial_export(tmp_path: Path, **change):
     options = {
         "batch_size": 5, "exclude": None, "after": [], "pilot": None, "seed": None,
         "sites": listing, "defects": listing.with_name("list.txt.report.json"),
-        "adversarial": True,
+        "adversarial": True, "list_rule": None,
     }  # fmt: skip
     handoff = tmp_path / "handoff" / "adv-r1"
     return run, handoff, C.cmd_export(run, handoff, **{**options, **change})

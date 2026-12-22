@@ -634,17 +634,20 @@ class FakeDb:
             digest = _sha_or_null(site.description)
             enriched = row["evidence"]["decision"] == WC4.EVIDENCE_DECISION_ENRICH
             check = raw.get(WC4.ENRICH_KEY if enriched else WC4.CHECK_KEY) or {}
-            judged = (check.get(WC4.JUDGED_KEY) or {}).get("decision") == WC4.O23_DECISION and (
-                row["evidence"].get(WC4.JUDGE_KEY) or {}
-            ).get("decision") == WC4.O23_DECISION
+            named = (check.get(WC4.JUDGED_KEY) or {}).get("decision")
+            judged = (
+                named in WC4.JUDGE_DECISIONS
+                and (row["evidence"].get(WC4.JUDGE_KEY) or {}).get("decision") == named
+            )
             if check.get("desc_sha256") != digest or (
                 check.get("verified_sha256") != digest and not judged
             ):
                 raise PsqlError("invariant 5 (WC): the check record's desc_sha256")
             provenance = raw.get(M.PROVENANCE_KEY)
             # the lane the recorded marking calls for (write4._wc_invariants' CASE): N for a lane-WN
-            # text, the old provenance's lane for a Phase-4 text (E for an enriched one), else L
-            marking = row["evidence"]["marking"]["old"]
+            # text and for one that replaces a text (O34), the old provenance's lane for a Phase-4
+            # text (E for an enriched one), else L
+            marking = WC4.written_marking(row["evidence"]["marking"])
             if marking in ("none", "web"):
                 lane = "N"
             elif marking == "phase4":
@@ -661,6 +664,10 @@ class FakeDb:
                 raise PsqlError("invariant 6 (WC): the provenance")
             if site.description is None and WC4.WC_KEYS & raw.keys():
                 raise PsqlError("invariant 6 (WC): a cleared description beside WC keys")
+            if WC4.REPLACED_KEY in row["evidence"]["marking"] and (
+                site.description is None or provenance is None
+            ):
+                raise PsqlError("invariant 6 (WC): a replaced text without its new one")
 
     def _invariants(self, sql: str, rows: list[dict[str, Any]]) -> None:
         if "-- invariant 5 (WC)" in sql or "-- invariant 6 (WC)" in sql:

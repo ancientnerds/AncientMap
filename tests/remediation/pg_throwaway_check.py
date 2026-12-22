@@ -7,7 +7,8 @@ real, by a production rehearsal. This renders the very statements the gate sends
 fixtures and runs them in a container with nothing of the project in it: no host port, no data, no
 secret. It is the first real execution of invariant 6's `CASE` (lane N for a lane-WN text, the old
 lane for a Phase-4 text), of guard 4 with a NULL and a blank old description, and of the reversal that
-writes NULL back; since 2026-10-09 also of lane E's invariants (`check_enrichment`).
+writes NULL back; since 2026-10-09 also of lane E's invariants (`check_enrichment`), since 2026-12-22
+of a replaced text's (`check_replacement`, decision O34; not run yet: no Docker daemon was up).
 
     PYTHONPATH="<repo>;<repo>/scripts/remediation" <repo>/.venv/Scripts/python.exe \\
         tests/remediation/pg_throwaway_check.py
@@ -174,6 +175,7 @@ def check(db: Container) -> None:
     assert "break the provenance or clear invariant" in out, out
     print("a provenance of another lane than the marking's stops at invariant 6")
     check_enrichment(db, tmp)
+    check_replacement(db, tmp)
     print("ALL OK")
 
 
@@ -203,6 +205,21 @@ def check_enrichment(db: Container, tmp: Path) -> None:
     out = db.psql(sql.replace(marker, '"verified_sha256": "' + "a" * 64 + '"'), check=False)
     assert "break the check record sha256 invariant" in out, out
     print("an enrichment record that names another verified text stops at invariant 5")
+
+
+def check_replacement(db: Container, tmp: Path) -> None:
+    """Decision O34 (2026-12-22): a lane-N text over a lane-L and over a lane-W one, and the reversal
+    that puts the old pair back."""
+    from tests.remediation import test_texts2 as T2
+
+    first = T2.build_replacements(tmp / "o34")
+    rows = first["rows"]
+    chunk = run_chunk(db, first["run"] / "WC4.jsonl", rows, "replaced texts (L and W to N)")
+    sql = W4.render_apply(chunk, rehearse=True)
+    db.load(rows)
+    out = db.psql(sql.replace('"lane": "N"', '"lane": "W"'), check=False)
+    assert "break the provenance or clear invariant" in out, out
+    print("a replaced text with another lane than N stops at invariant 6")
 
 
 if __name__ == "__main__":

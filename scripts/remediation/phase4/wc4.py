@@ -218,9 +218,18 @@ class DropReason(StrEnum):
     JUDGE_WRONG = "judge-wrong"
     #: the chunk's sampled judge found it UNSUPPORTED (decision O23)
     JUDGE_UNSUPPORTED = "judge-unsupported"
+    #: decision O33: a source shows that the sentence is about another place than the site
+    OTHER_PLACE = "other-place"
+    #: decision O33: what the sentence refers to is not in the text (any more)
+    REFERENT_LOST = "referent-lost"
 
 
 AGENT_REASONS = frozenset({DropReason.CONTRADICTED, DropReason.UNSUPPORTED})
+#: Decision O33 of 2026-12-21: why the checker may drop a sentence of a text copied from a pinned
+#: article. That no second source states it is no reason; the first two need a quote code finds.
+PINNED_REASONS = frozenset(
+    {DropReason.CONTRADICTED, DropReason.OTHER_PLACE, DropReason.REFERENT_LOST}
+)
 VERIFY_REASONS = frozenset(
     {
         DropReason.VERIFY_UNSUPPORTED,
@@ -632,6 +641,13 @@ class VerifyStatus(StrEnum):
     CLEARED = "cleared"
     #: the check kept nothing, so there was nothing to verify
     NOTHING_KEPT = "nothing-kept"
+    #: decision O32 (`WHOLE_JUDGED_DECISIONS`): the verifier doubted a sentence, it was dropped and
+    #: the rest stands; no second verifier reads the shortened text, the whole judge does
+    LESS_DROPS = "verified-less-drops"
+
+
+#: The states whose kept sentences go on to publication.
+CONFIRMED = frozenset({VerifyStatus.VERIFIED.value, VerifyStatus.LESS_DROPS.value})
 
 
 #: One verification round as `cli.py verify-import` records it: which agent answered which
@@ -734,6 +750,8 @@ def run_verification(
     rounds: Sequence[Mapping[str, Any]],
     *,
     base: Base | None = None,
+    whole_judged: bool = False,
+    pinned: bool = False,
 ) -> tuple[list[Decision], list[dict[str, Any]], VerifyStatus | None]:
     """The decisions after the recorded verification rounds, each round with what code derives
     from it - `passed`, `drops` (sentence number -> why) and `cleared` - and where the
@@ -755,7 +773,15 @@ def run_verification(
     Nothing is ever added back. No round follows a verified or cleared site, or round 2.
 
     With a `base` (lane E) the decisions are the appended sentences only and a round's text is the
-    whole text as the verifier saw it: the base with the kept sentences appended (`compose`)."""
+    whole text as the verifier saw it: the base with the kept sentences appended (`compose`).
+
+    `whole_judged` (decision O32, `WHOLE_JUDGED_DECISIONS`): one round, whose doubts drop the doubted
+    sentence and never clear the site (`VerifyStatus.LESS_DROPS`); the judge reads every text after
+    it. Such a verifier names the broken sentence of an incoherent text, or the round is refused.
+
+    `pinned` (decision O33, `EVIDENCE_DECISION_PINNED`): the pinned article supports the sentence, so
+    a verifier's objection counts only with a quote code found (`proven_verdict`); an objection
+    without one is read as SUPPORTED. A broken referent needs none."""
     current = list(decisions)
     derived: list[dict[str, Any]] = []
     status = None if kept_numbers(current) else VerifyStatus.NOTHING_KEPT
@@ -766,8 +792,15 @@ def run_verification(
         verdicts, coherent, broken = _read_round(
             index, given, shown, str(compose(current, quotes, base=base).description)
         )
+        if pinned:
+            verdicts = [proven_verdict(verdict) for verdict in given["verdicts"]]
         passed = coherent and all(verdict == SUPPORTED for verdict in verdicts)
         drops: dict[int, DropReason] = {}
+        if whole_judged and (index > 1 or not (coherent or broken)):
+            raise WcError(
+                f"verification round {index}: O32 has one round, and its verifier names the broken "
+                "sentence of an incoherent text"
+            )
         cleared = not passed and (index == len(VERIFY_STAGES) or not (coherent or broken))
         if cleared:
             drops = dict.fromkeys(shown, DropReason.VERIFY_CLEARED)
@@ -799,7 +832,15 @@ def run_verification(
             status = VerifyStatus.VERIFIED
         elif not kept_numbers(current):
             status = VerifyStatus.CLEARED
+        elif whole_judged:
+            status = VerifyStatus.LESS_DROPS
     return current, derived, status
+
+
+def proven_verdict(verdict: Mapping[str, Any]) -> str:
+    """What a verifier's or judge's verdict about a sentence of a pinned text amounts to (O33): WRONG
+    with a found quote, else SUPPORTED by the pinned article."""
+    return WRONG if verdict["verdict"] == WRONG and verdict["quotes_found"] else SUPPORTED
 
 
 def apply_verification(
@@ -808,11 +849,15 @@ def apply_verification(
     rounds: Sequence[Mapping[str, Any]],
     *,
     base: Base | None = None,
+    whole_judged: bool = False,
+    pinned: bool = False,
 ) -> tuple[list[Decision], dict[str, Any]]:
     """The verified decisions and the verification record (`VERIFICATION_KEY`): its status, the
     sentences the check kept (`before`), every round with what code derives from it, and the
     sentences kept after the verification. A verification still due is refused (`WcError`)."""
-    current, derived, status = run_verification(decisions, quotes, rounds, base=base)
+    current, derived, status = run_verification(
+        decisions, quotes, rounds, base=base, whole_judged=whole_judged, pinned=pinned
+    )
     if status is None:
         raise WcError(
             f"the verification is not finished: round {len(derived) + 1} "
@@ -839,7 +884,21 @@ O23_DECISION = (
     "O23 2026-11-12: a chunk whose sampled judge failed is written without the judge's WRONG and "
     "UNSUPPORTED kept sentences; a site the judge called incoherent is not written"
 )
-#: The journal evidence's key of a run written under O23: `{decision, decision_sha256, judge,
+#: Owner-side decision O32 of 2026-12-21 extends the rule to the texts lane WN writes: the judge
+#: reads **every** text (never a sample), so its record is there for each of them - with drops or
+#: without - and replaces the pilot's "0 WRONG" as the gate's approval (`wc/cli.py judge-drops`,
+#: `judge/O32.json`). What is served is the text the judge read less the sentences it did not call
+#: SUPPORTED, with at least `MIN_PUBLISHED` sentences, one of which names the site, and coherent.
+O32_DECISION = (
+    "O32 2026-12-21: the judge reads every written text and only the sentences it calls SUPPORTED "
+    "are published; a text needs a sentence that names the site and at least two sentences, and "
+    "an incoherent one is not written"
+)
+#: Every decision a judge record may name.
+JUDGE_DECISIONS = frozenset({O23_DECISION, O32_DECISION})
+#: The least number of sentences of a text written under O32.
+MIN_PUBLISHED = 2
+#: The journal evidence's key of a run written under O23 or O32: `{decision, decision_sha256, judge,
 #: judged_sha256, drops}` - the decision file's sha256, the judge's `answered_by` and the sha256 of
 #: the text the judge was shown (both `None` for a site outside the sample, whose `drops` are empty),
 #: and the judge's drops by sentence number.
@@ -847,9 +906,11 @@ JUDGE_KEY = "judge"
 _JUDGE_RECORD_KEYS = frozenset({"decision", "decision_sha256", "judge", "judged_sha256", "drops"})
 #: The check record's key of a text the judge's drops shortened: `{decision, dropped}`. Its
 #: `verified_sha256` stays the sha256 of the text the last verifier confirmed - which is then not
-#: the served text, and this key says why.
+#: the served text, and this key says why. Under O32 every record has it, with the sha256 of the
+#: text the judge read (`judged_sha256`); `dropped` is empty where the judge took nothing.
 JUDGED_KEY = "judged"
 _JUDGED_KEYS = frozenset({"decision", "dropped"})
+_JUDGED_WHOLE_KEYS = _JUDGED_KEYS | {"judged_sha256"}
 
 
 def judge_drops_of(record: Any) -> dict[int, DropReason]:
@@ -857,8 +918,8 @@ def judge_drops_of(record: Any) -> dict[int, DropReason]:
     if not isinstance(record, Mapping) or set(record) != _JUDGE_RECORD_KEYS:
         keys = sorted(record) if isinstance(record, Mapping) else record
         raise WcError(f"the judge record carries {keys!r}, not {sorted(_JUDGE_RECORD_KEYS)}")
-    if record["decision"] != O23_DECISION:
-        raise WcError(f"the judge record names {record['decision']!r}, not decision O23")
+    if record["decision"] not in JUDGE_DECISIONS:
+        raise WcError(f"the judge record names {record['decision']!r}, not decision O23 or O32")
     M._need_hex(record["decision_sha256"], "judge.decision_sha256")
     drops = record["drops"]
     if not isinstance(drops, Mapping):
@@ -917,6 +978,16 @@ _CHECK_KEYS = frozenset(
     }
 )
 _SENTENCE_KEYS = frozenset({"n", "verdict", "reason", "cites", "quote_sha256"})
+
+
+def _need_o23_record(judged: Any, by_judge: Sequence[int], what: str) -> None:
+    """The O23 part of a public record (`JUDGED_KEY`): exactly the sentences the judge dropped."""
+    if not isinstance(judged, Mapping) or set(judged) != _JUDGED_KEYS:
+        raise ValueError(f"{what}: {judged!r} is not {sorted(_JUDGED_KEYS)}")
+    if judged["decision"] != O23_DECISION:
+        raise ValueError(f"{what} names {judged['decision']!r}, not decision O23")
+    if judged["dropped"] != by_judge or not by_judge:
+        raise ValueError(f"{what}: dropped {judged['dropped']!r}, the sentences say {by_judge}")
 
 
 @dataclass(frozen=True)
@@ -1034,13 +1105,26 @@ class DescriptionCheck:
             if by_judge:
                 raise ValueError(f"check: S{by_judge} dropped by the judge without the O23 record")
             return
-        if not isinstance(self.judged, Mapping) or set(self.judged) != _JUDGED_KEYS:
-            raise ValueError(f"check.judged: {self.judged!r} is not {sorted(_JUDGED_KEYS)}")
-        if self.judged["decision"] != O23_DECISION:
-            raise ValueError(f"check.judged names {self.judged['decision']!r}, not decision O23")
-        if self.judged["dropped"] != by_judge or not by_judge:
+        if isinstance(self.judged, Mapping) and self.judged.get("decision") == O32_DECISION:
+            self._whole_judged(by_judge)
+            return
+        _need_o23_record(self.judged, by_judge, "check.judged")
+
+    def _whole_judged(self, by_judge: Sequence[int]) -> None:
+        """Decision O32: the judge read this text; what is served is that text, or less its drops."""
+        judged = self.judged
+        assert judged is not None
+        if set(judged) != _JUDGED_WHOLE_KEYS:
+            raise ValueError(f"check.judged: {judged!r} is not {sorted(_JUDGED_WHOLE_KEYS)}")
+        M._need_hex(judged["judged_sha256"], "check.judged.judged_sha256")
+        if judged["dropped"] != list(by_judge):
             raise ValueError(
-                f"check.judged: dropped {self.judged['dropped']!r}, the sentences say {by_judge}"
+                f"check.judged: dropped {judged['dropped']!r}, the sentences say {by_judge}"
+            )
+        if (judged["judged_sha256"] == self.desc_sha256) == bool(by_judge):
+            raise ValueError(
+                "check.judged: the served text is the one the judge read exactly when the judge "
+                f"dropped nothing (dropped {by_judge})"
             )
 
     def to_dict(self) -> dict[str, Any]:
@@ -1107,9 +1191,18 @@ def check_record(
     the evidence's O23 record (`JUDGE_KEY`): a text its drops shortened names them (`JUDGED_KEY`)."""
     if composed.description is None:
         raise WcError("a cleared site has no check record")
-    if verification["status"] != VerifyStatus.VERIFIED.value:
+    if verification["status"] not in CONFIRMED:
         raise WcError(f"a kept text is published only verified, not {verification['status']!r}")
     rounds = verification["rounds"]
+    judged: dict[str, Any] | None = None
+    if judge is not None and judge["decision"] == O32_DECISION:
+        judged = {
+            "decision": O32_DECISION,
+            "dropped": sorted(judge_drops_of(judge)),
+            "judged_sha256": judge["judged_sha256"],
+        }
+    elif judge is not None and judge_drops_of(judge):
+        judged = {"decision": O23_DECISION, "dropped": sorted(judge_drops_of(judge))}
     return DescriptionCheck(
         run=run,
         checker=checker,
@@ -1132,9 +1225,7 @@ def check_record(
         desc_sha256=M.text_sha256(composed.description),
         verifiers=tuple(r["answered_by"] for r in rounds),
         verified_sha256=rounds[-1]["text_sha256"],
-        judged=None
-        if judge is None or not judge_drops_of(judge)
-        else {"decision": O23_DECISION, "dropped": sorted(judge_drops_of(judge))},
+        judged=judged,
     )
 
 
@@ -1205,6 +1296,56 @@ def marking_record(site: M.PlanSite, *, listed: bool = False) -> dict[str, Any]:
     }
 
 
+#: The key of the evidence's `marking` for a text that replaces a stored one (decision O34):
+#: `{reason, of, flawed}` - why, how many sentences the stored text has and which of them a finding
+#: names. The marking's `old` stays what the stored text was.
+REPLACED_KEY = "replaced"
+_REPLACED_KEYS = frozenset({"reason", "of", "flawed"})
+
+
+def written_marking(marking: Mapping[str, Any]) -> str:
+    """The marking whose provenance the written text carries: the asked text's own, or lane N's for a
+    text that replaces it (O34) - it was written from web pages, whatever stood there before."""
+    return Marking.WEB.value if REPLACED_KEY in marking else str(marking["old"])
+
+
+def replaced_record(reason: str, *, of: int, flawed: Sequence[int]) -> dict[str, Any]:
+    return {"reason": reason, "of": of, "flawed": sorted(flawed)}
+
+
+def sound_sentences(record: Mapping[str, Any]) -> int:
+    """How many sentences of the replaced text have no finding."""
+    return int(record["of"]) - len(record["flawed"])
+
+
+def replacement_problems(evidence: Mapping[str, Any], description: str | None) -> list[str]:
+    """Decision O34, asked by the build, the writer and the acceptance: a text that replaces a stored
+    one names the decision and what it replaced, never clears the site, and has at least as many
+    judged sentences as the stored text had without a finding."""
+    record = evidence["marking"].get(REPLACED_KEY)
+    if (record is None) != (evidence["decision"] != EVIDENCE_DECISION_REPLACE):
+        return ["the evidence's decision and its marking disagree on whether a text was replaced"]
+    if record is None:
+        return []
+    checked = evidence["checked"]
+    if set(record) != _REPLACED_KEYS or is_empty(checked):
+        return [f"the replaced text's record is not {sorted(_REPLACED_KEYS)} of a stored text"]
+    problems = []
+    of, flawed = record["of"], list(record["flawed"])
+    if of != len(checked_sentences(checked)) or not record["reason"]:
+        problems.append("the replaced text's record is not that of the checked text")
+    if flawed != sorted(set(flawed)) or any(not 1 <= n <= of for n in flawed):
+        problems.append(f"the findings name sentences {flawed} of a text of {of}")
+    if description is None:
+        problems.append("a replacement leaves the site with a text (O34)")
+    elif evidence["kept"] < sound_sentences(record):
+        problems.append(
+            f"{evidence['kept']} judged sentence(s) replace a text with {sound_sentences(record)} "
+            "sentence(s) without a finding: the old text stays (O34)"
+        )
+    return problems
+
+
 def old_marking_problems(
     marking: Mapping[str, Any], checked: str | None, old_raw: Mapping[str, Any] | None
 ) -> list[str]:
@@ -1252,8 +1393,9 @@ def disclosure_problems(
     lane L's provenance hashing it - unless the kept text is the pre-March one, which lane L's rule
     never claims (`legacy4.legacy_provenance`); every other pair - an unclaimed text (HUMAN_ONLY D7),
     a cleared site - carries none. A Phase-4 text (`PHASE4`) keeps its full provenance, a text lane
-    WN wrote or wrote again (`NONE`, `WEB`) carries lane N's: required, hashing the written text."""
-    wanted = _WANTED_PROVENANCE.get(marking["old"])
+    WN wrote or wrote again (`NONE`, `WEB`) carries lane N's: required, hashing the written text; so
+    does a text that replaced another (`written_marking`)."""
+    wanted = _WANTED_PROVENANCE.get(written_marking(marking))
     if wanted is M.Provenance and marking.get("enriched"):
         wanted = M.EnrichedProvenance  # lane E (`enriched_provenance`): the W/S text, extended
     if wanted is not None:
@@ -1345,6 +1487,7 @@ def provenance_after(
     of: int | None = None,
     trimmed: int = 0,
     listed: bool = False,
+    replaced: bool = False,
 ) -> M.LegacyProvenance | M.Provenance | M.WebProvenance | None:
     """The provenance the kept text carries: lane L's, hashing the kept text, for a March text -
     marked by lane L, or one lane L's rule claims and no marking carries yet (`Marking.MARCH`: the
@@ -1355,8 +1498,9 @@ def provenance_after(
     site-list runs) the old provenance filtered to the kept sentences (`filtered_provenance`: `kept`
     and `of` name them; a Phase-4 text is never trimmed, `trimmed` must be 0). `ai_system` is the
     disclosure a new write carries, derived from the models that answered
-    (`model4.ai_system_for`); lane L's provenance names its own."""
-    marking = old_marking(site, listed=listed)
+    (`model4.ai_system_for`); lane L's provenance names its own. `replaced` (decision O34): the text
+    is a new one written from web pages, so it is lane N's whatever the stored one was."""
+    marking = Marking.WEB if replaced else old_marking(site, listed=listed)
     if marking is Marking.UNCLAIMED:
         return None
     if marking in (Marking.NONE, Marking.WEB):
@@ -1381,6 +1525,7 @@ def written_raw_data(
     check: DescriptionCheck | None,
     *,
     listed: bool = False,
+    replaced: bool = False,
 ) -> dict[str, Any] | None:
     """The `raw_data` a WC write leaves: the old object less the three WC keys, plus - for a kept
     text - its citations, its check record and the provenance its marking calls for (lane L's moved
@@ -1400,6 +1545,7 @@ def written_raw_data(
             of=len(composed.cites),
             trimmed=check.trimmed,
             listed=listed,
+            replaced=replaced,
         )
         if provenance is not None:
             new[M.PROVENANCE_KEY] = provenance.to_dict()
@@ -1410,6 +1556,15 @@ def written_raw_data(
 
 # ------------------------------------------------------------------------------ the invariants
 _CITATION_KEYS = frozenset({"n", "url", "title", "domain"})
+
+
+#: What a text of decision O32 breaks between its two builds, until the judge's record is there
+#: (`wc/cli.py build` lets exactly these two pass on the build the judge reads; the writer none).
+NOT_THE_VERIFIED_TEXT = (
+    "the check record's verified_sha256 is not the sha256 of the description: the served "
+    "text is not the one its verifier confirmed"
+)
+UNJUDGED = "no judge read this text: O32 publishes only what the judge called SUPPORTED"
 
 
 def wc_problems(
@@ -1423,8 +1578,8 @@ def wc_problems(
 
     * a cleared site (description NULL) carries none of the three WC keys;
     * a kept text carries its check record, whose `desc_sha256` is the text's; lane L's provenance
-      where present, whose `desc_sha256` is the text's too (D4) - or, when the recorded old
-      `marking` (`marking_record`'s `old`) is a Phase-4 text's, a full provenance, and a lane-N
+      where present, whose `desc_sha256` is the text's too (D4) - or, when the recorded
+      `marking` (`written_marking`) is a Phase-4 text's, a full provenance, and a lane-N
       text's (`none`, `web`), `model4.WebProvenance`; citations of exactly the numbers
       its markers use, numbered 1..N by first use, each `{n, url, title, domain}` with the URL's
       host as the domain (D1); and the check record's kept sentences cite those same numbers.
@@ -1443,7 +1598,11 @@ def wc_problems(
         return [f"the check record does not read: {exc}"]
     if check.desc_sha256 != digest:
         problems.append("the check record's desc_sha256 is not the sha256 of the description")
-    if check.judged is not None:
+    if check.judged is not None and check.judged["decision"] == O32_DECISION:
+        # the judge, not the verifier, read the text last (`DescriptionCheck._whole_judged`)
+        if check.kept < MIN_PUBLISHED:
+            problems.append(f"{check.kept} sentence(s) kept, O32 needs {MIN_PUBLISHED}")
+    elif check.judged is not None:
         # decision O23: the judge's drops shortened the verified text, so the served text cannot be
         # the one the verifier confirmed - and must not be
         if check.verified_sha256 == digest:
@@ -1451,10 +1610,7 @@ def wc_problems(
                 "the check record names the judge's drops (O23) beside the verified text unchanged"
             )
     elif check.verified_sha256 != digest:
-        problems.append(
-            "the check record's verified_sha256 is not the sha256 of the description: the served "
-            "text is not the one its verifier confirmed"
-        )
+        problems.append(NOT_THE_VERIFIED_TEXT)
     if M.PROVENANCE_KEY in raw:
         try:
             provenance = M.provenance_from_dict(raw[M.PROVENANCE_KEY])
@@ -1515,6 +1671,15 @@ EVIDENCE_DESCRIPTION = "description"
 EVIDENCE_DECISION = "O5 2026-09-26: Satzweise pruefen und kuerzen"
 #: Lane WN's journal evidence names the owner decision it executes (2026-10-01).
 EVIDENCE_DECISION_WN = "2026-10-01: Neu aus Webquellen"
+#: Lane WN's second contract (decision O32): repaired instead of cleared, judged whole.
+EVIDENCE_DECISION_WN2 = "2026-12-21: O32 Neu aus Webquellen, jeder Text beurteilt"
+#: Decision O34: a text of that contract that replaces a stored one (`replacement_problems`).
+EVIDENCE_DECISION_REPLACE = "2026-12-21: O34 neuer Text statt eines fehlerhaften, beurteilt"
+#: The evidence decisions whose texts are read by the O32 rule: a verifier's doubt drops the
+#: sentence, never the site, and nothing is written that the judge did not read.
+WHOLE_JUDGED_DECISIONS = frozenset({EVIDENCE_DECISION_WN2, EVIDENCE_DECISION_REPLACE})
+#: Decision O33: a Phase-4 text checked under the rule of its pinned article (`pinned_problems`).
+EVIDENCE_DECISION_PINNED = "2026-12-21: O33 Satzweise pruefen, der gepinnte Artikel traegt"
 
 
 @dataclass(frozen=True)
@@ -1627,10 +1792,15 @@ def verification_problems(evidence: Mapping[str, Any], description: str | None) 
             "the site carries no verification record: its text was never verified (a plan "
             "built before the verify stage is never written)"
         ]
+    whole = evidence.get("decision") in WHOLE_JUDGED_DECISIONS
+    pinned = evidence.get("decision") == EVIDENCE_DECISION_PINNED
     try:
         before, quotes = checked_of(evidence)
         given = [{key: r[key] for key in ROUND_KEYS} for r in record["rounds"]]
-        final, expected = apply_verification(before, quotes, given, base=base_of(evidence))
+        final, expected = apply_verification(
+            before, quotes, given, base=base_of(evidence), whole_judged=whole, pinned=pinned
+        )
+        confirmed = compose(final, quotes, base=base_of(evidence)).description
         recorded, _ = decisions_of(evidence)
         judge = evidence.get(JUDGE_KEY)
         judge_drops = {} if judge is None else judge_drops_of(judge)
@@ -1643,8 +1813,14 @@ def verification_problems(evidence: Mapping[str, Any], description: str | None) 
         problems.append("the verification record is not what its rounds give")
     if final != recorded:
         problems.append("the evidence's decisions are not the verified ones")
-    verified = expected["status"] == VerifyStatus.VERIFIED.value
-    if (
+    if pinned:
+        problems.extend(pinned_problems(evidence))
+    verified = expected["status"] in CONFIRMED
+    if not whole and judge is not None and judge["decision"] == O32_DECISION:
+        problems.append("the judge record names O32, the evidence is no text of that decision")
+    if whole and description is not None:
+        problems.extend(_whole_judged_problems(judge, confirmed))
+    elif (
         judge is not None
         and judge["judged_sha256"] is not None
         and (not verified or expected["rounds"][-1]["text_sha256"] != judge["judged_sha256"])
@@ -1660,6 +1836,7 @@ def verification_problems(evidence: Mapping[str, Any], description: str | None) 
         )
     elif (
         published
+        and not whole
         and not judge_drops
         and expected["rounds"][-1]["text_sha256"] != M.text_sha256(str(description))
     ):
@@ -1674,6 +1851,68 @@ def verification_problems(evidence: Mapping[str, Any], description: str | None) 
     if len(set(names)) != len(names):
         problems.append("one agent verified the site twice: verify2 is a new agent's")
     return problems
+
+
+def pinned_problems(evidence: Mapping[str, Any]) -> list[str]:
+    """Decision O33: a sentence of a text copied from a pinned article is dropped only when a source
+    contradicts it, when it is about another place, or when it has lost its referent - the first two
+    with a quote code found. A drop for want of a second source, for a quote no page holds
+    (`unverified`) or because a verifier cleared the text is none of them: the text stays."""
+    if evidence["marking"]["old"] != Marking.PHASE4.value:
+        return [f"decision O33 names a {evidence['marking']['old']} text, not a pinned one"]
+    problems = []
+    for entry in evidence["sentences"]:
+        if entry["reason"] is None:
+            continue
+        reason = DropReason(entry["reason"])
+        if reason in (DropReason.CONTRADICTED, DropReason.OTHER_PLACE):
+            if not entry["quotes"] or not all(q["verified"] for q in entry["quotes"]):
+                problems.append(f"S{entry['n']}: {reason.value} without a quote code found (O33)")
+        elif reason not in _PINNED_DROPS:
+            problems.append(f"S{entry['n']}: {reason.value} is no reason to drop it (O33)")
+    return problems
+
+
+#: The drops of a pinned text that need no quote of their own here: a lost referent, what leaned on a
+#: dropped sentence, and the verifier's and judge's WRONG, whose found quote `run_verification` and
+#: `wc/cli.py o23_decision` ask for before they drop anything.
+_PINNED_DROPS = frozenset(
+    {
+        DropReason.REFERENT_LOST,
+        DropReason.LEANS,
+        DropReason.VERIFY_WRONG,
+        DropReason.VERIFY_INCOHERENT,
+        DropReason.JUDGE_WRONG,
+    }
+)
+
+
+def proven_drop(evidence: Mapping[str, Any]) -> bool:
+    """Did a quote code found show an error in the pinned text: the check's own drop, or a WRONG of any
+    verifier (O33), also where another sentence kept the site from being written?"""
+    checked = any(
+        entry["reason"] in (DropReason.CONTRADICTED.value, DropReason.OTHER_PLACE.value)
+        and entry["quotes"]
+        and all(quote["verified"] for quote in entry["quotes"])
+        for entry in evidence["sentences"]
+    )
+    return checked or any(
+        proven_verdict(verdict) == WRONG
+        for given in evidence[VERIFICATION_KEY]["rounds"]
+        for verdict in given["verdicts"]
+    )
+
+
+def _whole_judged_problems(judge: Mapping[str, Any] | None, confirmed: str | None) -> list[str]:
+    """Decision O32: a kept text was read by the judge, and what the judge read is what the
+    verification left (`confirmed`, before the judge's own drops)."""
+    if judge is None or judge["judged_sha256"] is None:
+        return [UNJUDGED]
+    if judge["decision"] != O32_DECISION:
+        return [f"the judge record names {judge['decision']!r}, not decision O32"]
+    if judge["judged_sha256"] != M.text_sha256(str(confirmed)):
+        return ["the judge was not shown the text the verification left (O32)"]
+    return []
 
 
 def _phase4_provenance_problems(
@@ -1718,8 +1957,9 @@ def evidence_problems(
     problems: list[str] = list(disclosure)
     if composed.description != description:
         problems.append("the description is not what the journal evidence composes")
-    if evidence["marking"]["old"] == Marking.PHASE4.value and description is not None:
+    if written_marking(evidence["marking"]) == Marking.PHASE4.value and description is not None:
         problems.extend(_phase4_provenance_problems(evidence, raw_data))
+    problems.extend(replacement_problems(evidence, description))
     problems.extend(verification_problems(evidence, description))
     if description is None:
         return problems
@@ -1771,11 +2011,10 @@ ENRICH_EVIDENCE_KEYS = EVIDENCE_KEYS | {ENRICH_EVIDENCE_KEY}
 def evidence_keys(evidence: Any) -> frozenset[str]:
     """The keys the evidence must carry: an enrichment's have one more (`ENRICH_EVIDENCE_KEY`)."""
     enriched = isinstance(evidence, dict) and evidence.get("decision") == EVIDENCE_DECISION_ENRICH
-    if enriched:
-        return ENRICH_EVIDENCE_KEYS
+    keys = ENRICH_EVIDENCE_KEYS if enriched else EVIDENCE_KEYS
     # a run written under decision O23 names it in every row's evidence (`JUDGE_KEY`)
     judged = isinstance(evidence, dict) and JUDGE_KEY in evidence
-    return EVIDENCE_KEYS | {JUDGE_KEY} if judged else EVIDENCE_KEYS
+    return keys | {JUDGE_KEY} if judged else keys
 
 
 def base_problems(text: str, citations: Any) -> list[str]:
@@ -1945,6 +2184,8 @@ class DescriptionEnrichment:
     verifiers: tuple[str, ...]
     verified_sha256: str
     v: int = ENRICH_VERSION
+    #: decision O23: the appended sentences the chunk's sampled judge dropped (`JUDGED_KEY`)
+    judged: Mapping[str, Any] | None = None
 
     def __post_init__(self) -> None:
         if self.v != ENRICH_VERSION or isinstance(self.v, bool):
@@ -1990,9 +2231,14 @@ class DescriptionEnrichment:
                 f"enrichment: the new citation numbers {fresh} do not follow the base's "
                 f"{self.base_citations} without a gap"
             )
+        by_judge = [s.n for s in self.sentences if s.reason in JUDGE_REASONS]
+        if self.judged is not None or by_judge:
+            _need_o23_record(self.judged, by_judge, "enrichment.judged")
 
     def to_dict(self) -> dict[str, Any]:
+        judged = {} if self.judged is None else {JUDGED_KEY: dict(self.judged)}
         return {
+            **judged,
             "v": self.v,
             "run": self.run,
             "writer": self.writer,
@@ -2008,7 +2254,8 @@ class DescriptionEnrichment:
 
     @classmethod
     def from_dict(cls, data: Any) -> DescriptionEnrichment:
-        d = M._obj(data, "enrichment", _ENRICH_KEYS)
+        judged = isinstance(data, dict) and JUDGED_KEY in data
+        d = M._obj(data, "enrichment", _ENRICH_KEYS | {JUDGED_KEY} if judged else _ENRICH_KEYS)
         if not isinstance(d["sentences"], list) or not isinstance(d["verifiers"], list):
             raise ValueError("enrichment.sentences and enrichment.verifiers are lists")
         if d["base_check"] is not None and not isinstance(d["base_check"], dict):
@@ -2025,6 +2272,7 @@ class DescriptionEnrichment:
             desc_sha256=d["desc_sha256"],
             verifiers=tuple(d["verifiers"]),
             verified_sha256=d["verified_sha256"],
+            judged=d[JUDGED_KEY] if judged else None,
         )
 
 
@@ -2039,16 +2287,19 @@ def enrichment_record(
     base_check: Mapping[str, Any] | None,
     verification: Mapping[str, Any],
     writer: str,
+    judge: Mapping[str, Any] | None = None,
 ) -> DescriptionEnrichment:
     """The public record of a verified enrichment: every appended sentence's class, verdict, the
     numbers its markers carry and the sha256 of each verified quote; `verification` is the site's
     verification record (`apply_verification`, run with the same `base`), whose verifiers and whose
-    last round's `text_sha256` - the whole new text - the record names."""
+    last round's `text_sha256` - the whole new text - the record names. `judge` is the evidence's O23
+    record, as in `check_record`."""
     if composed.description is None:
         raise WcError("nothing was appended: there is no enrichment record")
     if verification["status"] != VerifyStatus.VERIFIED.value:
         raise WcError(f"an enrichment is published only verified, not {verification['status']!r}")
     rounds = verification["rounds"]
+    dropped = [] if judge is None else sorted(judge_drops_of(judge))
     return DescriptionEnrichment(
         run=run,
         writer=writer,
@@ -2072,6 +2323,7 @@ def enrichment_record(
         desc_sha256=M.text_sha256(composed.description),
         verifiers=tuple(r["answered_by"] for r in rounds),
         verified_sha256=rounds[-1]["text_sha256"],
+        judged={"decision": O23_DECISION, "dropped": dropped} if dropped else None,
     )
 
 
@@ -2199,10 +2451,11 @@ def enrichment_pair_problems(
         return [f"the enrichment record does not read: {exc}"]
     if record.desc_sha256 != digest:
         problems.append("the enrichment record's desc_sha256 is not the sha256 of the description")
-    if record.verified_sha256 != digest:
+    if (record.verified_sha256 != digest) != (record.judged is not None):
         problems.append(
             "the enrichment record's verified_sha256 is not the sha256 of the description: the "
-            "served text is not the one its verifier confirmed"
+            "served text is not the one its verifier confirmed (and it is, exactly when no judge "
+            "dropped a sentence of it: O23)"
         )
     if CHECK_KEY in raw:
         problems.append(
@@ -2286,6 +2539,7 @@ def enrichment_evidence_problems(
     problems.extend(verification_problems(evidence, description))
     if description is None:
         return problems
+    problems.extend(dispute_problems(evidence))
     raw = dict(raw_data or {})
     if raw.get(M.CITATIONS_KEY) != [dict(c) for c in composed.citations]:
         problems.append("the citations are not the base's and the pages of the verified quotes")
@@ -2301,6 +2555,7 @@ def enrichment_evidence_problems(
             base_check=detail["base_check"],
             verification=evidence[VERIFICATION_KEY],
             writer=evidence["checker"],
+            judge=evidence.get(JUDGE_KEY),
         )
     except (KeyError, TypeError, ValueError) as exc:
         return [*problems, f"the enrichment record does not read: {exc}"]
@@ -2319,6 +2574,20 @@ def enrichment_evidence_problems(
     ):
         problems.append("the provenance's added list is not the evidence's appended sentences")
     return problems
+
+
+def dispute_problems(evidence: Mapping[str, Any]) -> list[str]:
+    """Owner decision D21: a text enriched on a dispute brief names both positions, or it is not
+    written - whoever dropped the other one, the import, a verifier or the judge."""
+    if evidence[ENRICH_EVIDENCE_KEY]["dispute"] is None:
+        return []
+    decisions, _ = decisions_of(evidence)
+    classes = classes_of(evidence)
+    kept = {classes[d.n] for d in decisions if d.kept}
+    missing = sorted({DISPUTE_A, DISPUTE_B} - kept)
+    if not missing:
+        return []
+    return [f"a disputed site's text without {missing}: it names both or stays as it was (D21)"]
 
 
 def _enriched_disclosure_problems(provenance: Any, checker: str) -> list[str]:

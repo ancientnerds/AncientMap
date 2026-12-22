@@ -430,10 +430,19 @@ def wc_batches(
         decided = wc_cli.o23_approvals(paths)
     except wc_cli.WcRunError as exc:
         raise SystemExit(str(exc)) from None
-    print(
-        "pilot passed: "
-        + ", ".join(f"{a['run']} (RESULT.json sha256 {a['result_sha256']})" for a in approvals)
-    )
+    piloted = [a for a in approvals if "decision_sha256" not in a]
+    if piloted:
+        print(
+            "pilot passed: "
+            + ", ".join(f"{a['run']} (RESULT.json sha256 {a['result_sha256']})" for a in piloted)
+        )
+    # lane WN's second contract (decision O32): every text judged, the judge's record the approval
+    for a in approvals:
+        if "decision_sha256" in a:
+            print(
+                f"every text judged, written on decision O32: {a['run']} (O32.json sha256 "
+                f"{a['decision_sha256']}, RESULT.json sha256 {a['result_sha256']})"
+            )
     # a chunk whose sampled judge failed, written on the recorded decision O23 (`wc/cli.py
     # judge-drops`): the judge's WRONG and UNSUPPORTED kept sentences dropped, incoherent sites out
     for a in decided:
@@ -540,7 +549,8 @@ def wc_chain(
 LANE_N_FILE = "api/services/description_provenance.py"
 LANE_N_MARK = "NO_LICENCE_LANES"
 #: A planned text is lane N's when its recorded old marking is one of these: a site that had none
-#: (`Marking.NONE`) or whose text lane WN wrote (`Marking.WEB`; the text it is asked again stays N's).
+#: (`Marking.NONE`) or whose text lane WN wrote (`Marking.WEB`; the text it is asked again stays N's,
+#: and a text that replaces another one is N's too: `wc4.written_marking`).
 LANE_N_MARKINGS = frozenset({WC4.Marking.NONE.value, WC4.Marking.WEB.value})
 API_ROOT_URL = "http://localhost:8000/"
 #: The repository whose history says which commit carries the lane-N change (the checkout the gate
@@ -1295,7 +1305,7 @@ def _run(
     site_ids = [site.site_id for batch in batches for site in batch.sites]
     print(f"group {group.value} | {source} | apply root {apply_root} | {len(batches)} batches")
     if group is W4.Group.WC and any(
-        outcome.evidence["marking"]["old"] in LANE_N_MARKINGS
+        WC4.written_marking(outcome.evidence["marking"]) in LANE_N_MARKINGS
         for batch in batches
         for outcome in wc_outcomes[batch.batch_id].values()
     ):

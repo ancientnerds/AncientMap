@@ -19,3 +19,9 @@
 2026-12-22T00:14:39Z wb-shorts-c3-2026-12-22 exported write: 229 questions
 2026-12-22T00:18:51Z wb-shorts-c1-2026-12-21 imported check2: {"answers": 5, "canaries": 2, "stage": "check2"}
 2026-12-22T00:18:58Z wb-shorts-c1-2026-12-21 exported verify: 190 questions
+2026-12-22T00:43:33Z wb-shorts-c3-2026-12-22 imported write: {"answers": 229, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-22T00:43:39Z wb-shorts-c3-2026-12-22 exported rate: 229 questions
+2026-12-22T00:48:40Z wb-shorts-c2-2026-12-22 imported write: {"answers": 229, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-22T00:48:46Z wb-shorts-c2-2026-12-22 exported rate: 229 questions
+2026-12-22T00:55:07Z wb-shorts-c3-2026-12-22 imported rate: {"answers": 229, "best_below_floor": 2, "diversity_failures": 0, "stage": "rate"}
+2026-12-22T00:55:11Z wb-shorts-c3-2026-12-22 exported check: 227 questions

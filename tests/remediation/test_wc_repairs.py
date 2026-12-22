@@ -336,7 +336,17 @@ def test_the_wn_question_names_the_sites_english_wikipedia_title_and_wikidata_it
     run.mkdir()
     C.cmd_read(run, runner=FX.ReadRunner([WX.wn_row(WX.SITE_N)]))
     handoff = tmp_path / "wn-w"
-    C.cmd_export(run, handoff, batch_size=5, exclude=None, after=[], pilot=None, seed=None, wn=True)
+    C.cmd_export(
+        run,
+        handoff,
+        batch_size=5,
+        exclude=None,
+        after=[],
+        pilot=None,
+        seed=None,
+        wn=True,
+        wn_contract=1,
+    )
     (line,) = OH.manifest(handoff)
     prompt = (handoff / line["prompt_path"]).read_text(encoding="utf-8")
     assert "Wikidata item: Q1195938" in prompt

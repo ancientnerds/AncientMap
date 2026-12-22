@@ -705,11 +705,12 @@ def _validate_wc_sites(rows: Sequence[Row4]) -> None:
         # disclosure that marking requires (the review of 2026-09-26: required, not only checked)
         marking = evidence["marking"]
         problems = (
-            wc4.wc_problems(left, new, marking=marking["old"])
+            wc4.wc_problems(left, new, marking=wc4.written_marking(marking))
             + wc4.old_marking_problems(marking, evidence["checked"], old)
             + wc4.disclosure_problems(marking, left, new)
+            + wc4.replacement_problems(evidence, left)
             + wc4.verification_problems(evidence, left)
-            + _phase4_problems(marking["old"], evidence, left, old, new)
+            + _phase4_problems(wc4.written_marking(marking), evidence, left, old, new)
         )
         if problems:
             raise W.WriteRefused(f"{site_id}: " + "; ".join(problems))
@@ -771,12 +772,14 @@ def _enriched_problems(
     * the provenance it leaves is exactly the one derived again from the old `raw_data` and the
       evidence: a Phase-4 text keeps the old provenance whole - attribution, sources, the verbatim
       spans - and adds the appended sentences to `added`; a March text and a lane-N text name the
-      write that appended in their `ai_system`."""
+      write that appended in their `ai_system`;
+    * a text enriched on a dispute brief names both positions (`wc4.dispute_problems`, D21)."""
     record = (new or {}).get(wc4.ENRICH_KEY)
     problems = []
     if not isinstance(record, dict) or record.get("writer") != evidence["checker"]:
         problems.append("the enrichment record's writer is not the evidence's checker")
     try:
+        problems.extend(wc4.dispute_problems(evidence))
         problems.extend(wc4.enrichment_base_problems(evidence, old))
         decisions, quotes = wc4.decisions_of(evidence)
         base = wc4.base_of(evidence)
@@ -1943,18 +1946,23 @@ def _wc_invariants(label: str) -> list[str]:
         f"(u.raw_data -> (CASE WHEN {enriched} THEN {W._sql_text(wc4.ENRICH_KEY)} "
         f"ELSE {W._sql_text(wc4.CHECK_KEY)} END))"
     )
+    # decision O34: a new text over a stored one is lane N's (`wc4.written_marking`), never a clear
+    replaced = f"(p.evidence -> 'marking') ? {W._sql_text(wc4.REPLACED_KEY)}"
     # decision O23: a text the sampled judge's drops shortened is not the one its verifier confirmed;
     # only a check record that names the O23 drops, beside a plan row whose evidence names O23, is
-    # served with a verified_sha256 of its own (COALESCE: a missing key is no exemption)
-    o23 = W._sql_text(wc4.O23_DECISION)
+    # served with a verified_sha256 of its own (COALESCE: a missing key is no exemption). Decision O32
+    # (lane WN, every text judged) is exempt the same way: the record and the evidence name the same
+    # decision, and the text is the one the judge read, less the judge's drops (`wc4`)
+    decisions = ", ".join(W._sql_text(d) for d in sorted(wc4.JUDGE_DECISIONS))
+    named = f"({record} -> {W._sql_text(wc4.JUDGED_KEY)} ->> 'decision')"
     judged = (
-        f"COALESCE(({record} -> {W._sql_text(wc4.JUDGED_KEY)} ->> 'decision') = {o23} "
-        f"AND (p.evidence -> {W._sql_text(wc4.JUDGE_KEY)} ->> 'decision') = {o23}, false)"
+        f"COALESCE({named} IN ({decisions}) "
+        f"AND (p.evidence -> {W._sql_text(wc4.JUDGE_KEY)} ->> 'decision') = {named}, false)"
     )
     return [
         "    -- invariant 5 (WC): the check record's (an enrichment's: the enrichment record's)",
         "    -- desc_sha256 and verified_sha256 are the sha256 of the description; a record that",
-        "    -- names the sampled judge's drops (decision O23) keeps the verified text's sha256",
+        "    -- names the judge's drops (decision O23, O32) keeps the verified text's sha256",
         "    SELECT count(*) INTO bad",
         f"      FROM {PLAN_TABLE} p JOIN unified_sites u ON u.id = p.site_id",
         "     WHERE p.column_name = 'raw_data'",
@@ -1965,14 +1973,15 @@ def _wc_invariants(label: str) -> list[str]:
         "",
         "    -- invariant 6 (WC): a provenance beside a checked text hashes it and is the lane the",
         "    -- recorded marking calls for (L for a March text, N for a lane-WN text, the old lane for",
-        "    -- a Phase-4 text, E for an enriched one); a cleared description leaves none of the WC",
-        "    -- keys in raw_data.",
+        "    -- a Phase-4 text, E for an enriched one, N for a text that replaced another, which is",
+        "    -- there and carries it); a cleared description leaves none of the WC keys in raw_data.",
         "    SELECT count(*) INTO bad",
         f"      FROM {PLAN_TABLE} p JOIN unified_sites u ON u.id = p.site_id",
         "     WHERE p.column_name = 'raw_data' AND (",
         "           (u.raw_data ? '_description_provenance' AND (",
         "               (u.raw_data -> '_description_provenance' ->> 'lane') IS DISTINCT FROM",
-        "                   CASE p.evidence -> 'marking' ->> 'old'",
+        f"                   CASE CASE WHEN {replaced} THEN 'web'",
+        "                        ELSE p.evidence -> 'marking' ->> 'old' END",
         "                       WHEN 'none' THEN 'N' WHEN 'web' THEN 'N'",
         "                       WHEN 'phase4' THEN CASE",
         f"                           WHEN {enriched} THEN {W._sql_text(wc4.ENRICHED_LANE)}",
@@ -1982,6 +1991,8 @@ def _wc_invariants(label: str) -> list[str]:
         "                       ELSE 'L' END",
         "               OR (u.raw_data -> '_description_provenance' ->> 'desc_sha256')",
         f"                  IS DISTINCT FROM {digest}))",
+        f"        OR ({replaced} AND (u.description IS NULL",
+        "            OR (u.raw_data ? '_description_provenance') IS NOT TRUE))",
         f"        OR (u.description IS NULL AND u.raw_data ?| ARRAY[{keys}]));",
         *_raise_if(f"{label}: % site(s) break the provenance or clear invariant"),
     ]
@@ -2342,7 +2353,7 @@ def invariant_problems(stored: Mapping[str, Any], rows: Sequence[Row4]) -> list[
     provenance = raw.get(M.PROVENANCE_KEY) if isinstance(raw, dict) else None
     site = stored.get("id")
     if rows and rows[0].group is Group.WC:
-        marking = rows[0].evidence["marking"]["old"]
+        marking = wc4.written_marking(rows[0].evidence["marking"])
         return [
             f"{site}: {problem}"
             for problem in wc4.wc_problems(stored.get("description"), raw, marking=marking)
