@@ -141,3 +141,13 @@
 2026-12-23T08:44:54Z wb-shorts-machrie-2026-12-23 judge exported: { "batches": { "judge-001": 1 }, "judge_questions": 1 }
 2026-12-23T08:45:01Z wb-shorts-last13-2026-12-23 imported check1: {"answers": 4, "canaries": 2, "stage": "check1"}
 2026-12-23T08:45:13Z wb-shorts-last13-2026-12-23 exported verify: 13 questions
+2026-12-23T09:00:47Z wb-shorts-machrie-2026-12-23 judge imported: {"cards": 1, "claims": 8, "contradicted": 0, "contradicted_unproven": 0, "disputed": 0, "pilot": "PASS", "supported": 8, "unproven": 0, "unproven_share": 0.0}
+2026-12-23T09:21:23Z wb-shorts-last13-2026-12-23 imported verify: {"answers": 13, "stage": "verify"}
+2026-12-23T09:21:25Z wb-shorts-last13-2026-12-23 exported rewrite-v: 5 questions
+2026-12-23T09:23:29Z wb-shorts-last13-2026-12-23 imported rewrite-v: {"answers": 5, "mechanical_failures": 0, "stage": "rewrite-v", "undrawable": 0}
+2026-12-23T09:23:31Z wb-shorts-last13-2026-12-23 exported check-v: 4 questions
+2026-12-23T09:24:43Z wb-shorts-last13-2026-12-23 imported check-v: {"answers": 4, "canaries": 2, "stage": "check-v"}
+2026-12-23T09:24:45Z wb-shorts-last13-2026-12-23 exported verify2: 3 questions
+2026-12-23T09:30:33Z wb-shorts-last13-2026-12-23 imported verify2: {"answers": 3, "stage": "verify2"}
+2026-12-23T09:30:35Z wb-shorts-last13-2026-12-23 outcomes: { "counts": { "accepted": 10, "kept description-defect-after-verify": 1, "kept failed-after-verify-rewrite": 1, "kept no-description": 19, "kept unproven-after-verify": 1 }, "description_defects": 2, "outcomes": 32, "sha256": "77f6646479859ad7bd7ae4d0ea534ce1797156398003fbe27a0cb721b29ae0e6" }
+2026-12-23T09:30:37Z wb-shorts-last13-2026-12-23 judge exported: { "batches": { "judge-001": 8, "judge-002": 2 }, "judge_questions": 10 }

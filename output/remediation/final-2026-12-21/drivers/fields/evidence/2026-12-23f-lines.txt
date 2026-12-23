@@ -1,0 +1,17 @@
+## 46da573c-31ab-4f88-85e3-56ecf56334be The Long Lane, Derbyshire
+reason: The road runs due west from Derby by Kirk Langley (latitude about 52.94, longitude about -1.6 to -1.62); the stored point lies about 27 km north of it. Which point stands for a road is the owner's choice; proposal: 52.94, -1.61 (source: https://her.derbyshire.gov.uk/Monument/MDR23145).
+
+## 03be9fbc-965c-4c56-8d33-11b954d78353 The Street, Derbyshire
+reason: The road runs from Buxton by Arbor Low and Pikehall to Longcliffe; the stored point lies about 10 km east of it. Proposal: SK 1649 6232 near Arbor Low, 53.157, -1.754 (source: https://en.wikipedia.org/wiki/The_Street_(Derbyshire)).
+
+## 14aacb74-9cd3-4766-b74b-4911d804c415 Welsh Road
+reason: The Welsh Road begins at Brownhills; the stored point is in Shrewsbury, some 60 km west of it. Which point stands for a drove road is the owner's choice (source: https://en.wikipedia.org/wiki/Welsh_Road).
+
+## b048a095-8e3e-41af-a715-e785e3a1a51d Roman Road from Silchester to Bath
+reason: The road runs west from Silchester; the stored point lies about 3.5 km east of the town. Proposal: the start of the road at Calleva, 51.357, -1.083 (source: https://en.wikipedia.org/wiki/Calleva_Atrebatum).
+
+## db85cd62-288f-4142-9cad-f15532e4fe26 Pannonian Limes
+reason: The Pannonian Limes runs along the Danube from Klosterneuburg to Belgrade; the stored point lies in central Serbia, about 90 km south of the river, and the country shown is Croatia. Which point and country stand for a frontier across five states is the owner's choice (source: https://en.wikipedia.org/wiki/Pannonian_Limes).
+
+## d7b8c0a6-0e25-4c12-b63e-1e7abd9af00f Aboriginal Sites of New South Wales
+reason: The entry stands for thousands of rock art sites; the point is the middle of the state, while the text speaks of rock shelters in the Sydney Basin. The entry is no single site (source: https://en.wikipedia.org/wiki/Aboriginal_sites_of_New_South_Wales).

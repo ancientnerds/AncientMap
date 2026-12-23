@@ -1,0 +1,27 @@
+0de3da9b-5aeb-45a2-8f72-31ac1ad74a13 in card run last13
+28163f7d-d85a-4fa6-ba08-c33cd62b1da8 text under repair (h3)
+2bb3d2fe-62b3-4d3f-b12f-e9bdee25f150 in card run last13
+37d8c068-dfb3-4fc5-a99e-a09c4aad18d3 text under repair (h3)
+3c1e886f-d77b-4d46-899b-2aaf26861a4d in card run last13
+3dd2041b-b858-4c3d-9f48-e1608c4e5887 in card run last13
+561ba9a0-09a5-4954-b137-f5c7dbdb0349 in card run last13
+5e0e44b0-b557-4ffe-9cc1-7db2d3e3ecfc card cleared by a truth run or after a text change
+6d16aa73-aa0a-4c85-bb33-79b2bb01c0ef text under repair (h3)
+7e88e3ce-568c-4cea-aa71-79713b290df1 in card run last13
+820bbc57-f448-4e1a-8912-d097977fd739 in card run last13
+86383b38-f1a1-4f04-9b7e-8a49c3495829 card cleared by a truth run or after a text change
+863e756a-6e77-4d6d-82d1-d22640bec0f4 in card run last13
+9c35081a-a345-4545-962d-d3aeeb2f2b0c in card run last13
+aaa12d23-d666-4a40-9f3c-17d861f4e143 in card run last13
+b777562e-098d-4091-988f-79fe2b58db6c text under repair (h3)
+baece784-4e12-4344-b9e4-bb4ed232ac3e text under repair (h3)
+c3c4e677-a96a-41bc-aea7-7a6882e8dd1a in card run last13
+c858e9e8-6b70-45b6-9771-9f1e20c6dfa3 text under repair (h3)
+c961d960-661c-4406-a645-4185684b4c89 in card run last13
+cc5d8fbd-741d-4da3-9ac4-c7bd797d4fd8 text under repair (h3)
+e2542533-42d1-450b-b96a-e3b9fe79086c text under repair (h3)
+e60fc487-9fb9-4e37-b590-4a035e591c7e text under repair (h3)
+f0a1dcca-8eb4-4c5a-b2ef-d90160d13d79 text under repair (h3)
+f56ab010-efda-4068-a979-f935d9ab521f text under repair (h3)
+fd94d469-92a0-4796-a7a8-64f925f01773 in card run last13
+fe268a4c-2d51-42f9-a00e-addd8fe217da text under repair (h3)

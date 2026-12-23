@@ -54,6 +54,10 @@ def main() -> int:
                 continue
             if w["aspect"] in (*TAKEN, *a.take) and w["site_id"][:8] not in a.hold and (w["result"] == "error" or key in a.also or (a.unclear and w["result"] == "unclear")):
                 found[w["site_id"]].append(w)
+    strange = [f"{w['site_id'][:8]} {sites[w['site_id']]['name']}: {w['claim'][:80]}" for points in found.values() for w in points
+               if w["aspect"] in ("card", "description") and (page := words(sites[w["site_id"]][w["aspect"]] or "")) and 2 * len(words(w["claim"]) & page) < len(words(w["claim"]))]  # fmt: skip
+    if strange:  # a reader wrote a finding under the wrong site (trial 1: the claim of Tutuveni under Tillya Tepe)
+        raise SystemExit("claims that do not stand on the page they are filed under, correct the answer file first: " + "; ".join(strange))
     known = SL.rows(a.run / "REVIEW.jsonl")
     last = {r["site_id"]: r for r in known}
     first = {r["site_id"]: r for r in SL.rows(SL.FIRST)}
@@ -81,8 +85,8 @@ def main() -> int:
                 aspects[aspect] = {"status": status, "claims": [*bad, *SL.confirmed_claims(first.get(sid), site, [c["claim"] for c in bad])]}
             else:
                 aspects.setdefault(aspect, {**notes[0], "status": status})
-        fresh.append({"site_id": sid, "name": site["name"], "round": 1, "batch_id": a.spot.name, "at": SL.now(), "by": f"spot check {a.spot.name}", "model": "claude-opus-5-6",
-                      "lane": SL.P.lane_of(site), "description_sha256": SL.P.sha(site["description"]), "card": site["card"], "handoff": a.spot.as_posix(), "aspects": aspects})  # fmt: skip
+        fresh.append({"site_id": sid, "name": site["name"], "round": max((r["round"] for r in known if r["site_id"] == sid), default=0) + 1, "batch_id": a.spot.name, "at": SL.now(), "by": f"spot check {a.spot.name}", "model": "claude-opus-5-6",
+                      "lane": SL.P.lane_of(site), "description_sha256": SL.P.sha(site["description"]), "card": site["card"], "handoff": a.spot.as_posix(), "read_at": SL.read_at(snapshot), "aspects": aspects})  # fmt: skip
     SL.common.write_jsonl(a.run / "REVIEW.jsonl", [*known, *fresh])
     print(json.dumps({"sites": len(fresh), "findings": dict(Counter(f"{x}:{v['status']}" for r in fresh for x, v in r["aspects"].items())), "left_out": dict(left_out)}))
     return 0

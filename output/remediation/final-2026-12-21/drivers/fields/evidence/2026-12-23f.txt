@@ -1,0 +1,120 @@
+## 08886555-0ddd-40e1-bfe7-0322a41079ea Dumat al-Jandal Wall - period_start: keep (stored -400), field_researcher:wd5s-r0-b0006
+quote: 3D reconstruction of the Late Iron Age walled oasis of Dumat al-Jandal, Arabia.
+  at https://www.biblicalarchaeology.org/daily/ancient-cultures/fortifying-arabia/
+reason: The excavators' own figure (Dumat al-Jandal Archaeological Project, from their Antiquity paper), reproduced by the Biblical Archaeology Society, dates the walled oasis, that is the rampart, to the Late Iron Age. This agrees with the 4th-2nd century BC on record from the French culture ministry's page, which shows no text to a plain request now. Wikipedia's 1st century CE rests on an older tourism-authority list that could not be read (429).
+second reader (adversarial:adv-r0-p001): confirm: The caption, from the excavators' own figure in Antiquity, dates the walled oasis of Dumat al-Jandal, that is the rampart, to the Late Iron Age; with the 4th-2nd century BC on record from the French mission this is the band 500 BC - 1 AD. The 1st century CE of Wikipedia rests on a tourism list.
+
+## 0931e87d-b91d-4632-91af-e85c5bdfb2f2 Glösa rock carvings - period_start: unresolved (stored -4000), field_researcher:wd5s-r0-b0006
+reason: Only short Wikipedia articles date the carvings, without a note for the date and against each other: about 5,000 years ago (English and Swedish articles on Glösa) and about 6,000 years ago (article on Alsen). The stored source of 1843-45 gives no date. Addresses tried at the county board, the municipality, Jamtli and the local heritage society returned no page or no text, so no register, museum or publication for the start was read.
+
+## 0d801018-7183-44a3-97e4-136aa8a374ce Guellayhuasin - period_start: held (stored 1200), adversarial:adv-r1-p001
+reason: adversarial unclear (round 1, adversarial:adv-r1-p001): The quote dates a pottery style (500-200 BC); the volume knows Guellayhuasin only by such sherds on the surface, calls the situation in Pasco 'poco clara' and leaves open whether the visible buildings are Formative. The same volume also adds the site to the exchange area it describes for the Late Formative (800-500 BC), which would put the start in the band before 500 BC, so -500 is possible but not settled. The paper on the site itself (Villar and Zuniga 2020) was not read. | the researcher decided replace '-500' (field_researcher:wd5s-r0-b0004): The culture ministry's volume says of this site ('Guellayhuasin, tres sitios monumentales que solo presentan cerámica del período Sajara Patac en superficie') that its surface shows only Sajara Patac pottery, and dates that pottery to the Final Formative, 500-200 BC; it also cites a paper titled 'Gu
+second reader (adversarial:adv-r1-p001): unclear: The quote dates a pottery style (500-200 BC); the volume knows Guellayhuasin only by such sherds on the surface, calls the situation in Pasco 'poco clara' and leaves open whether the visible buildings are Formative. The same volume also adds the site to the exchange area it describes for the Late Formative (800-500 BC), which would put the start in the band before 500 BC, so -500 is possible but not settled. The paper on the site itself (Villar and Zuniga 2020) was not read.
+
+## 1a877fee-91b8-46ad-bc9b-b94aba8fc197 Kenko, Puno - coordinates: unresolved (stored '-15.974831807428924, -69.80411073310516'), field_researcher:wd5s-r0-b0005
+reason: The national tourism inventory (MINCETUR ficha 5018, read whole) puts the site at Qenqo, Centro Poblado Ccopamaya, 18 km east of the town of Acora and facing Lake Titicaca, but prints no coordinates; Wikipedia and Wikidata give none either. The only printed point is Grokipedia's 15.97 S 69.63 W, an estimate it derives from the distance to Acora, which is no source. The stored point lies on the town of Acora, not on the site.
+
+## 1bc1ab56-9d6f-478e-a4aa-76bdd91f61ee Quriwayrachina, Ayacucho - coordinates: unresolved (stored '-14.52276197344857, -74.0136375738775'), field_researcher:wd5s-r0-b0005
+reason: Wikipedia puts the two platforms near the mountain Inka Pallanka in Carmen Salcedo District and prints no point for them; Wikidata has none. The stored point is that of the mountain. The Grokipedia page describes a namesake in Chungui, La Mar, and the Kiddle page the one in La Convención.
+
+## 2b060651-4865-490c-8eb1-993a80533c26 Aguateca - coordinates: keep (stored '16.3952089137115, -90.20427341775269'), field_researcher:wd5s-r0-b0003
+quote: Latitude: 16.395290N Longitude: 90.20463W
+  at https://www.megalithic.co.uk/article.php?sid=34998
+reason: The Megalithic Portal gives the ruins a point some 40 m from the stored one; English Wikipedia (16 23 41.92 N, 90 12 15.49 W) and the Mayan Ruins Website (16 23 35 N, 90 12 25 W) agree within about 0.4 km. The point 2.5 km away in Wikidata, imported from German Wikipedia, stands alone.
+second reader (adversarial:adv-r1-p001): confirm: The Megalithic Portal prints 16.39529, -90.20463 for these ruins, about 40 m from the stored point, and the Mayan Ruins Website gives its own GPS reading 16d 23' 35" N, 90d 12' 25" W, some 0.4 km away. The rival point 16/24/43 N, 90/11/18 W stands in the German and Spanish Wikipedia articles, and the German one names no source for it; no page read outside Wikipedia supports it.
+
+## 4e168b2a-9dd9-45ee-b569-c126d7e37faa Roman Temple Temnin - period_start: keep (stored -500), field_researcher:wd5s-r0-b0004
+quote: The village is famous for its Roman nymphaeum which is close to the spring of Ain el-Jobb.
+  at https://en.wikipedia.org/wiki/Temnin_el-Foka
+reason: The article, which cites Taylor's The Roman Temples of Lebanon, calls the monument a Roman nymphaeum; it is the same building the stored source describes. No page read gives a year or century for its construction, so the period word dates it.
+second reader (adversarial:adv-r0-p001): confirm: The article's section on this monument calls it a Roman nymphaeum and cites Taylor's The Roman Temples of Lebanon; read whole, it gives no year or century for the building. Roman rule in Lebanon begins in the 1st century BC, so the period word falls in the band 500 BC - 1 AD.
+
+## 64b2e0cd-cd66-4612-802e-d0789d8f8b14 Said Qala Tepe - coordinates: unresolved (stored '31.631140957845208, 65.73780762488191'), field_researcher:wd5s-r0-b0001
+reason: The site table of the PLOS ONE survey of the Kandahar region (supplement S1) lists Said Qala Tepe first (K001), and the first entries of its Long. and Lat. columns are 65.5795897 and 31.5520628, about 17 km from the stored point. The PDF prints the two values in separate columns, so no single passage holds the point and it cannot be quoted as the rules require. The English, German and Pashto articles, Wikidata and the text of the PLOS article give no point. The owner can take 31.5520628, 65.5795897 from that table by hand.
+
+## 678f0897-ca66-404c-a678-7255000117ac Stilos - Archaeological Site - period_start: keep (stored -4500), field_researcher:wd5s-r0-b0003
+quote: The settlement is believed to have been founded in the early Minoan times
+  at https://www.incrediblecrete.gr/en/place/vaulted-tomb-of-stilos/
+reason: The Region of Crete's page, signed by two archaeologists, dates the founding of the settlement to Early Minoan times; the Late Minoan tholos tomb is a later part of the site. Early Minoan is filed in the stored band 4500 - 3000 BC, so the band stands; no page gives 4500 BC as a year.
+second reader (adversarial:adv-r0-p001): confirm: The Region of Crete's page, signed by two archaeologists, says the settlement beside the Stylos tomb is believed to have been founded in early Minoan times. Early Minoan begins shortly before 3000 BC, so the band 4500 - 3000 BC is the one in which the period begins; -4500 is only its edge.
+
+## 69fb2e9b-8dda-4cfa-b5de-63ce3015c978 Mawk'allaqta, Melgar - coordinates: unresolved (stored '-14.479709120844728, -70.64111110429936'), field_researcher:wd5s-r0-b0005
+reason: The one printed point, Wikidata's 14°28'36"S 70°38'14"W, falls on the town of Nuñoa, while the thesis named in the finding puts the site in the community of Kajsili, so it is the town's point and not the site's. The register record behind the article (MINCETUR ficha 470) could not be read (connection reset, twice), which is no finding. The aroundus page is about the namesake in Paccaritambo.
+
+## 792dd8d0-be86-45d9-9cfd-bfc7da7c0082 Boundary Stones, Ukraine - coordinates: keep (stored '48.21267, 32.03824'), field_researcher:wd5s-r0-b0006
+quote: Latitude: 48.212670N Longitude: 32.038240E
+  at https://www.megalithic.co.uk/article.php?sid=60594
+quote: 48.212667° N, 32.038433° E
+  at https://funtime.com.ua/art-and-culture/mezhovi-kameni
+reason: The Megalithic Portal's record of the stones and a Ukrainian page on the monument both print the stored point for the stone rows themselves. Wikidata and the Ukrainian article print a point 4.6 km further north that, by the review's finding, nearly coincides with the village of Nechaivka, near which the article only says the stones lie.
+second reader (adversarial:adv-r0-p001): confirm: Two pages on the stone rows themselves print this position, with slightly different last digits (48.21267, 32.03824 and 48.212667, 32.038433). The rival point 4.6 km north nearly coincides, by the review's own finding, with the village of Nechaivka.
+
+## 7c97de3a-0401-4cd9-892a-79450990b3ce Cromlech of Little St Bernard Pass - period_start: unresolved (stored -3000), field_researcher:wd5s-r0-b0003
+reason: The heritage page of the Aosta Valley region says the date of construction is not established and that recent soundings on both sides gave nothing for a sure dating; German Wikipedia calls the epoch undeterminable, Italian Wikipedia gives 3000 BC only for cromlechs as a class. English Wikipedia's Iron Age date from coin finds cites no publication, so it does not carry a start.
+
+## 86383b38-f1a1-4f04-9b7e-8a49c3495829 Casteddu di Puzzonu - coordinates: unresolved (stored '41.62183509753449, 8.97425252735785'), field_researcher:wd5s-r0-b0003
+reason: The Wikidata item, the English and French Wikipedia articles and the Gallia Prehistoire paper (which describes Punta di Casteddu, just east of the Cauria plateau) were read; none prints a point for the site. The paper names Puzzonu separately, in the Alta Rocca, so even the identity of the record with Punta di Casteddu is open. The stored point is the town of Sartene, not a sourced site point.
+
+## a16a45df-5e26-47da-838d-e61f63826f21 Clava Cairns of Aviemore - period_start: keep (stored -4000), field_researcher:wd5s-r0-b0006
+quote: dating from the late Neolithic or early Bronze Age (fourth to third millennia BC)
+  at https://portal.historicenvironment.scot/designation/SM889
+reason: Historic Environment Scotland's schedule entry for the Aviemore cairn itself, which is the stored point, dates it to the fourth to third millennia BC, so the start is the fourth millennium. The Highland HER (MHG3129) also files it as Neolithic, 4000 to 2401 BC. The 'about 4,000 years old' of the finding is said of the cairns at Balnuaran of Clava, another site.
+second reader (adversarial:adv-r0-p001): confirm: Historic Environment Scotland's schedule entry for the Aviemore cairn itself, the stored point, dates it to the fourth to third millennia BC, so the start is the fourth millennium, -4000. The 'about 4,000 years old' of the finding is said of the cairns at Balnuaran of Clava.
+
+## a3b55317-bae1-42b5-9c64-477749bdc2d5 Huamboy - coordinates: keep (stored '-16.435592, -72.529571'), field_researcher:wd5s-r0-b0004
+quote: 8 181 271 N y 763 804 E
+  at https://www.turismoperuano.com/conjunto-arqueologico-huamboy-arequipa
+reason: The inventory entry for the archaeological complex prints this UTM point, which in zone 18 south is the stored point, and its route (55 km by road from Camana, then 8 km on foot) fits a place well inland. The other point, 25 km away near Camana, belongs to a Wikidata item for the mountain.
+second reader (adversarial:adv-r0-p001): confirm: The inventory entry for the archaeological complex itself prints UTM 8 181 271 N, 763 804 E, which in zone 18 south is the stored point; its route (55 km by road from Camana to Socso, then 8 km on foot) fits a place inland, not the district's point near the coast.
+
+## ab2ae6ec-ad7c-469b-a03d-b925beaaa21a Whirlow Hall Farm - period_start: unresolved (stored -350), adversarial:adv-r0-p001
+reason: adversarial reject (round 0, adversarial:adv-r0-p001): The same sentence of the heritage trail gives an age: the settlement has existed at Whirlow 'from at least 2,500 years ago', which is about 500 BC. Where the page states an age, the bare period word 'iron age' with its band year -1500 is no answer; nothing in the page puts the farm settlement at 1500 BC. | the researcher decided replace '-1500' (field_researcher:wd5s-r0-b0002): The heritage trail by the excavators, Archaeological Research Services, says that a large pit with Iron Age pottery shows a farming settlement at Whirlow; it adds 'at least 2,500 years ago', but the PDF's two columns run into each other there, so that year cannot be quoted in one passage. The 350 BC
+second reader (adversarial:adv-r0-p001): reject: The same sentence of the heritage trail gives an age: the settlement has existed at Whirlow 'from at least 2,500 years ago', which is about 500 BC. Where the page states an age, the bare period word 'iron age' with its band year -1500 is no answer; nothing in the page puts the farm settlement at 1500 BC.
+
+## acb24767-be50-43e6-8ef9-10ff2f9e810a Runayoc - coordinates: unresolved (stored '-13.604170574703312, -75.35322146198747'), field_researcher:wd5s-r0-b0005
+reason: Wikipedia and Wikidata print no point for the ruins on the mountain Runayoc at about 3,400 m; the register record behind the article (MINCETUR ficha 4406) could not be read (connection reset, twice), which is no finding. The stored point is that of the town of Huaytará.
+
+## b10bc2a8-f979-4096-a3e2-2e9c88c814ef Broomfield Camp - coordinates: held (stored '51.08257520819186, -3.119857087460959'), adversarial:adv-r1-p001
+reason: adversarial unclear (round 1, adversarial:adv-r1-p001): The list prints this point for the camp, but it lies about 0.4 km west-north-west of the point Wikipedia gives for Broomfield village (51.081, -3.114), while the camp's own article puts it 0.6 miles south-east of the village. Both statements come from Wikipedia, and the Historic England record refused the request (HTTP 403), so no source read settles which is right. | the researcher decided keep '51.0824, -3.1199' (field_researcher:wd5s-r0-b0001): The Somerset list gives this point in the row of Broomfield Camp (Higher Castles enclosure), 0.02 km from the stored one. The article's text puts the camp south-east of the village while the point lies west of it; the Somerset HER and Historic England records that could settle the direction could no
+second reader (adversarial:adv-r1-p001): unclear: The list prints this point for the camp, but it lies about 0.4 km west-north-west of the point Wikipedia gives for Broomfield village (51.081, -3.114), while the camp's own article puts it 0.6 miles south-east of the village. Both statements come from Wikipedia, and the Historic England record refused the request (HTTP 403), so no source read settles which is right.
+
+## b427d092-8349-4f90-b2e9-6fb6036fb3e2 Serdica - period_start: unresolved (stored -7000), field_researcher:wd5s-r0-b0001
+reason: No reliable page read dates the start of Serdica. The 7000 BC of the Sofia article is habitation of the area, not of this city. The English Serdica article gives only a first mention (1st century BC) and the Roman conquest (29 BC), the Princeton Encyclopedia says 'an ancient Thracian center' without a date, the Bulgarian article mentions a Thracian settlement without a date. The 8th century BC of the Russian and Ukrainian articles and the 4th century BC of the Italian infobox carry no publication. The stored -7000 is therefore unsupported.
+
+## b777562e-098d-4091-988f-79fe2b58db6c Snowden Crags - period_start: unresolved (stored -4500), field_researcher:wd5s-r0-b0002
+reason: The only dating found is the word 'prehistoric' in a short Wikipedia stub that cites no publication for it; its references for the circle and the cairns are posts of a personal blog (The Northern Antiquarian), which were read and give no date for them either. No register or scholarly page that dates the site was found.
+
+## bd8def7d-14df-4ba8-902f-a2ba0d93fdd6 Nympsfield Long Barrow - period_start: keep (stored -4500), field_researcher:wd5s-r0-b0002
+quote: Constructed in the Neolithic period, it has long been surrounded by legends and bizarre stories
+  at https://www.english-heritage.org.uk/visit/places/nympsfield-long-barrow/history/
+reason: English Heritage, the guardian of the monument, dates its construction to the Neolithic and gives no year. The 'around 2800 BC' of Wikipedia is not taken: it rests on a walking guide, and English Heritage reports later Neolithic pottery already in the blocking that closed the tomb.
+second reader (adversarial:adv-r0-p001): confirm: English Heritage, guardian of this very barrow, says it was constructed in the Neolithic, and reports later Neolithic pottery already in the blocking of the entrance; that fits the band 4500 - 3000 BC. The 2800 BC of Wikipedia rests, by the researcher's reading, on a walking guide.
+
+## be92ce6c-0c0e-43da-b5b8-be9137f0e151 Pachat'aqa - period_start: unresolved (stored -1764), adversarial:adv-r1-p001
+reason: adversarial reject (round 1, adversarial:adv-r1-p001): The only basis for 1764 BC is an astronomical calculation passed on by a short Wikipedia article, not a dating of the monument's remains. The German article, citing J. J. Christie's book of 2015, calls the chronology open: the literature takes the site for Inca, Trimborn assigned such monuments to the Aymara culture, and a pre-Inca origin is only possible. A single year in the second millennium BC is therefore not established as the start of this site. | the researcher decided keep '-1764' (field_researcher:wd5s-r0-b0001): The article gives this observatory a date of about 1764 BC, from calculations by Bolivia's Institute of Cosmic Physics, and cites the Bolivian vice-ministry of cultures for it. It is an astronomical estimate; the German article (after J. J. Christie) calls the chronology open and a pre-Inca origin p
+second reader (adversarial:adv-r1-p001): reject: The only basis for 1764 BC is an astronomical calculation passed on by a short Wikipedia article, not a dating of the monument's remains. The German article, citing J. J. Christie's book of 2015, calls the chronology open: the literature takes the site for Inca, Trimborn assigned such monuments to the Aymara culture, and a pre-Inca origin is only possible. A single year in the second millennium BC is therefore not established as the start of this site.
+
+## c7a242e3-1638-4260-82da-ec130f9cc023 Salamgarh - period_start: unresolved (stored -300), field_researcher:wd5s-r0-b0004
+reason: The only date found, a fort believed to be built by Chandragupta Maurya in 300 BC, stands in a Wikipedia stub that cites a newspaper column, and the article on Jalalpur Jattan gives it as a belief of local historians. No register, museum or scholarly page that dates the fort was read; the NIHCR book on forts could not be opened.
+
+## dca491e4-5192-4fba-8ac2-d501cd6b138f Ponte de Gimonde - period_start: unresolved (stored -218), adversarial:adv-r0-p001
+reason: adversarial reject (round 0, adversarial:adv-r0-p001): The Roman origin rests only on weak pages: an English stub flagged for missing citations that cites a tourism portal, and one sentence without a source in the Portuguese article, which counts the six arches as medieval work. The heritage record (SIPA) it links timed out, so no citable source dates a Roman bridge here. | the researcher decided keep '-500' (field_researcher:wd5s-r0-b0005): Both articles call the bridge itself Roman in origin; the page of the intermunicipal community Terras de Trás-os-Montes likewise believes the first bridge was built during the Romanization of the region, as part of the Via XVII. No page read gives a year, so the period word dates it; the arches seen
+second reader (adversarial:adv-r0-p001): reject: The Roman origin rests only on weak pages: an English stub flagged for missing citations that cites a tourism portal, and one sentence without a source in the Portuguese article, which counts the six arches as medieval work. The heritage record (SIPA) it links timed out, so no citable source dates a Roman bridge here.
+
+## dfc745b9-b361-4d9e-9f95-90bb2237c66d Lynford Quarry - coordinates: unresolved (stored '52.50841810333876, 0.655670895430411'), field_researcher:wd5s-r0-b0002
+reason: No readable page prints the quarry's point. Wikipedia and Wikidata give none, the Historic England, ScienceDirect and Archaeology Data Service pages refused the request, the tried address at Norfolk Heritage Explorer does not exist, and the reference TL 825 948 stands only on Grokipedia, an AI-written page that is not a source. It would lie about 2.7 km from the stored point, which marks Mundford village.
+
+## ed3e4264-7d20-4bbc-ba73-2d11563f2006 Carrock Fell - period_start: unresolved (stored -1500), field_researcher:wd5s-r0-b0001
+reason: The Atlas of Hillforts calls the enclosure unexcavated and undated and possibly earlier than Iron Age; Internet Archaeology 26 says its date has not been fully resolved and reports a proposed Neolithic context (Pearson and Topping 2002). The 'Iron Age hill fort' of the Wikipedia article on the fell is contradicted by both, so no source dates the start.
+
+## ed8ffc34-ab81-4b4d-b852-ae20205fb2b5 Cova Negra - coordinates: keep (stored '38.96522115326147, -0.4962280881174268'), field_researcher:wd5s-r0-b0006
+quote: 38.965046; -0.496271
+  at https://en.wikipedia.org/wiki/Cova_Negra
+reason: The English article prints the cave's point within a few metres of the stored one. The Spanish and Catalan articles and Wikidata print 38.9669, -0.4752, 1.8 km further east, but the same articles place the cave at the Estret de les Aigües, whose own Catalan article gives 38.965, -0.4906, about 0.5 km from the stored point and 1.4 km from theirs; so the stored point fits the described place.
+second reader (adversarial:adv-r1-p001): confirm: The English article prints this point for the cave, and the described place supports it: the Xativa tourism office puts the cave at a meander of the Albaida in the river's narrow valley, and the Catalan article on that gorge, the Estret de les Aigues, gives it a length of barely a kilometre at 38.965, -0.4906, about 0.5 km from the stored point. The rival point 38.9669, -0.4752 lies some 1.35 km east of the gorge's point, beyond a gorge of that length.
+
+## ef5738eb-4e38-442e-b64e-7a4d8d469f38 Khichuqaqa - coordinates: unresolved (stored '-13.305401611093284, -72.11793219082868'), field_researcher:wd5s-r0-b0005
+reason: Wikipedia and Wikidata name only the district and the mountain Kapuliyuq at about 3,160 m and print no point; the other linked pages are about other rock art sites or could not be read. The article's reference (R. Hostnig on Inca rock paintings of Cusco) is cited without an address. The stored point is that of the town of Urubamba.
+
+## f3fa78cb-e363-43e8-971e-954d4e9f9b27 Whelpley Hill - period_start: unresolved (stored -1500), field_researcher:wd5s-r0-b0002
+reason: The Atlas of Hillforts states under Dating Evidence 'The site is undated' and marks its period as unknown. The late Bronze Age ringwork it mentions is only a suggestion drawn from size and shape, which the same record does not accept as a date. No other page read dates the site.

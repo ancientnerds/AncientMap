@@ -1,0 +1,127 @@
+Points the geography check of 23 December 2026 found on a modern town, for which no page prints the site's own point.
+
+## 9230af4b-1e48-4628-ab38-3ed4d44200d7 Campu di Bonu
+reason: Our point is the commune point of Bisinchi (42 28 45 N, 9 19 27 E on French Wikipedia), not one of the graves; no page opened says where Monte Castellare lies or how far the graves are from the village.
+stored: 42.4793407517162, 9.324123781371528 (France)
+page: https://en.wikipedia.org/wiki/Bisinchi
+quote: an archeological site on the northwestern slope of the Monte Castellare
+
+## cb688193-2ff5-4535-b1a7-af488587a451 Presa-Tusiu
+reason: Our point is the commune point of Altagène (41 42 26 N, 9 04 14 E on French Wikipedia), not the site; the excavation reports opened give no position, so the distance cannot be settled.
+stored: 41.70735833531642, 9.07067361386984 (France)
+page: https://en.wikipedia.org/wiki/Presa-Tusiu
+quote: It is located in the commune of Altagène.
+
+## 6a4de08f-3148-483b-8b5e-ac6ddbc1e8d8 Miramar
+reason: Our point is only the centre of the town Bolonchén de Rejón; the page read names the municipality but no point, so the true place of the ruins is not known.
+stored: 20.00422177538178, -89.74694635999448 (Mexico)
+page: https://theyucatantimes.com/2022/11/cave-painting-found-in-yucatan-frames-the-legacy-of-prehistoric-maya/
+quote: located near the archaeological zone of Miramar, in the municipality of Hopelchén, Campeche
+
+## 916b8b05-0c42-4af3-b05e-9be842a23c5b Buddhist Rock Carving in Manglawar
+reason: Our point is at the hamlet Kotkilai; the reliefs are spread over the valley (Kalkata 2 km southeast, Jahanabad 5 km northeast of Manglawar village), and the page prints no points to place ours among them.
+stored: 34.80835923228664, 72.43103056539427 (Pakistan)
+page: https://en.wikipedia.org/wiki/Buddhist_rock_carving_in_Manglawar
+quote: The site is situated about five-km North East of present Manglawar village
+
+## 3bdedec1-6321-4560-b986-2ce86b3b5c0d Llaqta Qulluy, Conayca
+reason: Our point is the centre of Conayca; the site is on a mountain 8 km and three hours on foot from its square (the page's route: 'Conayca-Llaccta-Qolloy A pie, 8 Km/3 hrs'), starting north-west towards Laria; no page read prints a point.
+stored: -12.519659092256909, -75.00700000433442 (Peru)
+page: https://www.turismoperuano.com/sitio-arqueologico-de-la-montana-llaqta-qolloy-huancavelica
+quote: Esta montaña se encuentra entre 4380 n.s.n.m. y 4500 n.s.n.m. a tres horas de la plaza principal de Conayca
+
+## 64137ead-762b-4621-a59c-5c7395ef4826 Pukara, Coporaque
+reason: Our point is the centre of Coporaque; the ruins lie beside the road from Chivay, how far from the village no page read says.
+stored: -15.627924337567897, -71.6477429196201 (Peru)
+page: https://en.wikipedia.org/wiki/Pukara,_Coporaque
+quote: walls lie on the left side of the road from Chivay to Coporaque
+
+## 6bedf225-fc80-4324-9f91-eaa70bdcc002 Llamachayuq Qaqa
+reason: Our point is the town of Combapata, about 1.2 km east of Ayamachay (Wikipedia: -14.10389, -71.44183), while the site lies west of Ayamachay, south of the village Huatucani in the ravine Waqhanwayq'o (rupestreweb.info); no point is printed.
+stored: -14.100912686396875, -71.43117510615764 (Peru)
+page: https://en.wikipedia.org/wiki/Llamachayuq_Qaqa
+quote: East of Llamachayuq Qaqa there is another site with rock art named Ayamach'ay.
+
+## 6dfdc2fb-802e-4193-b9c9-15684d50bea8 Waruq
+reason: Our point is that of Chavinillo village; no page read says where in the district the site lies.
+stored: -9.859004019356998, -76.60882490252315 (Peru)
+page: none
+
+
+## 82b9ba8e-bc9a-405a-afe2-fcb210a5d278 Llamachayuq
+reason: Our point is the town of San Jerónimo; Wikipedia's API gives -13.64933, -73.374, about 1 km west of it; whether that is the site near Lliupapuquio no page read shows.
+stored: -13.650912997294634, -73.36504291965836 (Peru)
+page: https://en.wikipedia.org/wiki/Llamachayuq
+quote: lies near Lliwpa Pukyu (Lliupapuquio) at a height of 3,449 metres
+
+## 9f5cf21d-173d-4387-bbf7-ac5b06ee134b Ñawpallaqta, Huanca Sancos
+reason: Our point is that of Carapo village; no page read says where in the district the site lies.
+stored: -13.836870801869278, -74.31564636013215 (Peru)
+page: none
+
+
+## acb24767-be50-43e6-8ef9-10ff2f9e810a Runayoc
+reason: Our point is the centre of Huaytará; the page puts the ruins about 3 km north of the town, at about 3,400 m; no page read prints a point.
+stored: -13.604170574703312, -75.35322146198747 (Peru)
+page: https://www.turismoperuano.com/restos-de-runayoc-huancavelica
+quote: Se encuentra a 3 Km. De la ciudad de Huaytarà, su ingreso es por camino de herradura
+
+## bee72fdb-a761-4a79-90ee-9e98d1d5ad75 Llaqta Qulluy, Vilca
+reason: Our point is that of Vilca village; no page read says where in the district the site lies.
+stored: -12.477221905342514, -75.18346781782762 (Peru)
+page: none
+
+
+## c54e678e-8662-42cd-8875-fc387cc19fad Llaqta Qulluy, Acoria
+reason: Our point is that of Acoria village; no page read says where in the district the site lies.
+stored: -12.642774363267133, -74.86160000433249 (Peru)
+page: none
+
+
+## c70fe2a7-a7d0-4b6e-b59d-b4d1510573bf Pusuquy Pata
+reason: Our point lies in the town of Huanta; no page read says where in the district the tombs lie (not opened: Valdez et al. 2001).
+stored: -12.939511772269016, -74.24740344480469 (Peru)
+page: none
+
+
+## ec64fd4c-0fa2-4932-9a75-6756b90aed5b Llaqta Qulluy, Tayacaja
+reason: Our point is the centre of Ahuaycha; the page puts the site on a mountain top at 3,960 m in another community, Llaqta Pata (Vista Alegre); neither the distance nor a point is printed.
+stored: -12.407221857396115, -74.89137854666461 (Peru)
+page: https://en.wikipedia.org/wiki/Llaqta_Qulluy,_Tayacaja
+quote: The site lies in the community of Llaqta Pata (Llaccta Pata), Vista Alegre, on top of the 3,960-metre-high (12,990 ft) mountain
+
+## ef5738eb-4e38-442e-b64e-7a4d8d469f38 Khichuqaqa
+reason: Our point is the centre of Urubamba; the page puts the site on the hill Capulliyoq above the community San José de Media Luna, 'a escasos 4 km del pueblo de Urubamba', about 1.5 km north of the road to Ollantaytambo; no point is printed.
+stored: -13.305401611093284, -72.11793219082868 (Peru)
+page: http://www.rupestreweb.info/incacusco.html
+quote: está localizado a 3160 msnm, a aproximadamente 1.5 km desde la carretera asfaltada Urubamba – Ollantaytambo, en dirección norte
+
+## facb2c7f-777a-4eb0-8036-731853847f07 Kunturmarka, Ayacucho
+reason: Our point is the centre of Huamanguilla; the site is in the settlement Condormarca of that district, whose distance the page does not print.
+stored: -13.01055198402555, -74.17311060806328 (Peru)
+page: https://busquedas.elperuano.pe/dispositivo/NL/2296928-1
+quote: ubicado en el Asentamiento Humano de Condormarca, distrito de Huamanguilla
+
+## a692e959-c6b4-45b5-96f6-65b82c883a35 Taliata
+reason: This page puts the fort under the town, the Taliata article only "near the present town"; no page read prints a point for the fort, ours is the town centre.
+stored: 44.46488296734281, 22.15234021401429 (Serbia)
+page: https://en.wikipedia.org/wiki/Donji_Milanovac
+quote: Donji Milanovac lies on remains of an 8000-year-old Mesolithic settlement of the Lepenski Vir, and of the ancient Roman town and castra of Taliata.
+
+## c432a566-45d9-4f37-9d53-58363a10dc8c Mihailovac
+reason: Our point is the centre of Vršac while the page says near Vršac; no page read tells where the site lies or how far off.
+stored: 45.116810519304664, 21.303344025690883 (Serbia)
+page: https://en.wikipedia.org/wiki/Mihailovac
+quote: Mihailovac is an archeological site and settlement near Vršac, Serbia.
+
+## 02a9d200-6a8f-40aa-92a1-79182e38c822 Las Capellanías
+reason: The only point found is in whole minutes and falls on the village of Cañaveral de León, as ours does; where in the municipality the necropolis lies was not found.
+stored: 38.016844174551835, -6.516602330491006 (Spain)
+page: https://en.wikipedia.org/w/index.php?title=Las_Capellan%C3%ADas&oldid=1325390101
+quote: 38°01′N 6°31′W
+
+## 3d68442a-8cd7-4679-8845-189db9470f27 Assiros Toumba
+reason: wave 23f wrote the mound's own point before this finding was imported; two readers confirmed it.
+quote: Latitude: 40.802700 Longitude: 23.020200
+page: https://topostext.org/place/408230UAss
+

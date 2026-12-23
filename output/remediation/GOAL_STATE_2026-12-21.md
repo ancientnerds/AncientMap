@@ -2,6 +2,22 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
+
+## Now (2026-12-23 09:15 UTC)
+
+- **Remarks round (`remarks-1`)**: about 1,300 remarks the fleets' agents had left (`drivers/fleet/PROBLEMS.jsonl`) were never
+  collected before; 16 agents checked them against today's pages. New findings: 184 sites (texts 106, cards 65, fields 59);
+  imported with `drivers/second/spot_findings.py --open-only` (newest round, with `read_at`). Backup of the review file before
+  it: `C:/tmp/new/REVIEW-before-remarks.jsonl`.
+- **Texts** `wn-2026-12-23-h1` (112, plan p4-4975..4979), `-r1` (13 repairs), `-r2` (House of Aion); `wcs-2026-12-23-d`
+  (Casteddu di Puzzonu: the text describes another site, one sentence stays; its card must be cleared, identity to the owner).
+- **Fields** `2026-12-23f` (36 sites, research under way), then second reader, write with `wd5_wave.sh`, close.
+- **Cards**: chain `2026-12-23-h1.tsv` writes truth + Machrie; `card-repair-2026-12-23g` accepted (9), `-h` (19) in its page
+  check, `wb-shorts-last13` in its web check; after the texts are live a run `-i` for the 21 cards whose text was rewritten,
+  and First Pylon (a version-3 card: "the entrance is 113 metres wide" is the whole pylon).
+- **Trial sample** `trial-1` (60 random sites without an open point, `drivers/second/spot_setup.sh`): not the formal check.
+- Write order: chain h1, texts, fields, cards g, h, last13, i. One writer.
+
 ## State 2026-12-23 08:30 UTC
 
 - All 4,823 visible sites are read twice (site review and second look with knowledge check and doubt round). Chains a to f are written,
@@ -207,7 +223,7 @@ Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 - **Disk**: C: fell from 61 to 24 GB since the evening; most likely Windows' restore point of 21 December (copies every
   overwritten block of the WSL disk). The owner was told how to clear it. No new wave below 20 GB, stop below 15 GB.
 
-## Now (2026-12-22 02:45)
+## Earlier (2026-12-22 02:45)
 
 - **All nine tool branches are merged** (last: 9359e00 fields); after them 47bfebf (card canary: a seeded
   hedge is one the description states too) and 4f18c1e (fields: eight Wikidata classes, phase words).

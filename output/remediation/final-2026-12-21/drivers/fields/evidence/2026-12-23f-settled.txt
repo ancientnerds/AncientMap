@@ -1,0 +1,17 @@
+## 16e413ef-7b76-4fda-8f07-5cecf817071d Gårdlösa
+reason: live period_start -1500 since fields wave 2026-12-23e, written at 08:33 UTC; that is the value the remark asks for (habitation in the late Nordic Bronze Age). The remark was read against a snapshot taken a minute before the write.
+
+## 4ff99d9d-a0a1-4056-87a7-a9e9f517440e Ancient Pydna
+reason: live period_start -1400 since fields wave 2026-12-23e, written at 08:33 UTC; that is the value the remark asks for (traced back to about 1400 BC). The remark was read against a snapshot taken a minute before the write.
+
+## e62c980a-351d-40c1-8297-05f52f72a59c Nysa Bridge
+reason: live period_start 1 since fields wave 2026-12-23e, written at 08:33 UTC; that is the value the remark asks for (late imperial Roman, a century after AD 1). The remark was read against a snapshot taken a minute before the write.
+
+## 632d47b7-53ec-4514-b39c-87dbe7f8a9ab Frourio Hill
+reason: live period_start -3000 since fields wave 2026-12-23e, written at 08:33 UTC; that is the value the remark asks for (inhabited since the beginning of the 3rd millennium BC). The remark was read against a snapshot taken a minute before the write.
+
+## fdc3a783-3b1a-473a-bf22-8510308e0054 Herodion National Park
+reason: The country field says Israel, the site lies in the West Bank. Which country name the page gives there is a basic question of the owner (DECIDE.md, West Bank and Golan).
+
+## cc775c2a-7c42-4cb9-a9ac-0bc6e3fbc0ec Nebi Samuel National Park
+reason: The country field says Israel, the site lies in the West Bank. Which country name the page gives there is a basic question of the owner (DECIDE.md, West Bank and Golan).
