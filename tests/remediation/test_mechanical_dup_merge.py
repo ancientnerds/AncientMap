@@ -590,7 +590,7 @@ class TestTheDecidedSurvivorInvariant:
             for c, v in (("scope_status", "retired"), ("scope_reason", f"duplicate_of:{survivor}"))
         ]  # fmt: skip
 
-    def test_probing_reads_the_neighbour_of_the_first_loser_and_a_lonely_one_fails(
+    def test_probing_reads_the_neighbour_of_the_first_loser(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         retire = L.dup_merge_retire_lane(WAVE, self.PAIRS)
@@ -606,9 +606,6 @@ class TestTheDecidedSurvivorInvariant:
             "neighbour_of": LOSER,
         }
         assert f"= '{LOSER}'" in asked[0] and f"<> '{SURVIVOR}'" in asked[0]
-        monkeypatch.setattr(A, "psql_json_reader", reader([]))
-        with pytest.raises(P.PlanError, match="cannot be probed with this plan"):
-            A.neighbour_of(records, retire)
         # a plan without the cell it would corrupt reads nothing either
         assert A.neighbour_of(records[:1], retire) == {}
         # a lane that probes with no placeholder reads nothing
@@ -654,16 +651,25 @@ class TestTheDecidedSurvivorInvariant:
             other = next(p[2] for p in probes if p[0] == f"invariant-{suffix}")
             assert [m.site_id for m, r in zip(other, records, strict=True) if m != r] == [LOSER]
 
-    def test_a_wave_in_which_no_loser_has_a_neighbour_is_refused(
-        self, monkeypatch: pytest.MonkeyPatch
+    def test_a_wave_in_which_no_loser_has_a_neighbour_leaves_that_probe_out_and_says_so(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        """2026-12-23: a wave of one pair, 2,000 m from every other curated site. A wrong survivor
+        lies beyond the distance then, so the distance check refuses it, and its probe stays in."""
         retire = L.dup_merge_retire_lane(WAVE, self.PAIRS)
         records = self.records([(LOSER, SURVIVOR), (LOSER2, SURVIVOR2)])
         asked: list[str] = []
         monkeypatch.setattr(A, "psql_json_reader", lambda: lambda sql: asked.append(sql) or [])
-        with pytest.raises(P.PlanError, match="none of the 2 planned site\\(s\\) has another"):
-            A.neighbour_of(records, retire)
-        assert len(asked) == 2  # every loser was asked before the refusal
+        assert A.neighbour_of(records, retire) == {}
+        assert len(asked) == 2  # every loser was asked before the answer
+        said = capsys.readouterr().out
+        assert "not probed: none of the 2 planned site(s) has another curated shown site" in said
+        suffixes = [
+            p[0] for p in A.probe_cases(records, retire, {"id": "x", "name": "n", "premise": "p"})
+        ]
+        assert "invariant-survivor-decided" not in suffixes
+        for kept in ("survivor-not-curated", "survivor-retired", "survivor-far"):
+            assert f"invariant-{kept}" in suffixes
 
 
 # ------------------------------------------------------------------------------- the checks

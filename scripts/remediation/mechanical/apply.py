@@ -1815,6 +1815,8 @@ def _cell_probe_cases(
         # next to any other planned site the neighbour is far, and the distance check would
         # refuse the probe before the invariant it is meant for
         near = any(PROBE_NEIGHBOUR in v for v in invariant.probe_values)
+        if near and "neighbour" not in foreign:
+            continue  # no row could reach this invariant (`neighbour_of`); the caller says so
         index = next(
             (
                 i
@@ -1861,8 +1863,9 @@ def neighbour_of(records: Sequence[ChangeRecord], lane: Lane) -> dict[str, str]:
     else `{}`. The planned losers are asked in plan order and the first that has such a site is the
     one the probe corrupts (`probe_cases`): about a third of the duplicates have no other curated
     site within the distance, and one of them at the head of a plan is no reason to leave the wave
-    unproven. A plan in which no loser has one fails here, loudly: the invariant would stay
-    unproven."""
+    unproven. `{}` too for a plan in which no loser has one (a wave of a single lonely pair): every
+    wrong survivor is then further off than the distance, the distance check before this invariant
+    refuses it, and that check has its own probe. `cmd_probe_guards` prints it as not probed."""
     wanting = [i for i in lane.site_invariants if any(PROBE_NEIGHBOUR in v for v in i.probe_values)]
     if not wanting:
         return {}
@@ -1878,10 +1881,12 @@ def neighbour_of(records: Sequence[ChangeRecord], lane: Lane) -> dict[str, str]:
         if not rows:
             continue
         return {"neighbour": str(rows[0]["id"]), "neighbour_of": cell.site_id}
-    raise PlanError(
-        f"none of the {len(cells)} planned site(s) has another curated shown site within "
-        f"{DUP_RETIRE_METRES} m: '{wanting[0].says}' cannot be probed with this plan"
+    print(
+        f"[site invariant - {wanting[0].says}] not probed: none of the {len(cells)} planned site(s) "
+        f"has another curated shown site within {DUP_RETIRE_METRES} m, so the distance check "
+        "refuses every other survivor before it"
     )
+    return {}
 
 
 def cmd_probe_guards(records: Sequence[ChangeRecord], out: Path, lane: Lane = T05) -> int:

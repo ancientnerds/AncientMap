@@ -6,7 +6,7 @@ pages weighs dates and names and lets a ranking stand, because the page it was t
     $PY $S build --run RUN --snapshot SNAPSHOT.jsonl --out HANDOFF_DIR [--size 60]
 
 A packet holds only these sentences, each with the one before it. Answers have the form of a spot check (RUN/web/rNN.jsonl);
-`spot_findings.py --spot RUN --unclear` imports them.
+`spot_findings.py --spot RUN --unclear --open-only` imports them.
 """
 
 from __future__ import annotations

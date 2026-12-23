@@ -4,7 +4,20 @@ Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
 
-## Now (2026-12-23 12:35 UTC)
+## Now (2026-12-23 14:20 UTC)
+
+- **Deep check complete** (pages-2 1,346 texts, pages-3 292 packets), all findings imported. Trial sample 3 (60 sites): 5 with an error, 5 only unclear.
+- **Write chain** (one after the other, each waits for the marker of the one before): texts `wn-2026-12-23-q` (193), merge wave `2026-12-23b` (then `drivers/d13/close_dup.py`),
+  texts `wn-…-o` (180), `o-r1` (34) and `q-r1` (24), fields `2026-12-23k` (12) with closings, 12 cards of `wb-shorts-v3b-2026-12-23`, pictures `insert-2026-12-23-s06` (4).
+- **Texts** `wn-2026-12-23-s` (42 sites) in the writing round. What stays empty: no-source closing.
+- **Cards**: `card-repair-2026-12-23m` (155) in its last check, then `write_cards.sh`; `wb-shorts-v3c-2026-12-23` (`card_step.py`). After the texts are live: card run n for every site whose text
+  was written anew (o, q, r1, s), the version-3 cards of m, card twins; `cards-again-2` holds Kot Diji (import with `spot_findings.py`).
+- **Pictures** stage s06: after the insert `d59.py research-outcomes`, `close_outcomes.py`, prune.
+- **Ranking check (P12)**: `drivers/second/ranking_check.py build` on a fresh snapshot once the texts are live (about 1,050 sites, 25 packets), answers `ranks-1/web`, import, repair.
+- Then: fields for Antipolis, new sites (`rebuild_static`, IndexNow), card_stats, export, `static_export_check --curated`, spot check 2 (`goal_status.py draw --n 100 --seed 2`), test suite and
+  mutation sweeps, `drivers/evidence_audit.py`, owner list, report.
+
+## Earlier (2026-12-23 12:35 UTC)
 
 - **Deep check goes over all texts**: rates by lane so far W 13 %, L 16 %, N 8 % with an error. Run `pages-2` (p001 to p123, done but for one packet; p001 to p062 imported) and run
   `pages-3` (snapshot 12:09 UTC, `handoff/pages-2026-12-23c`): p201 to p252 lane W (rewritten texts), p301 to p368 lane L, p401 to p572 lane N. Running: deep-check-3 (W), deep-check-4 (L); then
