@@ -483,13 +483,15 @@ def picture_confirmed_sql(alias: str = "u") -> str:
 def staged_before_sql(alias: str = "u") -> str:
     """SQL: the reason the site holds was written over a staged one - the latest journal row of its
     `scope_reason` wrote the reason it holds now and replaced one that begins `D57_STAGED_PREFIX`
-    (the un-retirement's own row: the invariant reads it inside the write's transaction)."""
+    (the un-retirement's own row: the invariant reads it inside the write's transaction). The alias is
+    no variable of the write's plpgsql block (`apply.render_transaction` declares `r`: Postgres calls
+    the reference ambiguous, first seen in the rehearsal of 2026-12-23)."""
     a = alias
     return (
-        f"coalesce((SELECT r.new_value = {a}.scope_reason AND r.old_value LIKE "
-        f"{sql_literal(D57_STAGED_PREFIX + '%')} FROM remediation_change_log r "
-        "WHERE r.table_name = 'unified_sites' AND r.column_name = 'scope_reason' "
-        f"AND r.row_pk = CAST({a}.id AS text) ORDER BY r.id DESC LIMIT 1), false)"
+        f"coalesce((SELECT prior.new_value = {a}.scope_reason AND prior.old_value LIKE "
+        f"{sql_literal(D57_STAGED_PREFIX + '%')} FROM remediation_change_log prior "
+        "WHERE prior.table_name = 'unified_sites' AND prior.column_name = 'scope_reason' "
+        f"AND prior.row_pk = CAST({a}.id AS text) ORDER BY prior.id DESC LIMIT 1), false)"
     )
 
 

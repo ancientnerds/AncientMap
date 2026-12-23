@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -1419,6 +1420,14 @@ class TestTheWaves:
             IL.picture_confirmed_sql("u"),
         ):
             assert held in IL.unretire_violation_sql(), held
+        # no alias of the invariant is a variable of the write's block (Postgres: "r.new_value" is
+        # ambiguous, the rehearsal of 2026-12-23)
+        block = write[write.index("DECLARE") : write.index("BEGIN", write.index("DECLARE"))]
+        declared = re.findall(r"^\s+(\w+)\s+(?:INTEGER|RECORD)", block, re.M)
+        assert "r" in declared
+        sql_only = re.sub(r"'[^']*'", "''", IL.unretire_violation_sql())
+        for name in declared:
+            assert not re.search(rf"\b{name}\.", sql_only), name
         MP.verify_pinned(
             tmp_path / WAVE / "ROLLBACK.sql",
             plan_path=tmp_path / WAVE / "PLAN.jsonl",

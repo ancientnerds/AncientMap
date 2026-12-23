@@ -405,6 +405,16 @@ def entry_of(site: dict, findings: list[dict], titles: dict[str, str], first: di
     return out
 
 
+def in_order(review: list[dict]) -> list[dict]:
+    """The rows with their round: a site's looks counted in the order they were answered. The lanes read the highest round."""
+    count: Counter = Counter()
+    by_time = sorted(range(len(review)), key=lambda i: (GS.moment(review[i]["at"]), i))
+    for i in by_time:
+        count[review[i]["site_id"]] += 1
+        review[i]["round"] = count[review[i]["site_id"]]
+    return review
+
+
 def take_in(run: Path, handoff: Path) -> dict:
     snapshot = Path(json.loads((run / f"HANDOFF-{handoff.name}.json").read_text(encoding="utf-8"))["snapshot"])
     sites = {r["site_id"]: r for r in rows(snapshot)}
@@ -425,10 +435,10 @@ def take_in(run: Path, handoff: Path) -> dict:
         if problem := RO.answer_problem(answer.answered_by, answer.model, answered_at=answer.answered_at):
             raise SystemExit(f"{sid}: {problem}")
         site = sites[sid]
-        fresh.append({"site_id": sid, "name": site["name"], "round": 1, "batch_id": line["batch_id"], "at": answer.answered_at, "by": answer.answered_by, "model": answer.model,
-                      "lane": P.lane_of(site), "description_sha256": P.sha(site["description"]), "card": site["card"], "handoff": handoff.as_posix(),
+        fresh.append({"site_id": sid, "name": site["name"], "round": 0, "batch_id": line["batch_id"], "at": answer.answered_at, "by": answer.answered_by, "model": answer.model,
+                      "lane": P.lane_of(site), "description_sha256": P.sha(site["description"]) if site["description"] else None, "card": site["card"], "handoff": handoff.as_posix(),
                       "aspects": entry_of(site, json.loads(answer.text)["findings"], titles.get(sid, {}), first.get(sid))})  # fmt: skip
-    common.write_jsonl(run / "REVIEW.jsonl", [*known, *fresh])
+    common.write_jsonl(run / "REVIEW.jsonl", in_order([*known, *fresh]))
     tally = Counter(f"{a}:{e['status']}" for r in fresh for a, e in r["aspects"].items())
     return {"imported": len(fresh), "waiting": waiting, "with_finding": sum(bool(r["aspects"]) for r in fresh), "findings": dict(sorted(tally.items()))}
 
@@ -499,9 +509,9 @@ def merge(run: Path, snapshot: Path) -> dict:
                 gone[aspect] += 1
             else:
                 aspects[aspect] = one
-        fresh.append({**last, "at": at, "batch_id": "merged", "handoff": f"merged/{at}", "description_sha256": P.sha(site["description"]), "card": site["card"],
+        fresh.append({**last, "at": at, "batch_id": "merged", "handoff": f"merged/{at}", "description_sha256": P.sha(site["description"]) if site["description"] else None, "card": site["card"],
                       "lane": P.lane_of(site), "aspects": aspects, "merged": [r["at"] for r in mine]})  # fmt: skip
-    common.write_jsonl(run / "REVIEW.jsonl", [*known, *fresh])
+    common.write_jsonl(run / "REVIEW.jsonl", in_order([*known, *fresh]))
     tally = Counter(f"{a}:{e['status']}" for r in fresh for a, e in r["aspects"].items())
     return {"merged": len(fresh), "no_longer_said": dict(gone), "findings": dict(sorted(tally.items()))}
 

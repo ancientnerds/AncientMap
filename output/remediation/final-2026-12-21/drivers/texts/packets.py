@@ -33,6 +33,7 @@ ROOT = Path("C:/PythonProjects/AncientMap")
 sys.path[:0] = [str(ROOT / "scripts/remediation"), str(ROOT)]
 import opus_handoff  # noqa: E402
 import web_store as WS  # noqa: E402
+from phase4.wc4 import checked_sentences  # noqa: E402
 from wc import cli  # noqa: E402
 
 PY = "./.venv/Scripts/python.exe"
@@ -110,14 +111,32 @@ def flat(text: str) -> str:
     return re.sub(r"\s+", " ", text).casefold()
 
 
-def cited(run: Path) -> dict:
-    """The passages the drafts quote and the packet does not hold yet: of a page it lacks, and of one it cut before them."""
+def quotes_of(run: Path) -> list[tuple[str, str, str]]:
+    """What a run's texts rest on, as (site id, address, quote): of its drafts, or of the sentences its check kept."""
+    if (run / "DRAFTS.jsonl").exists():
+        return [(d["site_id"], q["url"], q["quote"]) for d in rows(run / "DRAFTS.jsonl") for s in d["drafted"] for q in s["quotes"]]
+    said: dict[tuple[str, str], dict] = {}  # a later round asks again only what the earlier one left open
+    for path in sorted(run.glob("round-*/ANSWERS.jsonl"), key=lambda p: int(p.parent.name.split("-")[1])):
+        said.update({(a["label"], n): r["answer"] for a in rows(path) for n, r in a["results"].items()})
+    return [(site_id, q["url"], q["quote"]) for (site_id, _), s in said.items() if s["verdict"].startswith("KEEP") for q in s["quotes"]]
+
+
+def live_quotes(run: Path, snapshot: Path) -> list[tuple[str, str, str]]:
+    """The quotes the last accepted check found for the sentences that stand live, for the sites of the run."""
+    from site_review import packet as P  # noqa: PLC0415 - only this step reads the runs
+
+    asked, evidence = set((run / "CANDIDATES.txt").read_text(encoding="utf-8").split()), P.Evidence(run.resolve().parent)
+    return [(row["site_id"], q["url"], q["quote"]) for row in rows(snapshot) if row["site_id"] in asked and (row["description_check"] or {}).get("run")
+            for found in evidence.quotes(row, checked_sentences(row["description"])) for q in found]
+
+
+def cited(run: Path, snapshot: Path | None = None) -> dict:
+    """The passages the drafts quote and the packet does not hold yet: of a page it lacks, and of one it cut before them.
+    With the snapshot of a sentence check also those the live sentences rest on."""
     held, client, added, lost = rows(run / "PACKET_PAGES.jsonl"), WS.StoreClient(), 0, []
     wanted: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
-    for draft in rows(run / "DRAFTS.jsonl"):
-        for sentence in draft["drafted"]:
-            for q in sentence["quotes"]:
-                wanted[draft["site_id"]][q["url"]].append(q["quote"])
+    for site_id, url, said in quotes_of(run) + (live_quotes(run, snapshot) if snapshot else []):
+        wanted[site_id][url].append(said)
     for site in held:
         have = {WS.page_url(p["url"]): p for p in site["pages"] if "text" in p}
         for url, quotes in wanted[site["site_id"]].items():
@@ -392,6 +411,7 @@ def main() -> int:
     parser.add_argument("--handoff", type=Path)
     parser.add_argument("--refs", type=Path, help="pages: the REFS.jsonl of refs.py")
     parser.add_argument("--second", type=Path, help="pages: the run of second_look.py whose findings are repaired")
+    parser.add_argument("--live", type=Path, help="cited: a snapshot of the live pages; adds what the last check found for their sentences")
     parser.add_argument("--batch-id", help="one batch, or the batches of a packet joined by commas")
     parser.add_argument("--group", type=int, default=1, help="build: so many batches in one packet")
     parser.add_argument("--notes", type=Path, help="build: {site_id: why it has no text yet} as JSON; each of these sites may be searched for")
@@ -400,7 +420,7 @@ def main() -> int:
         print(json.dumps(pages(args.run, args.refs, args.second)))
         return 0
     if args.command == "cited":
-        print(json.dumps(cited(args.run)))
+        print(json.dumps(cited(args.run, args.live)))
         return 0
     if args.command == "build":
         print(json.dumps(build(args.run, args.handoff, args.group, args.notes)))
