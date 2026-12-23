@@ -4,7 +4,17 @@ Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
 
-## Now (2026-12-23 23:55 UTC): PAUSED on the owner's request
+## Now (2026-12-23, 23:57 UTC): still PAUSED, goal cleared by the owner; the next run takes in the other languages (D168)
+
+**Start nothing until the owner says so.** The session goal is cleared, so a new goal text is needed for the next run (propose one when the owner is ready).
+
+- **D168**: the next run reads the Wikipedia articles in other languages from the start, not in a round of its own after the report.
+- What this changes in the list below: all 183 open texts rest on the English article alone, so the packets of `wn-2026-12-23-zh` (built from the English article and the page named in the finding, no answer yet)
+  are **not to be written as they are**. Build them again with the articles in other languages (the language of the country first) beside the pages outside Wikipedia. The same holds for the texts among the 48 unread sites.
+- Pages outside Wikipedia stay in: articles in several languages often repeat one another, so agreement between them is no second independent source.
+- The rest of the list below (fields, pictures, cards, close-out, spot check 3) is unchanged and comes after the texts.
+
+## Earlier (2026-12-23 23:55 UTC): PAUSED on the owner's request
 
 **The owner asked for a pause ("bitte erstmal pausieren wenn es passt"). Start nothing until the owner says to go on.** No production write was running; the last one (texts zg-r1, 23:32 UTC) is accepted
 with 0 deviations. All agents, the page server and the disk guard are stopped.
