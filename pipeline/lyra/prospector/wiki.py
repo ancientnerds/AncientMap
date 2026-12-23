@@ -8,7 +8,8 @@ a curated row stored as /wiki/Sudama_Cave and a candidate named "Barabar
 Caves" both land on "Barabar Caves" (verified live 2026-09-14).
 
 Endpoint contract (verified live, formatversion=2):
-  action=query&redirects=1&prop=coordinates|pageprops&ppprop=wikibase_item|disambiguation
+  action=query&redirects=1&prop=coordinates|pageprops&colimit=max
+  &ppprop=wikibase_item|disambiguation
 returns `normalized` (underscore/encoding fixes), `redirects` (from→to
 chains) and `pages` with `missing`, `invalid` (a title MediaWiki refuses,
 with `invalidreason`), `pageprops.wikibase_item`, `pageprops.disambiguation`
@@ -88,6 +89,9 @@ def resolve_titles(titles: list[str]) -> dict[str, TitleResolution]:
                 "action": "query",
                 "redirects": 1,
                 "prop": "coordinates|pageprops",
+                # `colimit` defaults to 10 per request: without it every page of a batch after the
+                # tenth comes back without its coordinates (measured 2026-12-23).
+                "colimit": "max",
                 "ppprop": "wikibase_item|disambiguation",
                 "titles": "|".join(chunk),
                 "format": "json",

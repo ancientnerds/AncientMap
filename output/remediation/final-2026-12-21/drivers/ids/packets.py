@@ -25,16 +25,18 @@ from urllib.parse import quote
 
 ROOT = Path("C:/PythonProjects/AncientMap")
 sys.path[:0] = [str(ROOT / "scripts/remediation"), str(ROOT)]
+import opus_handoff as OH  # noqa: E402
 import web_store as WS  # noqa: E402
 from identity import common as IC  # noqa: E402
 from identity import entities as IE  # noqa: E402
+from identity import ids as ID  # noqa: E402
 
 PY = "./.venv/Scripts/python.exe"
 CLI, HANDOFF = "scripts/remediation/identity/run.py", "scripts/remediation/opus_handoff.py"
 RUN_DIR = Path("output/remediation/final-2026-10-08/identity")
 DECISIONS = RUN_DIR / "retarget/retarget-web/DECISIONS.jsonl"
 MAX_ITEMS, MAX_PAGES = 8, 4
-HEAD = """You are agent {packet} of the identity pass of the Ancient Nerds final repair (lane ids, role web_verifier; owner decision D165: sparing, but strict). You answer {n} questions, each about another curated site of the map, each on its own.
+HEAD = """You are agent {packet} of the identity pass of the Ancient Nerds final repair (lane ids, role {role}; owner decision D165: sparing, but strict). You answer {n} questions, each about another curated site of the map, each on its own.
 Everything you need is in this file: first THE QUESTION AND ITS RULES (the same for all), then per site the RECORD, the ITEMS (Wikidata items the record carries or a machine found near the point or with a like name: facts, never an answer) and PAGES (the text of the pages around them). Read no other file of the repository.
 How you work:
 - Decide from RECORD, ITEMS and PAGES: which item is about EXACTLY this site - not the town, municipality, region, park, larger complex, a part of it, a class of monuments, a namesake? The item must be the site itself; its class and description usually say it. The record's current item or article may be the right one.
@@ -183,7 +185,7 @@ def build(handoff: Path, round_: str, group: int) -> dict:
         scratch.mkdir(parents=True, exist_ok=True)
         rules = {parts(q["text"])["rules"].replace(q["label"], "<site_id>") for q in mine}
         assert len(rules) == 1, "the rules differ between the questions of one packet"
-        text = [HEAD.format(packet=packet, n=len(mine), py=PY, scratch=scratch.relative_to(".").as_posix(), handoff=handoff.as_posix(), round=round_,
+        text = [HEAD.format(packet=packet, role=ID.spec(stage_of(handoff)).role, n=len(mine), py=PY, scratch=scratch.relative_to(".").as_posix(), handoff=handoff.as_posix(), round=round_,
                             tool=Path(__file__).resolve().relative_to(ROOT).as_posix()), rules.pop()]
         for i, q in enumerate(mine, 1):
             p = parts(q["text"])
@@ -197,18 +199,25 @@ def build(handoff: Path, round_: str, group: int) -> dict:
     return made
 
 
+def stage_of(handoff: Path) -> str:
+    """The stage the handoff asks (`ids-web`, `ids-confirm`, `ids-settle`); its role follows from it."""
+    stages = {line["stage"] for line in OH.manifest(handoff)}
+    assert len(stages) == 1, f"{handoff} asks {sorted(stages)}"
+    return stages.pop()
+
+
 def each(handoff: Path, round_: str, packet: str, recording: bool) -> int:
     index, scratch = handoff.parent / f"{handoff.name}-packets" / f"{packet}.json", handoff.parent / f"{handoff.name}-scratch" / packet
-    bad = 0
+    bad, stage = 0, stage_of(handoff)
     for batch, label in json.loads(index.read_text(encoding="utf-8")):
         source = scratch / f"{label}.json"
         if not source.exists():
             print(f"{label}: NO ANSWER FILE")
             bad += 1
             continue
-        args = ([HANDOFF, "answer", "--dir", handoff.as_posix(), "--batch-id", batch, "--stage", "ids-web", "--label", label, "--answered-by", f"{round_}-{packet}",
-                 "--role", "web_verifier", "--model", "claude-opus-5-6", "--text-file", source.as_posix()] if recording else
-                [CLI, "--lane", "ids", "check-answer", "--stage", "ids-web", "--round", round_, "--batch-id", batch, "--label", label, "--text-file", source.as_posix()])
+        args = ([HANDOFF, "answer", "--dir", handoff.as_posix(), "--batch-id", batch, "--stage", stage, "--label", label, "--answered-by", f"{round_}-{packet}",
+                 "--role", ID.spec(stage).role, "--model", "claude-opus-5-6", "--text-file", source.as_posix()] if recording else
+                [CLI, "--lane", "ids", "check-answer", "--stage", stage, "--round", round_, "--batch-id", batch, "--label", label, "--text-file", source.as_posix()])
         done = subprocess.run([PY, "-X", "utf8", *args], capture_output=True, text=True, encoding="utf-8")
         if done.returncode:
             bad += 1

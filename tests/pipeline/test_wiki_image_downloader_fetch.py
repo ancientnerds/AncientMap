@@ -112,6 +112,16 @@ def test_a_local_wiki_upload_gets_its_own_thumb_path():
     )
 
 
+@pytest.mark.parametrize("name", ["Scan.tif", "Castle_Hill%2C_Torrington.TIFF"])
+def test_a_tiff_is_fetched_as_the_jpeg_of_its_first_page(name):
+    """Commons names it differently; a TIFF no wider than the bucket is fetched itself."""
+    base = "https://upload.wikimedia.org/wikipedia/commons"
+    url = f"{base}/8/8b/{name}"
+    thumb = f"{base}/thumb/8/8b/{name}/lossy-page1-1920px-{name}.jpg"
+    assert D.fetch_plan(url, 3691) == (thumb, 1920)
+    assert D.fetch_plan(url, 1200) == (url, None)
+
+
 @pytest.mark.parametrize(
     ("url", "width", "reason"),
     [
@@ -123,7 +133,7 @@ def test_a_local_wiki_upload_gets_its_own_thumb_path():
         (ORIGINAL, True, "the original's width is True"),
         (f"{ORIGINAL}?utm_source=en.wikipedia.org&utm_campaign=imageinfo", 1200, "no query"),
         (f"{ORIGINAL}#x", 1200, "no query or fragment"),
-        ("https://upload.wikimedia.org/wikipedia/commons/8/8b/Scan.tif", 5000, "no thumbnail"),
+        ("https://upload.wikimedia.org/wikipedia/commons/8/8b/Scan.pdf", 5000, "no thumbnail"),
     ],
 )
 def test_what_has_no_valid_fetch_is_refused_by_name(url, width, reason):

@@ -1053,6 +1053,8 @@ class TestTheWeb:
         }  # fmt: skip
         params = dict(seen[0].url.params)
         assert params["prop"] == "coordinates|pageprops" and params["redirects"] == "1"
+        # the default is 10 per request: the eleventh title came back without its point
+        assert params["colimit"] == "max"
         assert (
             params["ppprop"] == "wikibase_item|disambiguation"
             and params["titles"] == "Mundo Perdido"

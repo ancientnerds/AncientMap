@@ -132,10 +132,10 @@ def cited(run: Path) -> dict:
                 continue
             passages = WS.passages(text, [q[:60] for q in quotes], 900)[0]
             if page is not None:
-                page["text"] += "".join(f"\n[... at {at}] {part}" for at, part in passages)[:5200]
+                page["text"] += "".join(f"\n[... at {at}] {part}" for at, part in passages)[:18000]
                 added += 1
                 continue
-            shown_text = text if len(text) <= 3000 else text[:400] + "".join(f"\n[... at {at}] {part}" for at, part in passages)[:5200]
+            shown_text = text if len(text) <= 3000 else text[:400] + "".join(f"\n[... at {at}] {part}" for at, part in passages)[:18000]
             site["pages"].append({"url": url, "chars": len(text), "text": shown_text, "cited": True})
             added += 1
     (run / "PACKET_PAGES.jsonl").write_text("".join(json.dumps(d, ensure_ascii=False) + "\n" for d in held), encoding="utf-8")
@@ -288,7 +288,7 @@ def build(run: Path, handoff: Path, group: int, notes: Path | None) -> dict:
                 parts.append("\nPAGES of this site" + (": THIN - you may search for this site (see above)" if thin else ""))
                 for page in held[sid]["pages"]:
                     if "text" in page and "oldid=" not in page["url"]:
-                        text = page["text"][: 6000 if "en.wikipedia" in page["url"] else 3000]
+                        text = page["text"][: 24000 if kind == "v" else 6000 if "en.wikipedia" in page["url"] else 3000]  # a verifier needs every quoted passage
                         parts.append(f"--- {page['url']} ({page['chars']} characters)\n{wrapped(text)}")
         text = "\n".join(parts)
         packet = members[0] if group == 1 else f"g{start // group + 1:02d}"

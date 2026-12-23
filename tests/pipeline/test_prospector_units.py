@@ -269,3 +269,26 @@ class TestGrounding:
             stats,
         )
         assert PAPER[ms[0].char_start : ms[0].char_end] == "SU Site"
+
+
+def test_a_title_batch_asks_for_every_page_s_coordinates(monkeypatch):
+    """MediaWiki returns ten coordinates per request unless `colimit` says otherwise."""
+    from pipeline.lyra.prospector import wiki
+
+    sent = []
+
+    class Answer:
+        def json(self):
+            pages = [
+                {"title": f"Site {i}", "coordinates": [{"lat": i, "lon": i}]} for i in range(12)
+            ]
+            return {"query": {"pages": pages}}
+
+    def fetch(url, params):
+        sent.append(params)
+        return Answer()
+
+    monkeypatch.setattr(wiki, "fetch_with_retry", fetch)
+    got = wiki.resolve_titles([f"Site {i}" for i in range(12)])
+    assert sent[0]["colimit"] == "max"
+    assert got["Site 11"].lat == 11

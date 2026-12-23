@@ -627,7 +627,7 @@ def test_the_fetch_s_refusals_of_the_file_are_told_from_a_fetch_that_got_no_answ
 ) -> None:
     """Every wording is read out of the code that records it (`fetch.py`, the downloader), so a
     reworded refusal fails here instead of turning silently into "fetch it again"."""
-    tif = UPLOAD.replace(".jpg", ".tif")
+    pdf = UPLOAD.replace(".jpg", ".pdf")
     of_the_file = {
         "a credit the licence demands": _entry,
         "the download is below the floor": lambda: _entry("CC0", width=700),
@@ -638,7 +638,7 @@ def test_the_fetch_s_refusals_of_the_file_are_told_from_a_fetch_that_got_no_answ
             {"original_url": UPLOAD, "width": 4000, "height": 500}, tmp_path
         ),
         "Commons hosts no such file": _fetch_site({"original_url": None, "width": None}, tmp_path),
-        "a file type without a thumbnail rule": lambda: DL.fetch_plan(tif, 5000),
+        "a file type without a thumbnail rule": lambda: DL.fetch_plan(pdf, 5000),
         "a name the file system refuses": lambda: IF.local_name('A "quoted" stone.jpg'),
         "a name without an extension": lambda: IF.local_name("stone"),
     }

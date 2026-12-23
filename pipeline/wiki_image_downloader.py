@@ -718,8 +718,11 @@ def build_wikidata_image_entries(wikidata_images: dict[str, str]) -> list[dict]:
 COMMONS_BUCKETS = (20, 40, 60, 120, 250, 330, 500, 960, 1280, 1920, 3840)
 #: Extensions whose thumbnail keeps the original's file name (`<width>px-<name>`). Every
 #: `upload.wikimedia.org` original in the corpus is one of these (measured on the 2026-09-20
-#: snapshot: jpg, jpeg, png, gif, webp); a TIFF or a PDF names its thumbnail differently.
+#: snapshot: jpg, jpeg, png, gif, webp); a PDF names its thumbnail differently.
 THUMBNAIL_EXTENSIONS = (".jpg", ".jpeg", ".png", ".gif", ".webp")
+#: A TIFF's thumbnail is a JPEG of its first page and carries that in its name (measured 2026-12-23:
+#: `lossy-page1-1920px-<name>.tif.jpg` answers 200 with image/jpeg).
+TIFF_EXTENSIONS = (".tif", ".tiff")
 WEBP_QUALITY = 82
 MIN_RAW_BYTES = 1000
 
@@ -774,11 +777,14 @@ def fetch_plan(original_url: str, original_width: int) -> tuple[str, int | None]
     if original_width <= FETCH_BUCKET:
         return original_url, None
     wiki, first, pair, name = match.groups()
-    if not name.lower().endswith(THUMBNAIL_EXTENSIONS):
+    if name.lower().endswith(THUMBNAIL_EXTENSIONS):
+        thumb = f"{FETCH_BUCKET}px-{name}"
+    elif name.lower().endswith(TIFF_EXTENSIONS):
+        thumb = f"lossy-page1-{FETCH_BUCKET}px-{name}.jpg"
+    else:
         raise DownloadError(original_url, "no thumbnail naming rule for this file type")
     return (
-        f"https://upload.wikimedia.org/wikipedia/{wiki}/thumb/{first}/{pair}/{name}"
-        f"/{FETCH_BUCKET}px-{name}",
+        f"https://upload.wikimedia.org/wikipedia/{wiki}/thumb/{first}/{pair}/{name}/{thumb}",
         FETCH_BUCKET,
     )
 

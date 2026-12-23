@@ -1,0 +1,250 @@
+Picture stage d17-2026-12-22-s01: Wikimedia Commons searched by the Commons category and the pictures (P18) of the site's
+Wikidata item, the pictures of its Wikipedia articles and its names. A picture counts only when it shows this site,
+is at least 800x300 and carries a free licence; every candidate was looked at up to three times (prefilter, depicts, re-check).
+
+000da27c-0797-4e58-a979-ae97b3d5016f  Monte Lazzu (France)
+    none_confirmed: 2 candidate(s): 1 prefilter dropped, 1 not depicts
+0047ae41-af8e-44e1-b196-4035f5860554  Gonnus (Greece)
+    none_confirmed: 33 candidate(s): 20 prefilter dropped, 12 not depicts, 1 depicts, not confirmed
+0057a907-515b-4bdf-9ca2-72c9004796b3  Yarrowbury (England)
+    none_confirmed: 4 candidate(s): 3 prefilter dropped, 1 not depicts
+00c2b26f-d007-4c02-a5da-403f14f8daa5  Wamanmarka, Lima (Peru)
+    none_confirmed: 20 candidate(s): 17 prefilter dropped, 3 not depicts
+018c0c9d-c85f-4ed9-86eb-8cf350ec83e7  Pumawasi, Anta (Peru)
+    none_confirmed: 1 candidate(s): 1 not depicts
+018eab26-79bf-4c40-a606-3e2df96ff8b4  Aedava (Bulgaria)
+    none_confirmed: 1 candidate(s): 1 not depicts
+019573c7-aff6-4aab-848e-99063cc00b09  Smythapark (England)
+    none_confirmed: 5 candidate(s): 3 prefilter dropped, 2 not depicts
+01dee6c5-2bcd-4fe7-9126-755ea3c7a3f7  Pavlopetri (Greece)
+    none_confirmed: 6 candidate(s): 6 prefilter dropped
+01e7b609-0bfd-4cf2-b9a6-91553a137fcc  Sidi Said (Morocco)
+    none_confirmed: 28 candidate(s): 17 prefilter dropped, 11 not depicts
+01f368c9-e567-4557-b5ce-21c6d182305d  Llamayuq (Peru)
+    none_confirmed: 1 candidate(s): 1 not depicts
+026dfe16-5509-47f2-bede-504b006d704d  Rag-i-Bibi (Afghanistan)
+    none_confirmed: 1 candidate(s): 1 prefilter dropped
+027622e9-b85c-454a-a5ac-4703b26575bd  Foel Dduarth - Cairn to North-East of (Wales)
+    none_confirmed: 2 candidate(s): 1 prefilter dropped, 1 not depicts
+0286a741-77f2-4148-8e62-487041920281  Cochapata (Peru)
+    none_confirmed: 26 candidate(s): 26 not depicts
+028c6de5-3b1b-4061-95ba-6ed5896f5030  Roman Vaults of Nuncio Viejo (Spain)
+    none_confirmed: 20 candidate(s): 3 prefilter dropped, 17 not depicts
+02f1050b-2a58-41c6-86b2-62481e249e05  Yanaque - Quilcamarca (Peru)
+    none_confirmed: 2 candidate(s): 1 prefilter dropped, 1 not depicts
+036346d9-313c-4fcd-9649-1aaba368e72e  Kyaneai Tarihi Sarnıç (Türkiye)
+    none_confirmed: 20 candidate(s): 3 prefilter dropped, 17 not depicts
+03b7e28c-db24-4b69-9cc7-234ffc80053c  Wadi as-Sail Burial Mound Field (Bahrain)
+    none_confirmed: 12 candidate(s): 10 prefilter dropped, 2 not depicts
+03fdf67f-1fcc-49ae-b6c8-ed3aff640d30  Sushkivka (Ukraine)
+    none_confirmed: 2 candidate(s): 1 not depicts, 1 depicts, not confirmed
+0415d29e-5239-40c6-ab1d-5b19e443336b  Odigitria (Greece)
+    none_confirmed: 39 candidate(s): 12 prefilter dropped, 27 not depicts
+042d5e49-f491-4b38-9c67-888b9cd39535  Grimstock Hill Romano-British Settlement (England)
+    none_confirmed: 5 candidate(s): 4 prefilter dropped, 1 not depicts
+043054e2-55c8-4b1a-8ad1-3f9092f0efea  Cave of Mayrières Supérieure (France)
+    none_confirmed: 27 candidate(s): 11 prefilter dropped, 16 not depicts
+0458351c-5185-4eca-9929-c5357a98557a  Temple of Khonsuirdis (Egypt)
+    none_confirmed: 21 candidate(s): 3 prefilter dropped, 18 not depicts
+049c8637-f2b9-4d6c-ad6d-5fa0ab23e1e3  Dausdava (Bulgaria)
+    none_confirmed: 1 candidate(s): 1 not depicts
+04f2ddf1-3539-41e4-bea2-e0f1f9fa0476  Huayrapongo (Peru)
+    no_candidate: no_candidate: 04f2ddf1-3539-41e4-bea2-e0f1f9fa0476: Commons names no file for 'Huayrapongo'
+050ff0e8-d181-4b9a-8c1b-9a5f1a5d48bb  Burley Wood (England)
+    none_confirmed: 2 candidate(s): 2 not depicts
+0569a73d-875d-4d49-bc8a-74c9a7fa4704  Justinianopolis (Epirus) (Albania)
+    none_confirmed: 26 candidate(s): 3 prefilter dropped, 23 not depicts
+05c89db6-7e37-495d-9859-544bc6cb60e0  Ayawayq'u (Peru)
+    none_confirmed: 11 candidate(s): 2 prefilter dropped, 9 not depicts
+0608f0dc-4dd4-420e-ad27-ea59fe561212  Tell Maghzaliyah (Iraq)
+    none_confirmed: 3 candidate(s): 1 prefilter dropped, 2 not depicts
+069317ea-0971-47f0-acf2-306fb08a9ab2  Megalitikum Rindu Hati (Indonesia)
+    none_confirmed: 12 candidate(s): 5 prefilter dropped, 7 not depicts
+06b4c496-930b-45ac-a8f4-3e4831de1a50  Westbury Camp (England)
+    none_confirmed: 12 candidate(s): 4 prefilter dropped, 8 not depicts
+076be159-500d-490f-b804-aea33c1160e9  Inka Tampu, Vilcabamba (Peru)
+    none_confirmed: 20 candidate(s): 20 not depicts
+07c6a59d-7cb0-469b-936c-3bb984dc30a5  Getic Burial Complex (Bulgaria)
+    none_confirmed: 11 candidate(s): 2 prefilter dropped, 8 not depicts, 1 depicts, not confirmed
+07dc6a1e-928e-428d-b9d6-804d93a51a3a  Niedertiefenbach - Megalithic Tomb (Germany)
+    none_confirmed: 2 candidate(s): 2 prefilter dropped
+08861937-eb56-4be0-9fef-778754fcfc1d  Hartashen Megalithic Avenue (Armenia)
+    none_confirmed: 2 candidate(s): 1 prefilter dropped, 1 not depicts
+097bd79b-a0d9-40d1-832d-c8a0671f7ab3  Hathial (Pakistan)
+    none_confirmed: 9 candidate(s): 1 prefilter dropped, 8 not depicts
+09895c88-e3d8-4ad2-b23e-eef85097ab6e  Bradley Hill Fort (England)
+    none_confirmed: 37 candidate(s): 14 prefilter dropped, 23 not depicts
+09b07712-628c-4c14-bf87-62c586f1ced3  Currachjaghju (France)
+    none_confirmed: 11 candidate(s): 2 prefilter dropped, 9 not depicts
+0a05d7ed-33cc-432a-b831-c67cf546593f  Waithali (Myanmar)
+    none_confirmed: 1 candidate(s): 1 not depicts
+0a1ca287-1945-4b9d-bc6a-001bf2aa34c6  Magasa, Crete (Greece)
+    none_confirmed: 38 candidate(s): 25 prefilter dropped, 13 not depicts
+0a6e70ea-022a-4035-a866-0e54efff533d  Wat'a, Cusco (Peru)
+    none_confirmed: 28 candidate(s): 3 prefilter dropped, 25 not depicts
+0b18d71c-7057-4b58-9c49-e3dbcb684d46  Hellenistic House (Cyprus)
+    none_confirmed: 44 candidate(s): 1 prefilter dropped, 7 left out of the depicts stage, never judged, 36 not depicts
+0b54890b-b30b-4836-9c8c-805cf88a4a21  Qaqapatan (Peru)
+    none_confirmed: 1 candidate(s): 1 not depicts
+0bc67c4d-6a1a-4105-84cf-b8e854bed524  Conchalito (Mexico)
+    none_confirmed: 30 candidate(s): 8 prefilter dropped, 22 not depicts
+0d141532-586a-4a6f-bfa0-78186786402e  Salapia (Italy)
+    none_confirmed: 53 candidate(s): 37 prefilter dropped, 16 not depicts
+0d801018-7183-44a3-97e4-136aa8a374ce  Guellayhuasin (Peru)
+    none_confirmed: 1 candidate(s): 1 not depicts
+0dcce77c-ef2f-481b-8069-ad5818b26aaa  Curdon Camp (England)
+    none_confirmed: 1 candidate(s): 1 not depicts
+0e01dd33-edd6-4259-91af-cd6501cd86ef  Smedmore Hill Settlement (England)
+    none_confirmed: 3 candidate(s): 3 not depicts
+0e0531f8-6b94-43ab-b6db-81611a30e297  Carisbrook Stone Arrangement (Australia)
+    no_candidate: no_candidate: 0e0531f8-6b94-43ab-b6db-81611a30e297: Commons names no file for 'Carisbrook Stone Arrangement'
+0e176a05-5bb7-4b69-a3da-b346599d3910  İssium (Türkiye)
+    no_candidate: no_candidate: 0e176a05-5bb7-4b69-a3da-b346599d3910: Commons names no file for 'İssium'
+0e5f74c4-f35a-4f3b-8875-98c3c91da9fe  Warahirka (Peru)
+    no_candidate: all_too_small: 0e5f74c4-f35a-4f3b-8875-98c3c91da9fe: 1 picture(s) of 'Warahirka', none reaches 800x300
+0e942695-743b-4144-bf9f-f5687fc61447  Court Hill, Sussex (England)
+    none_confirmed: 33 candidate(s): 19 prefilter dropped, 14 not depicts
+0ef8b7fe-16dc-40d6-b75f-1392cce86584  Rykeneld Street (England)
+    none_confirmed: 27 candidate(s): 5 prefilter dropped, 22 not depicts
+0efed5d0-3ba7-4512-bc3f-0f166c290e76  Nea Roumata Archaeological Site (Greece)
+    none_confirmed: 3 candidate(s): 2 prefilter dropped, 1 not depicts
+0f32e3d9-176a-4860-afcf-3994d049b1b1  Puka Urqu, Ayacucho (Peru)
+    none_confirmed: 6 candidate(s): 4 prefilter dropped, 2 not depicts
+0f42edd7-0a93-46bd-a65c-9382e076fac9  Dedoplis Mindori (Georgia)
+    none_confirmed: 1 candidate(s): 1 prefilter dropped
+0f785541-1f36-4dc8-9daa-3ebc5c540bd0  Cataractonium (England)
+    none_confirmed: 14 candidate(s): 2 prefilter dropped, 10 not depicts, 2 depicts, not confirmed
+0fc900b2-23a7-4664-ac47-0bce2852babf  Cloggs Cave (Australia)
+    none_confirmed: 3 candidate(s): 3 prefilter dropped
+10998951-4382-4ed8-89ee-df2831d4d910  Mawk'ataray (Peru)
+    none_confirmed: 21 candidate(s): 19 prefilter dropped, 2 not depicts
+10be8151-2981-40f5-9f0d-23b66b2d8fef  Prei Khmeng (Cambodia)
+    none_confirmed: 1 candidate(s): 1 not depicts
+1130f0c2-f133-4699-b2ea-c93999faa564  Wiraqucha, Cusco (Peru)
+    none_confirmed: 45 candidate(s): 24 prefilter dropped, 21 not depicts
+1249652f-d141-4928-84ca-cc5c310111a3  Periano Ghundai (Pakistan)
+    none_confirmed: 1 candidate(s): 1 prefilter dropped
+1290975e-81bb-498e-a002-fd7fddb5f4fa  Tomb of Macridy Bey (Greece)
+    none_confirmed: 2 candidate(s): 2 prefilter dropped
+12aadb2a-b677-4750-91e3-bea81d76351b  Balksbury (England)
+    none_confirmed: 14 candidate(s): 14 prefilter dropped
+12d91def-e436-431c-b21b-bba500145eaa  San Claudio (Mexico)
+    none_confirmed: 17 candidate(s): 11 prefilter dropped, 6 not depicts
+1328e959-ddab-4dd5-bc24-071540a6ce0d  Wicklewood Roman Temple (England)
+    none_confirmed: 3 candidate(s): 3 prefilter dropped
+132d4298-f6ef-4099-b360-a80ea4202afa  Condorcaga (Peru)
+    no_candidate: all_too_small: 132d4298-f6ef-4099-b360-a80ea4202afa: 1 picture(s) of 'Condorcaga', none reaches 800x300
+133ef307-1b56-4af3-9411-cd66947d8cc0  Berth Hill (England)
+    none_confirmed: 26 candidate(s): 11 prefilter dropped, 15 not depicts
+134e6d5f-86de-4c3a-afc6-2959a360db15  Aya Muqu (Peru)
+    none_confirmed: 2 candidate(s): 2 not depicts
+14570acc-bcd9-43b4-abca-f7a2a8d9035b  South Street Barrow (England)
+    none_confirmed: 24 candidate(s): 8 prefilter dropped, 16 not depicts
+14eceb81-5819-4fb7-ac10-dfdb26ce63d1  Backwell Hillfort (England)
+    none_confirmed: 36 candidate(s): 29 prefilter dropped, 7 not depicts
+15f94167-4c6b-4d02-b46f-6b6dcb147c19  Brewer's Castle (England)
+    none_confirmed: 17 candidate(s): 1 prefilter dropped, 16 not depicts
+16419886-7d47-4007-86ae-2fef6dd1fa38  Thul Hairo Khan (Pakistan)
+    no_candidate: no_candidate: 16419886-7d47-4007-86ae-2fef6dd1fa38: Commons names no file for 'Thul Hairo Khan'
+169edf74-fc91-4850-aa2a-7d5328c13c02  Intikancha, Puno (Peru)
+    none_confirmed: 12 candidate(s): 3 prefilter dropped, 9 not depicts
+16e6a769-9879-458f-8f21-35e26549dc66  Metropolis, Thessaly (Greece)
+    none_confirmed: 60 candidate(s): 39 prefilter dropped, 20 not depicts, 1 depicts, not confirmed
+16f08708-e9ab-4a7e-94b0-2620239d3e34  Arrephorion (Greece)
+    none_confirmed: 26 candidate(s): 2 prefilter dropped, 24 not depicts
+173c03f1-90d6-41d4-93d3-2bded70d2489  Uskallaqta (Peru)
+    none_confirmed: 1 candidate(s): 1 not depicts
+180e049b-1586-4a75-8e85-8d771fe7ba69  Glubochek (Ukraine)
+    none_confirmed: 60 candidate(s): 30 prefilter dropped, 30 not depicts
+1830d83f-cbbc-4d15-b37d-950c8282fa07  Voley Castle (England)
+    none_confirmed: 24 candidate(s): 23 prefilter dropped, 1 not depicts
+184dfea2-b710-4c3a-a3e8-d8cea0738290  Inka Raqay, Ayacucho (Peru)
+    none_confirmed: 29 candidate(s): 2 prefilter dropped, 27 not depicts
+1876d7d8-2561-4f0b-8278-f89293aecbb7  Lee Wood (England)
+    none_confirmed: 28 candidate(s): 9 prefilter dropped, 19 not depicts
+1941620d-0f59-46a3-9e13-d10e9c05cdfa  Cheqollo (Peru)
+    none_confirmed: 21 candidate(s): 12 prefilter dropped, 9 not depicts
+19aa5815-9965-43b3-a2d9-e35190fd50ec  Gran Saposoa (Peru)
+    none_confirmed: 2 candidate(s): 1 prefilter dropped, 1 depicts, not confirmed
+1a85971c-56a9-411e-bfa9-eda3004219a5  Daepyeong (South Korea)
+    none_confirmed: 7 candidate(s): 4 prefilter dropped, 1 not depicts, 2 depicts, not confirmed
+1a877fee-91b8-46ad-bc9b-b94aba8fc197  Kenko, Puno (Peru)
+    none_confirmed: 15 candidate(s): 7 prefilter dropped, 8 not depicts
+1ac10af9-1ace-4be6-8e02-88dacc77b6c6  Mahkeme Ağacin Kültürel Jeositi (Türkiye)
+    none_confirmed: 1 candidate(s): 1 not depicts
+1ac1779a-749a-4726-a671-d49a3d1b16e2  Vescia (Italy)
+    none_confirmed: 16 candidate(s): 8 prefilter dropped, 8 not depicts
+1b6a888a-c95a-46b3-b798-293b1c2cfe4b  Pisarissos Antik Kenti (Türkiye)
+    none_confirmed: 1 candidate(s): 1 prefilter dropped
+1ba7f4a6-05cf-44d6-9a94-0381df32d379  Pusilha (Belize)
+    none_confirmed: 9 candidate(s): 4 not depicts, 5 depicts, not confirmed
+1bc1ab56-9d6f-478e-a4aa-76bdd91f61ee  Quriwayrachina, Ayacucho (Peru)
+    none_confirmed: 3 candidate(s): 3 not depicts
+1bc69a3e-2ded-4f53-b96e-38811edee56a  Govurqala, Nakhchivan (Azerbaijan)
+    none_confirmed: 25 candidate(s): 3 prefilter dropped, 22 not depicts
+1be6202f-f47a-40f8-8b07-9fe22cc95000  Iskuqucha (Peru)
+    none_confirmed: 1 candidate(s): 1 not depicts
+1c4b5554-8ffd-45ca-862f-c4c80d9cb627  Marki Alonia (Cyprus)
+    none_confirmed: 34 candidate(s): 29 prefilter dropped, 5 not depicts
+1c53f8e7-180d-491c-aece-68cc625891e0  Cerje, Skopje (North Macedonia)
+    none_confirmed: 9 candidate(s): 9 not depicts
+1c8d0a2b-245b-4b60-877e-92ffbc77117f  Newberry Castle (England)
+    none_confirmed: 16 candidate(s): 16 not depicts
+1ce06cbc-5f4e-4114-82f8-3bae6bc40a16  Aiskew Roman Villa (England)
+    none_confirmed: 1 candidate(s): 1 not depicts
+1d25e910-a12c-41a1-a7c9-caf4aa769fde  Al-Dafi Site (Saudi Arabia)
+    no_candidate: all_too_small: 1d25e910-a12c-41a1-a7c9-caf4aa769fde: 2 picture(s) of 'Al-Dafi Site', none reaches 800x300
+1d78a562-f1e1-4115-8172-9ef13c7dfe1b  Sembel (Eritrea)
+    none_confirmed: 8 candidate(s): 8 prefilter dropped
+1db67c2f-5523-4e2c-a953-2824a7cb25ff  Hatfield Neolithic Trackway (England)
+    none_confirmed: 18 candidate(s): 4 prefilter dropped, 14 not depicts
+1dea486d-6a81-4b61-ac89-bca807ad78ab  Ingatambo (Peru)
+    none_confirmed: 7 candidate(s): 7 not depicts
+1e02642d-e3bd-4618-bffe-90fff38516e1  Kaljaja, Balovac (Serbia)
+    none_confirmed: 30 candidate(s): 5 prefilter dropped, 25 not depicts
+1e3e3665-7232-4c54-bceb-9973db4af1e5  Grabbist Hillfort (England)
+    none_confirmed: 7 candidate(s): 1 prefilter dropped, 6 not depicts
+1e934cb8-9f3a-4536-9c9c-4656e031b680  Chilworth Ring (England)
+    none_confirmed: 13 candidate(s): 3 prefilter dropped, 10 not depicts
+1fd1292d-5dbf-4bbf-a501-6a0e094da785  Argura (Greece)
+    none_confirmed: 17 candidate(s): 15 prefilter dropped, 2 not depicts
+20364c84-1e5f-4324-ad5c-be3f0d31586d  Kingsdown Camp (England)
+    none_confirmed: 6 candidate(s): 3 prefilter dropped, 3 not depicts
+20f12dcd-f2a7-4014-9dce-160c90b27749  Pyrri (Croatia)
+    none_confirmed: 11 candidate(s): 8 prefilter dropped, 3 not depicts
+20f1479a-f1f8-46ce-b3a3-05a71847097e  Gritulu (France)
+    no_candidate: no_candidate: 20f1479a-f1f8-46ce-b3a3-05a71847097e: Commons names no file for 'Gritulu'
+2101b2c7-9dd5-4dbf-b140-9c24ae364da8  Coppa Nevigata (Italy)
+    none_confirmed: 2 candidate(s): 2 prefilter dropped
+217706bc-155b-44ca-bd4b-9df96e3bc014  Kʼaxob (Belize)
+    none_confirmed: 2 candidate(s): 2 not depicts
+217b6292-d8ee-403b-a8ad-236304ac481d  Cuatro Cienegas Footprints (Mexico)
+    none_confirmed: 3 candidate(s): 1 prefilter dropped, 2 not depicts
+21c68897-6da3-4cbc-abda-41e45a0c0f3c  Burnt Mound in Fox Hollies Park (England)
+    none_confirmed: 12 candidate(s): 6 prefilter dropped, 6 not depicts
+21d9af3d-9d4e-4df0-beb1-268486146a61  Hatun Usnu (Peru)
+    none_confirmed: 2 candidate(s): 2 not depicts
+2217d95d-950a-4073-8c3b-82d80d890111  Talapty Settlement (Kazakhstan)
+    none_confirmed: 2 candidate(s): 2 not depicts
+24553e33-f5bd-409d-bf2f-04c193eb63cf  Judeir-jo-daro (Pakistan)
+    no_candidate: no_candidate: 24553e33-f5bd-409d-bf2f-04c193eb63cf: Commons names no file for 'Judeir-jo-daro'
+248e424b-0b3a-4767-bfac-b4097709c43d  Tinyaq (Peru)
+    none_confirmed: 1 candidate(s): 1 not depicts
+24a45da1-8a7e-4f93-8a04-03e3e29a2376  T'uqu T'uquyuq (Peru)
+    none_confirmed: 4 candidate(s): 4 not depicts
+251ac618-a557-4c31-9129-65afc47b649d  Sybaris on the Traeis (Italy)
+    none_confirmed: 20 candidate(s): 20 not depicts
+251c792e-1079-4785-8e4b-d879c9e1a938  Purunllacta, Cheto (Peru)
+    none_confirmed: 4 candidate(s): 4 not depicts
+269e2820-acf1-4974-b75f-3c0460482ade  Duraz Temple (Bahrain)
+    none_confirmed: 1 candidate(s): 1 prefilter dropped
+26c567ca-9af0-486b-9599-dcb0b7792628  Anakeion (Greece)
+    none_confirmed: 25 candidate(s): 1 prefilter dropped, 24 not depicts
+270c2134-0bdc-4874-a038-d1b7c0bd80a4  Romuald's Cave (Croatia)
+    none_confirmed: 19 candidate(s): 5 prefilter dropped, 14 not depicts
+27d651ad-32dc-4bbc-bbb9-9218d9aec357  Berry Castle, Black Dog (England)
+    none_confirmed: 21 candidate(s): 4 prefilter dropped, 17 not depicts
+28402a1d-9e31-4818-9790-783de876cecd  Isog (Peru)
+    none_confirmed: 13 candidate(s): 12 prefilter dropped, 1 not depicts
+28b7b9c1-3901-4762-a71f-353d6ba8b513  Roman Ridge (England)
+    none_confirmed: 21 candidate(s): 3 prefilter dropped, 18 not depicts

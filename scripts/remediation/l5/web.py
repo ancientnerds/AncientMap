@@ -32,6 +32,7 @@ QUERY = {
     "action": "query",
     "redirects": "1",
     "prop": "coordinates|pageprops",
+    "colimit": "max",
     "ppprop": "wikibase_item|disambiguation",
     "format": "json",
     "formatversion": "2",
