@@ -120,6 +120,8 @@ STATED = (
     ("az", "е.ə. III əsrə aid nekropol", -300),
     ("el", "στις αρχές της 3ης χιλιετίας π.Χ.", -3000),
     ("el", "από τα μέσα του 5ου αιώνα π.Χ.", -450),
+    # Greek Wikipedia prints the marker with a Latin X too (Palace of Nestor, 2026-12-23)
+    ("el", "τέλη της 3ης χιλιετίας π.X.", -2100),
     ("sv", "från 1000 före Kristus till 1050 efter Kristus", -1000),
     ("sv", "cirka 500 f.Kr. till 1050 e.Kr.", -500),
     ("sv", "under 600-talet före Kristus", -650),

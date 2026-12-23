@@ -4,7 +4,19 @@ Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
 
-## Now (2026-12-23 17:05 UTC)
+## Now (2026-12-23 17:45 UTC)
+
+- **Entries moved from a modern town to their ancient site (P16, `moved-1/`)**: the owner questions of D13 were older than the move, so 26 entries were read again: 43 aspects confirmed (`closings/moved-1-ok.jsonl`),
+  22 entries with something left over from the town. Repairs: links (waves `2026-12-23g` to `j`, `drivers/ids/sitelinks.py`, inputs `links-1` to `links-5`), former town names removed
+  (`names/2026-12-23l-1`, `m-1`), fields `2026-12-23l` and `m` (then `n`: Pylos start in the band 3000-1500 BC, Rivas point from https://www.megalithic.co.uk/article.php?sid=64327), pictures
+  `served-image-2026-12-23-review9`, texts `wn-2026-12-23-zb` (13) and `-zc` (2 without a text), then cards, then an insert stage `s07` for the entries without a picture (Alambra Mouttes, Goldsborough,
+  Hasting Hill, Cromlech Farm and what review9 leaves empty).
+- Three entries got their point after their owner question (Cave of El Toro c64c62c4, Nettleton c74cd952, Apliki ba0866bd): links in `links-5`, text of Nettleton to be written, then a reading `moved-2`.
+- **Trial sample 5** (`trial-5/`, 100 settled sites): 7 with an error, 6 of them on the owner list; imported.
+- **Cards** in work: `wb-shorts-v3g-2026-12-23` (15) and `wb-shorts-v3h-2026-12-23` (18) in `C:/tmp/new/auto-lanes.js`.
+- Then as below: nothing open, close-out, IndexNow, spot check 2, evidence audit, owner list, clean-up, report. Restore drill of the day valid until 23:00 UTC.
+
+## Earlier (2026-12-23 17:05 UTC)
 
 - Every package but the cards is closed. **Cards** in work (`C:/tmp/new/auto-lanes.js`, step scripts `rep_next.sh` / `v3_next.sh`): `card-repair-2026-12-23u` (51), `card-repair-2026-12-23v` (5),
   `wb-shorts-v3g-2026-12-23` (15); `wb-shorts-v3d` in the write. Then `wb-shorts-v3h-2026-12-23` for the version-3 cards still open (new-texts-1 findings, cards the judge could not prove,

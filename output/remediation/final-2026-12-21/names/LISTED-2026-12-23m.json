@@ -1,0 +1,76 @@
+{
+ "remove": [
+  {
+   "site_id": "097e94ed-e1c1-4fd4-8f61-878aea9de121",
+   "names": [
+    "Cullompton"
+   ],
+   "why": "first look: the two readers of D13 (22 December) set the entry to its ancient site, the name is that of the modern place; second look (moved-1): The headline name is right, but every other name listed is that of the modern town and should go.",
+   "quote": "Cullompton () is a town and civil parish in the district of Mid Devon",
+   "source": "https://en.wikipedia.org/wiki/Cullompton"
+  },
+  {
+   "site_id": "0ccb45b7-c632-4f9f-b3d2-698d397ac9b3",
+   "names": [
+    "West Wycombe"
+   ],
+   "why": "first look: the two readers of D13 (22 December) set the entry to its ancient site, the name is that of the modern place; second look (moved-1): The headline name is right, but the other names listed are those of the modern village.",
+   "quote": "West Wycombe is a small village and civil parish in Buckinghamshire",
+   "source": "https://en.wikipedia.org/wiki/West_Wycombe"
+  },
+  {
+   "site_id": "0f7c84f4-7364-434d-b003-706c8d7a3275",
+   "names": [
+    "Alampra"
+   ],
+   "why": "first look: the two readers of D13 (22 December) set the entry to its ancient site, the name is that of the modern place; second look (moved-1): The headline name is right, but the other names listed are those of the modern village; the site is Alambra Mouttes (Αλάμπρα-Μούττες).",
+   "quote": "Η Αλάμπρα είναι χωριό της επαρχίας Λευκωσίας στην Κύπρο.",
+   "source": "https://el.wikipedia.org/wiki/Αλάμπρα_Λευκωσίας"
+  },
+  {
+   "site_id": "18911cb2-dff1-4d14-9110-de55c40706c0",
+   "names": [
+    "Goldsborough, Scarborough"
+   ],
+   "why": "first look: the two readers of D13 (22 December) set the entry to its ancient site, the name is that of the modern place; second look (moved-1): The headline name is right, but the other names listed are those of the modern hamlet.",
+   "quote": "Goldsborough is a small hamlet in the civil parish of Lythe, North Yorkshire, England",
+   "source": "https://en.wikipedia.org/wiki/Goldsborough,_Lythe"
+  },
+  {
+   "site_id": "4e2c28ed-7ff1-4e9c-9e59-e33b24783af4",
+   "names": [
+    "El Oso, Ávila"
+   ],
+   "why": "first look: the two readers of D13 (22 December) set the entry to its ancient site, the name is that of the modern place; second look (moved-1): The headline name is right, but the other names listed are those of the municipality.",
+   "quote": "El Oso es un municipio de España perteneciente a la provincia de Ávila",
+   "source": "https://es.wikipedia.org/wiki/El_Oso_(Ávila)"
+  },
+  {
+   "site_id": "5a3da9b9-6d74-4991-bfa3-3e41f600bcdf",
+   "names": [
+    "Tregele"
+   ],
+   "why": "first look: the two readers of D13 (22 December) set the entry to its ancient site, the name is that of the modern place; second look (moved-1): Name, source link, text and card are about the tomb, but the other name 'Tregele' is that of the village a kilometre away; the tomb's own other names are Llanfechell Cromlech and Foel Fawr.",
+   "quote": "One kilometre south of the village is a cromlech (ancient burial chamber) named Llanfechell Cromlech.",
+   "source": "https://en.wikipedia.org/wiki/Tregele"
+  },
+  {
+   "site_id": "7db98f75-a99f-4163-893e-583876aad86e",
+   "names": [
+    "Częstochowa"
+   ],
+   "why": "first look: the two readers of D13 (22 December) set the entry to its ancient site, the name is that of the modern place; second look (moved-1): Name, point, type, period and source link are those of the cemetery, but other names, card and picture are still those of the city Częstochowa.",
+   "quote": "The cemetery in Częstochowa-Raków was used by the people of the so-called Lusatian culture",
+   "source": "https://zabytek.pl/en/obiekty/czestochowa-cmentarzysko"
+  },
+  {
+   "site_id": "cc89fe8f-328b-470e-adcd-0d1244f28acf",
+   "names": [
+    "Richmond Park"
+   ],
+   "why": "first look: the two readers of D13 (22 December) set the entry to its ancient site, the name is that of the modern place; second look (moved-1): Name, source link, item and point are the mound, but the text, the other names and the picture are those of Richmond Park.",
+   "quote": "King Henry's Mound is located within the public gardens of Pembroke Lodge.",
+   "source": "https://en.wikipedia.org/wiki/King_Henry%27s_Mound"
+  }
+ ]
+}

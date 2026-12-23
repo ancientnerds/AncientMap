@@ -246,8 +246,9 @@ _BC_MARKERS = (
     "př. Kr.", "pr. n. l.", "pr. Kr.", "pr. n. št.", "pre nove ere", "prije Krista", "pre Hrista",
     "przed Kr.", "před Kristem", "před Kr.", "pred Kristom", "prije Kr.", "pred n. št.",
     "pred našim štetjem", "prije nove ere",
-    # Greek, Russian, Ukrainian, Bulgarian, Macedonian, Serbian Cyrillic
-    "π.Χ.", "προ Χριστού", "π.Κ.Ε.", "до н. э.", "до н. е.", "до нашей эры", "до нашої ери",
+    # Greek (the second with a Latin "X", as its Wikipedia prints it too), Russian, Ukrainian,
+    # Bulgarian, Macedonian, Serbian Cyrillic
+    "π.Χ.", "π.X.", "προ Χριστού", "π.Κ.Ε.", "до н. э.", "до н. е.", "до нашей эры", "до нашої ери",
     "до Р. Х.", "до Рождества Христова", "пр. н. е.", "пр. Хр.", "п.н.е.", "пред нашата ера",
     "пре нове ере", "пре Христа", "преди Христа", "преди нашата ера",
     # Turkish
@@ -262,7 +263,7 @@ _AD_MARKERS = (
     "apres JC", "ap. JC", "d.Hr.", "după Hristos", "d. C.", "d. de C.", "después de Cristo",
     "dopo Cristo", "depois de Cristo", "dC", "e.Kr.", "efter Kristus", "efter vor tidsregning",
     "e.v.t.", "jaa.", "jKr.", "pKr.", "Kr. u.", "Krisztus után", "i. sz.", "n.e.", "po Chr.",
-    "n. l.", "po Kr.", "nove ere", "μ.Χ.", "μετά Χριστόν", "н. э.", "н. е.", "нашей эры",
+    "n. l.", "po Kr.", "nove ere", "μ.Χ.", "μ.X.", "μετά Χριστόν", "н. э.", "н. е.", "нашей эры",
     "нашої ери", "р. Х.", "сл. Хр.", "нове ере", "M.S.", "MS", "Milattan sonra",
 )  # fmt: skip
 #: Markers that count in capitals only (`Token.raw`): they are ordinary words or letters otherwise

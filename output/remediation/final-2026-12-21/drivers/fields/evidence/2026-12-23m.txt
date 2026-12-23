@@ -1,0 +1,3 @@
+## 4e2c28ed-7ff1-4e9c-9e59-e33b24783af4 Verraco de El Oso - period_start: unresolved (stored None), field_researcher:wd5s-r0-b0001
+reason: No source read dates this sculpture itself. The provincial catalogue (castrosyverracosdeavila.com, no. 100, El Oso) gives only find spot, animal and size; the Wikidata inception '5. century BCE' has 0 references, and Wikimedia Commons only repeats it; the Spanish Wikipedia article on El Oso gives no date, and its article on the verracos de piedra dates the whole class ('hacia el siglo V a. C') and merely lists El Oso, which dates no single piece. verracos.es did not answer (connection reset) and no web search was run.
+
