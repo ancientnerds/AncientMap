@@ -1,0 +1,5 @@
+{"site_id": "5f3d80f4-5f79-4dfc-b40f-4583a46d316d", "aspect": "name", "outcome": "owner", "by": "names", "at": "2026-12-23T07:23:39+00:00", "evidence": {"path": "output/remediation/final-2026-12-21/names/OWNER_NAMES.jsonl"}}
+{"site_id": "6a55e68c-c08a-4c76-8685-fc501bbc0857", "aspect": "name", "outcome": "owner", "by": "names", "at": "2026-12-23T07:23:39+00:00", "evidence": {"path": "output/remediation/final-2026-12-21/names/OWNER_NAMES.jsonl"}}
+{"site_id": "8802e0ba-d052-43d1-91b1-b23feff05f6d", "aspect": "name", "outcome": "owner", "by": "names", "at": "2026-12-23T07:23:39+00:00", "evidence": {"path": "output/remediation/final-2026-12-21/names/OWNER_NAMES.jsonl"}}
+{"site_id": "d48eb704-d535-4be7-9695-868ee650cbb7", "aspect": "name", "outcome": "owner", "by": "names", "at": "2026-12-23T07:23:39+00:00", "evidence": {"path": "output/remediation/final-2026-12-21/names/OWNER_NAMES.jsonl"}}
+{"site_id": "da62b3af-331d-461c-a715-d64e35870466", "aspect": "name", "outcome": "confirmed", "by": "names", "at": "2026-12-23T07:23:39+00:00", "evidence": {"path": "output/remediation/final-2026-12-21/names/OWNER_NAMES.jsonl", "quote": "\"name\": \"Temple of Dedun\""}}

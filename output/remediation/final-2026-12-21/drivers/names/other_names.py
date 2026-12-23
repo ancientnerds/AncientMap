@@ -4,6 +4,9 @@
     $PY $N check  --handoff H --snapshot S --packet pNNN         # H-scratch/pNNN/answers.json
     $PY $N record --handoff H --snapshot S --packet pNNN --answered-by pNNN --model claude-opus-5-6
     $PY $N import --handoff H --out LIST.json                    # [{site_id, names, quote, source}] for stale_names.py plan --listed
+    $PY $N build  --handoff H --snapshot S --fresh BEFORE        # names that came since the snapshot BEFORE (a backfill), nobody
+                                                                 # has read them: two rounds H, then
+    $PY $N both   --lists A.json B.json --out LIST.json          # the names both rounds call foreign, with the quote of A
 
 A finding is the first look, this answer the second: only a name both call foreign leaves the site. A modern town on the
 spot of the ancient one, and what another language calls the place, are names of it and stay.
@@ -27,7 +30,7 @@ from opus_audit import quotes as Q  # noqa: E402
 
 STAGE, ROLE, PROMPT_ID = "other-names", "web_verifier", "other-names-v1"
 HERE = ROOT / "output/remediation/final-2026-12-21"
-RULES = """You are agent {packet} of the Ancient Nerds name check (role {role}). {n} sites. Each lists its other names; the site page prints them and the search finds the site by them. A first reader says that some of them belong to something else. Decide for every site, with fresh eyes, which of its listed names must go.
+RULES = """You are agent {packet} of the Ancient Nerds name check (role {role}). {n} sites. Each lists its other names; the site page prints them and the search finds the site by them. {first} Decide for every site, with fresh eyes, which of its listed names must go.
 
 REMOVE a name when it names another thing: another ancient site, a village or parish that lies beside the place (not on it), a district or municipality, a person, a god, an object found there, a period, or when it is only a word of a kind ("archaeological site", "Roman theatre" for a named one).
 KEEP a name when it is this place in any language, spelling or time: the modern town that stands on the ancient one (Solin for Salona), the ancient name of the modern place, an official register title, an older or doubtful name a source uses for it.
@@ -51,16 +54,26 @@ STEPS (from C:/PythonProjects/AncientMap)
 Then end with one line: how many names go at how many sites, and anything the next step must know."""
 
 
+REPORTED = "A first reader says that some of them belong to something else."
+FRESH = "The names below came from the site's Wikidata item today and nobody has read them yet; most are right."
+
+
 def rows(path: Path) -> list[dict]:
     return common.read_jsonl(path)
 
 
-def build(handoff: Path, snapshot: Path, group: int) -> dict:
+def build(handoff: Path, snapshot: Path, group: int, before: Path | None = None) -> dict:
     campaign = GS.read_campaign(HERE)
     closed = GS.closing_rows(campaign.ledger)
     live = {r["site_id"]: r for r in rows(snapshot)}
     listed, unheld = [], []
-    for sid, found in GS.standing(campaign.review, campaign.second).items():
+    if before:
+        old = {r["site_id"]: set(r["aliases"]) for r in rows(before)}
+        for sid, site in live.items():
+            if new := [a for a in site["aliases"] if a != site["name"] and a not in old.get(sid, ())]:
+                listed.append(({**site, "aliases": new}, {"detail": "none yet", "url": None}))
+    reported = {} if before else GS.standing(campaign.review, campaign.second)
+    for sid, found in reported.items():
         entry = found["aspects"].get("name")
         if entry is None or entry["status"] not in ("wrong", "unclear") or sid not in live:
             continue
@@ -77,7 +90,7 @@ def build(handoff: Path, snapshot: Path, group: int) -> dict:
     for number, start in enumerate(range(0, len(listed), group), 1):
         packet, mine = f"p{number:03d}", listed[start : start + group]
         (scratch_root / packet).mkdir(parents=True, exist_ok=True)
-        body = [RULES.format(packet=packet, role=ROLE, n=len(mine), calls=len(mine), py="./.venv/Scripts/python.exe", handoff=handoff.as_posix(), snapshot=snapshot.as_posix(),
+        body = [RULES.format(packet=packet, role=ROLE, first=FRESH if before else REPORTED, n=len(mine), calls=len(mine), py="./.venv/Scripts/python.exe", handoff=handoff.as_posix(), snapshot=snapshot.as_posix(),
                              scratch=(scratch_root / packet).as_posix(), me=Path(__file__).resolve().relative_to(ROOT).as_posix())]  # fmt: skip
         for i, (site, entry) in enumerate(mine, 1):
             text = "\n".join([f"name: {site['name']}   country: {site['country']}   type: {site['site_type']}   point: {site['lat']:.4f}, {site['lon']:.4f}   source: {site['source_url']}",
@@ -129,10 +142,21 @@ def take_in(handoff: Path, target: Path) -> dict:
     return {"sites": len(listed), "names": sum(len(x["names"]) for x in listed), "kept": len(kept), "waiting": waiting}
 
 
+def both(lists: list[Path], target: Path) -> dict:
+    """Only what two readers who did not know of each other call foreign leaves."""
+    first, second = ({x["site_id"]: x for x in json.loads(p.read_text(encoding="utf-8"))["remove"]} for p in lists)
+    agreed = [{**x, "names": names} for sid, x in first.items() if sid in second and (names := [n for n in x["names"] if n in second[sid]["names"]])]
+    target.write_text(json.dumps({"remove": agreed, "keep": []}, ensure_ascii=False, indent=1), encoding="utf-8")
+    said = [sum(len(x["names"]) for x in side.values()) for side in (first, second)]
+    return {"sites": len(agreed), "names": sum(len(x["names"]) for x in agreed), "said": said}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("build", "check", "record", "import"))
-    parser.add_argument("--handoff", type=Path, required=True)
+    parser.add_argument("command", choices=("build", "check", "record", "import", "both"))
+    parser.add_argument("--handoff", type=Path)
+    parser.add_argument("--fresh", type=Path)
+    parser.add_argument("--lists", type=Path, nargs=2)
     parser.add_argument("--snapshot", type=Path)
     parser.add_argument("--group", type=int, default=40)
     parser.add_argument("--packet")
@@ -141,7 +165,9 @@ def main() -> int:
     parser.add_argument("--out", type=Path)
     a = parser.parse_args()
     if a.command == "build":
-        print(json.dumps(build(a.handoff, a.snapshot, a.group)))
+        print(json.dumps(build(a.handoff, a.snapshot, a.group, a.fresh)))
+    elif a.command == "both":
+        print(json.dumps(both(a.lists, a.out)))
     elif a.command == "import":
         print(json.dumps(take_in(a.handoff, a.out)))
     else:

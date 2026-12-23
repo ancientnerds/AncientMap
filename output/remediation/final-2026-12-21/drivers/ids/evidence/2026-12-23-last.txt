@@ -1,0 +1,46 @@
+The last identity cases, 2026-12-23. Each was asked in two web rounds of lane D13 or in the id rounds r2 to r7; what is left
+is a question of which place the record means. The finding of the second look stands with its source.
+
+## ba0866bd Apliki (Cyprus) - owner
+Names and point are the village of Apliki near Palaichori. Text and card tell of Apliki Karamallos, a Late Bronze Age mining
+settlement in the Solea district, about 30 km away, known from the rescue digs of 1938-1939 and destroyed by the mine since
+(https://de.wikipedia.org/wiki/Apliki). No page prints the coordinates of the dig.
+Question: point and name to Apliki Karamallos (about 35.077, 32.843, from a search result), or take the record off the map?
+
+## bb0df218 Nether Heyford (England) - owner
+Record, source and point are vici.org 6660 (about 52.222, -1.025). Text and card tell of the villa at Whitehall Farm, which
+vici.org lists as another villa of the parish, 2.5 km away (https://vici.org/vici/6660/). Two rounds left it undecided.
+A new text for vici 6660 was tried on 2026-12-23: its pages do not carry two sentences about it.
+Question: move the record to Whitehall Farm (text, card and dates would then be right)?
+
+## cd10aef4 Stepanivka (Ukraine) - owner
+The source page (Megalithic Portal) places a Trypillian settlement of 5000-4300 BC at a village in Luhansk Oblast, far east of
+the area of that culture (https://en.wikipedia.org/wiki/Cucuteni-Trypillia_culture). Several villages bear the name; no page
+read names the right one. Question: take it off the map?
+
+## d7f5b63f Menhirs of Sardinia (Italy) - owner
+The name speaks of all menhirs of Sardinia; point and source page are the stone row of Brentoni near Villa Sant'Antonio
+(https://www.megalithic.co.uk/article.php?sid=32552). Question: rename to "Menhir Brentoni"?
+
+## 3b1e3e4c Purepecha Proto Urban Site (Mexico) - owner
+Christopher Fisher's city in the Lake Patzcuaro basin is known as Angamuco; our record "Sacapu Angamuco"
+(aae112c2-9dcc-4901-a9fe-4f511fe80905) lies about 1 km away (https://www.megalithic.co.uk/article.php?sid=26140). No page read
+says in words that both records are the same place, so no merge (two sourced verdicts are the rule, D162).
+Question: merge into Sacapu Angamuco?
+
+## 27d45d98 Kyaneai Buyuk Sarnic (Turkey) - owner
+The record is named after the great cistern of Kyaneai; text and card describe the city. No page carries two sentences about
+the cistern. Question: rename the record to "Kyaneai"?
+
+## ccf40c39 Ancient Eleon (Greece) - confirmed
+Id round r7 (web_verifier:r7-p001, 2026-12-23T06:12:22+00:00) keeps item Q12182503: the English article "Eleon" is about this
+ancient town, 0.2 km from our point, and is the article of that item.
+quote: Since 2007 there have been archaeological excavations on the site of ancient Eleon.
+  at https://en.wikipedia.org/wiki/Eleon
+The item also carries names of the modern village Eleonas; these five come off the record (LISTED-2026-12-23e.json).
+
+## da62b3af Temple of Dedun (Sudan) - confirmed
+The names of the god that the finding lists were removed on 2026-12-23 at 04:58 UTC (stamp stale-names-2026-12-23a-3); the
+second look had read the names before. The names of the site read at 07:55 UTC:
+Temple of Dedun: Chapel of Dedun, Chapel of Dedwen, Dedwen Tapınağı, Felsenkapelle des Dedun, Felsenkapelle des Dedwen,
+Hemispeos of Dedun, Hemispeos of Dedwen

@@ -2,6 +2,19 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
+## State 2026-12-23 08:30 UTC
+
+- All 4,823 visible sites are read twice (site review and second look with knowledge check and doubt round). Chains a to f are written,
+  0 deviations; the 36 new sites are shown and have cards. Open: 335 cards (all but a few finished and waiting for their write), 12 texts
+  (runs `wn-2026-12-23-q15` + `-r1`, being written), 28 fields (run `2026-12-23e`, 11 values to write), the new sites' rebuild and IndexNow.
+- **Write chain g** (`drivers/chain/2026-12-23-g.tsv`): fields e, cards `wb-shorts-last7`, cards `card-repair-2026-12-23f` (304 of 304
+  accepted). It starts when the text write has printed WRITTEN. After it: `close_wave.sh 2026-12-23e_fields-wd5s-s001`,
+  `close_answers.py --run .../2026-12-23e`, then cards `wb-shorts-last13`, `wb-truth-2026-12-23` (six wrong cards of sites without a text,
+  contract truth-v1), and card run g (the q15 sites, Trajan's Column, Panathenaic Stadium).
+- Held: Gritulu 20f1479a (-6180 is a raw radiocarbon age), Syberg and four more of run 23d (spot check of the values).
+- With the owner's yes of 08:10 UTC the finished handoff runs of earlier campaigns are deleted (10.6 GB). C: has 67 to 71 GB free.
+- Then: everything closed -> new sites' export and IndexNow -> `goal_status.py draw --n 100 --seed 2` -> spot check 2 -> close-out.
+
 ## State 2026-12-23 05:22 UTC
 
 - **Chain a is through** (15 writes, all clean). **Chain b** (`drivers/chain/2026-12-23-b.tsv`, task of 05:06) writes: `text-a` (runs

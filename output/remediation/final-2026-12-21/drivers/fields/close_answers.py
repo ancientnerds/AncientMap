@@ -22,14 +22,14 @@ ROOT = Path(__file__).resolve().parents[5]
 sys.path[:0] = [str(ROOT / "scripts/remediation"), str(ROOT)]
 import goal_status as G  # noqa: E402
 
-ASPECT = {"period_start": "period", "coordinates": "location", "site_type": "site_type", "country": "country", "source_url": "source_url"}
+ASPECT = {"country": "location", "period_start": "period", "coordinates": "location", "site_type": "site_type", "source_url": "source_url"}
 HERE = Path("output/remediation/final-2026-12-21")
 
 
 def outcome_of(kind: str, decision: str, quotes: list[dict]) -> str | None:
     if decision == "keep" and kind != "Lücke" and any(q["outcome"] == "found" for q in quotes):
         return "confirmed"
-    if decision == "unresolved":
+    if decision in ("unresolved", "held"):  # held: the second check could not confirm the new value
         return "owner" if kind == "falsch" else "no-source"
     return None
 
@@ -37,15 +37,19 @@ def outcome_of(kind: str, decision: str, quotes: list[dict]) -> str | None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--run", type=Path, required=True)
+    parser.add_argument("--skip", type=Path, help="JSON lines with a site_id: sites a later run still asks")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
-    decisions = {(d["site_id"], ASPECT[d["field"]]): d for d in map(json.loads, (args.run / "DECISIONS.jsonl").read_text(encoding="utf-8").splitlines())}
+    skipped = {json.loads(line)["site_id"] for line in args.skip.read_text(encoding="utf-8").splitlines()} if args.skip else set()
+    read = [json.loads(line) for line in (args.run / "DECISIONS.jsonl").read_text(encoding="utf-8").splitlines()]
+    read.sort(key=lambda d: d["field"] == "coordinates")  # a finding about the place is settled by its point where one was asked
+    decisions = {(d["site_id"], ASPECT[d["field"]]): d for d in read if d["site_id"] not in skipped}
     live = G.read_live()
     campaign = G.read_campaign(ROOT / HERE)
     evidence = HERE / "drivers/fields/evidence" / f"{args.run.name}.txt"
     now = datetime.now(UTC).isoformat(timespec="seconds")
     rows, text, counts = [], [], collections.Counter()
-    for point in G.open_points(live, campaign.review, campaign.ledger):
+    for point in G.open_points(live, campaign.review, campaign.ledger, campaign.second):
         found = decisions.get((point.site_id, point.aspect))
         outcome = None if found is None else outcome_of(point.kind, found["decision"], found["quotes"])
         counts[(point.aspect, point.kind, found and found["decision"], outcome)] += found is not None

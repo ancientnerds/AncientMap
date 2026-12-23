@@ -5,6 +5,9 @@
 Every `error` of SPOT_DIR/web/*.jsonl on a text, a card, a period, a place or a picture becomes a finding with its page and
 quote; an `unclear` one only when it is named with --also (a page that could not be opened is no finding). A site the second
 look read already keeps those findings: its new row holds both, and the latest row of a site counts.
+
+`--unclear` takes every unclear point too, `--take` more aspects, and `--open-only` leaves out what the ledger has given to the
+owner or closed as without a source already, unless it is named with --also (the review of the agents' old remarks, remarks-1).
 """
 
 from __future__ import annotations
@@ -33,14 +36,23 @@ def main() -> int:
     ap.add_argument("--run", type=Path, required=True)
     ap.add_argument("--also", nargs="*", default=[])
     ap.add_argument("--hold", nargs="*", default=[], help="sites another lane settles")
+    ap.add_argument("--unclear", action="store_true")
+    ap.add_argument("--take", nargs="*", default=[])
+    ap.add_argument("--open-only", action="store_true")
     a = ap.parse_args()
+    closed = {(r["site_id"], r["aspect"]): r for r in SL.rows(a.run.parent / "LEDGER.jsonl")} if a.open_only else {}
+    ledger = {key: r["outcome"] for key, r in closed.items()}
+    left_out = Counter()
     snapshot = a.spot / "SNAPSHOT-1.jsonl"
     sites = {r["site_id"]: r for r in SL.rows(snapshot)}
     found = defaultdict(list)
     for path in sorted((a.spot / "web").glob("*.jsonl")):
         for w in SL.rows(path):
             key = f"{w['site_id'][:8]}:{w['aspect']}"
-            if w["aspect"] in TAKEN and w["site_id"][:8] not in a.hold and (w["result"] == "error" or key in a.also):
+            if key not in a.also and ledger.get((w["site_id"], w["aspect"])) in ("owner", "no-source") and w["result"] != "ok":
+                left_out[f"{w['aspect']}:{ledger[w['site_id'], w['aspect']]}"] += 1
+                continue
+            if w["aspect"] in (*TAKEN, *a.take) and w["site_id"][:8] not in a.hold and (w["result"] == "error" or key in a.also or (a.unclear and w["result"] == "unclear")):
                 found[w["site_id"]].append(w)
     known = SL.rows(a.run / "REVIEW.jsonl")
     last = {r["site_id"]: r for r in known}
@@ -49,6 +61,8 @@ def main() -> int:
     for sid, points in found.items():
         site, before = sites[sid], last.get(sid)
         aspects = json.loads(json.dumps(before["aspects"])) if before else {}
+        for aspect in [x for x in aspects if (sid, x) in closed and closed[sid, x]["at"] > before["at"]]:
+            del aspects[aspect]  # settled since: carried into a newer row it would stand open again
         said = SL.checked_sentences(site["description"])
         for aspect in {p["aspect"] for p in points}:
             mine = [p for p in points if p["aspect"] == aspect]
@@ -70,7 +84,7 @@ def main() -> int:
         fresh.append({"site_id": sid, "name": site["name"], "round": 1, "batch_id": a.spot.name, "at": SL.now(), "by": f"spot check {a.spot.name}", "model": "claude-opus-5-6",
                       "lane": SL.P.lane_of(site), "description_sha256": SL.P.sha(site["description"]), "card": site["card"], "handoff": a.spot.as_posix(), "aspects": aspects})  # fmt: skip
     SL.common.write_jsonl(a.run / "REVIEW.jsonl", [*known, *fresh])
-    print(json.dumps({"sites": len(fresh), "findings": dict(Counter(f"{x}:{v['status']}" for r in fresh for x, v in r["aspects"].items()))}))
+    print(json.dumps({"sites": len(fresh), "findings": dict(Counter(f"{x}:{v['status']}" for r in fresh for x, v in r["aspects"].items())), "left_out": dict(left_out)}))
     return 0
 
 

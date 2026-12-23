@@ -1,0 +1,9 @@
+Places the last fields run did not ask, read by hand on 2026-12-23.
+
+## 60ae4c7a-9c8e-49cf-b85b-d49d8022787c Qasr Chbib
+reason: Officially in the Quneitra District of Syria, while web maps place the ruins in the Hasbaya District of Lebanon; naming the country of a place on the Golan is the owner's decision.
+quote: https://en.wikipedia.org/wiki/Qasr_Chbib
+
+## cc5fb86d-5a12-4ff9-85dc-5c02534e9d7a Wat's Dyke
+reason: The dyke runs through Wales and England; the stored point (52.98683, -3.02857) lies about 0.7 km east of Ruabon in Wales, while the record says England. Proposed country: Wales. A linear earthwork is not asked for a point by the fields lane.
+quote: https://en.wikipedia.org/wiki/Ruabon

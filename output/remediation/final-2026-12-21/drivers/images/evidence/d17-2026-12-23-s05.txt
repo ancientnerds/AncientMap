@@ -1,0 +1,14 @@
+Picture stage d17-2026-12-23-s05: Wikimedia Commons searched by the Commons category and the pictures (P18) of the site's
+Wikidata item, the pictures of its Wikipedia articles and its names. A picture counts only when it shows this site,
+is at least 800x300 and carries a free licence; every candidate was looked at up to three times (prefilter, depicts, re-check).
+
+8df1e714-b5bb-4d4b-846b-71cdf7cb3d21  Tsitsamuri (Georgia)
+    none_confirmed: 12 candidate(s): 12 prefilter dropped
+a7afa2f1-87c5-4fa8-ab8f-0e86d714a8f8  Dorn, Gloucestershire (England)
+    none_confirmed: 5 candidate(s): 4 prefilter dropped, 1 not depicts
+cfc78356-fc53-48b9-b1d5-6bb1c7f86426  Sanctuary of Zeus Soter at Megalopolis (Greece)
+    none_confirmed: 2 candidate(s): 2 not depicts
+dc7674a8-0723-455e-ab0b-9378c4491da9  Blue Bell Hill Dolmen (England)
+    none_confirmed: 13 candidate(s): 3 prefilter dropped, 10 not depicts
+e33ae2af-e4d5-45e3-af05-426849f0dad0  Great Casterton (England)
+    none_confirmed: 30 candidate(s): 11 prefilter dropped, 19 not depicts

@@ -1,0 +1,1028 @@
+[
+ {
+  "site_id": "17fb93ad-3368-478b-ab8a-0541e8a0400c",
+  "notes": [
+   {
+    "claim": "contradicted: The temple was heavily damaged, not wholly destroyed. Right: The temple was heavily damaged in January 2018, with at least about 60 percent reportedly reduced to rubble (source: https://en.wikipedia.org/wiki/Ain_Dara_(archaeological_site))",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: The temple was heavily damaged, not wholly destroyed. Right: The temple was heavily damaged in January 2018, with at least about 60 percent reportedly reduced to rubble (source: https://en.wikipedia.org/wiki/Ain_Dara_(archaeological_site)) - it read: \"Reports indicate that at least 60% percent of the structure was reduced to rubble\"",
+    "checker": "The note is a matter of degree: the same article reports at least 60 percent reduced to rubble and the front facade destroyed, which 'destroyed' sums up. No page says the temple still stands. It is also the only sentence that says what the site is.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/w/index.php?title=Ain_Dara_(archaeological_site)&oldid=1376171908",
+      "title": "Ain Dara (archaeological site)",
+      "quote": "Ain Dara is a settlement best known for its destroyed Iron Age Syro-Hittite temple."
+     },
+     {
+      "url": "https://en.wikipedia.org/w/index.php?title=Ain_Dara_(archaeological_site)&oldid=1376171908",
+      "title": "Ain Dara (archaeological site)",
+      "quote": "at least 60% percent of the structure was reduced to rubble"
+     }
+    ],
+    "second_reader": "The pinned article carries this sentence and no page given contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "255f657f-15e7-4eee-b9d9-7a30ce68d130",
+  "notes": [
+   {
+    "claim": "contradicted: The list of sites near Lanchester puts the Wall's crossing at Benwell at 19 km, not 20 miles. Right: The fort lies about 12 miles (19 km) south of Hadrian's Wall (source: https://www.roman-britain.co.uk/places/lanchester/)",
+    "sentence": 4,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 4,
+    "sentence": "contradicted: The list of sites near Lanchester puts the Wall's crossing at Benwell at 19 km, not 20 miles. Right: The fort lies about 12 miles (19 km) south of Hadrian's Wall (source: https://www.roman-britain.co.uk/places/lanchester/) - it read: \"Benwell (Condercum) Vallum Crossing (19 km)\"",
+    "checker": "The note does not hold: its 19 km is an entry in a list of nearby sites, for one crossing at Benwell to the north-east, not a distance given for the fort from the Wall. The Friends of Longovicium, the local group, also say approximately 20 miles, and that the fort is on high ground.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Longovicium",
+      "title": "Longovicium",
+      "quote": "south of the wall, and was built on high ground with clear views around the site"
+     },
+     {
+      "url": "https://longoviciumcouk.wordpress.com/the-fort/",
+      "title": "Longovicium",
+      "quote": "The fort is approximately 20 miles south of"
+     }
+    ],
+    "second_reader": "The pinned article carries the sentence and no page contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "37d8c068-dfb3-4fc5-a99e-a09c4aad18d3",
+  "notes": [
+   {
+    "claim": "hedge_lost: The Isog article's coordinate link carries the same 9°23′32.4″S 76°41′33.5″W, yet says that the Susupillo site lies south of Isog. Right: The exact position of the Susupillo ruins is not settled: English Wikipedia gives the same coordinates to Isog, a separate site to the north; leave the coordinates out (source: https://en.wikipedia.org/wiki/Isog)",
+    "sentence": 3,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 3,
+    "sentence": "hedge_lost: The Isog article's coordinate link carries the same 9°23′32.4″S 76°41′33.5″W, yet says that the Susupillo site lies south of Isog. Right: The exact position of the Susupillo ruins is not settled: English Wikipedia gives the same coordinates to Isog, a separate site to the north; leave the coordinates out (source: https://en.wikipedia.org/wiki/Isog) - it read: \"Isog lies on the northern slope of the mountain Susupillo, which is also the name of the archaeological site south of Isog.\"",
+    "checker": "The Isog article puts Isog on the northern slope and the Susupillo ruins south of it, which leaves both on that slope and is no contradiction. The shared coordinate link is not in its text, and does not show which of the two articles is wrong. The sentence says about.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Susupillo",
+      "title": "Susupillo",
+      "quote": "The archaeological site of Susupillo lies on the northern slope of the mountain at about"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Susupillo",
+      "title": "Susupillo",
+      "quote": "at a height of more than 3,800 metres"
+     }
+    ],
+    "second_reader": "The article states this and no page of the site contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "39b42857-adb4-4cfc-ae7e-c3b2672bbc63",
+  "notes": [
+   {
+    "claim": "other_place: Arzeila is an old name of Asilah, another town than the ruin at Dchar Jdid. Right: Drop 'called later Arzeila': Arzeila is Asilah, a separate town about 12 km to the southwest, founded by the Idrisids; Zilil is the site at Dchar Jdid (source: https://en.wikipedia.org/wiki/Asilah)",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "other_place: Arzeila is an old name of Asilah, another town than the ruin at Dchar Jdid. Right: Drop 'called later Arzeila': Arzeila is Asilah, a separate town about 12 km to the southwest, founded by the Idrisids; Zilil is the site at Dchar Jdid (source: https://en.wikipedia.org/wiki/Asilah) - it read: \"The town of Asilah itself was originally constructed by the shia Idrisid dynasty\"",
+    "checker": "The only sentence that says what and where the site is. The Asilah article confirms Zilil at Dchar Jdid (12 km against 13 is a rounding). It says the town of Asilah was built by the Idrisids, but no printed page speaks of the name Arzeila or denies that the old city was later called so, so there is no quote against the wording.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Iulia_Constantia_Zilil",
+      "title": "Iulia Constantia Zilil",
+      "quote": "was an ancient Roman-Berber city in Dchar Jdid, located 40 km southwest of Tangier and 13 km northeast of Asilah"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Iulia_Constantia_Zilil",
+      "title": "Iulia Constantia Zilil",
+      "quote": "Iulia Constantia Zilil (called later Arzeila)"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Asilah",
+      "title": "Asilah",
+      "quote": "which is being excavated at Dchar Jdid, some 12 km (7.5 mi) NE of present Asilah"
+     }
+    ],
+    "second_reader": "The article states this. The Asilah article gives about 12 km, a rounding. It also says that Asilah itself was built by the Idrisids, so the bracket 'called later Arzeila' is loose, but no page denies the name; dropping the bracket would be better."
+   }
+  ]
+ },
+ {
+  "site_id": "3e27c892-40de-4be9-a3fd-396e17d3c86d",
+  "notes": [
+   {
+    "claim": "hedge_lost: The same scribblings and cursive letters are elsewhere set against the 3rd/4th century AD, not BC; the page states the BC date as settled. Right: The date is disputed: Wikipedia gives the 3rd-4th century BC, an account of the site by the same short cursive letters gives the 3rd/4th century AD as the latest date (source: https://vargiskhan.com/log/baba-pyare-caves-khapra-kodiya-caves-junagarh/)",
+    "sentence": 3,
+    "url": ""
+   },
+   {
+    "claim": "hedge_lost: The reign of Ashoka is stated as settled, but the wall writings are elsewhere tied to the 3rd/4th century AD. Right: A carving under Ashoka is not established; the date is disputed (source: https://vargiskhan.com/log/baba-pyare-caves-khapra-kodiya-caves-junagarh/)",
+    "sentence": 5,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 3,
+    "sentence": "hedge_lost: The same scribblings and cursive letters are elsewhere set against the 3rd/4th century AD, not BC; the page states the BC date as settled. Right: The date is disputed: Wikipedia gives the 3rd-4th century BC, an account of the site by the same short cursive letters gives the 3rd/4th century AD as the latest date (source: https://vargiskhan.com/log/baba-pyare-caves-khapra-kodiya-caves-junagarh/) - it read: \"these caves are assumed to be dated before the 3rd/4th century of the common era\"",
+    "checker": "The note rests on a travel blog, a weaker witness, and on a misreading: 'before the 3rd/4th century of the common era' is a latest date, which a carving under Ashoka satisfies. The article carries the date.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Khapra_Kodiya_Caves",
+      "title": "Khapra Kodiya Caves",
+      "quote": "are dated to 3rd-4th century BCE during the Emperor Ashoka's rule and are the plainest of all the caves in the groups"
+     }
+    ],
+    "second_reader": "The article states this. A travel blog dates the caves on the same scribbles to before the 3rd/4th century of the common era; that wording does not exclude a BCE date and a blog is no reputable source, but the date deserves a check against the Archaeological Survey of India."
+   },
+   {
+    "n": 5,
+    "sentence": "hedge_lost: The reign of Ashoka is stated as settled, but the wall writings are elsewhere tied to the 3rd/4th century AD. Right: A carving under Ashoka is not established; the date is disputed (source: https://vargiskhan.com/log/baba-pyare-caves-khapra-kodiya-caves-junagarh/) - it read: \"these caves are assumed to be dated before the 3rd/4th century of the common era\"",
+    "checker": "The note rests on a travel blog, a weaker witness, and on a misreading: 'before the 3rd/4th century of the common era' is a latest date, which a carving under Ashoka satisfies. The article carries the sentence.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Khapra_Kodiya_Caves",
+      "title": "Khapra Kodiya Caves",
+      "quote": "They were carved in rock during the reign of Emperor Ashoka and are considered the earliest monastic settlement in the area."
+     }
+    ],
+    "second_reader": "The article states this and no page of the site contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "4dc60f9f-66cf-4a4a-9c47-bf24cc0d618d",
+  "notes": [
+   {
+    "claim": "contradicted: Protzen and Nair (The Stones of Tiahuanaco) quote Castelnau, who saw the gate standing in 1845, and say explorers found it broken in two, upright but reclining; only d'Orbigny in 1833 reported it on the ground, which they call unlikely. (source: https://escholarship.org/content/qt2192r04f/qt2192r04f.pdf)",
+    "sentence": 5,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 5,
+    "sentence": "contradicted: Protzen and Nair (The Stones of Tiahuanaco) quote Castelnau, who saw the gate standing in 1845, and say explorers found it broken in two, upright but reclining; only d'Orbigny in 1833 reported it on the ground, which they call unlikely. (source: https://escholarship.org/content/qt2192r04f/qt2192r04f.pdf) - it read: \"the other is still standing, a beautiful monolith, which has been split in one of its corners\"",
+    "checker": "NOT SETTLED: the note cites Protzen and Nair (Castelnau saw the gate standing in 1845), but that page is not printed in this packet, so its wording and context could not be checked. No printed page contradicts the sentence. If the cited page holds, the sentence should be dropped as contradicted.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Gate_of_the_Sun",
+      "title": "Gate of the Sun",
+      "quote": "When rediscovered by European explorers in the mid-19th century, the megalith was lying horizontally and had a large crack through it."
+     }
+    ],
+    "second_reader": "The article carries it and nothing in the page contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "4e158e46-2cf3-422f-b0da-6868bedb431e",
+  "notes": [
+   {
+    "claim": "contradicted: The page says the flint was excavated mainly by hatchets; UNESCO and the German and Polish articles name axes as the main product. Right: The striped flint was mined mainly for making axes; axes (hatchets) were the product, not the mining tool (source: https://whc.unesco.org/en/list/1599/)",
+    "sentence": 4,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 4,
+    "sentence": "contradicted: The page says the flint was excavated mainly by hatchets; UNESCO and the German and Polish articles name axes as the main product. Right: The striped flint was mined mainly for making axes; axes (hatchets) were the product, not the mining tool (source: https://whc.unesco.org/en/list/1599/) - it read: \"dedicated to the extraction and processing of striped flint, which was mainly used for axe-making\"",
+    "checker": "The note mixes tool and product: UNESCO says the flint was used mainly for axe-making and says nothing of the tools it was dug with. The article states both, digging by hatchets and axes as product, so they are not incompatible. UNESCO's 3900 to 1600 BCE fits the period given.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Krzemionki",
+      "title": "Krzemionki",
+      "quote": "by people of the Funnelbeaker culture, Globular Amphora and Mierzanowice cultures who excavated flint mainly by hatchets"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Krzemionki",
+      "title": "Krzemionki",
+      "quote": "The flint at Krzemionki was exploited from the 4th millennium through the middle of the 2nd millennium BCE"
+     }
+    ],
+    "second_reader": "The article carries it; about 3900 to 1600 BCE in UNESCO fits the span."
+   }
+  ]
+ },
+ {
+  "site_id": "55727fad-d494-42c3-9463-dc8c1b54d331",
+  "notes": [
+   {
+    "claim": "contradicted: 300 is the number of one spearhead type (Vennolum), not of all spear points of the deposit. Right: The oldest deposit (site A) held about 300 spearheads and about 300 javelin heads of the two main types alone, and further types (source: https://unipress.dk/media/5ush45w4/web-of-war-intro.pdf)",
+    "sentence": 2,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 2,
+    "sentence": "contradicted: 300 is the number of one spearhead type (Vennolum), not of all spear points of the deposit. Right: The oldest deposit (site A) held about 300 spearheads and about 300 javelin heads of the two main types alone, and further types (source: https://unipress.dk/media/5ush45w4/web-of-war-intro.pdf) - it read: \"both represented by approximately 300 examples\"",
+    "checker": "The note misreads its source: the study counts spearheads and javelin heads as separate classes, gives about 300 spearheads of the main type and speaks of only few others. That agrees with 300 spear points as a round figure.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Illerup_%C3%85dal",
+      "title": "Illerup Ådal",
+      "quote": "The oldest deposit in Illerup Ådal contained 300 spear points, two with the name Wagnijo written in runes, plus shields, belts, and scabbards."
+     },
+     {
+      "url": "https://unipress.dk/media/5ush45w4/web-of-war-intro.pdf",
+      "title": "THE WEB OF WAR",
+      "quote": "spearhead type 15 Vennolum and javelin head type 8 Simris, are both represented by approximately 300 examples"
+     }
+    ],
+    "second_reader": "The article states this; the study's roughly 300 spearheads of the main type at Site A do not contradict it, since it counts javelin heads apart."
+   }
+  ]
+ },
+ {
+  "site_id": "67661f87-a03e-4e21-b8d1-c62fbf91361d",
+  "notes": [
+   {
+    "claim": "hedge_lost: A measuring of the tomb about 1780 speaks against Elgin's entrance as the first documented one; the English article does not mention it at that point. Right: Fourmont drew the tomb in 1729 and Fauvel is said to have measured it about 1780, before Lord Elgin's visit in 1802 (source: de)",
+    "sentence": 7,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 7,
+    "sentence": "hedge_lost: A measuring of the tomb about 1780 speaks against Elgin's entrance as the first documented one; the English article does not mention it at that point. Right: Fourmont drew the tomb in 1729 and Fauvel is said to have measured it about 1780, before Lord Elgin's visit in 1802 (source: de) - it read: \"Um 1780 vermaß Louis Fauvel das Grab erstmals\"",
+    "checker": "The note does not carry: the German article says that Fourmont drew the tomb in 1729 and Fauvel measured it about 1780, not that either entered it, and the sentence claims only the first securely documented entrance. Its passage lies outside the excerpt printed for me.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Treasury_of_Atreus",
+      "title": "Treasury of Atreus",
+      "quote": "The first securely-documented entrance to the tomb was undertaken by the British aristocrat Thomas Bruce, 7th Earl of Elgin"
+     }
+    ],
+    "second_reader": "The pinned article carries it. The German article has Fourmont drawing the tomb in 1729 and Fauvel measuring it about 1780, but states no documented entry before Elgin."
+   }
+  ]
+ },
+ {
+  "site_id": "6848b0cc-552a-4e7d-b767-281d3658a5ac",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page says 300 BC to 100 AD; the German and the Russian article both give 500 BC to 100 AD. Right: Iron Age, given as between about 500 BC and 100 AD (source: de)",
+    "sentence": 2,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 2,
+    "sentence": "hedge_lost: The page says 300 BC to 100 AD; the German and the Russian article both give 500 BC to 100 AD. Right: Iron Age, given as between about 500 BC and 100 AD (source: de) - it read: \"eisenzeitlichen (zwischen etwa 500 v. Chr. und 100 n. Chr.)\"",
+    "checker": "The German article's span of about 500 BC to 100 AD wholly contains the sentence's 300 BC to 100 AD, has the same end and the same period (Iron Age): an overlapping range, no contradiction.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Castlestrange_Stone",
+      "title": "Castlestrange Stone",
+      "quote": "It is a granite boulder decorated with flowing spirals in the La Tène style, dating from the Iron Age period between 300 BC and 100 AD."
+     }
+    ],
+    "second_reader": "The pinned article carries the sentence and no page contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "68677772-b461-49a3-bf2b-376e2b0e970b",
+  "notes": [
+   {
+    "claim": "broken: The sentence is broken in the source and was copied with the fault. Right: Two excavated trenches at Lake Mungo contained 11 silcrete flakes, evidence of human occupation (source: https://en.wikipedia.org/wiki/Lake_Mungo)",
+    "sentence": 7,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 7,
+    "sentence": "broken: The sentence is broken in the source and was copied with the fault. Right: Two excavated trenches at Lake Mungo contained 11 silcrete flakes, evidence of human occupation (source: https://en.wikipedia.org/wiki/Lake_Mungo) - it read: \"was revealed after an excavation of two Lake Mungo trenches contained 11 silcrete flakes\"",
+    "checker": "The note is about grammar only: the wording is clumsy, but the fact (two trenches, 11 silcrete flakes, first evidence of occupation) is the article's and nothing contradicts it; none of the three reasons holds.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Lake_Mungo",
+      "title": "Lake Mungo",
+      "quote": "The first evidence of human occupation in Lake Mungo was revealed after an excavation of two Lake Mungo trenches contained 11 silcrete flakes."
+     }
+    ],
+    "second_reader": "The pinned article carries the sentence and no page contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "689a3324-ea93-4c8a-b1d4-c0907751c5da",
+  "notes": [
+   {
+    "claim": "hedge_lost: The Portuguese article makes the settlement more than 25 hectares; search extracts of the Portuguese heritage pages gave over 10 hectares, but those pages answered 403 and could not be read. (source: https://pt.wikipedia.org/wiki/Monumentos_Megal%C3%ADticos_de_Alcalar)",
+    "sentence": 2,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 2,
+    "sentence": "hedge_lost: The Portuguese article makes the settlement more than 25 hectares; search extracts of the Portuguese heritage pages gave over 10 hectares, but those pages answered 403 and could not be read. (source: https://pt.wikipedia.org/wiki/Monumentos_Megal%C3%ADticos_de_Alcalar) - it read: \"com mais de 25 Ha\"",
+    "checker": "The Portuguese article's more than 25 ha measures something larger: a settlement that 'consistia numa zona residencial e numa necrópole', dwelling area and necropolis together. The 10 ha here are the stretch that became the centre of settlement, with the tombs in the surrounding hills. Different extents, no contradiction.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Megalithic_Monuments_of_Alcalar",
+      "title": "Megalithic Monuments of Alcalar",
+      "quote": "During the 3rd millennium BC, a 10 hectare stretch of land, located at the end of a once navigable part of the Torre River became the centre of settlement."
+     }
+    ],
+    "second_reader": "The pinned article carries it. The Portuguese article's figure of more than 25 ha covers the residential zone and the necropolis together, so it does not contradict the 10 ha of the settlement centre."
+   }
+  ]
+ },
+ {
+  "site_id": "7d1856ba-e68a-4b0a-b3d9-1da34299a6d0",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page makes the 13 an average of rooms per building and lets all hundred buildings survive. Right: The site had more than a hundred buildings; the Spanish article says that 13 rooms have survived (source: https://es.wikipedia.org/wiki/Iskanwaya)",
+    "sentence": 6,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 6,
+    "sentence": "hedge_lost: The page makes the 13 an average of rooms per building and lets all hundred buildings survive. Right: The site had more than a hundred buildings; the Spanish article says that 13 rooms have survived (source: https://es.wikipedia.org/wiki/Iskanwaya) - it read: \"más de un centenar de edificios del cual 13 habitaciones han sobrevivido\"",
+    "checker": "The note rests on a garbled Spanish clause ('edificios del cual 13 habitaciones') with the same two numbers. The German article states the English reading plainly: ground plans of over a hundred buildings with on average thirteen rooms each are preserved.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Iskanwaya",
+      "title": "Iskanwaya",
+      "quote": "More than one hundred large buildings composed of stone masonry and an average of thirteen rooms have survived."
+     },
+     {
+      "url": "https://de.wikipedia.org/wiki/Iskanwaya",
+      "title": "Iskanwaya",
+      "quote": "Die Grundrisse von über einhundert Gebäuden mit durchschnittlich je dreizehn Räumen sind noch erhalten."
+     }
+    ],
+    "second_reader": "The pinned article carries it and the German article gives the same count of buildings and the average of thirteen rooms; the Spanish wording on rooms and material is garbled and shows no clear contradiction."
+   }
+  ]
+ },
+ {
+  "site_id": "7ef5997f-b5ec-4559-9611-8016a7191f0a",
+  "notes": [
+   {
+    "claim": "contradicted: The page gives this history to the roughly 60 hillforts of the region in general. Right: The Katzenberg fort itself was used for about 70 years and, after a 30-year pause, again until about 450 AD (source: https://de.wikipedia.org/wiki/Spätrömische_Höhenbefestigung_Katzenberg)",
+    "sentence": 5,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 5,
+    "sentence": "contradicted: The page gives this history to the roughly 60 hillforts of the region in general. Right: The Katzenberg fort itself was used for about 70 years and, after a 30-year pause, again until about 450 AD (source: https://de.wikipedia.org/wiki/Spätrömische_Höhenbefestigung_Katzenberg) - it read: \"Sie war etwa 70 Jahre lang in Benutzung und nach einer 30-jährigen Pause dann noch einmal bis etwa 450 n. Chr.\"",
+    "checker": "The German article gives the same 70 years, 30-year pause and end about 450 for the Katzenberg itself. The English sentence says it of the hillforts, of which the Katzenberg is one; for this fort both agree, so nothing is contradicted.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Katzenberg_Hillfort",
+      "title": "Katzenberg Hillfort",
+      "quote": "They were used for about 70 years and then, after a 30-year pause, used again, in some cases until about 450 AD."
+     },
+     {
+      "url": "https://de.wikipedia.org/wiki/Spätrömische_Höhenbefestigung_Katzenberg",
+      "title": "Spätrömische Höhenbefestigung Katzenberg",
+      "quote": "Sie war etwa 70 Jahre lang in Benutzung und nach einer 30-jährigen Pause dann noch einmal bis etwa 450 n. Chr."
+     }
+    ],
+    "second_reader": "The article says this of the Eifel and Hunsrück hillforts; the German page gives the same periods for the Katzenberg itself, which does not conflict."
+   }
+  ]
+ },
+ {
+  "site_id": "7f7fe84f-3bf8-415b-af7b-c6c95333807a",
+  "notes": [
+   {
+    "claim": "contradicted: Surviving buildings in the Near East are thousands of years older than these houses. Right: The museum contains the ruins of two Neolithic houses of the 6th millennium BC, among the best preserved in Europe (source: https://en.wikipedia.org/wiki/List_of_oldest_known_surviving_buildings)",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: Surviving buildings in the Near East are thousands of years older than these houses. Right: The museum contains the ruins of two Neolithic houses of the 6th millennium BC, among the best preserved in Europe (source: https://en.wikipedia.org/wiki/List_of_oldest_known_surviving_buildings) - it read: \"Göbekli Tepe Turkey Asia c. 9500 – c. 8000 BCE Place of worship\"",
+    "checker": "The list of oldest buildings has older ones, such as Göbekli Tepe, but the sentence says \"two of the oldest\", not the oldest; older buildings elsewhere do not exclude that. It is also the only sentence that says what and where the site is.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Neolithic_Dwellings_Museum",
+      "title": "Neolithic Dwellings Museum",
+      "quote": "is a museum in Stara Zagora, Bulgaria, which contains ruins of two of the oldest surviving buildings in the world."
+     }
+    ],
+    "second_reader": "The pinned article states this; no other page of the site contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "820ff35d-d611-4865-b4e3-27e09843aa9a",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page puts Malata at Banoštor as settled. Right: The Celtic and Roman town of Malata Bononia stood at Banoštor or close by; the exact place is not known (source: https://sr.wikipedia.org/wiki/Баноштор)",
+    "sentence": 1,
+    "url": ""
+   },
+   {
+    "claim": "hedge_lost: The page puts Bononia at Banoštor as settled. Right: The Roman town of Malata Bononia stood at Banoštor or close by; the exact place is not known (source: https://sr.wikipedia.org/wiki/Баноштор)",
+    "sentence": 2,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "hedge_lost: The page puts Malata at Banoštor as settled. Right: The Celtic and Roman town of Malata Bononia stood at Banoštor or close by; the exact place is not known (source: https://sr.wikipedia.org/wiki/Баноштор) - it read: \"На месту данашњег Баноштора, или у непосредној близини (не зна се тачно) постојао је римски град Малата Бононија\"",
+    "checker": "Kept against the note: the Serbian article leaves open only whether the town of Malata Bononia stood on the spot of today's village or in its immediate vicinity. 'At Banoštor' names the locality, not the exact spot, and no other place is proposed.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Bano%C5%A1tor",
+      "title": "Banoštor",
+      "quote": "Celtic tribes settled throughout Serbia, their settlement at Banoštor was called Malata"
+     }
+    ],
+    "second_reader": "The article states it; the Serbian page says Malata Bononia stood on the site of Banoštor or in its immediate vicinity, not known exactly, which is compatible with 'at Banoštor'."
+   },
+   {
+    "n": 2,
+    "sentence": "hedge_lost: The page puts Bononia at Banoštor as settled. Right: The Roman town of Malata Bononia stood at Banoštor or close by; the exact place is not known (source: https://sr.wikipedia.org/wiki/Баноштор) - it read: \"На месту данашњег Баноштора, или у непосредној близини (не зна се тачно) постојао је римски град Малата Бононија\"",
+    "checker": "Kept against the note: the sentence gives the conquest and the new name, not an exact spot; the Serbian article has the same town, Malata Bononia, at Banoštor or in its immediate vicinity.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Bano%C5%A1tor",
+      "title": "Banoštor",
+      "quote": "It was later conquered by the Romans in 1st century BC and was renamed to Bononia."
+     }
+    ],
+    "second_reader": "The pinned article states this; no other page of the site contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "8ae2a431-14b9-4900-9b54-e8832b52cea0",
+  "notes": [
+   {
+    "claim": "stale: The page stops at 2016, but the excavators' own page describes a second phase from 2016 and a season planned for 2018. Right: Excavation began in 2011; a first phase ran from 2011 to 2016 and a second phase began in 2016, with a further season announced for 2018 (source: https://www.arch.ox.ac.uk/moel-y-gaer-bodfari) || The page says excavation started in 2011, but the site was already dug in 1849. Right: The hillfort was first excavated in 1849 by the antiquary William Wynne Ffoulkes; the modern excavations took place in the 2000s and 2010s. (source: fr)",
+    "sentence": 3,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 3,
+    "sentence": "stale: The page stops at 2016, but the excavators' own page describes a second phase from 2016 and a season planned for 2018. Right: Excavation began in 2011; a first phase ran from 2011 to 2016 and a second phase began in 2016, with a further season announced for 2018 (source: https://www.arch.ox.ac.uk/moel-y-gaer-bodfari) || The page says excavation started in 2011, but the site was already dug in 1849. Right: The hillfort was first excavated in 1849 by the antiquary William Wynne Ffoulkes; the modern excavations took place in the 2000s and 2010s. (source: fr) - it read: \"Excavations will continue in 2018 from Sunday July 22nd until Friday August 3rd inclusive.\"",
+    "checker": "The excavators' own page says the same: fieldwork from 2011, a second phase from 2016. 'As of 2016' dates the statement, and a season in 2018 does not contradict it. The sentence speaks of the ongoing excavation, not of the 1849 dig that the French article mentions.",
+    "quotes": [
+     {
+      "url": "https://www.arch.ox.ac.uk/moel-y-gaer-bodfari",
+      "title": "Moel-y-Gaer, Bodfari",
+      "quote": "Fieldwork started in 2011 and is ongoing."
+     },
+     {
+      "url": "https://www.arch.ox.ac.uk/moel-y-gaer-bodfari",
+      "title": "Moel-y-Gaer, Bodfari",
+      "quote": "Phase 2, from 2016, is ongoing"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Moel_y_Gaer,_Bodfari",
+      "title": "Moel y Gaer, Bodfari",
+      "quote": "Excavation started in 2011 and is ongoing as of 2016."
+     }
+    ],
+    "second_reader": "The pinned article states this and no page given contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "8c80949d-85d0-47c5-9cee-e6719ebc7c9d",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page states a Gothic raid as settled, while the inscription speaks only of destruction by fire. Right: Constantine's inscription says that he restored the baths after a fire; it does not name the Goths (source: https://www.treccani.it/enciclopedia/aquae-iasae_(Enciclopedia-dell%27-Arte-Antica)/)",
+    "sentence": 6,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 6,
+    "sentence": "hedge_lost: The page states a Gothic raid as settled, while the inscription speaks only of destruction by fire. Right: Constantine's inscription says that he restored the baths after a fire; it does not name the Goths (source: https://www.treccani.it/enciclopedia/aquae-iasae_(Enciclopedia-dell%27-Arte-Antica)/) - it read: \"l'imperatore Costantino promosse la ricostruzione del centro dopo un incendio\"",
+    "checker": "Treccani reports from the inscription that Constantine rebuilt the place after a fire. That confirms destruction and restoration; it leaves the cause of the fire open and neither denies nor disputes a Gothic raid, so it is no contradiction.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Aquae_Iasae",
+      "title": "Aquae Iasae",
+      "quote": "At the end of 3rd century AD Aquae Iasae were ravaged during the incursion of the Goths, then, in the beginning of the 4th century, the thermae were restored by Emperor Constantine."
+     }
+    ],
+    "second_reader": "The pinned article states this. Treccani reports from the inscription that Constantine rebuilt the place after a fire, which does not exclude a Gothic raid."
+   }
+  ]
+ },
+ {
+  "site_id": "8dec4979-434b-46dd-9468-f829d6d1e713",
+  "notes": [
+   {
+    "claim": "contradicted: The page calls the standing bridge a medieval bridge; its main arch was blown up in 1939 and rebuilt (1963 in the Spanish article, 1965 in the English one). Right: The present bridge is a 1960s reconstruction of a Gothic bridge of the late 13th century on Roman foundations; the central arch was destroyed in January 1939 by retreating Republican troops. (source: https://es.wikipedia.org/wiki/Puente_del_Diablo_(Martorell))",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: The page calls the standing bridge a medieval bridge; its main arch was blown up in 1939 and rebuilt (1963 in the Spanish article, 1965 in the English one). Right: The present bridge is a 1960s reconstruction of a Gothic bridge of the late 13th century on Roman foundations; the central arch was destroyed in January 1939 by retreating Republican troops. (source: https://es.wikipedia.org/wiki/Puente_del_Diablo_(Martorell)) - it read: \"Es una reconstrucción realizada en el año 1963 de un puente gótico de 1295, sobre una base romana\"",
+    "checker": "The note is right that the bridge was rebuilt in the 1960s, but the Spanish article says only the central arch was destroyed in 1939 and that the rebuilding kept the Gothic structure of 1283. Calling it a medieval bridge is not incompatible with that. It is also the only sentence that says what and where the site is.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Pont_del_Diable",
+      "title": "Pont del Diable",
+      "quote": "is a medieval bridge crossing the river Llobregat and straddling the municipalities of Martorell and Castellbisbal in Catalonia, Spain"
+     },
+     {
+      "url": "https://es.wikipedia.org/wiki/Puente_del_Diablo_(Martorell)",
+      "title": "Puente del Diablo (Martorell)",
+      "quote": "En enero de 1939 el arco central fue destruido por el Ejército Popular de la República en retirada, siendo reconstruido en 1963, manteniendo la estructura gótica de la reforma de 1283"
+     }
+    ],
+    "second_reader": "The pinned article states this. The central arch was destroyed in 1939 and rebuilt in the 1960s in the gothic form; the text does not mention that, but the description as a medieval bridge is the article's own."
+   }
+  ]
+ },
+ {
+  "site_id": "94c5cd62-041a-41c3-9e70-1b14573e0421",
+  "notes": [
+   {
+    "claim": "contradicted: The burn runs at about NY 714 66 (Wikipedia, Haltwhistle Burn; Turret 42A Burn Head NY713666), so it does not cross the Wall at Caw Gap. Right: Caw Gap lies about 1 km east of the place where the Haltwhistle Burn (Caw Burn) passes the line of the Wall; the fort stands near the burn crossing (source: https://en.wikipedia.org/wiki/Milecastle_41)",
+    "sentence": 3,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 3,
+    "sentence": "contradicted: The burn runs at about NY 714 66 (Wikipedia, Haltwhistle Burn; Turret 42A Burn Head NY713666), so it does not cross the Wall at Caw Gap. Right: Caw Gap lies about 1 km east of the place where the Haltwhistle Burn (Caw Burn) passes the line of the Wall; the fort stands near the burn crossing (source: https://en.wikipedia.org/wiki/Milecastle_41) - it read: \"Turret 41A (Caw Gap) (grid reference NY72556688)\"",
+    "checker": "Settled: the Milecastle 41 article only gives the grid reference of Turret 41A at Caw Gap; it does not mention the burn or the fort's purpose, and no page held here says where the burn passes the Wall. The objection is a map inference (gap and burn about 1 km apart) that no quote shows, so the sentence stays. The placing of the burn at Caw Gap remains doubtful.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Aesica",
+      "title": "Aesica",
+      "quote": "Its main purpose was to guard the Caw Gap where the Haltwhistle Burn crosses the Wall."
+     }
+    ],
+    "second_reader": "The pinned article states this. The Milecastle 41 page places Caw Gap at Turret 41A, but no page given says that the burn crosses the Wall elsewhere, so no quote contradicts the sentence."
+   }
+  ]
+ },
+ {
+  "site_id": "9ae31b41-d78d-44da-824d-43487ec611f0",
+  "notes": [
+   {
+    "claim": "contradicted: The page gives the narrower 3500 to 3300 BC of the older publication; the later recalibration of the same sample is much wider. Right: The charcoal sample from Musson's dig was recalibrated by the Gathering Time project to 3640-3010 BC (95% confidence). (source: he)",
+    "sentence": 4,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 4,
+    "sentence": "contradicted: The page gives the narrower 3500 to 3300 BC of the older publication; the later recalibration of the same sample is much wider. Right: The charcoal sample from Musson's dig was recalibrated by the Gathering Time project to 3640-3010 BC (95% confidence). (source: he) - it read: \"הם כיילו לטווח 3640–3010 לפנה״ס (רמת סמך של 95%)\"",
+    "checker": "Settled: the Hebrew article gives the Gathering Time calibration of the sample as 3640-3010 BC at 95% and an earlier calibration of about 3400 BC. The sentence's 3500-3300 BC lies wholly inside that wider range and around the earlier value; an overlapping range is no contradiction.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Combe_Hill,_East_Sussex",
+      "title": "Combe Hill, East Sussex",
+      "quote": "fragments from Musson's dig were later dated to between 3500 and 3300 BC"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Combe_Hill,_East_Sussex",
+      "title": "Combe Hill, East Sussex",
+      "quote": "indicates the site was constructed no later than the second half of the fourth millennium BC"
+     }
+    ],
+    "second_reader": "The pinned article carries the sentence; the wider calibration of 3640-3010 BC on the Hebrew page overlaps."
+   }
+  ]
+ },
+ {
+  "site_id": "a0ad1eea-28f5-474e-bc9d-24e2d83cd4ca",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page calls the stepped structure the base of a small stupa; the French article describes it as the stairway leading up to stupa C1. Right: The decorated three-tier structure in the Musée Guimet is the staircase that gave access to stupa C1, the monastery's main stupa, according to the French article (source: fr)",
+    "sentence": 6,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 6,
+    "sentence": "hedge_lost: The page calls the stepped structure the base of a small stupa; the French article describes it as the stairway leading up to stupa C1. Right: The decorated three-tier structure in the Musée Guimet is the staircase that gave access to stupa C1, the monastery's main stupa, according to the French article (source: fr) - it read: \"L'escalier du musée Guimet permettait l'accès au stupa principal du monastère, dénommé C1.\"",
+    "checker": "The note is no contradiction: the sentence itself describes the tiers as a stair, and the French article only adds that this stair led up to the same stupa C1; it does not deny that it belongs to the base.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Chakhil-i-Ghoundi_Stupa",
+      "title": "Chakhil-i-Ghoundi Stupa",
+      "quote": "The stupa base is an elaborate construction, consisting of three tiers organised in a stair, and two sides."
+     },
+     {
+      "url": "https://fr.wikipedia.org/wiki/Stupa_de_Chakhil-I-Goundi",
+      "title": "Stupa de Chakhil-I-Goundi",
+      "quote": "L'escalier du musée Guimet permettait l'accès au stupa principal du monastère, dénommé C1"
+     }
+    ],
+    "second_reader": "The pinned article carries the sentence; no page disagrees."
+   }
+  ]
+ },
+ {
+  "site_id": "a6f8838d-ff92-4aef-9723-5ce4b3605fae",
+  "notes": [
+   {
+    "claim": "broken: \"Plastic columns\" is a mistranslation of the Bulgarian word for modelled in relief and reads as the material plastic. Right: The entrance on the façade is modelled in relief like an aedicula, with a pediment above; the columns are sculpted in relief, not made of plastic. (source: bg)",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "broken: \"Plastic columns\" is a mistranslation of the Bulgarian word for modelled in relief and reads as the material plastic. Right: The entrance on the façade is modelled in relief like an aedicula, with a pediment above; the columns are sculpted in relief, not made of plastic. (source: bg) - it read: \"Входът към предгробната камера е пластично оформен подобно на едикула\"",
+    "checker": "The note is about wording: 'plastic' here means modelled in relief, awkward English but no other fact. The Bulgarian article describes the same modelled entrance with a pediment. It is also the only sentence that names the tomb and its country.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Thracian_tomb_Griffins",
+      "title": "Thracian tomb Griffins",
+      "quote": "The Thracian tomb Griffins, found in Bulgaria, has a façade decorated with plastic columns and with a pediment above them."
+     },
+     {
+      "url": "https://bg.wikipedia.org/wiki/%D0%9C%D0%BE%D0%B3%D0%B8%D0%BB%D0%B0_%D0%BD%D0%B0_%D0%B3%D1%80%D0%B8%D1%84%D0%BE%D0%BD%D0%B8%D1%82%D0%B5",
+      "title": "Могила на грифоните",
+      "quote": "Входът към предгробната камера е пластично оформен подобно на едикула"
+     }
+    ],
+    "second_reader": "The pinned article carries the sentence; the Bulgarian page also describes a columned frame and a pediment."
+   }
+  ]
+ },
+ {
+  "site_id": "af78d851-5a24-4bd6-a1ad-1df1f29f9526",
+  "notes": [
+   {
+    "claim": "hedge_lost: The Art of Making project rules out quarry picks for the channels round the drums; the page states pick marks as settled. Right: Tool marks survive on the rock; the channels round the drums were presumably cut with point chisels (source: https://artofmaking.ac.uk/explore/sources/1150/PR115_01_01)",
+    "sentence": 7,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 7,
+    "sentence": "hedge_lost: The Art of Making project rules out quarry picks for the channels round the drums; the page states pick marks as settled. Right: Tool marks survive on the rock; the channels round the drums were presumably cut with point chisels (source: https://artofmaking.ac.uk/explore/sources/1150/PR115_01_01) - it read: \"The channels carved around these drums were not wide enough for the quarrymen to use quarry picks and so were presumably cut out with point chisels.\"",
+    "checker": "The Art of Making page speaks only of the narrow channels around the column drums, which it says were presumably cut with point chisels; it says nothing against pick marks elsewhere on the quarry's rocks, so it does not contradict the sentence.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Cave_di_Cusa",
+      "title": "Cave di Cusa",
+      "quote": "There is evidence of pick marks on the rocks from various stone tools"
+     }
+    ],
+    "second_reader": "The pinned article carries it. The Art of Making page rules out quarry picks only for the narrow channels around the column drums it shows, not for the rocks of the whole quarry."
+   }
+  ]
+ },
+ {
+  "site_id": "b40d492a-193f-422b-bd42-559624dd2079",
+  "notes": [
+   {
+    "claim": "contradicted: Finnish 'lehtomainen' means grove-like woodland; 'glade' (an open clearing) is a mistranslation of the English article. Right: Virnamäki is a grove-like (herb-rich woodland) Iron Age ancient monument area, not a glade (source: fi)",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: Finnish 'lehtomainen' means grove-like woodland; 'glade' (an open clearing) is a mistranslation of the English article. Right: Virnamäki is a grove-like (herb-rich woodland) Iron Age ancient monument area, not a glade (source: fi) - it read: \"lehtomainen muinaisjäännösalue\"",
+    "checker": "The Finnish 'lehtomainen' means grove-like, so 'glade' is a loose rendering of the woodland; the page does not say there is no clearing, and it confirms the Iron Age monument area and Turku. This is also the only sentence that says what and where the site is.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Virnam%C3%A4ki",
+      "title": "Virnamäki",
+      "quote": "is a hill and glade ancient monument area from the Iron Age in Turku, Finland"
+     },
+     {
+      "url": "https://fi.wikipedia.org/wiki/Virnam%C3%A4ki",
+      "title": "Virnamäki",
+      "quote": "Virnamäki on rautakautinen lehtomainen muinaisjäännösalue Turussa."
+     }
+    ],
+    "second_reader": "The pinned article carries the sentence and no page contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "b777562e-098d-4091-988f-79fe2b58db6c",
+  "notes": [
+   {
+    "claim": "contradicted: The report of the party itself says that Michala Potts found the circle and called the author over; the year 2010 is right. (source: http://megalithix.wordpress.com/2010/07/19/snowden-crags-circle/)",
+    "sentence": 3,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 3,
+    "sentence": "contradicted: The report of the party itself says that Michala Potts found the circle and called the author over; the year 2010 is right. (source: http://megalithix.wordpress.com/2010/07/19/snowden-crags-circle/) - it read: \"with the help and attention of the hardworking Keighley volunteer Michala Potts on Thursday, 20 May, 2010, this large and very well-defined antiquity has been relocated\"",
+    "checker": "The party's report says the circle was relocated on 20 May 2010 'with the help and attention of' the volunteer Michala Potts: that adds a helper to the find of the author's party and confirms the year, but does not contradict the rediscovery and description credited to Bennett.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Snowden_Crags",
+      "title": "Snowden Crags",
+      "quote": "It was rediscovered in 2010 by amateur archaeologist Paul Bennett, who described the stone circle in more detail and noted the presence of a robber trench of unknown date at its centre."
+     }
+    ],
+    "second_reader": "The article states it; the Northern Antiquarian page confirms that the circle was relocated in May 2010."
+   }
+  ]
+ },
+ {
+  "site_id": "c2cd2a6a-8f1d-4fce-9645-234908ef7d37",
+  "notes": [
+   {
+    "claim": "hedge_lost: The circle rests on Passmore's reading of the sarsens alone; the text states it as settled. Right: Hodson Stone Circle is a possible stone circle, known only from A. D. Passmore's record of sarsens in the village (source: https://en.wikipedia.org/wiki/Hodson_Stone_Circle)",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "hedge_lost: The circle rests on Passmore's reading of the sarsens alone; the text states it as settled. Right: Hodson Stone Circle is a possible stone circle, known only from A. D. Passmore's record of sarsens in the village (source: https://en.wikipedia.org/wiki/Hodson_Stone_Circle) - it read: \"which he thought might have been part of a stone circle\"",
+    "checker": "The \"might have been\" is Passmore's wording in his 1894 article only; his notebooks then recorded the circle itself, and later archaeologists speak of it as a circle. No page disputes it. It is also the only sentence that says what and where the site was.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Hodson_Stone_Circle",
+      "title": "Hodson Stone Circle",
+      "quote": "Hodson Stone Circle was a stone circle in the village of Hodson in the south-western English county of Wiltshire."
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Hodson_Stone_Circle",
+      "title": "Hodson Stone Circle",
+      "quote": "some of the sarsens used as building material in Hodson were once part of the circle"
+     }
+    ],
+    "second_reader": "The pinned article carries this sentence and no page contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "d7a107f8-b228-48a7-97c5-081dc67c0469",
+  "notes": [
+   {
+    "claim": "contradicted: The page says the traces were covered over without exception; the Finnish article too says some remains can be seen. Right: Most of the remains were covered over when the Stoa of Attalos was rebuilt, but a section of the northern wall is still visible in its basement (source: https://en.wikipedia.org/wiki/Square_Peristyle)",
+    "sentence": 6,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 6,
+    "sentence": "contradicted: The page says the traces were covered over without exception; the Finnish article too says some remains can be seen. Right: Most of the remains were covered over when the Stoa of Attalos was rebuilt, but a section of the northern wall is still visible in its basement (source: https://en.wikipedia.org/wiki/Square_Peristyle) - it read: \"a section of the northern wall is still visible in the Stoa's basement\"",
+    "checker": "The body says that most remains are no longer visible and that a section of the north wall can be seen in the Stoa's basement. The sentence does not say that everything is hidden, and that section too lies under the rebuilt Stoa: a summary, no contradiction.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Square_Peristyle",
+      "title": "Square Peristyle",
+      "quote": "Traces of the structure were revealed by American excavations in the 1950s, but were covered over shortly thereafter when the Stoa of Attalos was rebuilt."
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Square_Peristyle",
+      "title": "Square Peristyle",
+      "quote": "most of the remains of the Square Peristyle are no longer visible or accessible"
+     }
+    ],
+    "second_reader": "The article's body dates the excavations 1949 to 1958 and the rebuilding of the Stoa 1953 to 1956, which agrees."
+   }
+  ]
+ },
+ {
+  "site_id": "d7ef7408-c98b-4e69-a2fd-11c9beb0e144",
+  "notes": [
+   {
+    "claim": "hedge_lost: The same page also says the cohort constructed the fort, but it dates the raising of the unit to about AD 98-100, after the first fort. Right: The fort was first built about AD 75; the First Cohort of Frisiavones, attested in Britain only from the early 2nd century, built in stone at the later rebuilding. (source: https://www.roman-britain.co.uk/places/melandra_castle/)",
+    "sentence": 2,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 2,
+    "sentence": "hedge_lost: The same page also says the cohort constructed the fort, but it dates the raising of the unit to about AD 98-100, after the first fort. Right: The fort was first built about AD 75; the First Cohort of Frisiavones, attested in Britain only from the early 2nd century, built in stone at the later rebuilding. (source: https://www.roman-britain.co.uk/places/melandra_castle/) - it read: \"was originally built in Flavian times (c.75AD)\"",
+    "checker": "The quoted words of roman-britain.co.uk date the first fort to about AD 75 and name no other builder; by the note itself that page also has the cohort build the fort. The sentence gives no date, and the article rests it on a building stone from the site.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Ardotalia",
+      "title": "Ardotalia",
+      "quote": "Ardotalia was constructed by Cohors Primae Frisiavonum—The First Cohort of Frisiavones."
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Ardotalia",
+      "title": "Ardotalia",
+      "quote": "Evidence for the existence of this unit exists not only from the building stone found at the site"
+     }
+    ],
+    "second_reader": "The article states this and no other page given contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "dda2cc28-1dc6-4ba9-80c2-1f933e4a8447",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page states as settled that the residents were no full citizens, although the town is only believed to be a municipium. Right: Some municipia had full Roman citizens and others did not, and in the end all citizens of all towns of the empire were citizens of Rome; no source read says which kind Andautonia was (source: https://en.wikipedia.org/wiki/Municipium)",
+    "sentence": 6,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 6,
+    "sentence": "hedge_lost: The page states as settled that the residents were no full citizens, although the town is only believed to be a municipium. Right: Some municipia had full Roman citizens and others did not, and in the end all citizens of all towns of the empire were citizens of Rome; no source read says which kind Andautonia was (source: https://en.wikipedia.org/wiki/Municipium) - it read: \"The citizens of municipia of the first order held full Roman citizenship\"",
+    "checker": "The note quotes the first order of municipia. The article counts Andautonia to the second tier, the tribal centres, and the Municipium page says of just that order that residents were no full citizens. No page says otherwise of Andautonia.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Andautonia",
+      "title": "Andautonia",
+      "quote": "Its residents had local authority to govern their affairs but did not have full Roman citizenship"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Municipium",
+      "title": "Municipium",
+      "quote": "Residents of these did not become full Roman citizens"
+     }
+    ],
+    "second_reader": "The article states this; the Municipium page says the same of second-order municipia, the type the article names. The municipium status itself is only believed, as K5 says."
+   }
+  ]
+ },
+ {
+  "site_id": "e17ba5d6-296f-4441-85cb-8bff98ef2f7e",
+  "notes": [
+   {
+    "claim": "contradicted: The site lies in the Pre-Pyrenees, the foothills, as sentence 4 says itself. Right: in the Catalan Pre-Pyrenees (source: https://ca.wikipedia.org/wiki/Roca_dels_Bous)",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: The site lies in the Pre-Pyrenees, the foothills, as sentence 4 says itself. Right: in the Catalan Pre-Pyrenees (source: https://ca.wikipedia.org/wiki/Roca_dels_Bous) - it read: \"situat a Sant Llorenç de Montgai, als Prepirineus catalans\"",
+    "checker": "The Catalan article says Catalan Pre-Pyrenees. That is the more exact name for the foothills of the same range at the same village, not another place; sentence 4 gives the foothills itself.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Roca_dels_Bous",
+      "title": "Roca dels Bous",
+      "quote": "is an archaeological site located in Sant Llorenç de Montgai, in the Catalan Pyrenees, Spain"
+     }
+    ],
+    "second_reader": "The article states this; the Catalan page says Pre-Pyrenees, which agrees with the foothills named in K4."
+   }
+  ]
+ },
+ {
+  "site_id": "e4f22a09-abfb-43d9-a7af-e87c033ae455",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page shows the façade as original; the article calls the work controversial among the archaeological community. Right: The white quartz façade is a modern reconstruction made after the excavations of 1962 to 1975, and it is disputed among archaeologists (source: https://en.wikipedia.org/wiki/Newgrange)",
+    "sentence": 5,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 5,
+    "sentence": "hedge_lost: The page shows the façade as original; the article calls the work controversial among the archaeological community. Right: The white quartz façade is a modern reconstruction made after the excavations of 1962 to 1975, and it is disputed among archaeologists (source: https://en.wikipedia.org/wiki/Newgrange) - it read: \"this white quartz façade was rebuilt, and a concrete support wall built behind it\"",
+    "checker": "The façade is a modern rebuilding and that work is disputed, but the sentence describes what the monument has today and does not call the façade original. The same article carries both statements; they are not incompatible.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Newgrange",
+      "title": "Newgrange",
+      "quote": "The monument has a striking façade made mostly of white quartz cobblestones and ringed by engraved kerbstones."
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Newgrange",
+      "title": "Newgrange",
+      "quote": "this white quartz façade was rebuilt, and a concrete support wall built behind it"
+     }
+    ],
+    "second_reader": "The article states this of the monument as it stands; it also says the facade is a modern, controversial reconstruction, which the sentence does not deny."
+   }
+  ]
+ },
+ {
+  "site_id": "e7ee7c00-1b94-4ff8-832e-7af0323bd3aa",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page gives an almost square base; the Italian article measures a clear rectangle, though it ties the measures to the 2nd-century BC monumental form, so the first phase may have differed. Right: The oldest temple, with a single cella, is rectangular, 12.1 by 7.6 m (source: it)",
+    "sentence": 3,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 3,
+    "sentence": "hedge_lost: The page gives an almost square base; the Italian article measures a clear rectangle, though it ties the measures to the 2nd-century BC monumental form, so the first phase may have differed. Right: The oldest temple, with a single cella, is rectangular, 12.1 by 7.6 m (source: it) - it read: \"è di forma rettangolare, 12,1 m per il lato lungo e 7,6 m per il lato corto\"",
+    "checker": "The note rests on another phase: the Italian article ties its 12.1 by 7.6 m to the monumental form of the 2nd century BC, while the sentence speaks of the original single cell, before the enlargement and the added pronaos. The date fits the Italian article's 4th century BC for the sanctuary.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Ocriticum",
+      "title": "Ocriticum",
+      "quote": "The first temple built in the area dates to the end of the 4th century BC; originally it consisted of a single cell with an almost square base"
+     },
+     {
+      "url": "https://it.wikipedia.org/wiki/Ocriticum",
+      "title": "Ocriticum",
+      "quote": "nelle forme della monumentalizzazione del II secolo a.C."
+     }
+    ],
+    "second_reader": "Article. The Italian page gives a rectangular plan of 12.1 by 7.6 m in the forms of the 2nd century BC, which is the later enlarged building; the sentence speaks of the original cell, and that page has the sanctuary active from the 4th century BC."
+   }
+  ]
+ },
+ {
+  "site_id": "f6b5aa36-d662-4490-a83b-1e5d857afdd5",
+  "notes": [
+   {
+    "claim": "contradicted: These are the coordinates of the river's mouth, about 16 km from the point of Sinuessa; the page says about 10 km. Right: about 16 km north-west of the mouth of the Volturno River (source: https://en.wikipedia.org/wiki/Volturno)",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: These are the coordinates of the river's mouth, about 16 km from the point of Sinuessa; the page says about 10 km. Right: about 16 km north-west of the mouth of the Volturno River (source: https://en.wikipedia.org/wiki/Volturno) - it read: \"41°01′24″N 13°55′31″E\"",
+    "checker": "The note rests on the coordinates of the river mouth alone, set against the stored point of the site, which is no evidence. No printed page states another distance, so there is no quote that contradicts \"about 10 km\"; the figure may be too low (the stored point gives about 16 km). It is also the sentence that says what and where the site is.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/w/index.php?title=Sinuessa&oldid=1370001569",
+      "title": "Sinuessa",
+      "quote": "was a city of Latium, in the more extended sense of the name, situated on the Tyrrhenian Sea, about 10 km north of the mouth of the Volturno River"
+     }
+    ],
+    "second_reader": "Article; its remark that Polybius and Ptolemy counted the town to Campania is covered by 'in the more extended sense of the name'. No page states another distance to the river mouth."
+   }
+  ]
+ },
+ {
+  "site_id": "fbe56df2-9a50-4b70-a012-f2e666d2f2f9",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page starts the flourishing about two centuries before UNESCO does. Right: UNESCO puts the height of El Tajín from the early 9th to the early 13th century (source: https://whc.unesco.org/en/list/631)",
+    "sentence": 2,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 2,
+    "sentence": "hedge_lost: The page starts the flourishing about two centuries before UNESCO does. Right: UNESCO puts the height of El Tajín from the early 9th to the early 13th century (source: https://whc.unesco.org/en/list/631) - it read: \"El Tajin was at its height from the early 9th to the early 13th century\"",
+    "checker": "The note is no contradiction: UNESCO dates the height of the city, early 9th to early 13th century, and that peak lies within the longer flourishing the article gives twice.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/El_Taj%C3%ADn",
+      "title": "El Tajín",
+      "quote": "El Tajín flourished from 600 to 1200 AD and during this time numerous temples, palaces, ballcourts, and pyramids were built"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/El_Taj%C3%ADn",
+      "title": "El Tajín",
+      "quote": "From 600 to 1200 CE, El Tajín was a prosperous city"
+     }
+    ],
+    "second_reader": "The article carries the sentence; UNESCO's height from the early 9th to the early 13th century lies within an overlapping range."
+   }
+  ]
+ }
+]

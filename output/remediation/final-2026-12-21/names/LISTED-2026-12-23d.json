@@ -1,0 +1,1616 @@
+{
+ "remove": [
+  {
+   "site_id": "2ff6f6ff-dada-465c-ad3b-6db67b57a31b",
+   "names": [
+    "Kartan industry",
+    "صناعة كارتا"
+   ],
+   "why": "a stone tool industry named after the island, not the place itself",
+   "quote": "Kartan industry is the archaeological production",
+   "source": "https://en.wikipedia.org/wiki/Kartan_industry",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "7103bf22-ee94-47d7-9489-bb597f6f94a8",
+   "names": [
+    "三星堆博物館"
+   ],
+   "why": "the modern museum beside the ruins, not the ancient city",
+   "quote": "is a public heritage museum in Guanghan, Sichuan, China",
+   "source": "https://en.wikipedia.org/wiki/Sanxingdui_Museum",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "269a2ca5-91e3-4c6e-9795-0a2c312f1125",
+   "names": [
+    "Mausolee de l'empereur Qin",
+    "Mausolée de Qin",
+    "Mausolée du premier empereur Qin",
+    "Mausoleo Qin Shihuangdis",
+    "Mausoléu do Primeiro Imperador Qin",
+    "Mausoleul Qin",
+    "Mausoleul Qin Shihuangdis",
+    "mausoleum of Emperor Qin Shihuang",
+    "Mausoleuo Qin Shihuangdis",
+    "Гробница Цинь Шихуана",
+    "ضريح الإمبراطور الأول تشين",
+    "ضريح الإمبراطور الأول كين",
+    "مقبرة الإمبراطور تشين شي هوانغ",
+    "สุสานจักรพรรดิฉินที่ 1",
+    "สุสานจิ๋นซีฮ่องเต้",
+    "สุสานฉินชื่อหวง"
+   ],
+   "why": "names of the emperor's mausoleum, the tomb complex under its own mound to the west; the army is only one of the sites around it",
+   "quote": "various sites of the extensive necropolis surrounding the tomb, including the Terracotta Army to the east of the tomb mound",
+   "source": "https://en.wikipedia.org/wiki/Mausoleum_of_the_First_Qin_Emperor",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "562b954e-a2eb-4ae0-89bc-1d987832a5d7",
+   "names": [
+    "Mint of Memphis"
+   ],
+   "why": "the coin mint at the place, a numismatic catalogue heading, not the city",
+   "quote": "The mint at the ancient site of Memphis in Egypt.",
+   "source": "https://nomisma.org/id/memphis",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "97bdea94-4c2b-4508-83c3-777aaa16de29",
+   "names": [
+    "Crkva sv. Jurja u Lalibeli",
+    "Nhà thờ Thánh George",
+    "Ναός Αγίου Γεωργίου",
+    "Церковь Святого Георгия",
+    "Црква Свети Ѓорѓи",
+    "岩洞教堂",
+    "रॉक-ह्विन गिरिजा घर"
+   ],
+   "why": "five names of the Church of Saint George, one single church of the eleven; the Chinese 'cave church' and the Hindi 'rock-hewn church' without Lalibela are only the word for the kind",
+   "quote": "is one of eleven rock-hewn monolithic churches in Lalibela",
+   "source": "https://en.wikipedia.org/wiki/Church_of_Saint_George,_Lalibela",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "6c736688-98d7-4c57-bf53-1f4367950131",
+   "names": [
+    "Lithic Core from Le Grand-Pressigny, France - MHNT PRE.2009.0.191.1"
+   ],
+   "why": "one flint core in the Toulouse museum, not the mine",
+   "quote": "Object type lithic core",
+   "source": "https://commons.wikimedia.org/wiki/Category:Lithic_Core_from_Le_Grand-Pressigny,_France_-_MHNT_PRE.2009.0.191.1",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "4f637b33-46f1-469c-bbed-cc65c91e878a",
+   "names": [
+    "Mint of Pella"
+   ],
+   "why": "the coin mint at the place, a numismatic catalogue heading, not the city",
+   "quote": "The mint at the ancient site of Pella in Macedonia.",
+   "source": "https://nomisma.org/id/pella_macedon",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "fc42d445-98ea-4790-a3d9-39dec5274730",
+   "names": [
+    "Slag van Thermopylae"
+   ],
+   "why": "the battle fought at the pass, not the pass",
+   "quote": "De Slag bij Thermopylae was een veldslag in 480 v.Chr.",
+   "source": "https://nl.wikipedia.org/wiki/Slag_bij_Thermopylae_(480_v.Chr.)",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "84f91317-c1bd-4322-9f5b-a81880072d74",
+   "names": [
+    "Mint of Susa"
+   ],
+   "why": "the coin mint at the place, a numismatic catalogue heading, not the city",
+   "quote": "The mint at the ancient site of Susa in Susiana.",
+   "source": "https://nomisma.org/id/susa",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "bef07c36-e038-4ae0-b29b-3b0e9e3cc43e",
+   "names": [
+    "Seleukeia am Tigris",
+    "Seleukia am Tigris",
+    "Mint of Ctesiphon"
+   ],
+   "why": "Seleucia on the Tigris is the separate Hellenistic city across the river (the double names Seleucia-Ctesiphon stay); the mint is the coin workshop, not the city",
+   "quote": "also known as Seleucia-on-Tigris, Seleucia on the Tigris or Seleucia ad Tigrim, was a major Mesopotamian city, located on the west bank of the Tigris River",
+   "source": "https://en.wikipedia.org/wiki/Seleucia",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "f75933c5-16c7-4470-a089-7f7c034265f3",
+   "names": [
+    "Mint of Nineveh"
+   ],
+   "why": "the coin mint at the place, a numismatic catalogue heading, not the city",
+   "quote": "The mint at the ancient site of Nineveh in Assyria.",
+   "source": "https://nomisma.org/id/nineveh",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "b9f808a5-cf5e-4296-9ad0-ffc6c3188ed5",
+   "names": [
+    "Via Appia Nuova",
+    "Via Appia Traiana",
+    "Via Ardentina",
+    "Via Aurelia ília",
+    "Via Setina"
+   ],
+   "why": "other roads: the modern Appia Nuova, Trajan's separate road from Benevento, the Via Ardeatina to Ardea, the Via Aurelia to the north-west and the older Via Setina",
+   "quote": "The new road is the Via Appia Nuova ('New Appian Way') as opposed to the old section, now known as Via Appia Antica",
+   "source": "https://en.wikipedia.org/wiki/Appian_Way",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "44f3b417-3ab0-447d-a574-499786184cd5",
+   "names": [
+    "Circensische Spiele",
+    "Zirzensische Spiele"
+   ],
+   "why": "the circus games (ludi circenses) held in the building, not the building",
+   "quote": "Außer den Wagenrennen fanden bei den „Zirzensischen Spielen“ (ludi circenses) im Circus Maximus auch Gladiatorenkämpfe und Tierhetzen statt",
+   "source": "https://de.wikipedia.org/wiki/Circus_Maximus",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "93f6e23a-cc74-4c87-aa66-da125d39369a",
+   "names": [
+    "Amphitheater"
+   ],
+   "why": "only the word for the kind of building, in English/German and Latin",
+   "quote": "Ancient Roman amphitheatres were oval or circular in plan",
+   "source": "https://en.wikipedia.org/wiki/Amphitheatre",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "480b7897-a76a-406c-9991-7c1c8228f905",
+   "names": [
+    "Roman Imperial Palace"
+   ],
+   "why": "only a word of a kind: other Roman emperors' palaces, such as Felix Romuliana at Gamzigrad, are the same; the names with Sarkamen stay",
+   "quote": "ancient Roman complex of palaces and temples Felix Romuliana",
+   "source": "https://en.wikipedia.org/wiki/Gamzigrad",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "7486c840-1659-4eec-abdd-a099a166f360",
+   "names": [
+    "Mint of Palmyra"
+   ],
+   "why": "the mint is a coin workshop, not the city; Tadmur is the modern town on the spot and stays",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "3dd2041b-b858-4c3d-9f48-e1608c4e5887",
+   "names": [
+    "Mint of Carthage"
+   ],
+   "why": "the mint is a coin workshop, not the city",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "7b2aa41c-d24b-4c4c-8ee1-cc0bc461d18c",
+   "names": [
+    "amphithéâtre"
+   ],
+   "why": "only the French word for the kind of building",
+   "quote": "Un amphithéâtre est une construction présentant des gradins disposés en arcs étagés",
+   "source": "https://fr.wikipedia.org/wiki/Amphithéâtre",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "9457e917-7467-4f64-a113-616153b69173",
+   "names": [
+    "ماري"
+   ],
+   "why": "the modern city of Mary, about 30 km from the ruins; the names of Merv, its region name Margush and Gyaur Kala on the spot stay",
+   "quote": "It was founded in 1884 about 30 kilometres (19 mi) from the ruins of the ancient abandoned great city of Merv",
+   "source": "https://en.wikipedia.org/wiki/Mary,_Turkmenistan",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "8ad4e610-aa30-4d8d-b957-fdd15d7e7025",
+   "names": [
+    "Antigoneia am Orontes",
+    "Antiochene",
+    "Antioqueno",
+    "Mint of Antioch, Syria",
+    "Principao de antioquia"
+   ],
+   "why": "Antigoneia is a separate, earlier city of Antigonus; Antiochene and Antioqueno are the word for people and things of Antioch; the mint is a coin workshop; the Principality is the crusader state",
+   "quote": "was an ancient city founded in 307 BC by Antigonus I Monophthalmus",
+   "source": "https://en.wikipedia.org/wiki/Antigonia_(Syria)",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "def79b94-7909-4935-8b21-3aecb6c658b7",
+   "names": [
+    "Mint of Ephesus"
+   ],
+   "why": "the mint is a coin workshop, not the city; Alope, Ortygia, Ptelea, Smyrna and Trachia are older names ancient writers give Ephesus and stay",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "04cc5c36-5924-4a56-a0b6-594f841ebd15",
+   "names": [
+    "تھیلز",
+    "Milesi",
+    "Milesier",
+    "Milesio",
+    "Milesios",
+    "Mint of Miletus"
+   ],
+   "why": "the Urdu name is Thales, a man born at Miletus; Milesi, Milesier, Milesio and Milesios are its people; the mint is a coin workshop",
+   "quote": "تھیلز ملٹس (Miletus) میں 640۔ ق۔ م میں پیدا ہوا",
+   "source": "https://ur.wikipedia.org/wiki/تھیلز",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "5b82a7ca-965f-41c1-b8a2-564508d51186",
+   "names": [
+    "İznik (Wilayah)",
+    "Mint of Nicaea",
+    "尼西亚帝国"
+   ],
+   "why": "a district of 753 km2, a coin workshop and the Byzantine Empire of Nicaea (1204-1261), not the ancient city; Iznik as the town on the spot stays",
+   "quote": "is a municipality and district of Bursa Province",
+   "source": "https://en.wikipedia.org/wiki/İznik",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "33c39883-bdaf-4eb4-9416-9d9af32d6f76",
+   "names": [
+    "Bienvenue dans le presse-papiers Gboard. Le texte que vous copiez est enregistré ici.",
+    "salita"
+   ],
+   "why": "the first is the greeting text of a phone keyboard's clipboard, pasted by mistake; salita is an ordinary word of other languages (word, language)",
+   "quote": "salitá word language",
+   "source": "https://en.wiktionary.org/wiki/salita",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "40e48fb3-769d-47c5-ac69-995bcd9e86b8",
+   "names": [
+    "Mint of Babylon"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "0576c316-4e26-4342-bc7e-42ae84bdc36e",
+   "names": [
+    "Mint of Ilium"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "2c05946f-80d4-4caf-8294-f1e2948d69b9",
+   "names": [
+    "Mint of Atella"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "753a8b5b-669c-4062-b935-93e619291597",
+   "names": [
+    "Mint of Gyrton"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "ac628dfb-ee59-4329-84dd-d5358e0adeb3",
+   "names": [
+    "Mint of Cyaneae"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "341dc7e6-fb0d-4f41-a0dd-35897aca134a",
+   "names": [
+    "Mint of Termessus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "48e4c6ca-844c-4bc0-8fcf-a7b4cf969287",
+   "names": [
+    "Mint of Philippi"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "156c5fab-d729-4aa6-8e44-83ad9191f583",
+   "names": [
+    "Mint of Aegae, Aeolis"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "01914c11-fb33-4778-a0ef-fd616ff33b88",
+   "names": [
+    "Mint of Cumae"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "c720b595-63d5-4f41-ba14-47ebf79c6098",
+   "names": [
+    "Mint of Amantia"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "dc51894b-cc2c-4d5d-81ae-955eb846326f",
+   "names": [
+    "Mint of Heracleia Sintica"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "00f522ff-8e1b-4983-961c-ef6cb1ff27d1",
+   "names": [
+    "Mint of Olympus in Lycia"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "1c0baadb-054d-4ffc-be2a-9da571437fb2",
+   "names": [
+    "Mint of Oenoanda"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "07483ba4-e923-4b37-9fb6-e8f88ec9c3e5",
+   "names": [
+    "Mint of Paphos"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "c1542a09-61a1-4e19-bb25-6225cecac965",
+   "names": [
+    "Mint of Caulonia"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "8f8d1ce5-3527-4c35-925f-579e6dc51784",
+   "names": [
+    "Mint of Pella"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "806f831d-3aa7-40be-a792-8e9ad6287b20",
+   "names": [
+    "Mint of Scylletium"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "a2cebbc3-c055-478c-bf8c-79dc18acaaa0",
+   "names": [
+    "Mint of Antioch of Pisidia"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "fd5aa52d-ca69-4398-b052-a3f2a601655c",
+   "names": [
+    "Mint of Aspendus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "6da6eaa8-4d63-48cb-8c9e-c9eac12f1d04",
+   "names": [
+    "Mint of Pergamum"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "18395123-85fc-4c51-b479-1933bfc00aae",
+   "names": [
+    "Mint of Carrhae"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "6846c284-a6af-4a0a-86ea-0d59f0b1e498",
+   "names": [
+    "Mint of Heraclea Minoa"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "7d39dd8c-cca7-4b3a-a412-6bbe5afa9307",
+   "names": [
+    "Mint of Taxila"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "e180ea7b-079b-44f8-88db-128ddc3ee492",
+   "names": [
+    "Mint of Tiryns"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "10704e44-182a-4fdd-8d78-9060e204db5a",
+   "names": [
+    "Mint of Chersonesus, Tauric"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "3fb0fb63-6af0-4da6-9b5a-132ee05dd28f",
+   "names": [
+    "Mint of Byllis"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "7c20f481-787e-44b6-b7f3-973e8d87c6d4",
+   "names": [
+    "Mint of Marium"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "89dbb879-abd7-4542-897a-05a875c64dc2",
+   "names": [
+    "Mint of Cierium"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "d83c15cf-679a-4e80-b138-344df541e860",
+   "names": [
+    "Mint of Segesta"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "4897c012-56c6-470b-85fa-a89d7e23a6c6",
+   "names": [
+    "Mint of Viminacium"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "7d5395bc-e761-4d14-a759-b7c8be3e4891",
+   "names": [
+    "Mint of Xanthus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "c2c96c29-4454-401b-ac54-21d2ba77fdbb",
+   "names": [
+    "Mint of Allifae"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "744da9f8-eefb-4e36-8b97-03ef27b58b05",
+   "names": [
+    "Mint of Volubilis"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "9d65d8dd-ef7f-4479-ad2b-1fde36484e23",
+   "names": [
+    "Mint of Tegea"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "1aabb9f3-327b-48d5-9fee-045f7ebd4f1f",
+   "names": [
+    "Mint of Numantia"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "0f5bb5fa-e4a9-4e6e-ae02-48929ed84921",
+   "names": [
+    "Mint of Byblus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "ad2096b3-cf52-413b-9ec1-8df78713e5e1",
+   "names": [
+    "Mint of Laodiceia ad Lycum"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "47c37ef9-98ee-41d8-879b-e78db06295da",
+   "names": [
+    "Mint of Citium"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "39b42857-adb4-4cfc-ae7e-c3b2672bbc63",
+   "names": [
+    "Mint of Zilis"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "051aa298-6b64-49ef-af78-efb53fa1d3a1",
+   "names": [
+    "Mint of Siga"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "51e6e482-0301-4200-9719-17e8b548a8db",
+   "names": [
+    "Mint of Tipasa"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "268cbd1c-0eab-4133-bca1-ee6217b0b480",
+   "names": [
+    "Mint of Alinda"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "1009b691-1a57-44e0-9571-2123f4b04e1c",
+   "names": [
+    "Mint of Selge"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "9803a37d-458e-445c-9fec-8d94a0f89f1c",
+   "names": [
+    "Mint of Parium"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "3a8d94d2-e851-4e74-9ef2-9df7da8172de",
+   "names": [
+    "Mint of Lixus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "51daf6c9-25d3-4818-8857-0543f1203c57",
+   "names": [
+    "Mint of Amathus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "0d141532-586a-4a6f-bfa0-78186786402e",
+   "names": [
+    "Mint of Salapia"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "e69a6a9f-9adf-4927-833d-5d5d0d0d7112",
+   "names": [
+    "Mint of Thurium"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "2e547c1d-6f33-4342-b285-69b46d4a0b6e",
+   "names": [
+    "Mint of Terina"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "e00a1e45-3c66-48f4-8cac-3169146aad21",
+   "names": [
+    "Mint of Persepolis"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "27781284-7698-46ff-b6aa-096800327282",
+   "names": [
+    "Mint of Olbia"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "aa6925fe-a0a4-48ba-b4f0-9c8d4acff015",
+   "names": [
+    "Mint of Idalium"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "8a4ea255-abed-47fe-9c37-636756e90450",
+   "names": [
+    "Mint of Amphipolis"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "a06a95d0-35b4-44bb-a0c1-716cbf972b19",
+   "names": [
+    "Mint of Petra"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "c345810f-7f8d-4845-88c7-64c652fa34d1",
+   "names": [
+    "Mint of Cnossus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "01ba2123-82e2-45eb-acec-199b875dd371",
+   "names": [
+    "Mint of Arycanda"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "0a0e276c-19cf-442b-9104-b27d57d09d1b",
+   "names": [
+    "Mint of Perge"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "16e6a769-9879-458f-8f21-35e26549dc66",
+   "names": [
+    "Mint of Metropolis"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "90b26e72-6627-453c-8d18-3e472c15a292",
+   "names": [
+    "Mint of Pednelissus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "972ded7c-665e-4ca6-98cc-af4dff9ac8f3",
+   "names": [
+    "Mint of Priene"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "1c899f53-4414-4954-821d-9119802aa39a",
+   "names": [
+    "Mint of Laüs"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "4641bd18-a6d7-4f26-b895-e67f50af8e53",
+   "names": [
+    "Mint of Charax Spasinou"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "29245d49-3e8c-4c31-baf4-a3cdd54a8964",
+   "names": [
+    "Mint of Patara"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "3e9107fa-e54c-407c-aaa7-a6f198e48c0f",
+   "names": [
+    "Mint of Phangoria"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "2e53c7cf-072e-465a-a53a-ba2128f50c08",
+   "names": [
+    "Mint of Lacedaemon"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "22bc5858-875a-4603-b94a-866aaf0a14e1",
+   "names": [
+    "Mint of Stratoniceia"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "2ac1dae4-0ddb-4592-ae5d-1b628466832d",
+   "names": [
+    "Mint of Citanaura"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "49d6b7c5-e692-4e51-845f-304cad53f3af",
+   "names": [
+    "Mint of Alabanda"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "23eac293-7958-4250-9f63-5b9fc8493cee",
+   "names": [
+    "Mint of Plataea"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "0255f640-58e0-4f86-b5e7-620bae889794",
+   "names": [
+    "Mint of Elaeusa"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "105d50fa-5e1b-487e-af70-ff4f6224cd50",
+   "names": [
+    "Mint of Cadyanda"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "138ded4c-2d3e-49eb-abe8-e318ba7a37c3",
+   "names": [
+    "Mint of Axus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "17c94d52-2df2-44ba-83f1-41c26ee6eea3",
+   "names": [
+    "Mint of Buthrotum"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "3c47ded2-01b0-4789-bf6e-defb171ddd43",
+   "names": [
+    "Mint of Midea"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "6c18df63-d9a4-4866-84cc-657a061bb46d",
+   "names": [
+    "Mint of Demetrias"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "952e9faf-49f9-4fe9-8cee-f0934167b9df",
+   "names": [
+    "Mint of Axum"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "9983bdce-9f35-47a3-a570-4021cfa41b97",
+   "names": [
+    "Mint of Curium"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "768e4ff5-0271-43a3-b40e-a2e7b99444b3",
+   "names": [
+    "Mint of Delos"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "a791798d-8ed0-4134-bd0d-de1deaef99a1",
+   "names": [
+    "Mint of Iolkos"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "00980091-cbe8-4838-acff-78d936585d4c",
+   "names": [
+    "Mint of Nicopolis ad Nestum"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "1e9f3df5-ebe4-465a-8b98-28772e417358",
+   "names": [
+    "Mint of Cales"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "ddd6cdfa-6891-4f6f-932a-e276f2be47bd",
+   "names": [
+    "Mint of Panticapaeum"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "41109fda-7c50-4e94-8441-4e372e2623a5",
+   "names": [
+    "Mint of Megara Hyblaea"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "5c4b2afd-f915-4625-a841-790460fddef5",
+   "names": [
+    "Mint of Himera"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "7f9cea0c-abb9-41c8-b475-76703db262f3",
+   "names": [
+    "Mint of Metapontum"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "966f26e0-c2ae-4a0f-ac46-8a481ad80b19",
+   "names": [
+    "Mint of Phaselis"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "9b34941b-70ae-4be4-80a5-eefc3c470ce0",
+   "names": [
+    "Mint of Nicopolis ad Istrum"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "e2bb7b81-bdd5-4713-893f-3c2c516a3d7a",
+   "names": [
+    "Mint of Vindobona"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "e50caf34-c829-4f2c-b87c-3311958ef369",
+   "names": [
+    "Mint of Segeda"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "282f941d-c91e-4fc9-8cdb-6c1d53e61bb7",
+   "names": [
+    "Mint of Alexandreia Troas"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "34ac72bd-163c-4dce-aebb-9f7a2f598105",
+   "names": [
+    "Mint of Aezanis"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "1a3bf98d-c88e-485c-8c4c-96c124f89e7b",
+   "names": [
+    "Mint of Rhodiapolis"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "0f4db519-d092-42de-b23c-0046c1db2fd2",
+   "names": [
+    "Mint of Telmessus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "43cc8f86-b6cc-4064-b3fa-e333077b938e",
+   "names": [
+    "Mint of Deultum"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "5945ab7d-4240-4c77-8eba-3761949713f1",
+   "names": [
+    "Mint of Messene"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "d5eb0b0d-1c74-4b14-aea9-a765f7a97379",
+   "names": [
+    "Mint of Olynthus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "e6e02f02-3df6-44e3-ada1-7f41b60617a5",
+   "names": [
+    "Mint of Calatia"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "0b34fdec-f221-40f9-8238-2d78d7ce6638",
+   "names": [
+    "Mint of Crannon"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "58733868-7f7f-42e3-9d30-2fb9feb7fd05",
+   "names": [
+    "Mint of Biannos"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "4d056246-58ef-4d82-8b67-79a8b3def7a5",
+   "names": [
+    "Mint of Delphi"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "5f3e3b85-6a44-4dfa-a2e3-998d779037b8",
+   "names": [
+    "Mint of Sillyum"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "6eabe5c3-03f4-4155-8b7d-dbd5616f5d59",
+   "names": [
+    "Mint of Paestum"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "d030a021-0623-49bb-983a-e8f0ce66ea25",
+   "names": [
+    "Mint of Artaxata"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "ed7bb62e-95da-4f8a-9c42-869be8bfe912",
+   "names": [
+    "Mint of Tlos"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "0017f6df-44e0-4b24-ac21-0565406e1210",
+   "names": [
+    "Mint of Heraclea Lucaniae"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "337fa8ef-09c7-4419-ab8c-af277ee10cee",
+   "names": [
+    "Mint of Side"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "8e2fcbe3-e8d9-43d8-9de5-49198f6a0f15",
+   "names": [
+    "Mint of Assus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "47eb07cd-5c1c-4c0e-88c0-484d3b3411a1",
+   "names": [
+    "Mint of Hegra"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "6d4a0330-a271-4d2d-a0c8-2a5f768e78af",
+   "names": [
+    "Mint of Oricus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "53fd5500-0ce2-4bd0-a3d3-8ec069605e3e",
+   "names": [
+    "Mint of Cremna"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "8423294a-2f28-4eec-87b0-9d55552cf023",
+   "names": [
+    "Mint of Hybla Magna"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "d06989b5-7687-4624-aa68-92b4a7eab35d",
+   "names": [
+    "Mint of Myra"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "d98d86bb-989a-424a-bcce-2710f0620ac0",
+   "names": [
+    "Mint of Lappa"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "f8ec7ade-8db0-4be6-b75b-ce13fa8e0a70",
+   "names": [
+    "Mint of Orchomenus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "f69cf72f-d7b2-48d8-996d-82e19c289eee",
+   "names": [
+    "Mint of Soli"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "cd7ea2bb-47eb-4ef4-9af0-4ba7f961d861",
+   "names": [
+    "Mint of Elyrus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "d44c1dff-0bee-4500-befe-9b16ae420e23",
+   "names": [
+    "Mint of Phoenice"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "d7739229-1732-41fc-9c31-d5d0c4a881b4",
+   "names": [
+    "Mint of Cabyle"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "61ae1b37-1703-4754-880a-f7277504a829",
+   "names": [
+    "Mint of Apameia in Syria"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "9b11a285-235d-4a00-832c-b3b90509e409",
+   "names": [
+    "Mint of Lisus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "a4a3242d-7110-406e-ba77-af035c6cf560",
+   "names": [
+    "Mint of Hippo Regius"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "b19343e4-3110-4343-8ce8-2f085db85001",
+   "names": [
+    "Mint of Caunus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "5025eee3-28ea-46d6-b2c3-dbb1f38a24d6",
+   "names": [
+    "Mint of Pinara"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "6eeb1c75-4fef-4247-9872-3fd2f2b63c10",
+   "names": [
+    "Mint of Cibyra"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "e2aa3754-8d32-4455-bf6d-9077f18d50d2",
+   "names": [
+    "Mint of Lilaea"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "3e012d60-1be3-49b9-83a2-7e1edeab0d77",
+   "names": [
+    "Mint of Epidaurus"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "d48494e9-7b90-40ce-816d-4aa39a43ba59",
+   "names": [
+    "Mint of Metropolis"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "f064d736-e58e-4505-b634-b5f18052e293",
+   "names": [
+    "Mint of Salamis"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "a1662bc9-f57d-40d0-99d8-0a70a1c617a8",
+   "names": [
+    "Mint of Apollonia, Illyria"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "0047ae41-af8e-44e1-b196-4035f5860554",
+   "names": [
+    "Mint of Gonnoi"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "250714e7-df78-444d-bfc0-303dfd6a3a03",
+   "names": [
+    "Mint of Nymphaeum"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "4ce83e01-a19d-40d0-a739-d6b571b9e824",
+   "names": [
+    "Mint of Hierapolis"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  },
+  {
+   "site_id": "94e18246-8ec7-4da8-9bad-ea33e78d2dcb",
+   "names": [
+    "Mint of Stobi"
+   ],
+   "why": "the coin mint at the place, a heading of the coin database Nomisma, not a name of the place; two readers who did not know of each other removed the same label at every site where they met it (24 sites of 2026-12-23)",
+   "quote": "Industrial facility that manufactures coins",
+   "source": "https://en.wikipedia.org/wiki/Mint_(facility)",
+   "by": "class of LISTED-2026-12-23b and c"
+  }
+ ],
+ "keep": []
+}

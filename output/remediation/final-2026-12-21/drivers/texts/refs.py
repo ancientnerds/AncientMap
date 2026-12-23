@@ -5,7 +5,8 @@
 D holds an `EXPORT.jsonl` (`identity/export.py --run-dir D`). One JSON line a site: `{site_id, name, words, articles, pages}`;
 `pages` are the cited pages that name the site, the ones that name it most first, each with its passages. Every page goes
 through the page store (one queue, one fetch); a site that is in OUT already is not asked again. `packets.py pages --refs`
-puts them into the packet of the site. Nothing here is a finding: a writer reads the pages, code checks the quotes.
+puts them into the packet of the site. `--articles-only` names the articles without reading what they cite (minutes
+instead of an hour for 500 sites). Nothing here is a finding: a writer reads the pages, code checks the quotes.
 """
 
 from __future__ import annotations
@@ -107,6 +108,7 @@ def main() -> int:
     parser.add_argument("--sites", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--articles-only", action="store_true")
     args = parser.parse_args()
     held = EX.load_export(args.run_dir / "EXPORT.jsonl")
     sites = {str(r["id"]): {"site_id": str(r["id"]), "name": r["name"], "source": r["source_url"], "qid": None, "enwiki": None, "names": []} for r in held.shown}
@@ -125,7 +127,11 @@ def main() -> int:
     client, lock = WS.StoreClient(), threading.Lock()
 
     def one(site: dict) -> int:
-        line = site_line(site, entities[site["site_id"]], client)
+        entity = entities[site["site_id"]]
+        if args.articles_only:
+            line = {"site_id": site["site_id"], "name": site["name"], "words": [], "articles": articles_of(entity, site["enwiki"], site["source"]), "pages": []}
+        else:
+            line = site_line(site, entity, client)
         with lock, args.out.open("a", encoding="utf-8", newline="\n") as out:
             out.write(json.dumps(line, ensure_ascii=False) + "\n")
         return len(line["pages"])

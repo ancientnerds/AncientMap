@@ -19,3 +19,29 @@ Ein kurzes Ja oder Nein je Zeile genügt.
 | {251ac618} | Die Stadt ist nicht gefunden. Der gespeicherte Punkt liegt im Park von Sybaris/Thurii, 28 km daneben. Der antike Atlas Pleiades nennt nur einen Näherungspunkt (39,5906 / 16,7710, auf 10 km genau). | Näherungspunkt von Pleiades nehmen |
 | {c64c62c4} | Zwei Höhlen heißen so: bei Torremolinos (hier liegt der Punkt) und bei Antequera, 36 km nördlich (36,95286 / −4,53837). Name, Text und Datierung passen zur zweiten (Q97632800). | Punkt und Verknüpfung auf Antequera setzen |
 | {28e69878} | Neue Site, vollständig bis auf ein freies Bild. Ohne Bild wird eine neue Site nicht gezeigt. | Bild besorgen oder ohne Bild freigeben |
+
+### Bessere Werte, die der Ablauf nicht selbst schreiben durfte
+
+Hier gibt es einen besseren Wert als den gespeicherten, aber die Quelle nennt ihn nur ungefähr, oder unsere Zitatprüfung kann die Stelle nicht lesen. Ein Ja setzt den Vorschlag ein.
+
+| Site | Gespeichert | Vorschlag | Warum nicht geschrieben |
+| --- | --- | --- | --- |
+| {2a44dd94} | Punkt 43,2875 / 24,8511 | 43,3478 / 24,7981 (Pleiades 216822) | Pleiades gibt nur einen Kartenpunkt im Maßstab 1:1 Million; der gespeicherte liegt 8 km daneben |
+| {d2dd6e95} | Punkt 24,8634 / 67,0001 | 24,95 / 67,31 (Pleiades) | ungefährer Punkt aus Luftbildern; der gespeicherte ist die Stadtmitte von Karatschi, 40 km entfernt |
+| {a7dcc8b1} | ohne Beginn | 300 v. Chr. | steht im aserbaidschanischen Artikel, aber in einer Schreibweise, die die Zitatprüfung nicht liest |
+| {74cdba2f} | 500 v. Chr. | 600 v. Chr. | der italienische Artikel nennt den Beginn des 6. oder das 5. Jahrhundert |
+| {fa2075b9} | 3500 v. Chr. | rund 6050 v. Chr. | die Parkverwaltung schreibt nur „mehr als 8.000 Jahre“ |
+| {bebf0066} | 5000 v. Chr. | rund 3250 v. Chr. | Paraguays staatliche Nachrichtenagentur nennt 5.200 Jahre vor heute; zwei Magazine schreiben 5.000 v. Chr. |
+| {70762563} | 700 v. Chr. | vor 4500 v. Chr. | 700 n. Chr. gilt nur für die Sachsenburg, der Berg ist seit der Jungsteinzeit genutzt |
+| {379931c0} | 1000 v. Chr. | um Christi Geburt | Wikipedia nennt „ungefähr das erste Jahrhundert“, die Quellen sind sich nicht einig |
+| {a85d081b} | 500 v. Chr. | 193 n. Chr. | die Aquädukt-Datenbank nennt nur „Septimius Severus“ (Kaiser ab 193) |
+| {f947a367} | 1000 n. Chr. | um 19 n. Chr. | die Artikel schreiben „mindestens 1.500 Jahre vor den Spaniern“ (1519) |
+| {20f1479a} | ohne Beginn | rund 7100 v. Chr. | die Quelle nennt nur das rohe Radiokarbonalter (8130 ± 70 BP), das Kalenderjahr ist gerechnet |
+
+### Grundsatzfragen
+
+- **Westjordanland und Golan:** Bei {fdc3a783}, {cc775c2a}, {ce7db300} und {ad1ee295} steht „Israel“ als Land. Die Artikel ordnen sie dem Westjordanland beziehungsweise den Golanhöhen zu. Vorschlag: „Palestine“ für das Westjordanland, „Syria (Golan Heights)“ für den Golan, oder bewusst bei „Israel“ bleiben.
+- **Kosovo:** {1e02642d} und {a6d480fd} stehen unter Serbien. Die Quellen nennen teils Serbien, teils Kosovo, und bei beiden stimmt auch der Punkt nicht. Vorschlag: eine einheitliche Schreibweise für alle Orte im Kosovo festlegen.
+- **Einträge, die keine einzelne Stätte sind:** {e8bb0905} (Kirchspiel), {9e551c56}, {36359f5c} und {2c1d6960} (Bautypen), {00daa905} (Moorgebiet), {d7b8c0a6} (ein ganzer Bundesstaat). Vorschlag: herausnehmen.
+- **Bilder, die du selbst verknüpft hast:** Bei 125 davon meinen beide Prüfer, dass sie die Stätte nicht zeigen. Sie bleiben stehen, bis du etwas anderes sagst. Die Liste steht weiter unten unter „Bild“.
+

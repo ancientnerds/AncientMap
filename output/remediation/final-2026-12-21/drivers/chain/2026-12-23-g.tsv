@@ -1,0 +1,3 @@
+fields-e	WAVE 2026-12-23e DONE	./.venv/Scripts/python.exe -X utf8 scripts/remediation/write_slot.py --owner fields --wait 3600 --stamp "%\_fields-wd5s-%" -- bash scripts/remediation/wd5_wave.sh 2026-12-23e output/remediation/fields/wd5s/2026-12-23e wd5s
+cards-last7	WRITTEN	bash output/remediation/final-2026-12-21/drivers/cards/write_cards.sh output/remediation/teaser/runs/wb-shorts-last7-2026-12-23
+cards-f	WRITTEN	bash output/remediation/final-2026-12-21/drivers/cards/write_cards.sh output/remediation/teaser/runs/card-repair-2026-12-23f

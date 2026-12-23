@@ -1,0 +1,9 @@
+Wrong cards of sites without a text (contract truth-v1): the first judge contradicts the card, the second, who did not know of the first, does not. The card stays (D47) and goes to the owner.
+
+## 34d064de-8773-4d0c-9fff-7e2ea5a1f11d Likya Anıt Mezar
+quote: https://en.wikipedia.org/wiki/Antiphellus | One of the town's sarcophagi is the 4th century BCE Lycian
+reason: "standing in the middle of modern Kas": The card describes the King's Tomb of Kaş, while the point 36.62315, 29.11371 is in Fethiye, some 65 km away. Right: The King's Tomb is in Kaş (ancient Antiphellus); the point of this record lies in the centre of Fethiye (ancient Telmessos), so the card tells of another monument. (source: https://en.wikipedia.org/wiki/Antiphellus) A second judge found no page that contradicts the card.
+
+## 7db98f75-a99f-4163-893e-583876aad86e Częstochowa-Raków cemetery
+quote: https://pl.wikipedia.org/wiki/Częstochowa | pierwsza wzmianka o niej pochodzi z 1220 roku
+reason: "one of the longest continuously inhabited urban centers in the region": The city is a medieval foundation; no page read supports continuous urban habitation since the Iron Age or a regional record. Right: Częstochowa is first mentioned in 1220 and received town rights between 1370 and 1377 (source: https://pl.wikipedia.org/wiki/Częstochowa) A second judge found no page that contradicts the card.

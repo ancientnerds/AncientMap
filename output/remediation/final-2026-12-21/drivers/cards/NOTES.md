@@ -105,3 +105,39 @@
 2026-12-23T06:26:35Z wb-shorts-new-2026-12-23 exported rate1: 3 questions
 2026-12-23T06:29:31Z wb-shorts-new-2026-12-23 imported rate1: {"answers": 3, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate1"}
 2026-12-23T06:29:33Z wb-shorts-new-2026-12-23 exported check1: 3 questions
+2026-12-23T06:31:38Z wb-shorts-new-2026-12-23 imported check1: {"answers": 3, "canaries": 2, "stage": "check1"}
+2026-12-23T06:31:52Z wb-shorts-new-2026-12-23 exported verify: 36 questions
+2026-12-23T06:44:11Z wb-shorts-new-2026-12-23 imported verify: {"answers": 36, "stage": "verify"}
+2026-12-23T06:44:12Z wb-shorts-new-2026-12-23 exported rewrite-v: 3 questions
+2026-12-23T06:55:30Z wb-shorts-new-2026-12-23 imported rewrite-v: {"answers": 3, "mechanical_failures": 0, "stage": "rewrite-v", "undrawable": 0}
+2026-12-23T06:55:32Z wb-shorts-new-2026-12-23 exported check-v: 3 questions
+2026-12-23T06:57:03Z wb-shorts-new-2026-12-23 imported check-v: {"answers": 3, "canaries": 2, "stage": "check-v"}
+2026-12-23T06:57:05Z wb-shorts-new-2026-12-23 exported verify2: 3 questions
+2026-12-23T07:12:26Z wb-shorts-new-2026-12-23 imported verify2: {"answers": 3, "stage": "verify2"}
+2026-12-23T07:12:28Z wb-shorts-new-2026-12-23 outcomes: { "counts": { "accepted": 36, "kept no-description": 19 }, "description_defects": 0, "outcomes": 55, "sha256": "323dd7fb554b802e64ebf46a7418415601f87bd3069269b90d739b7ec4b491fe" }
+2026-12-23T07:12:30Z wb-shorts-new-2026-12-23 judge exported: { "batches": { "judge-001": 8, "judge-002": 8, "judge-003": 8, "judge-004": 8, "judge-005": 4 }, "judge_questions": 36 }
+2026-12-23T07:47:00Z wb-shorts-new-2026-12-23 judge imported: {"cards": 36, "claims": 219, "contradicted": 0, "contradicted_unproven": 0, "disputed": 2, "pilot": "FAIL", "supported": 217, "unproven": 0, "unproven_share": 0.0}
+2026-12-23T08:15:32Z wb-shorts-last13-2026-12-23 exported write: 13 questions
+2026-12-23T08:22:05Z wb-shorts-last13-2026-12-23 imported write: {"answers": 13, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-23T08:22:08Z wb-shorts-last13-2026-12-23 exported rate: 13 questions
+2026-12-23T08:24:29Z wb-truth-2026-12-23 BLOCKED agents output/remediation/handoff/teaser-wb-truth-2026-12-23-truth-b: args.handoff))            ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^   File "C:\PythonProjects\AncientMap\scripts\remediation\teaser\run.py", line 2826, in agent_jobs     spec = spec_of(run)   File "C:\PythonProjects\AncientMap\scripts\remediation\teaser\run.py", line 512, in spec_of     spec = SPECS[contract_of(run)]                  ~~~~~~~~~~~^^^^^   File "C:\PythonProjects\AncientMap\scripts\remediation\teaser\run.py", line 489, in contract_of     value = json.loads((run / "RUN.json").read_text(encoding="utf-8"))["contract"]         
+2026-12-23T08:26:01Z wb-shorts-last13-2026-12-23 imported rate: {"answers": 13, "best_below_floor": 1, "diversity_failures": 0, "stage": "rate"}
+2026-12-23T08:26:04Z wb-shorts-last13-2026-12-23 exported check: 12 questions
+2026-12-23T08:33:44Z wb-shorts-machrie-2026-12-23 exported write: 1 questions
+2026-12-23T08:34:54Z wb-shorts-machrie-2026-12-23 imported write: {"answers": 1, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-23T08:34:56Z wb-shorts-machrie-2026-12-23 exported rate: 1 questions
+2026-12-23T08:35:15Z wb-shorts-last13-2026-12-23 imported check: {"answers": 12, "canaries": 2, "stage": "check"}
+2026-12-23T08:35:16Z wb-shorts-last13-2026-12-23 exported rewrite1: 4 questions
+2026-12-23T08:37:27Z wb-shorts-machrie-2026-12-23 imported rate: {"answers": 1, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate"}
+2026-12-23T08:37:29Z wb-shorts-machrie-2026-12-23 exported check: 1 questions
+2026-12-23T08:37:35Z wb-shorts-last13-2026-12-23 imported rewrite1: {"answers": 4, "mechanical_failures": 0, "stage": "rewrite1", "thin": 0}
+2026-12-23T08:37:37Z wb-shorts-last13-2026-12-23 exported rate1: 4 questions
+2026-12-23T08:38:41Z wb-shorts-machrie-2026-12-23 imported check: {"answers": 1, "canaries": 1, "stage": "check"}
+2026-12-23T08:38:54Z wb-shorts-machrie-2026-12-23 exported verify: 1 questions
+2026-12-23T08:39:05Z wb-shorts-last13-2026-12-23 imported rate1: {"answers": 4, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate1"}
+2026-12-23T08:39:07Z wb-shorts-last13-2026-12-23 exported check1: 4 questions
+2026-12-23T08:44:41Z wb-shorts-machrie-2026-12-23 imported verify: {"answers": 1, "stage": "verify"}
+2026-12-23T08:44:51Z wb-shorts-machrie-2026-12-23 outcomes: { "counts": { "accepted": 1, "kept no-description": 19 }, "description_defects": 0, "outcomes": 20, "sha256": "9866973bc444f9ac627108fdc490c5c140e522f3aef2ba7644e4c53c9eb84f77" }
+2026-12-23T08:44:54Z wb-shorts-machrie-2026-12-23 judge exported: { "batches": { "judge-001": 1 }, "judge_questions": 1 }
+2026-12-23T08:45:01Z wb-shorts-last13-2026-12-23 imported check1: {"answers": 4, "canaries": 2, "stage": "check1"}
+2026-12-23T08:45:13Z wb-shorts-last13-2026-12-23 exported verify: 13 questions

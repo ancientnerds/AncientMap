@@ -1,0 +1,4 @@
+Texts of the last rewriting run (wn-2026-12-23-q15) that stay under 300 characters: every sentence was proven by its page, and the pages hold no more about the place.
+
+## 74c060c0 Castles Camp
+Pages read by writer, verifier and judge: https://en.wikipedia.org/wiki/Taunton_Deane, https://en.wikipedia.org/wiki/Castles_Camp, https://en.wikipedia.org/wiki/Hillforts_in_Britain, https://en.wikipedia.org/wiki/List_of_hillforts_and_ancient_settlements_in_Somerset. They say what the camp is, where it lies, that it is univallate, that Roman coins were found and that trees stand on the defences; nothing else about this fort is printed there.

@@ -1,7 +1,7 @@
 # close_wave.sh STAMP... : closes as fixed what the steps of a fields wave wrote, each aspect only for the sites whose column it wrote
 cd /c/PythonProjects/AncientMap; PY="./.venv/Scripts/python.exe -X utf8"; X=output/remediation/final-2026-12-21; T=$(mktemp -d)
 for S in "$@"; do
-  for pair in "location:lat','lon','geom" "period:period_start" "site_type:site_type" "source_url:source_url" "country:country"; do
+  for pair in "location:lat','lon','geom" "period:period_start" "site_type:site_type" "source_url:source_url"; do
     A=${pair%%:*}; COLS=${pair#*:}
     echo "select distinct site_id_ref from remediation_change_log where run_stamp='$S' and column_name in ('$COLS')" | ssh ancientnerds "docker exec -i ancient_nerds_db psql -U ancient_map -d ancient_map -X -A -t" > $T/$A.txt
     [ -s $T/$A.txt ] || continue

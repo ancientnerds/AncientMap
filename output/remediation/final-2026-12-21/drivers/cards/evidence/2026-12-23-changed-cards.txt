@@ -1,0 +1,7 @@
+Five card findings of the second look speak of a card that a later step replaced; the live cards of 2026-12-23 08:20 UTC, read claim by claim against the finding.
+
+20f27e8d Hassle: the finding was "every item was imported". The live card (step s086) says "Twelve large bronze plates belong to it." and claims no origin for them.
+53fd5500 Kremna: the finding was "taken in 276 by Lydius". The live card (step s084) gives no year and says "was, by one account, seized by the Isaurian robber Lydius as a base for looting".
+90923e91 La Ferrassie: the finding was the date of 74-68 thousand years for every skeleton. The live card (step s086) gives no age of the skeletons.
+a0d8cc79 Tholos de El Romeral: the finding was "around 1800 BC, early Bronze Age". The live card (step s086) gives no date and no period.
+c010f54a Prokuplje: the finding was the Via Militaris leading to the Adriatic. The live card (step s087) names no road.

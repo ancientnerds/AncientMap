@@ -1,0 +1,7 @@
+{
+ "answered_at": "2026-12-23T07:18:00+00:00",
+ "answered_by": "field_researcher:wd5s-r0-b0020",
+ "model": "anthropic/claude-opus-5-6 (Claude Code agent)",
+ "prompt_sha256": "fc995a3551560ba078b8b96c3a696a8518abb09591fa8e93ec05cb08ec7f0f54",
+ "text": "{\r\n \"fields\": {\r\n  \"period_start\": {\r\n   \"decision\": \"replace\",\r\n   \"value\": \"-8050\",\r\n   \"quotes\": [\r\n    {\r\n     \"url\": \"https://www.showcaves.com/english/gb/caves/Thor.html\",\r\n     \"quote\": \"Excavations at the cave have revealed 10,000 years old remains.\"\r\n    }\r\n   ],\r\n   \"reasoning\": \"The show cave register gives the oldest remains of the excavations as 10,000 years old, which works out to -8050; the English article, which lists the gazetteer of English caves with human remains among its references, says the finds suggest occupation from the end of the Palaeolithic. Both lie in the band before 4500 BC, the only thing the map shows; the year is round.\"\r\n  }\r\n }\r\n}"
+}

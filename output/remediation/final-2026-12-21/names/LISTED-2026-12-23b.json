@@ -1,0 +1,2170 @@
+{
+ "remove": [
+  {
+   "site_id": "07892a09-1ce0-440e-8300-9f097e3be591",
+   "names": [
+    "Lezhë District"
+   ],
+   "why": "a former administrative district of 479 km2; Lezha is the town on the spot and stays",
+   "quote": "was one of the 36 districts of Albania",
+   "source": "https://en.wikipedia.org/wiki/Lezh%C3%AB_District",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "df9d4d4a-20d8-4384-ab5b-1e28e625cee4",
+   "names": [
+    "Azıhontrop"
+   ],
+   "why": "the fossil human whose jaw was found in the cave, not the cave",
+   "quote": "фрагмент нижней челюсти архантропа, известного как азыхантроп",
+   "source": "https://ru.wikipedia.org/wiki/Азыхская_пещера",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "4b6407b2-f099-4fd2-a837-0b7a9b263b51",
+   "names": [
+    "Martyropolis"
+   ],
+   "why": "the later name of another Tigranakert, today's Silvan in Turkey",
+   "quote": "Tigranakert was renamed Martyropolis",
+   "source": "https://en.wikipedia.org/wiki/Silvan,_Diyarbakır",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "5137c62f-7a51-4144-9ee1-9bd565b10bc8",
+   "names": [
+    "Rivas District"
+   ],
+   "why": "the modern administrative district of 310 km2, not the archaeological site",
+   "quote": "Rivas is a district of the Pérez Zeledón canton, in the San José province of Costa Rica",
+   "source": "https://en.wikipedia.org/wiki/Rivas_District",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "f666ad09-20d2-4078-ba70-77d96662acbd",
+   "names": [
+    "Stari Mikanovci"
+   ],
+   "why": "the village and municipality in which the tell lies; the site itself is called Damića Gradina",
+   "quote": "prehistoric multi-layer settlement Damića gradina in Stari Mikanovci",
+   "source": "https://iron-age-danube.eu/archiv/site/detail/5333",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "bf0d9250-fe2f-4f04-9dc7-28bcbfd6da20",
+   "names": [
+    "Mint of Salona"
+   ],
+   "why": "the mint was a workshop in the city, not a name of the city; Solin is the town on the spot and stays",
+   "quote": "Salona had a mint that was connected with the mint in Sirmium",
+   "source": "https://en.wikipedia.org/wiki/Salona",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "ecea9050-b22b-475c-ad05-7f7f53d34194",
+   "names": [
+    "Egtved"
+   ],
+   "why": "the modern village near the barrow, not the barrow",
+   "quote": "Egtved is a village with a population of 2,408",
+   "source": "https://en.wikipedia.org/wiki/Egtved",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "f6f190b6-7c0b-4cf5-8ceb-cf9ec567997d",
+   "names": [
+    "Abusir al Melek",
+    "Abusir al-Melek",
+    "Busiris (Egipto Medio)",
+    "Абусір-ель-Мелек"
+   ],
+   "why": "these name Abusir el-Meleq in the Beni Suef Governorate, another site 114 km south of Cairo",
+   "quote": "also Abusir el-Melek - a town and archaeological site in Egypt, located in Beni Suef",
+   "source": "https://en.wikipedia.org/wiki/Abusir_el-Meleq",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "7345ac3a-0fbd-4507-807b-a2f8a592c39d",
+   "names": [
+    "Temple of Osiris, Abydos"
+   ],
+   "why": "the Osiris temple of Abydos is another monument, at Kom el-Sultan",
+   "quote": "Marlar excavated the Osiris temple proper, discovering both a New Kingdom and 30th Dynasty phases of the temple",
+   "source": "https://en.wikipedia.org/wiki/Kom_el-Sultan",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "9ef004b4-0fe9-48c5-9f93-d8476487bb6e",
+   "names": [
+    "Musta pyramidi"
+   ],
+   "why": "the Finnish name of the Black Pyramid, Amenemhat III's other pyramid at Dahshur",
+   "quote": "rakennuttama pyramidi Dahshurissa",
+   "source": "https://fi.wikipedia.org/wiki/Musta_pyramidi",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "e507b1a6-966b-4dec-88fc-e167e3915821",
+   "names": [
+    "Tempel des Eje",
+    "Temple d'Ai",
+    "Temple d'Horemheb",
+    "Totentempel des Eje"
+   ],
+   "why": "the mortuary temple of Ay at Thebes, later taken over by Horemheb, not the temple of Amada",
+   "quote": "Ejes bei Medinet Habu gelegener Totentempel wurde später von Haremhab usurpiert",
+   "source": "https://de.wikipedia.org/wiki/Eje_II.",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "6d3bc9c6-2672-49a9-9934-9f56e37c8fde",
+   "names": [
+    "Abingdon",
+    "アビンドン"
+   ],
+   "why": "the modern town, not the Neolithic enclosure found there",
+   "quote": "commonly known as Abingdon, is a historic market town and civil parish on the River Thames",
+   "source": "https://en.wikipedia.org/wiki/Abingdon-on-Thames",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "b0526108-102b-4092-9666-ae9947e68cf7",
+   "names": [
+    "nirvana"
+   ],
+   "why": "a religious concept, no name of the fort",
+   "quote": "as the ultimate state of salvation, release, or liberation from suffering",
+   "source": "https://en.wikipedia.org/wiki/Nirvana",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "fd8def6a-360b-43ea-be95-f451dca3b19d",
+   "names": [
+    "Vindocladia"
+   ],
+   "why": "the separate Romano-British town near Shapwick, south-west of the hillfort",
+   "quote": "there was a Romano-British town known as Vindocladia a short distance to the south-west",
+   "source": "https://en.wikipedia.org/wiki/Badbury_Rings",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "81112e4f-9b95-4dcf-be7b-0c62b9580c19",
+   "names": [
+    "Blennerhasset and Torpenhow"
+   ],
+   "why": "the modern civil parish of several villages, not the fort",
+   "quote": "Blennerhasset and Torpenhow is a civil parish in Cumbria, England",
+   "source": "https://en.wikipedia.org/wiki/Blennerhasset_and_Torpenhow",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "dc7674a8-0723-455e-ab0b-9378c4491da9",
+   "names": [
+    "Blue Bell Hill"
+   ],
+   "why": "the hill and its villages, not the lost dolmen",
+   "quote": "Blue Bell Hill is a chalk hill between Maidstone and Rochester",
+   "source": "https://en.wikipedia.org/wiki/Blue_Bell_Hill",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "ccf25f6a-36aa-458a-9d43-5b33ef8c119c",
+   "names": [
+    "Sender Daventry"
+   ],
+   "why": "the former BBC transmitting station on the hill, not the hill or its forts",
+   "quote": "Der Sender Daventry ist eine ehemalige Sendeanlage der BBC",
+   "source": "https://de.wikipedia.org/wiki/Sender_Daventry",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "365696cd-688a-412c-bb9f-66ff88fc7f35",
+   "names": [
+    "Gerrards Cross"
+   ],
+   "why": "the modern town; the hillfort lies to the south-west of its centre",
+   "quote": "Bulstrode Park Camp, is to the south-west of the town centre",
+   "source": "https://en.wikipedia.org/wiki/Gerrards_Cross",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "1e46077d-d963-46f5-aa22-dbff17bb7b9b",
+   "names": [
+    "Seaton, Cumbria"
+   ],
+   "why": "the modern village beside the fort",
+   "quote": "Seaton is a large village and civil parish in Cumbria, England",
+   "source": "https://en.wikipedia.org/wiki/Seaton,_Cumbria",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "756eef96-c792-4ecc-a998-b0eb2ee70e93",
+   "names": [
+    "Lapford",
+    "Lapford, Devon",
+    "Lapford (lungsod)",
+    "لپفورد",
+    "لیپ فورڈ"
+   ],
+   "why": "the modern village near the fort of Bury Barton, in five spellings",
+   "quote": "Lapford is a village and civil parish in Mid Devon",
+   "source": "https://en.wikipedia.org/wiki/Lapford",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "4c5cee5c-42d5-443a-871a-730a8e584e89",
+   "names": [
+    "Bury Ditches"
+   ],
+   "why": "another hillfort, in Shropshire",
+   "quote": "Bury Ditches is a British Iron Age hill fort between Clun and Bishop's Castle in the Shropshire Hills",
+   "source": "https://en.wikipedia.org/wiki/Bury_Ditches",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "d49017eb-8e45-45af-a6d4-f90f3d35f3e3",
+   "names": [
+    "Mint of Camulodunum",
+    "殖民地 (羅馬)"
+   ],
+   "why": "the mint was a workshop at the place, not a name of the town; 殖民地 (羅馬) is only the word for any Roman colony (title of the general article zh.wikipedia.org/wiki/殖民地_(羅馬))",
+   "quote": "who minted coins there",
+   "source": "https://en.wikipedia.org/wiki/Camulodunum",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "b5899722-5118-41e0-8324-5da705ace4a2",
+   "names": [
+    "Portbury"
+   ],
+   "why": "the village half a mile north of the hillfort",
+   "quote": "south from the village of Portbury near Bristol",
+   "source": "https://en.wikipedia.org/wiki/Conygar_Hillfort",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "99c67365-3376-46ae-9e60-0d2ec03bfff4",
+   "names": [
+    "Coventina"
+   ],
+   "why": "the goddess the well is named after",
+   "quote": "Coventina was a Romano-British goddess of wells and springs",
+   "source": "https://en.wikipedia.org/wiki/Coventina",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "be35e129-235b-498b-969d-580eac095ae0",
+   "names": [
+    "Tiverton, Devon"
+   ],
+   "why": "the modern town below the earthwork",
+   "quote": "is a market town and civil parish in Devon, England",
+   "source": "https://en.wikipedia.org/wiki/Tiverton,_Devon",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "bf35f488-6864-4eaf-853b-3c654085af85",
+   "names": [
+    "Woburn Sands"
+   ],
+   "why": "the neighbouring modern town",
+   "quote": "is a town that straddles the border between Buckinghamshire and Bedfordshire",
+   "source": "https://en.wikipedia.org/wiki/Woburn_Sands",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "0151be4b-c7d5-487f-8844-27e110594270",
+   "names": [
+    "Hippodromus Derbiensis",
+    "Дербский ипподром"
+   ],
+   "why": "both mean only the modern Derby racecourse, a sports venue, not the Roman settlement",
+   "quote": "a cricket ground was constructed within the southern curve of the racecourse",
+   "source": "https://en.wikipedia.org/wiki/Derby_Racecourse",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "37d877c3-c4ce-4c4d-8326-1e249306a0b2",
+   "names": [
+    "Killerton"
+   ],
+   "why": "the country house and its estate of 2,590 hectares; the hill fort on it is called Dolbury",
+   "quote": "Included in the estate is a steep wooded hillside with the remains of an Iron Age hill fort on top of it, known as Dolbury",
+   "source": "https://en.wikipedia.org/wiki/Killerton",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "d54c4f7c-3a1c-4797-a850-c3ca8e716541",
+   "names": [
+    "Rowbarrow"
+   ],
+   "why": "a spelling of Rowberrow, the village close to the hillfort",
+   "quote": "Rowberrow is near Churchill, close to the Dolebury Warren Iron Age hill fort",
+   "source": "https://en.wikipedia.org/wiki/Rowberrow",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "c70dabb7-6915-4def-961f-14f0f7d8e30b",
+   "names": [
+    "Compton Dundon"
+   ],
+   "why": "the modern village and parish; the hillfort lies outside the village",
+   "quote": "Just outside the village is Dundon Hill (or Dundon Camp), an Iron Age hill fort",
+   "source": "https://en.wikipedia.org/wiki/Compton_Dundon",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "ec47336a-5eeb-4b59-b60c-9ef6d1901934",
+   "names": [
+    "Farley Green",
+    "Farley Green (Surrey)",
+    "Farley Green, Surrey",
+    "Farli Qrin",
+    "Фарли Грин"
+   ],
+   "why": "the modern hamlet beside Farley Heath, in five spellings",
+   "quote": "On the outskirts of Farley Green, lies Farley Heath",
+   "source": "https://en.wikipedia.org/wiki/Farley_Green,_Surrey",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "e7a05b23-e2a6-4970-8ba1-b350168b9a00",
+   "names": [
+    "अहसास"
+   ],
+   "why": "a Hindi noun meaning feeling, listed as another spelling of एहसास; no name of the parish",
+   "quote": "feeling, sensation",
+   "source": "https://en.wiktionary.org/wiki/एहसास",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "894e8180-b166-4986-b273-ea719c7c3a34",
+   "names": [
+    "St Dennis, Cornwall"
+   ],
+   "why": "the modern village and civil parish, which grew from other settlements; only its church stands on the hill-fort",
+   "quote": "is a civil parish and village in Cornwall, England",
+   "source": "https://en.wikipedia.org/wiki/St_Dennis,_Cornwall",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "7968021c-6036-45f7-96ee-2b8e198a8040",
+   "names": [
+    "Holkham"
+   ],
+   "why": "the village a mile from the fort",
+   "quote": "north-west of the village of Holkham",
+   "source": "https://en.wikipedia.org/wiki/Holkham_Camp",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "5c46562f-ee30-4894-a9ce-b069e22aa698",
+   "names": [
+    "Alverdiscott"
+   ],
+   "why": "the village and parish, not the camp and enclosure",
+   "quote": "is a village, civil parish, former manor and former ecclesiastical parish in the Torridge district of Devon",
+   "source": "https://en.wikipedia.org/wiki/Alverdiscott",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "0d938cf2-c77d-4741-83cb-c3413761d2c1",
+   "names": [
+    "Ivinghoe"
+   ],
+   "why": "the nearby town and parish, not the hill",
+   "quote": "Ivinghoe is a historic market town and civil parish in east Buckinghamshire",
+   "source": "https://en.wikipedia.org/wiki/Ivinghoe",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "e0ffa4e7-7b44-473d-af17-99abdfbef90e",
+   "names": [
+    "Littleton Drew"
+   ],
+   "why": "a hamlet of Grittleton parish, not the barrow",
+   "quote": "The parish includes the hamlets of Foscote, Leigh Delamere, Littleton Drew and Sevington",
+   "source": "https://en.wikipedia.org/wiki/Littleton_Drew",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "e77b33be-0bb1-48e2-9da7-4d2503f28134",
+   "names": [
+    "Marksbury"
+   ],
+   "why": "another place, a village in the Chew Valley",
+   "quote": "Marksbury is a small village and civil parish on the eastern edge of the Chew Valley",
+   "source": "https://en.wikipedia.org/wiki/Marksbury",
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "b78239e5-3b96-4537-9cab-b700c3d7335c",
+   "names": [
+    "Milefortlet - Hadrians Wall"
+   ],
+   "why": "milefortlets are the separate fortlets along the Cumbrian coast beyond the Wall's western end",
+   "quote": "A system of milecastles (known as milefortlets) and intervening stone watchtowers extended from the western end of Hadrian's Wall, along the Cumbrian coast",
+   "source": "https://en.wikipedia.org/wiki/Milefortlet",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "789a9fa1-5e23-4631-912d-75ce1726bf89",
+   "names": [
+    "Little Sodbury"
+   ],
+   "why": "the neighbouring village, not the hillfort",
+   "quote": "Little Sodbury is a village in the civil parish of Horton",
+   "source": "https://en.wikipedia.org/wiki/Little_Sodbury",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "93af4a1c-5f49-4daf-a488-65d5be9a355a",
+   "names": [
+    "Norfolk Coast Path"
+   ],
+   "why": "a different path that the Peddars Way meets; the joint National Trail name stays",
+   "quote": "it links with the Norfolk Coast Path at Holme-next-the-Sea",
+   "source": "https://en.wikipedia.org/wiki/Peddars_Way",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "a80b06cb-b249-4f98-b9dd-e4bede83b2db",
+   "names": [
+    "Scragg's Hole"
+   ],
+   "why": "a different cave nearby that has been confused with this one",
+   "quote": "It has sometimes been confused with a nearby cave called Scragg's Hole",
+   "source": "https://en.wikipedia.org/wiki/Picken%27s_Hole",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "2981f5c9-7aa0-4ed2-bb1a-b5bb43ab1b75",
+   "names": [
+    "Ponte romano"
+   ],
+   "why": "only the Italian word for any Roman bridge; the form with Piercebridge stays",
+   "quote": "I ponti romani sono quelli realizzati dagli antichi romani",
+   "source": "https://it.wikipedia.org/wiki/Ponte_romano",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "fcc36c87-27e6-48cb-a701-c0188e545c6e",
+   "names": [
+    "Hexton"
+   ],
+   "why": "the village and parish, not the hillfort",
+   "quote": "Hexton is a small village and civil parish in Hertfordshire",
+   "source": "https://en.wikipedia.org/wiki/Hexton",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "3696838c-9f7e-4e20-aaf8-841af9e7690d",
+   "names": [
+    "Brighstone"
+   ],
+   "why": "the village and parish; the villa lies to its north",
+   "quote": "Brighstone is a village and civil parish on the Isle of Wight",
+   "source": "https://en.wikipedia.org/wiki/Brighstone",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "0b681115-78b6-409f-b780-4330392e5b40",
+   "names": [
+    "Pump Room de Bath",
+    "Thermae Bath Spa"
+   ],
+   "why": "two neighbouring later buildings: the Pump Room beside the baths, and the modern spa, which the page Roman Baths (Bath) calls 'the nearby Thermae Bath Spa, built on the site of the former Beau Street baths'; the official double name 'Roman Baths and Pump Room' stays",
+   "quote": "It is adjacent to the Roman Baths and is named because of water that is pumped into the room from the baths' hot springs",
+   "source": "https://en.wikipedia.org/wiki/Grand_Pump_Room,_Bath",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "b048a095-8e3e-41af-a715-e785e3a1a51d",
+   "names": [
+    "Iter ab Isca Legionis Londinium"
+   ],
+   "why": "the whole route from Caerleon to London, of which this road is one stretch",
+   "quote": "Iter ab Isca Legionis Londinium usque in Itinerario Antonini describitur",
+   "source": "https://la.wikipedia.org/wiki/Iter_ab_Isca_Legionis_Londinium",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "4a0e1f79-aa9f-45f4-a978-6eb304b4a9ed",
+   "names": [
+    "Clayhanger, Devon"
+   ],
+   "why": "the nearby hamlet and parish; the fort mostly lies in another parish",
+   "quote": "Clayhanger is a hamlet and civil parish in the Mid Devon district of Devon",
+   "source": "https://en.wikipedia.org/wiki/Clayhanger,_Devon",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "605268ea-e84d-4336-ad4b-647fa273e687",
+   "names": [
+    "Ide, Devon"
+   ],
+   "why": "the village below the hilltop",
+   "quote": "Ide is a village in Devon, England",
+   "source": "https://en.wikipedia.org/wiki/Ide,_Devon",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "4505d766-7814-4693-9ca3-04d707883088",
+   "names": [
+    "Sutton Bank"
+   ],
+   "why": "the hill next to Roulston Scar, not the hillfort",
+   "quote": "Just to the south of Sutton Bank is Roulston Scar, a massive hillfort built in the Iron Age",
+   "source": "https://en.wikipedia.org/wiki/Roulston_Scar",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "b2e10c58-6558-4472-93c5-c167a7d17ee7",
+   "names": [
+    "Winsford, Somerset"
+   ],
+   "why": "the village, not the barrows on Winsford Hill",
+   "quote": "Winsford is a village and civil parish in Somerset",
+   "source": "https://en.wikipedia.org/wiki/Winsford,_Somerset",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "6f2ea7d4-4858-46e6-a24f-0c9d49109741",
+   "names": [
+    "Burnham Beeches"
+   ],
+   "why": "the wood in which the hillfort lies",
+   "quote": "Iron Age hillfort called Seven Ways Plain in Burnham Beeches",
+   "source": "https://heritageportal.buckinghamshire.gov.uk/Monument/MBC4607",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "b0f8cf11-8472-422b-9e00-cf45b1d80683",
+   "names": [
+    "Weald Park"
+   ],
+   "why": "the country park that takes in only a third of the fort",
+   "quote": "roughly a third to the west falling into Weald Country Park",
+   "source": "https://en.wikipedia.org/wiki/South_Weald_Camp",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "1b68e8c4-22fd-4e5a-8708-92fb516034f0",
+   "names": [
+    "Bayston Hill"
+   ],
+   "why": "the village and parish; the hillfort on its east side is The Burgs",
+   "quote": "Bayston Hill is a village and civil parish in Shropshire",
+   "source": "https://en.wikipedia.org/wiki/Bayston_Hill",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "a29a678a-721c-48ae-9d1d-02fdda6c4aa5",
+   "names": [
+    "Thornbury, Herefordshire"
+   ],
+   "why": "the village 900 m from the camp",
+   "quote": "Nine hundred metres east of the village is Wall Hills Camp",
+   "source": "https://en.wikipedia.org/wiki/Thornbury,_Herefordshire",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "ae4088f2-d0f0-472e-a783-459f246811c6",
+   "names": [
+    "Villa Rustica"
+   ],
+   "why": "the Latin term for any Roman country villa; the form with Dicket Mead names this one and stays",
+   "quote": "was the term used by the ancient Romans to denote a farmhouse or villa set in the countryside",
+   "source": "https://en.wikipedia.org/wiki/Villa_rustica",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "683f96a1-3a51-40da-9d97-0d4971650334",
+   "names": [
+    "Craménil"
+   ],
+   "why": "the commune in which the menhir stands",
+   "quote": "est un menhir situé près du hameau du Grand Douit sur la commune de Craménil",
+   "source": "https://fr.wikipedia.org/wiki/Affiloir_de_Gargantua",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "bfaefa82-2722-4642-bfde-305970f14ebe",
+   "names": [
+    "Autunois"
+   ],
+   "why": "the natural region around the town; Bibracte stays because the commune bore that name during the Revolution (fr.wikipedia Autun), and Fragny and Saint-Symphorien were absorbed into the town",
+   "quote": "L'Autunois est une région naturelle de France",
+   "source": "https://fr.wikipedia.org/wiki/Autunois",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "db82031b-7d84-466a-b0c1-d1fdf9a1b801",
+   "names": [
+    "Merri, Orne"
+   ],
+   "why": "the commune in which the camp lies",
+   "quote": "Région Normandie Département Orne Commune Merri",
+   "source": "https://fr.wikipedia.org/wiki/Camp_de_Bierre",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "d2bfe5ff-6e7a-46ad-b9ae-69723cb08563",
+   "names": [
+    "Olmeto"
+   ],
+   "why": "the commune in which the site lies",
+   "quote": "Corse ; Corse-du-Sud (2A) ; Olmeto",
+   "source": "https://pop.culture.gouv.fr/notice/merimee/PA2A000007",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "7c97de3a-0401-4cd9-892a-79450990b3ce",
+   "names": [
+    "Little St Bernard Pass"
+   ],
+   "why": "the mountain pass on which the stone circle stands",
+   "quote": "placé sur la ligne de partage des eaux italo-française au col du Petit-Saint-Bernard",
+   "source": "https://www.regione.vda.it/cultura/patrimonio/siti_archeologici/col_psb/cromlech_f.aspx",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "a38c611d-9801-4b23-b965-fbe0f5d4af24",
+   "names": [
+    "La Ferté-en-Ouche",
+    "Λα Φερτέ-αν-Ους",
+    "Ла-Ферте-ан-Уш",
+    "乌什堡"
+   ],
+   "why": "the commune of 2016, in four scripts, not the dolmen",
+   "quote": "La Ferté-en-Ouche est une commune française située dans le département de l'Orne",
+   "source": "https://fr.wikipedia.org/wiki/La_Fert%C3%A9-en-Ouche",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "ee30b751-ef8d-482a-a6cd-838eca0e563e",
+   "names": [
+    "Putanges-le-Lac"
+   ],
+   "why": "the commune of 2016, not the menhir",
+   "quote": "Putanges-le-Lac est une commune française située dans le département de l'Orne",
+   "source": "https://fr.wikipedia.org/wiki/Putanges-le-Lac",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "90816aee-0043-4edf-9b7b-965b3734b678",
+   "names": [
+    "Töpferrechnungen von La Graufesenque"
+   ],
+   "why": "German for the potters' accounts found here, objects and not the place",
+   "quote": "Près de 200 comptes de patrons potiers ont été retrouvés",
+   "source": "https://fr.wikipedia.org/wiki/La_Graufesenque",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "49cd7035-b70c-4991-b776-e5ae204ad8c5",
+   "names": [
+    "Habloville"
+   ],
+   "why": "the commune, not the dolmen",
+   "quote": "Habloville est une commune française située dans le département de l'Orne",
+   "source": "https://fr.wikipedia.org/wiki/Habloville",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "0cd58c95-e8da-453a-9ac4-ecaeeda843cc",
+   "names": [
+    "Grande menhir spezzato di Locmariaquer",
+    "Grand Menhir",
+    "grand menhir brisé d'Er Grah",
+    "Locmariaquerin menhir",
+    "Men ar Hroëc'h",
+    "Men-er-Grah",
+    "menhir brisé d'Er Grah",
+    "menhir d'Er Grah",
+    "Menhir partido de Er Grah",
+    "Menhir partit d'Er Grah",
+    "Suur menhir",
+    "Менгир Эр-Грах"
+   ],
+   "why": "all names of the broken menhir alone, one of the three monuments of the complex",
+   "quote": "They comprise the elaborate Er-Grah tumulus passage grave, a dolmen known as the Table des Marchands and \"The Broken Menhir of Er Grah\"",
+   "source": "https://en.wikipedia.org/wiki/Locmariaquer_megaliths",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "c9645011-82ed-4818-b2fd-0b3632713d1c",
+   "names": [
+    "Oppidum preromà"
+   ],
+   "why": "only the words for any pre-Roman oppidum; the form with the place name stays",
+   "quote": "un oppidum est une agglomération fortifiée de plus de quinze hectares",
+   "source": "https://fr.wikipedia.org/wiki/Oppidum",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "1c1c8f74-707b-4ad2-a0db-d7518b9138b6",
+   "names": [
+    "Oppidum de Roque de Viou",
+    "Oppidum de Roque de Viou (Sent Dionisi)"
+   ],
+   "why": "a separate, earlier oppidum about 200 m away",
+   "quote": "Oppidum de Roque de Viou, an earlier settlement in the commune of Saint-Dionizy",
+   "source": "https://en.wikipedia.org/wiki/Oppidum_de_Nages",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "9064eade-4e85-43d6-a640-653866a2a59d",
+   "names": [
+    "Fontaine-les-Bassets"
+   ],
+   "why": "the commune, not the dolmen",
+   "quote": "Fontaine-les-Bassets est une commune française",
+   "source": "https://fr.wikipedia.org/wiki/Fontaine-les-Bassets",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "3009852f-6e47-44b6-882b-91471dadf4c5",
+   "names": [
+    "Tournai-sur-Dive"
+   ],
+   "why": "the commune, not the menhir",
+   "quote": "Tournai-sur-Dive est une commune française",
+   "source": "https://fr.wikipedia.org/wiki/Tournai-sur-Dive",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "3651b680-869e-4ee1-835a-1c0c2305eb5b",
+   "names": [
+    "Asedio de Uxeloduno"
+   ],
+   "why": "the siege of 51 BC, an event and not the place",
+   "quote": "El asedio de Uxeloduno fue un episodio militar de la guerra de las Galias",
+   "source": "https://es.wikipedia.org/wiki/Asedio_de_Uxeloduno",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "6bb8492b-2731-4f5a-8b48-4eb6b3b851f8",
+   "names": [
+    "Hochdorf Celtic Museum",
+    "Keltenmuseum Hochdorf",
+    "Museum Celticum Hochdorf",
+    "ホーホドルフ・ケルト博物館",
+    "Príncipe de Hochdorf"
+   ],
+   "why": "four names of the museum opened in 1991 (the Japanese one too) and one of the buried man, not of the grave",
+   "quote": "Zur Dauerausstellung gehört außerdem das originale Skelett des Fürsten",
+   "source": "https://de.wikipedia.org/wiki/Keltenmuseum_Hochdorf",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "129465fa-008c-481b-9491-b3cb80ee6294",
+   "names": [
+    "Hessisch-westfälische Steinkiste"
+   ],
+   "why": "the class of tombs, not a name of this one",
+   "quote": "Classified as a gallery grave or a Hessian-Westphalian stone cist (hessisch-westfälische Steinkiste)",
+   "source": "https://en.wikipedia.org/wiki/Z%C3%BCschen_(megalithic_tomb)",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "2c9bdc10-4f98-4737-bab7-fc73822d584a",
+   "names": [
+    "Филеримос"
+   ],
+   "why": "another hill of the island, 267 m high at 36.4003 N 28.1431 E, not the acropolis in the city",
+   "quote": "Filerimos (griechisch Φιλέρημος (f. sg.), auch Phileremos oder Philermos) ist der Name eines",
+   "source": "https://de.wikipedia.org/wiki/Filerimos",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "ab6ffb1d-c6d2-4c14-96e8-7f76a2607d7d",
+   "names": [
+    "Kairatos"
+   ],
+   "why": "the river that runs past Knossos and reaches the sea at Katsampas; Картерос stays, ru.wikipedia (Амнис) gives it as the present name of the place",
+   "quote": "The Kairatos runs east of Knossos and flows into the Aegean Sea in the Katsampas area",
+   "source": "https://en.wikipedia.org/wiki/Kairatos",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "ae56b2a0-b542-4bcb-9364-0448407a5dbf",
+   "names": [
+    "Mint of Cassope"
+   ],
+   "why": "the mint that struck the city's coins, not a name of the city; Kassiopi stays, because the city was also called Κασσιόπη (en.wikipedia Cassope)",
+   "quote": "Kassope also minted its own coins",
+   "source": "https://en.wikipedia.org/wiki/Cassope",
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "f03f19b4-c5aa-41b9-a874-fa37fff2ead7",
+   "names": [
+    "Mint of Thera"
+   ],
+   "why": "the coin mint of the city, a numismatic concept, not the place",
+   "quote": "Thera (Mint, Concept)",
+   "source": "http://nomisma.org/id/thera",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "95eeacda-306b-492d-9508-6321bbf2c203",
+   "names": [
+    "Stymphalischer See",
+    "Mint of Stymphalus"
+   ],
+   "why": "the lake beside the town, and the town's coin mint",
+   "quote": "ist der antike Name einer Hochebene, des Stymphalischen Sees und eines Ortes",
+   "source": "https://de.wikipedia.org/wiki/Stymphalischer_See",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "02b17d07-e0f2-44b1-ad98-353810e678fd",
+   "names": [
+    "Phourni",
+    "Pournis"
+   ],
+   "why": "the Minoan cemetery on a hill northwest of Archanes, a site of its own",
+   "quote": "It is a small hill situated northwest of Archanes, between Archanes and Kato Archanes",
+   "source": "https://en.wikipedia.org/wiki/Phourni",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "e8e302a0-70b2-4346-ac75-340a4d6499a2",
+   "names": [
+    "Argiver",
+    "Argivi",
+    "Argivo",
+    "Argivos",
+    "Аргивяни",
+    "Аргівяни",
+    "Аргосцы",
+    "Argólida"
+   ],
+   "why": "names of the people (Argives) and of the region Argolis, not of the city. 'Argas, an Pheilipinéis' stays: it is Irish for Argos in the Peloponnese, not the Philippines",
+   "quote": "the Argives are only thought to have provided marginal contributions to the alliance",
+   "source": "https://en.wikipedia.org/wiki/Argos,_Peloponnese",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "3d68442a-8cd7-4679-8845-189db9470f27",
+   "names": [
+    "Magoula",
+    "Toumba",
+    "μαγούλα",
+    "Μαγούλα (αρχαιολογία)",
+    "τούμπα",
+    "Магула"
+   ],
+   "why": "the common Greek words for a settlement mound, not the name of this one",
+   "quote": "is a Greek word which describes mounds created by Bronze and early Iron Age settlements",
+   "source": "https://en.wikipedia.org/wiki/Toumba",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "995d7504-5526-4e4e-96d5-a03ba4470425",
+   "names": [
+    "Mint of Camirus"
+   ],
+   "why": "the coin mint of the city, not the place",
+   "quote": "Camirus (Mint, Concept)",
+   "source": "http://nomisma.org/id/camirus",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "3329c7e1-5714-4e5f-b101-21c35f905e9e",
+   "names": [
+    "Chrisso, Phocis"
+   ],
+   "why": "the modern village a short distance from the ruins",
+   "quote": "Chrisso, Phocis, a village in Phocis, municipality Delphi",
+   "source": "https://en.wikipedia.org/wiki/Chrisso",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "97fb3d8b-5f53-4233-a31e-80c6b2b5228a",
+   "names": [
+    "Kávos"
+   ],
+   "why": "the neighbouring site on Keros itself, opposite the islet",
+   "quote": "excavations at Kavos on the west coast of the island",
+   "source": "https://en.wikipedia.org/wiki/Keros",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "b0138ff7-a0fc-49ca-9df7-35d97a6e36b6",
+   "names": [
+    "Antiguo Partenon",
+    "Pre Partenon",
+    "Pre-Partenon",
+    "Прадавній Парфенон"
+   ],
+   "why": "the Older Parthenon, a later building begun about 490 BC, not the Hekatompedon",
+   "quote": "constitutes the first endeavour to build a sanctuary for Athena Parthenos on the site of the present Parthenon",
+   "source": "https://en.wikipedia.org/wiki/Older_Parthenon",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "70a58246-8b1d-43a5-8ecb-0828ec7cdaa1",
+   "names": [
+    "Mint of Ialysus"
+   ],
+   "why": "the coin mint of the city, not the place",
+   "quote": "Ialysus (Mint, Concept)",
+   "source": "http://nomisma.org/id/ialysus",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "069e0320-14f7-497f-8239-4ffb969049c1",
+   "names": [
+    "Els lladres de la cova del mont Ida"
+   ],
+   "why": "'the thieves of the cave of Mount Ida', a myth, not the cave",
+   "quote": "els lladres Laios, Cèrber i Egoli",
+   "source": "https://ca.wikipedia.org/wiki/Els_lladres_de_la_cova_del_mont_Ida",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "1ed8dbd5-c97e-4f93-8eab-af98444a64de",
+   "names": [
+    "Desfina"
+   ],
+   "why": "the modern town near the site",
+   "quote": "is a town and a former municipality in the southern part of Phocis, Greece",
+   "source": "https://en.wikipedia.org/wiki/Desfina",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "edcaeefb-884f-4f74-b33c-1b3c44ed7c2d",
+   "names": [
+    "Archeòlogòwi môl"
+   ],
+   "why": "Kashubian for 'archaeological site', the word of a kind",
+   "quote": "archeòlogòwi môl (Q839954)",
+   "source": "https://www.wikidata.org/wiki/Q839954?uselang=csb",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "fb563088-580b-4d87-8c51-8934659a5d31",
+   "names": [
+    "Kouloura",
+    "Mint of Phaestus"
+   ],
+   "why": "the word for a kind of Minoan pit, and the city's coin mint",
+   "quote": "Several kouloura structures (subsurface pits) have been found at Phaistos",
+   "source": "https://en.wikipedia.org/wiki/Phaistos",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "5e55b918-e5c7-4224-aa90-f244416f696f",
+   "names": [
+    "Greek pyramids",
+    "Piramida Yunani",
+    "Piramidi greche",
+    "الأهرامات اليونانية",
+    "piràmides d'Argòlida",
+    "Пирамиди в Арголида"
+   ],
+   "why": "names of the whole group (Greek pyramids, pyramids of Argolis), not of this one",
+   "quote": "also known as the Pyramids of Argolis, refers to several ancient structures",
+   "source": "https://en.wikipedia.org/wiki/Greek_pyramids",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "b1b150e6-ebca-4c21-ad56-ddccd8c9afcc",
+   "names": [
+    "Axieros",
+    "culto dei grandi dei di Samotracia",
+    "Kult der großen Götter",
+    "Mistérios da Samotrácia",
+    "Mystères de Samothrace"
+   ],
+   "why": "the secret name of the goddess, and the cult and mysteries held there, not the sanctuary",
+   "quote": "Her original secret name was Axiéros",
+   "source": "https://en.wikipedia.org/wiki/Samothrace_temple_complex",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "63c756cd-955c-4270-8474-916ed14fc2a4",
+   "names": [
+    "Sitio Arqueológico Rastrojón"
+   ],
+   "why": "a separate site two kilometres from Copán",
+   "quote": "situated just two kilometres away",
+   "source": "https://en.wikipedia.org/wiki/Rastroj%C3%B3n",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "2f44fbd5-7420-4904-8ef9-3bb2c7a15064",
+   "names": [
+    "Napu Valley"
+   ],
+   "why": "another valley, on the east of the national park; Bada is on the south",
+   "quote": "Napu Valley to the east and Bada Valley to the south",
+   "source": "https://en.wikipedia.org/wiki/Lore_Lindu_National_Park",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "0ac27bb1-9767-4302-bcfc-0480349aaf1b",
+   "names": [
+    "Linkardstown Tomb"
+   ],
+   "why": "the type of cist, named after another place",
+   "quote": "ist eine Steinkiste vom Typ Linkardstown",
+   "source": "https://de.wikipedia.org/wiki/Steinkiste_von_Knockmaree",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "8a082425-b949-4e34-a37a-02238d6a2817",
+   "names": [
+    "Assedio di Masada",
+    "Belagerung von Masada",
+    "Setge de Masada"
+   ],
+   "why": "the siege of Masada, an event, in Italian, German and Catalan",
+   "quote": "La fine dell'assedio: suicidio di massa dei sicarii",
+   "source": "https://it.wikipedia.org/wiki/Assedio_di_Masada",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "733f1f39-ab36-45cd-ba98-e37af64ad816",
+   "names": [
+    "resti antichi"
+   ],
+   "why": "Italian for 'ancient remains', a description of a kind and not a name",
+   "quote": "Resti archeologici 3.1 Anfiteatro romano 3.2 Teatro romano",
+   "source": "https://it.wikipedia.org/wiki/Amiternum",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "c5c4cc93-5ab1-40f1-8b8f-b42255fea0c5",
+   "names": [
+    "avanzi di cinta poligonica"
+   ],
+   "why": "Italian for 'remains of a polygonal wall', a description of the enclosure. Angizia and Anxa stay: the Italian article gives both for the place",
+   "quote": "recintati con opere poligonali",
+   "source": "https://it.wikipedia.org/wiki/Lucus_Angitiae",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "89dd3a0c-d36c-439d-8ccc-f005666e7ec9",
+   "names": [
+    "Mint of Motya"
+   ],
+   "why": "the coin mint of the city, not the place",
+   "quote": "Motya (Mint, Concept)",
+   "source": "http://nomisma.org/id/motya",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "12217bc1-adc7-4c12-ac37-3f690e02cfdc",
+   "names": [
+    "Villa Poppaea",
+    "וילה פופיאה"
+   ],
+   "why": "one of the two villas of the site, not Oplontis",
+   "quote": "The excavated site comprises two Roman villas, the best-known of which is Villa A, the so-called Villa Poppaea",
+   "source": "https://en.wikipedia.org/wiki/Oplontis",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "317314f2-db25-4249-a5b7-f388a2042839",
+   "names": [
+    "Mint of Norba"
+   ],
+   "why": "the coin mint, not the town",
+   "quote": "Norba (Mint, Concept)",
+   "source": "http://nomisma.org/id/norba",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "7a43d34c-2051-48b6-b598-d4482adb4623",
+   "names": [
+    "Pompeii Felaketi",
+    "Pompei faciası"
+   ],
+   "why": "Turkic for 'the Pompeii disaster', the eruption and not the city",
+   "quote": "disaster, catastrophe; adversity, misfortune",
+   "source": "https://en.wiktionary.org/wiki/felaket",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "872b05b1-618b-4618-b3ae-6c69f3177911",
+   "names": [
+    "Caius Cestius",
+    "Cestius"
+   ],
+   "why": "the man buried there, not the pyramid",
+   "quote": "as a tomb for Gaius Cestius, a member of the Epulones religious corporation",
+   "source": "https://en.wikipedia.org/wiki/Pyramid_of_Cestius",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "1d65f378-c797-47d7-827c-252df5243d13",
+   "names": [
+    "로카산펠리체",
+    "Rocca Sancti Felicis",
+    "Rocca San Felice, Avellino",
+    "Rocca San Felice (munisipyo)",
+    "Rocca San Filici",
+    "Рока Сан Феличе",
+    "Рока-Сан-Фелічэ",
+    "Рокка-Сан-Феличе",
+    "Рокка-Сан-Феліче",
+    "Ռոկա Սան Ֆելիչե",
+    "Ռոքա Սան Ֆելիչե",
+    "روكا سان فيليس",
+    "روکا سان فلیچه",
+    "ロッカ・サン・フェリーチェ",
+    "罗卡-圣费利切"
+   ],
+   "why": "the modern town and municipality near the Ansanto Valley, in many languages, not the sanctuary",
+   "quote": "Rocca San Felice is a town and comune in the province of Avellino",
+   "source": "https://en.wikipedia.org/wiki/Rocca_San_Felice",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "dde17f3b-8489-41f6-83e4-7cb23927e266",
+   "names": [
+    "Positano"
+   ],
+   "why": "the modern town, not the villa under its church",
+   "quote": "is a town and comune (municipality) on the Amalfi Coast",
+   "source": "https://en.wikipedia.org/wiki/Positano",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "7ef03e67-8439-4a61-84ab-c5e92424e17a",
+   "names": [
+    "Batalla de Saticula"
+   ],
+   "why": "the battle of 343 BC, not the town",
+   "quote": "The Battle of Saticula, 343 BC, was the second of three battles",
+   "source": "https://en.wikipedia.org/wiki/Battle_of_Saticula",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "0e7825f5-26f0-483e-8cd0-687a9228a894",
+   "names": [
+    "Castellammare di Stabia (kapital sa munisipyo)"
+   ],
+   "why": "the modern town near the ancient city",
+   "quote": "was an ancient city situated near the modern town of Castellammare di Stabia",
+   "source": "https://en.wikipedia.org/wiki/Stabiae",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "787c014a-347b-4426-ab01-fd3eefe61aa8",
+   "names": [
+    "Boog van Trajanus"
+   ],
+   "why": "the Arch of Trajan: one part of the forum, and the arches at Ancona and Benevento",
+   "quote": "Een onderdeel van het Forum van Trajanus in Rome",
+   "source": "https://nl.wikipedia.org/wiki/Boog_van_Trajanus",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "dadbf949-f5cc-4313-9111-20224ebf9f43",
+   "names": [
+    "Pausilippe",
+    "Posillipo"
+   ],
+   "why": "the modern hill quarter of Naples, in French and Italian, not the villa",
+   "quote": "è un quartiere residenziale collinare della città di Napoli",
+   "source": "https://it.wikipedia.org/wiki/Posillipo",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "b66e9572-4469-4d1a-b13f-b927af5d79db",
+   "names": [
+    "Somma Vesuviana"
+   ],
+   "why": "the modern town where the villa lies",
+   "quote": "Somma Vesuviana is a town and comune in the Metropolitan City of Naples",
+   "source": "https://en.wikipedia.org/wiki/Somma_Vesuviana",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "1ada3660-1f43-4840-b8a0-f75580a45a6a",
+   "names": [
+    "Al Khums (Khums)",
+    "Khoms"
+   ],
+   "why": "the modern city near the ruins",
+   "quote": "is a city, port and the de jure capital of the Murqub District",
+   "source": "https://en.wikipedia.org/wiki/Khoms,_Libya",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "51023eb3-d454-4077-a1c0-2fadb0cf79f6",
+   "names": [
+    "Mint of Ptolemais"
+   ],
+   "why": "the coin mint of the city, not the place",
+   "quote": "Ptolemais (Mint, Concept)",
+   "source": "http://nomisma.org/id/ptolemais_cyrenaica",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "8b32820a-13d2-41c9-b96a-173a567582e8",
+   "names": [
+    "Shahhat"
+   ],
+   "why": "the modern town near the ruins",
+   "quote": "The ancient and medieval city of Cyrene was located nearby",
+   "source": "https://en.wikipedia.org/wiki/Shahhat",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "c5761cbc-32e4-48b1-97de-a33bca256831",
+   "names": [
+    "Tepoztlan"
+   ],
+   "why": "the town in the valley below the temple",
+   "quote": "The town is famous for the remains of El Tepozteco temple built on top of the nearby Tepozteco Mountain",
+   "source": "https://en.wikipedia.org/wiki/Tepoztl%C3%A1n",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "9b2cd3fd-9171-4862-a9a2-a2efe7aa4817",
+   "names": [
+    "Palau del Governador",
+    "Temple de les Inscripcions",
+    "Templo de las Inscripciones"
+   ],
+   "why": "single buildings (the Governor's Palace, the Temple of the Inscriptions), not the city",
+   "quote": "The Temple of the Inscriptions had begun perhaps as early as 675 as the funerary monument of Hanab-Pakal",
+   "source": "https://en.wikipedia.org/wiki/Palenque",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "7149fb1e-d88f-459a-88e1-c5547c8b1138",
+   "names": [
+    "Cozumel"
+   ],
+   "why": "the whole island, not the site on it",
+   "quote": "is an island and municipality in the Caribbean Sea",
+   "source": "https://en.wikipedia.org/wiki/Cozumel",
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "de42523e-9322-4dba-9448-016174872c48",
+   "names": [
+    "Piramida Księżyca"
+   ],
+   "why": "Polish for the Pyramid of the Moon, one building inside the city. The names with 'civilization' stay: ca.wikipedia redirects that title to the city's own article.",
+   "quote": "La pirámide de la Luna es un basamento piramidal truncado dedicado al culto público",
+   "source": "https://es.wikipedia.org/wiki/Pir%C3%A1mide_de_la_Luna",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "64a2c786-64cc-43e4-945f-52bc889ac3b1",
+   "names": [
+    "Dasareti"
+   ],
+   "why": "the Dassaretii, an ancient people of the region, not the necropolis",
+   "quote": "were an Illyrian people that lived in the",
+   "source": "https://en.wikipedia.org/wiki/Dassaretii",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "fa245dcb-9b81-40b2-b221-b670d983549c",
+   "names": [
+    "The Broad Stone (Craigs)",
+    "The Broad stone Craigs (court tomb)"
+   ],
+   "why": "the Broad Stone is the separate court tomb; Craigs Dolmen is the passage tomb",
+   "quote": "das Court Tomb von Craigs (als „Broad Stone“ bekannt) und das Passage Tomb (als „Craigs Dolmen“ bekannt)",
+   "source": "https://de.wikipedia.org/wiki/Dolmen_von_Craigs",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "9ee5d047-1345-405a-a689-4624365e0104",
+   "names": [
+    "kot diji fort"
+   ],
+   "why": "the later fort on the hill above the town, not the Bronze Age settlement",
+   "quote": "Kot Diji Fort is located on a hill above the town of Kot Diji",
+   "source": "https://en.wikipedia.org/wiki/Kot_Diji_Fort",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "ac5771c5-ceb8-4605-bbce-3c613919d2c8",
+   "names": [
+    "ნორტე-ჩიკოს კულტურა",
+    "שלום"
+   ],
+   "why": "the Georgian name means Norte Chico culture, the culture of the region in which Caral lies; the Hebrew entry is the everyday word 'shalom' (peace, hello), no name of the site",
+   "quote": "en un espacio geográfico conocido como el Norte Chico",
+   "source": "https://es.wikipedia.org/wiki/Caral",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "31ee7df0-cf14-4c97-8d88-697625e5b913",
+   "names": [
+    "Пампа де лас Льямас-Моксеке"
+   ],
+   "why": "Pampa de las Llamas-Moxeke (Mojeque), a separate complex in the Casma valley",
+   "quote": "Pampa de las Llamas-Moxeke Mojeque Réplica de una de las enormes cabezas escultóricas polícromas halladas en el templo de Moxeke",
+   "source": "https://es.wikipedia.org/wiki/Pampa_de_las_Llamas-Moxeke",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "4f366f34-983c-42e1-a89d-7e8f5f77cdce",
+   "names": [
+    "Huayna Picchu",
+    "Wayna Picchu"
+   ],
+   "why": "the separate mountain above the citadel, in two spellings",
+   "quote": "is a mountain in Peru around which the Urubamba River bends",
+   "source": "https://en.wikipedia.org/wiki/Huayna_Picchu",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "61e8d3cd-1e93-4c78-a558-f2955a9fe221",
+   "names": [
+    "Муюкмарка"
+   ],
+   "why": "Muyuq Marka, one tower inside the fortress",
+   "quote": "It was one of the three towers that were in the upper part of the Inca temple of Sacsayhuamán",
+   "source": "https://en.wikipedia.org/wiki/Muyuq_Marka",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "becd7970-8a7a-4a21-9832-889d66c4e5fc",
+   "names": [
+    "Chavinkultur",
+    "Chavín-Kultur",
+    "Cultura chavin"
+   ],
+   "why": "the Chavín culture, not the site",
+   "quote": "Cultura chavín bajorrelieve de una estela chavín mostrando su clásica iconografía",
+   "source": "https://es.wikipedia.org/wiki/Cultura_chavín",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "88e2a4bc-8d85-4457-a1a3-22cbf01db5a2",
+   "names": [
+    "Chłopiec z Lagar Velho",
+    "Vale do Lapedo"
+   ],
+   "why": "the Polish name means 'the boy of Lagar Velho', the buried child found there; Vale do Lapedo is the whole valley in which the shelter lies",
+   "quote": "Lagar Velho is a rock shelter in the Lapedo valley, a limestone canyon 13 km from the centre of Leiria, in the municipality of Leiria, in central Portugal. The site is known for the discovery of a 24,000-year-old Cro-Magnon child",
+   "source": "https://en.wikipedia.org/wiki/Abrigo_do_Lagar_Velho",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "866a90af-95d6-48e9-ae11-9ce1eb958a71",
+   "names": [
+    "Höhle von Salemas"
+   ],
+   "why": "the Cave of Salemas below the dolmen, a place of its own",
+   "quote": "Die Höhle von Salemas (portugiesisch Gruta de Salemas)",
+   "source": "https://de.wikipedia.org/wiki/Höhle_von_Salemas",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "8958a97d-425b-4f9c-a503-897815a44756",
+   "names": [
+    "ザンブジャル",
+    "Культура Вила-Нова-де-Сан-Педру"
+   ],
+   "why": "the Japanese name reads Zambujal, another castro at Torres Vedras; the Russian one is the Vila Nova culture, which ru.wikipedia describes as a Chalcolithic culture named after the site",
+   "quote": "is a Chalcolithic age archeological site in the municipality of Torres Vedras",
+   "source": "https://en.wikipedia.org/wiki/Castro_of_Zambujal",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "1cf32c46-3536-4e00-9b54-90a0203ff628",
+   "names": [
+    "Tana",
+    "Tana (città)",
+    "Tana (Tanais)",
+    "Елизаветовское городище",
+    "торжище",
+    "эмпорий"
+   ],
+   "why": "Tana is the medieval Italian colony at Azov; Елизаветовское городище is another settlement in the delta, 17 km from Nedvigovka (https://en.wikipedia.org/wiki/Tanais); торжище and эмпорий are only the words market place and emporion",
+   "quote": "the Venetian and Genoese merchants were granted permission to settle on the site of modern-day Azov and founded there a colony which they called Tana",
+   "source": "https://en.wikipedia.org/wiki/Azov",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "fa59ed73-d877-48a6-89e2-1fb458c9a512",
+   "names": [
+    "People of Ditch",
+    "أصحاب الأخدود",
+    "اصحاب اخدود",
+    "اصحاب الاخدود"
+   ],
+   "why": "the People of the Ditch, the people of a Quranic story, not the town",
+   "quote": "is a story mentioned in Surah 85 (Al-Burooj) of the Qur'an. It is about people who were thrown into a ditch",
+   "source": "https://en.wikipedia.org/wiki/People_of_the_Ditch",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "17191c2e-9ebc-41e5-865f-1bb6be790eb5",
+   "names": [
+    "Sands Of Evie"
+   ],
+   "why": "the beach beside the broch",
+   "quote": "The Sands of Evie is a sandy beach landform near the village of Evie on Mainland Orkney",
+   "source": "https://en.wikipedia.org/wiki/Sands_of_Evie",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "dea9db29-e9cc-4ebc-b01b-e6f3028fbd4f",
+   "names": [
+    "Dunrobin"
+   ],
+   "why": "the castle and estate near the broch",
+   "quote": "Dunrobin Castle is a stately home in Sutherland, in the Highland area of Scotland",
+   "source": "https://en.wikipedia.org/wiki/Dunrobin_Castle",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "d0fafe30-c48a-4939-8e97-af0ff2a10689",
+   "names": [
+    "Kilmartin Glen",
+    "キルマーティン・グレン"
+   ],
+   "why": "the whole glen with its many monuments, not the carvings",
+   "quote": "Kilmartin Glen is an area in Argyll north of Knapdale",
+   "source": "https://en.wikipedia.org/wiki/Kilmartin_Glen",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "e2fab8b2-fe0a-4691-9556-3fc8d71ed312",
+   "names": [
+    "Lynn of Lorn"
+   ],
+   "why": "the arm of the sea east of Lismore",
+   "quote": "To the east is an arm of Loch Linnhe known as the Lynn of Lorn",
+   "source": "https://en.wikipedia.org/wiki/Lismore,_Scotland",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "bc85d3d5-a47e-4c4d-be70-aaa1c18915d1",
+   "names": [
+    "Фигурки от Църквине"
+   ],
+   "why": "figurines found at the settlement, not the settlement",
+   "quote": "фигурки от Църквине са колективна археологическа находка",
+   "source": "https://bg.wikipedia.org/wiki/Фигурки_от_Църквине",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "a7e18bef-7c15-49cd-9262-41e42bc27690",
+   "names": [
+    "Beška",
+    "Beška (Inđija, Srbija)",
+    "Beška (lungsod)",
+    "Beška (Vojvodina)",
+    "Бешка",
+    "Бешка (село)",
+    "بشکا",
+    "بيشكا",
+    "贝什卡"
+   ],
+   "why": "all are the modern village of Beška, in whose area the site Kalakača lies; none names the site",
+   "quote": "Калакача је археолошки локалитет који се налази у месту Бешка",
+   "source": "https://sr.wikipedia.org/wiki/Калакача",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "e20a253e-63e2-4423-9852-c05615206f93",
+   "names": [
+    "Mesoliittinen Eurooppa",
+    "Култура Лепенског вира"
+   ],
+   "why": "the Finnish words mean Mesolithic Europe, a period; the Serbian ones mean the Lepenski Vir culture, whose main site this is (https://sr.wikipedia.org/wiki/Култура_Лепенског_вира)",
+   "quote": "on Euraasian esihistorian vaihe, joka ajoittuu paleoliittisen ja neoliittisen kivikauden väliin",
+   "source": "https://fi.wikipedia.org/wiki/Mesoliittinen_Eurooppa",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "2c170344-d5e4-46ad-9239-68959f5436f5",
+   "names": [
+    "Subotica, Koceljeva"
+   ],
+   "why": "another village of the same municipality",
+   "quote": "is a village in Serbia. It is situated in the Koceljeva municipality",
+   "source": "https://en.wikipedia.org/wiki/Subotica,_Koceljeva",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "17483f6c-6a12-4652-83e1-e0a2f6665429",
+   "names": [
+    "Juhor"
+   ],
+   "why": "the mountain; the fort stands on its peak Veliki Vetren",
+   "quote": "Na Velikom Vetrenu, vrhu planine Juhor",
+   "source": "https://www.turistickiklub.com/sadrzaj/veliki-vetren",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "2e46252e-2205-4aed-92ee-38eeb5758399",
+   "names": [
+    "Agtelek",
+    "Агтелек",
+    "Барадла"
+   ],
+   "why": "Aggtelek is a village in Hungary; Baradla is the other cave of the joint Baradla-Domica system (https://en.wikipedia.org/wiki/Domica_Cave: 'In combination with the Baradla cave'). The names of the joint system stay.",
+   "quote": "is a village in the county of Borsod-Abaúj-Zemplén, Hungary. It is known for the vast stalactite caverns of the nearby Baradla-Domica cave system",
+   "source": "https://en.wikipedia.org/wiki/Aggtelek",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "dc789e55-ef9b-4d3e-8a82-075427def6ea",
+   "names": [
+    "Arunda"
+   ],
+   "why": "Arunda is another town, today's Ronda",
+   "quote": "ambas ciudades, Acinipo y Arunda, coexistieron en el tiempo",
+   "source": "https://es.wikipedia.org/wiki/Acinipo",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "ab4f6f19-ab67-4c4b-9ed9-16a0c0e4ab96",
+   "names": [
+    "Bolonia"
+   ],
+   "why": "the modern village and beach beside the ruins",
+   "quote": "La playa de Bolonia está ubicada en el término municipal de Tarifa",
+   "source": "https://es.wikipedia.org/wiki/Bolonia_(Cádiz)",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "462e4a74-0333-4adf-899b-e2e502307a03",
+   "names": [
+    "Gelsa"
+   ],
+   "why": "a neighbouring modern village; the ruins lie at Velilla de Ebro",
+   "quote": "cuyo yacimiento arqueológico se encuentra en la vecina Velilla de Ebro",
+   "source": "https://es.wikipedia.org/wiki/Gelsa",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "e2574770-baac-4cba-a7c3-16e5b2650f8d",
+   "names": [
+    "arquitectura religiosa",
+    "escultures de pedra",
+    "Gran Dama Oferent"
+   ],
+   "why": "the Gran Dama Oferente is a statue found there; the other two are only the words religious architecture and stone sculptures",
+   "quote": "se descubrió la pieza más importante de las encontradas allí: la Gran Dama Oferente",
+   "source": "https://es.wikipedia.org/wiki/Cerro_de_los_Santos",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "cf82ed54-d7e1-4a86-9b24-2abfdb6ff881",
+   "names": [
+    "Parque Natural de Cornalvo"
+   ],
+   "why": "the nature park around the reservoir, not the dam",
+   "quote": "En el corazón del parque se encuentra la presa de Cornalvo, de origen romano",
+   "source": "https://es.wikipedia.org/wiki/Parque_natural_de_Cornalvo",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "b65e6760-1af4-46fd-8193-e053efd9428a",
+   "names": [
+    "Necrópolis de las Cumbres",
+    "Poblado de la Dehesa"
+   ],
+   "why": "two other places in the same protected area",
+   "quote": "se engloban otros elementos patrimoniales singulares, como el poblado de la Dehesa, el Hipogeo del Sol y la Luna, el yacimiento y necrópolis de las Cumbres",
+   "source": "https://es.wikipedia.org/wiki/Yacimiento_arqueológico_de_Doña_Blanca",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "67568bad-9a47-45b1-bae3-002ad8b28545",
+   "names": [
+    "La Xara"
+   ],
+   "why": "a separate village within the municipality of Dénia",
+   "quote": "La Xara és un poble de la Marina Alta, al País Valencià, constituït administrativament com una entitat local menor del municipi de Dénia",
+   "source": "https://ca.wikipedia.org/wiki/La_Xara",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "c1c984e7-1391-4153-b140-f9bcd446d759",
+   "names": [
+    "Elche"
+   ],
+   "why": "the modern city near the site; the ancient city was Ilici",
+   "quote": "is an archaeological site in the Province of Alicante, Spain, near Elche and the Vinalopó river, corresponding to the ancient city of Ilici",
+   "source": "https://en.wikipedia.org/wiki/La_Alcudia",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "a9acce8d-1324-434d-913d-519e7c4eb619",
+   "names": [
+    "Circus Maximus",
+    "Circo Romano"
+   ],
+   "why": "the bare Circus Maximus is the circus in Rome; Circo Romano alone is only the word for the kind of building. The names with Mérida or Emerita stay.",
+   "quote": "it was modelled on the Circus Maximus in Rome and other circus buildings throughout the Empire",
+   "source": "https://en.wikipedia.org/wiki/Roman_circus_of_Mérida",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "15ecd8c5-1887-4162-8b42-d2315b15f65a",
+   "names": [
+    "Paseo de la Victoria",
+    "Mausoleu romà"
+   ],
+   "why": "the street the mausoleum stands on; Mausoleu romà alone is only the word for the kind of monument",
+   "quote": "Dirección Paseo de la Victoria",
+   "source": "https://es.wikipedia.org/wiki/Mausoleo_romano_de_C%C3%B3rdoba",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "7630e743-d719-486b-9be7-aa06d9bcab71",
+   "names": [
+    "roma",
+    "Teatre romà",
+    "Римський театр",
+    "المسرح الروماني"
+   ],
+   "why": "roma is another city or the bare adjective; the other three say only 'Roman theatre' without the place. The names with Mérida stay.",
+   "quote": "El teatro romano de Mérida es un teatro histórico levantado por la Antigua Roma en la colonia Augusta Emerita",
+   "source": "https://es.wikipedia.org/wiki/Teatro_romano_de_Mérida",
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "473987c8-f684-4c4a-8c23-633821731f1e",
+   "names": [
+    "Torre de Belén"
+   ],
+   "why": "one tower of the later Castillo de la Judería wall, not the Roman city wall",
+   "quote": "Muralla del Castillo de la Judería [editar] Torreón del Castillo. Torre de Belén.",
+   "source": "https://es.wikipedia.org/wiki/Murallas_de_C%C3%B3rdoba",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "b98dd630-7010-4134-869f-e546b258f646",
+   "names": [
+    "Lugo"
+   ],
+   "why": "the modern city and municipality, not its walls",
+   "quote": "Lugo es una ciudad y municipio de España",
+   "source": "https://es.wikipedia.org/wiki/Lugo",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "b51b2f98-a99a-4742-ac2a-28df400dae47",
+   "names": [
+    "Villar de Domingo García"
+   ],
+   "why": "the municipality to which the hamlet of Noheda belongs, not the villa",
+   "quote": "Villar de Domingo García es un municipio de España",
+   "source": "https://es.wikipedia.org/wiki/Villar_de_Domingo_Garc%C3%ADa",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "608d793c-bd69-41e7-9330-17f35558f8d4",
+   "names": [
+    "Osma"
+   ],
+   "why": "the present town below the hill; the ancient city lies on the Cerro del Castro and overlooks it",
+   "quote": "Ocupa el cerro del Castro, que mira a la actual ciudad de El Burgo de Osma - Ciudad de Osma",
+   "source": "https://es.wikipedia.org/wiki/Uxama_Argaela",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "bf372514-0d2b-4f83-b16a-7e4a2c9c97d7",
+   "names": [
+    "murallas de Sevilla illojuan"
+   ],
+   "why": "a search phrase with the name of a streamer, not a name of the walls",
+   "quote": "conocido como IlloJuan o LMDShow, es un streamer y youtuber español",
+   "source": "https://es.wikipedia.org/wiki/IlloJuan",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "0bee1a58-01b6-4d51-8caa-782b194828fb",
+   "names": [
+    "Stenungsund"
+   ],
+   "why": "the modern town and municipal seat, not the burial site Norum 202:1",
+   "quote": "Stenungsund är en tätort i Bohuslän och centralort i Stenungsunds kommun",
+   "source": "https://sv.wikipedia.org/wiki/Stenungsund",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "d7c688fd-ca27-4a8b-91fd-affbcc948eee",
+   "names": [
+    "Ängakåsen (Koarum)",
+    "Ängakåsens gravfält",
+    "Penninggraven"
+   ],
+   "why": "Ängakåsen is a separate Bronze Age grave field about 500 m southeast of the King's Grave; Penninggraven is a standing stone in a stone setting on that grave field",
+   "quote": "Omkring 500 meter sydost om Kungagraven ligger ett stort gravfält från bronsåldern",
+   "source": "https://sv.wikipedia.org/wiki/Kiviksgraven",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "93dd77da-64ad-4947-96b3-8ead4d6c98c1",
+   "names": [
+    ", prähistorische und eisenzeitliche Stätte"
+   ],
+   "why": "a broken-off description (prehistoric and Iron Age site), a word of a kind and no name; the place is called Le Mormont",
+   "quote": "Le Mormont est un site archéologique de la fin du second âge du Fer",
+   "source": "https://fr.wikipedia.org/wiki/Mormont_(site_archéologique)",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "4a1c0e1a-7ef6-4e1f-bbdb-6334304bcf52",
+   "names": [
+    "우가리트어",
+    "우가리트인",
+    "Ugarítico",
+    "اوگاریتی"
+   ],
+   "why": "the Ugaritic language (우가리트어, Ugarítico, اوگاریتی) and a person of Ugarit (우가리트인), not the city 우가리트",
+   "quote": "우가리트어는 1928년 우가리트에서 프랑스의 고고학자들이 발굴해낸 우가리트 문서를 통해 알려진 고대의 북서 셈계 언어이다",
+   "source": "https://ko.wikipedia.org/wiki/우가리트어",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "21f76b39-07bd-40cc-8506-116019eac196",
+   "names": [
+    "Abarish"
+   ],
+   "why": "a stoneworker named in the building inscription (Aborsh son of Abdashtart), not the monument",
+   "quote": "the stoneworkrs were Aborsh son of Abdashtart",
+   "source": "https://en.wikipedia.org/wiki/Libyco-Punic_Mausoleum_of_Dougga",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "b6ebcc56-b637-44ad-9250-de406a647169",
+   "names": [
+    "Örenyeri"
+   ],
+   "why": "the Turkish common word for an archaeological site; the same page uses it for another site, Alaca Pazarlı",
+   "quote": "Alaca Pazarlı örenyeri kazılarında",
+   "source": "https://turkiyeturizmansiklopedisi.com/alacahoyuk-muze-ve-orenyeri",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "6da6eaa8-4d63-48cb-8c9e-c9eac12f1d04",
+   "names": [
+    "Kerajaan Pergamon",
+    "Pergamenisches Reich",
+    "Пергамско царство",
+    "拍加马王国"
+   ],
+   "why": "all four mean the Kingdom of Pergamon, the Attalid state whose capital the city was",
+   "quote": "The Kingdom of Pergamon, Pergamene Kingdom, or Attalid kingdom was a Greek state during the Hellenistic period",
+   "source": "https://en.wikipedia.org/wiki/Kingdom_of_Pergamon",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "5639ccb8-8d69-4268-b4f1-5d52245214da",
+   "names": [
+    "Capadòcia a la part del Pont",
+    "Peri Bacaları"
+   ],
+   "why": "the first is the separate satrapy towards the Pontus, divided by the Halys from Cappadocia by the Taurus; Peri Bacaları is the Turkish common word for fairy chimneys, a rock formation (https://tr.wikipedia.org/wiki/Peri_bacası)",
+   "quote": "aquest riu Halis la separava de les satrapies menors de Capadòcia del costat del Taure",
+   "source": "https://ca.wikipedia.org/wiki/Capadòcia",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "c365e1f8-e4bb-43f0-9c46-58497b709fae",
+   "names": [
+    "Hierápolis"
+   ],
+   "why": "the ancient city beside the travertine terraces, a site of its own",
+   "quote": "Its extensive remains are adjacent to modern Pamukkale in Turkey",
+   "source": "https://en.wikipedia.org/wiki/Hierapolis",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "29245d49-3e8c-4c31-baf4-a3cdd54a8964",
+   "names": [
+    "Patras"
+   ],
+   "why": "the city in the Peloponnese, not Lycian Patara",
+   "quote": "is the capital and largest city of Western Greece, in the northern Peloponnese",
+   "source": "https://en.wikipedia.org/wiki/Patras",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "0a0e276c-19cf-442b-9104-b27d57d09d1b",
+   "names": [
+    "Kastaraya",
+    "Río Kastaraya",
+    "Kestros"
+   ],
+   "why": "the Hittite and Greek names of the river Aksu near Perga, not of the city",
+   "quote": "ancient name in Greek Κέστρoς, Kestros), is a river in Antalya Province",
+   "source": "https://en.wikipedia.org/wiki/Aksu_River_(Turkey)",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "341dc7e6-fb0d-4f41-a0dd-35897aca134a",
+   "names": [
+    "Gulluk Mountain Termessos National Park"
+   ],
+   "why": "the national park of 67 km2 around the mountain, not the ancient city in it",
+   "quote": "is a national park located in Antalya Province, southwestern Turkey",
+   "source": "https://en.wikipedia.org/wiki/Mount_G%C3%BCll%C3%BCk-Termessos_National_Park",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "6e1bc7d5-624c-41c8-b69b-e64917ae5164",
+   "names": [
+    "Antik Barajı"
+   ],
+   "why": "only 'ancient dam', a word of a kind; the full name is Örükaya Antik Barajı",
+   "quote": "Örükaya Antik Barajı",
+   "source": "https://artofwayfaring.com/destinations/the-roman-dam-at-orukaya/",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "b3bf097d-fd5d-4473-ab81-ac180e197fd4",
+   "names": [
+    "Гелоны",
+    "ゲロノイ"
+   ],
+   "why": "both name the people, the Gelonians (Geloni), not their city Gelonus",
+   "quote": "упоминаются Геродотом как народ в северо-западной Скифии",
+   "source": "https://ru.wikipedia.org/wiki/Гелоны",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "df4987a2-4247-4be4-8d1c-89e3e6f816fe",
+   "names": [
+    "Long Mountain (berg i Storbritannien)"
+   ],
+   "why": "the hill of several kilometres on whose summit the hillfort lies, not the fort",
+   "quote": "Long Mountain (Welsh: Cefn Digoll) is a hill straddling the boundary between Powys (Wales) and Shropshire (England)",
+   "source": "https://en.wikipedia.org/wiki/Beacon_Ring",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "9afe9a14-d2a8-495a-b0d3-ddb86a761a31",
+   "names": [
+    "Carnedd gron copa'r Eifl"
+   ],
+   "why": "Welsh for 'round cairn of the summit of Yr Eifl', a mountain on the Llŷn peninsula whose summit has a cairn of its own; Bryn Cader Faner stands in the Rhinogau east of Talsarnau",
+   "quote": "Mae'r uchaf, Garn Ganol yn y canol (564m) â hen garnedd arno",
+   "source": "https://cy.wikipedia.org/wiki/Yr_Eifl",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "c10a35c7-ca6a-49ad-b620-7467aaca6b61",
+   "names": [
+    "Caer Euni (carnedd ymylfaen)"
+   ],
+   "why": "a Bronze Age kerb cairn beside the fort, not the hillfort",
+   "quote": "Wrth ymyl y gaer ceir dwy garnedd ymylfaen o gyfnod Oes yr Efydd",
+   "source": "https://cy.wikipedia.org/wiki/Caer_Euni_(carnedd_ymylfaen)",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "4e7d2543-42a8-476a-846b-f587950c12df",
+   "names": [
+    "Y Bwlwarcau"
+   ],
+   "why": "another hillfort, scheduled as GM059 at 51.5839 N 3.6771 W, about 30 km from Porthkerry",
+   "quote": "Cyfesurynnau 51.5839°N 3.6771°W Cod OS SS83888855",
+   "source": "https://cy.wikipedia.org/wiki/Y_Bwlwarcau",
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "0c879c8d-da82-4297-be35-796650ca0765",
+   "names": [
+    "Mynydd Illtud"
+   ],
+   "why": "the whole common, on whose northern tip the hillfort lies",
+   "quote": "Mynydd Illtud is an extensive area of common land near Libanus",
+   "source": "https://en.wikipedia.org/wiki/Mynydd_Illtud",
+   "by": "web_verifier:p005"
+  }
+ ],
+ "keep": [
+  {
+   "site_id": "9e2b99df-4b4c-41cb-80d3-879a5812e7ed",
+   "names": [],
+   "why": "all names mean this basilica; the Saint Crispin forms are a loose spelling of its patron Crispina, not another monument",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "04982451-5603-41cb-957d-758925170c8e",
+   "names": [],
+   "why": "M'Daourouch is the modern form of the name Madauros and the ruins are also called by it (Images of Madauros (M'daourouch)); nothing shows it to be a foreign name",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "474c3e7d-ee4a-4c29-a62e-9ef87ca12ea0",
+   "names": [],
+   "why": "the Roman town lies under Lorch, a part of the town of Enns, so Enns is the modern town on the spot",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "698f577f-cfce-45b6-b2a7-6ddeaa1f5923",
+   "names": [],
+   "why": "Osijek is the modern city on the spot",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "a44a209e-67dd-4d92-b976-d6f601d3b8e5",
+   "names": [],
+   "why": "a short form of the name of this chapel (Wikipedia heads it Chapel of Osiris / Heqadjet); no page shows it to mean another one",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "837acdbf-bd97-4f73-acf7-876e5ad6f78b",
+   "names": [],
+   "why": "Chelmsford is the modern city on the spot",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "d1f6a674-9ff2-4a7f-ac92-8818ba6a7ec7",
+   "names": [],
+   "why": "the village was built on the site of the hill fort, and its church stands inside the rampart; it is the modern place on the spot",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p001"
+  },
+  {
+   "site_id": "7cf71e81-b840-41ac-86e1-9d39eda3a2fb",
+   "names": [],
+   "why": "Manchester is the modern city that stands on the fort (Castlefield); its Arabic name stays like Solin for Salona",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "2f50d5d0-bcb3-4400-9cfc-bc0126ca2624",
+   "names": [],
+   "why": "Newcastle is the modern city that stands on the fort, like Solin for Salona",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "7c901711-227a-416e-b281-588e67eb1cc6",
+   "names": [],
+   "why": "Brough is the modern village that stands on the fort, like Solin for Salona",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "e1548be0-b310-4afd-82dc-bce186b01410",
+   "names": [],
+   "why": "Roman Inscriptions of Britain, the source of the record, lists the temple site itself under the name Uley",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "589a0d91-ef58-436e-a1e2-2772c32a5aaa",
+   "names": [],
+   "why": "Alise is the modern place on the hill of the ancient town and its successor (fr.wikipedia Alise-Sainte-Reine: built on the south flank of the hill, it succeeded the ancient settlement of the plateau)",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "2207dced-e1db-4547-bac5-2d90984550a3",
+   "names": [],
+   "why": "Regensburg is the modern city that stands on the fort, like Solin for Salona",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "4e2aaa20-44e6-4023-b127-a91b4ca8fe08",
+   "names": [],
+   "why": "only a misspelt form of the town's own name, it names nothing else",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p002"
+  },
+  {
+   "site_id": "0047ae41-af8e-44e1-b196-4035f5860554",
+   "names": [],
+   "why": "Dereli is the pre-1927 name of modern Gonnoi, and the Barrington Atlas locates Gonnus at the modern town of Gonnoi (en.wikipedia Gonnus); a later name of the same place stays",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "9aaf411b-c038-490f-9891-e259fc66ca97",
+   "names": [],
+   "why": "a misspelling of Lycian Tomb, still this tomb; it is not shown to name another thing",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "f927f3d3-7149-4786-94ac-412652b5123f",
+   "names": [],
+   "why": "a mistranslation of Sahneh Tomb, still this tomb; it is not shown to name another thing",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "0865287a-1a0b-497a-aabb-de0131b3da61",
+   "names": [],
+   "why": "all listed names are this one house, II.2.2, by its older and its newer owner's name",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "f93fec72-80a3-4baa-9ced-5e93e6ef9cd3",
+   "names": [],
+   "why": "Sak Tz'i' is an older, doubtful identification that sources use for this very site; such a name stays",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p003"
+  },
+  {
+   "site_id": "86f0f8c4-3145-4e56-8875-13c62385fcf1",
+   "names": [],
+   "why": "Alphen aan den Rijn is the modern town that stands on the Roman fort",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "4b4a9785-3993-4bc1-91f2-6df76949b100",
+   "names": [],
+   "why": "Woerden is the modern town that stands on the fort, whose remains lie beneath its centre",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "008ecaa5-ce9b-484d-9eb8-0f27659bc91d",
+   "names": [],
+   "why": "en.wikipedia calls Fort Abbas 'formerly Pholra': the modern name of the same place, not proved to be another one",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "0fb3b6cd-57cc-4ed6-b4a3-97a580cadfcc",
+   "names": [],
+   "why": "Ammaia and the other names are all this Roman town; the point concerns the page's own name, not a listed other name",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "3e9107fa-e54c-407c-aaa7-a6f198e48c0f",
+   "names": [],
+   "why": "en.wikipedia gives Matrega as the name of the medieval colony at Phanagoria itself; doubtful, but a name a source uses for it",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "c928294a-3522-4b13-b6ab-1721bebbeb2a",
+   "names": [],
+   "why": "'archaeological site Orešac' describes this very site by its village; no page shows that it means another place",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "8a091738-3689-48f4-8e8b-565a3197c5d5",
+   "names": [],
+   "why": "Adra is the modern town on the spot of Abdera",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "c763d97d-a16f-41ae-b9e7-082ec0e0dcad",
+   "names": [],
+   "why": "Alcalá de Henares is the modern town of the place, which originated as Complutum",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "3e634b8b-68d6-4601-80d9-f795a6fa217f",
+   "names": [],
+   "why": "Llíria is the town that continues Edeta; es.wikipedia gives Liria as its present-day correspondence",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "b25977e0-0c67-4b01-96e4-d720919676ac",
+   "names": [],
+   "why": "Alicante is the modern city in which the ruins of Lucentum lie",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p004"
+  },
+  {
+   "site_id": "73cd4580-09d7-4bd4-9ec1-58c1fd18ef67",
+   "names": [],
+   "why": "Almuñécar is the modern town that stands on the ancient Sexi",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "3c612fb4-3639-4124-8e26-58457c82376a",
+   "names": [],
+   "why": "Peinan Site Park and 卑南文化公園 are the present and the former name of this same park",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "b19343e4-3110-4343-8ce8-2f085db85001",
+   "names": [],
+   "why": "Kaunas is the Lithuanian form of Kaunos, as the listed 'Kaunas (Karija)' shows; it is this place in another language",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "d06989b5-7687-4624-aa68-92b4a7eab35d",
+   "names": [],
+   "why": "Demre is the modern town that stands on ancient Myra",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "9803a37d-458e-445c-9fec-8d94a0f89f1c",
+   "names": [],
+   "why": "Kemer is the modern village in which the ancient city lies",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p005"
+  },
+  {
+   "site_id": "ddd6cdfa-6891-4f6f-932a-e276f2be47bd",
+   "names": [],
+   "why": "Kerch is the modern city that stands on the ancient one",
+   "quote": null,
+   "source": null,
+   "by": "web_verifier:p005"
+  }
+ ]
+}
