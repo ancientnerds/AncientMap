@@ -1,0 +1,22 @@
+Picture stage d17-2026-12-23-s07: Wikimedia Commons searched by the Commons category and the pictures (P18) of the site's
+Wikidata item, the pictures of its Wikipedia articles and its names. A picture counts only when it shows this site,
+is at least 800x300 and carries a free licence; every candidate was looked at up to three times (prefilter, depicts, re-check).
+
+097e94ed-e1c1-4fd4-8f61-878aea9de121  Two Roman forts and two Roman camps at St Andrew's Hill (England)
+    none_confirmed: 11 candidate(s): 7 prefilter dropped, 4 not depicts
+0ccb45b7-c632-4f9f-b3d2-698d397ac9b3  West Wycombe Camp (England)
+    none_confirmed: 30 candidate(s): 8 prefilter dropped, 21 not depicts, 1 depicts, not confirmed
+0f7c84f4-7364-434d-b003-706c8d7a3275  Alambra Mouttes (Cyprus)
+    none_confirmed: 20 candidate(s): 6 prefilter dropped, 14 not depicts
+334be182-1b41-46d3-9fa1-d9ee8204db80  Arminghall Henge (England)
+    none_confirmed: 2 candidate(s): 2 prefilter dropped
+3d68442a-8cd7-4679-8845-189db9470f27  Assiros Toumba (Greece)
+    none_confirmed: 7 candidate(s): 2 prefilter dropped, 5 not depicts
+4fe33206-24d7-4d57-9bde-670139eed9cb  Hasting Hill Barrow (England)
+    none_confirmed: 1 candidate(s): 1 prefilter dropped
+5137c62f-7a51-4144-9ee1-9bd565b10bc8  Rivas Site (Costa Rica)
+    none_confirmed: 27 candidate(s): 21 prefilter dropped, 6 not depicts
+6f2ea7d4-4858-46e6-a24f-0c9d49109741  Seven Ways Plain (England)
+    none_confirmed: 15 candidate(s): 8 prefilter dropped, 7 not depicts
+756eef96-c792-4ecc-a998-b0eb2ee70e93  Bury Barton Roman Fort (England)
+    none_confirmed: 2 candidate(s): 2 prefilter dropped

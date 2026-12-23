@@ -17,10 +17,11 @@ Ein kurzes Ja oder Nein je Zeile genügt.
 | {1db67c2f} | Der richtige Punkt ist etwa 53,5570 / −0,9357, 12 km südlich des gespeicherten. Wege fragt der Ablauf nicht nach einem Punkt, deshalb ist er nicht geschrieben. | Punkt versetzen |
 | {64b2e0cd} | Der einzige Punkt des Hügels steht in einer PLOS-ONE-Tabelle (31,55206 / 65,57959), 17 km vom gespeicherten. Die Tabelle lässt sich nicht als Zitat prüfen. | Punkt versetzen |
 | {251ac618} | Die Stadt ist nicht gefunden. Der gespeicherte Punkt liegt im Park von Sybaris/Thurii, 28 km daneben. Der antike Atlas Pleiades nennt nur einen Näherungspunkt (39,5906 / 16,7710, auf 10 km genau). | Näherungspunkt von Pleiades nehmen |
-| {c64c62c4} | Zwei Höhlen heißen so: bei Torremolinos (hier liegt der Punkt) und bei Antequera, 36 km nördlich (36,95286 / −4,53837). Name, Text und Datierung passen zur zweiten (Q97632800). | Punkt und Verknüpfung auf Antequera setzen |
 | {86383b38} | Die Datierung stammt aus einem Aufsatz über einen anderen Ort (Punta di Casteddu), der Kartentext hat deshalb keinen Beleg. | auf einen Satz kürzen und auf „Undated“ setzen, oder herausnehmen |
 | {cecfe56c} | Die Festung entstand unter den Johannitern ab 1309. Das liegt weit hinter der Zeitgrenze 500 n. Chr. | herausnehmen |
 | {22362770} | Die Mauer, um die es geht, beginnt 860. Eine frühere Prüfung hat den Ort behalten, weil zwei Seiten die ältesten Teile spätrömisch nennen. | behalten oder herausnehmen, beides ist vertretbar |
+| {c74cd952} | Name, Punkt und Text meinen die römische Siedlung mit dem Apollo-Heiligtum. Der angezeigte Name ist der des heutigen Dorfs. Die Quellen schreiben „Nettleton Shrub“ oder „Nettleton Scrubb“. | in „Nettleton Shrub“ umbenennen |
+| {0057a907} | Eine Liste von Wanderrouten setzt die Festung 1,2 km weiter südlich (50,2994 / −3,8653) als Wikipedia. Der Punkt von Wikipedia hat keine Quelle, und das Verzeichnis der Grafschaft (MDV125419) lässt unser Programm nicht zu. | im Browser MDV125419 nachsehen und den Punkt danach setzen |
 | {28e69878} | Neue Site, vollständig bis auf ein freies Bild. Ohne Bild wird eine neue Site nicht gezeigt. | Bild besorgen oder ohne Bild freigeben |
 
 ### Bessere Werte, die der Ablauf nicht selbst schreiben durfte

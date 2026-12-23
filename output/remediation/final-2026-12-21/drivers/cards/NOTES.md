@@ -320,3 +320,17 @@
 2026-12-23T18:01:35Z wb-shorts-v3h-2026-12-23 outcomes: { "counts": { "accepted": 14, "kept description-defect-after-verify": 2, "kept no-description": 15, "kept unproven-after-verify": 2 }, "description_defects": 2, "outcomes": 33, "sha256": "f6dd2d8ac0718b0b49b5002fa41eb6c198282a2b821939102be376f51e8d692b" }
 2026-12-23T18:01:37Z wb-shorts-v3h-2026-12-23 judge exported: { "batches": { "judge-001": 8, "judge-002": 6 }, "judge_questions": 14 }
 2026-12-23T18:17:22Z wb-shorts-v3h-2026-12-23 judge imported: {"cards": 14, "claims": 88, "contradicted": 0, "contradicted_unproven": 0, "disputed": 1, "pilot": "FAIL", "supported": 80, "unproven": 7, "unproven_share": 0.0795}
+2026-12-23T19:03:03Z wb-shorts-v3i-2026-12-23 exported write: 11 questions
+2026-12-23T19:07:40Z wb-shorts-v3i-2026-12-23 imported write: {"answers": 11, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-23T19:07:41Z wb-shorts-v3i-2026-12-23 exported rate: 11 questions
+2026-12-23T19:08:56Z wb-shorts-v3i-2026-12-23 imported rate: {"answers": 11, "best_below_floor": 1, "diversity_failures": 0, "stage": "rate"}
+2026-12-23T19:08:58Z wb-shorts-v3i-2026-12-23 exported check: 10 questions
+2026-12-23T19:10:30Z wb-shorts-v3i-2026-12-23 imported check: {"answers": 10, "canaries": 2, "stage": "check"}
+2026-12-23T19:10:32Z wb-shorts-v3i-2026-12-23 exported rewrite1: 2 questions
+2026-12-23T19:12:21Z wb-shorts-v3i-2026-12-23 imported rewrite1: {"answers": 2, "mechanical_failures": 0, "stage": "rewrite1", "thin": 0}
+2026-12-23T19:12:23Z wb-shorts-v3i-2026-12-23 exported rate1: 2 questions
+2026-12-23T19:13:06Z wb-shorts-v3i-2026-12-23 imported rate1: {"answers": 2, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate1"}
+2026-12-23T19:13:09Z wb-shorts-v3i-2026-12-23 exported check1: 2 questions
+2026-12-23T19:13:50Z wb-shorts-v3j-2026-12-23 exported write: 2 questions
+2026-12-23T19:14:30Z wb-shorts-v3i-2026-12-23 imported check1: {"answers": 2, "canaries": 2, "stage": "check1"}
+2026-12-23T19:14:33Z wb-shorts-v3i-2026-12-23 exported rewrite2: 1 questions

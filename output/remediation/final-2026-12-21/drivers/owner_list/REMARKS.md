@@ -38,7 +38,6 @@ Nichts davon ist dringend. Es sind Beobachtungen der Prüfer, die zu keiner offe
 - Eigene Einträge, die noch verknüpft werden können: Coriovallum Q2320554, Ebbsfleet Valley Q5331561, Locmariaquer Q133545489, Luoyang der Sui- und Tang-Zeit Q15931216, Lindos Q65122097, Burridge Fort Q17648751, `f927f3d3` Q5856544.
 
 - Die Einträge zu Dmanisi (Q261243) und Walton Common (Q7966727) meinen auf Wikidata die heutige Stadt und das Gemeindeland.
-- Die verlinkte Quelle von Castle of Cola (`2d98b59c`) zeigt inzwischen Werbung für Glücksspiel. Der Quellenlink von Cave of El Toro (`c64c62c4`) beschreibt eine andere Höhle gleichen Namens.
 
 **Namen**
 
@@ -58,7 +57,8 @@ Nichts davon ist dringend. Es sind Beobachtungen der Prüfer, die zu keiner offe
 - Das Bild von Tébessa ist schwach.
 - In der Galerie des Tempels Ramses' III. liegen Bilder von Medinet Habu.
 
-- Einzelne Bilder zeigen nicht die Fundstätte selbst: Chakdara (`9e91dedc`) das britische Fort von 1912, Costa Beck (`2f70b365`) einen Flussabschnitt 3,6 km weiter nördlich, Rivas (`5137c62f`) die heutige Kirche, Glastonbury Lake Village (`9f3c5cb7`) ein nachgebautes Haus von 1992, Heiligenberg (`dfed1a81`) vor allem den Turm von 1885. Bei Brandon Camp (`add7a025`) ist das Bild zweifelhaft.
+- Einzelne Bilder zeigen nicht die Fundstätte selbst: Chakdara (`9e91dedc`) das britische Fort von 1912, Costa Beck (`2f70b365`) einen Flussabschnitt 3,6 km weiter nördlich, Glastonbury Lake Village (`9f3c5cb7`) ein nachgebautes Haus von 1992, Heiligenberg (`dfed1a81`) vor allem den Turm von 1885. Bei Brandon Camp (`add7a025`) ist das Bild zweifelhaft.
 - Der Commons-Titel des Bilds von Rinaghju (`fea39465`) nennt fälschlich Palaghju.
+- Verraco de El Oso (`4e2c28ed`): Der spanische Artikel nennt die Figur verschwunden, der Katalog der Provinz Ávila und das Foto zeigen sie auf dem Dorfplatz. Das Jahrhundert steht nur in einem unbelegten Wikidata-Eintrag, deshalb bleibt die Datierung leer.
 
 Die Einzelbemerkungen aller Prüfer stehen in `output/remediation/final-2026-12-21/drivers/fleet/PROBLEMS.jsonl`.
