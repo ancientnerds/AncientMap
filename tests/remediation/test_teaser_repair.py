@@ -162,6 +162,19 @@ class TestTheFacts:
         assert said == {"the oldest fort in the county": "an older fort stands at Pen Test"}
         assert RP.review_quotes(claims, {"https://a": "nothing of it"})[0] == []
 
+    def test_a_finding_that_names_its_page_brings_its_own_source(self) -> None:
+        claims = [
+            {
+                "claim": "the oldest fort",
+                "status": "wrong",
+                "quote": "the younger of two forts",
+                "url": "https://de",
+            }
+        ]
+        assert RP.review_quotes(claims, {})[0] == [
+            RP.Passage("https://de", "the younger of two forts")
+        ]
+
 
 class TestTheRepair:
     def check(self, given: dict[str, Any], **over: Any) -> dict[str, Any]:

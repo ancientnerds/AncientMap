@@ -1,5 +1,6 @@
 pic-new37b	insert-2026-12-23-new37b	bash output/remediation/final-2026-12-21/drivers/images/insert_wave.sh output/remediation/import_hero/insert-2026-12-23-new37b
 pic-s03	insert-2026-12-22-s03	bash output/remediation/final-2026-12-21/drivers/images/insert_wave.sh output/remediation/import_hero/insert-2026-12-22-s03
+pic-s04	insert-2026-12-22-s04	bash output/remediation/final-2026-12-21/drivers/images/insert_wave.sh output/remediation/import_hero/insert-2026-12-22-s04
 names-23d	NAMES DONE	bash output/remediation/final-2026-12-21/drivers/ids/write_names.sh 2026-12-23d
 names-23e	NAMES DONE	bash output/remediation/final-2026-12-21/drivers/ids/write_names.sh 2026-12-23e
 ids-23d	IDS DONE	bash output/remediation/final-2026-12-21/drivers/ids/write_ids.sh 2026-12-23d

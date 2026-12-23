@@ -2,6 +2,7 @@
 
     PY=./.venv/Scripts/python.exe; T=output/remediation/final-2026-12-21/drivers/texts/packets.py
     $PY -X utf8 $T pages  --run R [--refs REFS.jsonl]            # the pages of the run's sites, once; `refs.py` found more of them
+    $PY -X utf8 $T pages  --run R --second RUN                   # a repair of the second look (P8): the articles its findings quote, first
     $PY -X utf8 $T cited  --run R                                # before the verify packets: the pages the drafts quote beside those
     $PY -X utf8 $T build  --run R --handoff H [--group 3]        # H/../<name>-packets/<batch>.txt, or g01.txt of 3 batches
     $PY -X utf8 $T check  --run R --handoff H --batch-id B       # every answer file of the batch
@@ -142,17 +143,44 @@ def cited(run: Path) -> dict:
     return {"added": added, "not_read": lost}
 
 
-def pages(run: Path, refs: Path | None) -> dict:
+def quoted_by_second(second: Path | None) -> dict[str, dict[str, list[str]]]:
+    """Per site the pages the second look's findings about its description quote, each with the quotes."""
+    out: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
+    if second is None:
+        return out
+    titles = {r["site_id"]: r["titles"] for r in rows(second / "SITES.jsonl")}
+    for r in rows(second / "REVIEW.jsonl"):
+        for s in r["aspects"].get("description", {}).get("sentences", []):
+            if source := re.search(r"\(source: ([^()]+(?:\([^()]*\))?[^()]*)\)$", s.get("detail", "")):
+                name = source[1]
+                url = name if name.startswith("http") else f"https://{name}.wikipedia.org/wiki/" + quote(titles[r["site_id"]][name].replace(" ", "_"), safe="_(),'")
+                out[r["site_id"]][url].append(s["quote"])
+    return out
+
+
+def pages(run: Path, refs: Path | None, second: Path | None = None) -> dict:
     asked = set((run / "CANDIDATES.txt").read_text(encoding="utf-8").split())
     sites = [r for r in rows(run / "ROWS.jsonl") if r["id"] in asked]
     cached = defaultdict(list)
     for line in rows(CACHE / "INDEX.jsonl"):
         cached[line["site_id"]].append(line)
     client, more = WS.StoreClient(), {r["site_id"]: r for r in rows(refs)} if refs else {}
+    found = quoted_by_second(second)
 
     def one(site: dict) -> dict:
         got = []
-        for url in urls_of(site, cached):
+        for url, quotes in found[site["id"]].items():
+            try:
+                text = WS.read(url, client).text
+            except Exception as exc:  # noqa: BLE001 - named, like a page below
+                got.append({"url": url, "problem": f"{type(exc).__name__}: {str(exc)[:160]}"})
+                continue
+            around = "".join(f"\n[... at {at}] {part}" for at, part in WS.passages(text[1500:], [q[:60] for q in quotes], 900)[0])
+            got.append({"url": url, "chars": len(text), "second": True, "text": text[:1500] + around})
+        own = [u for u in urls_of(site, cached) if WS.page_url(u) not in {WS.page_url(g["url"]) for g in got}]
+        if second:  # beside the article a note quotes: the English one, or the two pages the text was written from
+            own = [u for u in own if "en.wikipedia" in u] or own[:2]
+        for url in own:
             try:
                 text = WS.read(url, client).text
             except Exception as exc:  # noqa: BLE001 - a page that cannot be read is left out, and named
@@ -167,7 +195,8 @@ def pages(run: Path, refs: Path | None) -> dict:
         done = list(pool.map(one, sites))
     (run / "PACKET_PAGES.jsonl").write_text("".join(json.dumps(d, ensure_ascii=False) + "\n" for d in done), encoding="utf-8")
     amount = [sum(p.get("chars", 0) for p in d["pages"]) for d in done]
-    return {"sites": len(done), "without_800_chars": sum(a < 800 for a in amount),
+    return {"sites": len(done), "without_a_second_page": sorted(d["site_id"] for d in done if second and not any("second" in p and "text" in p for p in d["pages"])),
+            "without_800_chars": sum(a < 800 for a in amount),
             "pages": sum(1 for d in done for p in d["pages"] if "text" in p),
             "not_read": sum(1 for d in done for p in d["pages"] if "problem" in p)}
 
@@ -236,6 +265,13 @@ Then report in one or two sentences what you found.
 }
 
 
+#: Added to the check packet of a repair of the second look: what the notes are, and that the rest was read before.
+SECOND = """The notes of this file come from a reader who held each text against the site's articles in other languages; the article a note quotes is printed first. You are the second, independent reader: does that source contradict the sentence as it is worded, about this place? Weigh the witnesses.
+- DROP the sentence when the other source is at least as good a witness as the English article (local, more precise, cites the excavation), also when two witnesses of the same weight disagree about what the sentence gives as settled.
+- KEEP it when the note rests on a misreading, on another part of the site, on a rounding, or when the English article cites the better source; the note then says which.
+- The other sentences were read against their article before: KEEP them with one short quote each, unless a page printed here contradicts one."""
+
+
 def names(handoff: Path) -> tuple[Path, Path]:
     return handoff.parent / f"{handoff.name}-packets", handoff.parent / f"{handoff.name}-scratch"
 
@@ -274,6 +310,8 @@ def build(run: Path, handoff: Path, group: int, notes: Path | None) -> dict:
         (scratch / members[0]).mkdir(parents=True, exist_ok=True)
         parts = [HEAD[kind].format(batch=batch, n=len(lines), py=PY, tool=Path(__file__).resolve().relative_to(ROOT).as_posix(),
                                    run=run.as_posix(), handoff=handoff.as_posix(), scratch=(scratch / members[0]).as_posix())]
+        if kind == "c" and any("second" in p for line in lines for p in held[line["label"]]["pages"]):
+            parts.append(SECOND)
         asked = [(handoff / line["prompt_path"]).read_text(encoding="utf-8").replace(line["label"], "<site_id>").splitlines() for line in lines]
         rules = shared_lines(asked)
         if rules:
@@ -352,12 +390,13 @@ def main() -> int:
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--handoff", type=Path)
     parser.add_argument("--refs", type=Path, help="pages: the REFS.jsonl of refs.py")
+    parser.add_argument("--second", type=Path, help="pages: the run of second_look.py whose findings are repaired")
     parser.add_argument("--batch-id", help="one batch, or the batches of a packet joined by commas")
     parser.add_argument("--group", type=int, default=1, help="build: so many batches in one packet")
     parser.add_argument("--notes", type=Path, help="build: {site_id: why it has no text yet} as JSON; each of these sites may be searched for")
     args = parser.parse_args()
     if args.command == "pages":
-        print(json.dumps(pages(args.run, args.refs)))
+        print(json.dumps(pages(args.run, args.refs, args.second)))
         return 0
     if args.command == "cited":
         print(json.dumps(cited(args.run)))

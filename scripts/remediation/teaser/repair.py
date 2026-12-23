@@ -239,7 +239,8 @@ def review_quotes(
     claims: Sequence[Mapping[str, Any]], pages: Mapping[str, str]
 ) -> tuple[list[Passage], dict[str, str]]:
     """The quotes of the card's findings that stand on a source page, and per finding's claim the
-    quote's text. A quote from the record itself (its fields, its neighbours) is no source."""
+    quote's text. A quote from the record itself (its fields, its neighbours) is no source. A finding
+    of the second look names the page its quote was found on (`url`): that is its source."""
     out: list[Passage] = []
     said: dict[str, str] = {}
     for claim in claims:
@@ -247,6 +248,9 @@ def review_quotes(
         if claim["status"] == QU.OK or not quote:
             continue
         said[claim["claim"]] = quote
+        if claim.get("url"):
+            out.append(Passage(claim["url"], quote))
+            continue
         for url, text in pages.items():
             if quote in text and len(quote) >= 20:
                 out.append(Passage(url, quote))

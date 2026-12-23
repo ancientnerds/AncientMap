@@ -34,6 +34,7 @@ import web_store as WS  # noqa: E402
 from bcases.collect import api_json  # noqa: E402
 from fields import harvest as HV  # noqa: E402
 from identity import common  # noqa: E402
+from identity.wiki import article_url  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 from phase4.wc4 import checked_sentences  # noqa: E402
 from run_files import now  # noqa: E402
@@ -41,6 +42,8 @@ from site_review import packet as P  # noqa: E402
 from site_review import questions as QU  # noqa: E402
 
 HARVEST = ROOT / "output/remediation/fields/wd5s/harvest-2026-12-23c"
+#: The site review whose confirmed card claims a finding here leaves standing.
+FIRST = ROOT / "output/remediation/final-2026-12-21/review/REVIEW.jsonl"
 STAGE, ROLE, PROMPT_ID = "second-look", "site_reviewer", "second-look-v1"
 #: Read besides `harvest.READ_LANGS`; kept in the run's own directory.
 MORE_LANGS = ("ar", "fa", "he", "ja", "zh", "ko", "ka", "hy", "az", "sq", "eu", "gl", "cy", "be")
@@ -292,18 +295,29 @@ def judged(run: Path, handoff: Path, packet: str, answers: list) -> tuple[list[s
     return problems, given
 
 
-def entry_of(site: dict, findings: list[dict]) -> dict[str, dict]:
-    """The findings in the shape of a review row's aspects."""
+def confirmed_claims(first: dict | None, site: dict, bad: list[str]) -> list[dict]:
+    """The claims of the live card the site review found right and no finding here speaks of."""
+    if first is None or not site["card"] or first["card"] != site["card"]:
+        return []
+    said = [Q.normalise(b) for b in bad]
+    claims = (first["aspects"].get("card") or {}).get("claims", [])
+    return [c for c in claims if c["status"] == QU.OK and not any((t := Q.normalise(c["claim"])) in b or b in t for b in said)]
+
+
+def entry_of(site: dict, findings: list[dict], titles: dict[str, str], first: dict | None) -> dict[str, dict]:
+    """The findings in the shape of a review row's aspects; `url` is the page a quote was found on."""
     said, out = checked_sentences(site["description"]), {}
+    for f in findings:
+        f["url"] = f["source"] if f["source"].startswith("http") else article_url(f["source"], titles[f["source"]])
     for aspect in {f["aspect"] for f in findings}:
         mine = [f for f in findings if f["aspect"] == aspect]
         worst = QU.WRONG if any(f["status"] == QU.WRONG for f in mine) else QU.UNCLEAR
-        note = [{**{k: f[k] for k in ("n", "claim", "why", "quote", "status") if k in f}, "detail": f"{f['detail']} Right: {f['right']} (source: {f['source']})"} for f in mine]
+        note = [{**{k: f[k] for k in ("n", "claim", "why", "quote", "status", "url") if k in f}, "detail": f"{f['detail']} Right: {f['right']} (source: {f['source']})"} for f in mine]
         if aspect == "description":
             bad = {f["n"]: {**f, "text": said[f["n"] - 1]} for f in note}
             out[aspect] = {"coherent": True, "status": worst, "sentences": [bad.get(n, {"n": n, "status": QU.OK}) for n in range(1, len(said) + 1)]}
         elif aspect == "card":
-            out[aspect] = {"status": worst, "claims": note}
+            out[aspect] = {"status": worst, "claims": [*note, *confirmed_claims(first, site, [f["claim"] for f in mine])]}
         else:
             out[aspect] = {**note[0], "status": worst, "proposed": mine[0]["right"], **({"part": "item"} if aspect == "identity" else {})}
     return out
@@ -314,6 +328,8 @@ def take_in(run: Path, handoff: Path) -> dict:
     sites = {r["site_id"]: r for r in rows(snapshot)}
     known = rows(run / "REVIEW.jsonl") if (run / "REVIEW.jsonl").exists() else []
     done = {(r["handoff"], r["site_id"]) for r in known}
+    first = {r["site_id"]: r for r in rows(FIRST)}  # the latest round of a site stands last
+    titles = {r["site_id"]: r["titles"] for r in rows(run / "SITES.jsonl")}
     fresh, waiting = [], 0
     for line in OH.manifest(handoff):
         sid = line["label"]
@@ -329,7 +345,7 @@ def take_in(run: Path, handoff: Path) -> dict:
         site = sites[sid]
         fresh.append({"site_id": sid, "name": site["name"], "round": 1, "batch_id": line["batch_id"], "at": answer.answered_at, "by": answer.answered_by, "model": answer.model,
                       "lane": P.lane_of(site), "description_sha256": P.sha(site["description"]), "card": site["card"], "handoff": handoff.as_posix(),
-                      "aspects": entry_of(site, json.loads(answer.text)["findings"])})  # fmt: skip
+                      "aspects": entry_of(site, json.loads(answer.text)["findings"], titles[sid], first.get(sid))})  # fmt: skip
     common.write_jsonl(run / "REVIEW.jsonl", [*known, *fresh])
     tally = Counter(f"{a}:{e['status']}" for r in fresh for a, e in r["aspects"].items())
     return {"imported": len(fresh), "waiting": waiting, "with_finding": sum(bool(r["aspects"]) for r in fresh), "findings": dict(sorted(tally.items()))}
