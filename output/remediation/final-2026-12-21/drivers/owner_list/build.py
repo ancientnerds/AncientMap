@@ -21,11 +21,13 @@ from pathlib import Path
 ROOT = Path("C:/PythonProjects/AncientMap")
 HERE = Path(__file__).resolve().parent
 LEDGER = ROOT / "output/remediation/final-2026-12-21/LEDGER.jsonl"
-SQL = "select json_build_object('id', id, 'name', name, 'country', coalesce(country, '-')) from unified_sites where source_id = 'ancient_nerds' and scope_status is distinct from 'retired'"
+SQL = "select json_build_object('id', id, 'name', name, 'country', coalesce(country, '-'), 'shown', scope_status is distinct from 'retired') from unified_sites where source_id = 'ancient_nerds'"
 WHAT = {
     "identity": "Zuordnung", "location": "Punkt", "period": "Datierung", "site_type": "Typ", "name": "Name", "card": "Kartentext",
     "description": "Beschreibung", "picture": "Bild", "source_url": "Quellenlink", "scope": "Zeitrahmen", "duplicate": "Dublette",
 }  # fmt: skip
+#: `{1a2b3c4d}` in the hand-written parts becomes the site's name with a link to its page.
+PLACE = re.compile(r"\{([0-9a-f]{8})\}")
 HEADER = re.compile(r"^## ([0-9a-f]{8}-[0-9a-f-]{27})\b(.*)$")
 
 
@@ -42,7 +44,7 @@ def short(text: str, size: int = 330) -> str:
     return cut[: end + 1] if end > size // 2 else cut[: cut.rfind(" ")] + " ..."
 
 
-def shown_sites() -> dict[str, dict]:
+def curated_sites() -> dict[str, dict]:
     done = subprocess.run(
         ["ssh", "ancientnerds", "docker exec -i ancient_nerds_db psql -U ancient_map -d ancient_map -X -A -t"],
         input=SQL, capture_output=True, text=True, encoding="utf-8", check=True,
@@ -91,7 +93,17 @@ def main() -> None:
     last: dict[tuple[str, str], dict] = {}
     for r in rows(LEDGER):
         last[r["site_id"], r["aspect"]] = r
-    sites, urls = shown_sites(), page_urls()
+    curated, urls = curated_sites(), page_urls()
+    sites = {sid: r for sid, r in curated.items() if r["shown"]}
+    by_short = {sid[:8]: r for sid, r in curated.items()}
+
+    def linked(sid8: str) -> str:
+        name = by_short[sid8]["name"].replace("|", "/")
+        return f"[{name}]({urls[sid8]})" if sid8 in urls else f"{name} (`{sid8}`)"
+
+    def written(name: str) -> str:
+        return PLACE.sub(lambda m: linked(m[1]), (HERE / name).read_text(encoding="utf-8").strip())
+
     owner: dict[str, dict[str, Path]] = defaultdict(dict)
     empty: dict[str, int] = defaultdict(int)
     for (sid, aspect), r in last.items():
@@ -116,8 +128,7 @@ def main() -> None:
     for sid in sorted(owner, key=lambda s: (sites[s]["country"], sites[s]["name"])):
         found = owner[sid]
         by_place = {a: p for a, p in found.items() if "d13" in p.parts and "SCOPE_EVIDENCE" not in p.name}
-        name = sites[sid]["name"].replace("|", "/")
-        link = f"[{name}]({urls[sid[:8]]})" if sid[:8] in urls else f"{name} (`{sid[:8]}`)"
+        link = linked(sid[:8])
         where = sites[sid]["country"]
         if by_place:
             path = by_place.get("identity") or next(iter(by_place.values()))
@@ -130,7 +141,7 @@ def main() -> None:
     out = ["# Owner-Liste des Laufs vom 21. Dezember 2026", ""]
     out += [f"{len(owner):,} sichtbare Sites mit einer offenen Entscheidung. Alles andere ist geschrieben, bestätigt oder nach Recherche ohne Quelle.".replace(",", "."), ""]
     out += ["Die Begründungen stehen in den Worten der Prüfer (Englisch). Bis du entscheidest, bleibt jeder Eintrag, wie er ist.", ""]
-    out += [(HERE / "DECIDE.md").read_text(encoding="utf-8").strip(), ""]
+    out += [written("DECIDE.md"), ""]
     out += [f"## 2. Welcher Ort ist gemeint? ({len(groups['place'])} Sites)", ""]
     out += ["Zwei unabhängige Prüfer konnten sich nicht belegbar auf einen Ort einigen. Solange der Ort offen ist, bleiben auch die Felder der letzten Spalte stehen.", ""]
     out += ["| Site | Land | Was die Prüfer gefunden haben | Hängt mit daran |", "| --- | --- | --- | --- |", *groups.pop("place"), ""]
@@ -147,7 +158,7 @@ def main() -> None:
     out += [f"## {number}. Nach Recherche ohne Quelle", ""]
     out += ["Hier hat die Suche nichts Belegbares ergeben, die Felder bleiben leer oder unverändert:", ""]
     out += [f"- {WHAT[a]}: {n}" for a, n in sorted(empty.items(), key=lambda x: -x[1])] + [""]
-    out += [f"## {number + 1}. Hinweise der Prüfer", "", (HERE / "REMARKS.md").read_text(encoding="utf-8").strip(), ""]
+    out += [f"## {number + 1}. Hinweise der Prüfer", "", written("REMARKS.md"), ""]
     args.out.write_text("\n".join(out), encoding="utf-8", newline="\n")
     print(json.dumps({"sites": len(owner), "out": str(args.out), "groups": {k: len(v) for k, v in groups.items()}, "no_source": dict(empty)}, ensure_ascii=False))
 

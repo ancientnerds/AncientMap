@@ -2,7 +2,26 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
-## State 2026-12-23 02:45 UTC
+## State 2026-12-23 03:25 UTC
+
+- 166 of 4,788 visible sites open (02:41 UTC): 151 pictures (98 in stage s03, 36 in s04, 17 others), 15 others.
+- **Writes from 04:45 UTC, in this order** (nothing of it is written yet):
+  1. `insert_wave.sh output/remediation/import_hero/insert-2026-12-23-new37b` (Pella), then `pipeline.wiki_thumbs`;
+  2. `write_names.sh 2026-12-23d`, `write_names.sh 2026-12-23e` (Alagonia); 3. `write_ids.sh 2026-12-23d` (6 sites);
+  4. `wd5_wave.sh 2026-12-22c .../2026-12-22b wd5s`, `wd5_wave.sh 2026-12-23b .../2026-12-23b wd5s`, then the points of run
+     `2026-12-23c` (9 confirmed, 2 at a second look); 5. `write_texts.sh wn-2026-12-23-q6`;
+  6. `write_chunk.sh` for `served-image-2026-12-23-review3b` and `-review5` (chunk-001 each);
+  7. scope wave `scope-window-2026-12-23a` (Huéscar, confirmed twice); 8. `site-type-merge-2026-12-23-s001` (21 cells of the new
+     sites, before their un-retire); 9. cards `card-repair-2026-12-23c`, `wb-shorts-last7-2026-12-23`;
+  10. un-retire of the new sites (`scope_unretire.py`, playbook `d57-insert` F2), exports, their review, their cards;
+  11. a D13 wave of the 23 places asked again (round r3).
+- **D13 again**: 34 places both readers agreed on had fallen over their name (an item whose only label is a register's
+  descriptor). `retarget.check_target` now takes the name the source page gives; round r3 of the re-check runs.
+- **Points**: `points.py` and `grids.py` read Gauss-Krueger pairs, minutes and seconds without their sign, `N.`, decimal commas
+  in seconds. `drivers/ids/identity-links.jsonl` holds 7 records whose own item a reader named: one more ids round after D13.
+- **Owner list**: `drivers/owner_list/build.py` with `DECIDE.md` and `REMARKS.md` (German); build it after the last closing.
+
+## State 2026-12-23 02:27 UTC
 
 - `goal_status.py` 02:03: 195 of 4,788 visible sites open (96 % finished); since then 58 points closed by hand
   (`drivers/close_hand.py`, evidence in `drivers/{ids,texts,cards}/evidence/2026-12-23-*.txt`). What is left is almost

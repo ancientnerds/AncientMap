@@ -1,0 +1,14 @@
+pic-new37b	insert-2026-12-23-new37b	bash output/remediation/final-2026-12-21/drivers/images/insert_wave.sh output/remediation/import_hero/insert-2026-12-23-new37b
+pic-s03	insert-2026-12-22-s03	bash output/remediation/final-2026-12-21/drivers/images/insert_wave.sh output/remediation/import_hero/insert-2026-12-22-s03
+names-23d	NAMES DONE	bash output/remediation/final-2026-12-21/drivers/ids/write_names.sh 2026-12-23d
+names-23e	NAMES DONE	bash output/remediation/final-2026-12-21/drivers/ids/write_names.sh 2026-12-23e
+ids-23d	IDS DONE	bash output/remediation/final-2026-12-21/drivers/ids/write_ids.sh 2026-12-23d
+fields-2026-12-22c	WAVE 2026-12-22c DONE	./.venv/Scripts/python.exe -X utf8 scripts/remediation/write_slot.py --owner fields --wait 3600 --stamp "%\_fields-wd5s-%" -- bash scripts/remediation/wd5_wave.sh 2026-12-22c output/remediation/fields/wd5s/2026-12-22b wd5s
+fields-2026-12-23b	WAVE 2026-12-23b DONE	./.venv/Scripts/python.exe -X utf8 scripts/remediation/write_slot.py --owner fields --wait 3600 --stamp "%\_fields-wd5s-%" -- bash scripts/remediation/wd5_wave.sh 2026-12-23b output/remediation/fields/wd5s/2026-12-23b wd5s
+fields-2026-12-23c	WAVE 2026-12-23c DONE	./.venv/Scripts/python.exe -X utf8 scripts/remediation/write_slot.py --owner fields --wait 3600 --stamp "%\_fields-wd5s-%" -- bash scripts/remediation/wd5_wave.sh 2026-12-23c output/remediation/fields/wd5s/2026-12-23c wd5s
+text-q6	WRITTEN	bash output/remediation/final-2026-12-21/drivers/texts/write_texts.sh wn-2026-12-23-q6
+pic-review3b	CHUNK DONE	bash output/remediation/final-2026-12-21/drivers/images/write_chunk.sh output/remediation/served_image/served-image-2026-12-23-review3b chunk-001
+pic-review5	CHUNK DONE	bash output/remediation/final-2026-12-21/drivers/images/write_chunk.sh output/remediation/served_image/served-image-2026-12-23-review5 chunk-001
+scope-huescar	LANE DONE	bash output/remediation/final-2026-12-21/drivers/chain/apply_lane.sh scope-window-2026-12-23a 2026-12-23a_mechanical-scope-window
+types-new	LANE DONE	bash output/remediation/final-2026-12-21/drivers/chain/apply_lane.sh site-type-merge-2026-12-23-s001 2026-12-23_mechanical-site-type-merge-s001
+d13-23d	WAVE DONE	bash output/remediation/final-2026-12-21/drivers/d13/wave.sh 2026-12-23d
