@@ -1016,11 +1016,23 @@ class TestTheCoastGuard:
         assert "(coast, 1.0" in out[0].note
         beyond = (42 - 4.0 / DEG_KM, 16.0)
         out = FP.site_cells(
-            TP.live(country="Croatia"), {"open": {"coordinates": {}}},
-            {"coordinates": wd5_decision("coordinates", "replace", f"{beyond[0]}, {beyond[1]}", "35.1, 33.4")},
+            TP.live(country="Croatia", lat_text="42.5", lon_text="16.0"), {"open": {"coordinates": {}}},
+            {"coordinates": wd5_decision("coordinates", "replace", f"{beyond[0]}, {beyond[1]}", "42.5, 16.0")},
             {}, country_check=check, under=R.ONE_FAMILY_PERIOD,
         )  # fmt: skip
         assert out[0].reason == "country-changes" and "no country polygon" in out[0].note
+
+    def test_a_sunken_site_moves_on_the_sea_bed(self) -> None:
+        check = lambda country, lat, lon: BC.country_after_move(country, lat, lon, ATLAS)  # noqa: E731
+        stored, found = (42 - 9.0 / DEG_KM, 16.0), (42 - 6.0 / DEG_KM, 16.0)
+        out = FP.site_cells(
+            TP.live(country="Croatia", lat_text=str(stored[0]), lon_text=str(stored[1])),
+            {"open": {"coordinates": {}}},
+            {"coordinates": wd5_decision("coordinates", "replace", f"{found[0]}, {found[1]}",
+                                         f"{stored[0]}, {stored[1]}")},
+            {}, country_check=check, under=R.ONE_FAMILY_PERIOD,
+        )  # fmt: skip
+        assert set(TP.written(out)) == {"lat", "geom"} and "at sea" in out[0].note
 
 
 # ------------------------------------------------------------------------------ the real boundaries

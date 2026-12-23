@@ -142,7 +142,7 @@ for r in rows[:40]:
 Today's backup and restore drill first (`write_slot.py` refuses without it).
 
 ```bash
-$SLOT -- bash scripts/remediation/wd5_wave.sh $L $P wd5s
+$SLOT --stamp "%\_fields-wd5s-%" -- bash scripts/remediation/wd5_wave.sh $L $P wd5s
 ```
 
 It plans the wave and takes each step of at most 100 sites through emit, verify, rehearse, probe-guards, apply,

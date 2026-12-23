@@ -401,10 +401,10 @@ FOREIGN: Mapping[str, tuple[str, ...]] = {
 #: Bronzezeit", "Geç Tunç Çağı", "поздней бронзы"), grown together with it ("Spätbronzezeit",
 #: "позднебронзовый") and after it ("Bronce Final", "Bronze récent"). `jünger`, `yngre` and `segunda`
 #: are none: they stand in the forms of the epoch they belong to ("jüngere Steinzeit" is the
-#: Neolithic). `son` is Turkish only before a Turkish name ("son âge du fer" is French for "its").
+#: Neolithic); only "yngre bronsålder" is the late half of its epoch. `son` is Turkish only before a Turkish name ("son âge du fer" is French for "its").
 _BEFORE = (
     r"late|laat|spate[mnrs]?|ausgehende[mnrs]?|tard[oa]|sen|gec|"
-    r"son(?= (?:tunc|bronz|demir|neolitik|kalkolitik|helenistik))|"
+    r"son(?= (?:tunc|bronz|demir|neolitik|kalkolitik|helenistik))|yngre(?= bron[sz]e?alder)|"
     r"(?:поздн|пізн|късн|касн|pozn|pozdn|kasn|keso|υστερ)\w*"
 )
 _GLUED = "spat|tardo|поздне|пізньо|късно|pozno|pozdne|kasno|keso"

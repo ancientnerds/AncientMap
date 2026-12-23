@@ -31,7 +31,8 @@ SKIPPED.jsonl; other fields of the site go on):
   neither NULL nor the live point, and when the new point lies in another country than the stored
   one (`country-changes`: a country is the country lanes' question,
   `bcases.classify.country_after_move`; a point in the sea within 2.5 km of the stored country, or in
-  a polygon of Cyprus's island, is the stored country's - D19, X3). `unresolved` is held for the owner
+  a polygon of Cyprus's island, is the stored country's - D19, X3; and a point in the open sea whose
+  stored point lies in the open sea too, as Heracleion's does). `unresolved` is held for the owner
   (`coordinates-unresolved`); the columns are NOT NULL;
 * **period_start** `replace` -> the attested year - refused when the site's `period_end` lies before
   it; `clear` -> NULL; written only together with its label (`period-name-refused` when the
@@ -737,6 +738,11 @@ def site_cells(
                 refuse("geom", "geom-not-point", "the live geom is neither NULL nor the live point")
                 continue
             country = country_check(home, lat, lon)
+            at_sea = not country["polygon"] and not country_check(
+                home, float(live["lat_text"]), float(live["lon_text"])
+            )["polygon"]
+            if at_sea and not country["agrees"]:  # a sunken site moves on the sea bed
+                country = {**country, "agrees": True, "note": f"at sea before and after: stays {home}"}
             if not country["agrees"]:
                 refuse(
                     "lat",

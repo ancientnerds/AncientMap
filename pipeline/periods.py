@@ -67,6 +67,7 @@ __all__ = [
     "COARSE",
     "PERIODS",
     "EpochBand",
+    "BAND_STARTS",
     "LATE_STARTS",
     "MONUMENT_EPOCHS",
     "REGIONAL_STARTS",
@@ -916,11 +917,30 @@ class EpochBand(NamedTuple):
     regional: bool
 
 
+#: Starts of a late phase that lie in another band than the conventional one (campaign of 2026-12-21:
+#: Alarcos in Spain and Acumincum in Serbia, "Late Bronze Age", were filed under 3000 - 1500 BC, Late
+#: Neolithic Kydonia under 4500 - 3000 BC). Only `epoch_band` reads them: `start_year` keeps to
+#: `REGIONAL_STARTS`, whose late phases also decide which bare Bronze Age it refuses (D111).
+BAND_STARTS: dict[str, dict[str, int]] = {
+    # `Neolithic Greece`: "Late Neolithic (LN) 5300-4500 BC"
+    "late neolithic": {"greece": -5300},
+    "late bronze age": {
+        # `Prehistoric Iberia`: "Map of Iberian Late Bronze Age since c. 1300 BC"
+        **_each(_IBERIA, -1300),
+        # `Urnfield culture`: "The Urnfield culture (c. 1300-750 BCE) was a late Bronze Age culture
+        # of Central Europe", with finds in France, Hungary and northern Serbia
+        **_each((*_CENTRAL_EUROPE, "hungary", "serbia", "republic of serbia", "france"), -1300),
+        # `Nordic Bronze Age`: "the Late Bronze Age, 1100 BC to 550 BC"
+        **_each(_SCANDINAVIA, -1100),
+    },
+}
+
+
 def epoch_band(name: str, *, country: str | None) -> EpochBand:
     """The period band an epoch word dates a site to (owner decision D136).
 
-    The band is the one in which the epoch begins: for a period of `REGIONAL_STARTS` its start in
-    the site's `country` where the table holds one, otherwise the conventional start of `PERIODS`
+    The band is the one in which the epoch begins: for a period of `REGIONAL_STARTS` or
+    `BAND_STARTS` its start in the site's `country` where a table holds one, otherwise the conventional start of `PERIODS`
     (a Roman site in Germany, a Neolithic one in Sudan). The year written is the band's edge, never
     the start itself: a band says when, to the band, and nothing finer. The D111 refusals do not
     apply - they refuse an *exact* year (`start_year`), and a coarse word ("Stone Age",
@@ -928,7 +948,8 @@ def epoch_band(name: str, *, country: str | None) -> EpochBand:
     `PeriodError` for a word the vocabulary does not know."""
     start = period_of(name)[0]
     key = str(_key_of(name))  # `period_of` has refused a name without a key
-    found = REGIONAL_STARTS.get(key, {}).get(country_key(country)) if country else None
+    regional = REGIONAL_STARTS.get(key, {}) | BAND_STARTS.get(key, {})
+    found = regional.get(country_key(country)) if country else None
     if found is not None:
         start = found
     label = categorize_period(start)

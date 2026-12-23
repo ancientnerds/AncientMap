@@ -2,7 +2,7 @@
 
     T=output/remediation/final-2026-12-21/drivers/fleet/lane_packets.py
     $PY drivers/texts/refs.py --run-dir D --sites IDS.txt --out D/REFS.jsonl       # the pages, without a model
-    $PY $T build  --lane scope-window --run-dir D --handoff H --round r1 [--group 3]      # H-packets/pNNN.txt
+    $PY $T build  --lane scope-window --run-dir D --handoff H --round r1 [--group 3] [--refs D/REFS.jsonl]      # H-packets/pNNN.txt; --run-dir is the one that holds the round
     $PY $T check|record --lane scope-window --run-dir D --handoff H --round r1 --packet p001
 
 One file a packet: the rules every question shares once, then per question its own lines, the articles of the site and the
@@ -61,10 +61,10 @@ def articles(ref: dict, client: WS.StoreClient) -> list[str]:
     return out
 
 
-def build(lane: str, run: Path, handoff: Path, round_: str, group: int) -> dict:
+def build(lane: str, run: Path, handoff: Path, round_: str, group: int, refs_file: Path) -> dict:
     out = handoff.parent / f"{handoff.name}-packets"
     out.mkdir(exist_ok=True)
-    refs, asked = {r["site_id"]: r for r in TP.rows(run / "REFS.jsonl")}, questions(handoff)
+    refs, asked = {r["site_id"]: r for r in TP.rows(refs_file)}, questions(handoff)
     batches, client, made = sorted({q["batch"] for q in asked}), WS.StoreClient(), {}
     for number, start in enumerate(range(0, len(batches), group), 1):
         packet, mine = f"p{number:03d}", [q for q in asked if q["batch"] in batches[start : start + group]]
@@ -166,10 +166,11 @@ def main() -> int:
     parser.add_argument("--handoff", type=Path, required=True)
     parser.add_argument("--round", required=True)
     parser.add_argument("--group", type=int, default=3)
+    parser.add_argument("--refs", type=Path, help="build: the page list, when it is not the run directory's own")
     parser.add_argument("--packet")
     args = parser.parse_args()
     if args.command == "build":
-        print(json.dumps(build(args.lane, args.run_dir, args.handoff, args.round, args.group)))
+        print(json.dumps(build(args.lane, args.run_dir, args.handoff, args.round, args.group, args.refs or args.run_dir / "REFS.jsonl")))
         return 0
     return each(args.lane, args.run_dir, args.handoff, args.round, args.packet, args.command == "record")
 

@@ -648,7 +648,11 @@ FIELD_RULES_WD5S = {
         "the page prints it and give the point in decimal degrees, which this command works out:\n"
         "   ./.venv/Scripts/python.exe scripts/remediation/fields/grids.py --near "
         '"<stored point>" "<the reference>"\n'
-        "OpenStreetMap, GeoNames and Mapcarta are no source of a point and are refused.",
+        "OpenStreetMap, GeoNames and Mapcarta are no source of a point and are refused.\n"
+        f"A stored point nearer than {A.KEEP_KM:g} km may still be another thing's: the village, the "
+        "parish or the museum this record was once named after. When the source's point is the site's "
+        f"own and lies more than {A.NEAR_KM:g} km from the stored one, answer replace and say in the "
+        "reasoning what the stored point marks.",
     ),
     "period_start": _swap(
         FIELD_RULES_WD4["period_start"],

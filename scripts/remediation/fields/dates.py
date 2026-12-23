@@ -158,7 +158,7 @@ MILLENNIUM_ABBREVIATIONS = frozenset({"тис", "тыс"})
 #: apart; "a" is also Spanish "to" ("6,000 a 5,000 a.C.").
 CONNECTORS = frozenset(
     {"or", "and", "to", "und", "oder", "bis", "et", "ou", "y", "e", "o", "od", "ili", "ve", "po",
-     "и", "или", "ya", "a", "till", "til", "och", "og", "ja", "do", "ta", "en"}
+     "и", "или", "ya", "a", "till", "til", "och", "og", "ja", "do", "ta", "en", "ila"}
 )  # fmt: skip
 DETERMINERS = frozenset(
     {"the", "il", "lo", "la", "le", "les", "el", "los", "las", "der", "die", "das", "dem", "den",
@@ -191,7 +191,7 @@ FILLERS = frozenset(
     {"cal", "calibrated", "uncal", "uncalibrated", "of", "year", "years", "ish", "г", "гг", "год",
      "года", "году", "рік", "року", "рр", "yil", "yili", "yilinda", "yıl", "rok", "roku", "jahr",
      "jahre", "jahren", "an", "ans", "annee", "annees", "anno", "anni", "ano", "anos", "ar", "aar",
-     "jaar", "lat", "let", "ev", "talet", "tallet", "talen", "godine", "godina", "године", "година"}
+     "jaar", "lat", "let", "ev", "talet", "tallet", "talen", "god", "godine", "godina", "године", "година"}
 )  # fmt: skip
 
 ORDINAL_WORDS = (

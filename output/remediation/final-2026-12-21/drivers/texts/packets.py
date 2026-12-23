@@ -105,8 +105,12 @@ def with_refs(got: list[dict], ref: dict | None, name: str, client: WS.StoreClie
     return got + [p for p in (ref or {}).get("pages", []) if WS.page_url(p["url"]) not in held]
 
 
+def flat(text: str) -> str:
+    return re.sub(r"\s+", " ", text).casefold()
+
+
 def cited(run: Path) -> dict:
-    """The pages the drafts quote and the packet does not hold yet, clipped around the quotes."""
+    """The passages the drafts quote and the packet does not hold yet: of a page it lacks, and of one it cut before them."""
     held, client, added, lost = rows(run / "PACKET_PAGES.jsonl"), WS.StoreClient(), 0, []
     wanted: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
     for draft in rows(run / "DRAFTS.jsonl"):
@@ -114,16 +118,23 @@ def cited(run: Path) -> dict:
             for q in sentence["quotes"]:
                 wanted[draft["site_id"]][q["url"]].append(q["quote"])
     for site in held:
-        have = {WS.page_url(p["url"]) for p in site["pages"] if "text" in p}
+        have = {WS.page_url(p["url"]): p for p in site["pages"] if "text" in p}
         for url, quotes in wanted[site["site_id"]].items():
-            if WS.page_url(url) in have:
-                continue
+            page = have.get(WS.page_url(url))
+            if page is not None:
+                quotes = [q for q in quotes if flat(q)[:60] not in flat(page["text"])]
+                if not quotes or page["chars"] <= len(page["text"]):
+                    continue
             try:
                 text = WS.read(url, client).text
             except Exception as exc:  # noqa: BLE001 - named; the verifier sees the quote alone
                 lost.append(f"{url}: {type(exc).__name__}")
                 continue
             passages = WS.passages(text, [q[:60] for q in quotes], 900)[0]
+            if page is not None:
+                page["text"] += "".join(f"\n[... at {at}] {part}" for at, part in passages)[:5200]
+                added += 1
+                continue
             shown_text = text if len(text) <= 3000 else text[:400] + "".join(f"\n[... at {at}] {part}" for at, part in passages)[:5200]
             site["pages"].append({"url": url, "chars": len(text), "text": shown_text, "cited": True})
             added += 1
@@ -248,7 +259,8 @@ def shared_lines(asked: list[list[str]]) -> list[str]:
     return [x for x in asked[0] if len(x) > 60 and x in everywhere]
 
 
-def build(run: Path, handoff: Path, group: int) -> dict:
+def build(run: Path, handoff: Path, group: int, notes: Path | None) -> dict:
+    told = json.loads(notes.read_text(encoding="utf-8")) if notes else {}
     kind = round_of(handoff)
     held = {d["site_id"]: d for d in rows(run / "PACKET_PAGES.jsonl")} if kind != "j" else {}
     packets, scratch = names(handoff)
@@ -270,7 +282,9 @@ def build(run: Path, handoff: Path, group: int) -> dict:
             sid = line["label"]
             parts.append(f"\n########## SITE {number} of {len(lines)}: {sid}\nQUESTION\n" + "\n".join(x for x in question if x not in rules))
             if kind != "j":
-                thin = kind == "w" and sum(min(p.get("chars", 0), 3000) for p in held[sid]["pages"]) < THIN_PAGES
+                thin = kind == "w" and (sid in told or sum(min(p.get("chars", 0), 3000) for p in held[sid]["pages"]) < THIN_PAGES)
+                if sid in told:
+                    parts.append(f"\nWHY AN EARLIER WRITER LEFT THIS SITE WITHOUT A TEXT (a lead for your search): {told[sid]}")
                 parts.append("\nPAGES of this site" + (": THIN - you may search for this site (see above)" if thin else ""))
                 for page in held[sid]["pages"]:
                     if "text" in page and "oldid=" not in page["url"]:
@@ -340,6 +354,7 @@ def main() -> int:
     parser.add_argument("--refs", type=Path, help="pages: the REFS.jsonl of refs.py")
     parser.add_argument("--batch-id", help="one batch, or the batches of a packet joined by commas")
     parser.add_argument("--group", type=int, default=1, help="build: so many batches in one packet")
+    parser.add_argument("--notes", type=Path, help="build: {site_id: why it has no text yet} as JSON; each of these sites may be searched for")
     args = parser.parse_args()
     if args.command == "pages":
         print(json.dumps(pages(args.run, args.refs)))
@@ -348,7 +363,7 @@ def main() -> int:
         print(json.dumps(cited(args.run)))
         return 0
     if args.command == "build":
-        print(json.dumps(build(args.run, args.handoff, args.group)))
+        print(json.dumps(build(args.run, args.handoff, args.group, args.notes)))
         return 0
     return each(args.run, args.handoff, args.batch_id, args.command == "record")
 

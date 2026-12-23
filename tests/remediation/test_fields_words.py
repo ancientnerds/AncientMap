@@ -80,6 +80,9 @@ class TestTheTypeWords:
             ("a kurgan field", "Mound/tumulus"),
             ("la nécropole punique", "Necropolis/tombs complex"),
             ("the oppidum of the Aedui", "City/town/settlement"),
+            ("Boplats från yngre bronsålder", "City/town/settlement"),
+            ("ein punischer Grabbau", "Tomb"),
+            ("un enterramiento colectivo", "Necropolis/tombs complex"),
         ],
     )
     def test_a_synonym_or_a_foreign_word_names_the_type(self, quote: str, site_type: str) -> None:
@@ -188,7 +191,8 @@ class TestThePeriodWords:
             ("late iron age", ["segunda Edad del Hierro", "second âge du Fer", "jüngeren Eisenzeit",
                                "seconda età del ferro", "Segunda Idade do Ferro", "späte Eisenzeit"]),
             ("late bronze age", ["tarda età del bronzo", "Edad del Bronce Final", "âge du Bronze récent",
-                                 "spätbronzezeitliche Siedlung", "Geç Tunç Çağı", "поздней бронзы"]),
+                                 "spätbronzezeitliche Siedlung", "Geç Tunç Çağı", "поздней бронзы",
+                                 "Boplats från yngre bronsålder"]),
             ("late roman", ["villa tardorromana", "fortezza tardoromana", "spätrömisches Kastell",
                             "позднеримская крепость", "Bas-Empire", "villa romana tardía"]),
             ("medieval", ["castillo medieval", "village médiéval", "borgo medievale",
@@ -569,6 +573,14 @@ class TestTheGrids:
         for text in ("SP 78865 91693 and SE7060407233", "no reference", "H 1499 4161"):
             with pytest.raises(A.Rejected):
                 G.nearest(text, (52.0, -1.0))
+
+    def test_a_point_that_marks_the_village_gives_way_to_the_sites_own(self) -> None:
+        # the stored point is 53.8, -1.0; 0.0045 degrees of latitude are 0.5 km
+        assert check("coordinates", "53.8045, -1.0", "53.8045, -1.0").decision == "replace"
+        near = check("coordinates", "53.8018, -1.0", "53.8018, -1.0")
+        assert "within 0.3 km it is the stored point" in near
+        other = check("coordinates", "53.8045, -1.0", "53.8045, -1.0", rule=R.RECHECK)
+        assert "within 1.0 km it is the stored point" in str(other)
 
     def test_a_coordinates_answer_may_quote_one(self) -> None:
         got = check("coordinates", "SE7060407233", "53.5564, -0.9355")

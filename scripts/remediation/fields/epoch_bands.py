@@ -2,7 +2,7 @@
 
 `EPOCH_BANDS.md` is the owner's view of `pipeline.periods.epoch_band`: one row per epoch of
 `PERIODS` (169 on 2026-11-07), its conventional span, the band its conventional start falls in,
-and every country whose own start (`REGIONAL_STARTS`) puts it in another band. It is generated,
+and every country whose own start (`REGIONAL_STARTS`, `BAND_STARTS`) puts it in another band. It is generated,
 never edited, so the table the owner reads and the function that writes the year cannot drift.
 
     ./.venv/Scripts/python.exe scripts/remediation/fields/epoch_bands.py table [--out FILE]
@@ -51,7 +51,7 @@ def other_bands(key: str) -> dict[str, list[str]]:
     than its conventional start; empty for an epoch without regional starts."""
     conventional = P.epoch_band(key, country=None).label
     found: dict[str, list[str]] = {}
-    for country in sorted(P.REGIONAL_STARTS.get(key, {})):
+    for country in sorted(P.REGIONAL_STARTS.get(key, {}) | P.BAND_STARTS.get(key, {})):
         label = P.epoch_band(key, country=country).label
         if label != conventional:
             found.setdefault(label, []).append(country)

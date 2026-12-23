@@ -112,6 +112,10 @@ QUOTE_KEYS = frozenset({"url", "quote"})
 #: A point within this distance of the stored one is the stored point (the acceptance's F3 row:
 #: "within 1 km is right").
 KEEP_KM = 1.0
+#: Lane wd5s: a stored point this near marks the site. Between the two distances it may be another
+#: thing's - after a record was given its real site, 15 points still marked the village it was named
+#: after, 0.5 to 0.99 km off (wave 2026-12-22b) - and a source's own point may replace it.
+NEAR_KM = 0.3
 #: The coarsest digits a coordinate quote may be written in: whole arcminutes (about 1.9 km of
 #: latitude a step, half of it the rounding). A whole degree or a tenth cannot place a site.
 MAX_GRID = 1 / 60
@@ -514,10 +518,11 @@ def _check_coordinates(answer: FieldAnswer, line: Mapping[str, Any], rule: R.Rul
         raise AnswerError(
             f"coordinates: keep, but the value is {distance:.2f} km from the stored point"
         )
-    if answer.decision == REPLACE and distance <= KEEP_KM:
+    same = NEAR_KM if rule.open_fields else KEEP_KM
+    if answer.decision == REPLACE and distance <= same:
         raise AnswerError(
             f"coordinates: replace, but the value is {distance:.2f} km from the stored point - "
-            f"within {KEEP_KM} km it is the stored point: keep"
+            f"within {same} km it is the stored point: keep"
         )
     for url, quote in answer.quotes:
         if rule.open_fields and source_family(url) in NO_POINT_SOURCES:

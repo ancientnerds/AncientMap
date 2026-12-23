@@ -845,6 +845,25 @@ class TestTheLatePhase:
                             ("vinca", "< 4500 BC"), ("tiwanaku", "500 - 1000 AD")):  # fmt: skip
             assert P.late_band(name, country=None).label == label
 
+    @pytest.mark.parametrize(
+        ("word", "country", "edge"),
+        [
+            ("late bronze age", "Spain", -1500),
+            ("late bronze age", "Serbia", -1500),
+            ("late bronze age", "Sweden", -1500),
+            ("late bronze age", "Greece", -3000),
+            ("late neolithic", "Greece", -4501),
+            ("late neolithic", "England", -3000),
+        ],
+    )
+    def test_a_late_phase_lies_in_the_band_of_its_region(self, word: str, country: str, edge: int) -> None:
+        assert P.epoch_band(word, country=country).edge == edge
+
+    def test_a_band_start_changes_no_exact_year(self) -> None:
+        for name, starts in P.BAND_STARTS.items():
+            for country in starts:
+                assert country not in P.REGIONAL_STARTS[name]
+
     def test_the_late_starts_lie_inside_their_epoch(self) -> None:
         for name, start in P.LATE_STARTS.items():
             first, last = P.PERIODS[name]
