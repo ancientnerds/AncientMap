@@ -132,9 +132,18 @@ class TestTheHeldSlot:
 
     def test_a_waiting_caller_runs_once_the_slot_is_free(self, slot: Path) -> None:
         hold(slot, *S.identity_of_this_process())
-        freer = subprocess.Popen(
-            [PY, "-c", f"import os,time; time.sleep(0.5); os.unlink({str(slot / S.SLOT)!r})"]
-        )
+        # Windows refuses the unlink while the waiting caller reads the file; the holder is patient too.
+        free = f"""
+import os, time
+time.sleep(0.5)
+while True:
+    try:
+        os.unlink({str(slot / S.SLOT)!r})
+        break
+    except PermissionError:
+        time.sleep(0.01)
+"""
+        freer = subprocess.Popen([PY, "-c", free])
         assert ask(PY, "-c", "pass", options=("--wait", "30")) == 0
         freer.wait()
         assert [row["event"] for row in log(slot)] == ["start", "end"]

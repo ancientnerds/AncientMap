@@ -58,6 +58,10 @@ Nichts davon ist dringend. Es sind Beobachtungen der Prüfer, die zu keiner offe
 - In der Galerie des Tempels Ramses' III. liegen Bilder von Medinet Habu.
 
 - Einzelne Bilder zeigen nicht die Fundstätte selbst: Chakdara (`9e91dedc`) das britische Fort von 1912, Costa Beck (`2f70b365`) einen Flussabschnitt 3,6 km weiter nördlich, Glastonbury Lake Village (`9f3c5cb7`) ein nachgebautes Haus von 1992, Heiligenberg (`dfed1a81`) vor allem den Turm von 1885. Bei Brandon Camp (`add7a025`) ist das Bild zweifelhaft.
+- Gårdstånga (`83abc4c8`): Alle 14 Galeriebilder zeigen nur die Pfarrkirche, keines den Hügel. Sie bleiben, weil der Text die Kirche als Teil des Ortes nennt.
+- Overton Hill (`f784a924`): Sechs Bilder zeigen The Sanctuary neben den Grabhügeln. Sie bleiben, weil beides auf demselben Hügel liegt.
+- Aphrodite-Tempel von Kassope (`12851166`) und Amphitheater von Salona (`0f7ccb2e`): Die meisten Galeriebilder zeigen andere Bauten derselben antiken Stadt. Sie bleiben.
+- Bonampak (`08508ff0`): Zwei Bilder einer Treppe im Wald könnten aus Yaxchilán stammen. Sie bleiben, weil es nicht sicher ist.
 - Der Commons-Titel des Bilds von Rinaghju (`fea39465`) nennt fälschlich Palaghju.
 - Verraco de El Oso (`4e2c28ed`): Der spanische Artikel nennt die Figur verschwunden, der Katalog der Provinz Ávila und das Foto zeigen sie auf dem Dorfplatz. Das Jahrhundert steht nur in einem unbelegten Wikidata-Eintrag, deshalb bleibt die Datierung leer.
 
