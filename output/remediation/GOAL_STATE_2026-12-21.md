@@ -2,6 +2,24 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
+## State 2026-12-23 04:45 UTC
+
+- **Spot check 1 (seed 1) failed**: 18 to 20 of 100 sites with an error (allowed 3), read on the web by ten fresh agents. Files
+  `final-2026-12-21/spot-1/` (`web/*.jsonl` holds every finding with its page). How the next one counts: `GOAL_2026-12-21.md`, 0.4.
+- **Change of plan, P8 "second look"** (`drivers/second/second_look.py`, run `final-2026-12-21/second`): every page is held against
+  the articles of its Wikidata item in other languages; the errors came from the single English article. Part A (1,687 sites) is
+  imported: 471 + 21 sites with a finding. Part B (about 1,800) runs in portions as the articles arrive (`fetch`, then
+  `build --ready --after second-pilot second-a second-b ...`). `goal_status.py` counts its findings (`second/REVIEW.jsonl`); the
+  spot check's own errors are in it too (`spot_findings.py`).
+- **Repairs of its findings**: texts `wcs-2026-12-23-a` (flow C, packets with `packets.py pages --second`), then `-b`; cards
+  `card-repair-2026-12-23d` (75 without a text finding), then `e` (the others, after their text is written); periods, places and
+  types as fields run `2026-12-23d` (`open_fields.py ... --review second/REVIEW.jsonl`) after the chain's field waves.
+- **Names of a former item**: 290 sites still list 4,329 names of a Wikidata item they no longer have. `drivers/names/stale_names.py`
+  (plan, rehearse, apply, verify; journalled, reversible) runs once after the last item write, then `wikidata_name_backfill --apply`.
+- **Write chain** `drivers/chain/chain.sh drivers/chain/2026-12-23-a.tsv` from 04:46 UTC: 15 prepared writes, logs in
+  `drivers/chain/logs/`. After it: D13 wave `2026-12-23e`, closings, cards, un-retire of the new sites.
+- 3c1e886f Cherneliv-Ruskyi, 561ba9a0 Leptis lighthouse and 2bb3d2fe Kudaro need new texts first (disputed), then their cards.
+
 ## State 2026-12-23 03:25 UTC
 
 - 166 of 4,788 visible sites open (02:41 UTC): 151 pictures (98 in stage s03, 36 in s04, 17 others), 15 others.

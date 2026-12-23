@@ -166,6 +166,7 @@ def pages(run: Path, refs: Path | None, second: Path | None = None) -> dict:
         cached[line["site_id"]].append(line)
     client, more = WS.StoreClient(), {r["site_id"]: r for r in rows(refs)} if refs else {}
     found = quoted_by_second(second)
+    whole = not (run / "DEFECTS.jsonl").exists()  # a new text is written from all its pages, a check needs the passages
 
     def one(site: dict) -> dict:
         got = []
@@ -176,9 +177,9 @@ def pages(run: Path, refs: Path | None, second: Path | None = None) -> dict:
                 got.append({"url": url, "problem": f"{type(exc).__name__}: {str(exc)[:160]}"})
                 continue
             around = "".join(f"\n[... at {at}] {part}" for at, part in WS.passages(text[1500:], [q[:60] for q in quotes], 900)[0])
-            got.append({"url": url, "chars": len(text), "second": True, "text": text[:1500] + around})
+            got.append({"url": url, "chars": len(text), "second": True, "text": (clip(text, site["name"], 3500, 6000) if whole else text[:1500]) + around})
         own = [u for u in urls_of(site, cached) if WS.page_url(u) not in {WS.page_url(g["url"]) for g in got}]
-        if second:  # beside the article a note quotes: the English one, or the two pages the text was written from
+        if second and not whole:  # beside the article a note quotes: the English one, or the two pages the text was written from
             own = [u for u in own if "en.wikipedia" in u] or own[:2]
         for url in own:
             try:
@@ -326,7 +327,7 @@ def build(run: Path, handoff: Path, group: int, notes: Path | None) -> dict:
                 parts.append("\nPAGES of this site" + (": THIN - you may search for this site (see above)" if thin else ""))
                 for page in held[sid]["pages"]:
                     if "text" in page and "oldid=" not in page["url"]:
-                        text = page["text"][: 24000 if kind == "v" else 6000 if "en.wikipedia" in page["url"] else 3000]  # a verifier needs every quoted passage
+                        text = page["text"][: 24000 if kind == "v" else 8000 if page.get("second") else 6000 if "en.wikipedia" in page["url"] else 3000]  # a verifier needs every quoted passage
                         parts.append(f"--- {page['url']} ({page['chars']} characters)\n{wrapped(text)}")
         text = "\n".join(parts)
         packet = members[0] if group == 1 else f"g{start // group + 1:02d}"
@@ -351,7 +352,7 @@ def called(main: Callable[[list[str]], int], args: list[str]) -> tuple[int, str]
 
 
 def each(run: Path, handoff: Path, batches: str, recording: bool) -> int:
-    stage, command, role = STAGE[round_of(handoff)]
+    _, command, role = STAGE[round_of(handoff)]
     _, scratch = names(handoff)
     bad = 0
     members = batches.split(",")
@@ -362,7 +363,7 @@ def each(run: Path, handoff: Path, batches: str, recording: bool) -> int:
             bad += 1
             continue
         if recording:
-            args = ["answer", "--dir", handoff.as_posix(), "--batch-id", batch, "--stage", stage, "--label", sid,
+            args = ["answer", "--dir", handoff.as_posix(), "--batch-id", batch, "--stage", line["stage"], "--label", sid,
                     "--answered-by", f"opus-{handoff.name.rsplit('-', 1)[0]}-{batch}", "--model", "claude-opus-5-6",
                     "--role", role, "--text-file", source.as_posix()]
         else:

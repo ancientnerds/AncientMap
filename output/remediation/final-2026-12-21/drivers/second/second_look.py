@@ -8,6 +8,7 @@
     $PY $S check  --run RUN --handoff H --packet p001
     $PY $S record --run RUN --handoff H --packet p001 --answered-by AGENT --model claude-opus-5-6
     $PY $S import --run RUN --handoff H                                              # RUN/REVIEW.jsonl, the shape of the site review
+    $PY $S build  --own --run RUN --handoff H --snapshot S [--group 30] [--sites F]  # P9, the knowledge check: every page, no articles
 
 The site review judged every page against its own sources, for most sites one English article. The first spot check found what
 that cannot show: a mistake of that article. The article in the language of the country, or the fullest one in another, often
@@ -96,6 +97,41 @@ STEPS (from C:/PythonProjects/AncientMap)
 2. {py} -X utf8 {me} check --run {run} --handoff {handoff} --packet {packet}
 3. Mend the shape it names, never drop a true finding for it; then {py} -X utf8 {me} record --run {run} --handoff {handoff} --packet {packet} --answered-by {packet} --model claude-opus-5-6
 Then end with one line: how many findings, and anything the next step must know."""
+
+
+OWN_RULES = """You are agent {packet} of the Ancient Nerds knowledge check (role {role}). This file holds {n} pages about ancient sites, grouped by country. Each was checked against its own source before. What is left are the mistakes that source itself makes, and slips between text, card and record. Find them with what you know.
+
+HOW
+1. Read every page as the archaeologist who knows that region. Hold every statement against what you know and against the rest of the page: dates, centuries and rulers; who found or dug it, and when; the material; measures; direction and distance (the point is printed: does a place "south of X" lie inside X, is the region or municipality the right one?); the kind of monument (temple or tomb, engraving or painting, dolmen or menhir, bridge of which age); what stands today (original, rebuilt, a replica, moved to a museum); "only", "first", "oldest", "largest", "never"; card against text against period; other names that are no names of this place (a word for "archaeological site", the modern town, another place).
+2. Note each doubt that has a concrete reason: you remember it otherwise, or the page contradicts itself or the map. Then settle your best doubts on pages that must know: the heritage register, the museum, the excavation, a university, UNESCO, the Wikipedia article in the language of the country. At most {calls} page reads for this file, all in one or two calls:
+   {py} -X utf8 scripts/remediation/web_store.py batch <<'E'
+   --url 'https://...' --find 'WORDS' --max 1200
+   E
+   No WebSearch, no search page of any site. An address that does not answer is not tried again. Never cite ancientnerds.com.
+3. A finding needs a QUOTE from a page you read: words copied exactly, at least 8 characters, no "..." inside. The code looks it up. Your memory alone is no finding.
+- "wrong": the page you read contradicts the statement and is a good witness. "unclear": two sources of the same weight disagree and the page states one of them as settled.
+- NOT a finding: something the page leaves out; spelling; rounding, or a measure within about 10 %; a more precise date that fits the page's; an epoch word shown as its band's edge.
+- period: report it when the BEGINNING of the place (first building, first settlement) falls into another band, or the page shows "(empty)" and a page you read dates the place. "right" is the start year, BC negative.
+- location: report a point more than about 1 km from the place.
+- A doubt you could not settle goes into "doubts" in one short sentence. Most pages have neither.
+
+ANSWER: one JSON list with one object per site, in the order of the file:
+[{{"site_id": "...", "findings": [], "doubts": []}},
+ {{"site_id": "...", "findings": [
+   {{"aspect": "description", "n": 3, "status": "wrong", "why": "contradicted", "quote": "situé dans l'ouest de la Serbie", "source": "https://fr.wikipedia.org/wiki/...", "right": "Mount Cer lies in western Serbia", "detail": "The page says central Serbia."}},
+   {{"aspect": "card", "claim": "in central Serbia", "status": "wrong", "why": "contradicted", "quote": "...", "source": "https://...", "right": "...", "detail": "..."}},
+   {{"aspect": "period", "status": "wrong", "right": -900, "quote": "...", "source": "https://...", "detail": "..."}}],
+  "doubts": ["n 5: the wall is Byzantine as far as I know; no page read"]}}]
+aspect: description (with "n", the number of the sentence) | card (with "claim", words copied from the card) | period | location | site_type | name | identity.
+A mistake that stands in text and card is two findings.
+why (description, card): contradicted | hedge_lost (the page states as settled what is a guess or a dispute) | other_place (it tells of another place) | {more}.
+source: the address of the page you read. right: what is right, in English. detail: one short sentence.
+
+STEPS (from C:/PythonProjects/AncientMap)
+1. Write the whole list with one script to {scratch}/answers.json
+2. {py} -X utf8 {me} check --run {run} --handoff {handoff} --packet {packet}
+3. Mend the shape it names, never drop a true finding for it; then {py} -X utf8 {me} record --run {run} --handoff {handoff} --packet {packet} --answered-by {packet} --model claude-opus-5-6
+Then end with one line: how many findings and doubts, and anything the next step must know."""
 
 
 def rows(path: Path) -> list[dict]:
@@ -197,6 +233,11 @@ def excerpt(text: str, about: str, limit: int) -> str:
     return "\n".join(P.wrap(P.start_of(parts[i], limit)) for i in sorted(kept))
 
 
+def own_text(site: dict) -> str:
+    said = checked_sentences(site["description"] or "")
+    return "\n".join([*P._record(site)[:6], "DESCRIPTION", *(f"[{i}] {s}" for i, s in enumerate(said, 1)), f"CARD: {site['card'] or '(empty)'}"])
+
+
 def page_text(site: dict, run: Path, entry: dict, harvest: P.Harvest) -> str:
     said = checked_sentences(site["description"])
     out = [*P._record(site)[:5], "DESCRIPTION"]
@@ -210,6 +251,15 @@ def page_text(site: dict, run: Path, entry: dict, harvest: P.Harvest) -> str:
     return "\n".join(out)
 
 
+def build_own(run: Path, handoff: Path, snapshot: Path, group: int, only: Path | None, after: list[Path]) -> dict:
+    """P9, the knowledge check: every page without an article, the pages of a country together, from west to east."""
+    before = {line["label"] for earlier in after for line in OH.manifest(earlier)}
+    wanted = None if only is None else set(only.read_text(encoding="utf-8").split())
+    sites = [r for r in rows(snapshot) if r["site_id"] not in before and (wanted is None or r["site_id"] in wanted)]
+    sites.sort(key=lambda r: (r["country"] or "", r["lon"], r["lat"]))
+    return packets_of([(r["site_id"], own_text(r)) for r in sites], OWN_RULES, 24, run, handoff, snapshot, group)
+
+
 def build(run: Path, handoff: Path, snapshot: Path, group: int, first: int | None, ready: bool, after: list[Path]) -> dict:
     harvest = P.Harvest(HARVEST)
     sites = {r["site_id"]: r for r in rows(snapshot)}
@@ -217,12 +267,13 @@ def build(run: Path, handoff: Path, snapshot: Path, group: int, first: int | Non
     entries = [e for e in rows(run / "SITES.jsonl") if e["site_id"] not in before]
     if ready:
         entries = [e for e in entries if all(text_path(run, x, e["qid"]).exists() for x in e["langs"])]
-    texts = []
-    for e in entries:
-        text = page_text(sites[e["site_id"]], run, e, harvest)
-        if "--- ARTICLE" in text:
-            texts.append((e, text))
-    texts = texts[:first] if first else texts
+    texts = [(e["site_id"], page_text(sites[e["site_id"]], run, e, harvest)) for e in entries]
+    texts = [(sid, text) for sid, text in texts if "--- ARTICLE" in text]
+    out = packets_of(texts[:first] if first else texts, RULES, 4, run, handoff, snapshot, group)
+    return {**out, "without_article": len(entries) - len(texts)}
+
+
+def packets_of(texts: list[tuple[str, str]], rules: str, calls: int, run: Path, handoff: Path, snapshot: Path, group: int) -> dict:
     out, scratch_root = handoff.parent / f"{handoff.name}-packets", handoff.parent / f"{handoff.name}-scratch"
     out.mkdir(parents=True, exist_ok=True)
     sizes = []
@@ -230,17 +281,17 @@ def build(run: Path, handoff: Path, snapshot: Path, group: int, first: int | Non
         packet, mine = f"p{number:03d}", texts[start : start + group]
         scratch = scratch_root / packet
         scratch.mkdir(parents=True, exist_ok=True)
-        head = RULES.format(packet=packet, role=ROLE, n=len(mine), calls=4, py="./.venv/Scripts/python.exe", scratch=scratch.as_posix(), run=run.as_posix(),
+        head = rules.format(packet=packet, role=ROLE, n=len(mine), calls=calls, py="./.venv/Scripts/python.exe", scratch=scratch.as_posix(), run=run.as_posix(),
                             handoff=handoff.as_posix(), me=Path(__file__).resolve().relative_to(ROOT).as_posix(),
                             more=" | ".join(w for w in QU.SENTENCE_WHY if w not in (QU.CONTRADICTED, QU.HEDGE_LOST, QU.OTHER_PLACE, QU.NOT_IN_SOURCE)))  # fmt: skip
         body = [head]
-        for i, (e, text) in enumerate(mine, 1):
-            OH.export(handoff, batch_id=packet, stage=STAGE, label=e["site_id"], field=None, prompt=f"{PROMPT_ID}\n{text}")
-            body.append(f"\n########## SITE {i} of {len(mine)}: {e['site_id']}\n{text}")
+        for i, (sid, text) in enumerate(mine, 1):
+            OH.export(handoff, batch_id=packet, stage=STAGE, label=sid, field=None, prompt=f"{PROMPT_ID}\n{text}")
+            body.append(f"\n########## SITE {i} of {len(mine)}: {sid}\n{text}")
         (out / f"{packet}.txt").write_text("\n".join(body), encoding="utf-8", newline="\n")
         sizes.append(sum(map(len, body)))
-    (run / "HANDOFF.json").write_text(json.dumps({"handoff": handoff.as_posix(), "snapshot": snapshot.as_posix()}), encoding="utf-8")
-    return {"sites": len(texts), "without_article": len(entries) - len(texts), "packets": len(sizes), "largest": max(sizes, default=0), "mean": sum(sizes) // max(len(sizes), 1)}
+    (run / f"HANDOFF-{handoff.name}.json").write_text(json.dumps({"handoff": handoff.as_posix(), "snapshot": snapshot.as_posix()}), encoding="utf-8")
+    return {"sites": len(texts), "packets": len(sizes), "largest": max(sizes, default=0), "mean": sum(sizes) // max(len(sizes), 1)}
 
 
 def asked(handoff: Path, packet: str) -> dict[str, str]:
@@ -281,7 +332,7 @@ def problems_of(site: dict, prompt: str, answer: dict, client: WS.StoreClient) -
 
 
 def judged(run: Path, handoff: Path, packet: str, answers: list) -> tuple[list[str], dict[str, dict]]:
-    snapshot = Path(json.loads((run / "HANDOFF.json").read_text(encoding="utf-8"))["snapshot"])
+    snapshot = Path(json.loads((run / f"HANDOFF-{handoff.name}.json").read_text(encoding="utf-8"))["snapshot"])
     prompts = asked(handoff, packet)
     sites = {r["site_id"]: r for r in rows(snapshot) if r["site_id"] in prompts}
     if not isinstance(answers, list) or not all(isinstance(a, dict) and isinstance(a.get("findings"), list) for a in answers):
@@ -324,7 +375,7 @@ def entry_of(site: dict, findings: list[dict], titles: dict[str, str], first: di
 
 
 def take_in(run: Path, handoff: Path) -> dict:
-    snapshot = Path(json.loads((run / "HANDOFF.json").read_text(encoding="utf-8"))["snapshot"])
+    snapshot = Path(json.loads((run / f"HANDOFF-{handoff.name}.json").read_text(encoding="utf-8"))["snapshot"])
     sites = {r["site_id"]: r for r in rows(snapshot)}
     known = rows(run / "REVIEW.jsonl") if (run / "REVIEW.jsonl").exists() else []
     done = {(r["handoff"], r["site_id"]) for r in known}
@@ -345,7 +396,7 @@ def take_in(run: Path, handoff: Path) -> dict:
         site = sites[sid]
         fresh.append({"site_id": sid, "name": site["name"], "round": 1, "batch_id": line["batch_id"], "at": answer.answered_at, "by": answer.answered_by, "model": answer.model,
                       "lane": P.lane_of(site), "description_sha256": P.sha(site["description"]), "card": site["card"], "handoff": handoff.as_posix(),
-                      "aspects": entry_of(site, json.loads(answer.text)["findings"], titles[sid], first.get(sid))})  # fmt: skip
+                      "aspects": entry_of(site, json.loads(answer.text)["findings"], titles.get(sid, {}), first.get(sid))})  # fmt: skip
     common.write_jsonl(run / "REVIEW.jsonl", [*known, *fresh])
     tally = Counter(f"{a}:{e['status']}" for r in fresh for a, e in r["aspects"].items())
     return {"imported": len(fresh), "waiting": waiting, "with_finding": sum(bool(r["aspects"]) for r in fresh), "findings": dict(sorted(tally.items()))}
@@ -362,6 +413,7 @@ def main() -> int:
     parser.add_argument("--group", type=int, default=12)
     parser.add_argument("--first", type=int)
     parser.add_argument("--ready", action="store_true")
+    parser.add_argument("--own", action="store_true", help="build: the knowledge check (P9), pages without articles")
     parser.add_argument("--after", type=Path, nargs="*", default=[])
     parser.add_argument("--pace", type=float, default=1.0)
     parser.add_argument("--packet")
@@ -375,6 +427,8 @@ def main() -> int:
         print(json.dumps(make_list(a.run, a.snapshot, set(a.lanes.split(",")), a.sites, {s for (s, x), o in last.items() if x == "identity" and o == "owner"})))
     elif a.command == "fetch":
         print(json.dumps(fetch(a.run, a.pace)))
+    elif a.command == "build" and a.own:
+        print(json.dumps(build_own(a.run, a.handoff, a.snapshot, a.group, a.sites, a.after)))
     elif a.command == "build":
         print(json.dumps(build(a.run, a.handoff, a.snapshot, a.group, a.first, a.ready, a.after)))
     elif a.command == "import":
