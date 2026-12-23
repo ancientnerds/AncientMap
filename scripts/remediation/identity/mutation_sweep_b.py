@@ -2588,11 +2588,19 @@ CASES: list[Case] = [
         T_RETARGET,
     ),
     Case(
-        "d83: the page names an item without a Latin name, no other item",
+        "d83: only the source page itself names an item without an article",
         RETARGET,
-        "    if not attested and A.cites(target.name.quotes, page):",
-        "    if A.cites(target.name.quotes, page):",
-        "test_an_item_without_a_latin_name_takes_the_one_of_the_scholarly_page",
+        "    elif title is None and A.cites(target.name.quotes, page):",
+        "    elif title is None:",
+        "test_an_item_without_an_article_takes_the_name_of_the_scholarly_page",
+        T_RETARGET,
+    ),
+    Case(
+        "d83: an item with an article takes its name from the two",
+        RETARGET,
+        "    elif title is None and A.cites(target.name.quotes, page):",
+        "    elif A.cites(target.name.quotes, page):",
+        "test_a_name_that_is_no_attested_form_holds_the_site",
         T_RETARGET,
     ),
     Case(

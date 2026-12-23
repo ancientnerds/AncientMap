@@ -291,6 +291,7 @@ _GLYPHS = str.maketrans(
         "\uff07": "'",  # fullwidth apostrophe
         "\u2033": '"',  # double prime
         "\u02ba": '"',  # modifier letter double prime
+        "\u02dd": '"',  # double acute accent (NFKC would make a space and a combining mark of it)
         "\u201c": '"',  # left double quotation mark
         "\u201d": '"',  # right double quotation mark
         "\u201e": '"',  # double low-9 quotation mark

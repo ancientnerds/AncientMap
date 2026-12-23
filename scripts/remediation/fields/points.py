@@ -20,8 +20,12 @@ point and only that reader failed:
   Galician `O` (ouest/oeste/ovest, west), Portuguese `L` (leste, east) and `O` (west), Dutch `Z`
   (zuid, south) and `O` (oost, east). A letter that means east in one language and west in another
   is read by the page's language (`language_of`: a Wikipedia language edition or a country domain);
-  where that is unknown the quote is refused, not guessed. A decimal comma before the degree sign
-  (`16,2583° ю. ш.`) is a decimal point;
+  where that is unknown the quote is refused, not guessed. A decimal comma before the degree, minute
+  or second sign (`16,2583° ю. ш.`, `38,6″ N`) is a decimal point;
+* **a hemisphere written `N.`, and minutes or seconds without their sign** (`N. 26˚54.526,
+  W. 102˚09.117` in a field paper, `9º 33´ 54 S` on a Peruvian page): a decimal number right after
+  the degree sign is the minutes, a number between the minute sign and the hemisphere the seconds.
+  A Spanish `y` between the two values is a separator;
 * **an axis order the quote labels**: two bare decimals with an axis label for each. `Long. Lat.`
   before the numbers, or `lon 65.58, lat 31.55`, or `65.58 (lon), 31.55 (lat)` is longitude first;
   the other order is latitude first. Words around the numbers (a table row's id, name and type) are
@@ -57,11 +61,17 @@ _LETTERS = {
     "L": {"pt": "E"},
     "Z": {"nl": "S"},
 }
+#: Pages of a `.com` domain that say their language themselves (`<html lang="es-PE">`, read 2026-12-23).
+_LANGUAGE_BY_HOST = {"www.turismoperuano.com": "es"}
 _LANGUAGE_HOST = re.compile(r"^([a-z]{2,3})(?:\.m)?\.(?:wikipedia|wikivoyage)\.org$")
 _LANGUAGE_TLD = {
     "de": "de", "at": "de", "nl": "nl", "fr": "fr", "es": "es", "it": "it", "pt": "pt", "br": "pt",
 }  # fmt: skip
-_DECIMAL_COMMA = re.compile(r"(?<=\d),(?=\d+\s*°)")
+_DECIMAL_COMMA = re.compile(r"(?<=\d),(?=\d+\s*[°'\"])")
+_HEMISPHERE_POINT = re.compile(r"(?<![^\W\d_])(?P<letter>[NSEW])\.(?=\s*\d)")
+_UNSIGNED_MINUTES = re.compile(r"(?<=°)\s*(?P<minutes>[0-5]?\d\.\d+)(?=\s*(?:$|[,;NSEW]))")
+_SPANISH_AND = re.compile(r"(?<=[NSEW])\s+y\s+(?=\d)")
+_UNSIGNED_SECONDS = re.compile(r"(?<=')\s*(?P<seconds>[0-5]?\d(?:\.\d+)?)(?=\s*[NSEW](?![^\W\d_]))")
 
 _LAT_LABELS = ("latitude", "latitud", "latitudine", "lat", "breitengrad", "широта")
 _LON_LABELS = (
@@ -89,12 +99,14 @@ _AFTER_NUMBER_LABEL = re.compile(r"^\s*[(\[]\s*$")
 
 def language_of(url: str) -> str | None:
     """The language of the page a quote is from, when its address says it: a Wikipedia or Wikivoyage
-    language edition (`de.wikipedia.org`), or a domain of one country (`.de`, `.fr`...). None
-    otherwise - a `.ch` or `.be` page may be in either of two languages."""
+    language edition (`de.wikipedia.org`), a host known to declare one (`_LANGUAGE_BY_HOST`), or a
+    domain of one country (`.de`, `.fr`...). None otherwise - a `.ch` or `.be` page may be in either of two languages."""
     host = re.sub(r"^https?://", "", url.strip().lower()).split("/")[0].split(":")[0]
     found = _LANGUAGE_HOST.match(host)
     if found:
         return found.group(1)
+    if host in _LANGUAGE_BY_HOST:
+        return _LANGUAGE_BY_HOST[host]
     return _LANGUAGE_TLD.get(host.rsplit(".", 1)[-1])
 
 
@@ -102,6 +114,8 @@ def localise(text: str, url: str = "") -> str:
     """`text` with a hemisphere written in another language's letters rewritten as `N`, `S`, `E` or
     `W`. `Rejected` for a one-letter hemisphere that the page's language does not decide."""
     text = _DECIMAL_COMMA.sub(".", text)
+    text = _HEMISPHERE_POINT.sub(r"\g<letter>", text)
+    text = _UNSIGNED_MINUTES.sub(r"\g<minutes>'", text)
     for pattern, letter in _LOCAL_HEMISPHERES:
         text = re.sub(
             _AFTER_NUMBER + f"(?:{pattern})(?![^\\W\\d_])", f" {letter}", text, flags=re.I
@@ -122,7 +136,8 @@ def localise(text: str, url: str = "") -> str:
             return match.group(0)  # a Z or an L of no known language stays a stray letter
         return f" {hemisphere}"
 
-    return _ONE_LETTER.sub(one_letter, text)
+    text = _SPANISH_AND.sub(", ", _ONE_LETTER.sub(one_letter, text))
+    return _UNSIGNED_SECONDS.sub(r'\g<seconds>"', text)
 
 
 def _labelled(text: str) -> tuple[float, float] | None:

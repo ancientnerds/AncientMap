@@ -66,7 +66,7 @@ NO_DOUBT = C.Identity(False, ())
 class TestTheTable:
     def test_the_table_is_the_pinned_one_and_every_type_is_canonical(self) -> None:
         assert C.table_sha256() == C.TABLE_SHA256
-        assert len(TABLE) == 817  # wd5s harvests of 2026-12-22 (eight, then eleven more) and 2026-12-23 (23)
+        assert len(TABLE) == 818  # wd5s harvests of 2026-12-22 (eight, then eleven more) and 2026-12-23 (24)
         assert TABLE["Q839954"].kind == "generic"
         assert TABLE["Q486972"].kind == "container"
         assert TABLE["Q5"].kind == "other" and TABLE["Q5"].types == ()

@@ -1,5 +1,5 @@
 {
- "about": "WD1's reviewed map from Wikidata P31 classes to the canonical site types (pipeline/normalizers/site_type.py). kind: site = a kind of site, consistent with the listed types; generic = an archaeological or heritage class that confirms only the generic types it lists; container = the item is a settlement, administrative unit, natural feature, park or museum - the site is in doubt unless the stored type is one listed; other = the item is no place at all (an object, a person, a deity, a concept, a Wikimedia page). Built 2026-09-26 from the P31 classes of every item in the full harvest (766 classes; 769 since the production harvest of 2026-09-26 17:00 UTC added Delphinion, hammam and flatiron; 773 since lane WD3's refreshed harvest of 2026-10-01 added Luoyang, Ingapirca and Aramu Muru: former capital, tourist attraction, prefecture-level city of China, portal); 775 since the D99 pilot build of 2026-11-06 met the wd5x harvest's cirque (Deir el-Bahari) and street (Moorgate), both containers; 783 since the wd5s harvest of 2026-12-22 added a Danish urban area (Egtved, Gevninge, Gudme), rock art site, Iberian sanctuary, vestibule (Split), archaeological excavation, geographic location, tautological place name and mythological concrete object; pinned by fields/classify.py TABLE_SHA256.",
+ "about": "WD1's reviewed map from Wikidata P31 classes to the canonical site types (pipeline/normalizers/site_type.py). kind: site = a kind of site, consistent with the listed types; generic = an archaeological or heritage class that confirms only the generic types it lists; container = the item is a settlement, administrative unit, natural feature, park or museum - the site is in doubt unless the stored type is one listed; other = the item is no place at all (an object, a person, a deity, a concept, a Wikimedia page). Built 2026-09-26 from the P31 classes of every item in the full harvest (766 classes; 769 since the production harvest of 2026-09-26 17:00 UTC added Delphinion, hammam and flatiron; 773 since lane WD3's refreshed harvest of 2026-10-01 added Luoyang, Ingapirca and Aramu Muru: former capital, tourist attraction, prefecture-level city of China, portal); 775 since the D99 pilot build of 2026-11-06 met the wd5x harvest's cirque (Deir el-Bahari) and street (Moorgate), both containers; 783 since the wd5s harvest of 2026-12-22 added a Danish urban area (Egtved, Gevninge, Gudme), rock art site, Iberian sanctuary, vestibule (Split), archaeological excavation, geographic location, tautological place name and mythological concrete object; 794 since the second wd5s harvest of that day added a stone object in Asuka, small town, rock-cut church, milecastle, lithic core, moved building, water well, banjo enclosure, labyrinth, proto-city and Metroon; 817 since the wd5s harvest of 2026-12-23 added four kinds of stadium and a pitch, Clyde tomb, German promontory fort, quadrangular castle, mortuary temple, high place, cup and ring mark, port, artificial island, salient, National Historical Park, four kinds of settlement, vernacular architecture, secularized religious building, a kind of Kulturdenkmal and Ancient Egyptian archaeological site; 818 since the harvest of the run after it added venue; pinned by fields/classify.py TABLE_SHA256.",
  "classes": {
   "Q5": {
    "label": "human",
@@ -8399,6 +8399,326 @@
     "Temple",
     "Temple complex",
     "Religious"
+   ]
+  },
+  "Q11665937": {
+   "label": "stone object in Asuka",
+   "kind": "site",
+   "types": [
+    "Megalithic stones",
+    "Sculptured stone",
+    "Megalithic",
+    "Megalithic structures",
+    "Megalithic statues",
+    "Monument"
+   ]
+  },
+  "Q129098277": {
+   "label": "small town",
+   "kind": "container",
+   "types": [
+    "City/town/settlement",
+    "Village"
+   ]
+  },
+  "Q1404292": {
+   "label": "rock-cut church",
+   "kind": "site",
+   "types": [
+    "Church/cathedral",
+    "Religious",
+    "Monastery",
+    "Cave Structures"
+   ]
+  },
+  "Q1568283": {
+   "label": "milecastle",
+   "kind": "site",
+   "types": [
+    "Fort",
+    "Fortress/citadel",
+    "Fortification",
+    "Military"
+   ]
+  },
+  "Q1669978": {
+   "label": "lithic core",
+   "kind": "other",
+   "types": []
+  },
+  "Q33316032": {
+   "label": "moved building",
+   "kind": "generic",
+   "types": []
+  },
+  "Q43483": {
+   "label": "water well",
+   "kind": "site",
+   "types": [
+    "Well",
+    "Reservoir/aqueduct/canal",
+    "Infrastructure",
+    "Sacred site"
+   ]
+  },
+  "Q4855859": {
+   "label": "banjo enclosure",
+   "kind": "site",
+   "types": [
+    "Earthwork",
+    "City/town/settlement",
+    "Village",
+    "Residence/villa/farmhouse"
+   ]
+  },
+  "Q48963": {
+   "label": "labyrinth",
+   "kind": "site",
+   "types": [
+    "Earthwork",
+    "Geoglyphs",
+    "Megalithic structures",
+    "Monument"
+   ]
+  },
+  "Q7251867": {
+   "label": "proto-city",
+   "kind": "site",
+   "types": [
+    "City/town/settlement",
+    "Village",
+    "Mound/tumulus"
+   ]
+  },
+  "Q739798": {
+   "label": "Metroon",
+   "kind": "site",
+   "types": [
+    "Temple",
+    "Sanctuary",
+    "Religious",
+    "Sacred site"
+   ]
+  },
+  "Q1049757": {
+   "label": "multi-purpose stadium",
+   "kind": "site",
+   "types": [
+    "Stadium",
+    "Amphitheatre"
+   ]
+  },
+  "Q483110": {
+   "label": "stadium",
+   "kind": "site",
+   "types": [
+    "Stadium",
+    "Amphitheatre"
+   ]
+  },
+  "Q4728370": {
+   "label": "all-seater stadium",
+   "kind": "site",
+   "types": [
+    "Stadium",
+    "Amphitheatre"
+   ]
+  },
+  "Q589481": {
+   "label": "Olympic stadium",
+   "kind": "site",
+   "types": [
+    "Stadium",
+    "Amphitheatre"
+   ]
+  },
+  "Q2310214": {
+   "label": "pitch",
+   "kind": "generic",
+   "types": []
+  },
+  "Q17350442": {
+   "label": "venue",
+   "kind": "generic",
+   "types": []
+  },
+  "Q1103736": {
+   "label": "Clyde tomb",
+   "kind": "site",
+   "types": [
+    "Dolmen",
+    "Tomb",
+    "Burial",
+    "Funerary",
+    "Megalithic",
+    "Megalithic structures",
+    "Megalithic stones",
+    "Cairn",
+    "Barrow",
+    "Mound/tumulus",
+    "Necropolis/tombs complex"
+   ]
+  },
+  "Q12232785": {
+   "label": "depopulated Palestinian village",
+   "kind": "container",
+   "types": [
+    "City/town/settlement",
+    "Village"
+   ]
+  },
+  "Q125866553": {
+   "label": "Ancient Egyptian archaeological site",
+   "kind": "generic",
+   "types": [
+    "Archaeological site",
+    "Site",
+    "Ruin",
+    "Heritage site",
+    "Scheduled monument"
+   ]
+  },
+  "Q13691": {
+   "label": "artificial island",
+   "kind": "container",
+   "types": [
+    "Natural feature",
+    "Geological interest",
+    "Sacred site"
+   ]
+  },
+  "Q15836337": {
+   "label": "National Historical Park",
+   "kind": "container",
+   "types": [
+    "Heritage site",
+    "Natural feature",
+    "Archaeological site",
+    "Site"
+   ]
+  },
+  "Q17343829": {
+   "label": "unincorporated community",
+   "kind": "container",
+   "types": [
+    "City/town/settlement",
+    "Village"
+   ]
+  },
+  "Q22969563": {
+   "label": "a kind of Kulturdenkmal (no English label)",
+   "kind": "generic",
+   "types": [
+    "Heritage site",
+    "Scheduled monument",
+    "Monument",
+    "Archaeological site",
+    "Site"
+   ]
+  },
+  "Q26198154": {
+   "label": "civitas stipendaria",
+   "kind": "site",
+   "types": [
+    "City/town/settlement",
+    "Village"
+   ]
+  },
+  "Q332128": {
+   "label": "German promontory fort",
+   "kind": "site",
+   "types": [
+    "Fort",
+    "Fortress/citadel",
+    "Fortification",
+    "Military",
+    "Earthwork",
+    "City/town/settlement"
+   ]
+  },
+  "Q373661": {
+   "label": "cup and ring mark",
+   "kind": "site",
+   "types": [
+    "Rock art",
+    "Petroglyphs",
+    "Rock relief/carving",
+    "Cave Structures, Rock art",
+    "Geoglyphs",
+    "Sculptured stone"
+   ]
+  },
+  "Q4144531": {
+   "label": "high place",
+   "kind": "site",
+   "types": [
+    "Sanctuary",
+    "Sacred site",
+    "Temple",
+    "Temple complex",
+    "Religious"
+   ]
+  },
+  "Q44782": {
+   "label": "port",
+   "kind": "site",
+   "types": [
+    "Harbor",
+    "Port",
+    "Infrastructure",
+    "Underwater structures"
+   ]
+  },
+  "Q5770868": {
+   "label": "medieval city",
+   "kind": "container",
+   "types": [
+    "City/town/settlement",
+    "Village"
+   ]
+  },
+  "Q7404467": {
+   "label": "salient",
+   "kind": "container",
+   "types": []
+  },
+  "Q92107": {
+   "label": "quadrangular castle",
+   "kind": "site",
+   "types": [
+    "Castle/palace",
+    "Fortress/citadel",
+    "Fortification",
+    "Fort"
+   ]
+  },
+  "Q927825": {
+   "label": "mortuary temple",
+   "kind": "site",
+   "types": [
+    "Temple",
+    "Temple complex",
+    "Sanctuary",
+    "Religious",
+    "Sacred site"
+   ]
+  },
+  "Q930314": {
+   "label": "vernacular architecture",
+   "kind": "generic",
+   "types": []
+  },
+  "Q96376684": {
+   "label": "secularized religious building",
+   "kind": "site",
+   "types": [
+    "Religious",
+    "Temple",
+    "Church/cathedral",
+    "Monastery",
+    "Mosque",
+    "Sanctuary",
+    "Ruin"
    ]
   }
  }

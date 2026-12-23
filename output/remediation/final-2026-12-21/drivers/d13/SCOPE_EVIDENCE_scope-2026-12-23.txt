@@ -1,0 +1,17 @@
+Scope questions of 2026-12-23 whose two readers did not agree (final-2026-12-21/scope-2026-12-23/scope-window).
+
+## 5b59aada-2931-4de8-aad0-cd97a35e7e0b Pont sur la Laye - OUT_OF_WINDOW proposed, rejected by the second reader
+web_verifier:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): OUT_OF_WINDOW: The French heritage register dates the main building campaign to the 12th century; the French Wikipedia (after Collier) says 12th or 13th century, with only the largest arch medieval and the other two and the cutwaters added in 1626. Only Gazzola's older attribution (reported by the English Wikipedia) makes it Roman.
+  quote: Siècle de campagne principale de construction 12e siècle
+    at https://pop.culture.gouv.fr/notice/merimee/PA00080416 (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: The French heritage register and Structurae date the bridge to the 11th or 12th century, the bridge historian Gazzola to the end of the 1st or the beginning of the 2nd century AD; no page read refutes the Roman dating.
+  quote: the Pont sur la Laye dates from the end of the 1st or beginning of the 2nd century AD
+    at https://en.wikipedia.org/wiki/Pont_sur_la_Laye (found)
+
+## cc5fb86d-5a12-4ff9-85dc-5c02534e9d7a Wat's Dyke - OUT_OF_WINDOW proposed, rejected by the second reader
+web_verifier:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): OUT_OF_WINDOW: The 2006 Gobowen excavation (C14 and OSL) dates the dyke to the early 9th century, the 2024 re-dating to the 7th or 8th century; the older 5th-century reading rests on one radiocarbon date from a fire site beneath the bank.
+  quote: now back to the 7th or 8th centuries (Belford et al. 2024)
+    at https://offaswatsdyke.wordpress.com/2025/12/12/digging-the-heritage-of-wats-dyke/ (found)
+adversarial:r1-p001 (anthropic/claude-opus-5-6 (Claude Code agent)): REJECT: Recent digs date the dyke to the 7th to early 9th century, but the report of the Maes-y-Clawdd excavation prefers a 5th-century construction, from a radiocarbon date centred on 446 AD. The early date is weak and contested, but it is a published dating inside the window.
+  quote: The radio-carbon date obtained for the earthwork at Maes-y-Clawdd centres on 446 A.D. and probably lies within 411-561
+    at http://www.wansdyke21.org.uk/wansdyke/wanart/nurse2.htm (found)

@@ -945,10 +945,13 @@ class TestATargetWithoutAnItem:
             named = {"value": plain, "quotes": [q(PAPER, plain)]}
             assert parse(answer(target=d83(name=named))).target.name.value == plain
 
-    def test_an_item_without_a_latin_name_takes_the_one_of_the_scholarly_page(
+    def test_an_item_without_an_article_takes_the_name_of_the_scholarly_page(
         self, paper: Q.Library
     ) -> None:
+        """A label in another script, or a register's descriptor: both readers of 28 records agreed on
+        the place, and the second one refused the descriptor as a name (2026-12-23)."""
         arabic = "كيدونيا"
+        descriptor = "Round barrow on Hasting Hill, 230m west of Hasting Hill Farm"
 
         def got(labels: dict[str, str], **over: Any) -> R.Outcome:
             store(paper.pages, ENT.format("Q200"),
@@ -961,14 +964,17 @@ class TestATargetWithoutAnItem:
             data = answer(target=d83(qid=shown, **over))
             return decide(data, Q.Library(REPO, paper.pages), titles={})
 
-        good = got({"ar": arabic})
-        assert good.status == R.DECIDED, good.reason
-        note = good.data["target"]["name"]["note"]
-        assert PAPER in note and "Q200 has no name in Latin letters" in note
-        other = got({"ar": arabic, "tr": "Hanya Höyük"})
-        assert other.status == R.HELD and "'Hanya Höyük'" in other.reason
+        for labels in ({"ar": arabic}, {"en": descriptor}):
+            good = got(labels)
+            assert good.status == R.DECIDED, good.reason
+            note = good.data["target"]["name"]["note"]
+            assert PAPER in note and "Q200 does not carry it" in note
         elsewhere = {"value": "a city", "quotes": [q(WP + "Chania", "Chania is a city")]}
-        assert got({"ar": arabic}, name=elsewhere).status == R.HELD
+        for labels in ({"ar": arabic}, {"en": descriptor}):
+            other = got(labels, name=elsewhere)
+            assert other.status == R.HELD and "is no English label or alias of Q200" in other.reason
+        carried = got({"en": "Kydonia"})
+        assert carried.data["target"]["name"]["note"] == "'Kydonia' is a name of Q200"
 
     def test_the_record_s_own_name_may_stay_and_the_re_check_is_asked_about_it(
         self, paper: Q.Library

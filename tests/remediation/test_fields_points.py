@@ -96,6 +96,13 @@ READ = (
     ("23°33′ S 46°38′ L", "https://pt.wikipedia.org/wiki/X", (-dms(23, 33), dms(46, 38))),
     ("52°22′ N 4°54′ O", "https://nl.wikipedia.org/wiki/Amsterdam", (dms(52, 22), dms(4, 54))),
     ("33°52′ Z 151°12′ O", "https://nl.wikipedia.org/wiki/Sydney", (-dms(33, 52), dms(151, 12))),
+    # a decimal comma in the seconds (Romuald's Cave, de.wikipedia)
+    ("45° 7′ 38,6″ N, 13° 44′ 14,5″ O", "https://de.wikipedia.org/wiki/X", (dms(45, 7, 38.6), dms(13, 44, 14.5))),
+    # `N.` and minutes without their sign (the Cuatrociénegas footprints paper)
+    ("N. 26˚54.526, W. 102˚09.117", "", (dms(26, 54.526), -dms(102, 9.117))),
+    # seconds without their sign, on a Spanish page of a `.com` host (K'ipakhara)
+    ("9º 33´ 54 S 76º 46´ 56 O", "https://www.turismoperuano.com/x", (-dms(9, 33, 54), -dms(76, 46, 56))),
+    ("9° 33´ 54 ˝ S y 76° 46´56” O", "https://www.turismoperuano.com/x", (-dms(9, 33, 54), -dms(76, 46, 56))),
 )
 
 
@@ -135,6 +142,9 @@ REFUSED = (
     ("Long. Lat. 95.5795897 131.5520628", ""),
     # a hemisphere word of no language the table knows
     ("55°45′21″ x. y. 37°37′02″ z. w.", ""),
+    # a number after the minutes that no hemisphere closes, and one no minute can be
+    ("9º 33´ 54, 76º 46´ 56", ""),
+    ("N. 26˚74.526, W. 102˚09.117", ""),
     # the same axis twice
     ("lon 65.5795897, lon 31.5520628", ""),
 )
@@ -153,6 +163,7 @@ def test_the_language_of_a_page_is_its_wikipedia_edition_or_its_country() -> Non
     assert PT.language_of("https://www.beispiel.at/a") == "de"
     assert PT.language_of("https://www.exemple.fr/a") == "fr"
     assert PT.language_of("https://www.example.com/a") is None
+    assert PT.language_of("https://www.turismoperuano.com/a") == "es"
     assert PT.language_of("https://www.example.ch/a") is None
     assert PT.language_of("https://en.wikipedia.org/wiki/X") == "en"
     assert PT.language_of("") is None

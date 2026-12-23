@@ -7490,7 +7490,7 @@ WD1_CASES: list[Case] = [
     guard(
         "wd1: a replaced point moves more than a kilometre",
         FIELDS / "answers.py",
-        "    if answer.decision == REPLACE and distance <= KEEP_KM:",
+        "    if answer.decision == REPLACE and distance <= same:",
         "test_replace_moves_more_than_a_kilometre",
         FIELDS_ANSWER_TESTS,
     ),
@@ -8808,6 +8808,8 @@ CASES += WD5_CASES
 # ------------- lane wd5, the readers of a quote in another language (2026-10-09): dates, points, periods
 DATES = FIELDS / "dates.py"
 POINTS = FIELDS / "points.py"
+GRIDS = FIELDS / "grids.py"
+WORDS_TESTS = "tests/remediation/test_fields_words.py"
 PERIODS_PY = REPO / "pipeline/periods.py"
 DATES_TESTS = "tests/remediation/test_fields_dates.py"
 POINTS_TESTS = "tests/remediation/test_fields_points.py"
@@ -9081,6 +9083,60 @@ WD5L_CASES: list[Case] = [
         "    text = text",
         "test_a_quote_is_read_as_the_page_prints_it",
         POINTS_TESTS,
+    ),
+    Case(
+        "wd5l: a hemisphere is written with a full stop",
+        POINTS,
+        '    text = _HEMISPHERE_POINT.sub(r"\\g<letter>", text)',
+        "    text = text",
+        "test_a_quote_is_read_as_the_page_prints_it",
+        POINTS_TESTS,
+    ),
+    Case(
+        "wd5l: decimal minutes stand without their sign",
+        POINTS,
+        "    text = _UNSIGNED_MINUTES.sub(r\"\\g<minutes>'\", text)",
+        "    text = text",
+        "test_a_quote_is_read_as_the_page_prints_it",
+        POINTS_TESTS,
+    ),
+    Case(
+        "wd5l: seconds stand without their sign",
+        POINTS,
+        "    return _UNSIGNED_SECONDS.sub(r'\\g<seconds>\"', text)",
+        "    return text",
+        "test_a_quote_is_read_as_the_page_prints_it",
+        POINTS_TESTS,
+    ),
+    Case(
+        "wd5l: a Spanish y stands between the two values",
+        POINTS,
+        '    text = _SPANISH_AND.sub(", ", _ONE_LETTER.sub(one_letter, text))',
+        "    text = _ONE_LETTER.sub(one_letter, text)",
+        "test_a_quote_is_read_as_the_page_prints_it",
+        POINTS_TESTS,
+    ),
+    guard(
+        "wd5l: a host declares its language",
+        POINTS,
+        "    if host in _LANGUAGE_BY_HOST:",
+        "test_the_language_of_a_page_is_its_wikipedia_edition_or_its_country",
+        POINTS_TESTS,
+    ),
+    Case(
+        "wd5l: a Gauss-Krueger pair is read beside the UTM one",
+        GRIDS,
+        "    found = british or [*_utm(text, near), *_gauss_krueger(text)]",
+        "    found = british or _utm(text, near)",
+        "test_a_reference_is_read",
+        WORDS_TESTS,
+    ),
+    guard(
+        "wd5l: a Gauss-Krueger easting lies in its zone",
+        GRIDS,
+        "        if easting in _EASTINGS and north in _NORTHINGS:",
+        "test_a_reference_is_read",
+        WORDS_TESTS,
     ),
     Case(
         "wd5l: a country domain gives the language",

@@ -557,6 +557,10 @@ class TestTheGrids:
             ("19L 192420 8504473", (-13.5, -71.8), (-13.509, -71.8412)),
             ("8 181 271 N, 763 804 E, 227 m", (-16.4, -72.5), (-16.4356, -72.5296)),
             ("E 590271, N 8561137", (-13.0, -74.2), (-13.0121, -74.1674)),
+            ("Easting/Northing: 8522404, 4578685", (41.32, 45.27), (41.3420, 45.2664)),
+            ("4578685 8522404", (41.32, 45.27), (41.3420, 45.2664)),
+            ("R 4567890 H 5678901", (52.0, 13.0), (51.241, 12.971)),
+            ("R 4567890 H 5678901", (51.2, 22.0), (51.236, 21.971)),
         ],
     )
     def test_a_reference_is_read(self, text: str, near: tuple[float, float],
@@ -570,7 +574,13 @@ class TestTheGrids:
         assert north[0] == pytest.approx(37.04, abs=0.05) and south[0] < 0
 
     def test_two_references_or_none_are_refused(self) -> None:
-        for text in ("SP 78865 91693 and SE7060407233", "no reference", "H 1499 4161"):
+        for text in (
+            "SP 78865 91693 and SE7060407233",
+            "no reference",
+            "H 1499 4161",
+            "33522404, 4578685",  # no zone 33
+            "8922404, 4978685",  # no easting either way
+        ):
             with pytest.raises(A.Rejected):
                 G.nearest(text, (52.0, -1.0))
 

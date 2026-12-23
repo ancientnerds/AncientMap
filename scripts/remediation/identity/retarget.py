@@ -959,14 +959,14 @@ def check_target(
     page = target.source_url.value
     if _is_new(ctx) and target.name.value == ctx["name"]:
         cells["name"]["note"] = KEPT_NAME
-    elif not attested and A.cites(
-        target.name.quotes, page
-    ):  # only an item without an article (D83)
-        cells["name"]["note"] = (
-            f"{target.name.value!r} is the name {page} gives; {item} has no name in Latin letters"
-        )
     elif Q.normalise(target.name.value) in {Q.normalise(n) for n in attested}:
         cells["name"]["note"] = f"{target.name.value!r} is a name of {item}"
+    elif title is None and A.cites(target.name.quotes, page):
+        # an item without an article (D83) has no usual name of its own often enough: a label in another
+        # script, or a register's descriptor ("Round barrow on Hasting Hill, 230m west of ...")
+        cells["name"]["note"] = (
+            f"{target.name.value!r} is the name {page} gives; {item} does not carry it"
+        )
     else:
         shown = ", ".join(repr(n) for n in sorted(attested)[:8])
         raise Hold(

@@ -43,6 +43,7 @@ def main() -> int:
     parser.add_argument("--stage", required=True)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--links-of", metavar="SITE", help="names stages: this held site alone, on the links of today")
+    parser.add_argument("--round", help="only the answers of this round (an older question may have changed with its template)")
     args = parser.parse_args()
     known = specs()
     spec = known[args.stage]
@@ -66,6 +67,8 @@ def main() -> int:
         today = {s: {"qids": ext[s].get("wikidata_qid", []), "enwiki": ext[s].get("enwiki_title", [])} for s in decisions_left}
     for sid, d in sorted(decisions.items()):
         if d["status"] != R.HELD or d["reason"].startswith("shape:") or (args.links_of and sid not in today):
+            continue
+        if args.round and d["round"] != args.round:
             continue
         record = rounds[d["round"]]
         batch = next(b for b, sids in record.batches.items() if sid in sids)

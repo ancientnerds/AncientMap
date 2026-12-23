@@ -1,4 +1,4 @@
-"""Grid references as a point: OSGB and UTM (lane wd5s, campaign of 2026-12-21).
+"""Grid references as a point: OSGB, UTM and Gauss-Krueger (lane wd5s, campaign of 2026-12-21).
 
 British registers print an Ordnance Survey reference (`SE7060407233`, `SP 78865 91693`,
 `SJ 569 091`), Latin American and Mediterranean ones a UTM easting and northing (`19L 192420
@@ -12,7 +12,10 @@ such a site has. They are read here with `pyproj`:
   others. Every reading a quote allows is offered and `nearest` takes the one next to the point it is
   checked against: two readings of one pair lie hundreds of kilometres apart, so none can pass for
   the other within `answers.KEEP_KM`. The datum is read as WGS84: an older one (PSAD56, ED50) shifts
-  the point by a few hundred metres, less than that distance.
+  the point by a few hundred metres, less than that distance;
+* a Gauss-Krueger pair is two numbers of seven figures, the easting with its zone in front
+  (`8522404, 4578685`: zone 8). The zone is one of 6 degrees on Pulkovo 1942 (the former Soviet
+  Union and its neighbours) or, from 2 to 5, one of 3 degrees on the German datum: both are offered.
 
 The Irish grid (one letter) is not read.
 
@@ -50,6 +53,8 @@ _NUMBER = re.compile(r"(?<![\d.,])(\d{1,3}(?:[ .,'’]\d{3})+|\d+)(?:[.,]\d{1,2}
 #: Metres a UTM easting and northing can have; the smaller numbers beside them (an altitude, a zone)
 #: are neither.
 _EASTINGS, _NORTHINGS = range(100_000, 900_000), range(100_000, 10_000_000)
+#: The EPSG codes of a Gauss-Krueger zone: Pulkovo 1942 (28402 to 28432) and DHDN (31466 to 31469).
+_PULKOVO, _DHDN = {z: 28_400 + z for z in range(2, 33)}, {z: 31_464 + z for z in range(2, 6)}
 Candidate = tuple[float, float, float]
 
 
@@ -103,6 +108,21 @@ def _utm(text: str, near: tuple[float, float]) -> list[Candidate]:
     return out
 
 
+def _gauss_krueger(text: str) -> list[Candidate]:
+    metres = [int(re.sub(r"\D", "", found)) for found in _NUMBER.findall(text)]
+    metres = [value for value in metres if value >= 1_000_000]
+    if len(metres) != 2:
+        return []
+    out = []
+    for east, north in (metres, metres[::-1]):
+        zone, easting = divmod(east, 1_000_000)
+        if easting in _EASTINGS and north in _NORTHINGS:
+            for epsg in (codes[zone] for codes in (_PULKOVO, _DHDN) if zone in codes):
+                lon, lat = _to_degrees(epsg).transform(east, north)
+                out.append((lat, lon, 1.0))
+    return out
+
+
 def nearest(text: str, near: tuple[float, float]) -> Candidate:
     """`(lat, lon, step in metres)` of the one reference `text` holds, in the reading that lies
     next to `near`; `Rejected` when it holds none or more than one."""
@@ -110,9 +130,11 @@ def nearest(text: str, near: tuple[float, float]) -> Candidate:
     british = _osgb(text)
     if len(british) > 1:
         raise Rejected("grid-reference", f"{text!r} holds {len(british)} grid references, not one")
-    found = british or _utm(text, near)
+    found = british or [*_utm(text, near), *_gauss_krueger(text)]
     if not found:
-        raise Rejected("grid-reference", f"{text!r} holds no OSGB or UTM reference this reads")
+        raise Rejected(
+            "grid-reference", f"{text!r} holds no OSGB, UTM or Gauss-Krueger reference this reads"
+        )
     return min(found, key=lambda c: haversine_distance(c[0], c[1], near[0], near[1]))
 
 
@@ -124,7 +146,7 @@ def distance_km(text: str, value: tuple[float, float]) -> float:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="An OSGB or UTM reference in decimal degrees.")
+    parser = argparse.ArgumentParser(description="An OSGB, UTM or Gauss-Krueger reference in decimal degrees.")
     parser.add_argument("--near", required=True, help='the stored point, "lat, lon"')
     parser.add_argument("reference")
     args = parser.parse_args(argv)
