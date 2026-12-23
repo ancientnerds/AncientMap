@@ -915,8 +915,8 @@ CASES: list[Case] = [
     swap(
         "d58 export: the shown part carries the borderline flag",
         EXPORT,
-        '       coalesce({label_borderline_sql("u.")}, false) AS label_borderline\n',
-        "       false AS label_borderline\n",
+        '       coalesce({label_borderline_sql("u.")}, false) AS label_borderline,\n',
+        "       false AS label_borderline,\n",
         "test_the_window_in_the_shown_part_is_the_scope_lanes_own_rule",
         T_EXPORT,
     ),

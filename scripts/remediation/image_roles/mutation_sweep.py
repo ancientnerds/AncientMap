@@ -484,7 +484,7 @@ D17_CASES: list[Case] = [
     c(
         "d17: a site keeps sixty candidates",
         SEARCH,
-        "            candidates=out[:MAX_CANDIDATES],",
+        "            candidates=out[:keep],",
         "            candidates=out,",
         "test_a_site_keeps_sixty_candidates_and_names_the_rest",
         T_ROUTES,
@@ -868,10 +868,11 @@ D17_CASES: list[Case] = [
         "test_the_best_quality_wins_not_the_largest_file",
         T_ROLES,
     ),
-    g(
+    c(
         "d17: only a depicts is ranked",
         TARGETS,
-        '        if row.get("verdict") == CJ.DEPICTS:',
+        'if row.get("verdict") == CJ.DEPICTS and not',
+        "if not",
         "test_only_depicts_rows_are_ranked",
         T_ROLES,
     ),

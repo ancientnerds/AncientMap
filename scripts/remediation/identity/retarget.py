@@ -770,7 +770,8 @@ def parse_target(data: Any, ctx: Mapping[str, Any]) -> Target:
         Q.normalise(name.value) in Q.normalise(q["quote"]) for q in name.quotes
     ):
         raise AnswerError("target.name: a quote holds the name word for word")
-    if url.value == ctx["source_url"]:
+    # the record of a town cites the town's article; one that cites the site's own page already keeps it
+    if url.value == ctx["source_url"] and (title.value is not None or url.value.startswith(ENWIKI)):
         raise AnswerError("target.source_url: it is the record's current source_url")
     if not A.cites(url.quotes, url.value):
         raise AnswerError("target.source_url: a quote cites the page given")

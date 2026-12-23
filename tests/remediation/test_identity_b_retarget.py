@@ -976,6 +976,16 @@ class TestATargetWithoutAnItem:
         carried = got({"en": "Kydonia"})
         assert carried.data["target"]["name"]["note"] == "'Kydonia' is a name of Q200"
 
+    def test_the_record_s_own_scholarly_page_may_stay(self) -> None:
+        """Kilmashogue and El Oso: the record cited the monument's page while its item and article were the
+        village's, and the re-check refused the weaker page given instead (2026-12-23)."""
+        ctx = {**context(), "source_url": PAPER}
+        assert parse(answer(target=d83()), ctx).target.source_url.value == PAPER
+        town = WP + "Chania"
+        cell = {"value": town, "quotes": [q(town, "Chania")]}
+        with pytest.raises(RT.AnswerError, match="current source_url"):
+            parse(answer(target=d83(source_url=cell)), {**ctx, "source_url": town})
+
     def test_the_record_s_own_name_may_stay_and_the_re_check_is_asked_about_it(
         self, paper: Q.Library
     ) -> None:
