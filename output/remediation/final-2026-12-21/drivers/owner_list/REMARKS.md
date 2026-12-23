@@ -55,9 +55,10 @@ Nichts davon ist dringend. Es sind Beobachtungen der Prüfer, die zu keiner offe
 - Kein frei nutzbares Bild gefunden für Uxul, die Westmauern von Thessaloniki, das Mithräum von Tienen, Nixtun-Ch'ich', El Argar, Barranco León, Goyet, Swanborough Tump, Sacul, Chanhudaro, den Poseidontempel am Kap Tainaron, Pusilha, Blue Bell Hill, Great Casterton, Dorn und das Museum von Leptis Magna (`f1ec1e6c`).
 - Das Hauptbild von Mont'e Prama zeigt den Kopf einer Statue im Hochformat.
 - Das Bild von Tébessa ist schwach.
-- In der Galerie des Tempels Ramses' III. liegen Bilder von Medinet Habu.
 
 - Einzelne Bilder zeigen nicht die Fundstätte selbst: Chakdara (`9e91dedc`) das britische Fort von 1912, Costa Beck (`2f70b365`) einen Flussabschnitt 3,6 km weiter nördlich, Glastonbury Lake Village (`9f3c5cb7`) ein nachgebautes Haus von 1992, Heiligenberg (`dfed1a81`) vor allem den Turm von 1885. Bei Brandon Camp (`add7a025`) ist das Bild zweifelhaft.
+- Bei 338 Galeriebildern sagte nur einer der zwei Leser Nein. Sie bleiben sichtbar; die Listen stehen in `output/remediation/served_image/gallery-2026-12-23-*/SPLIT.jsonl`.
+- Sieben Bilddateien waren ganz schwarz, weil der Import durchsichtige Zeichnungen schwarz füllte (Carrowmore, Listoghil, Bølareinen, Haus des Sallust, Gran Pajatén, Orpington). Sie sind ausgeblendet; wer sie zurückhaben will, lädt sie von Commons mit weißem Grund neu.
 - Gårdstånga (`83abc4c8`): Alle 14 Galeriebilder zeigen nur die Pfarrkirche, keines den Hügel. Sie bleiben, weil der Text die Kirche als Teil des Ortes nennt.
 - Overton Hill (`f784a924`): Sechs Bilder zeigen The Sanctuary neben den Grabhügeln. Sie bleiben, weil beides auf demselben Hügel liegt.
 - Aphrodite-Tempel von Kassope (`12851166`) und Amphitheater von Salona (`0f7ccb2e`): Die meisten Galeriebilder zeigen andere Bauten derselben antiken Stadt. Sie bleiben.

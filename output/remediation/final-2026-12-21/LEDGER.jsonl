@@ -11636,3 +11636,5 @@
 {"aspect": "picture", "at": "2026-12-23T19:12:50+00:00", "by": "images", "evidence": {"path": "output/remediation/final-2026-12-21/drivers/images/evidence/d17-2026-12-23-s07.txt"}, "outcome": "no-source", "site_id": "5137c62f-7a51-4144-9ee1-9bd565b10bc8"}
 {"aspect": "picture", "at": "2026-12-23T19:12:50+00:00", "by": "images", "evidence": {"path": "output/remediation/final-2026-12-21/drivers/images/evidence/d17-2026-12-23-s07.txt"}, "outcome": "no-source", "site_id": "6f2ea7d4-4858-46e6-a24f-0c9d49109741"}
 {"aspect": "picture", "at": "2026-12-23T19:12:50+00:00", "by": "images", "evidence": {"path": "output/remediation/final-2026-12-21/drivers/images/evidence/d17-2026-12-23-s07.txt"}, "outcome": "no-source", "site_id": "756eef96-c792-4ecc-a998-b0eb2ee70e93"}
+{"aspect": "card", "at": "2026-12-23T19:52:09+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s124"}, "outcome": "fixed", "site_id": "4e2c28ed-7ff1-4e9c-9e59-e33b24783af4"}
+{"aspect": "card", "at": "2026-12-23T19:52:09+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s124"}, "outcome": "fixed", "site_id": "f921cb05-ab49-4bc9-b9a0-3dae48ee3e5a"}

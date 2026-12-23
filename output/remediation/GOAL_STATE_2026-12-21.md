@@ -8,10 +8,10 @@ Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 - **Galleries (P17, `drivers/images/gallery_check.py`)**: nobody had ever looked at the 39,398 gallery pictures. Two readers per place (the second only where the first named a picture; both must say no).
   Entries moved from a town (`gallery-2026-12-23-moved`): 130 hidden. 303 corrected entries (`-changed`): 1,148 hidden in 204 galleries. Random sample of 40 untouched galleries (`-sample`): 34 pictures in 11.
-  So every other gallery is read too: runs `gallery-2026-12-23-all1` to `-all5` (2,613 places, 34,374 pictures, 422 packets; list `C:/tmp/new/galfirst.txt`). After the fleet, per run:
-  `gallery_check.py second`, fleet over `second-pNN`, `plan` (`--hold ID,ID`), read the list, `write_gallery.sh RUN chunk-NNN`. Held: 12851166 (city of Kassope).
+  So every other gallery was read too: runs `gallery-2026-12-23-all1` to `-all5` (2,613 places, 34,374 pictures, 422 + 176 packets): 2,940 pictures hidden in 876 galleries, written, 0 deviations.
+  Seven files that are wholly black hidden as well (`-black`, `drivers/images/black_files.py`). Held: 12851166 (city of Kassope). DONE.
 - Pictures stage `s07`: 5 first pictures written, 9 sites closed as no-source.
-- **Cards** in work: `wb-shorts-v3i-2026-12-23` (11), `wb-shorts-v3j-2026-12-23` (El Oso, Pucará); text `wn-2026-12-23-zf` (Apliki). What again cannot be proven is closed by rule.
+- **Cards**: v3j written; `wb-shorts-v3i-2026-12-23` (8 of 11 with the judge), `wb-shorts-v3k-2026-12-23` (Beeley Moor, Three Brothers, High Peak: last try, then closed by rule). Text of Apliki written.
 - Then: nothing open, close-out, IndexNow, spot check 2 after the last write, evidence audit, owner list, clean-up, report. Restore drill of the day valid until 23:00 UTC.
 
 ## Earlier (2026-12-23 17:45 UTC)
