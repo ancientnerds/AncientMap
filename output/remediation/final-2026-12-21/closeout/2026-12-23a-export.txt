@@ -1,0 +1,9 @@
+[32m2026-12-23 22:38:51[0m | [1mINFO    [0m | [36mpipeline.utils.logging[0m:[36msetup_logging[0m:[36m57[0m - [1mLogging configured: level=INFO[0m
+INFO | api.routes.public_v1 | Public API: loaded 46 Seshat polities from ancient-nerds-map\src\data\seshat\polities.json
+WARNING | api.routes.vector_sync | [VECTOR-SYNC] Could not load persisted state (table may not exist yet): (psycopg2.OperationalError) connection to server at "localhost" (::1), port 5432 failed: Connection refused (0x0000274D/10061)
+	Is the server running on that host and accepting TCP/IP connections?
+connection to server at "localhost" (127.0.0.1), port 5432 failed: Connection refused (0x0000274D/10061)
+	Is the server running on that host and accepting TCP/IP connections?
+
+(Background on this error at: https://sqlalche.me/e/20/e3q8)
+INFO | mechanical.card_stats | export written: C:\PythonProjects\AncientMap\output\remediation\mechanical_card_stats\2026-12-23a\export\export.jsonl

@@ -11638,3 +11638,11 @@
 {"aspect": "picture", "at": "2026-12-23T19:12:50+00:00", "by": "images", "evidence": {"path": "output/remediation/final-2026-12-21/drivers/images/evidence/d17-2026-12-23-s07.txt"}, "outcome": "no-source", "site_id": "756eef96-c792-4ecc-a998-b0eb2ee70e93"}
 {"aspect": "card", "at": "2026-12-23T19:52:09+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s124"}, "outcome": "fixed", "site_id": "4e2c28ed-7ff1-4e9c-9e59-e33b24783af4"}
 {"aspect": "card", "at": "2026-12-23T19:52:09+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s124"}, "outcome": "fixed", "site_id": "f921cb05-ab49-4bc9-b9a0-3dae48ee3e5a"}
+{"aspect": "card", "at": "2026-12-23T20:28:44+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s125"}, "outcome": "fixed", "site_id": "1374c196-3e09-44d3-b2a8-ac326f6bd14c"}
+{"aspect": "card", "at": "2026-12-23T20:28:44+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s125"}, "outcome": "fixed", "site_id": "18911cb2-dff1-4d14-9110-de55c40706c0"}
+{"aspect": "card", "at": "2026-12-23T20:28:44+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s125"}, "outcome": "fixed", "site_id": "2cea8e97-21f2-4d79-95f3-c00ef69985eb"}
+{"aspect": "card", "at": "2026-12-23T20:28:44+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s125"}, "outcome": "fixed", "site_id": "58b67d2b-fb58-41b0-b7d3-16c36ca4507a"}
+{"aspect": "card", "at": "2026-12-23T20:28:44+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s125"}, "outcome": "fixed", "site_id": "5bb2f3b5-7bc6-4cf8-a3b4-cbb4b6e35595"}
+{"aspect": "card", "at": "2026-12-23T20:28:44+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s125"}, "outcome": "fixed", "site_id": "fac04898-9342-436f-8a58-df8061d72fcc"}
+{"aspect": "card", "at": "2026-12-23T21:37:43+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s126"}, "outcome": "fixed", "site_id": "0de3da9b-5aeb-45a2-8f72-31ac1ad74a13"}
+{"aspect": "card", "at": "2026-12-23T21:37:43+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s126"}, "outcome": "fixed", "site_id": "171c0658-fbad-43fd-9764-fa7b37c5ba28"}

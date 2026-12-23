@@ -1,0 +1,488 @@
+[32m2026-12-23 22:42:09[0m | [1mINFO    [0m | [36mpipeline.utils.logging[0m:[36msetup_logging[0m:[36m57[0m - [1mLogging configured: level=INFO[0m
+[32m2026-12-23 22:42:11[0m | [1mINFO    [0m | [36mpipeline.utils.logging[0m:[36msetup_logging[0m:[36m57[0m - [1mLogging configured: level=INFO[0m
+INFO | api.routes.public_v1 | Public API: loaded 46 Seshat polities from ancient-nerds-map\src\data\seshat\polities.json
+WARNING | api.routes.vector_sync | [VECTOR-SYNC] Could not load persisted state (table may not exist yet): (psycopg2.OperationalError) connection to server at "localhost" (::1), port 5432 failed: Connection refused (0x0000274D/10061)
+	Is the server running on that host and accepting TCP/IP connections?
+connection to server at "localhost" (127.0.0.1), port 5432 failed: Connection refused (0x0000274D/10061)
+	Is the server running on that host and accepting TCP/IP connections?
+
+(Background on this error at: https://sqlalche.me/e/20/e3q8)
+=== before ===
+                                                                                                  metric                                                                                                   | value 
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------
+ card_stats rows of tier 1                                                                                                                                                                                 | 337
+ card_stats rows of tier 2                                                                                                                                                                                 | 1670
+ card_stats rows of tier 3                                                                                                                                                                                 | 2607
+ card_stats rows of tier 4                                                                                                                                                                                 | 371
+ card_stats rows of tier 5                                                                                                                                                                                 | 19
+ card_stats rows whose total_power is not the sum of the five stats                                                                                                                                        | 0
+ curated rows whose card_stats civilization differs from the site country                                                                                                                                  | 3
+ curated sites                                                                                                                                                                                             | 5041
+ curated sites without a card_stats row                                                                                                                                                                    | 0
+ journal rows for the rollback stamp                                                                                                                                                                       | 0
+ journal rows for this run on non-curated rows                                                                                                                                                             | 0
+ journal rows for this run outside card_stats.(antiquity, fortification, cultural_influence, mystery, legacy, total_power, rarity_score, rarity_tier, category_group, civilization, empires, empire_count) | 0
+ journal rows for this run stamp                                                                                                                                                                           | 0
+ journal rows for this run whose row is not a card_stats row                                                                                                                                               | 0
+ journal rows for this run with a site_id_ref of another site                                                                                                                                              | 0
+ journal rows for this test id                                                                                                                                                                             | 58135
+
+
+column          rows  value
+antiquity         37  0
+antiquity        272  1
+antiquity        146  10
+antiquity        119  2
+antiquity        882  3
+antiquity        874  4
+antiquity        868  5
+antiquity        765  6
+antiquity        459  7
+antiquity        385  8
+antiquity        234  9
+category_group   507  Burial & Death
+category_group   827  Fortifications
+category_group   212  Infrastructure
+category_group   377  Megalithic
+category_group   506  Monuments
+category_group   144  Other
+category_group   463  Religious
+category_group   399  Rock & Cave
+category_group  1525  Settlements
+category_group    37  unknown
+category_group    44  Water & Ports
+civilization    1054  England
+civilization     106  Germany
+civilization      16  Netherlands
+civilization     113  Portugal
+civilization     282  Spain
+civilization     118  Wales
+cultural_influence   37  0
+cultural_influence 1911  10
+cultural_influence  202  3
+cultural_influence   62  4
+cultural_influence  361  5
+cultural_influence  494  6
+cultural_influence  977  7
+cultural_influence  587  8
+cultural_influence  405  9
+empire_count    3787  0
+empire_count    1090  1
+empire_count       1  10
+empire_count       3  11
+empire_count       2  13
+empire_count      83  2
+empire_count      23  3
+empire_count      21  4
+empire_count       8  5
+empire_count       8  6
+empire_count       5  7
+empire_count       5  8
+empire_count       5  9
+empires         3787  []
+empires           74  ["achaemenid"]
+empires            1  ["achaemenid", "byzantine", "roman", "egyptian"]
+empires           12  ["achaemenid", "egyptian"]
+empires            1  ["achaemenid", "greek", "byzantine", "roman", "babylonian", "hittite", "akkadian", "macedonian", "egyptian"]
+empires            8  ["achaemenid", "greek", "byzantine", "roman", "macedonian", "egyptian"]
+empires            1  ["achaemenid", "seleucid", "parthian", "greek", "sassanid", "macedonian", "egyptian"]
+empires            6  ["assyrian"]
+empires            2  ["assyrian", "achaemenid", "greek", "byzantine", "sassanid", "roman", "babylonian", "hittite", "akkadian", "macedonian", "egyptian"]
+empires            1  ["assyrian", "achaemenid", "greek", "byzantine", "sassanid", "roman", "babylonian", "hittite", "macedonian", "egyptian"]
+empires            3  ["assyrian", "achaemenid", "greek", "byzantine", "sassanid", "roman", "macedonian", "egyptian"]
+empires            5  ["assyrian", "achaemenid", "parthian", "sassanid", "roman"]
+empires            1  ["assyrian", "achaemenid", "seleucid", "byzantine", "sassanid", "roman", "babylonian", "hittite", "egyptian"]
+empires            1  ["assyrian", "achaemenid", "seleucid", "greek", "byzantine", "roman", "hittite", "macedonian", "egyptian"]
+empires            2  ["aztec"]
+empires            4  ["byzantine"]
+empires            6  ["byzantine", "carthaginian", "roman"]
+empires            6  ["byzantine", "carthaginian", "roman", "phoenician"]
+empires           26  ["byzantine", "roman"]
+empires            1  ["byzantine", "sassanid"]
+empires            4  ["carolingian"]
+empires            5  ["carolingian", "byzantine", "roman"]
+empires            5  ["carolingian", "byzantine", "roman", "etruscan"]
+empires           28  ["carolingian", "roman"]
+empires           17  ["carthaginian"]
+empires            2  ["carthaginian", "roman"]
+empires           60  ["egyptian"]
+empires            2  ["etruscan"]
+empires          127  ["greek"]
+empires            1  ["greek", "byzantine", "roman"]
+empires            3  ["greek", "byzantine", "roman", "macedonian"]
+empires            2  ["greek", "macedonian"]
+empires            1  ["greek", "macedonian", "egyptian"]
+empires            2  ["gupta", "indus_valley", "maurya"]
+empires            1  ["gupta", "kush", "achaemenid", "greek", "kushan", "indus_valley", "maurya", "macedonian"]
+empires            5  ["han"]
+empires          107  ["inca"]
+empires            2  ["kush", "achaemenid", "greek", "kushan", "maurya", "macedonian", "egyptian"]
+empires           14  ["macedonian"]
+empires            6  ["maurya"]
+empires           48  ["maya"]
+empires            5  ["minoan"]
+empires            1  ["mitanni", "assyrian", "achaemenid", "seleucid", "parthian", "greek", "byzantine", "sassanid", "roman", "babylonian", "akkadian", "macedonian", "egyptian"]
+empires           11  ["mycenaean"]
+empires            1  ["mycenaean", "achaemenid"]
+empires            8  ["mycenaean", "byzantine", "roman"]
+empires            5  ["mycenaean", "greek", "byzantine", "roman"]
+empires            3  ["mycenaean", "greek", "byzantine", "roman", "minoan"]
+empires            7  ["parthian"]
+empires            2  ["parthian", "sassanid"]
+empires          559  ["roman"]
+empires            3  ["sassanid"]
+empires            8  ["seleucid"]
+empires            1  ["zapotec"]
+fortification     37  0
+fortification    827  10
+fortification    906  2
+fortification    607  3
+fortification     44  4
+fortification   1525  5
+fortification    212  6
+fortification    506  7
+fortification    377  8
+legacy            37  0
+legacy          4750  1
+legacy           254  4
+mystery           37  0
+mystery          866  1
+mystery          119  10
+mystery          188  2
+mystery          494  3
+mystery          805  4
+mystery          679  5
+mystery          995  6
+mystery          422  7
+mystery          306  8
+mystery          130  9
+rarity_score      37  0
+rarity_score       5  11
+rarity_score       3  12
+rarity_score      40  13
+rarity_score       2  14
+rarity_score      51  15
+rarity_score       8  16
+rarity_score     201  17
+rarity_score      40  18
+rarity_score      44  19
+rarity_score      52  20
+rarity_score     178  21
+rarity_score      38  22
+rarity_score     227  23
+rarity_score     102  24
+rarity_score     352  25
+rarity_score     202  26
+rarity_score      93  27
+rarity_score     158  28
+rarity_score     184  29
+rarity_score     137  30
+rarity_score     194  31
+rarity_score     306  32
+rarity_score     116  33
+rarity_score     318  34
+rarity_score     182  35
+rarity_score     138  36
+rarity_score     250  37
+rarity_score     174  38
+rarity_score      48  39
+rarity_score     413  40
+rarity_score      74  41
+rarity_score      38  42
+rarity_score     158  43
+rarity_score      61  44
+rarity_score      18  45
+rarity_score     119  46
+rarity_score      29  47
+rarity_score      12  48
+rarity_score      63  49
+rarity_score      25  50
+rarity_score       8  51
+rarity_score      45  52
+rarity_score       8  53
+rarity_score       2  54
+rarity_score      26  55
+rarity_score       3  56
+rarity_score       1  57
+rarity_score       8  58
+rarity_score       4  59
+rarity_score       8  61
+rarity_score       6  64
+rarity_score       4  67
+rarity_score      27  9
+rarity_tier       37  0
+rarity_tier      337  1
+rarity_tier     1670  2
+rarity_tier     2607  3
+rarity_tier      371  4
+rarity_tier       19  5
+total_power       37  0
+total_power       14  14
+total_power       23  15
+total_power       64  16
+total_power       70  17
+total_power      218  18
+total_power      229  19
+total_power      255  20
+total_power      524  21
+total_power      399  22
+total_power      521  23
+total_power      398  24
+total_power      375  25
+total_power      401  26
+total_power      322  27
+total_power      359  28
+total_power      224  29
+total_power      192  30
+total_power      170  31
+total_power      106  32
+total_power       38  33
+total_power       52  34
+total_power       26  35
+total_power        7  36
+total_power        9  37
+total_power        6  38
+total_power        2  39NOTICE:  card_stats recompute: 7598 of 7598 planned cell(s) changed and journalled over 1832 curated site(s)
+
+
+=== the write ===
+BEGIN
+SET
+SET
+CREATE TABLE
+INSERT 0 7598
+DO
+COMMIT
+                                  metric                                  | value 
+--------------------------------------------------------------------------+-------
+ journal rows for this run stamp                                          | 7598
+ curated sites                                                            | 5041
+ planned rows now holding the new value                                   | 7598
+ curated rows whose card_stats civilization differs from the site country | 0
+ journal rows for this test id                                            | 65733
+(5 rows)
+
+
+=== after ===
+                                                                                                  metric                                                                                                   | value 
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------
+ card_stats rows of tier 1                                                                                                                                                                                 | 366
+ card_stats rows of tier 2                                                                                                                                                                                 | 1675
+ card_stats rows of tier 3                                                                                                                                                                                 | 2606
+ card_stats rows of tier 4                                                                                                                                                                                 | 377
+ card_stats rows of tier 5                                                                                                                                                                                 | 17
+ card_stats rows whose total_power is not the sum of the five stats                                                                                                                                        | 0
+ curated rows whose card_stats civilization differs from the site country                                                                                                                                  | 0
+ curated sites                                                                                                                                                                                             | 5041
+ curated sites without a card_stats row                                                                                                                                                                    | 0
+ journal rows for the rollback stamp                                                                                                                                                                       | 0
+ journal rows for this run on non-curated rows                                                                                                                                                             | 0
+ journal rows for this run outside card_stats.(antiquity, fortification, cultural_influence, mystery, legacy, total_power, rarity_score, rarity_tier, category_group, civilization, empires, empire_count) | 0
+ journal rows for this run stamp                                                                                                                                                                           | 7598
+ journal rows for this run whose row is not a card_stats row                                                                                                                                               | 0
+ journal rows for this run with a site_id_ref of another site                                                                                                                                              | 0
+ journal rows for this test id                                                                                                                                                                             | 65733
+
+
+column          rows  value
+antiquity        301  1
+antiquity        160  10
+antiquity        138  2
+antiquity        901  3
+antiquity        904  4
+antiquity        641  5
+antiquity        816  6
+antiquity        491  7
+antiquity        421  8
+antiquity        268  9
+category_group   532  Burial & Death
+category_group   869  Fortifications
+category_group   220  Infrastructure
+category_group   376  Megalithic
+category_group   466  Monuments
+category_group    85  Other
+category_group   492  Religious
+category_group   403  Rock & Cave
+category_group  1552  Settlements
+category_group    46  Water & Ports
+civilization    1053  England
+civilization     105  Germany
+civilization      17  Netherlands
+civilization     114  Portugal
+civilization     281  Spain
+civilization     119  Wales
+cultural_influence 1876  10
+cultural_influence  179  3
+cultural_influence   79  4
+cultural_influence  417  5
+cultural_influence  446  6
+cultural_influence  967  7
+cultural_influence  662  8
+cultural_influence  410  9
+empire_count    3950  0
+empire_count    1000  1
+empire_count       2  11
+empire_count       1  13
+empire_count      45  2
+empire_count      11  3
+empire_count      13  4
+empire_count       6  5
+empire_count       5  6
+empire_count       3  7
+empire_count       3  8
+empire_count       2  9
+empires         3950  []
+empires           75  ["achaemenid"]
+empires           11  ["achaemenid", "egyptian"]
+empires            5  ["achaemenid", "greek", "byzantine", "roman", "macedonian", "egyptian"]
+empires            6  ["assyrian"]
+empires            1  ["assyrian", "achaemenid", "greek", "byzantine", "sassanid", "roman", "babylonian", "hittite", "akkadian", "macedonian", "egyptian"]
+empires            2  ["assyrian", "achaemenid", "greek", "byzantine", "sassanid", "roman", "macedonian", "egyptian"]
+empires            3  ["assyrian", "achaemenid", "parthian", "sassanid", "roman"]
+empires            1  ["aztec"]
+empires            7  ["byzantine"]
+empires            1  ["byzantine", "carthaginian", "roman"]
+empires            5  ["byzantine", "carthaginian", "roman", "phoenician"]
+empires           15  ["byzantine", "roman"]
+empires            3  ["carolingian"]
+empires            3  ["carolingian", "byzantine", "roman"]
+empires            3  ["carolingian", "byzantine", "roman", "etruscan"]
+empires            9  ["carolingian", "roman"]
+empires           18  ["carthaginian"]
+empires           63  ["egyptian"]
+empires            3  ["etruscan"]
+empires          132  ["greek"]
+empires            2  ["greek", "byzantine", "roman", "macedonian"]
+empires            1  ["greek", "macedonian"]
+empires            2  ["greek", "macedonian", "egyptian"]
+empires            1  ["gupta", "indus_valley", "maurya"]
+empires            3  ["han"]
+empires           78  ["inca"]
+empires            1  ["indus_valley"]
+empires            1  ["kush", "achaemenid", "greek", "kushan", "maurya", "macedonian", "egyptian"]
+empires           13  ["macedonian"]
+empires            7  ["maurya"]
+empires           48  ["maya"]
+empires            4  ["minoan"]
+empires           10  ["mycenaean"]
+empires            1  ["mycenaean", "achaemenid", "greek", "byzantine", "roman"]
+empires            4  ["mycenaean", "byzantine", "roman"]
+empires            2  ["mycenaean", "greek", "byzantine", "roman"]
+empires            2  ["mycenaean", "greek", "byzantine", "roman", "minoan"]
+empires            7  ["parthian"]
+empires            1  ["qin"]
+empires          483  ["roman"]
+empires            5  ["sassanid"]
+empires           10  ["seleucid"]
+empires            2  ["zapotec"]
+fortification    869  10
+fortification    935  2
+fortification    577  3
+fortification     46  4
+fortification   1552  5
+fortification    220  6
+fortification    466  7
+fortification    376  8
+legacy          4809  1
+legacy           232  4
+mystery          918  1
+mystery          124  10
+mystery          174  2
+mystery          420  3
+mystery          893  4
+mystery          741  5
+mystery          865  6
+mystery          442  7
+mystery          320  8
+mystery          144  9
+rarity_score       8  11
+rarity_score       4  12
+rarity_score      57  13
+rarity_score       4  14
+rarity_score      57  15
+rarity_score      13  16
+rarity_score     196  17
+rarity_score      34  18
+rarity_score      50  19
+rarity_score      54  20
+rarity_score     182  21
+rarity_score      54  22
+rarity_score     198  23
+rarity_score      90  24
+rarity_score     381  25
+rarity_score     214  26
+rarity_score      85  27
+rarity_score     131  28
+rarity_score     202  29
+rarity_score     164  30
+rarity_score     177  31
+rarity_score     269  32
+rarity_score     123  33
+rarity_score     345  34
+rarity_score     183  35
+rarity_score     137  36
+rarity_score     269  37
+rarity_score     166  38
+rarity_score      65  39
+rarity_score     370  40
+rarity_score      66  41
+rarity_score      38  42
+rarity_score     164  43
+rarity_score      70  44
+rarity_score      21  45
+rarity_score     136  46
+rarity_score      26  47
+rarity_score      19  48
+rarity_score      64  49
+rarity_score      19  50
+rarity_score       4  51
+rarity_score      50  52
+rarity_score       8  53
+rarity_score       1  54
+rarity_score      16  55
+rarity_score       1  56
+rarity_score       1  57
+rarity_score       8  58
+rarity_score       3  59
+rarity_score       1  60
+rarity_score       5  61
+rarity_score       1  63
+rarity_score       7  64
+rarity_score       2  67
+rarity_score      27  9
+rarity_tier      366  1
+rarity_tier     1675  2
+rarity_tier     2606  3
+rarity_tier      377  4
+rarity_tier       17  5
+total_power       17  14
+total_power       21  15
+total_power       72  16
+total_power       98  17
+total_power      210  18
+total_power      207  19
+total_power      244  20
+total_power      507  21
+total_power      416  22
+total_power      509  23
+total_power      377  24
+total_power      438  25
+total_power      397  26
+total_power      344  27
+total_power      356  28
+total_power      221  29
+total_power      189  30
+total_power      161  31
+total_power       97  32
+total_power       51  33
+total_power       63  34
+total_power       22  35
+total_power       13  36
+total_power        4  37
+total_power        6  38
+total_power        1  39
+  journal rows for this run stamp: 7598
+  planned rows now holding the planned new value: 7598
+  planned rows with no journal row for this run stamp: 0
+  journal rows for this run outside card_stats.(antiquity, fortification, cultural_influence, mystery, legacy, total_power, rarity_score, rarity_tier, category_group, civilization, empires, empire_count): 0
+APPLY OK: the read-back matches the plan, row for row

@@ -1,0 +1,33 @@
+[32m2026-12-23 22:39:15[0m | [1mINFO    [0m | [36mpipeline.utils.logging[0m:[36msetup_logging[0m:[36m57[0m - [1mLogging configured: level=INFO[0m
+INFO | api.routes.public_v1 | Public API: loaded 46 Seshat polities from ancient-nerds-map\src\data\seshat\polities.json
+WARNING | api.routes.vector_sync | [VECTOR-SYNC] Could not load persisted state (table may not exist yet): (psycopg2.OperationalError) connection to server at "localhost" (::1), port 5432 failed: Connection refused (0x0000274D/10061)
+	Is the server running on that host and accepting TCP/IP connections?
+connection to server at "localhost" (127.0.0.1), port 5432 failed: Connection refused (0x0000274D/10061)
+	Is the server running on that host and accepting TCP/IP connections?
+
+(Background on this error at: https://sqlalche.me/e/20/e3q8)
+{
+ "cells": 7598,
+ "cells:antiquity": 520,
+ "cells:category_group": 255,
+ "cells:civilization": 3,
+ "cells:cultural_influence": 436,
+ "cells:empire_count": 263,
+ "cells:empires": 270,
+ "cells:fortification": 243,
+ "cells:legacy": 155,
+ "cells:mystery": 1374,
+ "cells:rarity_score": 1714,
+ "cells:rarity_tier": 614,
+ "cells:total_power": 1751,
+ "changed_rows": 1832,
+ "changed_rows_on_journalled_sites": 1825,
+ "counterfactual_cells_compared": 59472,
+ "counterfactual_cells_differing": 0,
+ "counterfactual_journal_rows_undone": 7867,
+ "counterfactual_sites_added_since_basis": 37,
+ "curated_rows": 5041,
+ "recomputed_rows": 5011,
+ "skipped": 79
+}
+rarity_tier moves: {"0->1": 7, "0->2": 18, "0->3": 11, "0->4": 1, "1->2": 30, "1->3": 2, "2->1": 48, "2->3": 153, "2->4": 5, "3->1": 6, "3->2": 160, "3->4": 79, "3->5": 1, "4->2": 3, "4->3": 79, "4->5": 4, "5->4": 7}
