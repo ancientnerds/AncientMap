@@ -129,6 +129,47 @@ def test_the_latest_round_counts_and_opens_a_closed_aspect_again() -> None:
     assert points(live_site(A), [first, review(A, 2)], []) == []
 
 
+def test_a_finding_of_the_second_look_is_open_until_a_later_row_closes_it() -> None:
+    first, after = review(A, card=WRONG), "2026-12-23T12:00:00+00:00"
+    second = {"site_id": A, "at": after, "aspects": {"card": {"status": "unclear", "detail": "y"}}}
+
+    def kinds(*ledger: dict[str, Any]) -> list[tuple[str, str]]:
+        found = G.open_points(live(live_site(A)), [first], ledger, [second])
+        return [(point.aspect, point.kind) for point in found]
+
+    assert points(live_site(A), [first], [closing("fixed")]) == []
+    assert kinds(closing("fixed")) == [("card", G.UNCLEAR)]
+    assert kinds(closing("fixed", at="2026-12-23T13:00:00+00:00")) == []
+    # what it does not name keeps the word of the review
+    nothing = {**second, "aspects": {}}
+    assert [p.kind for p in G.open_points(live(live_site(A)), [first], [], [nothing])] == [G.WRONG]
+    assert G.open_points(live(live_site(A)), [review(A)], [], [nothing]) == []
+
+
+def test_the_time_that_counts_is_that_of_the_finding(tmp_path: Path) -> None:
+    after = "2026-12-23T12:00:00+00:00"
+    second = {"site_id": A, "at": after, "aspects": {"card": WRONG}}
+    folder = tmp_path / "campaign"
+    (folder / "review").mkdir(parents=True)
+    (folder / "second").mkdir()
+    common.write_jsonl(folder / G.REVIEW, [review(A, name=WRONG)])
+    common.write_jsonl(folder / G.SECOND, [second])
+    (tmp_path / "x").write_text("nothing found", encoding="utf-8")
+
+    def close(aspect: str, at: str) -> dict[str, Any]:
+        rows = [closing("owner", aspect, at=at)]
+        return G.close(folder, rows, root=tmp_path, read=lambda _: [], clock=lambda: NOW)
+
+    assert "closes nothing" in close("card", LATER)["problems"][0]
+    assert close("name", LATER)["appended"] == 1
+    assert close("card", "2026-12-23T12:00:01+00:00")["appended"] == 1
+
+
+def test_a_second_look_at_a_site_nobody_reviewed_is_refused() -> None:
+    with pytest.raises(G.GoalError, match="no review row"):
+        G.standing([review(A)], [{"site_id": B, "at": LATER, "aspects": {}}])
+
+
 def test_scope_and_duplicate_findings_are_open_and_a_retired_twin_closes_its_own() -> None:
     out = {"status": "out", "detail": "x"}
     same = {"status": "same_place", "of": B, "detail": "x"}
@@ -375,11 +416,8 @@ def test_only_a_write_to_what_was_judged_fixes_it(
 ) -> None:
     found = {"status": "wrong", "detail": "x"} if part is None else {**WRONG, "part": part}
     row = closing("fixed", aspect, evidence={"run_stamp": "cards-1"})
-    proven = {
-        name
-        for name, cell in CELLS.items()
-        if G.prove_fixed(row, review(A, **{aspect: found}), [cell]) is None
-    }
+    judged = G.standing([review(A, **{aspect: found})])[A]
+    proven = {name for name, cell in CELLS.items() if G.prove_fixed(row, judged, [cell]) is None}
     assert proven == fixed_by
 
 

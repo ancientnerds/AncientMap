@@ -1,0 +1,382 @@
+"""P8, the second look: what a page says, held against the site's articles in OTHER languages (spot check 1, 2026-12-23).
+
+    S=output/remediation/final-2026-12-21/drivers/second/second_look.py; RUN=output/remediation/final-2026-12-21/second
+    $PY $S list   --run RUN --snapshot SNAPSHOT.jsonl --lanes W,L,N [--sites FILE]   # RUN/SITES.jsonl, what there is to read
+    $PY $S fetch  --run RUN                                                          # the articles still missing (1 a second)
+    $PY $S build  --run RUN --handoff H --snapshot S [--group 12] [--first N] [--ready] [--after H0 ...]   # H-packets/pNNN.txt
+        # --ready: only sites whose articles are all on disk; --after: not the sites an earlier handoff asks
+    $PY $S check  --run RUN --handoff H --packet p001
+    $PY $S record --run RUN --handoff H --packet p001 --answered-by AGENT --model claude-opus-5-6
+    $PY $S import --run RUN --handoff H                                              # RUN/REVIEW.jsonl, the shape of the site review
+
+The site review judged every page against its own sources, for most sites one English article. The first spot check found what
+that cannot show: a mistake of that article. The article in the language of the country, or the fullest one in another, often
+knows better. A finding needs a quote the code finds in such an article (or on a page the agent read through the page server).
+Only findings are written; what no other article contradicts is not touched. The run is a review of its own: `goal_status.py`
+counts its findings beside those of the first round, and the repair lanes read its REVIEW.jsonl like the first one.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import time
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path("C:/PythonProjects/AncientMap")
+sys.path[:0] = [str(ROOT / "scripts/remediation"), str(ROOT)]
+import opus_handoff as OH  # noqa: E402
+import roles as RO  # noqa: E402
+import web_store as WS  # noqa: E402
+from bcases.collect import api_json  # noqa: E402
+from fields import harvest as HV  # noqa: E402
+from identity import common  # noqa: E402
+from opus_audit import quotes as Q  # noqa: E402
+from phase4.wc4 import checked_sentences  # noqa: E402
+from run_files import now  # noqa: E402
+from site_review import packet as P  # noqa: E402
+from site_review import questions as QU  # noqa: E402
+
+HARVEST = ROOT / "output/remediation/fields/wd5s/harvest-2026-12-23c"
+STAGE, ROLE, PROMPT_ID = "second-look", "site_reviewer", "second-look-v1"
+#: Read besides `harvest.READ_LANGS`; kept in the run's own directory.
+MORE_LANGS = ("ar", "fa", "he", "ja", "zh", "ko", "ka", "hy", "az", "sq", "eu", "gl", "cy", "be")
+LANGS = (*HV.READ_LANGS, *MORE_LANGS)
+DENSE = frozenset({"ar", "fa", "he", "ja", "zh", "ko", "ka", "hy", "ru", "uk", "bg", "sr", "mk", "el", "be"})
+HOME = {
+    "Greece": "el", "Cyprus": "el tr", "Peru": "es", "Spain": "es ca", "Italy": "it", "Türkiye": "tr de", "France": "fr", "Mexico": "es", "Egypt": "de ar",
+    "Portugal": "pt", "Germany": "de", "Bulgaria": "bg", "Guatemala": "es", "Serbia": "sr", "Croatia": "hr", "Malta": "it", "Ukraine": "uk", "Azerbaijan": "az ru",
+    "Sweden": "sv", "Algeria": "fr ar", "Denmark": "da", "Greenland": "da", "Saudi Arabia": "ar", "Iraq": "de ar", "Belize": "es", "Georgia": "ka ru",
+    "Albania": "sq", "Kosovo": "sq sr", "Lebanon": "fr ar", "Poland": "pl", "Switzerland": "de fr", "Israel": "he", "Palestine": "he ar", "Iran": "fa de",
+    "North Macedonia": "mk", "Austria": "de", "Armenia": "hy ru", "Tunisia": "fr ar", "Bolivia": "es", "South Korea": "ko", "Netherlands": "nl",
+    "Kazakhstan": "ru", "Syria": "de ar", "Jordan": "de ar", "Norway": "no", "Bahrain": "ar", "Belgium": "nl fr", "Indonesia": "id", "Honduras": "es",
+    "Finland": "fi sv", "Chile": "es", "Taiwan": "zh", "North Korea": "ko", "China": "zh", "Libya": "it ar", "Bosnia and Herzegovina": "bs sr", "Panama": "es",
+    "Morocco": "fr ar", "Slovakia": "sk", "Mongolia": "ru", "Romania": "ro", "Hungary": "hu", "Czechia": "cs", "Slovenia": "sl", "Montenegro": "sr", "Moldova": "ro",
+    "Russia": "ru", "Uzbekistan": "ru", "Turkmenistan": "ru", "Tajikistan": "ru", "Kyrgyzstan": "ru", "Japan": "ja", "Colombia": "es", "Ecuador": "es",
+    "Argentina": "es", "Brazil": "pt", "Costa Rica": "es", "El Salvador": "es", "Nicaragua": "es", "Cuba": "es", "Venezuela": "es", "Wales": "cy", "Sudan": "de ar",
+    "Yemen": "ar de", "Oman": "ar de", "United Arab Emirates": "ar", "Kuwait": "ar", "Qatar": "ar", "Belarus": "be ru", "Cambodia": "fr de", "Laos": "fr", "Vietnam": "fr",
+}  # fmt: skip
+THEN = ("de", "fr", "es", "it", "ru", "nl", "pt", "pl", "ca", "sv", "uk", "cs", "tr", "hu", "da", "no", "fi")
+ARTICLES, WIDE, DENSE_WIDE = 2, 4200, 2600
+WHERE = {"description": QU.SENTENCE_WHY, "card": QU.CLAIM_WHY}
+ASPECTS = ("description", "card", "period", "location", "site_type", "name", "identity")
+YEARS = re.compile(r"\d{3,4}|\b[IVX]{1,5}\b|a\. ?C|v\. ?Chr|av\. J|ante|до н|пр\. ?н|π\.Χ|MÖ|Jh|siglo|secolo|siècle|siecle|століт|столет|век", re.I)
+WORD = re.compile(r"[^\W_]{4,}|\d+")
+
+RULES = """You are agent {packet} of the Ancient Nerds second look (role {role}). {n} site pages were written from English sources, for most of them one English Wikipedia article. For every page this file prints what it says and the site's articles in other languages. Find what the page gets WRONG: the slips of the English article that another source shows.
+
+HOW TO JUDGE
+- Read each page sentence by sentence against the other articles: dates and centuries, numbers and measures, who and by whom, where (region, side of the river, distance), which material, what kind of place, what was found, what still stands, "first", "largest", "only".
+- A finding needs a QUOTE: words copied exactly from an article printed here (in its language), at least 8 characters, no "..." inside, or from a page you read yourself. The code looks it up.
+- "wrong": the other source contradicts the page and is the better witness (more precise, local, cites the excavation, or common sense and the page's own words side with it). "unclear": two sources of the same weight disagree and the page states one of them as settled.
+- NOT a finding: something the page leaves out; another spelling; rounding, or a measure within about 10 %; a more precise date that fits the page's; an article that plainly is about another place, the modern town or a wider area (say so under identity only when the page's own item is the wrong one); your own knowledge without a quote.
+- period: the page shows a band. Report it when the other article puts the BEGINNING of the place (first building, first settlement) into another band, or when the page shows "(empty)" and the article dates the place. "right" is then the start year, BC negative (a century or epoch by its first year).
+- location: report it when the article gives a point or place more than about 1 km from the page's point (its infobox is not printed; words such as "13 km south-west of X" are).
+- Expect about one page in six to have a finding. An invented finding costs a repair run and may damage a right page; a missed one stays online.
+- When a contradiction matters and the printed articles do not settle it, you may read pages: at most {calls} for this whole file, {py} -X utf8 scripts/remediation/web_store.py read --url URL --find 'WORDS'. Never cite ancientnerds.com.
+
+ANSWER: one JSON list with one object per site, in the order of the file:
+[{{"site_id": "...", "findings": []}},
+ {{"site_id": "...", "findings": [
+   {{"aspect": "description", "n": 3, "status": "wrong", "why": "contradicted", "quote": "situé dans l'ouest de la Serbie", "source": "fr", "right": "Mount Cer lies in western Serbia", "detail": "The page says central Serbia."}},
+   {{"aspect": "card", "claim": "in central Serbia", "status": "wrong", "why": "contradicted", "quote": "...", "source": "fr", "right": "...", "detail": "..."}},
+   {{"aspect": "period", "status": "wrong", "right": -900, "quote": "...", "source": "it", "detail": "..."}}]}}]
+aspect: description (with "n", the number of the sentence) | card (with "claim", words copied from the card) | period | location | site_type | name | identity.
+why (description, card): contradicted | hedge_lost (the page states as settled what is a guess or a dispute) | other_place (it tells of another place) | {more}.
+source: the language code printed over the article, or the address of a page you read. right: what is right, in English. detail: one short sentence.
+
+STEPS (from C:/PythonProjects/AncientMap)
+1. Write the whole list with one script to {scratch}/answers.json
+2. {py} -X utf8 {me} check --run {run} --handoff {handoff} --packet {packet}
+3. Mend the shape it names, never drop a true finding for it; then {py} -X utf8 {me} record --run {run} --handoff {handoff} --packet {packet} --answered-by {packet} --model claude-opus-5-6
+Then end with one line: how many findings, and anything the next step must know."""
+
+
+def rows(path: Path) -> list[dict]:
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+def text_path(run: Path, lang: str, qid: str) -> Path:
+    if lang in HV.READ_LANGS and (kept := HARVEST / "wikis" / lang / f"{qid}.json").exists():
+        return kept
+    return run / "wikis" / lang / f"{qid}.json"
+
+
+def article(run: Path, lang: str, qid: str) -> str:
+    path = text_path(run, lang, qid)
+    if not path.exists():
+        return ""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return "" if data["missing"] else P.body(data["text"])
+
+
+def links(entity: dict) -> dict[str, str]:
+    held = entity.get("sitelinks") or {}
+    return {lang: held[f"{lang}wiki"]["title"] for lang in LANGS if f"{lang}wiki" in held}
+
+
+def make_list(run: Path, snapshot: Path, lanes: set[str], only: Path | None, closed: set[str]) -> dict:
+    wanted = None if only is None else set(only.read_text(encoding="utf-8").split())
+    out, left = [], Counter()
+    for site in rows(snapshot):
+        sid = site["site_id"]
+        if wanted is not None and sid not in wanted:
+            continue
+        lane = P.lane_of(site)
+        if lane is None or lane not in lanes:
+            left[f"lane {lane}"] += 1
+        elif sid in closed:
+            left["the place itself is open"] += 1
+        elif len(site["qids"]) != 1:
+            left["no item"] += 1
+        elif not (HARVEST / "entities" / f"{site['qids'][0]}.json").exists():
+            left["item not harvested"] += 1
+        else:
+            qid = site["qids"][0]
+            have = links(json.loads((HARVEST / "entities" / f"{qid}.json").read_text(encoding="utf-8")))
+            linked = P.url_page(site["source_url"] or "")
+            have = {lang: title for lang, title in have.items() if linked is None or linked[0] != lang}
+            if not have:
+                left["English article only"] += 1
+                continue
+            home = [x for x in HOME.get(site["country"], "").split() if x in have]
+            order = [*home, *(x for x in THEN if x in have and x not in home), *(x for x in LANGS if x in have and x not in home and x not in THEN)]
+            on_disk = [x for x in order if x not in home and text_path(run, x, qid).exists()]
+            on_disk.sort(key=lambda x: -len(article(run, x, qid)))
+            chosen = list(dict.fromkeys([*home[:2], *on_disk, *order]))[:ARTICLES]
+            out.append({"site_id": sid, "qid": qid, "lane": lane, "langs": chosen, "titles": {x: have[x] for x in chosen}})
+    run.mkdir(parents=True, exist_ok=True)
+    common.write_jsonl(run / "SITES.jsonl", out)
+    missing = sum(not text_path(run, x, r["qid"]).exists() for r in out for x in r["langs"])
+    return {"sites": len(out), "left_out": dict(left), "articles_to_fetch": missing}
+
+
+def fetch(run: Path, pace: float) -> dict:
+    asked = 0
+    with HV.open_fetcher(HARVEST) as net:
+        for r in rows(run / "SITES.jsonl"):
+            for lang in r["langs"]:
+                path = text_path(run, lang, r["qid"])
+                if path.exists():
+                    continue
+                time.sleep(pace if asked else 0)
+                asked += 1
+                body = api_json(net, f"https://{lang}.wikipedia.org/w/api.php", {
+                    "action": "query", "prop": "extracts|info", "explaintext": "1", "exsectionformat": "wiki", "titles": r["titles"][lang],
+                    "redirects": "1", "format": "json", "formatversion": "2"}, ns=f"second_{lang}wiki")  # fmt: skip
+                page = body["query"]["pages"][0]
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps({"qid": r["qid"], "lang": lang, "title": page.get("title"), "revid": page.get("lastrevid"),
+                                            "missing": bool(page.get("missing")) or page.get("extract") is None, "text": page.get("extract"), "fetched_at": now()},
+                                           ensure_ascii=False), encoding="utf-8")  # fmt: skip
+    return {"fetched": asked}
+
+
+def excerpt(text: str, about: str, limit: int) -> str:
+    """The start of the article, then the paragraphs that share the most names, numbers and datings with the page."""
+    parts = [x.strip() for x in text.split("\n") if x.strip() and not x.startswith("==")]
+    known = {w.casefold() for w in WORD.findall(about)}
+    kept, used = set(), 0
+    for i, part in enumerate(parts):
+        if used + len(part) > limit * 0.4 and kept:
+            break
+        kept.add(i)
+        used += len(part)
+    ranked = sorted((i for i in range(len(parts)) if i not in kept),
+                    key=lambda i: -(len({w.casefold() for w in WORD.findall(parts[i])} & known) + 1.5 * len(YEARS.findall(parts[i]))) / (len(parts[i]) + 200))  # fmt: skip
+    for i in ranked:
+        if used + len(parts[i]) <= limit:
+            kept.add(i)
+            used += len(parts[i])
+    return "\n".join(P.wrap(P.start_of(parts[i], limit)) for i in sorted(kept))
+
+
+def page_text(site: dict, run: Path, entry: dict, harvest: P.Harvest) -> str:
+    said = checked_sentences(site["description"])
+    out = [*P._record(site)[:5], "DESCRIPTION"]
+    out += [f"[{i}] {s}" for i, s in enumerate(said, 1)]
+    out += [f"CARD: {site['card'] or '(empty)'}", *P._wikidata(site, harvest)[:9]]
+    about = " ".join([site["name"], site["description"], site["card"] or ""])
+    for lang in entry["langs"]:
+        text = article(run, lang, entry["qid"])
+        if len(text) >= 120:
+            out += [f"--- ARTICLE {lang}: {entry['titles'][lang]}", excerpt(text, about, DENSE_WIDE if lang in DENSE else WIDE)]
+    return "\n".join(out)
+
+
+def build(run: Path, handoff: Path, snapshot: Path, group: int, first: int | None, ready: bool, after: list[Path]) -> dict:
+    harvest = P.Harvest(HARVEST)
+    sites = {r["site_id"]: r for r in rows(snapshot)}
+    before = {line["label"] for earlier in after for line in OH.manifest(earlier)}
+    entries = [e for e in rows(run / "SITES.jsonl") if e["site_id"] not in before]
+    if ready:
+        entries = [e for e in entries if all(text_path(run, x, e["qid"]).exists() for x in e["langs"])]
+    texts = []
+    for e in entries:
+        text = page_text(sites[e["site_id"]], run, e, harvest)
+        if "--- ARTICLE" in text:
+            texts.append((e, text))
+    texts = texts[:first] if first else texts
+    out, scratch_root = handoff.parent / f"{handoff.name}-packets", handoff.parent / f"{handoff.name}-scratch"
+    out.mkdir(parents=True, exist_ok=True)
+    sizes = []
+    for number, start in enumerate(range(0, len(texts), group), 1):
+        packet, mine = f"p{number:03d}", texts[start : start + group]
+        scratch = scratch_root / packet
+        scratch.mkdir(parents=True, exist_ok=True)
+        head = RULES.format(packet=packet, role=ROLE, n=len(mine), calls=4, py="./.venv/Scripts/python.exe", scratch=scratch.as_posix(), run=run.as_posix(),
+                            handoff=handoff.as_posix(), me=Path(__file__).resolve().relative_to(ROOT).as_posix(),
+                            more=" | ".join(w for w in QU.SENTENCE_WHY if w not in (QU.CONTRADICTED, QU.HEDGE_LOST, QU.OTHER_PLACE, QU.NOT_IN_SOURCE)))  # fmt: skip
+        body = [head]
+        for i, (e, text) in enumerate(mine, 1):
+            OH.export(handoff, batch_id=packet, stage=STAGE, label=e["site_id"], field=None, prompt=f"{PROMPT_ID}\n{text}")
+            body.append(f"\n########## SITE {i} of {len(mine)}: {e['site_id']}\n{text}")
+        (out / f"{packet}.txt").write_text("\n".join(body), encoding="utf-8", newline="\n")
+        sizes.append(sum(map(len, body)))
+    (run / "HANDOFF.json").write_text(json.dumps({"handoff": handoff.as_posix(), "snapshot": snapshot.as_posix()}), encoding="utf-8")
+    return {"sites": len(texts), "without_article": len(entries) - len(texts), "packets": len(sizes), "largest": max(sizes, default=0), "mean": sum(sizes) // max(len(sizes), 1)}
+
+
+def asked(handoff: Path, packet: str) -> dict[str, str]:
+    return {label: (handoff / line["prompt_path"]).read_text(encoding="utf-8") for (_, label), line in OH.read_manifest(handoff, packet).items()}
+
+
+def problems_of(site: dict, prompt: str, answer: dict, client: WS.StoreClient) -> list[str]:
+    said, out = checked_sentences(site["description"]), []
+    printed = Q.normalise(prompt.partition("--- ARTICLE")[2])
+    for i, f in enumerate(answer.get("findings", [None]), 1):
+        where = f"{site['name']} finding {i}"
+        if not isinstance(f, dict) or f.get("aspect") not in ASPECTS or f.get("status") not in (QU.WRONG, QU.UNCLEAR):
+            out.append(f"{where}: needs an aspect of {ASPECTS} and a status wrong or unclear")
+            continue
+        aspect = f["aspect"]
+        if aspect in WHERE and f.get("why") not in WHERE[aspect]:
+            out.append(f"{where}: why must be one of {WHERE[aspect]}")
+        if f.get("why") == QU.CONTRADICTED and f["status"] != QU.WRONG:
+            out.append(f"{where}: contradicted is always wrong; an even dispute is unclear with why hedge_lost")
+        if aspect == "description" and not (isinstance(f.get("n"), int) and 1 <= f["n"] <= len(said)):
+            out.append(f"{where}: n must be a sentence number, 1 to {len(said)}")
+        if aspect == "card" and (not f.get("claim") or Q.normalise(f["claim"]) not in Q.normalise(site["card"] or "")):
+            out.append(f"{where}: the claim is not in the card word for word")
+        if aspect == "period" and not isinstance(f.get("right"), int):
+            out.append(f"{where}: right must be the start year as a number, BC negative")
+        if not f.get("right") and f.get("right") != 0 or not f.get("detail"):
+            out.append(f"{where}: needs right and detail")
+        quote = Q.normalise(str(f.get("quote") or ""))
+        source = str(f.get("source") or "")
+        if len(quote) < QU.MIN_QUOTE_CHARS:
+            out.append(f"{where}: needs a quote of at least {QU.MIN_QUOTE_CHARS} characters")
+        elif source.startswith("http"):
+            if quote not in Q.normalise(WS.read(source, client).text):
+                out.append(f"{where}: the quote is not on {source}")
+        elif quote not in printed:
+            out.append(f"{where}: the quote is in none of the articles printed for this site")
+    return out
+
+
+def judged(run: Path, handoff: Path, packet: str, answers: list) -> tuple[list[str], dict[str, dict]]:
+    snapshot = Path(json.loads((run / "HANDOFF.json").read_text(encoding="utf-8"))["snapshot"])
+    prompts = asked(handoff, packet)
+    sites = {r["site_id"]: r for r in rows(snapshot) if r["site_id"] in prompts}
+    if not isinstance(answers, list) or not all(isinstance(a, dict) and isinstance(a.get("findings"), list) for a in answers):
+        return ["the file is no JSON list of {site_id, findings: [...]}"], {}
+    given = {a.get("site_id"): a for a in answers}
+    problems = [f"{sites[s]['name']} ({s}): no answer" for s in prompts if s not in given] + [f"{s}: not of this packet" for s in given if s not in prompts]
+    client = WS.StoreClient()
+    for sid, a in given.items():
+        if sid in prompts:
+            problems += problems_of(sites[sid], prompts[sid], a, client)
+    return problems, given
+
+
+def entry_of(site: dict, findings: list[dict]) -> dict[str, dict]:
+    """The findings in the shape of a review row's aspects."""
+    said, out = checked_sentences(site["description"]), {}
+    for aspect in {f["aspect"] for f in findings}:
+        mine = [f for f in findings if f["aspect"] == aspect]
+        worst = QU.WRONG if any(f["status"] == QU.WRONG for f in mine) else QU.UNCLEAR
+        note = [{**{k: f[k] for k in ("n", "claim", "why", "quote", "status") if k in f}, "detail": f"{f['detail']} Right: {f['right']} (source: {f['source']})"} for f in mine]
+        if aspect == "description":
+            bad = {f["n"]: {**f, "text": said[f["n"] - 1]} for f in note}
+            out[aspect] = {"coherent": True, "status": worst, "sentences": [bad.get(n, {"n": n, "status": QU.OK}) for n in range(1, len(said) + 1)]}
+        elif aspect == "card":
+            out[aspect] = {"status": worst, "claims": note}
+        else:
+            out[aspect] = {**note[0], "status": worst, "proposed": mine[0]["right"], **({"part": "item"} if aspect == "identity" else {})}
+    return out
+
+
+def take_in(run: Path, handoff: Path) -> dict:
+    snapshot = Path(json.loads((run / "HANDOFF.json").read_text(encoding="utf-8"))["snapshot"])
+    sites = {r["site_id"]: r for r in rows(snapshot)}
+    known = rows(run / "REVIEW.jsonl") if (run / "REVIEW.jsonl").exists() else []
+    done = {(r["handoff"], r["site_id"]) for r in known}
+    fresh, waiting = [], 0
+    for line in OH.manifest(handoff):
+        sid = line["label"]
+        if (handoff.as_posix(), sid) in done:
+            continue
+        if not (handoff / line["answer_path"]).exists():
+            waiting += 1
+            continue
+        prompt = (handoff / line["prompt_path"]).read_text(encoding="utf-8")
+        answer = OH.read_answer(handoff, batch_id=line["batch_id"], stage=STAGE, label=sid, prompt=prompt)
+        if problem := RO.answer_problem(answer.answered_by, answer.model, answered_at=answer.answered_at):
+            raise SystemExit(f"{sid}: {problem}")
+        site = sites[sid]
+        fresh.append({"site_id": sid, "name": site["name"], "round": 1, "batch_id": line["batch_id"], "at": answer.answered_at, "by": answer.answered_by, "model": answer.model,
+                      "lane": P.lane_of(site), "description_sha256": P.sha(site["description"]), "card": site["card"], "handoff": handoff.as_posix(),
+                      "aspects": entry_of(site, json.loads(answer.text)["findings"])})  # fmt: skip
+    common.write_jsonl(run / "REVIEW.jsonl", [*known, *fresh])
+    tally = Counter(f"{a}:{e['status']}" for r in fresh for a, e in r["aspects"].items())
+    return {"imported": len(fresh), "waiting": waiting, "with_finding": sum(bool(r["aspects"]) for r in fresh), "findings": dict(sorted(tally.items()))}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("command", choices=("list", "fetch", "build", "check", "record", "import"))
+    parser.add_argument("--run", type=Path, required=True)
+    parser.add_argument("--snapshot", type=Path)
+    parser.add_argument("--handoff", type=Path)
+    parser.add_argument("--lanes", default="W,L,N,S")
+    parser.add_argument("--sites", type=Path)
+    parser.add_argument("--group", type=int, default=12)
+    parser.add_argument("--first", type=int)
+    parser.add_argument("--ready", action="store_true")
+    parser.add_argument("--after", type=Path, nargs="*", default=[])
+    parser.add_argument("--pace", type=float, default=1.0)
+    parser.add_argument("--packet")
+    parser.add_argument("--answered-by")
+    parser.add_argument("--model")
+    a = parser.parse_args()
+    if a.command == "list":
+        last = {}
+        for r in rows(ROOT / "output/remediation/final-2026-12-21/LEDGER.jsonl"):
+            last[r["site_id"], r["aspect"]] = r["outcome"]
+        print(json.dumps(make_list(a.run, a.snapshot, set(a.lanes.split(",")), a.sites, {s for (s, x), o in last.items() if x == "identity" and o == "owner"})))
+    elif a.command == "fetch":
+        print(json.dumps(fetch(a.run, a.pace)))
+    elif a.command == "build":
+        print(json.dumps(build(a.run, a.handoff, a.snapshot, a.group, a.first, a.ready, a.after)))
+    elif a.command == "import":
+        print(json.dumps(take_in(a.run, a.handoff)))
+    else:
+        answers = json.loads((a.handoff.parent / f"{a.handoff.name}-scratch" / a.packet / "answers.json").read_text(encoding="utf-8"))
+        problems, given = judged(a.run, a.handoff, a.packet, answers)
+        if problems:
+            print(json.dumps({"recorded": 0, "problems": problems}, ensure_ascii=False, indent=1))
+            return 1
+        if a.command == "record":
+            RO.require_model(ROLE, a.model)
+            for sid, answer in given.items():
+                OH.write_answer(a.handoff, batch_id=a.packet, stage=STAGE, label=sid, text=json.dumps(answer, ensure_ascii=False, sort_keys=True),
+                                answered_by=RO.answered_by(ROLE, a.answered_by), model=OH.ANSWER_MODELS[a.model])  # fmt: skip
+        print(json.dumps({"ok": True, "sites": len(given), "findings": sum(len(x["findings"]) for x in given.values()), "recorded": len(given) if a.command == "record" else 0}))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

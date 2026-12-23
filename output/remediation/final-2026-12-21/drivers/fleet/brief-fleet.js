@@ -4,6 +4,7 @@ export const meta = {
   phases: [{ title: 'Answer', detail: 'one agent per batch' }, { title: 'Retry', detail: 'batches without all answers, once more' }],
 }
 // args: {name, brief: "command with {batch}", batches: [..], effort, width, note, economy: false, group: 1}
+// numbered packets instead of batches: {packets: "second-a-packets/p", from: 1, to: 135} -> .../p001 to .../p135
 // group n: one agent takes n batches ("b1 b2"), the brief then loops over them: for b in {batch}; do ... $b; done
 // economy (the owner's order of 2026-12-22: at most half of a weekly limit) is on unless it is switched off
 const ECONOMY = `ECONOMY - the owner's order of today. It overrides what the brief says about reading whole articles, about looking for further sources and about "no cap" on requests. Per batch use about 25 tool calls and about 100,000 characters of page text in total.
@@ -30,11 +31,12 @@ async function pool(items, width, fn) {
   await parallel(Array.from({ length: Math.min(width, items.length) }, () => async () => { while (next < items.length) { const i = next++; out[i] = await fn(items[i]); if ((i + 1) % 10 === 0) log(`${args.name}: ${i + 1} of ${items.length}`) } }))
   return out
 }
+const batches = args.batches || Array.from({ length: args.to - args.from + 1 }, (_, i) => args.packets + String(args.from + i).padStart(3, '0'))
 const size = args.group || 1
-const work = Array.from({ length: Math.ceil(args.batches.length / size) }, (_, i) => args.batches.slice(i * size, (i + 1) * size).join(' '))
+const work = Array.from({ length: Math.ceil(batches.length / size) }, (_, i) => batches.slice(i * size, (i + 1) * size).join(' '))
 const short = x => !x || !x.r || x.r.recorded < x.r.of
 const first = await pool(work, args.width || 14, b => ask(b, 'Answer'))
 const failed = first.filter(short).map(x => x && x.b).filter(Boolean)
 const again = failed.length ? await pool(failed, args.width || 14, b => ask(b, 'Retry')) : []
 const all = [...first, ...again].filter(Boolean)
-return { name: args.name, batches: args.batches.length, agents: work.length, open: failed.filter(b => !again.some(x => x && x.b === b && !short(x))), problems: all.filter(x => x.r && x.r.problem).map(x => `${x.b}: ${x.r.problem}`).slice(0, 60) }
+return { name: args.name, batches: batches.length, agents: work.length, open: failed.filter(b => !again.some(x => x && x.b === b && !short(x))), problems: all.filter(x => x.r && x.r.problem).map(x => `${x.b}: ${x.r.problem}`).slice(0, 60) }

@@ -13,6 +13,8 @@ campaign folder decide, nobody's word does.
 The campaign folder (`--campaign`, default `output/remediation/final-2026-12-21` of the main checkout):
 
     review/REVIEW.jsonl   the site review (`site_review/run.py import`), the latest round per site counts
+    second/REVIEW.jsonl   the second look at a site through its articles in other languages, in the same
+                          shape: a finding of it stands beside those of the review, with its own time
     LEDGER.jsonl          the closing rows, append-only; the latest row per site and aspect counts
     SPOTCHECK.json        {seed, n, drawn_at, sites: [{site_id, name, result}]}; the driver sets each
                           result to "ok", "unclear" or "error"
@@ -75,6 +77,7 @@ from site_review.run import latest  # noqa: E402
 CAMPAIGN_SUBDIR = Path("output") / "remediation" / "final-2026-12-21"
 CAMPAIGN_START = "2026-12-21"
 REVIEW, LEDGER = Path("review") / "REVIEW.jsonl", "LEDGER.jsonl"
+SECOND = Path("second") / "REVIEW.jsonl"
 SPOTCHECK, CLOSEOUT = "SPOTCHECK.json", "CLOSEOUT.json"
 
 FIXED, CONFIRMED, NO_SOURCE, OWNER = "fixed", "confirmed", "no-source", "owner"
@@ -264,6 +267,32 @@ def closing_rows(
     return out
 
 
+def standing(
+    review: Iterable[Mapping[str, Any]], second: Iterable[Mapping[str, Any]] = ()
+) -> dict[str, dict[str, Any]]:
+    """Site id -> its review row, every aspect with the time it was judged. A finding of the second look
+    takes the place of the review's word on that aspect; what the second look did not name stays."""
+    out = {
+        sid: {**row, "aspects": {a: {**e, "at": row["at"]} for a, e in row["aspects"].items()}}
+        for sid, row in latest(review).items()
+    }
+    for row in second:
+        if row["site_id"] not in out:
+            raise GoalError(f"{SECOND}: {row['site_id']} has no review row")
+        for aspect, entry in row["aspects"].items():
+            known = out[row["site_id"]]["aspects"].get(aspect)
+            if QU.finding_status(entry) is not None and (
+                known is None or moment(row["at"]) > moment(known["at"])
+            ):
+                out[row["site_id"]]["aspects"][aspect] = {**entry, "at": row["at"]}
+    return out
+
+
+def judged_at(found: Mapping[str, Any], aspect: str) -> str:
+    """When the aspect of a `standing` row was judged; an aspect it does not name, with the row."""
+    return str(found["aspects"].get(aspect, found)["at"])
+
+
 def _detail(entry: Mapping[str, Any]) -> str:
     parts = [*entry.get("sentences", []), *entry.get("claims", [])]
     said = [entry.get("detail"), *(p.get("detail") for p in parts if p["status"] != QU.OK)]
@@ -271,9 +300,12 @@ def _detail(entry: Mapping[str, Any]) -> str:
 
 
 def open_points(
-    live: Live, review: Sequence[Mapping[str, Any]], ledger: Sequence[Mapping[str, Any]]
+    live: Live,
+    review: Sequence[Mapping[str, Any]],
+    ledger: Sequence[Mapping[str, Any]],
+    second: Sequence[Mapping[str, Any]] = (),
 ) -> list[Point]:
-    reviews = latest(review)
+    reviews = standing(review, second)
     closed = closing_rows(ledger)
     out: list[Point] = []
     for sid, site in live.sites.items():
@@ -291,7 +323,7 @@ def open_points(
             if status is None or status == QU.MISSING:
                 continue
             row = closed.get((sid, aspect))
-            if row is not None and moment(row["at"]) > moment(found["at"]):
+            if row is not None and moment(row["at"]) > moment(entry["at"]):
                 continue
             if aspect == "duplicate" and entry.get("of") and entry["of"] not in live.sites:
                 continue
@@ -395,6 +427,7 @@ class Campaign:
     ledger: Sequence[Mapping[str, Any]]
     spot: Mapping[str, Any] | None
     closeout: Mapping[str, Any]
+    second: Sequence[Mapping[str, Any]] = ()
 
 
 def _rows(path: Path) -> list[dict[str, Any]]:
@@ -413,6 +446,7 @@ def read_campaign(folder: Path) -> Campaign:
         _rows(folder / LEDGER),
         _document(folder / SPOTCHECK),
         _document(folder / CLOSEOUT) or {},
+        _rows(folder / SECOND),
     )
 
 
@@ -424,7 +458,7 @@ def status_lines(
     live: Live, campaign: Campaign, machine: Machine, root: Path
 ) -> tuple[list[str], list[Point]]:
     """The German table with its verdict, at most 40 lines, and every open point behind it."""
-    points = open_points(live, campaign.review, campaign.ledger)
+    points = open_points(live, campaign.review, campaign.ledger, campaign.second)
     new_open = new_sites_open(live, campaign.ledger)
     visible = len(live.sites)
     unreviewed = sum(1 for point in points if point.kind == UNREVIEWED)
@@ -499,7 +533,7 @@ def prove_fixed(
         return "fixed needs evidence.run_stamp"
     if _is_rollback(stamp):
         return f"{stamp!r} is a rollback: it put the old value back"
-    aspect, reviewed_at = row["aspect"], review["at"]
+    aspect, reviewed_at = row["aspect"], judged_at(review, row["aspect"])
     if aspect == "identity":
         part = review["aspects"]["identity"].get("part")
         if part is None:
@@ -574,8 +608,9 @@ def prove(
     found = reviews.get(row["site_id"])
     if found is None:
         return "the site has no review row: nothing to close"
-    if moment(row["at"]) <= moment(found["at"]):
-        return f"at {row['at']} is not later than the review of {found['at']}: it closes nothing"
+    judged = judged_at(found, row["aspect"])
+    if moment(row["at"]) <= moment(judged):
+        return f"at {row['at']} is not later than the review of {judged}: it closes nothing"
     if row["outcome"] == FIXED:
         return prove_fixed(row, found, journal.get(row["site_id"], ()))
     return prove_file(row, root)
@@ -623,7 +658,7 @@ def close(
     journal: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for entry in read(journal_sql(asked)) if asked else []:
         journal[entry["site_id"]].append(entry)
-    reviews, at = latest(campaign.review), clock()
+    reviews, at = standing(campaign.review, campaign.second), clock()
     problems = []
     for row in todo:
         problem = prove(row, reviews=reviews, journal=journal, root=root, clock=at)
