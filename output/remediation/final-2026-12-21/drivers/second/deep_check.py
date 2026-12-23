@@ -5,6 +5,9 @@ page check had passed, because its readers mostly judged on excerpts).
     $PY $S build --run RUN --snapshot SNAPSHOT.jsonl --sites FILE --out HANDOFF_DIR --first N --size 11
     $PY drivers/second/page_check.py status --run RUN       # sites read, findings
 
+`--outside` (P18, spot check 2, 2026-12-23: four errors, all in texts that rest on the English article alone and were never held against a page outside
+Wikipedia): the packet names only pages outside Wikipedia (registers, the article's references, museums, papers), and only such a page counts as read.
+
 A packet names for every site the pages a reader can open: the articles in other languages, the registers and the references of its own
 article. The reader opens at least one page our text does not rest on and says which. Answers have the form of a spot check;
 `spot_findings.py --spot RUN --unclear` imports them.
@@ -63,6 +66,12 @@ Report at the end only: how many errors, unclear, sites read, and anything that 
 """
 
 
+OUTSIDE = """1. Open at least ONE page outside Wikipedia and Wikidata (PAGES names the article's references and the registers; you may open others you can address directly: the national monument register, Pleiades,
+   the museum, the excavation report, a journal). Articles of Wikipedia in other languages are not part of this check: do not open them. Look at our own article only where a sentence could have lost its context
+   (who "he", "the site", "today" is; an old report told as the present state; an owner's, a legend's or one scholar's view told as fact; a find or a building that belongs to the neighbouring place).
+2. The article itself may be wrong. Hold the two to four riskiest claims of text and card against the outside pages: where exactly in the site a find, carving or inscription is or was, and whether it is from this site at all;
+   what the name means; who built, found, drew or dug it and when; when a later change happened; measures, counts and population figures; dates and centuries; "oldest", "only", "largest", "first"; what an ancient author
+   says (read the passage where a page prints it); in which museum a find is; what stands there today."""
 ORIGIN = {"wikipedia": "Most sentences below were taken from an article of Wikipedia.", "written": "The texts below were written from the pages named under OUR SOURCES (often Wikipedia, else a register or a paper)."}
 
 
@@ -98,7 +107,8 @@ def pages(site: dict, known: dict[tuple[str, str], list[str]]) -> tuple[list[str
     return [u for u in wikis if PC.WS.page_url(u) not in own][:5], kept[:9]
 
 
-def build(run: Path, snapshot: Path, only: Path, out: Path, first: int, size: int, origin: str) -> dict:
+def build(run: Path, snapshot: Path, only: Path, out: Path, first: int, size: int, origin: str, outside: bool = False) -> dict:
+    head = HEAD[: HEAD.index("1. Open at least ONE")] + OUTSIDE + HEAD[HEAD.index("\n3. The point,") :] if outside else HEAD
     sites = {r["site_id"]: r for r in PC.rows(snapshot)}
     known = {(r["lang"], r["title"]): r["links"] for r in PC.rows(run.parent / "pages-1" / "LINKS.jsonl")}
     order = [s for s in only.read_text(encoding="utf-8").split() if s in sites]
@@ -108,12 +118,13 @@ def build(run: Path, snapshot: Path, only: Path, out: Path, first: int, size: in
     with (run / "PACKETS.jsonl").open("a", encoding="utf-8", newline="\n") as f:
         for k in range(0, len(order), size):
             packet, part = f"p{first + k // size:03d}", order[k : k + size]
-            text = [HEAD.format(packet=packet, origin=ORIGIN[origin], n=len(part), web=5 * len(part), answers=f"C:/PythonProjects/AncientMap/{(run / 'web' / packet).as_posix()}.jsonl")]
+            text = [head.format(packet=packet, origin=ORIGIN[origin], n=len(part), web=5 * len(part), answers=f"C:/PythonProjects/AncientMap/{(run / 'web' / packet).as_posix()}.jsonl")]
             for sid in part:
                 r = sites[sid]
                 said = re.sub(r"\s*\[\d+(?:,\s*\d+)*\]", "", r["description"] or "")
                 numbered = " ".join(f"({i}) {s}" for i, s in enumerate(re.split(r"(?<=[.!?])\s+(?=[A-Z\"“])", said), 1))
                 wikis, others = pages(r, known)
+                wikis = [] if outside else wikis
                 shown = (r["picture"].get("title") or r["picture"].get("filename")) if r["picture"] else "(none)"
                 text.append(f"\n## {sid} | {r['name']} | {r['country']} | {r['site_type']} | point {r['lat']:.5f}, {r['lon']:.5f} | band {r['band'] or 'undated'}\nTEXT: {numbered}\nCARD: {r['card'] or '(none)'}\n"
                             f"PICTURE: {shown}\nOUR SOURCES: {' '.join(PC.own_urls(r)[:4])}\nPAGES: {' '.join([*wikis, *others]) or '(none known)'}")  # fmt: skip
@@ -132,9 +143,10 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--first", type=int, default=1)
     ap.add_argument("--size", type=int, default=11)
+    ap.add_argument("--outside", action="store_true", help="only pages outside Wikipedia")
     ap.add_argument("--origin", choices=sorted(ORIGIN), default="wikipedia")
     a = ap.parse_args()
-    print(json.dumps(build(a.run, a.snapshot, a.sites, a.out, a.first, a.size, a.origin)))
+    print(json.dumps(build(a.run, a.snapshot, a.sites, a.out, a.first, a.size, a.origin, a.outside)))
     return 0
 
 

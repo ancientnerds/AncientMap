@@ -4,7 +4,27 @@ Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
 
-## Now (2026-12-23 19:25 UTC)
+## Now (2026-12-23 22:15 UTC)
+
+- **Spot check 2 failed by one** (`SPOTCHECK-2.json`): 4 sites with an error, 5 only unclear (raw 8 and 8; 7 points stand on the owner list or are on record without a source). All four errors are in
+  descriptions that rest on the English Wikipedia article alone. Over trials 3 to 5 and this check: 7 of 168 such texts with an error (4.2 %), 2 of 192 others (1.0 %).
+- **P18, the outside check** (`deep_check.py build --outside`, run `$X/pages-4`, packets `handoff/pages-2026-12-23d`, order `C:/tmp/new/p18-order.txt`): 1,658 texts with only the English article as source that were
+  never held against a page outside Wikipedia. Fleet outside-1 = lines 1 to 42 (wf_b318f01d-199), then the rest. No other-language articles, no extension of texts: this is NOT the language round of D167.
+- Findings of spot check 2 are imported (7 texts, card of Welsh Way, picture of Bolla Aqueduct): repair together with the findings of P18.
+- Then: texts (WN run), cards, close-out (`closeout.sh 2026-12-23e 2026-12-23f` or a later date), `goal_status.py draw --n 100 --seed 3`, spot check 3.
+- Drill of 23 Dec ends at 23:00 UTC; a new one before the next write. No writes 02:10 to 04:45 UTC.
+
+## Earlier (2026-12-23 22:00 UTC)
+
+- **Every package stands at 0 open sites** (last card High Peak, step s127). evidence_audit: 9,534 closings, 0 without proof.
+- **Close-out run**: card_stats wave `2026-12-23a` (7,598 cells, 0 deviations), confirm waves 0 cells; `closeout.sh 2026-12-23c 2026-12-23d` after the last card.
+  Next free labels: `2026-12-23e`, `2026-12-23f`.
+- **Spot check 2** (seed 2, drawn 21:56 UTC after the last write): `$X/spot-2`, briefs `spot-2-b01..b10`, fleet wf_8a25dd4b-a07. Answers: `spot-2/web/*.jsonl` + `handoff-1`.
+  Count by the rule in GOAL (owner-list points are not counted but reported), fill SPOTCHECK.json (`result`, `findings`). Failed: name the class, repair, close-out again, seed 3.
+- After a pass: IndexNow (`drivers/closeout/indexnow_new.py`), owner list (`drivers/owner_list/build.py --out output/remediation/OWNER_LIST_2026-12-21.md`), delete own temp data,
+  stop the disk guard and the page server, commit, `goal_status.py`, German report. Then propose a goal for the language round (D167) and wait.
+
+## Earlier (2026-12-23 19:25 UTC)
 
 - **Galleries (P17, `drivers/images/gallery_check.py`)**: nobody had ever looked at the 39,398 gallery pictures. Two readers per place (the second only where the first named a picture; both must say no).
   Entries moved from a town (`gallery-2026-12-23-moved`): 130 hidden. 303 corrected entries (`-changed`): 1,148 hidden in 204 galleries. Random sample of 40 untouched galleries (`-sample`): 34 pictures in 11.

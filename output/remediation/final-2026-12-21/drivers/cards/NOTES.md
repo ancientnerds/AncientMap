@@ -399,3 +399,4 @@
 2026-12-23T21:47:31Z wb-shorts-v3l-2026-12-23 imported verify: {"answers": 1, "stage": "verify"}
 2026-12-23T21:47:38Z wb-shorts-v3l-2026-12-23 outcomes: { "counts": { "accepted": 1, "kept no-description": 13 }, "description_defects": 0, "outcomes": 14, "sha256": "567a1b1dc379bd2018839e3e108090a4d7b3ba323830bdd077b6a1a297a5ea06" }
 2026-12-23T21:47:40Z wb-shorts-v3l-2026-12-23 judge exported: { "batches": { "judge-001": 1 }, "judge_questions": 1 }
+2026-12-23T21:50:52Z wb-shorts-v3l-2026-12-23 judge imported: {"cards": 1, "claims": 7, "contradicted": 0, "contradicted_unproven": 0, "disputed": 0, "pilot": "PASS", "supported": 7, "unproven": 0, "unproven_share": 0.0}
