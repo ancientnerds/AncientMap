@@ -4,7 +4,24 @@ Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
 
-## Now (2026-12-23 22:15 UTC)
+## Now (2026-12-23 23:55 UTC): PAUSED on the owner's request
+
+**The owner asked for a pause ("bitte erstmal pausieren wenn es passt"). Start nothing until the owner says to go on.** No production write was running; the last one (texts zg-r1, 23:32 UTC) is accepted
+with 0 deviations. All agents, the page server and the disk guard are stopped.
+
+- **P18, the outside check, is read**: 1,629 of 1,658 texts, 111 sites with an error (6.8 %), 225 only unclear; findings imported. Written: 80 texts (`wn-2026-12-23-zg` 69, `-zg-r1` 11).
+- **To go on**, in this order (first the page server: `scripts/remediation/web_server.py` in the background; restore drill: valid until 23:00 UTC on 24 Dec):
+  1. Texts `wn-2026-12-23-zh` (183): packets are built (`handoff/wn-2026-12-23-zh-w-packets/wn-0001..0019`), no answer yet. Writers with `brief-fleet.js` and the writing rules, then `C:/tmp/new/text_next.sh`
+     (verify, judge), `step_wn.sh ... repair`, `write_texts.sh`. Kourion (9983bdce) is among them with its refusal reason.
+  2. 48 sites without a readable outside page: packets `handoff/pages-2026-12-23d/p901..p905` (WebSearch allowed, at most ten calls each), then import with `spot_findings.py --spot pages-4 --packets p901 p905`.
+  3. Fields run for the open dates (Labna, Hathial, Patara, Mellor, Isikkale, Lower Larymna, Pedra Branca, Sadarak, Prokuplje, Caer Euni, Shihsanhang, Sialkot; Klaraki has a source now: BSA Annual 13).
+     Points: The Street and Hatfield Trackway stand in DECIDE.md (close as owner), Watling Street, Meydan Castle, Nydam Mose are new. Pictures: Lugdunum, Glastonbury Lake Village, Little Woodbury, Bolla, Lepenski Vir,
+     Neferirkare (the last two are only remarks on a file name).
+  4. Cards: the open ones (139 sites) and every card of a text written anew (zg, zg-r1, zh) held against its new text (`card_against_text.py`), then a repair run and version-3 cards for the rest.
+  5. `goal_status.py --out` until nothing is open, close-out with fresh labels (from `2026-12-24a`), draw `--n 100 --seed 3`, spot check 3, owner list, clean-up, report.
+- Disk: C: had 41 GB free at the pause; the goal asks for more than 40 GB at the end. Own data that can go then: finished `handoff` folders of this campaign, `wc_runner/runs/wcs-2026-12-23-e` and `-qc`, `C:/tmp/new`.
+
+## Earlier (2026-12-23 22:15 UTC)
 
 - **Spot check 2 failed by one** (`SPOTCHECK-2.json`): 4 sites with an error, 5 only unclear (raw 8 and 8; 7 points stand on the owner list or are on record without a source). All four errors are in
   descriptions that rest on the English Wikipedia article alone. Over trials 3 to 5 and this check: 7 of 168 such texts with an error (4.2 %), 2 of 192 others (1.0 %).
