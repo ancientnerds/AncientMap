@@ -94,3 +94,14 @@
 2026-12-22T18:34:20Z wb-shorts-c2-2026-12-22 imported verify2: {"answers": 55, "stage": "verify2"}
 2026-12-22T18:34:24Z wb-shorts-c2-2026-12-22 outcomes: { "counts": { "accepted": 181, "kept description-defect-after-verify": 8, "kept disputed-after-verify": 4, "kept failed-after-two-rewrites": 3, "kept failed-after-verify-rewrite": 16, "kept no-description": 269, "kept unproven-after-verify": 17 }, "description_defects": 11, "outcomes": 498, "sha256": "bb28e0e2b37a58da00baea75ba67e0b3ec8fcd167c58d531491c3e40e9e2479b" }
 2026-12-22T18:34:27Z wb-shorts-c2-2026-12-22 judge exported: { "batches": { "judge-001": 8, "judge-002": 8, "judge-003": 8, "judge-004": 8, "judge-005": 8, "judge-006": 8, "judge-007": 8, "judge-008": 8, "judge-009": 8, "judge-010": 8, "judge-011": 8, "judge-01
+2026-12-23T06:03:47Z wb-shorts-new-2026-12-23 exported write: 36 questions
+2026-12-23T06:11:44Z wb-shorts-new-2026-12-23 imported write: {"answers": 36, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-23T06:11:46Z wb-shorts-new-2026-12-23 exported rate: 36 questions
+2026-12-23T06:14:31Z wb-shorts-new-2026-12-23 imported rate: {"answers": 36, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate"}
+2026-12-23T06:14:34Z wb-shorts-new-2026-12-23 exported check: 36 questions
+2026-12-23T06:23:34Z wb-shorts-new-2026-12-23 imported check: {"answers": 36, "canaries": 3, "stage": "check"}
+2026-12-23T06:23:36Z wb-shorts-new-2026-12-23 exported rewrite1: 3 questions
+2026-12-23T06:26:33Z wb-shorts-new-2026-12-23 imported rewrite1: {"answers": 3, "mechanical_failures": 0, "stage": "rewrite1", "thin": 0}
+2026-12-23T06:26:35Z wb-shorts-new-2026-12-23 exported rate1: 3 questions
+2026-12-23T06:29:31Z wb-shorts-new-2026-12-23 imported rate1: {"answers": 3, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate1"}
+2026-12-23T06:29:33Z wb-shorts-new-2026-12-23 exported check1: 3 questions

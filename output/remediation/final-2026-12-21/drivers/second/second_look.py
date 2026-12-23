@@ -405,6 +405,23 @@ def entry_of(site: dict, findings: list[dict], titles: dict[str, str], first: di
     return out
 
 
+def read_at(snapshot: Path) -> str:
+    """When production was read for a snapshot: a value written later is not the one a look judged."""
+    return json.loads(snapshot.with_suffix(".json").read_text(encoding="utf-8"))["read_at"]
+
+
+#: The columns a finding about a field speaks of; it falls when one of them reads otherwise now.
+SPOKEN_OF = {"period": ("period_start", "band"), "location": ("lat", "lon", "country"), "site_type": ("site_type",), "name": ("name", "aliases"), "identity": ("name", "source_url", "qids")}
+
+
+def still_shown(aspect: str, look: dict, live: dict, snapshots: dict[str, dict[str, dict]]) -> bool:
+    """Whether the page shows the value the look judged. Text and card are held against their words in `merged_entry`."""
+    if aspect not in SPOKEN_OF:
+        return True
+    seen = snapshots[look["handoff"]][live["site_id"]]
+    return all(seen[c] == live[c] for c in SPOKEN_OF[aspect])
+
+
 def in_order(review: list[dict]) -> list[dict]:
     """The rows with their round: a site's looks counted in the order they were answered. The lanes read the highest round."""
     count: Counter = Counter()
@@ -437,7 +454,7 @@ def take_in(run: Path, handoff: Path) -> dict:
         site = sites[sid]
         fresh.append({"site_id": sid, "name": site["name"], "round": 0, "batch_id": line["batch_id"], "at": answer.answered_at, "by": answer.answered_by, "model": answer.model,
                       "lane": P.lane_of(site), "description_sha256": P.sha(site["description"]) if site["description"] else None, "card": site["card"], "handoff": handoff.as_posix(),
-                      "aspects": entry_of(site, json.loads(answer.text)["findings"], titles.get(sid, {}), first.get(sid))})  # fmt: skip
+                      "read_at": read_at(snapshot), "aspects": entry_of(site, json.loads(answer.text)["findings"], titles.get(sid, {}), first.get(sid))})  # fmt: skip
     common.write_jsonl(run / "REVIEW.jsonl", in_order([*known, *fresh]))
     tally = Counter(f"{a}:{e['status']}" for r in fresh for a, e in r["aspects"].items())
     return {"imported": len(fresh), "waiting": waiting, "with_finding": sum(bool(r["aspects"]) for r in fresh), "findings": dict(sorted(tally.items()))}
@@ -491,17 +508,26 @@ def merge(run: Path, snapshot: Path) -> dict:
     for r in known:
         looks[r["site_id"]].append(r)
     at, fresh, gone = now(), [], Counter()
+    snapshots = {}  # what each look read; a merged row was held against its own snapshot and is not merged again
+    for r in known:
+        if r["handoff"] not in snapshots and not r["handoff"].startswith("merged/"):
+            path = Path(json.loads((run / f"HANDOFF-{Path(r['handoff']).name}.json").read_text(encoding="utf-8"))["snapshot"])
+            snapshots[r["handoff"]] = {s["site_id"]: s for s in rows(path)}
     for sid, mine in looks.items():
         if sid not in live:
             continue
         entries: dict[str, list[tuple[dict, dict]]] = defaultdict(list)
-        for r in sorted(mine, key=lambda r: GS.moment(r["at"])):
+        mine = sorted((r for r in mine if not r["handoff"].startswith("merged/")), key=lambda r: GS.moment(r["at"]))
+        for r in mine:
             for aspect, e in r["aspects"].items():
                 if (sid, aspect) not in closed or GS.moment(r["at"]) > GS.moment(closed[sid, aspect]["at"]):
-                    entries[aspect].append((r, e))
-        last = sorted(mine, key=lambda r: GS.moment(r["at"]))[-1]
-        if len(mine) < 2 or all(len(v) == 1 and v[0][0] is last for v in entries.values()):
+                    if still_shown(aspect, r, live[sid], snapshots):
+                        entries[aspect].append((r, e))
+                    else:
+                        gone[aspect] += 1
+        if not mine or not any(r["aspects"] for r in mine):
             continue
+        last = mine[-1]
         site, aspects = live[sid], {}
         for aspect, found in entries.items():
             one = merged_entry(aspect, [e for _, e in found], site)
@@ -509,8 +535,10 @@ def merge(run: Path, snapshot: Path) -> dict:
                 gone[aspect] += 1
             else:
                 aspects[aspect] = one
+        if aspects == max(looks[sid], key=lambda r: GS.moment(r["at"]))["aspects"]:
+            continue
         fresh.append({**last, "at": at, "batch_id": "merged", "handoff": f"merged/{at}", "description_sha256": P.sha(site["description"]) if site["description"] else None, "card": site["card"],
-                      "lane": P.lane_of(site), "aspects": aspects, "merged": [r["at"] for r in mine]})  # fmt: skip
+                      "lane": P.lane_of(site), "read_at": read_at(snapshot), "aspects": aspects, "merged": [r["at"] for r in mine]})  # fmt: skip
     common.write_jsonl(run / "REVIEW.jsonl", in_order([*known, *fresh]))
     tally = Counter(f"{a}:{e['status']}" for r in fresh for a, e in r["aspects"].items())
     return {"merged": len(fresh), "no_longer_said": dict(gone), "findings": dict(sorted(tally.items()))}

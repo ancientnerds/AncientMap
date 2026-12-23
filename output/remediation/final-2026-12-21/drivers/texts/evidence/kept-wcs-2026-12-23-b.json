@@ -1,0 +1,682 @@
+[
+ {
+  "site_id": "1739eaea-9d1a-41c1-97a6-cea5820bca28",
+  "notes": [
+   {
+    "claim": "contradicted: The page says near Naples; the German and Italian articles place it inside the city. Right: The tunnel lies in Naples itself, under the Posillipo hill between Mergellina/Piedigrotta and Fuorigrotta (source: de)",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: The page says near Naples; the German and Italian articles place it inside the city. Right: The tunnel lies in Naples itself, under the Posillipo hill between Mergellina/Piedigrotta and Fuorigrotta (source: de) - it read: \"ist ein Tunnel im Stadtteil Posillipo von Neapel\"",
+    "checker": "The German article puts it in the Posillipo quarter of today's Naples. That is the same place seen from the modern city limits: the Roman road tunnel led out of ancient Naples towards Pozzuoli, so 'near Naples' is loose but not incompatible. It is also the only sentence that says what the site is.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Crypta_Neapolitana",
+      "title": "Crypta Neapolitana",
+      "quote": "is an ancient Roman road tunnel near Naples, Italy."
+     }
+    ],
+    "second_reader": "The article states every claim of the sentence about this site; no page given contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "19ec6c34-0d5d-4a55-9c8d-d0cdda84b9ad",
+  "notes": [
+   {
+    "claim": "hedge_lost: The Welsh article calls the hillfort Iron Age only, the French one Bronze Age; the page itself says the remains are mostly Iron Age. Right: An Iron Age hillfort; Bronze Age cairns lie on its north-west slope (source: cy)",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "hedge_lost: The Welsh article calls the hillfort Iron Age only, the French one Bronze Age; the page itself says the remains are mostly Iron Age. Right: An Iron Age hillfort; Bronze Age cairns lie on its north-west slope (source: cy) - it read: \"Bryngaer o Oes yr Haearn\"",
+    "checker": "The Welsh article calls it an Iron Age hillfort and leaves the Bronze Age out, which excludes nothing; the English article gives both ages, with Bronze Age cairns on the slope and mostly Iron Age remains. No contradiction, and it is the only sentence that says what and where the site is.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Pen_y_Gaer",
+      "title": "Pen y Gaer",
+      "quote": "is the location of a Bronze Age and Iron Age hillfort near the village of Llanbedr-y-Cennin in the Conwy valley, Wales"
+     }
+    ],
+    "second_reader": "The article states this sentence and no page given contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "1a01ebc7-570b-4f83-8b09-86ab7a57390f",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page has the site abandoned at once in 123 BC; the French article puts the complete end of habitation about 90 BC and reports signs of a second siege in the early 1st century BC. Right: The Romans took Entremont in 123 BC and its people moved to Aquae Sextiae; the town was completely uninhabited by about 90 BC. (source: https://fr.wikipedia.org/wiki/Oppidum_d%27Entremont)",
+    "sentence": 4,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 4,
+    "sentence": "hedge_lost: The page has the site abandoned at once in 123 BC; the French article puts the complete end of habitation about 90 BC and reports signs of a second siege in the early 1st century BC. Right: The Romans took Entremont in 123 BC and its people moved to Aquae Sextiae; the town was completely uninhabited by about 90 BC. (source: https://fr.wikipedia.org/wiki/Oppidum_d%27Entremont) - it read: \"Vers 90 av. J.-C., la ville est totalement inhabitée\"",
+    "checker": "The French article the note rests on says the same: with the capture in 123 BC the plateau was abandoned and its people moved to Aquae Sextiae. That the town was completely empty by about 90 BC, which both articles add, completes this and does not contradict it.",
+    "quotes": [
+     {
+      "url": "https://fr.wikipedia.org/wiki/Oppidum_d%27Entremont",
+      "title": "Oppidum d'Entremont",
+      "quote": "Avec la prise de l'oppidum par les Romains, en 123 av. J.-C., le plateau est abandonné"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Entremont_(oppidum)",
+      "title": "Entremont (oppidum)",
+      "quote": "The site was abandoned when it was taken by the Romans in 123 B.C. and replaced by Aquae Sextiae"
+     }
+    ],
+    "second_reader": "The English and French articles both give the abandonment with the Roman capture in 123 BC; that the place was completely uninhabited by 90 BC does not contradict it."
+   }
+  ]
+ },
+ {
+  "site_id": "22221e3a-aa5d-4dc4-83e8-fc1b12f67b1e",
+  "notes": [
+   {
+    "claim": "contradicted: The page puts the cave a few kilometres south of Gouves; Spanish and Greek articles put it 1.6 km west of that village (it is south of the coast at Kato Gouves). Right: The cave lies 1.6 km west of the village of Gouves and 3.3 km south of the coast in a straight line (source: es)",
+    "sentence": 2,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 2,
+    "sentence": "contradicted: The page puts the cave a few kilometres south of Gouves; Spanish and Greek articles put it 1.6 km west of that village (it is south of the coast at Kato Gouves). Right: The cave lies 1.6 km west of the village of Gouves and 3.3 km south of the coast in a straight line (source: es) - it read: \"1,6 km al oeste de la aldea de Gúves y 3,3 km al sur de la costa\"",
+    "checker": "The note takes Gouves for the inland village. The sentence measures 'inland', from the coastal Gouves (Kato Gouves), and the Spanish article puts the cave 3.3 km south of just that place; it also confirms the hill northwest of Skotino. No contradiction.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Skotino_Cave",
+      "title": "Skotino Cave",
+      "quote": "The cave lies high on a hill northwest of the village of Skotino, a few kilometers inland south of Gouves."
+     },
+     {
+      "url": "https://es.wikipedia.org/wiki/Caverna_de_Escoteino",
+      "title": "Caverna de Escoteino",
+      "quote": "1,6 km al oeste de la aldea de Gúves y 3,3 km al sur de la costa del mar de Creta (Cató Goúves)"
+     }
+    ],
+    "second_reader": "The article on this place states it and no page read says otherwise."
+   }
+  ]
+ },
+ {
+  "site_id": "2981f5c9-7aa0-4ed2-bb1a-b5bb43ab1b75",
+  "notes": [
+   {
+    "claim": "contradicted: The page only allows that there may have been a second bridge, so the ruin reads as if it could be the bridge of about 90 AD. Right: There were two Roman bridges: an earlier timber one, and a second one with stone piers 180 metres downstream, probably built around the beginning of the 3rd century; the visible remains belong to the second (source: https://www.english-heritage.org.uk/visit/places/piercebridge-roman-bridge/history/)",
+    "sentence": 4,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 4,
+    "sentence": "contradicted: The page only allows that there may have been a second bridge, so the ruin reads as if it could be the bridge of about 90 AD. Right: There were two Roman bridges: an earlier timber one, and a second one with stone piers 180 metres downstream, probably built around the beginning of the 3rd century; the visible remains belong to the second (source: https://www.english-heritage.org.uk/visit/places/piercebridge-roman-bridge/history/) - it read: \"The second bridge was built with stone piers 180 metres downstream from its predecessor.\"",
+    "checker": "English Heritage is firmer about the second bridge (early 3rd century, 180 m downstream) and itself says only that a flood may have washed the first one away. That lies within the sentence's 'may have been'; it is more precise, not incompatible.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Piercebridge_Roman_Bridge",
+      "title": "Piercebridge Roman Bridge",
+      "quote": "The first bridge was built around 90 AD, but this may have been replaced by a second bridge after it was washed away."
+     }
+    ],
+    "second_reader": "The article on this place states it and no page read says otherwise."
+   }
+  ]
+ },
+ {
+  "site_id": "2d35e0fe-b551-47db-b86d-30b2c3aad3aa",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page gives about 277 and in the next sentence names Carausius as builder, who only took power in 286; English Heritage gives a range that covers both. Right: The stone Saxon Shore fort was built sometime between about AD 275 and 290 (source: https://www.english-heritage.org.uk/visit/places/richborough-roman-fort-and-amphitheatre/history-and-stories/history/)",
+    "sentence": 7,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 7,
+    "sentence": "hedge_lost: The page gives about 277 and in the next sentence names Carausius as builder, who only took power in 286; English Heritage gives a range that covers both. Right: The stone Saxon Shore fort was built sometime between about AD 275 and 290 (source: https://www.english-heritage.org.uk/visit/places/richborough-roman-fort-and-amphitheatre/history-and-stories/history/) - it read: \"built in stone sometime in the period AD 275–90\"",
+    "checker": "The note is no contradiction: English Heritage gives a building period of AD 275-90, and 'around the year 277' lies inside that range. The article's own later section has the work begin in 277 and end in 285.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Richborough_Castle",
+      "title": "Richborough Castle",
+      "quote": "the stone Saxon Shore fort was added around the year 277"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Richborough_Castle",
+      "title": "Richborough Castle",
+      "quote": "Construction of the fort here is believed to have started in 277 and been completed in 285."
+     }
+    ],
+    "second_reader": "The article carries it; English Heritage dates the stone fort to AD 275-90, which includes 277."
+   }
+  ]
+ },
+ {
+  "site_id": "2e0236e5-ca62-49f1-8532-303463aba86b",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page gives a width of 30 metres, the German article 24 m for the same length. Right: The mound is 46 m long; its width is given as 24 m or as 30 m. (source: de)",
+    "sentence": 5,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 5,
+    "sentence": "hedge_lost: The page gives a width of 30 metres, the German article 24 m for the same length. Right: The mound is 46 m long; its width is given as 24 m or as 30 m. (source: de) - it read: \"Der trapezoide Erdhügel ist 46 m lang und 24 m breit\"",
+    "checker": "The sentence reports what one dated survey estimated. The German article's 24 m width carries no date or survey and does not say the 1974 estimate was another; the length agrees. The better-sourced figure stays.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Notgrove_Long_Barrow",
+      "title": "Notgrove Long Barrow",
+      "quote": "The barrow was surveyed in 1974 and the dimensions were estimated at 46 metres (151 ft) long, 30 metres (98 ft) wide and 1.7 metres (5 ft 7 in) high."
+     }
+    ],
+    "second_reader": "The article carries it as the 1974 estimate; the German article gives a width of 24 m without naming that survey, which does not contradict what the survey estimated."
+   }
+  ]
+ },
+ {
+  "site_id": "4154f90b-74f1-49d4-bdab-caa7bb1322fb",
+  "notes": [
+   {
+    "claim": "contradicted: The page speaks of absorption into the Cenomani culture; it was an administrative attachment to their territory. Right: The town lost its status as a capital when the Diablintes' district was attached to the territory of the Cenomani (source: fr)",
+    "sentence": 4,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 4,
+    "sentence": "contradicted: The page speaks of absorption into the Cenomani culture; it was an administrative attachment to their territory. Right: The town lost its status as a capital when the Diablintes' district was attached to the territory of the Cenomani (source: fr) - it read: \"lorsque l'entité diablinte est rattachée au territoire des Cénomans\"",
+    "checker": "The French article tells the same event, the Diablintes' entity attached to the territory of the Cenomani, and the same loss of the capital's rank. 'Culture' is a loose word for it, but the two statements are not incompatible.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Jublains_archeological_site",
+      "title": "Jublains archeological site",
+      "quote": "In late antiquity the settlement lost its status as a capital when the Diablintes were absorbed into the Cenomani culture."
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Jublains_archeological_site",
+      "title": "Jublains archeological site",
+      "quote": "the Diablintes were absorbed by the Aulerques Cénomans, and the site became a simple vicus"
+     },
+     {
+      "url": "https://fr.wikipedia.org/wiki/Site_arch%C3%A9ologique_de_Jublains",
+      "title": "Site archéologique de Jublains",
+      "quote": "la cité perd son statut de capitale, lorsque l'entité diablinte est rattachée au territoire des Cénomans"
+     }
+    ],
+    "second_reader": "The article states this and no given page contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "54782fbd-0ba3-4673-941a-3f5cf1fc8290",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page dates the burial areas to the mid-5th and 6th centuries only. Right: The cemetery was in use from about 425 to 650, into the 7th century (source: fr)",
+    "sentence": 2,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 2,
+    "sentence": "hedge_lost: The page dates the burial areas to the mid-5th and 6th centuries only. Right: The cemetery was in use from about 425 to 650, into the 7th century (source: fr) - it read: \"entre 425 et 650 environ\"",
+    "checker": "The French 'entre 425 et 650 environ' is the span of use of the whole cemetery, in round figures, and overlaps the hedged dating of the burial areas; the English article itself has the cemetery end in the late 6th or early 7th century. No contradiction.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Welbeck_Hill",
+      "title": "Welbeck Hill",
+      "quote": "Three burial areas, dating from around the mid-5th and 6th centuries, have since been identified; north/south along the hill crest, east/west on the hill's western slope and a deposit of cremations on the eastern slope."
+     }
+    ],
+    "second_reader": "Carried by the article; the French page's use from about 425 to 650 overlaps."
+   }
+  ]
+ },
+ {
+  "site_id": "62c99642-3f6b-4122-a872-6c5f452aa35f",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page says more than 50 chullpas, about half the number the Spanish article gives for 2004. Right: More than 100 stone chullpas were identified in 2004 (source: es)",
+    "sentence": 3,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 3,
+    "sentence": "hedge_lost: The page says more than 50 chullpas, about half the number the Spanish article gives for 2004. Right: More than 100 stone chullpas were identified in 2004 (source: es) - it read: \"se identificaron más de 100 chullpas de piedra en 2004\"",
+    "checker": "The Spanish article counts more than 100 in 2004. 'More than 50' is a lower bound that this count meets, so the two are not incompatible; the English article cites the study of Kesseli and Pärssinen on the chullpas. The wall is in both articles.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/w/index.php?title=Jach'a_Phasa&oldid=1364714966",
+      "title": "Jach'a Phasa",
+      "quote": "The place is covered with more than 50 chullpa and surrounded by a wall."
+     }
+    ],
+    "second_reader": "The Spanish page counts more than 100 chullpas in 2004, which lies within more than 50."
+   }
+  ]
+ },
+ {
+  "site_id": "733f1f39-ab36-45cd-ba98-e37af64ad816",
+  "notes": [
+   {
+    "claim": "contradicted: The page credits the geophysical surveys with revealing the theater and the amphitheater, which were known long before. Right: The amphitheater was uncovered by excavation from 1880 and the theater is a visible ruin; the recent surveys newly showed the forum with its basilica, a large domus and several sanctuaries. (source: it)",
+    "sentence": 7,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 7,
+    "sentence": "contradicted: The page credits the geophysical surveys with revealing the theater and the amphitheater, which were known long before. Right: The amphitheater was uncovered by excavation from 1880 and the theater is a visible ruin; the recent surveys newly showed the forum with its basilica, a large domus and several sanctuaries. (source: it) - it read: \"Le prime indagini archeologiche che l'hanno riportato alla luce risalgono al 1880\"",
+    "checker": "The note rests on a misreading: the surveys are said to have revealed the high concentration of monuments, and the list names what belongs to it. That the amphitheater was dug from 1880 on, as the Italian article says, does not contradict this.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Amiternum",
+      "title": "Amiternum",
+      "quote": "Geophysical surveys revealed an unexpectedly high concentration of public monuments in the valley settlement, including a forum, basilica, sanctuaries, baths, theater, and amphitheater"
+     }
+    ],
+    "second_reader": "The site's pages state it and none contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "775b2ff8-3307-475c-a3d8-c0d8e7aecea0",
+  "notes": [
+   {
+    "claim": "contradicted: The first written source on Blagaj is Constantine's work of 948 to 952, which names Bona and Hum as two towns of Zahumlje. Right: The name Bona is recorded in the 10th century, by the Byzantine emperor Constantine Porphyrogenitus (written 948 to 952), not in classical times (source: https://bs.wikipedia.org/wiki/Stjepan-grad)",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: The first written source on Blagaj is Constantine's work of 948 to 952, which names Bona and Hum as two towns of Zahumlje. Right: The name Bona is recorded in the 10th century, by the Byzantine emperor Constantine Porphyrogenitus (written 948 to 952), not in classical times (source: https://bs.wikipedia.org/wiki/Stjepan-grad) - it read: \"Prvi pisani izvori o Blagaju, potječu iz Spisa o narodima bizantijskog cara\"",
+    "checker": "The Bosnian and the English article both put the first written mention of Bona at 948-952. That is the first record of the name; neither page says the place was not called Bona earlier, so it is no statement against the sentence. \"In classical times\" stays weakly attested. It is also the only sentence that says where the fortress is.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Blagaj_Fortress",
+      "title": "Blagaj Fortress",
+      "quote": "is a town-fortress complex near the town of Blagaj"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Blagaj_Fortress",
+      "title": "Blagaj Fortress",
+      "quote": "in classical times Bona"
+     }
+    ],
+    "second_reader": "The pinned article states this and no page contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "7d45e357-77ff-40f6-a4b4-7e16e015996a",
+  "notes": [
+   {
+    "claim": "hedge_lost: \"Roman-styled\" makes the reader take a medieval tower for a Roman one. Right: The four-storey main tower was built in the middle of the 11th century; it is a medieval, not a Roman, tower (source: https://ru.wikipedia.org/wiki/Анакопийская_крепость)",
+    "sentence": 7,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 7,
+    "sentence": "hedge_lost: \"Roman-styled\" makes the reader take a medieval tower for a Roman one. Right: The four-storey main tower was built in the middle of the 11th century; it is a medieval, not a Roman, tower (source: https://ru.wikipedia.org/wiki/Анакопийская_крепость) - it read: \"В середине XI века выстроена 4-этажная главная Восточная башня\"",
+    "checker": "The Russian article dates the four-storey main tower to the middle of the 11th century. The sentence gives no date and speaks of the style only (\"Roman-styled\"), so the date does not contradict it as worded.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Anakopia_Fortress",
+      "title": "Anakopia Fortress",
+      "quote": "At the centre lies a Roman-styled tower, four storeys high"
+     }
+    ],
+    "second_reader": "The pinned article states this and no page contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "7fe4bb17-d008-4886-a097-c03c66b43f76",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page gives the chamber a height of 2 m without saying that the surviving walls are lower. Right: The side walls of the chamber survived only to about 1.0-1.3 m; the present roof is modern concrete (source: de)",
+    "sentence": 5,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 5,
+    "sentence": "hedge_lost: The page gives the chamber a height of 2 m without saying that the surviving walls are lower. Right: The side walls of the chamber survived only to about 1.0-1.3 m; the present roof is modern concrete (source: de) - it read: \"die Seitenwände nur bis zu einer Höhe von 1,0–1,3 m erhalten waren\"",
+    "checker": "The German 1.0-1.3 m is the height to which the side walls had survived before the restoration and the modern roof; the sentence gives the height of the chamber, a different measure, and does not say the walls survive to 2 m. No contradiction.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Blackhammer_Chambered_Cairn",
+      "title": "Blackhammer Chambered Cairn",
+      "quote": "The cairn encloses a long burial chamber measuring 13.5 m (44 ft) by 2 m (6 ft 7 in), and 2 m (6 ft 7 in) in height."
+     }
+    ],
+    "second_reader": "The pinned article states this; the 1.0-1.3 m of the German article are the preserved side walls, not the height of the chamber."
+   }
+  ]
+ },
+ {
+  "site_id": "8dedf95c-00b3-490e-94fa-3d558e4bc6be",
+  "notes": [
+   {
+    "claim": "contradicted: The page puts the tower south of Périgueux; it lies inside the city. Right: The tower stands in Périgueux itself, in the Vésone district in the south of the city. (source: https://fr.wikipedia.org/wiki/Tour_de_Vésone) || Same slip as in the card: the district Vésone is part of the city of Périgueux. (source: https://www.guide-du-perigord.com/en/tourism/discover/tourist-sites/gardens-parks/perigueux-201/vesone-tower-6718.html)",
+    "sentence": 2,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 2,
+    "sentence": "contradicted: The page puts the tower south of Périgueux; it lies inside the city. Right: The tower stands in Périgueux itself, in the Vésone district in the south of the city. (source: https://fr.wikipedia.org/wiki/Tour_de_Vésone) || Same slip as in the card: the district Vésone is part of the city of Périgueux. (source: https://www.guide-du-perigord.com/en/tourism/discover/tourist-sites/gardens-parks/perigueux-201/vesone-tower-6718.html) - it read: \"Commune Périgueux\"",
+    "checker": "The tower stands in the commune of Périgueux, as the note says. The sentence itself puts it in the district called Vésone, which is a part of that city, south of its centre: loosely worded, not incompatible. It is also the only sentence that says where the site is.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Tower_of_Vesunna",
+      "title": "Tower of Vesunna",
+      "quote": "The \"Tower\" is the remains of a fanum's cella located in Périgord, in the center of the Dordogne department, south of Périgueux, in the district called Vésone"
+     },
+     {
+      "url": "https://fr.wikipedia.org/wiki/Tour_de_Vésone",
+      "title": "Tour de Vésone",
+      "quote": "Département Dordogne Commune Périgueux"
+     }
+    ],
+    "second_reader": "The other pages put the tower in the commune of Perigueux; read with the district Vesone, the sentence means the south of the town."
+   }
+  ]
+ },
+ {
+  "site_id": "a8c2a8e8-d03c-4037-ab82-8c246b2d6e29",
+  "notes": [
+   {
+    "claim": "contradicted: The page calls Catalan the original language of the name, but Bicorp is legally and by use Spanish-speaking. Right: Coves de l'Aranya is the Catalan (Valencian) name and Cuevas de la Araña the Spanish one; Bicorp is a Spanish-speaking municipality (source: https://es.wikipedia.org/wiki/Bicorp)",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: The page calls Catalan the original language of the name, but Bicorp is legally and by use Spanish-speaking. Right: Coves de l'Aranya is the Catalan (Valencian) name and Cuevas de la Araña the Spanish one; Bicorp is a Spanish-speaking municipality (source: https://es.wikipedia.org/wiki/Bicorp) - it read: \"Se trata de un municipio castellanohablante\"",
+    "checker": "The note rests on the Spanish article on Bicorp, which calls the municipality Spanish-speaking. That speaks of the village today, not of the name of the caves, so it does not contradict the sentence. It is also the only one that says what and where the site is.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Cuevas_de_la_Ara%C3%B1a",
+      "title": "Cuevas de la Araña",
+      "quote": "are a group of caves in the municipality of Bicorp in València, eastern Spain"
+     }
+    ],
+    "second_reader": "The pinned article carries it; the Bicorp page calls the municipality Spanish-speaking, which does not state that the Catalan name is not original."
+   }
+  ]
+ },
+ {
+  "site_id": "a965d140-d212-45f5-a269-1945fc8432b3",
+  "notes": [
+   {
+    "claim": "contradicted: The page says southwest Negev; the Hebrew article says western Negev and the Russian one north-western Negev, which fits the point at 30.88 N. Right: Nessana lies in the western Negev, close to the Egyptian border. (source: he)",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: The page says southwest Negev; the Hebrew article says western Negev and the Russian one north-western Negev, which fits the point at 30.88 N. Right: Nessana lies in the western Negev, close to the Egyptian border. (source: he) - it read: \"הממוקמת בנגב המערבי\"",
+    "checker": "The Hebrew article says western Negev, a coarser wording that does not exclude the southwest; no page printed here says it is not in the southwest. It is also the only sentence that says what and where the site is.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Nessana",
+      "title": "Nessana",
+      "quote": "is an ancient Nabataean city located in the southwest Negev desert in Israel close to the Egyptian border"
+     }
+    ],
+    "second_reader": "The pinned article carries this sentence and no page given contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "a98dcb51-39c4-4ab9-b34e-1f10a9aa14d9",
+  "notes": [
+   {
+    "claim": "hedge_lost: The Norwegian and the German article both give 500-450 BC, the page 600-450 BC. Right: Dated by archaeological finds to 600-450 BC or 500-450 BC, depending on the source (source: no)",
+    "sentence": 2,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 2,
+    "sentence": "hedge_lost: The Norwegian and the German article both give 500-450 BC, the page 600-450 BC. Right: Dated by archaeological finds to 600-450 BC or 500-450 BC, depending on the source (source: no) - it read: \"gjennom arkeologiske funn datert til 500–450 f.Kr.\"",
+    "checker": "The Norwegian article gives 500-450 BC, a range that lies inside 600-450 BC, and is marked as wholly without sources; it is the weaker witness and no contradiction.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Pilgrims'_Way",
+      "title": "Pilgrims' Way",
+      "quote": "dated by archaeological finds to 600–450 BC, but probably in existence since the Stone Age"
+     }
+    ],
+    "second_reader": "The pinned article carries it; the name's use before 1815, noted further down, is still recent beside a prehistoric trackway, and the Norwegian 500-450 BC lies within the range."
+   }
+  ]
+ },
+ {
+  "site_id": "b27222dd-e77f-419d-9f1b-55bafcf61cc0",
+  "notes": [
+   {
+    "claim": "contradicted: The page dates the tradition to the 12th century; the French and Catalan articles both give the 19th. Right: The tradition that places Merlin's tomb here dates from the 19th century (first published in 1820), not from the 12th. (source: fr)",
+    "sentence": 2,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 2,
+    "sentence": "contradicted: The page dates the tradition to the 12th century; the French and Catalan articles both give the 19th. Right: The tradition that places Merlin's tomb here dates from the 19th century (first published in 1820), not from the 12th. (source: fr) - it read: \"À la fin du XIXe siècle, la tradition assimile le monument au tombeau de Merlin\"",
+    "checker": "The note rests on a misreading: the French article dates the identification of this monument with the tomb to the end of the 19th century, which fits Bellamy in 1889. The sentence gives the 12th century to the older tradition of a tomb somewhere in Brocéliande, and no page printed here denies that.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Tombeau_de_Merlin",
+      "title": "Tombeau de Merlin",
+      "quote": "A tradition dating from the 12th century has it that Merlin had a tomb"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Tombeau_de_Merlin",
+      "title": "Tombeau de Merlin",
+      "quote": "in the legendary forest of Brocéliande"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Tombeau_de_Merlin",
+      "title": "Tombeau de Merlin",
+      "quote": "defining its location in the forest in 1889"
+     }
+    ],
+    "second_reader": "The pinned article carries this sentence and no page given contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "b2a3365d-ad8d-45e9-a5b2-be3a0c9f5782",
+  "notes": [
+   {
+    "claim": "broken: 'Flint hatches' is a slip for flint hatchets. Right: The grave goods included flint hatchets (axes), not 'flint hatches'. (source: fr)",
+    "sentence": 5,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 5,
+    "sentence": "broken: 'Flint hatches' is a slip for flint hatchets. Right: The grave goods included flint hatchets (axes), not 'flint hatches'. (source: fr) - it read: \"notamment des haches de pierre\"",
+    "checker": "'Flint hatches' is the article's slip for flint hatchets, a spelling fault and none of the three reasons; the French article lists the same kinds of finds and contradicts none.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Lancken-Granitz_dolmens",
+      "title": "Lancken-Granitz dolmens",
+      "quote": "Stone and Bronze Age funerary goods were retrieved, including flint hatches, stone axes, amber pearls, bronze needles and necklaces"
+     }
+    ],
+    "second_reader": "The pinned article carries this sentence and no page given contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "c89e037a-1244-4d82-9dc4-4e97e18e6ad3",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page states the identification with Argentovaria as settled; the German article also says that no inscription with the name has been found. Right: The site at Biesheim (Oedenburg) is identified with the Argentovaria named by Ptolemy, but no find on the site confirms the name (source: fr) || The page states the identification of Oedenburg with Argentovaria as settled. Right: The site of Oedenburg at Biesheim is probably the ancient Argentovaria; the place was long identified with Horbourg and the identification is not beyond dispute (source: https://fr.wikipedia.org/wiki/Argentovaria)",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "hedge_lost: The page states the identification with Argentovaria as settled; the German article also says that no inscription with the name has been found. Right: The site at Biesheim (Oedenburg) is identified with the Argentovaria named by Ptolemy, but no find on the site confirms the name (source: fr) || The page states the identification of Oedenburg with Argentovaria as settled. Right: The site of Oedenburg at Biesheim is probably the ancient Argentovaria; the place was long identified with Horbourg and the identification is not beyond dispute (source: https://fr.wikipedia.org/wiki/Argentovaria) - it read: \"L'archéologie n'a pas permis confirmer le lien entre le site et le nom.\"",
+    "checker": "The sentence gives the name in use for the site, which the French article uses too. That no inscription confirms the ancient name is no contradiction of that usage, and the other French article finds the identification with Biesheim the more likely one. It is also the only sentence that says what and where the site is.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Argentovaria",
+      "title": "Argentovaria",
+      "quote": "Argentovaria, also known as Ödenburg, is the collective term for a late Roman military installation and a civilian settlement in the area of Biesheim in Alsace"
+     },
+     {
+      "url": "https://fr.wikipedia.org/wiki/Vicus_gallo-romain_de_l'Oedenbourg",
+      "title": "Vicus gallo-romain de l'Oedenbourg",
+      "quote": "aussi connu sous le nom d'Argentovaria, est un monument historique situé à Biesheim"
+     }
+    ],
+    "second_reader": "The French pages say excavation has not confirmed that the ancient name belongs to this site, but both say the site is known by it; the sentence states the usage of the name."
+   }
+  ]
+ },
+ {
+  "site_id": "d7e1cd9a-7861-459a-8454-5631dbbadf8b",
+  "notes": [
+   {
+    "claim": "contradicted: 'Ornaments' is a mistranslation of the engravings that decorate the cave; the same word stands in sentences 1 and 8. Right: The cave has more than 200 engravings on its walls and vault, mostly of animals. (source: fr)",
+    "sentence": 7,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 7,
+    "sentence": "contradicted: 'Ornaments' is a mistranslation of the engravings that decorate the cave; the same word stands in sentences 1 and 8. Right: The cave has more than 200 engravings on its walls and vault, mostly of animals. (source: fr) - it read: \"Elle est ornée de plus de 200 gravures\"",
+    "checker": "The note concerns the word, not the fact: the French article gives the same count, more than 200 engravings, and the English article lists the \"ornaments\" under its heading Engravings. Loose translation, no contradiction.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Grotte_de_Gabillou",
+      "title": "Grotte de Gabillou",
+      "quote": "The cave contains more than 200 ornaments, fifty-six horses, twenty-one reindeers"
+     },
+     {
+      "url": "https://fr.wikipedia.org/wiki/Grotte_de_Gabillou",
+      "title": "Grotte de Gabillou",
+      "quote": "Elle est ornée de plus de 200 gravures"
+     }
+    ],
+    "second_reader": "The article gives these counts; the French article also has more than 200 engravings."
+   }
+  ]
+ },
+ {
+  "site_id": "f6b8fa8a-775c-4ee3-babd-1723dc03ba86",
+  "notes": [
+   {
+    "claim": "stale: The page names the former region Aquitaine. Right: Tursac lies in the Dordogne department of the Nouvelle-Aquitaine region (source: de)",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "stale: The page names the former region Aquitaine. Right: Tursac lies in the Dordogne department of the Nouvelle-Aquitaine region (source: de) - it read: \"Er gehört zur Gemeinde von Tursac, die in der Region Nouvelle-Aquitaine liegt\"",
+    "checker": "The German article places Tursac in Nouvelle-Aquitaine, the present region that took in the former Aquitaine, and in its own head note still says 'Region Aquitanien'. The region name is out of date, but shelter, commune and department are the same: no other place. It is also the only sentence that says what and where the site is.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Abri_de_la_Madeleine",
+      "title": "Abri de la Madeleine",
+      "quote": "is a rock shelter under an overhanging cliff situated near Tursac, in the Dordogne département of the Aquitaine région of southwestern France"
+     }
+    ],
+    "second_reader": "The pinned article states this about the site; no page given contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "fc8f7864-e56c-4e21-a4c1-57c18e31d358",
+  "notes": [
+   {
+    "claim": "contradicted: The page reads as if the second of two storeys were medieval; the Portuguese article counts three storeys, which the page's own two friezes also need. Right: The tower has three storeys: the core building had two, and the third (the second upper floor) is probably a medieval addition (source: de)",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: The page reads as if the second of two storeys were medieval; the Portuguese article counts three storeys, which the page's own two friezes also need. Right: The tower has three storeys: the core building had two, and the third (the second upper floor) is probably a medieval addition (source: de) - it read: \"das zweite Obergeschoss ist wohl eine mittelalterliche Anfügung\"",
+    "checker": "The note rests on a reading of 'second floor'. The German article says the same: the core was two-storeyed and the 'zweites Obergeschoss', the second floor in the British count, is probably a medieval addition. No page printed here contradicts that.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Centum_Cellas",
+      "title": "Centum Cellas",
+      "quote": "and was two-storey; the second floor is probably a medieval addition"
+     }
+    ],
+    "second_reader": "The article states this with the same hedge; the German page agrees on the plan and the probable medieval addition."
+   }
+  ]
+ },
+ {
+  "site_id": "ff687661-ccd0-484c-9fe7-c966649818c0",
+  "notes": [
+   {
+    "claim": "hedge_lost: The page gives AD 90 as a settled date; the German article dates the province to about AD 85. Right: It belonged to Gallia Belgica first and later to Germania Superior, a province founded around AD 85 (source: de)",
+    "sentence": 4,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 4,
+    "sentence": "hedge_lost: The page gives AD 90 as a settled date; the German article dates the province to about AD 85. Right: It belonged to Gallia Belgica first and later to Germania Superior, a province founded around AD 85 (source: de) - it read: \"später dann zur um 85 n. Chr. gegründeten Provinz Germania superior\"",
+    "checker": "The German article gives the same order of provinces and says that Germania superior was founded 'um 85'. That is an approximate date for the province, not for the settlement's transfer, and only five years away: no contradiction.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Turicum",
+      "title": "Turicum",
+      "quote": "The Roman settlement first belonged to the province of Gallia Belgica, and to Germania Superior from AD 90."
+     }
+    ],
+    "second_reader": "The article states it; the German article has the same order of provinces and the founding of Germania Superior about AD 85, which does not exclude the town belonging to it from AD 90."
+   }
+  ]
+ }
+]
