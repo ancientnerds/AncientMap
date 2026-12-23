@@ -12,6 +12,7 @@ Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
   Seven files that are wholly black hidden as well (`-black`, `drivers/images/black_files.py`). Held: 12851166 (city of Kassope). DONE.
 - Pictures stage `s07`: 5 first pictures written, 9 sites closed as no-source.
 - **Cards**: v3j written; `wb-shorts-v3i-2026-12-23` (8 of 11 with the judge), `wb-shorts-v3k-2026-12-23` (Beeley Moor, Three Brothers, High Peak: last try, then closed by rule). Text of Apliki written.
+- **D167 (owner, 20:35 UTC)**: the language round (1,594 sites resting only on the English Wikipedia article) comes after this goal and only after the owner has set a new goal for it. Do not start it.
 - Then: nothing open, close-out, IndexNow, spot check 2 after the last write, evidence audit, owner list, clean-up, report. Restore drill of the day valid until 23:00 UTC.
 
 ## Earlier (2026-12-23 17:45 UTC)
