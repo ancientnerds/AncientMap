@@ -151,3 +151,4 @@
 2026-12-23T09:30:33Z wb-shorts-last13-2026-12-23 imported verify2: {"answers": 3, "stage": "verify2"}
 2026-12-23T09:30:35Z wb-shorts-last13-2026-12-23 outcomes: { "counts": { "accepted": 10, "kept description-defect-after-verify": 1, "kept failed-after-verify-rewrite": 1, "kept no-description": 19, "kept unproven-after-verify": 1 }, "description_defects": 2, "outcomes": 32, "sha256": "77f6646479859ad7bd7ae4d0ea534ce1797156398003fbe27a0cb721b29ae0e6" }
 2026-12-23T09:30:37Z wb-shorts-last13-2026-12-23 judge exported: { "batches": { "judge-001": 8, "judge-002": 2 }, "judge_questions": 10 }
+2026-12-23T09:41:59Z wb-shorts-last13-2026-12-23 judge imported: {"cards": 10, "claims": 66, "contradicted": 1, "contradicted_unproven": 0, "disputed": 1, "pilot": "FAIL", "supported": 64, "unproven": 0, "unproven_share": 0.0}

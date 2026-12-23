@@ -39,6 +39,7 @@ def main() -> int:
     ap.add_argument("--unclear", action="store_true")
     ap.add_argument("--take", nargs="*", default=[])
     ap.add_argument("--open-only", action="store_true")
+    ap.add_argument("--packets", nargs=2, metavar=("FIRST", "LAST"), help="only the answer files of these packets, both included (page check, one stage at a time)")
     a = ap.parse_args()
     closed = {(r["site_id"], r["aspect"]): r for r in SL.rows(a.run.parent / "LEDGER.jsonl")} if a.open_only else {}
     ledger = {key: r["outcome"] for key, r in closed.items()}
@@ -47,6 +48,8 @@ def main() -> int:
     sites = {r["site_id"]: r for r in SL.rows(snapshot)}
     found = defaultdict(list)
     for path in sorted((a.spot / "web").glob("*.jsonl")):
+        if a.packets and not a.packets[0] <= path.stem <= a.packets[1]:
+            continue
         for w in SL.rows(path):
             key = f"{w['site_id'][:8]}:{w['aspect']}"
             if key not in a.also and ledger.get((w["site_id"], w["aspect"])) in ("owner", "no-source") and w["result"] != "ok":

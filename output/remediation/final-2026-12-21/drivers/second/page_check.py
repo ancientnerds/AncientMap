@@ -43,6 +43,10 @@ def rows(path: Path) -> list[dict]:
     return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()] if path.exists() else []
 
 
+def fetched(run: Path) -> list[dict]:
+    return [r for path in sorted(run.glob("PAGES*.jsonl")) for r in rows(path)]
+
+
 def article(url: str | None) -> tuple[str, str] | None:
     m = re.match(r"https?://(\w[\w-]*)\.(?:m\.)?wikipedia\.org/(?:wiki/([^?#]+)|w/index\.php\?title=([^&#]+))", url or "")
     return (m[1], unquote(m[2] or m[3]).replace("_", " ")) if m else None
@@ -145,11 +149,13 @@ def cut(text: str, name: str, country: str, limit: int = 1500) -> str:
     return ""
 
 
-def fetch(run: Path, snapshot: Path, only: Path | None, workers: int, wanted: int) -> dict:
+def fetch(run: Path, snapshot: Path, only: Path | None, workers: int, wanted: int, shard: str) -> dict:
     known: dict[tuple[str, str], list[str]] = {(r["lang"], r["title"]): r["links"] for r in rows(run / "LINKS.jsonl")}
-    done = {r["site_id"] for r in rows(run / "PAGES.jsonl")}
+    done = {r["site_id"] for r in fetched(run)}
+    part, of = map(int, shard.split("/"))
+    target = run / ("PAGES.jsonl" if of == 1 else f"PAGES-{part}.jsonl")  # one file a process
     names = set(only.read_text(encoding="utf-8").split()) if only else None
-    todo = [s for s in rows(snapshot) if s["site_id"] not in done and (names is None or s["site_id"] in names)]
+    todo = [s for s in rows(snapshot) if s["site_id"] not in done and (names is None or s["site_id"] in names) and int(s["site_id"][:6], 16) % of == part - 1]
     client, lock, bad = WS.StoreClient(wait_seconds=40), threading.Lock(), Counter()
 
     def one(site: dict) -> None:
@@ -169,12 +175,12 @@ def fetch(run: Path, snapshot: Path, only: Path | None, workers: int, wanted: in
             part = cut(text, site["name"], site["country"] or "")
             if len(part) >= 200:
                 got.append({"url": url, "text": part})
-        with lock, (run / "PAGES.jsonl").open("a", encoding="utf-8", newline="\n") as out:
+        with lock, target.open("a", encoding="utf-8", newline="\n") as out:
             out.write(json.dumps({"site_id": site["site_id"], "name": site["name"], "pages": got, "misses": misses}, ensure_ascii=False) + "\n")
 
     with ThreadPoolExecutor(workers) as pool:
         list(pool.map(one, todo))
-    mine = [r for r in rows(run / "PAGES.jsonl") if names is None or r["site_id"] in names]
+    mine = [r for r in fetched(run) if names is None or r["site_id"] in names]
     return {"sites": len(mine), "pages": Counter(len(r["pages"]) for r in mine), "misses": sum(len(r["misses"]) for r in mine)}
 
 
@@ -208,7 +214,7 @@ Report at the end only: how many errors, unclear, sites read, and anything that 
 
 def build(run: Path, snapshot: Path, only: Path, out: Path, first: int, size: int) -> dict:
     sites = {r["site_id"]: r for r in rows(snapshot)}
-    pages = {r["site_id"]: r["pages"] for r in rows(run / "PAGES.jsonl")}
+    pages = {r["site_id"]: r["pages"] for r in fetched(run)}
     order = [s for s in only.read_text(encoding="utf-8").split() if s in sites]
     out.mkdir(parents=True, exist_ok=True)
     (run / "web").mkdir(exist_ok=True)
@@ -260,11 +266,12 @@ def main() -> int:
     ap.add_argument("--size", type=int, default=16)
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--pages", type=int, default=4)
+    ap.add_argument("--shard", default="1/1", help="k/n: this process takes the k-th of n parts")
     a = ap.parse_args()
     if a.command == "links":
         said = links(a.run, a.snapshot)
     elif a.command == "fetch":
-        said = fetch(a.run, a.snapshot, a.sites, a.workers, a.pages)
+        said = fetch(a.run, a.snapshot, a.sites, a.workers, a.pages, a.shard)
     elif a.command == "build":
         said = build(a.run, a.snapshot, a.sites, a.out, a.first, a.size)
     else:

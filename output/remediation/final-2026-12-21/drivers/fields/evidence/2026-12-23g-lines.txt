@@ -1,0 +1,17 @@
+A wall and a trackway have no one point; the field lane asks none for them. Where a page prints a better one it stands here as the proposal.
+
+## 08886555-0ddd-40e1-bfe7-0322a41079ea Dumat al-Jandal Wall
+reason: The point lies about 38 km north-west of the oasis town; the wall is at its western end, near Marid Castle (29.8114, 39.8674). (source: https://en.wikipedia.org/wiki/Dumat_al-Jandal_Wall)
+stored: 29.94509751895767, 39.5035304781376
+proposal: 29.8114, 39.8674
+
+## 1db67c2f-5523-4e2c-a953-2824a7cb25ff Hatfield Neolithic Trackway
+reason: The point (53.664 N) lies roughly 12 km too far north: the trackway led north from Lindholme Island on Hatfield Moors, at about latitude 53.55 (approximate, no page read gave coordinates); the exact grid reference should be taken from the scheduling entry. (source: https://en.wikipedia.org/wiki/Hatfield_neolithic_trackway)
+stored: 53.66422774098476, -0.9251381580964206
+proposal: about 53.55 N on Hatfield Moors; no page prints a point
+
+## 473987c8-f684-4c4a-8c23-633821731f1e Roman Walls of Córdoba
+reason: The point lies south-east of the old town across the Guadalquivir, almost 3 km from the coordinates of the walls; right is about 37.8925, -4.7687 or the preserved stretch at the Calle Cairuán. (source: https://es.wikipedia.org/wiki/Murallas_de_C%C3%B3rdoba)
+stored: 37.86688688608024, -4.766602330498061
+proposal: 37.8925, -4.7687
+
