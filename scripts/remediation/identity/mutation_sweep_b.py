@@ -321,6 +321,22 @@ CASES: list[Case] = [
     ),
     # ---- the ids lane and the names lane's --hold (campaign of 2026-12-21)
     Case(
+        "ids: an item placed by hand is the answer's own",
+        IDS,
+        '    if {d["qid"] for d in data} != {by_hand["item"]}:\n',
+        "    if False:\n",
+        "test_an_unplaced_item_the_orchestrator_places_is_written_with_the_hand_named",
+        T_IDS,
+    ),
+    Case(
+        "ids: the source link of a hand placement is quoted by the answer",
+        IDS,
+        '    if by_hand["source_url"] is not None and by_hand["source_url"] not in pages:\n',
+        "    if False:\n",
+        "test_an_unplaced_item_the_orchestrator_places_is_written_with_the_hand_named",
+        T_IDS,
+    ),
+    Case(
         "ids: a site with a finding that is not shown",
         IDS,
         "    if unknown:\n",

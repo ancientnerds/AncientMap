@@ -2,6 +2,25 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
+## State 2026-12-23 02:45 UTC
+
+- `goal_status.py` 02:03: 195 of 4,788 visible sites open (96 % finished); since then 58 points closed by hand
+  (`drivers/close_hand.py`, evidence in `drivers/{ids,texts,cards}/evidence/2026-12-23-*.txt`). What is left is almost
+  only pictures: 98 sites in stage s03 (download runs), 36 in s04 (search next).
+- **Prepared for the writes from 04:45 UTC, in this order**: Pella's picture `import_hero/insert-2026-12-23-new37b`
+  (`insert_wave.sh`), names wave `2026-12-23d` (2 names planned; Alagonia waits for its re-check r7, then wave `...e`),
+  ids wave (Tsitsamuri placed by hand, `write_ids.sh 2026-12-23d`), fields `wd5_wave.sh 2026-12-22c <run 2026-12-22b> wd5s`
+  (two sunken sites) and `2026-12-23b` (two source links), text `wn-2026-12-23-q6` (Rubha an Dùnain, p4-4897), pictures
+  `served-image-2026-12-23-review3b` and `-review5` (chunk-001 each), cards `card-repair-2026-12-23c` (Davidson Center) and
+  `wb-shorts-last7-2026-12-23` (after verify and judge).
+- **New sites**: 35 of 37 have a picture; Pella follows, Watson Brake has none on Commons. Then un-retire (playbook
+  `d57-insert`, phase F), site review of the 37 with Alarcos 98377ef7 and Acumincum a3a38d98, their cards (phase H).
+- **Owner list additions**: Hound Tor (its remains are the record Hundatorra), Pellana, Caer Caradoc, Al Thumamah, six
+  roads and walls whose point is no one point, 13 cards that stay (nothing proven wrong, D47), Huéscar (start 1201: in scope?).
+- A stray: a refused `insert-claims` for `insert-2026-12-23-d57` let the next steps fetch about 200 pictures of shown
+  sites into the offsite tree (02:49 to 02:56 local time); no row names them, they are harmless.
+- No writes 02:10 to 04:45 UTC. Drill valid until 23:00 UTC on 23 December.
+
 ## State 2026-12-22 22:20 UTC
 
 - `goal_status.py` 22:16: 1,458 of 4,788 visible sites open (70 % finished). Open points: picture 1,121,

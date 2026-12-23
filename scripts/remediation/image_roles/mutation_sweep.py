@@ -2182,6 +2182,18 @@ A5_CASES: list[Case] = [
       "        if path.exists():",
       "test_pool_picks_writes_neither_file_when_one_of_them_exists", T_CLI),
     # ------------------------------------------------- images#5: the next candidate
+    c("picks: a pick confirmed ahead of its rank ends the site", TARGETS,
+      "            if verdict is None and done:\n                continue\n", "",
+      "test_a_pick_asked_ahead_of_better_ranked_ones_and_confirmed_ends_the_site", T_ROLES),
+    c("picks: a refused pick does not end the site", TARGETS,
+      """            judged.get((site_id, str(row["file"]))) == CJ.DEPICTS
+            and (site_id, ST.canonical_file(str(row["file"]))) not in refused
+""", """            judged.get((site_id, str(row["file"]))) == CJ.DEPICTS
+""",
+      "test_a_pick_asked_ahead_of_better_ranked_ones_and_confirmed_ends_the_site", T_ROLES),
+    c("picks: a file name the tree cannot carry is no pick", TARGETS,
+      ' and not ILLEGAL_IN_NAME.search(str(row["file"])):', ":",
+      "test_a_file_whose_name_the_tree_cannot_carry_is_no_pick", T_ROLES),
     c("a5 #5: an INSERT refusal passes the pick over", TARGETS,
       '                if (site_id, ST.canonical_file(str(row["file"]))) not in refused:',
       "                if True:",
