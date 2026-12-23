@@ -1,0 +1,116 @@
+No page describes these places well enough for a text of 300 characters. What each text round read and found:
+
+## 0057a907-515b-4bdf-9ca2-72c9004796b3 Yarrowbury
+wn-2026-12-22-b1: Read the Wikipedia article and looked at the Bigbury article, GENUKI and the hillfort list; web search was refused, so no register page was found; the height of 80 m has one witness and was left out.
+wn-2026-12-22-b1-r1: All three sentences rest on the two-sentence Wikipedia stub alone. The Wikipedia article on Bigbury does not name the fort, and ancientmonuments.uk refused to be read (HTTP 403, no finding about the site). No page read outside the stub confirms the location near Bigbury, the hilltop over the Avon Estuary or Sellman's map. Only the listing as a hill fort in Devon remains, which is one sentence, so the text cannot be brought to 2 supported sentences.
+wn-2026-12-22-q2: The packet holds only the 245-character English Wikipedia article (Iron Age hill fort near Bigbury, on a hilltop north-east of the village above the Avon Estuary); that does not carry a text of 320 characters, and the site was not marked for further research.
+wn-2026-12-22-q3: Searched the web once for Yarrowbury hillfort Bigbury Devon: only Bigbury Camp in Kent and other hillforts came up. Opened the English Wikipedia articles Yarrowbury (245 characters, one map as its reference) and Bigbury (does not name the fort). Nothing describes the earthworks or finds, so no text of 320 characters is supported.
+
+## 036346d9-313c-4fcd-9649-1aaba368e72e Kyaneai Tarihi Sarnıç
+wn-2026-12-22-q2e: Searched 'Kyaneai sarnıç ... cistern' and opened the Turkish Tourism Encyclopedia (Kyaneai), Turkish Wikipedia (Kianeai), lycianmonuments.com/kyaneai; vici.org refused the request (403, no finding). They speak only of many cisterns throughout Kyaneai, none describes this one, so no text about this place is supported.
+wn-2026-12-22-q3e: Searched 'Kyaneai sarnıç Yavu Kaş large cistern'; opened lycianmonuments.com/kyaneai (no cistern named), vici.org (refused, 403) and Kultur Portali (404). Results speak only of the many cisterns of Kyaneai in general; none describes this one.
+
+## 0784c790-17b2-4450-9a95-286c1d9ef2f2 Domus De Janas Torre Argentina
+wn-2026-12-22-q2e: Searched 'Domus de janas Torre Argentina Bosa'. The culture ministry's Idese page on these tombs reset the connection on every try and traccedisardegna.it did not resolve, so neither can be quoted (no finding about the site). Italian Wikipedia (Bosa) only lists Torre Argentina among the domus de janas localities of the commune; that does not carry a text about this tomb.
+wn-2026-12-22-q3e: Searched 'Domus de janas Torre Argentina Bosa'. The only pages on these tombs, at the culture ministry's Idese, gave no answer to our fetcher (no finding about the site). Other results treat domus de janas in general, not this tomb.
+
+## 0f32e3d9-176a-4860-afcf-3994d049b1b1 Puka Urqu, Ayacucho
+wn-2026-12-22-b1: Read the article, the articles on the district, the province and Ñawpallaqta and a Quechua dictionary; web search was not available, and no page read describes the remains or their age.
+wn-2026-12-22-b1-r1: One web search and the pages it found name the site only in the Wikipedia article and pages derived from it. The dictionary supports the meaning of the name, but no page outside the article states the archaeological site, its place or its neighbour, so two supported sentences cannot be reached.
+wn-2026-12-22-q2: Read the English, Persian and Chinese Wikipedia articles in the packet: they give only the mountain, its height, its district and that ruins lie on top; nothing describes the ruins, so no text of 320 characters is supported.
+wn-2026-12-22-q3: WebSearch refused (session budget used up); no search was made, only known pages were read by address. Read the en, fa and zh Wikipedia articles and the es article on San Cristobal district (Lucanas), which does not name the site. They give only the mountain, its height and district; nothing describes the ruins, so no text of 320 characters is supported.
+wn-2026-12-22-q4: Two searches (Pucaorjo / Puka Orqo / Puca Orcco with San Cristóbal, Lucanas). Read: Wikipedia on Puka Urqu (en, fa, zh) and on Ñawpallaqta, and the Peruvian Congress list of huacas, whose Puka Orqo sectors I, II and IV carry no district and may be another place. All pages give only the mountain, the district and the neighbouring site; none describes the ruins, dates them or reports work there. Nothing supports a text.
+
+## 2c1c70ac-91df-4577-ac77-3bedd6c521ee Auquilohuagra
+wn-2026-12-22-q2: The pages hold only the English and Spanish Wikipedia stubs: the location, a heritage listing of 2006 and a possible name origin, all one witness. No page describes remains or finds, so no text of 320 characters is supported. No search was made: the site is not marked THIN.
+wn-2026-12-22-q3: One search for Auquilohuagra; the results repeat the Wikipedia stub (location, listing of 2006, a possible name origin). The MINCETUR record 3588 could not be read (host gave no answer) and turismoperuano.com has no page under the address tried. No page read describes remains or finds, so no text is supported.
+
+## 34d064de-8773-4d0c-9fff-7e2ea5a1f11d Likya Anıt Mezar
+wn-2026-12-22-q2e: Searched for Lycian sarcophagi and tombs in Fethiye; opened lycianmonuments.com, archaeotravel.eu, smartfethiye.com, Mapcarta and OpenStreetMap. The well described Telmessos sarcophagus by the government office is mapped about 180 m from the stored point, another sarcophagus about 480 m away, the Amyntas tomb farther still, and nothing is mapped at the point: which tomb the entry means cannot be established.
+wn-2026-12-22-q3e: WebSearch refused (budget used up), so no search was made. Opened lycianmonuments.com/telmessos: it describes the Amyntas tomb and the sarcophagus by the government office, and an earlier check maps both away from this point. Which tomb the entry means is not established.
+
+## 4c5103a2-0ae8-443d-9203-f3a4bf4bbd6f The Ancient Lycian Mezarı2
+wn-2026-12-22-q2e: Searched the web for a Lycian tomb or sarcophagus in Fethiye and opened Archaeotravel, Lycian Monuments, Ancient Routes Turkiye, Livius, Turkish Wikipedia and Commons. The point lies on Ataturk Caddesi near the theatre; the Tomb of Amyntas and the described sarcophagus beside the government building (about 440 m away) are other monuments. Several Lycian tombs stand in the town and no page says which one this record means, so nothing is supported.
+wn-2026-12-22-q3e: WebSearch refused (budget used up), so no search was made. Opened lycianmonuments.com/telmessos: several rock tombs and sarcophagi stand in Fethiye, and no page ties one of them to this point near the theatre.
+
+## 6a4de08f-3148-483b-8b5e-ac6ddbc1e8d8 Miramar
+wn-2026-12-22-q1: The supplied pages are the Wikipedia article on the state of Campeche and a news report on a cave painting at Homún in Yucatán; neither text describes Miramar.
+wn-2026-12-22-q2: PAGES hold the article on the state of Campeche and a news report on cave paintings at Homún in Yucatán that names the archaeological zone of Miramar only as a landmark for other caves; neither describes the site Miramar, so no text is supported.
+wn-2026-12-22-q3: One web search (Miramar, Campeche, Bolonchén, Puuc). INAH's page on the Museum of Maya Architecture, which shows two corner masks from Miramar, did not answer; Wikipedia on Puuc, Hopelchén and Bolonchén does not name the site. No readable page describes it.
+
+## 6dfdc2fb-802e-4193-b9c9-15684d50bea8 Waruq
+wn-2026-12-22-q2: PAGES hold too little for 320 characters: the English and Spanish Wikipedia stubs on Waruq give only the location and a name origin that the Spanish page marks as questionable; nothing on remains or period.
+wn-2026-12-22-q3: Searched the web once for Huaroc/Waruq, Chavinillo; opened the English and Spanish Wikipedia stubs. Two guessed addresses at Turismo Peruano do not exist (404) and the university's list of Chavinillo place names refused us (403). Only the location and a questioned name origin are given, nothing on remains or period.
+
+## 6f52e782-c4be-4618-930d-ac9c042f5e1f Charterhouse Camp
+wn-2026-12-22-q1: The only page, the Wikipedia article, says of the camp itself only that it is a univallate Iron Age hillfort east of Charterhouse and scheduled; the rest is a disputed distance, an unsupported link to Iscalis, caves in the area and general remarks on hillforts, so less than 320 characters of text are supported.
+wn-2026-12-22-q2: PAGES hold too little for 320 characters: one Wikipedia article gives the type and status of Charterhouse Camp, a contradicted distance, burials in local caves rather than at the camp, and general text on hillforts.
+wn-2026-12-22-q3: Searched the web once; opened Wikipedia, Wikidata and the Mendip Hills AONB survey. The survey's passages on Charterhouse that we read concern the Roman town, fort, mines and a post-Roman enclosure, not identified with this camp; Historic England refuses our fetcher. No page describes the camp, so no text of 320 characters is supported.
+
+## 706c0a4d-f0ba-4970-8744-176841caae61 Hatun Misapata
+wn-2026-12-22-q2: PAGES hold too little for 320 characters: the English and Spanish Wikipedia stubs on Hatun Misapata give only location, a name origin with one witness and the heritage resolution; nothing on remains.
+wn-2026-12-22-q3: Searched the web once for Hatun Misapata / Mesapata, Aucara; opened the English and Spanish Wikipedia stubs, and one guessed address at Turismo Peruano does not exist (404). Only location, name parts and the heritage resolution are given; no page describes remains, age or finds.
+
+## 7e23ac5b-3d28-4004-842a-6d3514ddd5ed Huankarán
+wn-2026-12-22-a1: Read English and Spanish Wikipedia, Wikidata and the pages on Tantamayo; the ministry's inventory sheet 4140 and its archive copy refused the fetcher, and no web search was available.
+wn-2026-12-22-q2e: PAGES hold two very short Wikipedia articles: a rectangular tower, a couple of buildings and chullpa tombs in Tantamayo District, Peru. That does not carry a text of 320 characters, and the articles disagree on one or several chullpas.
+wn-2026-12-22-q3e: WebSearch refused (budget used up), so no search was made. Besides the two very short Wikipedia articles in PAGES, opened Spanish Wikipedia on Tantamayo and its district: neither names the site. A tower, a couple of buildings and chullpa do not carry 320 characters.
+wn-2026-12-22-q4e: WebSearches: 'Huankarán Huancarán sitio arqueológico Tantamayo' and 'Tantamayo sitios Huankarán Wankaran Piruro Susupillo Flornoy'. Read: English and Spanish Wikipedia (a tower, a couple of buildings, chullpa, no more) and huanucomilagritos.es.tl, which names a 'Chancarán' whose identity is not shown. The tourism ministry's sheet 4140 could not be read: its host gave no answer and the web archive answered 429. No readable page carries enough for a text.
+
+## ac5e0ce6-db45-4199-a285-83941a839851 Stapeley Hill
+wn-2026-12-22-q2e: The site is one cairn on Stapeley Hill. The packet's pages are a Megalithic Portal entry with only its name, type and map reference, and a short Wikipedia article on the whole hill that merely names a ring cairn and two summit cairns. Neither carries 320 characters about this cairn. The Shropshire trail leaflet quoted in the leads is not among the pages; it may support a text.
+wn-2026-12-22-q3e: WebSearch refused (budget used up), so no search was made. The Shropshire trail leaflet that describes the ring barrow, and three more addresses of that host, answered HTTP 401 (no finding). Wikipedia on Stapeley Hill and Mitchell's Fold only names a ring cairn, too little for a text.
+wn-2026-12-22-q4e: WebSearches: 'Stapeley Hill ring cairn scheduled monument' and 'ring cairn Stapeley Common ancientmonuments'. Read: Wikipedia, PeakVisor (a copy of it), English Heritage on Mitchell's Fold (does not name the cairn), Megalithic Portal (not quotable; doubts the ring form). The Shropshire trail leaflet and trail page answered 401, The Modern Antiquarian 403. Readable, quotable pages only name the ring cairn beside the path: too little for a text.
+
+## ace74343-3a13-4391-bc13-46a9907f197f Marcham/Frilford
+wn-2026-12-22-q2: Read the supplied pages of Oxford University, Royal Berkshire History and Wikipedia; the temple date is disputed and was left out.
+wn-2026-12-22-q2-r1: Searched: the pages supplied in the packet.
+
+## bebaa4d3-fb8e-46a4-b9cb-fe6589925889 Situs Megalith Talang Kecepol
+wn-2026-12-22-a1: No source found today. Read: the Megalithic Portal page (not quotable), which calls the site Pematang Bango Stone Grave, alternative name Talang Kecepol, 'A cist grave around Pagar Alam', and the Indonesian Wikipedia article on Pagar Alam, which does not name it. The web search was refused (session budget used up), so no search was made under the name Pematang Bango, which is the lead to follow.
+wn-2026-12-22-q2e: The packet holds only the Megalithic Portal entry (Pematang Bango Stone Grave, alternative name Talang Kecepol, type cist, near Pagar Alam); its text is a data form with no description, and that host refuses the fetcher. No reputable page supports two sentences.
+wn-2026-12-22-q3e: WebSearch refused (budget used up), so no search was made. PAGES hold only a Megalithic Portal data form (Pematang Bango Stone Grave, a cist). Indonesian Wikipedia on Pagar Alam names neither Talang Kecepol nor Pematang Bango.
+wn-2026-12-22-q4e: WebSearches: 'situs megalitik Talang Kecepol Pematang Bango' and 'ekskavasi dolmen Talang Kecepol 2019'. A Palpos report of a 2019 dig exists but the page answered HTTP 526; jodanews.com is suspended; giwang.sumselprov.go.id and the ministry repository broke the connection; Semantic Scholar answered 202. Read: Megalithic Portal (a cist grave, no description) and jelajahsitus.blogspot.com (only lists Pematangbango among stone-grave places). No readable page describes the site.
+
+## bee72fdb-a761-4a79-90ee-9e98d1d5ad75 Llaqta Qulluy, Vilca
+wn-2026-12-22-q2: One web search (Llaqta Qolloy, Vilca, Huancavelica). Opened: the INEI list of tourist resources, which only names Llacccta Qolloy in Vilca as an archaeological zone, and the Spanish and English Wikipedia articles on Vilca District, which describe nothing of the site. English Wikipedia on the site gives type, place and heritage status only: too little for a text of 320 characters.
+wn-2026-12-22-q3: WebSearch budget was used up; no search on this site was made. Read: English Wikipedia (type, place, heritage status, name) and the INEI list of tourist resources, which only names Llacccta Qolloy in Vilca as an archaeological zone. Nothing describes the site; too little for 320 characters.
+wn-2026-12-22-q4: Two searches (Llaqta Qolloy / Llacta Ccolloy, Vilca). Read: Wikipedia on the site and on Vilca District, the Peruvian Congress list of huacas (entry Llaqta Qolloy without district) and a thesis of the Universidad Nacional del Centro on tourism in Vilca, which uses Llacta Ccolloy only for thermal springs. Fuller descriptions belong to the namesakes in Conayca, Acoria and Tayacaja. No page describes the remains at Vilca, so nothing supports a text.
+
+## c54e678e-8662-42cd-8875-fc387cc19fad Llaqta Qulluy, Acoria
+wn-2026-12-22-q1: The pages hold only a two-line Wikipedia stub (location, spelling, meaning of the name) and a list of namesakes; they do not carry a text of 320 characters about this site.
+wn-2026-12-22-q2: The two supplied Wikipedia pages give only region, province and district, a name origin with a single witness, and namesakes in other districts; nothing describes this site, so no text of 320 characters is supported.
+wn-2026-12-22-q3: One web search (Llaqta Qolloy, Acoria, Huancavelica) found only the Wikipedia stub, Wikidata and namesakes in Conayca, Tayacaja and Vilca. The INEI list names no site of this name under Acoria and Spanish Wikipedia on the district has nothing on it. Nothing describes the site.
+
+## c95bfa77-3206-4e97-af5e-dab113e81b8d Tomb of Ramhai
+wn-2026-12-22-a1: No source found today. The English Wikipedia article on Axum (cached text) does not name Ramhai, Remhai or the False Door, and the Lonely Planet page of the Tomb of the False Door now leads to a general Ethiopia page. No quotable page read links the name Ramhai to the Tomb of the False Door, so the identity of the site stays open. The web search was refused (session budget used up).
+wn-2026-12-22-q2e: Searched 'Tomb of Ramhai (Remhai) Aksum Tomb of the False Door'; opened a Flickr page, africanhistoryextra.com, dailytrust.com, English Wikipedia (Axum) and a travel blog (not readable). Only the Flickr caption, copying Lonely Planet, equates the Tomb of Ramhai with the Tomb of the False Door; the others describe that tomb without the name Ramhai or do not mention it. No reputable page carries the identification, so no text.
+wn-2026-12-22-q3e: One web search. The point fits the Tomb of the False Door at Aksum, but only a Flickr caption copying Lonely Planet and a travel blog (thinkbigadventures.com) call that tomb the Tomb of King Ramhai. English Wikipedia (Axum) names neither; an online PDF of a book on Aksum could not be reached and a tried African history page gave 404. No reputable page describing this tomb could be opened, so no text.
+
+## d7f5b63f-d9a6-41a4-b491-7ba11aa9cc96 Menhirs of Sardinia
+wn-2026-12-22-q2e: The supplied page is the Megalithic Portal entry for the stone row of Brentoni near Villa Sant'Antonio, not the menhirs of Sardinia as a whole; it holds little more than location data and a line on the slope, and its host refuses the fetcher. No text of the needed length is supported.
+wn-2026-12-22-q3e: One web search. The stored point and link are the three standing stones of Brentoni near Villa Sant'Antonio, while the name means all menhirs of Sardinia. On Brentoni only donnanuragica.com has text, and its bibliography is just the Megalithic Portal. Italian Wikipedia (Villa Sant'Antonio) and the municipality's start page do not mention Brentoni; the Sardinian heritage site could not be reached. Italian Wikipedia (Menhir) treats the island in general, not this place. No text.
+
+## dcbbad93-6d45-4a6f-93a7-a9a3887295aa Paracas History Museum
+wn-2026-12-22-a1: One web search in Spanish, and the pages on Paracas (town and municipality), the Paracas culture and skull deformation in Wikipedia, which do not name this private museum. It is described only on the blog of a tour seller (hiddenincatours.com) and on blogs about mystery topics that repeat each other; no register, university, museum or reference page was found, so no reputable page supports two sentences.
+wn-2026-12-22-q2e: The only supplied page is the blog of a tour seller, which mixes the museum's skull collection with claims of mystery; it is no reputable source, and no other page about this museum is supplied. Nothing is supported.
+wn-2026-12-22-q3e: One web search for the museum and its founder Juan Navarro Hierro. It found only visitor reviews, a Facebook page, a video and booking listings (cityseeker.com refused with 403), besides the tour seller's blog in the packet. No register, museum authority, university or reference page describes this private museum, so nothing is supported.
+
+## df07f4a1-9e45-42ac-875e-372263d4f541 Chukimarka
+wn-2026-12-22-a1: Read the OpenStreetMap node (only the name and the tag historic=monument) and the Spanish Wikipedia article on the neighbouring Templo de la Luna, which does not name Chukimarka; tried Wikipedia under Chukimarka and Chuquimarca and ran one web search, which returned only map aggregators, hiking trails and travel blogs. No reputable page describes the place.
+wn-2026-12-22-q2e: Searched for Chukimarka, Cusco, with the Templo de la Luna; found only map entries, a hiking track (Wikiloc, refused with 403) and tour blogs. The OpenStreetMap node gives just name and point, and the Spanish Wikipedia article on the Templo de la Luna does not mention the place. Nothing is supported.
+wn-2026-12-22-q3e: One web search. Only a tour listing names Chukimarka, as a stop near the Temple of the Moon. The English (cached text) and Spanish Wikipedia articles on Amaru Marka Wasi do not mention it, and the OpenStreetMap node gives just name, point and the tag monument. No reputable page describes the place, so no text.
+
+## e6f95365-5042-4815-9275-e0e5f295c8e6 Keno Daas Rock Carvings
+wn-2026-12-22-q1: The pages hold only two short sentences on Keno Daas (rock carvings just outside Gilgit towards Hunza); the rest is about Shatial, the Manthal rock and the Karakoram Highway region.
+wn-2026-12-22-q2: The packet holds only two sentences on Keno Daas itself (rock carvings just outside Gilgit towards the Hunza Valley), in English and Sindhi Wikipedia. The other pages describe Shatial, the Manthal Buddha Rock and the rock art of the Upper Indus in general without naming Keno Daas. That does not carry a text of 320 characters about this place.
+wn-2026-12-22-q3: Two web searches for Konodas and Keno Daas; read Pakistan Archaeology 32 and Wikipedia. A travel guide that mentions ibex figures could not be opened. No date for the carvings was found.
+
+## fc4faaa4-8ba5-47d3-a055-b194ebc0162e Saba in Ancient Sites
+wn-2026-12-22-q2e: One web search for Saba near Kas found only travel listings. The nearest ancient place is the Lycian harbour Sebeda near Bayindir Liman, whose Wikipedia article (opened) gives a point over a kilometre away, does not use the name Saba and has two sentences. The German article does not exist, and two travel pages (en.marin.ru, en.gezimaks.com) could not be reached. No reputable page ties the name Saba or this point to a site.
+wn-2026-12-22-q3e: The web search was refused (budget used up). Opened the English and Turkish Wikipedia articles on Sebeda, a Lycian harbour over a kilometre from the point, and the Turkish article on Kas: none uses the name Saba or describes a cave and tombs here. The packet holds no page. No source ties name or point to a site, so no text.
+
+## 27d45d98-0ac5-475c-8b30-68e54947cddc Kyaneai Büyük Sarnıç
+wn-2026-12-22-q2: The entry is the large cistern of Kyaneai. The supplied pages describe the city, its tombs, walls and theatre; about cisterns they say only that traces of a bath and a water cistern were seen among the ruins. Nothing describes this cistern, so no text is supported.
+wn-2026-12-22-q3: One search for the large cistern of Kyaneai; opened hoyran.com and alaturka.info (vici.org refused with 403) besides the supplied pages. They mention cisterns in the city in general, and a deep cistern beside the climb, but none describes or locates this large cistern; everything else is about the city, so no text is supported.
+

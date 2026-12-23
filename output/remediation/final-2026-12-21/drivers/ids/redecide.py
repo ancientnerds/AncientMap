@@ -1,11 +1,15 @@
 """Run the machine checks of a stage of lane ids, retarget or names again over its recorded answers, without a new question.
 
     $PY drivers/ids/redecide.py --stage ids-web [--dry-run]
+    $PY drivers/ids/redecide.py --stage name-clean-web --links-of SITE   # the record's links of today, not those of the question
 
 Until 2026-12-23 `l5/web.resolve_titles` asked Wikipedia without `colimit`, so every title of a request after the tenth came
 back without its coordinates. An answer that rests on the article's point was held for it ("not proven at the site's
 place"). This resolves every title without a point again and decides the held answers with the same gate; an answer that is
 decided keeps its verdict. What changed stands in REDECIDED.jsonl beside DECISIONS.jsonl.
+
+`--links-of`: a held name whose record got another item and article after the question (a link wave). A re-ask keeps the
+context of its first question, so the name is judged here on the links the record carries in EXPORT.jsonl.
 """
 
 from __future__ import annotations
@@ -38,6 +42,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--stage", required=True)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--links-of", metavar="SITE", help="names stages: this held site alone, on the links of today")
     args = parser.parse_args()
     known = specs()
     spec = known[args.stage]
@@ -53,8 +58,14 @@ def main() -> int:
     decisions = {d["site_id"]: d for d in R.load_decisions(out)}
     rounds = {r.name: r for r in R.load_rounds(out)}
     changed = []
+    today = {}
+    if args.links_of:
+        exported = IX.load_export(RUN / IC.EXPORT_FILE)
+        ext = NJ._ext_of(exported)
+        decisions_left = [s for s in decisions if s.startswith(args.links_of)]
+        today = {s: {"qids": ext[s].get("wikidata_qid", []), "enwiki": ext[s].get("enwiki_title", [])} for s in decisions_left}
     for sid, d in sorted(decisions.items()):
-        if d["status"] != R.HELD or d["reason"].startswith("shape:"):
+        if d["status"] != R.HELD or d["reason"].startswith("shape:") or (args.links_of and sid not in today):
             continue
         record = rounds[d["round"]]
         batch = next(b for b, sids in record.batches.items() if sid in sids)
@@ -63,7 +74,14 @@ def main() -> int:
         asked = {line["label"]: line["prompt_sha256"] for line in R.OH.manifest(root)}
         prompt = R.WR.as_asked(spec.render(ctx, record.earlier.get(sid)), asked[sid])
         answer = R.OH.read_answer(root, batch_id=batch, stage=spec.stage, label=sid, prompt=prompt)
-        outcome = spec.decide(spec.parse(answer.text, ctx), ctx, env)
+        ctx = {**ctx, **today.get(sid, {})}
+        parsed = spec.parse(answer.text, ctx)
+        if today:  # the links of today bring pages and titles no import of the answer has read
+            with web.client() as client:
+                R.Q.collect(sorted(spec.cited(parsed, ctx)), out / R.PAGES_DIR, client, now=R.now_utc)
+                unread = sorted(set(spec.titles(parsed, ctx)) - set(titles))
+                titles.update({t: {**r, "resolved_at": now} for t, r in web.resolve_titles(unread, client).items()})
+        outcome = spec.decide(parsed, ctx, env)
         print(sid[:8], d["status"], "->", outcome.status, "|", (outcome.reason or json.dumps(outcome.data.get("note"), ensure_ascii=False))[:200])
         if outcome.status != d["status"]:
             changed.append({"site_id": sid, "at": now, "was": d["reason"], "round": d["round"]})

@@ -5,7 +5,8 @@ quality. The page gets one of them, and the one it gets is looked at twice. In r
 
 1. the best-ranked `depicts` candidate of every site (`judge.rank_key`: quality, then pixels) that no
    re-check has judged yet is re-checked (`hero_recheck.py`, the role `adversarial`);
-2. a site whose pick was confirmed is done - that candidate is its target;
+2. a site whose pick was confirmed is done - that candidate is its target, also when a `--picks`
+   round asked it ahead of better-ranked ones no re-check has judged;
 3. a site whose pick was not confirmed goes on with its next-ranked `depicts`, in the next round;
 4. a site that has no `depicts` left, every one of them refused, is exhausted: it keeps no picture
    and is listed for the owner with the reasons.
@@ -37,6 +38,7 @@ for _path in (_HERE.parents[3], _HERE.parents[1]):
         sys.path.insert(0, str(_path))
 
 from candidate_search import judge as CJ  # noqa: E402
+from import_hero.fetch import ILLEGAL_IN_NAME  # noqa: E402
 from served_image import state as ST  # noqa: E402
 
 from image_roles import stage as SG  # noqa: E402
@@ -61,10 +63,12 @@ class Round:
 
 
 def ranked(verdicts: Sequence[Mapping[str, Any]]) -> dict[str, list[dict[str, Any]]]:
-    """The `depicts` rows of every site, best first (`rank_key` descending, then the file name)."""
+    """The `depicts` rows of every site, best first (`rank_key` descending, then the file name). A
+    file whose name no file of the tree may carry (`fetch.local_name` refuses it: a `"`, a `?`) is
+    no pick: the INSERT lane could never store it."""
     by_site: dict[str, list[dict[str, Any]]] = {}
     for row in verdicts:
-        if row.get("verdict") == CJ.DEPICTS:
+        if row.get("verdict") == CJ.DEPICTS and not ILLEGAL_IN_NAME.search(str(row["file"])):
             by_site.setdefault(str(row["site_id"]), []).append(dict(row))
     for rows in by_site.values():
         rows.sort(key=lambda r: (tuple(-v for v in CJ.rank_key(r)), str(r["file"])))
@@ -96,8 +100,15 @@ def pick_round(
     result = Round()
     for site_id, rows in sorted(ranked(verdicts).items()):
         passed: list[dict[str, Any]] = []
+        done = any(
+            judged.get((site_id, str(row["file"]))) == CJ.DEPICTS
+            and (site_id, ST.canonical_file(str(row["file"]))) not in refused
+            for row in rows
+        )
         for row in rows:
             verdict = judged.get((site_id, str(row["file"])))
+            if verdict is None and done:
+                continue
             if verdict is None:
                 result.to_check.append(row)
                 break

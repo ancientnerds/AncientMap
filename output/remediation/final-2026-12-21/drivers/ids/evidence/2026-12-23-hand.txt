@@ -1,0 +1,129 @@
+Identity points closed by hand: every answer of the lanes, and what follows from it.
+
+## cae9d762-cdd4-4833-adc3-c426b7a79948 Aynuna
+The linked item and article are about this site.
+ids/ids-web web_verifier:r2-p012: UNPLACED Q65232321: The item (Ainunah, also Aynuna) is described as a historical archaeological site and administrative centre, and its English article describes the excavated trading post in Wadi Aynuna that the record describes. Its coordinates lie about 1.5 km from the point and the article has none.
+  quote: موقع أثري تاريخي ومركز إداري
+    at https://www.wikidata.org/wiki/Special:EntityData/Q65232321.json (found)
+  quote: has conducted research in Aynuna since 2014
+    at https://en.wikipedia.org/wiki/Aynuna (found)
+  quote: The excavations focus on a complex of buildings of a trading post
+    at https://en.wikipedia.org/wiki/Aynuna (found)
+ids/ids-confirm adversarial:r1-p001: UNPLACED Q65232321: Name, country and article show that the item is this site: the article describes the same trading post and excavations as the record. The item lies 1,522 m from the point and the article carries no coordinates.
+  quote: موقع أثري تاريخي ومركز إداري
+    at https://www.wikidata.org/wiki/Special:EntityData/Q65232321.json (found)
+  quote: The excavations focus on a complex of buildings of a trading post, which are dated from the Roman period (1st century AD) to the early Islamic times (8th century).
+    at https://en.wikipedia.org/wiki/Aynuna (found)
+
+  settled by: The excavations focus on a complex of buildings of a trading post
+    at https://en.wikipedia.org/wiki/Aynuna
+
+## d59ec0f1-c82a-4304-acca-abf2efb89717 Damb Sadat
+The linked item and article are about this site.
+ids/ids-web web_verifier:r2-p012: UNPLACED Q65230697: The English article of this item is about exactly this mound in the Quetta Valley, and the item carries the alias Damb-Sadat, although its English label and description speak of a type of mound. Neither the item nor the article has coordinates; a Wikidata search for "Damb Sadaat" found no other item for the site.
+  quote: Type of archaeological mound
+    at https://www.wikidata.org/wiki/Special:EntityData/Q65230697.json (found)
+  quote: Damb-Sadat
+    at https://www.wikidata.org/wiki/Special:EntityData/Q65230697.json (found)
+  quote: is an archaeological mound and ancient settlement in the Baluchistan region of Pakistan.
+    at https://en.wikipedia.org/wiki/Damb_Sadat (found)
+ids/ids-confirm adversarial:r1-p001: UNPLACED Q65230697: The item carries the article about exactly this mound in the Quetta Valley and the alias Damb-Sadat; its short label Damb and its description are only imprecise. Neither item nor article has coordinates, and Wikidata has no other item for Damb Sadaat.
+  quote: Damb Sadaat
+    at https://www.wikidata.org/wiki/Special:EntityData/Q65230697.json (found)
+  quote: is an archaeological mound and ancient settlement in the Baluchistan region of Pakistan.
+    at https://en.wikipedia.org/wiki/Damb_Sadat (found)
+
+  settled by: is an archaeological mound and ancient settlement in the Baluchistan region of Pakistan.
+    at https://en.wikipedia.org/wiki/Damb_Sadat
+
+## 51db73ea-a48b-40dc-9d9e-f0f9b3a27cf6 Tongeren
+The linked item and article are about this site.
+ids/ids-web web_verifier:r3-p001: ITEM Q190113: The record is the town Tongeren itself, named and described as Belgium's oldest town, and item and article are about that town, 517 m from the point. Q1863929 (Atuatuca Tungrorum) covers only its Roman phase and has no English article.
+  quote: former city and municipality in Limburg, Belgium
+    at https://www.wikidata.org/wiki/Special:EntityData/Q190113.json (not found)
+  quote: Tongeren is the oldest town in Belgium, as the only Roman administrative capital within the country's borders
+    at https://en.wikipedia.org/wiki/Tongeren (found)
+retarget/retarget-web web_verifier:r2-b28: KEEP : The record is the Roman city at Tongeren, Atuatuca Tungrorum, capital of the civitas Tungrorum: its period, type and description are that city's, its point lies in central Tongeren, on the Roman town, and the modern name continues the late Roman name Tungri. Only the linked article and item are the modern city's; own item: Q1863929
+  quote: Capital of the civitas Tungrorum
+    at http://www.perseus.tufts.edu/hopper/text?doc=Perseus:text:1999.04.0006:entry=atuatuca-tungrorum (found)
+  quote: The ancient name of the city of Tongeren, founded ex-nihilo by the Romans around 10 BC, is rendered as Atuatuca Tungrorum
+    at https://en.wikipedia.org/wiki/Atuatuca (found)
+  quote: Roman city, present day known as Tongeren
+    at https://www.wikidata.org/wiki/Special:EntityData/Q1863929.json (found)
+
+  settled by: Tongeren is the oldest town in Belgium, as the only Roman administrative capital within the country's borders
+    at https://en.wikipedia.org/wiki/Tongeren
+
+## 1baa447b-94b2-4081-9a54-f699005efcc5 Caer Caradoc
+The hill fort's own item is Q5016860, 41 m from the point; Wikidata hangs the article of the other Caer Caradoc (Chapel Lawn) on it, so the link cannot be written with that article. Advice: link Q5016860 and mend the sitelink on Wikidata.
+ids/ids-web web_verifier:r3-p001: ITEM Q5016860: The record is the hillfort (type Fort, source page 'Caer Caradoc (Church Stretton) Hillfort'), and Q5016860 is the item of that hillfort, 41 m from the point. The English article linked to that item describes the other Caer Caradoc at Chapel Lawn, 26 km away, so there is no English article to give.
+  quote: Iron Age hillfort near Church Stretton, Shropshire, England, UK
+    at https://www.wikidata.org/wiki/Special:EntityData/Q5016860.json (found)
+  quote: Site Name: Caer Caradoc (Church Stretton)
+    at https://www.megalithic.co.uk/article.php?sid=4931 (found)
+  quote: hill in Shropshire, England, UK
+    at https://www.wikidata.org/wiki/Special:EntityData/Q5016862.json (found)
+  quote: is a hill in the English county of Shropshire
+    at https://en.wikipedia.org/wiki/Caer_Caradoc (found)
+  quote: This hill fort has the same name as another, Caer Caradoc near Church Stretton
+    at https://en.wikipedia.org/wiki/Caer_Caradoc_(Chapel_Lawn) (found)
+
+## 9b3a51e8-25ee-4936-932a-af5e2fd48e01 Al Thumamah, Riyadh
+Item and article are the desert area Al Thumamah, 27 m from the point; the excavated settlement has no item of its own. The site review calls the link wrong, a later answer calls it right. Advice: keep the link.
+ids/ids-web web_verifier:r3-p001: ITEM Q12185256: The record carries the name of the desert area Al Thumamah near Riyadh with its Neolithic finds, and item and article are about exactly that place, 27 m from the point. No separate item for the excavated remains was found.
+  quote: sand desert area in Saudi Arabia
+    at https://www.wikidata.org/wiki/Special:EntityData/Q12185256.json (found)
+  quote: Recent archaeological excavations in the area trace the settlement's early existence to almost 8000 years ago, during the Neolithic period
+    at https://en.wikipedia.org/wiki/Al_Thumamah_(Riyadh) (not found)
+
+## 8df1e714-b5bb-4d4b-846b-71cdf7cb3d21 Tsitsamuri
+Two independent answers name Q105217701, Tsitsamuri (historic site), as the site's own item; it has no coordinates, so no rule of the lane may write it. Advice: link Q105217701.
+ids/ids-web web_verifier:r2-p008: UNPLACED Q105217701: The record describes the ruined acropolis of ancient Iberia that Apakidze unearthed at Tsitsamuri; this item is the archaeological site of that name, and its Georgian article cites Apakidze's description of the monument. It carries no coordinates; the record's current item is the modern village.
+  quote: Archaeological site in Georgia
+    at https://www.wikidata.org/wiki/Special:EntityData/Q105217701.json (found)
+  quote: Tsitsamuri (historic site)
+    at https://www.wikidata.org/wiki/Special:EntityData/Q105217701.json (found)
+  quote: a ruined acropolis of ancient Iberia was unearthed by the archaeologist Andria Apakidze in 1953.
+    at https://en.wikipedia.org/wiki/Tsitsamuri (found)
+retarget/retarget-web web_verifier:r2-b47: KEEP : The record shows the ancient citadel of Tsitsamuri (Strabo's Seusamora), excavated in 1953 just north of the village whose name it shares; it is a different citadel from Armazi on Mount Bagineti. The linked item is the village; the site's own item carries no coordinates; own item: Q105217701
+  quote: the other, at Sevsamora, modern Tsitsamuri, was north of the river
+    at https://www.iranicaonline.org/articles/armazi (found)
+  quote: Tsitsamuri (historic site)
+    at https://www.wikidata.org/wiki/Special:EntityData/Q105217701.json (found)
+  quote: არქეოლოგიური ძეგლი მცხეთის მუნიციპალიტეტის სოფელ წიწამურის ჩრდილოეთით
+    at https://ka.wikipedia.org/wiki/%E1%83%AC%E1%83%98%E1%83%AC%E1%83%90%E1%83%9B%E1%83%A3%E1%83%A0%E1%83%98_(%E1%83%9C%E1%83%90%E1%83%A5%E1%83%90%E1%83%9A%E1%83%90%E1%83%A5%E1%83%90%E1%83%A0%E1%83%98) (found)
+
+## 33d852f7-c9bf-4846-8b3f-17e28e92e2a6 Pellana
+The site's own item is Q38281449, Pellana site; it lies 1,192 m from the point, on the other side of the village. Advice: link Q38281449 and move the point to it.
+ids/ids-web web_verifier:r2-p003: UNPLACED Q38281449: The record describes the archaeological site at Pellana in Laconia (Mycenaean tombs, acropolis), and this item is the archaeological site of that name beside the modern village; it is the only site item of Pellana. Its coordinates lie 1.19 km from the record's point, which is on the other side of the village.
+  quote: archaeological site in Lakonia
+    at https://www.wikidata.org/wiki/Special:EntityData/Q38281449.json (found)
+  quote: Pellana site
+    at https://www.wikidata.org/wiki/Special:EntityData/Q38281449.json (found)
+  quote: According to archaeologist Theodore Spyropoulos, Pellana was the Mycenaean capital of Laconia.
+    at https://en.wikipedia.org/wiki/Pellana (found)
+
+## 27d45d98-0ac5-475c-8b30-68e54947cddc Kyaneai Büyük Sarnıç
+The record is named after one cistern of Kyaneai, text and card tell of the city. No page describes the cistern. Advice: merge it into the record of Kyaneai or retire it.
+
+## 78123025-5f8c-433a-9623-a60ea4105600 Giants' Graves
+The record means a class of some hundred tombs all over Sardinia, not one place. Advice: retire it, or tie it to one named tomb.
+
+## 34d064de-8773-4d0c-9fff-7e2ea5a1f11d Likya Anıt Mezar
+The point is in Fethiye, the card tells of a tomb in Kas; no page says which tomb is meant. Advice: retire it.
+
+## fc4faaa4-8ba5-47d3-a055-b194ebc0162e Saba in Ancient Sites
+No page ties the name Saba or the point to a site. Advice: retire it.
+
+## 3b04e370-3686-477d-a5c1-f1a6f7123c5f Hound Tor
+Name, item, article and text mean the natural granite tor; type, date and source link mean the deserted settlement Hundatorra beside it, which has its own record (4fa6f0c5). One answer calls the record the settlement, the duplicate question calls the two records two places. Advice: retire Hound Tor, its remains stand in the record of Hundatorra.
+ids/ids-web web_verifier:r2-p003: ITEM Q123050597: The record is a settlement and its source is the article Hundatorra: the deserted medieval village with Bronze Age huts beside Hound Tor. This item is that article's item, about 450 m from the point.
+  quote: deserted medieval village in Devon
+    at https://www.wikidata.org/wiki/Special:EntityData/Q123050597.json (found)
+  quote: Hundatorra or Hundetorre is a deserted medieval village near Hound Tor on Dartmoor, Devon, England.
+    at https://en.wikipedia.org/wiki/Hundatorra (found)
+  quote: tor in Dartmoor National Park, in Devon, England, UK
+    at https://www.wikidata.org/wiki/Special:EntityData/Q5913229.json (found)
+  quote: Hound Tor is a tor on Dartmoor, Devon, England and is a good example of a heavily weathered granite outcrop.
+    at https://en.wikipedia.org/wiki/Hound_Tor (found)
+

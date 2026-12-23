@@ -785,6 +785,22 @@ class TestTheTargets:
         )
         assert state.confirmed["a"]["file"] == "1.jpg" and not state.to_check
 
+    def test_a_pick_asked_ahead_of_better_ranked_ones_and_confirmed_ends_the_site(self):
+        verdicts = [_v("a", "1.jpg", 5), _v("a", "2.jpg", 4), _v("a", "3.jpg", 3)]
+        state = TG.pick_round(
+            verdicts, [_r("a", "1.jpg", "other_site"), _r("a", "3.jpg", "depicts")]
+        )
+        assert state.confirmed["a"]["file"] == "3.jpg" and not state.to_check
+        # refused by the INSERT lane, it is passed over: the best unasked one is next
+        state = TG.pick_round(verdicts, [_r("a", "3.jpg", "depicts")], {("a", "3.jpg")})
+        assert [r["file"] for r in state.to_check] == ["1.jpg"] and not state.confirmed
+
+    def test_a_file_whose_name_the_tree_cannot_carry_is_no_pick(self) -> None:
+        verdicts = [_v("a", '"An der Wende" 5.jpg', 5), _v("a", "2.jpg", 3)]
+        assert [r["file"] for r in TG.pick_round(verdicts, []).to_check] == ["2.jpg"]
+        judged = [_r("a", '"An der Wende" 5.jpg', "depicts"), _r("a", "2.jpg", "depicts")]
+        assert TG.pick_round(verdicts, judged).confirmed["a"]["file"] == "2.jpg"
+
     def test_a_rejected_pick_passes_the_site_to_its_next_candidate(self) -> None:
         verdicts = [_v("a", "1.jpg", 5), _v("a", "2.jpg", 3)]
         state = TG.pick_round(verdicts, [_r("a", "1.jpg", "other_site")])
