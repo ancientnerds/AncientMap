@@ -126,7 +126,7 @@ def _words(text: str) -> tuple[str, ...]:
 CENTURY_PREFIXES = (
     "century", "centuries", "siecle", "secol", "secul", "jahrhundert", "stulec", "stolet",
     "storoc", "stolj", "szazad", "αιωνα", "αιωνε", "столет", "століт", "yuzyil", "yuzyıl",
-    "arhundr", "vuosisad", "stoletj",
+    "arhundr", "vuosisad", "stoletj", "əsr",
 )  # fmt: skip
 #: The short or ambiguous unit words, whole: "wiek" begins "większy" (bigger), "αιων" "αιώνιος"
 #: (eternal).
@@ -142,7 +142,7 @@ CENTURY_OR_AGE_FORMS = frozenset({"vek", "veka", "veku"})
 MILLENNIUM_PREFIXES = (
     "millennium", "millennia", "millenaire", "millenn", "milenio", "milenij", "jahrtausend",
     "evezred", "tysiacleci", "tisicilet", "tisucljec", "χιλιετ", "тысячелет", "тисячоліт",
-    "хилядолет", "tuhatluku", "tusenar", "tusinde", "binyil", "binyıl",
+    "хилядолет", "tuhatluku", "tusenar", "tusinde", "binyil", "binyıl", "minilli",
 )  # fmt: skip
 #: Abbreviations of the unit word: "5th c. BC", "V w. p.n.e.", "V в. до н. э.", "XIXe s.", "IV
 #: sec. a.C.", "5. Jh. v. Chr.". Too common as letters to mean a century unless an era marker
@@ -203,7 +203,7 @@ _ORDINAL_VALUE = {word: n for n, word in enumerate(ORDINAL_WORDS, start=1)}
 #: The letters glued to an Arabic ordinal: "5th", "5e", "5er", "5ο"; "5-й" is not glued.
 ORDINAL_SUFFIXES = frozenset(
     {"st", "nd", "rd", "th", "e", "er", "re", "eme", "me", "o", "a", "de", "te", "ste", "os", "οσ",
-     "η", "ο", "ой", "ий", "ый", "ая", "ое", "я", "й", "ya", "yi", "inci", "nci", "uncu", "ncu"}
+     "η", "ησ", "ου", "ο", "ой", "ий", "ый", "ая", "ое", "я", "й", "ya", "yi", "inci", "nci", "uncu", "ncu"}
 )  # fmt: skip
 
 
@@ -252,6 +252,8 @@ _BC_MARKERS = (
     "пре нове ере", "пре Христа", "преди Христа", "преди нашата ера",
     # Turkish
     "M.Ö.", "MÖ", "İ.Ö.", "İÖ", "Milattan önce",
+    # Azerbaijani (the second with a Cyrillic "е", as its Wikipedia prints it too)
+    "e.ə.", "е.ə.", "eramızdan əvvəl",
 )  # fmt: skip
 _AD_MARKERS = (
     "AD", "A.D.", "CE", "C.E.", "Anno Domini", "Common Era", "current era", "our era",
@@ -745,11 +747,11 @@ _FOREIGN_BP = tuple(
         rf"\b{_NUMBER}{_SCALE}\s*jaar\s+geleden\b",
         rf"\b{_NUMBER}{_SCALE}\s*lat\s+temu\b",
         rf"\b{_NUMBER}{_SCALE}\s*лет\s+(?:тому\s+)?назад\b",
-        # "years before the present" spelt out, and the radiocarbon abbreviations AP and v. h.
+        # "years before the present" spelt out, and the radiocarbon abbreviations AP, A.P. and v. h.
         rf"\b{_NUMBER}{_SCALE}\s*(?:jahren?|ans|a[nñ]os|anni|anos)\s+"
         r"(?:vor\s+heute|avant\s+(?:le\s+)?pr[ée]sent|antes\s+del?\s+presente|"
         r"antes\s+do\s+presente|prima\s+del\s+presente|(?-i:AP))\b",
-        rf"\b{_NUMBER}{_SCALE}\s*(?:cal\.?\s*(?-i:AP)|(?-i:v\.\s?h\.))",
+        rf"\b{_NUMBER}{_SCALE}\s*(?:cal\.?\s*(?-i:AP)|(?-i:A\.\s?P\.)|(?-i:v\.\s?h\.))",
     )
 )
 

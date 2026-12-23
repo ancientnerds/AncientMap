@@ -158,6 +158,8 @@ FOREIGN: Mapping[str, tuple[str, ...]] = {
         "młodsza epoka brązu", "młodszej epoki brązu", "mladší doba bronzová",
         "mladší doby bronzové",
         "Urnenfelderzeit*", "urnenfelderzeitlich*", "Urnenfelderkultur",
+        "finals de l'edat del bronze", "final de l'edat del bronze", "late Nordic Bronze Age",
+        "jüngere nordische Bronzezeit", "jüngeren nordischen Bronzezeit",
     ),
     "iron age": (
         "Edad* del Hierro", "Edad de Hierro", "Idade do Ferro", "âge* du fer", "età del ferro",
@@ -227,7 +229,8 @@ FOREIGN: Mapping[str, tuple[str, ...]] = {
         "Υστεροκυκλαδικ*",
     ),
     "archaic greece": (
-        "αρχαϊκ*", "Grecia arcaica", "Grèce archaïque",
+        "αρχαϊκ*", "Grecia arcaica", "Grèce archaïque", "archaic period", "archaic times",
+        "archaic temple", "archaic temples", "archaische Zeit", "archaischer Zeit",
     ),
     "classical": (
         "κλασ* εποχ*", "κλασ* περιόδ*", "κλασ* περίοδ*", "κλασ* χρόν*", "κλασ* αρχαιότητ*",
@@ -283,7 +286,9 @@ FOREIGN: Mapping[str, tuple[str, ...]] = {
     ),
     "late roman": (
         "tardorroman*", "tardoroman*", "Bajo Imperio", "Baixo Império", "Basso Impero",
-        "bajoimperial*", "Bas Empire", "późnorzymsk*",
+        "bajoimperial*", "Bas Empire", "późnorzymsk*", "late imperial Roman", "late Roman imperial",
+        "späte Kaiserzeit", "späten Kaiserzeit", "spätkaiserzeitlich*", "tarda età imperiale",
+        "tardo-imperiale", "tardoimperiale",
     ),
     "late antiquity": (
         "Antigüedad Tardía", "Antiguidade Tardia", "Antiquité tardive", "tarda antichità",

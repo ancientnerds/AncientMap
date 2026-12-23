@@ -14,7 +14,9 @@ import goal_status as G
 p = argparse.ArgumentParser(); p.add_argument("--stamp", required=True); p.add_argument("--aspect", required=True)
 p.add_argument("--sites", type=Path); p.add_argument("--by", default="orchestrator"); a = p.parse_args()
 folder = root / G.CAMPAIGN_SUBDIR
-sql = f"SELECT DISTINCT site_id_ref FROM remediation_change_log WHERE run_stamp = '{a.stamp}'"
+columns = ", ".join(f"('{table}', '{column}')" for table, column in G.ASPECT_COLUMNS[a.aspect])
+sql = (f"SELECT DISTINCT site_id_ref FROM remediation_change_log WHERE run_stamp = '{a.stamp}' "
+       f"AND (table_name, column_name) IN ({columns})")  # a write of the evidence alone changes nothing of the aspect
 out = subprocess.run(["ssh", "ancientnerds", "docker exec -i ancient_nerds_db psql -U ancient_map -d ancient_map -X -A -t"], input=sql.encode(), capture_output=True, check=True)
 wrote = set(out.stdout.decode().split())
 if a.sites: wrote &= set(a.sites.read_text(encoding="utf-8").split())

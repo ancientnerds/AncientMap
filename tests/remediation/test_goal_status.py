@@ -391,6 +391,7 @@ CELLS = {
     "thumb": write(1, table_name="unified_sites", column_name="thumbnail_url"),
     "credit": write(1, table_name="wiki_images", column_name="author", row_pk="77"),
     "alias": write(1, table_name="unified_site_names", column_name="site_id", row_pk="5"),
+    "other name": write(1, table_name="unified_site_names", column_name="name", row_pk="5"),
     "name": write(1, table_name="unified_sites", column_name="name"),
     "start": write(1, table_name="unified_sites", column_name="period_start"),
     "label": write(1, table_name="unified_sites", column_name="period_name"),
@@ -401,7 +402,7 @@ CELLS = {
     ("aspect", "part", "fixed_by"),
     [
         ("picture", None, {"hero", "thumb"}),
-        ("name", None, {"name"}),
+        ("name", None, {"name", "other name"}),
         ("period", None, {"start"}),
         ("identity", "article", {"link", "title"}),
         ("identity", "item", {"qid"}),

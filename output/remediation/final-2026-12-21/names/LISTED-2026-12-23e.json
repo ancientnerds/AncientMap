@@ -1,0 +1,12 @@
+{
+ "remove": [
+  {
+   "site_id": "ccf40c39-5f83-4bc4-bf28-23d0a7e4fa59",
+   "names": ["Eleonas", "Ελεώνας Θηβών", "Σπαήδες", "Елеοнас", "Спаидес"],
+   "why": "names of the modern village Eleonas (Spaides until 1955), 3.5 km from the ancient town",
+   "quote": "Eleonas - village in Boeotia, Greece",
+   "source": "https://www.wikidata.org/wiki/Q12182503",
+   "by": "second look of 2026-12-23 and web_verifier:r7-p001"
+  }
+ ]
+}

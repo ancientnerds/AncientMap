@@ -32,6 +32,7 @@ from pipeline.wikidata_name_backfill import (
     _column_widths,
     _insert_sql,
     fetch_names,
+    load_sites,
     main,
     plan,
     read_qid_file,
@@ -408,3 +409,23 @@ def test_the_report_says_what_a_run_would_write():
     assert summary["rows"] == 2
     assert summary["rows_per_site"] == 2.0
     assert summary["api_requests"] == 2
+
+
+def test_only_the_sites_without_names_is_one_statement_postgres_can_read():
+    """The condition stood behind ORDER BY: `--only-without` died with a syntax error on production
+    (2026-12-23). It belongs before the order, and the order before the limit."""
+
+    class Asked:
+        def execute(self, statement, params):
+            self.sql = " ".join(str(statement).split())
+            return self
+
+        def fetchall(self):
+            return []
+
+    for only_without in (True, False):
+        asked = Asked()
+        assert load_sites(asked, None, only_without) == []
+        assert ("NOT EXISTS" in asked.sql) is only_without
+        assert asked.sql.endswith("ORDER BY us.name LIMIT :limit")
+        assert asked.sql.count("ORDER BY") == 1

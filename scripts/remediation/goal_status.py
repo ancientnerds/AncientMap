@@ -118,9 +118,10 @@ IDENTITY_COLUMNS: Mapping[str, tuple[tuple[str, str], ...]] = {
     "picture": PICTURE_COLUMNS,
 }
 #: Aspect -> the journalled columns that change what the review judged: of the period its start, the
-#: band is made of it. Identity goes by its part.
+#: band is made of it. The page prints the other names too, and the looks of 2026-12-23 judge them under
+#: `name`: a foreign one is fixed when its row goes. Identity goes by its part.
 ASPECT_COLUMNS: Mapping[str, tuple[tuple[str, str], ...]] = {
-    "name": (("unified_sites", "name"),),
+    "name": (("unified_sites", "name"), ("unified_site_names", "name")),
     "site_type": (("unified_sites", "site_type"),),
     "period": (("unified_sites", "period_start"),),
     "location": tuple(("unified_sites", column) for column in ("lat", "lon", "geom", "country")),

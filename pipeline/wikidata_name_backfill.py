@@ -254,7 +254,6 @@ _SELECT_SITES = text(
     WHERE us.source_id = 'ancient_nerds'
       AND us.scope_status IS DISTINCT FROM 'retired'
       AND e.value ~ '^Q[0-9]+$'
-    ORDER BY us.name
     """
 )
 
@@ -484,7 +483,7 @@ def load_sites(
             WHERE n.site_id = us.id AND n.name_type <> 'label'
           )
         """
-    sql += " LIMIT :limit"
+    sql += " ORDER BY us.name LIMIT :limit"
     rows = session.execute(text(sql), {"limit": limit or 100_000}).fetchall()
     return [(r.site_id, r.name, r.qid) for r in rows]
 
