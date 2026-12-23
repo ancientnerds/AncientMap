@@ -8,6 +8,9 @@
     $PY $S check  --run RUN --handoff H --packet p001
     $PY $S record --run RUN --handoff H --packet p001 --answered-by AGENT --model claude-opus-5-6
     $PY $S import --run RUN --handoff H                                              # RUN/REVIEW.jsonl, the shape of the site review
+    $PY $S merge  --run RUN --snapshot S                                             # one row per site for the open findings of several looks
+    $PY $S doubts --run RUN --after H0 H1 --out FILE                                 # what the knowledge checks could not settle
+    $PY $S build  --own --doubted FILE --run RUN --handoff H --snapshot S [--group]  # the doubt round over that file
     $PY $S build  --own --run RUN --handoff H --snapshot S [--group 30] [--sites F]  # P9, the knowledge check: every page, no articles
 
 The site review judged every page against its own sources, for most sites one English article. The first spot check found what
@@ -24,11 +27,12 @@ import json
 import re
 import sys
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path("C:/PythonProjects/AncientMap")
 sys.path[:0] = [str(ROOT / "scripts/remediation"), str(ROOT)]
+import goal_status as GS  # noqa: E402
 import opus_handoff as OH  # noqa: E402
 import roles as RO  # noqa: E402
 import web_store as WS  # noqa: E402
@@ -37,7 +41,7 @@ from fields import harvest as HV  # noqa: E402
 from identity import common  # noqa: E402
 from identity.wiki import article_url  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
-from phase4.wc4 import checked_sentences  # noqa: E402
+from phase4.wc4 import checked_sentences, strip_markers  # noqa: E402
 from run_files import now  # noqa: E402
 from site_review import packet as P  # noqa: E402
 from site_review import questions as QU  # noqa: E402
@@ -112,7 +116,8 @@ HOW
 - "wrong": the page you read contradicts the statement and is a good witness. "unclear": two sources of the same weight disagree and the page states one of them as settled.
 - NOT a finding: something the page leaves out; spelling; rounding, or a measure within about 10 %; a more precise date that fits the page's; an epoch word shown as its band's edge.
 - period: report it when the BEGINNING of the place (first building, first settlement) falls into another band, or the page shows "(empty)" and a page you read dates the place. "right" is the start year, BC negative.
-- location: report a point more than about 1 km from the place.
+- location: report a point more than about 1 km from the place, or a country that is not the place's.
+- name: report a name that misleads (a word for "archaeological site", another place, a god or a person the place is only named after), not a spelling.
 - A doubt you could not settle goes into "doubts" in one short sentence. Most pages have neither.
 
 ANSWER: one JSON list with one object per site, in the order of the file:
@@ -132,6 +137,22 @@ STEPS (from C:/PythonProjects/AncientMap)
 2. {py} -X utf8 {me} check --run {run} --handoff {handoff} --packet {packet}
 3. Mend the shape it names, never drop a true finding for it; then {py} -X utf8 {me} record --run {run} --handoff {handoff} --packet {packet} --answered-by {packet} --model claude-opus-5-6
 Then end with one line: how many findings and doubts, and anything the next step must know."""
+
+#: The round after the knowledge check: the doubts it could not settle, each with the page it is about.
+DOUBT_RULES = (
+    """You are agent {packet} of the Ancient Nerds doubt round (role {role}). This file holds {n} pages about ancient sites. An archaeologist read each and doubted something in it, but had no page at hand to settle it. The doubts stand under each page. Settle them.
+
+HOW
+1. For each doubt find a page that must know: the excavation or its report, the heritage register, the museum, the university, UNESCO, a journal article, the Wikipedia article in the language of the country or about the person, king, battle or neighbouring place the doubt speaks of. You may read {calls} pages for this file, in a few calls:
+   {py} -X utf8 scripts/remediation/web_store.py batch <<'E'
+   --url 'https://...' --find 'WORDS' --max 1200
+   E
+   and use WebSearch for the hardest doubts, at most 8 searches for the file; when it says its budget is used up, go on without it. No search page of any site by other means. An address that does not answer is not tried again. Never cite ancientnerds.com.
+2. A doubt that proves right is a finding: with a QUOTE from a page you read, words copied exactly, at least 8 characters, no "..." inside. The code looks it up. Memory alone is no finding. A doubt that proves wrong, or that no page settles, is left out. What you see on the way and can prove as well is a finding too.
+"""
+    + OWN_RULES[OWN_RULES.index('- "wrong": the page you read') :].replace("- A doubt you could not settle goes into \"doubts\" in one short sentence. Most pages have neither.\n", "- A doubt no page settles stays in \"doubts\", in one short sentence.\n")
+)
+
 
 
 def rows(path: Path) -> list[dict]:
@@ -233,13 +254,18 @@ def excerpt(text: str, about: str, limit: int) -> str:
     return "\n".join(P.wrap(P.start_of(parts[i], limit)) for i in sorted(kept))
 
 
+def said_by(site: dict) -> tuple[str, ...]:
+    """The numbered sentences of a page's text; a page without one has none."""
+    return tuple(checked_sentences(site["description"])) if site["description"] else ()
+
+
 def own_text(site: dict) -> str:
-    said = checked_sentences(site["description"] or "")
+    said = said_by(site)
     return "\n".join([*P._record(site)[:6], "DESCRIPTION", *(f"[{i}] {s}" for i, s in enumerate(said, 1)), f"CARD: {site['card'] or '(empty)'}"])
 
 
 def page_text(site: dict, run: Path, entry: dict, harvest: P.Harvest) -> str:
-    said = checked_sentences(site["description"])
+    said = said_by(site)
     out = [*P._record(site)[:5], "DESCRIPTION"]
     out += [f"[{i}] {s}" for i, s in enumerate(said, 1)]
     out += [f"CARD: {site['card'] or '(empty)'}", *P._wikidata(site, harvest)[:9]]
@@ -251,13 +277,18 @@ def page_text(site: dict, run: Path, entry: dict, harvest: P.Harvest) -> str:
     return "\n".join(out)
 
 
-def build_own(run: Path, handoff: Path, snapshot: Path, group: int, only: Path | None, after: list[Path]) -> dict:
-    """P9, the knowledge check: every page without an article, the pages of a country together, from west to east."""
+def build_own(run: Path, handoff: Path, snapshot: Path, group: int, only: Path | None, after: list[Path], doubted: Path | None = None) -> dict:
+    """P9, the knowledge check: every page without an article, the pages of a country together, from west to east.
+    With `doubted` (the file of `doubts`): only those pages, each with the doubts to settle."""
     before = {line["label"] for earlier in after for line in OH.manifest(earlier)}
     wanted = None if only is None else set(only.read_text(encoding="utf-8").split())
     sites = [r for r in rows(snapshot) if r["site_id"] not in before and (wanted is None or r["site_id"] in wanted)]
     sites.sort(key=lambda r: (r["country"] or "", r["lon"], r["lat"]))
-    return packets_of([(r["site_id"], own_text(r)) for r in sites], OWN_RULES, 24, run, handoff, snapshot, group)
+    if doubted is None:
+        return packets_of([(r["site_id"], own_text(r)) for r in sites], OWN_RULES, 24, run, handoff, snapshot, group)
+    said = {r["site_id"]: r["doubts"] for r in rows(doubted)}
+    texts = [(r["site_id"], own_text(r) + "\nDOUBTS TO SETTLE\n" + "\n".join(f"- {d}" for d in said[r["site_id"]])) for r in sites if r["site_id"] in said]
+    return packets_of(texts, DOUBT_RULES, 40, run, handoff, snapshot, group)
 
 
 def build(run: Path, handoff: Path, snapshot: Path, group: int, first: int | None, ready: bool, after: list[Path]) -> dict:
@@ -299,7 +330,7 @@ def asked(handoff: Path, packet: str) -> dict[str, str]:
 
 
 def problems_of(site: dict, prompt: str, answer: dict, client: WS.StoreClient) -> list[str]:
-    said, out = checked_sentences(site["description"]), []
+    said, out = said_by(site), []
     printed = Q.normalise(prompt.partition("--- ARTICLE")[2])
     for i, f in enumerate(answer.get("findings", [None]), 1):
         where = f"{site['name']} finding {i}"
@@ -357,7 +388,7 @@ def confirmed_claims(first: dict | None, site: dict, bad: list[str]) -> list[dic
 
 def entry_of(site: dict, findings: list[dict], titles: dict[str, str], first: dict | None) -> dict[str, dict]:
     """The findings in the shape of a review row's aspects; `url` is the page a quote was found on."""
-    said, out = checked_sentences(site["description"]), {}
+    said, out = said_by(site), {}
     for f in findings:
         f["url"] = f["source"] if f["source"].startswith("http") else article_url(f["source"], titles[f["source"]])
     for aspect in {f["aspect"] for f in findings}:
@@ -402,9 +433,97 @@ def take_in(run: Path, handoff: Path) -> dict:
     return {"imported": len(fresh), "waiting": waiting, "with_finding": sum(bool(r["aspects"]) for r in fresh), "findings": dict(sorted(tally.items()))}
 
 
+def one_of(found: list[dict]) -> dict:
+    """Findings about the same words or field as one: a proven mistake before an open question, then the later one."""
+    lead = max(enumerate(found), key=lambda x: (x[1]["status"] == QU.WRONG, x[0]))[1]
+    more = [f["detail"] for f in found if f is not lead and f.get("detail") and f["detail"] != lead.get("detail")]
+    return {**lead, "detail": " || ".join([lead.get("detail") or "", *more])} if more else lead
+
+
+def merged_entry(aspect: str, entries: list[dict], site: dict) -> dict | None:
+    """The open findings of several looks at one aspect, held against what the page says now."""
+    if aspect == "description":
+        said = [strip_markers(x) for x in said_by(site)]
+        by_n: dict[int, list[dict]] = defaultdict(list)
+        for f in (f for e in entries for f in e["sentences"] if f["status"] != QU.OK):
+            if (text := strip_markers(f["text"])) in said:
+                by_n[said.index(text) + 1].append(f)
+        found = [{**one_of(v), "n": n, "text": said_by(site)[n - 1]} for n, v in by_n.items()]
+        coherent = all(e.get("coherent", True) for e in entries)
+        if not found and coherent:
+            return None
+        bad = {f["n"]: f for f in found}
+        body = {"coherent": coherent, "sentences": [bad.get(n, {"n": n, "status": QU.OK}) for n in range(1, len(said) + 1)]}
+    elif aspect == "card":
+        card = Q.normalise(site["card"] or "")
+        groups: list[list[dict]] = []
+        for c in (c for e in entries for c in e["claims"] if c["status"] != QU.OK and Q.normalise(c["claim"]) in card):
+            words = Q.normalise(c["claim"])
+            same = next((g for g in groups if any(words in (w := Q.normalise(x["claim"])) or w in words for x in g)), None)
+            groups.append([c]) if same is None else same.append(c)
+        found = [one_of(g) for g in groups]
+        if not found:
+            return None
+        words = [Q.normalise(x["claim"]) for g in groups for x in g]
+        fine = {Q.normalise(c["claim"]): c for e in entries for c in e["claims"] if c["status"] == QU.OK}
+        body = {"claims": [*found, *(c for t, c in fine.items() if t in card and not any(t in w or w in t for w in words))]}
+    else:
+        return one_of(entries)
+    return {**body, "status": QU.WRONG if any(f["status"] == QU.WRONG for f in found) else QU.UNCLEAR}
+
+
+def merge(run: Path, snapshot: Path) -> dict:
+    """One row per site for the findings of several looks that no closing has settled: the lanes read a site's last row only."""
+    live = {r["site_id"]: r for r in rows(snapshot)}
+    closed = GS.closing_rows(rows(ROOT / "output/remediation/final-2026-12-21/LEDGER.jsonl"))
+    known = rows(run / "REVIEW.jsonl")
+    looks: dict[str, list[dict]] = defaultdict(list)
+    for r in known:
+        looks[r["site_id"]].append(r)
+    at, fresh, gone = now(), [], Counter()
+    for sid, mine in looks.items():
+        if sid not in live:
+            continue
+        entries: dict[str, list[tuple[dict, dict]]] = defaultdict(list)
+        for r in sorted(mine, key=lambda r: GS.moment(r["at"])):
+            for aspect, e in r["aspects"].items():
+                if (sid, aspect) not in closed or GS.moment(r["at"]) > GS.moment(closed[sid, aspect]["at"]):
+                    entries[aspect].append((r, e))
+        last = sorted(mine, key=lambda r: GS.moment(r["at"]))[-1]
+        if len(mine) < 2 or all(len(v) == 1 and v[0][0] is last for v in entries.values()):
+            continue
+        site, aspects = live[sid], {}
+        for aspect, found in entries.items():
+            one = merged_entry(aspect, [e for _, e in found], site)
+            if one is None:
+                gone[aspect] += 1
+            else:
+                aspects[aspect] = one
+        fresh.append({**last, "at": at, "batch_id": "merged", "handoff": f"merged/{at}", "description_sha256": P.sha(site["description"]), "card": site["card"],
+                      "lane": P.lane_of(site), "aspects": aspects, "merged": [r["at"] for r in mine]})  # fmt: skip
+    common.write_jsonl(run / "REVIEW.jsonl", [*known, *fresh])
+    tally = Counter(f"{a}:{e['status']}" for r in fresh for a, e in r["aspects"].items())
+    return {"merged": len(fresh), "no_longer_said": dict(gone), "findings": dict(sorted(tally.items()))}
+
+
+def doubts(run: Path, handoffs: list[Path], out: Path) -> dict:
+    """The doubts the knowledge checks could not settle, with the page they are about."""
+    listed = []
+    for handoff in handoffs:
+        snapshot = Path(json.loads((run / f"HANDOFF-{handoff.name}.json").read_text(encoding="utf-8"))["snapshot"])
+        sites = {r["site_id"]: r for r in rows(snapshot)}
+        for line in OH.manifest(handoff):
+            if (path := handoff / line["answer_path"]).exists():
+                answer = json.loads(json.loads(path.read_text(encoding="utf-8"))["text"])
+                if said := answer.get("doubts"):
+                    listed.append({"site_id": line["label"], "name": sites[line["label"]]["name"], "country": sites[line["label"]]["country"], "doubts": said})
+    common.write_jsonl(out, listed)
+    return {"sites": len(listed), "doubts": sum(len(x["doubts"]) for x in listed)}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=("list", "fetch", "build", "check", "record", "import"))
+    parser.add_argument("command", choices=("list", "fetch", "build", "check", "record", "import", "merge", "doubts"))
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--snapshot", type=Path)
     parser.add_argument("--handoff", type=Path)
@@ -414,8 +533,10 @@ def main() -> int:
     parser.add_argument("--first", type=int)
     parser.add_argument("--ready", action="store_true")
     parser.add_argument("--own", action="store_true", help="build: the knowledge check (P9), pages without articles")
+    parser.add_argument("--doubted", type=Path, help="build --own: the file of `doubts`, only these pages, to settle them")
     parser.add_argument("--after", type=Path, nargs="*", default=[])
     parser.add_argument("--pace", type=float, default=1.0)
+    parser.add_argument("--out", type=Path)
     parser.add_argument("--packet")
     parser.add_argument("--answered-by")
     parser.add_argument("--model")
@@ -428,11 +549,15 @@ def main() -> int:
     elif a.command == "fetch":
         print(json.dumps(fetch(a.run, a.pace)))
     elif a.command == "build" and a.own:
-        print(json.dumps(build_own(a.run, a.handoff, a.snapshot, a.group, a.sites, a.after)))
+        print(json.dumps(build_own(a.run, a.handoff, a.snapshot, a.group, a.sites, a.after, a.doubted)))
     elif a.command == "build":
         print(json.dumps(build(a.run, a.handoff, a.snapshot, a.group, a.first, a.ready, a.after)))
     elif a.command == "import":
         print(json.dumps(take_in(a.run, a.handoff)))
+    elif a.command == "merge":
+        print(json.dumps(merge(a.run, a.snapshot)))
+    elif a.command == "doubts":
+        print(json.dumps(doubts(a.run, a.after, a.out)))
     else:
         answers = json.loads((a.handoff.parent / f"{a.handoff.name}-scratch" / a.packet / "answers.json").read_text(encoding="utf-8"))
         problems, given = judged(a.run, a.handoff, a.packet, answers)

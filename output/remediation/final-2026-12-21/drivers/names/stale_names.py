@@ -5,7 +5,9 @@ Where a later lane gave a site another item (or none), the names of the old one 
 lists "Archäologische Stätte", "Situs arkeologi" and ten more, the labels of the class it was once
 linked to (spot check 1, 2026-12-23). The site page prints them and the search finds the site by them.
 
-    stale_names.py plan   --run R             read names, items and the journal; ask Wikidata; PLAN.json
+    stale_names.py plan   --run R             read names, items and the journal; ask Wikidata; one plan
+                                              per 100 sites: R-1/PLAN.json, R-2/PLAN.json, ...
+    stale_names.py plan   --run R --listed F  the names of `other_names.py import` instead (two looks call them foreign)
     stale_names.py rehearse|apply|verify|rehearse-rollback --run R
 
 A row leaves only when all of this holds: the backfill wrote it (`wikidata_alias`, `wikipedia_title`),
@@ -33,6 +35,7 @@ import prod_write as PW  # noqa: E402
 from pipeline import wikidata_name_backfill as B  # noqa: E402
 
 COLUMNS = ("site_id", "name", "name_normalized", "language_code", "name_type")
+SITES_PER_STEP = 100
 BACKFILLED = (B.NAME_TYPE_WIKIDATA, B.NAME_TYPE_ARTICLE)
 
 ROWS_SQL = """
@@ -43,6 +46,12 @@ SELECT json_build_object('id', n.id, 'site_id', n.site_id, 'name', n.name, 'name
    AND n.site_id::text IN (SELECT split_part(row_pk, '/', 1) FROM remediation_change_log
         WHERE table_name = 'site_external_ids' AND row_pk LIKE '%/wikidata_qid')
  ORDER BY n.id;"""
+LISTED_SQL = """
+SELECT json_build_object('id', n.id, 'site_id', n.site_id, 'name', n.name, 'name_normalized', n.name_normalized,
+       'language_code', n.language_code, 'name_type', n.name_type, 'site', u.name)
+  FROM unified_site_names n JOIN unified_sites u ON u.id = n.site_id
+ WHERE u.source_id = 'ancient_nerds' AND n.name_type IN ('wikidata_alias', 'wikipedia_title', 'alias')
+   AND n.site_id IN ({sites}) ORDER BY n.id;"""
 ITEMS_SQL = """
 SELECT json_build_object('site_id', split_part(l.row_pk, '/', 1), 'old', l.old_value, 'new', l.new_value,
        'now', (SELECT e.value FROM site_external_ids e WHERE e.site_id::text = split_part(l.row_pk, '/', 1)
@@ -109,11 +118,33 @@ def command_plan(run: Path) -> None:
         else:
             tally["removed"] += 1
             gone.append({**r, "former": holders, "now": now[r["site_id"]]})
-    body = {"rows": gone, "tally": dict(tally), "sites": len({r["site_id"] for r in gone})}
-    body["sha256"] = hashlib.sha256(json.dumps(gone, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
-    run.mkdir(parents=True, exist_ok=True)
-    (run / "PLAN.json").write_text(json.dumps(body, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"PLAN {run.name}: {len(gone)} rows at {body['sites']} sites | {dict(tally)}")
+    write_plans(run, gone, dict(tally))
+
+
+def write_plans(run: Path, gone: list[dict], tally: dict) -> None:
+    """One plan per 100 sites."""
+    sites = sorted({r["site_id"] for r in gone})
+    print(f"PLAN {run.name}: {len(gone)} rows at {len(sites)} sites | {tally}")
+    for number, start in enumerate(range(0, len(sites), SITES_PER_STEP), 1):
+        mine = set(sites[start : start + SITES_PER_STEP])
+        part = [r for r in gone if r["site_id"] in mine]
+        body = {"rows": part, "sites": len(mine)}
+        body["sha256"] = hashlib.sha256(json.dumps(part, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+        step = run.with_name(f"{run.name}-{number}")
+        step.mkdir(parents=True, exist_ok=True)
+        (step / "PLAN.json").write_text(json.dumps(body, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"{step.name}: {len(part)} rows at {len(mine)} sites")
+
+
+def command_plan_listed(run: Path, listed: Path) -> None:
+    """The rows of names two independent looks call another thing's, each with its quote."""
+    said = {x["site_id"]: x for x in json.loads(listed.read_text(encoding="utf-8"))["remove"]}
+    stored = rows(LISTED_SQL.replace("{sites}", ", ".join(f"{PW.sql_literal(s)}::uuid" for s in sorted(said))))
+    gone = [{**r, "former": [f"{said[r['site_id']]['why']} - {said[r['site_id']]['quote']} ({said[r['site_id']]['source']})"], "now": None}
+            for r in stored if r["name"] in said[r["site_id"]]["names"] and r["name"] != r["site"]]  # fmt: skip
+    held = {(r["site_id"], r["name"]) for r in gone}
+    lost = [(s, n) for s, x in said.items() for n in x["names"] if (s, n) not in held]
+    write_plans(run, gone, {"removed": len(gone), "not_stored": len(lost)})
 
 
 def values(plan: list[dict]) -> str:
@@ -144,7 +175,7 @@ DO $$ DECLARE bad integer; n integer; BEGIN
     RAISE EXCEPTION 'the stamp has journal rows already'; END IF;
   SELECT count(*) INTO bad FROM _gone p LEFT JOIN unified_site_names n ON n.id = p.id AND {same}
     LEFT JOIN unified_sites u ON u.id = p.site_id AND u.source_id = 'ancient_nerds'
-   WHERE n.id IS NULL OR u.id IS NULL OR p.name_type NOT IN ('wikidata_alias', 'wikipedia_title');
+   WHERE n.id IS NULL OR u.id IS NULL OR p.name_type NOT IN ('wikidata_alias', 'wikipedia_title', 'alias');
   IF bad > 0 THEN RAISE EXCEPTION '% planned row(s) are not what the plan read', bad; END IF;
   INSERT INTO remediation_change_log (run_stamp, test_id, table_name, column_name, row_pk, old_value, new_value,
       change_key, confidence, evidence, site_id_ref)
@@ -178,9 +209,10 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("step", choices=("plan", "rehearse", "apply", "verify", "rehearse-rollback"))
     ap.add_argument("--run", type=Path, required=True)
+    ap.add_argument("--listed", type=Path)
     a = ap.parse_args()
     if a.step == "plan":
-        command_plan(a.run)
+        command_plan_listed(a.run, a.listed) if a.listed else command_plan(a.run)
         return 0
     plan = json.loads((a.run / "PLAN.json").read_text(encoding="utf-8"))
     stamp = f"stale-names-{a.run.name}"

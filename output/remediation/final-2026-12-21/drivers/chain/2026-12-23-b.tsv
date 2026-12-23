@@ -1,0 +1,6 @@
+text-a	WRITTEN	bash output/remediation/final-2026-12-21/drivers/texts/write_texts.sh wcs-2026-12-23-a wn-2026-12-23-q8
+cards-23d	WRITTEN	bash output/remediation/final-2026-12-21/drivers/cards/write_cards.sh output/remediation/teaser/runs/card-repair-2026-12-23d
+cards-23c	WRITTEN	bash output/remediation/final-2026-12-21/drivers/cards/write_cards.sh output/remediation/teaser/runs/card-repair-2026-12-23c
+d13-23e	WAVE DONE	bash output/remediation/final-2026-12-21/drivers/d13/wave.sh 2026-12-23e
+unretire	LANE DONE	bash output/remediation/final-2026-12-21/drivers/scope/unretire.sh 2026-12-23
+text-q9	WRITTEN	bash output/remediation/final-2026-12-21/drivers/texts/write_texts.sh wn-2026-12-23-q8-r1 wn-2026-12-23-q9 wn-2026-12-23-q9-r1 wn-2026-12-23-q10

@@ -1,0 +1,146 @@
+Picture stage d17-2026-12-22-s03: Wikimedia Commons searched by the Commons category and the pictures (P18) of the site's
+Wikidata item, the pictures of its Wikipedia articles and its names. A picture counts only when it shows this site,
+is at least 800x300 and carries a free licence; every candidate was looked at up to three times (prefilter, depicts, re-check).
+
+008ecaa5-ce9b-484d-9eb8-0f27659bc91d  Phulra Fort (Pakistan)
+    none_confirmed: 6 candidate(s): 5 prefilter dropped, 1 not depicts
+03ae634b-9c91-450a-89eb-9e9f79bdb726  Soyuqbulaq, Agstafa (Azerbaijan)
+    none_confirmed: 2 candidate(s): 1 prefilter dropped, 1 not depicts
+05afa876-bd9b-4285-8aa3-cb1f71fb3707  Ərəbyengicə (Azerbaijan)
+    no_candidate: no_candidate: 05afa876-bd9b-4285-8aa3-cb1f71fb3707: Commons names no file for 'Ərəbyengicə'
+077ae374-79a5-41ae-9bc0-c547adc3164e  Oinochori (Greece)
+    none_confirmed: 2 candidate(s): 1 prefilter dropped, 1 not depicts
+0784c790-17b2-4450-9a95-286c1d9ef2f2  Domus De Janas Torre Argentina (Italy)
+    none_confirmed: 3 candidate(s): 3 not depicts
+095b09bf-61d4-4ac8-9c91-7b7eb9d11aa7  Medmenham Camp (England)
+    none_confirmed: 9 candidate(s): 3 prefilter dropped, 6 not depicts
+0bee1a58-01b6-4d51-8caa-782b194828fb  Norum 202:1 (Sweden)
+    none_confirmed: 3 candidate(s): 2 prefilter dropped, 1 not depicts
+0de3da9b-5aeb-45a2-8f72-31ac1ad74a13  Beeley Moor (England)
+    none_confirmed: 9 candidate(s): 3 prefilter dropped, 6 not depicts
+1145b2f6-41b7-470f-ac32-cbea87e0a646  Late Bronze Age riverbank activity, Washingborough (England)
+    none_confirmed: 31 candidate(s): 13 prefilter dropped, 18 not depicts
+1203a68d-5c19-4f8e-828f-053129f79a63  Ziari (Georgia)
+    none_confirmed: 7 candidate(s): 5 prefilter dropped, 2 not depicts
+17483f6c-6a12-4652-83e1-e0a2f6665429  Veliki Vetren (Serbia)
+    none_confirmed: 9 candidate(s): 5 prefilter dropped, 4 not depicts
+1e46077d-d963-46f5-aa22-dbff17bb7b9b  Burrow Walls Roman Fort (England)
+    none_confirmed: 9 candidate(s): 4 prefilter dropped, 5 not depicts
+1ed8dbd5-c97e-4f93-8eab-af98444a64de  Kastrouli (Greece)
+    no_candidate: no_candidate: 1ed8dbd5-c97e-4f93-8eab-af98444a64de: Commons names no file for 'Kastrouli'
+2e8550b6-1358-471f-9be5-9957b2613c9d  Mynydd Maendy (Wales)
+    none_confirmed: 12 candidate(s): 2 prefilter dropped, 10 not depicts
+3696838c-9f7e-4e20-aaf8-841af9e7690d  Rock Roman villa (England)
+    none_confirmed: 16 candidate(s): 16 not depicts
+37c35150-d91b-44bb-a039-48783357de8e  Kosmaj (Serbia)
+    none_confirmed: 24 candidate(s): 11 prefilter dropped, 13 not depicts
+3a5a2af9-ac8c-4e1c-82ed-bfa765c0796d  Xələc, Nakhchivan (Azerbaijan)
+    none_confirmed: 8 candidate(s): 2 prefilter dropped, 6 not depicts
+3f51c197-fcd3-4c3e-8ba2-ba4a566ef45e  Foxholes Farm (England)
+    none_confirmed: 11 candidate(s): 2 prefilter dropped, 9 not depicts
+44cf60cc-9ced-49af-acc5-9922cc3d6f38  St Laurence School - Roman Villa (England)
+    none_confirmed: 3 candidate(s): 3 prefilter dropped
+45c293d7-6d69-47e5-adec-68b8e1ce6ec0  Çatalat Viranşehir Antik Kent (Türkiye)
+    no_candidate: no_candidate: 45c293d7-6d69-47e5-adec-68b8e1ce6ec0: Commons names no file for 'Çatalat Viranşehir Antik Kent'
+4a0e1f79-aa9f-45f4-a978-6eb304b4a9ed  Roman fort 300m NE of Cudmore Farm (England)
+    none_confirmed: 1 candidate(s): 1 not depicts
+57fdae55-1910-4354-b9d3-76d7525c6bc7  Shypyntsi (Ukraine)
+    none_confirmed: 4 candidate(s): 4 prefilter dropped
+5c46562f-ee30-4894-a9ce-b069e22aa698  Iron Age enclosure and Roman marching camp (England)
+    no_candidate: no_candidate: 5c46562f-ee30-4894-a9ce-b069e22aa698: Commons names no file for 'Iron Age enclosure and Roman marching camp'
+5fd8a068-ea2a-46e7-a2b3-4ca669d83d1e  Rhode (Spain)
+    none_confirmed: 57 candidate(s): 44 prefilter dropped, 13 not depicts
+605268ea-e84d-4336-ad4b-647fa273e687  Roman signal station 450m north of Marshall Farm (England)
+    none_confirmed: 7 candidate(s): 4 prefilter dropped, 3 not depicts
+63bb1b7d-6a64-43d9-8459-1d9606932658  Peppercombe Castle (England)
+    none_confirmed: 8 candidate(s): 3 prefilter dropped, 5 not depicts
+698f577f-cfce-45b6-b2a7-6ddeaa1f5923  Mursa (Croatia)
+    none_confirmed: 38 candidate(s): 27 prefilter dropped, 11 not depicts
+6d3bc9c6-2672-49a9-9934-9f56e37c8fde  Abingdon - Causewayed Enclosure (England)
+    none_confirmed: 27 candidate(s): 16 prefilter dropped, 11 not depicts
+7268effd-38c0-4961-a203-561e19982b1f  Waraqayuq (Peru)
+    none_confirmed: 1 candidate(s): 1 not depicts
+740c492e-c3fb-41ad-8d93-339ff4b24598  Bosporthennis (England)
+    none_confirmed: 5 candidate(s): 1 prefilter dropped, 4 not depicts
+775adc1b-7af2-4452-824b-5cc575b2ec8c  Taurunum (Serbia)
+    none_confirmed: 35 candidate(s): 29 prefilter dropped, 4 not depicts, 2 depicts, not confirmed
+7b92eca0-e4cb-45f7-89ea-8403e5123add  Calf of Eday Cairns (Scotland)
+    none_confirmed: 1 candidate(s): 1 not depicts
+81112e4f-9b95-4dcf-be7b-0c62b9580c19  Blennerhasset Roman fort, 300m south west of Harbybrow (England)
+    none_confirmed: 1 candidate(s): 1 not depicts
+820ff35d-d611-4865-b4e3-27e09843aa9a  Banoštor (Serbia)
+    none_confirmed: 21 candidate(s): 5 prefilter dropped, 16 not depicts
+837acdbf-bd97-4f73-acf7-876e5ad6f78b  Caesaromagus (England)
+    none_confirmed: 25 candidate(s): 18 prefilter dropped, 7 not depicts
+85a6e978-d910-4e7d-9158-d1f8fae88dc0  Maxta (Azerbaijan)
+    no_candidate: all_too_small: 85a6e978-d910-4e7d-9158-d1f8fae88dc0: 1 picture(s) of 'Maxta', none reaches 800x300
+85ee60a8-9452-4359-89a6-3a937c5523d8  Bela Reka, Šabac (Serbia)
+    none_confirmed: 25 candidate(s): 7 prefilter dropped, 18 not depicts
+871fbe6a-2eb0-4d28-b2bf-1a58d9e5766c  Naulochus (Bulgaria)
+    none_confirmed: 41 candidate(s): 15 prefilter dropped, 26 not depicts
+89bdbe2c-a19b-484d-b6ef-2ed464b1311b  Chaa Creek (Belize)
+    none_confirmed: 13 candidate(s): 12 prefilter dropped, 1 not depicts
+89be3bc4-f58c-4641-b56d-fb76041392f8  Beckfoot Roman Fort (England)
+    none_confirmed: 14 candidate(s): 8 prefilter dropped, 6 not depicts
+8c4d854b-55f3-4004-bc87-cffe5a431a2e  Bahrain’s Dilmun Burial Mounds - Janabiyah Burial Field (Bahrain)
+    none_confirmed: 12 candidate(s): 1 prefilter dropped, 11 not depicts
+97a2bde9-0352-465a-94ca-745bcec77e7d  Dobrovody (Ukraine)
+    none_confirmed: 30 candidate(s): 26 prefilter dropped, 4 not depicts
+9977d351-4c1a-465f-8928-f84c3a67248f  Han Underground City (Türkiye)
+    none_confirmed: 11 candidate(s): 11 prefilter dropped
+9d230dae-1f9b-4d16-a2a0-cce28ff32c56  Cetina (Croatia)
+    none_confirmed: 48 candidate(s): 5 prefilter dropped, 7 left out of the depicts stage, never judged, 36 not depicts
+a25850c8-b73b-4eed-9eff-8fc6dc28ff73  Louisville (Belize)
+    none_confirmed: 29 candidate(s): 27 prefilter dropped, 2 not depicts
+a4b56463-b8e7-48af-80d0-c01b5c9caba9  Karchaghbyur (Armenia)
+    none_confirmed: 1 candidate(s): 1 not depicts
+ace74343-3a13-4391-bc13-46a9907f197f  Marcham/Frilford (England)
+    none_confirmed: 15 candidate(s): 10 prefilter dropped, 5 not depicts
+af65dcac-14b8-4dcc-802f-183c9fbf5db8  Martinhoe Castle (Roman signal station) (England)
+    none_confirmed: 3 candidate(s): 1 prefilter dropped, 2 not depicts
+b0fed6c8-fd75-44e0-b57b-65ed6215f46d  Kosenivka (Ukraine)
+    none_confirmed: 15 candidate(s): 14 prefilter dropped, 1 not depicts
+b3180c5d-77b8-4144-a69c-8503ce6c06f4  Kirkby Thore Roman Fort and Associated Vicus (England)
+    none_confirmed: 5 candidate(s): 4 prefilter dropped, 1 not depicts
+b6945bd6-a99e-4034-b451-2f6c7faec322  Aylesbury (England)
+    none_confirmed: 60 candidate(s): 56 prefilter dropped, 4 not depicts
+b803b66a-768d-4040-bdac-6176611241da  Horgen (Switzerland)
+    none_confirmed: 60 candidate(s): 49 prefilter dropped, 11 not depicts
+c54b1f6c-0870-401c-8857-5b4aac198056  Bakka Roman Temple (Lebanon)
+    none_confirmed: 34 candidate(s): 20 prefilter dropped, 14 not depicts
+c7a242e3-1638-4260-82da-ec130f9cc023  Salamgarh (Pakistan)
+    none_confirmed: 17 candidate(s): 5 prefilter dropped, 12 not depicts
+caf19500-efd7-4258-b429-2b41bec64d3e  Temple of Atargatis (Lebanon)
+    none_confirmed: 60 candidate(s): 6 prefilter dropped, 18 left out of the depicts stage, never judged, 36 not depicts
+d1f6a674-9ff2-4a7f-ac92-8818ba6a7ec7  Danbury Camp (England)
+    none_confirmed: 20 candidate(s): 19 prefilter dropped, 1 not depicts
+d2299791-da47-4124-9bf4-ade97912a1aa  Nether Denton Roman Fort (England)
+    none_confirmed: 9 candidate(s): 1 prefilter dropped, 8 not depicts
+d2bfe5ff-6e7a-46ad-b9ae-69723cb08563  Castello de Contorba (France)
+    none_confirmed: 2 candidate(s): 2 prefilter dropped
+d5552eb9-0155-4139-9070-449ffa88e628  Cosgrove Roman villa (England)
+    none_confirmed: 14 candidate(s): 9 prefilter dropped, 5 not depicts
+d9dc6883-3762-4abc-9dca-736e3292f527  Ebbsfleet Valley (England)
+    none_confirmed: 59 candidate(s): 45 prefilter dropped, 14 not depicts
+dde17f3b-8489-41f6-83e4-7cb23927e266  Roman villa Positano (Italy)
+    none_confirmed: 41 candidate(s): 7 prefilter dropped, 34 not depicts
+e046b573-d1cc-454c-94f9-01f5fd51e233  Ancaster Roman town (England)
+    none_confirmed: 18 candidate(s): 7 prefilter dropped, 11 not depicts
+e1548be0-b310-4afd-82dc-bce186b01410  West Hill Romano-Celtic temple (England)
+    none_confirmed: 13 candidate(s): 13 not depicts
+e8b4caf8-9818-4121-ba50-93bada5fa215  Karaburma (Serbia)
+    none_confirmed: 24 candidate(s): 23 prefilter dropped, 1 not depicts
+ea159045-9163-41c2-9026-71edd41683ec  Blaškovina Archaeological Site (Serbia)
+    none_confirmed: 7 candidate(s): 4 prefilter dropped, 3 not depicts
+ee30b751-ef8d-482a-a6cd-838eca0e563e  Droite Pierre (France)
+    none_confirmed: 27 candidate(s): 8 prefilter dropped, 19 not depicts
+f3fa78cb-e363-43e8-971e-954d4e9f9b27  Whelpley Hill (England)
+    none_confirmed: 14 candidate(s): 6 prefilter dropped, 8 not depicts
+f666ad09-20d2-4078-ba70-77d96662acbd  Damića Gradina (Croatia)
+    none_confirmed: 22 candidate(s): 6 prefilter dropped, 16 not depicts
+f91af2e3-60fc-4c63-9622-05c4e3f4b1cd  Poggioreale, Naples (Italy)
+    none_confirmed: 12 candidate(s): 12 not depicts
+fc337c87-1194-4407-b440-2b91f93dbdc7  Cueva del Boquete de Zafarraya (Spain)
+    none_confirmed: 20 candidate(s): 4 prefilter dropped, 16 not depicts
+fcc36c87-27e6-48cb-a701-c0188e545c6e  Ravensburgh Castle (England)
+    none_confirmed: 3 candidate(s): 2 prefilter dropped, 1 not depicts

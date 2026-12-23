@@ -2,6 +2,22 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
+## State 2026-12-23 05:22 UTC
+
+- **Chain a is through** (15 writes, all clean). **Chain b** (`drivers/chain/2026-12-23-b.tsv`, task of 05:06) writes: `text-a` (runs
+  `wcs-2026-12-23-a` + `wn-...-q8`), cards 23d, cards 23c, D13 wave 23e, un-retire of the 36 new sites (`drivers/scope/unretire.sh`),
+  `text-q9` (`q8-r1`, `q9`, `q9-r1`, `q10`). Left over: `wn-2026-12-23-q10-r1` (1 site, verification packet built).
+- **Stale names removed**: 4,342 names of a former item at 291 sites (`stale-names-2026-12-23a-1..3`). `wikidata_name_backfill --apply`
+  is for the new sites only and must run BEFORE `stale_names.py plan --listed` (it would put removed names back).
+- **P9, the knowledge check** (`second_look.py build --own`): pilot on the 100 spot sites found 20 with an error and 23 doubts.
+  Running: `own-a` (4,335 pages, 174 packets) and `second-e` (P8's last 1,087 pages, 91 packets). Then: `import` both, build `own-b`
+  (the pages chain b writes, and the new sites) on a fresh snapshot, `doubts` -> `build --own --doubted` (the doubt round),
+  `merge` (one row per site against the live page), and only then the repair runs: texts `wcs-2026-12-23-b` (redo read, findings,
+  ONLY), cards `card-repair-2026-12-23e`, fields `2026-12-23d`, names (`other_names.py` build, check, import; `stale_names.py plan
+  --listed`), places and identities by hand, pictures review6.
+- Spot check 1 is recorded per site in `SPOTCHECK.json` / `SPOTCHECK-1.json` (raw: 22 error, 40 unclear, 38 ok).
+- Picture stages 03 and 04 are closed (93 no-source) and pruned; thumbnails built.
+
 ## State 2026-12-23 04:45 UTC
 
 - **Spot check 1 (seed 1) failed**: 18 to 20 of 100 sites with an error (allowed 3), read on the web by ten fresh agents. Files

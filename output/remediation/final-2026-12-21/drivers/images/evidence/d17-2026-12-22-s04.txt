@@ -1,0 +1,48 @@
+Picture stage d17-2026-12-22-s04: Wikimedia Commons searched by the Commons category and the pictures (P18) of the site's
+Wikidata item, the pictures of its Wikipedia articles and its names. A picture counts only when it shows this site,
+is at least 800x300 and carries a free licence; every candidate was looked at up to three times (prefilter, depicts, re-check).
+
+0b15deb1-cfb6-4f85-ab6c-ef09ceef175f  Sandy Roman settlement (England)
+    none_confirmed: 19 candidate(s): 8 prefilter dropped, 11 not depicts
+0bf5e631-0ee8-4b75-9c06-fd6d713cc42d  Deriivka (Ukraine)
+    none_confirmed: 23 candidate(s): 14 prefilter dropped, 9 not depicts
+0d9bd81d-d41c-4381-8e2e-7626928fedc1  Apolianka (Ukraine)
+    none_confirmed: 5 candidate(s): 5 prefilter dropped
+1eaf26d7-d381-4796-ad1c-605833ec077a  Shinewater (England)
+    none_confirmed: 14 candidate(s): 6 prefilter dropped, 8 not depicts
+20f27e8d-091e-41c2-9640-936e5833178c  Hassle (Sweden)
+    none_confirmed: 17 candidate(s): 5 prefilter dropped, 12 not depicts
+3f170e16-175a-4e4c-9717-1f0e32d05e8e  Appolonia Temple Ruins (Türkiye)
+    no_candidate: no_candidate: 3f170e16-175a-4e4c-9717-1f0e32d05e8e: Commons names no file for 'Appolonia Temple Ruins'
+3ff78ce4-ac80-4902-9bb9-20eab8a16a4a  Ayşepınar (Türkiye)
+    no_candidate: no_candidate: 3ff78ce4-ac80-4902-9bb9-20eab8a16a4a: Commons names no file for 'Ayşepınar'
+59b08d5d-d319-43da-9607-2b0138c4dc1b  Dizə, Sharur (Azerbaijan)
+    none_confirmed: 12 candidate(s): 12 prefilter dropped
+5ae9fc36-4419-4e08-aa2d-a7653a46cafe  Huiñao (Peru)
+    none_confirmed: 7 candidate(s): 5 prefilter dropped, 2 not depicts
+69b83929-86e2-4a3e-8e0d-2418db5192ed  Königsaue (Germany)
+    none_confirmed: 3 candidate(s): 1 prefilter dropped, 2 not depicts
+69ebf29c-3073-449e-b99f-bb71f9208189  Alby settlement (Sweden)
+    none_confirmed: 36 candidate(s): 21 prefilter dropped, 15 not depicts
+6b0c9ab6-58dd-4989-a937-b83a957ef665  Maltepe Tumulus (Türkiye)
+    none_confirmed: 38 candidate(s): 35 prefilter dropped, 3 not depicts
+9c3e1746-6da1-412c-aeb3-eb61cb3cafbb  Qalagah (Azerbaijan)
+    none_confirmed: 26 candidate(s): 11 prefilter dropped, 15 not depicts
+9fbc7054-b246-49bd-a776-ea840fc13591  Iklaina (Greece)
+    none_confirmed: 2 candidate(s): 1 prefilter dropped, 1 depicts, not confirmed
+b3ad3302-103a-4bbe-83a5-0f27d63ea8f4  La Blanca (Guatemala)
+    none_confirmed: 22 candidate(s): 2 prefilter dropped, 20 not depicts
+c8370b05-1d32-491a-a735-344f6534b4d8  Ashley, Northamptonshire (England)
+    none_confirmed: 21 candidate(s): 5 prefilter dropped, 16 not depicts
+cae9d762-cdd4-4833-adc3-c426b7a79948  Aynuna (Saudi Arabia)
+    none_confirmed: 1 candidate(s): 1 prefilter dropped
+ccf40c39-5f83-4bc4-bf28-23d0a7e4fa59  Ancient Eleon (Greece)
+    none_confirmed: 13 candidate(s): 11 prefilter dropped, 2 not depicts
+d3a35b0d-cf76-4286-8cd4-2f53e52556ad  Porta Nord Acropoli (Italy)
+    none_confirmed: 55 candidate(s): 16 prefilter dropped, 3 left out of the depicts stage, never judged, 36 not depicts
+d9c15346-2c71-4268-adce-937a32aa8afd  Wymondley Roman Villa (England)
+    none_confirmed: 28 candidate(s): 7 prefilter dropped, 21 not depicts
+e8fea646-0b0c-466c-913a-9a99c7dd786d  Belören Kalesi (Türkiye)
+    none_confirmed: 5 candidate(s): 5 prefilter dropped
+f523b5df-b6a1-4dd9-ab12-59e22b0c7ea0  Osiris Temple at Abydos (Egypt)
+    none_confirmed: 32 candidate(s): 4 prefilter dropped, 22 not depicts, 6 depicts, not confirmed
