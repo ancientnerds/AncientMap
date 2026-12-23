@@ -4,7 +4,17 @@ Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
 
-## Now (2026-12-23 15:40 UTC)
+## Now (2026-12-23 17:05 UTC)
+
+- Every package but the cards is closed. **Cards** in work (`C:/tmp/new/auto-lanes.js`, step scripts `rep_next.sh` / `v3_next.sh`): `card-repair-2026-12-23u` (51), `card-repair-2026-12-23v` (5),
+  `wb-shorts-v3g-2026-12-23` (15); `wb-shorts-v3d` in the write. Then `wb-shorts-v3h-2026-12-23` for the version-3 cards still open (new-texts-1 findings, cards the judge could not prove,
+  Apodoulou whose text changed).
+- **Contradicted claims (P14, `contra-1`)**: 691 claims card checks had once contradicted, never held against the texts before: 171 sites with a finding, all texts repaired and live.
+  **Old cards against new texts (P15, `new-texts-1`)**: 75 cards, 14 only unclear.
+- Then: `goal_status.py --out` (nothing open), `drivers/closeout/closeout.sh WAVE CONFIRM`, IndexNow for the new sites, spot check 2 (`goal_status.py draw --n 100 --seed 2`), `drivers/evidence_audit.py`,
+  owner list (`drivers/owner_list/build.py`), temp folders removed, report. Restore drill of the day valid until 23:00 UTC.
+
+## Earlier (2026-12-23 15:40 UTC)
 
 - **All checks read and imported**: page check, deep check, points, pictures, rankings (`ranks-1` to `ranks-4`), cards that say more than their text (`beyond-1`, `beyond-2`), trial samples 1 to 4
   (60: 6 with an error/12 only unclear; 100: 11/17; 60: 5/5; 100: 6/11).

@@ -266,3 +266,17 @@
 2026-12-23T16:01:24Z wb-shorts-v3e-2026-12-23 exported check-v: 6 questions
 2026-12-23T16:03:00Z wb-shorts-v3e-2026-12-23 imported check-v: {"answers": 6, "canaries": 2, "stage": "check-v"}
 2026-12-23T16:03:03Z wb-shorts-v3e-2026-12-23 exported verify2: 5 questions
+2026-12-23T16:19:47Z wb-shorts-v3e-2026-12-23 imported verify2: {"answers": 5, "stage": "verify2"}
+2026-12-23T16:19:50Z wb-shorts-v3e-2026-12-23 outcomes: { "counts": { "accepted": 16, "kept description-defect-after-verify": 1, "kept failed-after-verify-rewrite": 1, "kept no-description": 15, "kept unproven-after-verify": 1 }, "description_defects": 1, "outcomes": 34, "sha256": "a2e38a919275dc36e4c30d6e0480d7f0c64a8e16231460d06d37f8c95d7d91ba" }
+2026-12-23T16:19:54Z wb-shorts-v3e-2026-12-23 judge exported: { "batches": { "judge-001": 8, "judge-002": 8 }, "judge_questions": 16 }
+2026-12-23T16:21:30Z wb-shorts-v3d-2026-12-23 imported verify2: {"answers": 10, "stage": "verify2"}
+2026-12-23T16:21:33Z wb-shorts-v3d-2026-12-23 outcomes: { "counts": { "accepted": 20, "kept description-defect-after-verify": 1, "kept no-description": 15, "kept unproven-after-verify": 1 }, "description_defects": 1, "outcomes": 37, "sha256": "d2b6e051bbcf6ee90ea54d2628780c52117c821d0928ca820d8dbbb43153baa0" }
+2026-12-23T16:21:37Z wb-shorts-v3d-2026-12-23 judge exported: { "batches": { "judge-001": 8, "judge-002": 8, "judge-003": 4 }, "judge_questions": 20 }
+2026-12-23T16:46:25Z wb-shorts-v3e-2026-12-23 judge imported: {"cards": 16, "claims": 108, "contradicted": 0, "contradicted_unproven": 0, "disputed": 1, "pilot": "FAIL", "supported": 95, "unproven": 12, "unproven_share": 0.1111}
+2026-12-23T16:52:15Z wb-shorts-v3g-2026-12-23 exported write: 15 questions
+2026-12-23T16:52:51Z wb-shorts-v3d-2026-12-23 judge imported: {"cards": 20, "claims": 125, "contradicted": 0, "contradicted_unproven": 0, "disputed": 0, "pilot": "PASS", "supported": 122, "unproven": 3, "unproven_share": 0.024}
+2026-12-23T16:56:13Z wb-shorts-v3h-2026-12-23 exported write: 18 questions
+2026-12-23T16:57:45Z wb-shorts-v3g-2026-12-23 imported write: {"answers": 15, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-23T16:57:47Z wb-shorts-v3g-2026-12-23 exported rate: 15 questions
+2026-12-23T16:59:04Z wb-shorts-v3g-2026-12-23 imported rate: {"answers": 15, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate"}
+2026-12-23T16:59:06Z wb-shorts-v3g-2026-12-23 exported check: 15 questions
