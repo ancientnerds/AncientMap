@@ -664,7 +664,9 @@ QUEUE_ONLY = """
 import httpx, web_queue as WQ
 from pathlib import Path
 root, base, who, n = Path(sys.argv[1]), sys.argv[2], sys.argv[3], int(sys.argv[4])
-client = httpx.Client(transport=WQ.QueuedTransport(queue=WQ.Queue(root)), trust_env=False)
+wire = WQ.RequestsWire()
+wire._adapter  # reads the certificates, 0.4 s: inside the first turn it would make its request late
+client = httpx.Client(transport=WQ.QueuedTransport(wire, queue=WQ.Queue(root)), trust_env=False)
 print([client.get(f"{base}/{who}/{i}").status_code for i in range(n)])
 """
 

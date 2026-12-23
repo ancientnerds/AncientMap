@@ -591,7 +591,7 @@ class TestTheDecidedSurvivorInvariant:
         ]  # fmt: skip
 
     def test_probing_reads_the_neighbour_of_the_first_loser(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         retire = L.dup_merge_retire_lane(WAVE, self.PAIRS)
         records = self.records([(LOSER, SURVIVOR)])
@@ -606,8 +606,10 @@ class TestTheDecidedSurvivorInvariant:
             "neighbour_of": LOSER,
         }
         assert f"= '{LOSER}'" in asked[0] and f"<> '{SURVIVOR}'" in asked[0]
-        # a plan without the cell it would corrupt reads nothing either
+        # a plan without the cell it would corrupt reads nothing either, and says nothing of
+        # planned sites without a neighbour: `unprobed_invariants` names that plan
         assert A.neighbour_of(records[:1], retire) == {}
+        assert len(asked) == 1 and capsys.readouterr().out == ""
         # a lane that probes with no placeholder reads nothing
         assert A.neighbour_of(records, L.DUP_RETIRE) == {}
         # and the probe splices the id in

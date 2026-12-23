@@ -876,14 +876,15 @@ def country_point_lane(wave: str) -> Lane:
             ),
             *(column for column in FIELDS_CELLS if column.name in ("lat", "lon", "geom")),
         ),
+        # the pin first: its probe writes a wrong `lat`, which the `geom` invariant refuses too
         site_invariants=(
-            FIELDS_INVARIANTS[0],
             SiteInvariant(
                 says="planned site(s) do not end at their pinned country and point",
                 predicate=f"{_pinned_sql('u.')} IS NOT TRUE",
                 probe_column="lat",
                 probe_values=("10.5", "11.5", "12.5"),
             ),
+            FIELDS_INVARIANTS[0],
         ),
     )
 

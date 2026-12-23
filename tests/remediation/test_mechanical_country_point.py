@@ -221,11 +221,27 @@ class TestTheLane:
         records = [A.ChangeRecord(**r) for r in map(_as_record, plan(read_text()).changes)]
         assert A.unprobed_invariants(records, LANE) == []
 
+    def test_a_probe_reaches_its_own_invariant_first(self) -> None:
+        """2026-12-23, Narona: the pin's probe writes a wrong `lat`, and the `geom` invariant refused
+        it first, so `--probe-guards` never saw the pin refuse and stopped the wave. The pin says
+        nothing of `geom`, so with the pin first each probe reaches the invariant it is meant for."""
+        pinned, geom = LANE.site_invariants
+        assert "pinned country and point" in pinned.says and "geom" in geom.says
+        assert (pinned.probe_column, geom.probe_column) == ("lat", "geom")
+        assert "geom" not in pinned.predicate and "u.geom" in geom.predicate
+        records = [A.ChangeRecord(**r) for r in map(_as_record, plan(read_text()).changes)]
+        sql = A.render_transaction(records, site_ids=set(PINS), lane=LANE)
+        assert sql.index(pinned.says) < sql.index(geom.says)
+
+    def pinned(self) -> str:
+        """The pin's predicate, whichever place it has."""
+        return next(i.predicate for i in LANE.site_invariants if "pinned" in i.says)
+
     def violators(self, rows: list[tuple[str, str, float, float]]) -> set[str]:
         db = sqlite3.connect(":memory:")
         db.execute("CREATE TABLE unified_sites (id TEXT, country TEXT, lat REAL, lon REAL)")
         db.executemany("INSERT INTO unified_sites VALUES (?, ?, ?, ?)", rows)
-        predicate = LANE.site_invariants[1].predicate
+        predicate = self.pinned()
         return {r[0] for r in db.execute(f"SELECT u.id FROM unified_sites u WHERE {predicate}")}
 
     def test_a_planned_site_ends_at_its_pin(self) -> None:
