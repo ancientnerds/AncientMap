@@ -3,7 +3,7 @@
 # import the judge, take out what it refused, build again. repair AFTER: a run RUN-r1 for what verify or judge refused (its packets
 # end on -w, then step_wn.sh RUN-r1 verify ...). Then write_texts.sh RUN [RUN-r1]. Read-only on production.
 X=output/remediation/final-2026-12-21; cd /c/PythonProjects/AncientMap || exit 1; . $X/drivers/texts/env.sh
-Q=$1; S=$X/pages-1/SNAPSHOT-1.jsonl; RUN=$RUNS/$Q; LOG=$D/logs/$Q-steps.log
+Q=$1; S=$X/pages-3/SNAPSHOT-1.jsonl; RUN=$RUNS/$Q; LOG=$D/logs/$Q-steps.log
 step() { echo "== $*" >> $LOG; "$@" </dev/null > $LOG.last 2>&1; rc=$?; cat $LOG.last >> $LOG; [ $rc = 0 ] || { echo "STOPPED ($rc): $*"; grep -v INFO $LOG.last | tail -4 | cut -c1-700; exit 1; }; }
 show() { grep -v INFO $LOG.last | tail -${1:-6} | cut -c1-900; }
 packets() { step $PY $D/packets.py build --run $RUN --handoff $H/$Q-$1 --group $2; ls $H/$Q-$1-packets/*.txt | xargs wc -c | awk '{print $1,$2}'; }

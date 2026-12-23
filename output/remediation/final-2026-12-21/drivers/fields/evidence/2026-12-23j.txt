@@ -1,0 +1,330 @@
+## 0286a741-77f2-4148-8e62-487041920281 Cochapata - coordinates: unresolved (stored '-12.863071797717536, -72.69302341782117'), field_researcher:wd5s-r0-b0014
+reason: The only printed point (-13.006889, -72.554139 in Spanish Wikipedia and Wikidata) lies about 300 m from the point both Wikipedias print for Huayopata district, whose capital is Huyro (-13.0075, -72.55694). The tourism inventory's entry (no. 6917, on turismoperuano.com) puts the ruin 17 km by road from Huyro and 1.5 km further on foot, so that point is the town's and not the site's. The entry prints no point; the ministry's record and the archived municipal page could not be read. The stored point is described by the review as the town of Quillabamba.
+
+## 0386a5a3-8842-4da8-ba7c-13e5fbcb46a0 Alb Limes - country: keep (stored 'Germany'), field_researcher:wd5s-r0-b0006
+quote: from Rottweil (Latin: Arae Flaviae) in the southwest to Heidenheim an der Brenz (Latin: Aquileia), Germany, in the northeast.
+  at https://en.wikipedia.org/wiki/Alb_Limes
+reason: The article runs the Alb Limes across the Swabian Jura from Rottweil to Heidenheim an der Brenz, Germany. The review's finding concerns the point, not the country.
+
+## 03be9fbc-965c-4c56-8d33-11b954d78353 The Street, Derbyshire - country: keep (stored 'England'), field_researcher:wd5s-r0-b0005
+quote: Roman road in England, linking Derby and Manchester
+  at https://www.wikidata.org/wiki/Q1245901
+reason: The Wikidata item of The Street describes it as a Roman road in England between Derby and Manchester; the article runs it across central Derbyshire. The review's finding concerns the point, not the country.
+
+## 08886555-0ddd-40e1-bfe7-0322a41079ea Dumat al-Jandal Wall - country: keep (stored 'Saudi Arabia'), field_researcher:wd5s-r0-b0016
+quote: Dumat Al-Jandal Wall is located on the west end of Dumat al-Jandal in Al-Jawf province, in northwestern Saudi Arabia.
+  at https://en.wikipedia.org/wiki/Dumat_al-Jandal_Wall
+reason: The article on this very wall places it in Al-Jawf province, Saudi Arabia. The review's finding concerns the point, not the country.
+
+## 08f54fa9-0ca0-490c-82af-47fdd0a40e6b Cascajal Block - coordinates: unresolved (stored '17.983204077141274, -94.70168927538842'), field_researcher:wd5s-r0-b0011
+reason: The find place is the mound group El Cascajal in the ejido Lomas de Tacamichapa, within sight of San Lorenzo (Skidmore, Mesoweb). No page read prints its point. The Megalithic Portal prints the stored point, but puts it 26.6 km from the San Lorenzo museum, which contradicts the find place. 17.75361, -94.76 is the point of another site, San Lorenzo Tenochtitlán (Spanish Wikipedia: the gravel pit lay about a kilometre from it), and Spanish Wikipedia's 17.86611, -94.70833 is that of the village Las Lomas de Tacamichapan. Read: Megalithic Portal, Mesoweb, Archaeology, History of Information, JYI, Wikipedia (en, es, de, fr), Commons, Wikidata; the stored point looks wrong by 13 km or more.
+
+## 0be2f25c-0545-4329-b65e-fcd3c29ff85d Endebjerg - period_start: keep (stored -4500), field_researcher:wd5s-r0-b0002
+quote: A series of excavations have shown that this site has been occupied by a variety of cultures since the Early Neolithic period.
+  at https://en.wikipedia.org/wiki/Endebjerg
+reason: The article, which cites the excavation reports and the Danish register, says the excavations showed occupation since the Early Neolithic, on the evidence of flint-knapping waste of the Funnelbeaker culture. The Danish register lists its Stone Age entries (the earliest closely dated one 2900-2601 BC) as single finds and its first feature, a pit, at 1100-501 BC; it does not contradict an earlier use, but it does not confirm it either.
+
+## 0e627b04-0c07-4967-9b94-0967a2eca175 Lakkos - coordinates: unresolved (stored '35.23352606761482, 25.166731069381616'), field_researcher:wd5s-r0-b0007
+reason: The Spanish article puts the site south of Mount Juktas near Karnari but prints no point, and Wikidata Q6479724 has none; vici.org (23104) and its second host refused the request, and the Mycenaean Atlas lists no Lakkos at Karnari (its Karnari Temenous, C6232, is a chamber tomb at Kamperi Armi). The stored point lies at Archanes, east of the mountain, and is probably wrong, but no page read prints the site's own.
+
+## 1249652f-d141-4928-84ca-cc5c310111a3 Periano Ghundai - coordinates: keep (stored '31.366667, 69.383333'), field_researcher:wd5s-r0-b0013
+quote: Latitude: 31.366666667 Longitude: 69.383333333
+  at https://doam.gov.pk/public/sites/8952
+reason: The record of Pakistan's Department of Archaeology for Periano Ghundai (Zhob district, close to the town of Zhob, after Possehl's gazetteer) prints the stored point. It is given to whole arcminutes and lies about 6.8 km from the town's point where Wikipedia says 3 km west; no page read gives another point for the mound.
+
+## 14aacb74-9cd3-4766-b74b-4911d804c415 Welsh Road - country: keep (stored 'England'), field_researcher:wd5s-r0-b0005
+quote: was a drover's road running through the English Midlands, used for transporting cattle from North Wales to the markets of South East England.
+  at https://en.wikipedia.org/wiki/Welsh_Road
+reason: The article runs the road through the English Midlands to the markets of South East England; every place it names on the road, from Brownhills to Buckingham, lies in England. The review's finding concerns the point, not the country.
+
+## 15264f9b-f57b-4562-b577-fbfdec72227f Bokerley Dyke - period_start: held (stored -3000), adversarial:adv-r1-p001
+reason: adversarial unclear (round 1, adversarial:adv-r1-p001): The RCHME inventory of 1975 says the dyke was built in the late Roman period, but gives c. A.D. 325 only as Hawkes's conclusion from Pitt-Rivers's observations (its settlement entry says c. A.D. 330) and calls the evidence insufficient for definitive interpretation. The English Wikipedia article has the dyke cut by the Roman road in the 1st century and only remodelled in the 4th, with a possible Bronze Age or Early Iron Age origin; the later monograph it lists (Bowen and Eagles 1990) was not read, and the Historic England host refused requests, so whether 325 is the start or a rebuilding stays open. | the researcher decided replace '325' (field_researcher:wd5s-r0-b0003): The Royal Commission's inventory says the dyke was built in the late Roman period and reports Hawkes's date of c. A.D. 325 for its first stretch (cut through occupation debris of c. A.D. 330 at the settlement). The Prehistoric Society also calls the visible earthwork Final to Post-Roman; the Bronze 
+second reader (adversarial:adv-r1-p001): unclear: The RCHME inventory of 1975 says the dyke was built in the late Roman period, but gives c. A.D. 325 only as Hawkes's conclusion from Pitt-Rivers's observations (its settlement entry says c. A.D. 330) and calls the evidence insufficient for definitive interpretation. The English Wikipedia article has the dyke cut by the Roman road in the 1st century and only remodelled in the 4th, with a possible Bronze Age or Early Iron Age origin; the later monograph it lists (Bowen and Eagles 1990) was not read, and the Historic England host refused requests, so whether 325 is the start or a rebuilding stays open.
+
+## 168431d1-ad6c-4a18-9798-2d43d361c5b1 Los Pinchudos - coordinates: unresolved (stored '-7.643215573664573, -77.40005225886765'), field_researcher:wd5s-r0-b0014
+reason: No page read prints a point of the tombs: English Wikipedia marks its coordinates as missing, Spanish and Russian Wikipedia, Wikidata and the Getty thesaurus record show none, the World Monuments Fund page has no readable text, and Kauffmann Doig's study only says that the tombs are in the vicinity of Pajatén. The point known from the neighbourhood (-7.649, -77.418) is Gran Pajatén's, another site.
+
+## 1ac1779a-749a-4726-a671-d49a3d1b16e2 Vescia - coordinates: unresolved (stored '41.190661, 13.92925'), field_researcher:wd5s-r0-b0010
+reason: The town has not been located. Pleiades 438874 classes it as unlocated, with no location and only the Barrington note "probably near Pagus Vescinus". The Italian article prints the stored point, but it is marked as lacking sources and its own text offers several places: the left bank of the Garigliano between Cellole and Sessa Aurunca, the area of Castelforte and Santi Cosma e Damiano, or Monte Massico. Wikidata now gives another point (41°8'N, 13°53'E), and the point of the English article is that of the hamlet Vescia in Umbria. No source gives the site's place.
+
+## 1baa447b-94b2-4081-9a54-f699005efcc5 Caer Caradoc - period_start: keep (stored -500), field_researcher:wd5s-r0-b0003
+quote: On top of Caer Caradoc hill in the mid or later 1st millennium B.C. Iron Age people constructed an oval enclosure (2.6 ha.) defended by two ditches.
+  at https://www.british-history.ac.uk/vch/salop/vol10/pp72-120
+reason: The Victoria County History dates the construction of this very fort above Church Stretton to the mid or later 1st millennium BC, that is from about 500 BC, which is the stored year. This dated statement goes before the bare period words of Wikipedia (Iron Age or late Bronze Age).
+
+## 1d7cca0c-fb61-4b09-8692-52781474ed3e Dhank Caves - period_start: keep (stored 201), field_researcher:wd5s-r0-b0009
+quote: according to scholar H.D. Sanklia these caves could be hailed from third century AD
+  at https://en.wikipedia.org/wiki/Dhank_Caves
+reason: The article gives the dating of a named scholar, H. D. Sankalia, who put the caves in the third century AD from the style and iconography of the sculptures; its own statement that they were cut under the Western Satraps agrees with that. The seventh century AD of the section on the Jain carvings carries no named authority and is the later end of the range 3rd-7th century that the article on Jainism in Gujarat gives. The start is the third century, 201, in the stored band.
+
+## 1db67c2f-5523-4e2c-a953-2824a7cb25ff Hatfield Neolithic Trackway - country: keep (stored 'England'), field_researcher:wd5s-r0-b0004
+quote: is one of the oldest known ancient timber trackways in England
+  at https://en.wikipedia.org/wiki/Hatfield_neolithic_trackway
+reason: The site's article names the trackway among the oldest in England. The review's finding concerns the point, not the country.
+
+## 22a7c5e7-a5dd-46b3-a168-ab73f7cf77d4 Chama - coordinates: unresolved (stored '15.742793752993, -90.36591747414695'), field_researcher:wd5s-r0-b0008
+reason: The only printed point (Wikidata, English and Spanish Wikipedia, one source: 15.74166, -90.366282) contradicts the Spanish article's own description: on the bank of the Chixoy where the river Temal joins it, about 25 km in a straight line west of San Pedro Carchá. The point lies some 30 km north of that town. It is therefore no confirmation, and no accepted page read prints another point; the stored one is probably wrong.
+
+## 251ac618-a557-4c31-9129-65afc47b649d Sybaris on the Traeis - coordinates: unresolved (stored '39.716823473968, 16.493845981232198'), field_researcher:wd5s-r0-b0010
+reason: The stored point is that of the original Sybaris and Thurii and is wrong for this city, which lay on the Trionto, whose mouth is about 25 km to the south-east. The article says its exact location has not been found. Pleiades place 452458 (Sybaris, 550-330 BC, "on R. Trionto") carries only a representative point, latitude 39.590607, longitude 16.771002, with an accuracy of 10 km, and its data holds the numbers longitude first without a label, so no quote can carry them. That point is much nearer to the truth than the stored one and is the proposal for the owner's list.
+
+## 2753c6bb-1b90-4d49-8e59-b037bf1df930 Abrigo de la Quebrada - coordinates: unresolved (stored '39.74707635772751, -0.9975107322587274'), field_researcher:wd5s-r0-b0017
+reason: Wikidata, Commons and the English and Spanish articles print only 39.746944, -0.9975, which the review finds to lie in the town of Chelva, while the articles and the excavators (Journal of Lithic Studies 2014) place the shelter on the left bank of the Barranco de Ahillas. The excavators' readable papers print no coordinates and the other publications could not be opened, so no quotable source gives the shelter's point.
+
+## 28402a1d-9e31-4818-9790-783de876cecd Isog - coordinates: unresolved (stored '-9.392195685589861, -76.69259598903663'), field_researcher:wd5s-r0-b0014
+reason: Wikipedia prints one and the same point, 9°23'32.4"S 76°41'33.5"W, for Isog (without a reference) and for the neighbouring ruin of Susupillo (in the article Susupillo, there with a reference to the 2001 site inventory of the Instituto Nacional de Cultura). It is therefore Susupillo's as far as any source goes, and the tourism inventory's entry for Isog (no. 4146, on turismoperuano.com) puts Isog 30 minutes from Susupillo and 1 km on foot from Tantamayo, while this point is about 3 km from Tantamayo. No page read prints a point of Isog's own.
+
+## 2b060651-4865-490c-8eb1-993a80533c26 Aguateca - coordinates: keep (stored '16.3952089137115, -90.20427341775269'), field_researcher:wd5s-r0-b0008
+quote: 16°23′41.92″N 90°12′15.49″W
+  at https://en.wikipedia.org/wiki/Aguateca
+quote: Latitude: 16.395290N Longitude: 90.20463W
+  at https://www.megalithic.co.uk/article.php?sid=34998
+reason: The English article prints this point to fractions of a second, 26 m from the stored one, and the Megalithic Portal prints 16.39529, -90.20463 beside it. The point of Wikidata, imported from the German Wikipedia, stands alone 2.5 km away.
+
+## 2dceb336-e4a4-4a99-9f88-00c83aaa0088 Rastrojón - period_start: unresolved (stored 500), field_researcher:wd5s-r0-b0008
+reason: William Fash, who dug the site, says in La Prensa that it was occupied from before the arrival of Copán's founder (so before the stored band), but gives no year or century. The dates that would confirm the stored band do not state the start: about AD 600 is the building of the excavated houses in the same article, and the 1,300 years of the Spanish Wikipedia ('aparentemente') and the tourism pages cite no publication. English Wikipedia and Wikidata give no start.
+
+## 30f619e1-3e2d-4b40-9c9b-49eda0590995 Deltaterrasserne - coordinates: keep (stored '82.12503233170567, -29.88832257181013'), field_researcher:wd5s-r0-b0007
+quote: 82°07′30″N 29°53′18″W
+  at https://en.wikipedia.org/wiki/Deltaterrasserne
+reason: The English article on the site itself prints this point, 4 m from the stored one. Its wording 'near the head' of the fjord fits the point less well (it lies nearer the mouth), but no page read gives another point for the site.
+
+## 390afd0a-2366-4e5a-bb13-9d8319568abc La Joyanca - coordinates: unresolved (stored '17.230744831865948, -90.80370012869534'), field_researcher:wd5s-r0-b0008
+reason: Wikidata and the English, Spanish and Ukrainian articles print no point, and the excavators' papers (Mesoweb, Simposio 15) give only distances: 5 km from Laguna Tuspan, 20 km west of El Perú. The article puts the site east of the modern town of El Naranjo, where the stored point lies, so that point is probably wrong; GeoNames is no accepted source and no other page read prints the site's own.
+
+## 42931e1d-8e60-4257-be40-5eb70202aa97 Prehistoric Rock-Art Site of Pala Pinta - coordinates: keep (stored '41.308844, -7.394484'), field_researcher:wd5s-r0-b0016
+quote: 41°18'31.838"N, 7°23'40.142"W
+  at https://www.wikidata.org/wiki/Q16970390
+reason: The Wikidata item of this very shelter gives the stored point, in the parish of Carlão where the articles place it. It is the only printed point found: the English article and the Portuguese heritage list of Alijó print none, the heritage register refused the request (403), and the OpenStreetMap node named by the review calls itself unconfirmed.
+
+## 42e81a5c-fcc3-40ab-a5eb-c9a9c55e53ad Ara Ubiorum - coordinates: unresolved (stored '50.935714604649796, 6.945083053941506'), adversarial:adv-r0-p001
+reason: adversarial reject (round 0, adversarial:adv-r0-p001): The quote is the position of the medieval church Alt St. Alban, not of the altar. The article on the altar says only that it presumably lay in the area of Alt St. Alban and the Guerzenich and that research has sought it in very different places, so no source prints this point for the Ara Ubiorum; its own Wikidata point is another one, 0.4 km north. | the researcher decided replace '50.936872, 6.958236' (field_researcher:wd5s-r0-b0006): The exact spot of the altar is not known. The article Ara Ubiorum (German and English) says it probably lay in the area of Alt St. Alban and the Gürzenich, which the archaeological evidence also supports; the value is the point printed for Alt St. Alban, so it marks the presumed area, not an excavat
+second reader (adversarial:adv-r0-p001): reject: The quote is the position of the medieval church Alt St. Alban, not of the altar. The article on the altar says only that it presumably lay in the area of Alt St. Alban and the Guerzenich and that research has sought it in very different places, so no source prints this point for the Ara Ubiorum; its own Wikidata point is another one, 0.4 km north.
+
+## 46da573c-31ab-4f88-85e3-56ecf56334be The Long Lane, Derbyshire - country: keep (stored 'England'), field_researcher:wd5s-r0-b0005
+quote: Roman road in Derbyshire, England
+  at https://en.wikipedia.org/wiki/The_Long_Lane_(Derbyshire)
+reason: The article describes The Long Lane as a Roman road in Derbyshire, England. The review's finding concerns the point, not the country.
+
+## 473987c8-f684-4c4a-8c23-633821731f1e Roman Walls of Córdoba - country: keep (stored 'Spain'), field_researcher:wd5s-r0-b0018
+quote: are the ancient Roman defensive walls of the Roman colonia of Corduba –present-day Córdoba, Spain–
+  at https://en.wikipedia.org/wiki/Roman_walls_of_C%C3%B3rdoba
+reason: The site's own article places the walls in Córdoba, Spain; the finding concerns the point, not the country.
+
+## 4a87bc78-0813-4110-aa1e-3818326bee00 Cave of the Guanches - period_start: keep (stored -600), field_researcher:wd5s-r0-b0017
+quote: These have been dated to the 6th century BCE
+  at https://en.wikipedia.org/wiki/Cave_of_the_Guanches
+quote: En el interior de la cueva se han obtenido las cronologías más antiguas del poblamiento de Canarias, con dataciones en torno al siglo vi a. C.
+  at https://es.wikipedia.org/wiki/Cueva_de_los_Guanches
+reason: The site's articles date the oldest finds from inside this cave to the 6th century BC, whose first year is -600. The later PNAS study argues for a settlement of the archipelago only from the 1st to 3rd century AD, but it speaks of the islands as a whole and was not found to date this cave otherwise.
+
+## 50ec8479-7493-4e04-9606-ac49aab0964a Kasserine - coordinates: unresolved (stored '35.16956122920519, 8.832707288327537'), field_researcher:wd5s-r0-b0018
+reason: The Wikipedia articles and the travel page print the point of the modern town (35°10′N 8°50′E), while the ancient town of Cillium lies on the plateau west of it. The Pleiades record of Cillium (place 324694) carries the ancient town's point in its JSON, DARE location 35.167856 north, 8.798446 east, about 3.1 km west of the stored point, but prints it as an unlabelled longitude-first pair that cannot be quoted under the rules; its HTML page answers with a bot check. No other page read prints the point of the ruins.
+
+## 5137c62f-7a51-4144-9ee1-9bd565b10bc8 Rivas Site - coordinates: unresolved (stored '9.485396951453017, -83.59413484670726'), field_researcher:wd5s-r0-b0002
+reason: The only point read, the Megalithic Portal's 9.4203, -83.6589, is rated accuracy 2 by the page, which its own scale explains as the co-ordinates of the nearest village: it marks the village of Rivas, not the excavated site. The page says the site lies in and around the Rivas hamlet, so the stored point, about 10 km to the north-east, looks wrong; no Wikipedia page of the site was found and no page read prints the site's own point.
+
+## 52c6e083-90a9-44d1-83f8-d3c2cbd0e9e3 Borkowo Megalithic Cemetery - period_start: keep (stored -3000), field_researcher:wd5s-r0-b0015
+quote: The megalithic cemetery in Borkowo was established in the Neolithic period around 3000 BC.
+  at https://medievalheritage.eu/en/main-page/heritage/poland/borkowo-megalithic-cemetery/
+reason: This page states the founding of this very cemetery, around 3000 BC. The German Wikipedia's infobox gives a span of 3500 to 2800 BC without a citation, which contains that date; the Polish article puts the megaliths of Pomerania mainly in the 3rd millennium BC. The one explicit founding date confirms the stored value.
+
+## 53b027b5-8d22-4339-a218-41dcb158a4e6 Auquin Punta - coordinates: unresolved (stored '-9.549450707950982, -76.81693173321406'), field_researcher:wd5s-r0-b0013
+reason: The only printed point (-9.53925, -76.73719 in Wikipedia and Wikidata) is that of the village of Jacas Grande: the district's article prints -9.5397, -76.7371. The tourism inventory's entry (no. 4181, on turismoperuano.com) puts the tombs on Cerro Auquin above Carhuapata, 10 km by road from Jacas Grande and 1 km further on foot, without a point. The ministry's own record could not be read (connection reset; the archive copy is throttled). The stored point is described by the review as the town of Llata, another district.
+
+## 54bbe431-e520-498c-8413-4bbc23eb4947 Inka Tunuwiri - coordinates: unresolved (stored '-15.86977294680418, -69.92992490242042'), field_researcher:wd5s-r0-b0014
+reason: Wikidata and Spanish Wikipedia print -15.87, -69.93, the stored point rounded to a hundredth of a degree and without a reference, so they do not show independently that it is the ruin's. The tourism inventory's entry (no. 1653, on turismoperuano.com) puts the ceremonial centre on the top of a hill 300 m above the lake, south-east of Ichu, 13 km from Puno by the highway and 1.5 km up a side road, and prints no point; the review found the name 2.15 km further south in OpenStreetMap, which is no source here. The ministry's own record could not be read (connection reset; the archive copy is throttled).
+
+## 55da0a74-b7fc-4b66-a104-e6b32df0e8e3 Ballochmyle Cup and Ring marks - period_start: keep (stored -4000), field_researcher:wd5s-r0-b0016
+quote: The spectacular Neolithic rock art at Ballochmyle extends over three vertical panels on a cliff face overlooking a tributary stream of the River Ayr.
+  at https://scarf.scot/thematic/future-thinking-on-carved-stones-in-scotland/future-thinking-on-carved-stones-in-scotland-case-studies/case-study-creative-archaeological-visualization-of-the-rock-art-at-ballochmyle/
+reason: The Scottish Archaeological Research Framework's case study calls this very rock art Neolithic. The Bronze Age dates of AOC Archaeology and Dig It! are given for cup and ring marks as a class, not for Ballochmyle, and the scheduling record gives no date.
+
+## 57fdae55-1910-4354-b9d3-76d7525c6bc7 Shypyntsi - coordinates: unresolved (stored '48.376809199512955, 25.750288525873092'), field_researcher:wd5s-r0-b0019
+reason: Every point that could be read is the modern village's, not the settlement's: Wikidata and the German, Russian and Ukrainian articles 48°22′39″N 25°45′9″E, the English article 48.37667, 25.75028, the Polish 48°22′18″N 25°45′11″E, the Romanian 48°21′15″N 25°45′15″E. The English article puts the Cucuteni-Trypillian settlement to the north of the village without a point. The review's proposal 48.38778, 25.74084 rests on vici.org record 23088, which refused the request (HTTP 403), so it is neither confirmed nor refuted. The Ukrainian and Romanian articles on the village and the Ukrainian article on the Trypillia culture were read and give no point for the settlement; no web search was made.
+
+## 593de422-8bfc-4101-8e13-3db406830e60 Didnauri - coordinates: keep (stored '41.414698033306436, 46.222808833435394'), field_researcher:wd5s-r0-b0006
+quote: 41°24′53″N 46°13′23″E
+  at https://en.wikipedia.org/wiki/Didnauri
+quote: 41.4144, 46.2220
+  at https://travelguide.ge/en/what-to-do/didnauris-nakalakari/
+reason: The English article prints the site's point 41.41472, 46.22306, and the Georgian guide page about the Didnauri archaeological site gives 41.4144, 46.2220, about 0.1 km away; both agree with the stored point. Wikidata, followed by the Spanish and Catalan articles, puts the site 2.9 km to the north-west without a reference.
+
+## 59528a35-0132-4fee-926f-75c57fe53fb5 Actun Tunichil Muknal - coordinates: keep (stored '17.11366, -88.86242'), field_researcher:wd5s-r0-b0002
+quote: 17°06′50.86″N 88°51′44.47″W
+  at https://it.wikipedia.org/wiki/Actun_Tunichil_Muknal
+quote: 17° 6′ 49,1″ N, 88° 51′ 44,9″ W
+  at https://de.wikipedia.org/wiki/Actun_Tunichil_Muknal
+reason: The Italian and the German article print points for the cave within about 60 m of the stored one, as do Wikidata and the Spanish and French articles. Only the English article differs, with a point 1.85 km to the north that no other page read repeats.
+
+## 6053be26-eeb4-4e14-8d37-c4fef97a82d4 Chalai, Thessaly - coordinates: keep (stored '39.149333076775704, 22.568514537025166'), field_researcher:wd5s-r0-b0006
+quote: 39°08′57″N 22°34′07″E
+  at https://en.wikipedia.org/wiki/Chalai_(Thessaly)
+reason: The article, which locates Chalai at Tsournati after Hansen and Nielsen's Inventory of Archaic and Classical Poleis, prints this point, 0.03 km from the stored one. No page read says independently where Tsournati lies, and other gazetteers differ by about 15 km: ToposText puts 'Chalaion/Pereia?' with medium confidence at a kastro near Petroto (39.1823, 22.4039), and Pleiades 540702 carries a point digitised from the 1:500,000 Barrington map (39.18854, 22.39320), whose directory, as the review reports, also names Tsournati. The point is therefore kept on the one article that prints it, and stays contested.
+
+## 63b855c8-c281-42d8-87ea-58aeeec070ef Mawk'allaqta, Sandia - coordinates: unresolved (stored '-14.23308159684354, -69.43326781779656'), field_researcher:wd5s-r0-b0015
+reason: No page read prints a point for this Mawk'allaqta: the English article and Wikidata item carry none, the two aroundus pages and the trexperience page describe other sites of the name (Espinar, Paccaritambo), and es.wikipedia has no article. southamericaexploor.com places it on the hill Chinchanaco at 2,850 m, 1.5 km south-west of Sandia town in a straight line; es.wikipedia prints the town at -14.32232, -69.46538, so the stored point, some 10 km north-north-east of the town, is wrong, but a described distance is no printed point of the site.
+
+## 6763f7a6-45af-4b74-8ef6-2cbda7cdd0e8 Anku - coordinates: unresolved (stored '-9.392361270711866, -76.7194463602008'), field_researcher:wd5s-r0-b0013
+reason: No page read gives a point of the ruin itself. The tourism inventory's entry for Ango (no. 4135, on turismoperuano.com) puts it on a mountain top at 3,900 m on the right bank of the Tantamayo river, 2 km or 30 minutes on foot from Tantamayo, and prints no point. English Wikipedia's 9°21'S 76°35'W is about 15 km from Tantamayo and Wikidata's 9°46'S 76°59'W about 50 km, so neither can be this site. The stored point is the village of Tantamayo (its district article prints -9.3927, -76.7195). The proposed point rests on OpenStreetMap alone, which is no source here.
+
+## 69dd4372-657e-4a25-99bf-fdc8614a9e97 Peregonivka - coordinates: keep (stored '48.564861, 30.500167'), field_researcher:wd5s-r0-b0018
+quote: 48°33'53.5"N 30°30'00.6"E
+  at https://elibrary.kubg.edu.ua/33140/1/Rud_Zaitseva_KUBG.pdf
+reason: The 2019 field report of the Institute of Archaeology expedition prints these GPS coordinates for the notional centre of the Trypillia settlement Perehonivka (section 2, 22.4 ha), which is exactly the stored point; the settlement itself lies some 4 km north-west of the village centre.
+
+## 6cc29702-81c5-4a0a-bc3e-a62de9545b3a Pusharo - period_start: unresolved (stored -2000), field_researcher:wd5s-r0-b0015
+reason: Hostnig and Carreño, who studied the site (rupestreweb.info, bibliotecapleyades.net), write that any speculation on the age of the petroglyphs would be premature and only suppose a society that lived in the area perhaps one or two thousand years ago. The Spanish Wikipedia's range from the Formative (2000 BC) to the Inca period stands without a citation, and the study the article lists does not support it; the English article gives no date. No source read dates the start.
+
+## 6fb66867-1ba1-405d-b451-14767885ab53 Taormina - period_start: keep (stored -735), field_researcher:wd5s-r0-b0010
+quote: attesta che i Siculi abitavano la rocca di Taormina e vivevano di agricoltura e di allevamento di bestiame già prima dello sbarco dei Greci calcidesi nella baia (735 a.C.)
+  at https://it.wikipedia.org/wiki/Taormina
+reason: The Italian article reports from Diodorus (book 14) that the Sicels already lived on the rock of Taormina before the Greeks landed in the bay in 735 BC, so the first occupation is at the latest of that year and lies in the stored band. The Enciclopedia Italiana (Treccani, article Taormina) also says the place was first occupied by the Sicels, who left a necropolis just above it. The foundation of Tauromenium about 397 BC and the settlement of the Naxians in 358 BC are later stages of the same place.
+
+## 75dccc9d-fb68-40a9-aa2e-e58a47067580 Elephanta Caves - period_start: keep (stored -500), field_researcher:wd5s-r0-b0009
+quote: The Elephanta site was first occupied by Hinayana Buddhists, before the arrival of the Brahmans to the island, to raise a large stupa to the Buddha with seven smaller stupas around it, probably around the 2nd century BCE.
+  at https://en.wikipedia.org/wiki/Elephanta_Caves
+reason: The article on the caves says the Elephanta site was first occupied by Buddhists who raised a large stupa with smaller ones around it, about the 2nd century BCE; the stupa mounds and two Buddhist caves belong to the site it describes, so the first occupation lies in the stored band. The Shiva cave temples themselves are later: they were cut from about the mid-5th to the 6th century AD, which dates the main monument and not the start of the site.
+
+## 775deb7e-4de9-46c9-936c-9de468d21192 Kinđa - coordinates: unresolved (stored '45.854849002085516, 20.39240064107481'), field_researcher:wd5s-r0-b0017
+reason: Wikidata, the English article and Commons print one and the same point (45.854722, 20.392347), from which the stored one was copied. The review finds that point on the neighbouring earthwork Gradiste, 1.7 km from the mapped mound, and the mound's OpenStreetMap outline is no admissible source. The Serbian articles on the mound and on Gradiste and the Commons photographs of the mound print no coordinates, so no source gives a trustworthy point of the mound itself.
+
+## 79f94fa1-4d25-4181-a0da-3fa7d794bdbc Corycus, Crete - coordinates: unresolved (stored '35.21350134113874, 24.777497723329983'), field_researcher:wd5s-r0-b0006
+reason: No page read gives a point of the town itself. The article only says the town lay on the peninsula of the same name in north-western Crete. The printed points are those of the peninsula or cape: Wikipedia's Gramvousa Peninsula 35.570853, 23.593626; the Digital Atlas of the Roman Empire 'Korykos Pr.' 35.54996, 23.59171 (precision 2000 m); ToposText 'Korykos cape' 35.608, 23.603; Pleiades 589880 is the promontory too. The stored point, in central Crete more than 100 km to the east, is certainly not the site; the owner may choose the peninsula's point as an approximate one.
+
+## 7e79ddfa-87b6-4b1f-bbfc-0a0772e3946d Ancient City of Blanda - country: keep (stored 'Italy'), field_researcher:wd5s-r0-b0009
+quote: was an ancient city of Lucania now located at Palecastro di Tortora, Province of Cosenza, Italy.
+  at https://en.wikipedia.org/wiki/Blanda_(city)
+reason: The article places the ancient city at Palecastro di Tortora in the Province of Cosenza, Italy. The finding concerns the point only.
+
+## 83abc4c8-1cdf-4429-a0f7-c9cc76f5c373 Gårdstånga - coordinates: unresolved (stored '55.766793421779674, 13.350032183991623'), field_researcher:wd5s-r0-b0018
+reason: Wikidata and the Swedish article print the point of the village (55.7625, 13.3139), the English article a minute-rounded one. The Bronze Age mound lies just outside the village, and neither the Swedish article nor the Commons page of its photograph prints a point for it.
+
+## 84c1ff70-a242-423d-96f8-694b1b7fcc67 Gazma Cave - coordinates: unresolved (stored '39.5129515907202, 45.17443366773002'), field_researcher:wd5s-r0-b0001
+reason: The stored point is that of Tananam village, not of the cave. The only printed point (39°32′18″ N, 45°10′45″ E: Wikidata without a reference and the French, Russian and Azerbaijani articles) lies 2.8 km due north of the village, while the excavators' 2023 paper (sciup.org/145146904) puts the cave 3 km south-east of Tananam and the Wikipedia articles 3 km north-east. The paper's text prints no coordinates, so no point is shown to be the cave's.
+
+## 8cb5f5de-c5c9-4605-9f7b-1412e4e330cc Nindowari - coordinates: keep (stored '26.95, 66.066667'), field_researcher:wd5s-r0-b0013
+quote: Latitude: 26.950000000 Longitude: 66.066666667
+  at https://doam.gov.pk/public/sites/8933
+reason: The record of Pakistan's Department of Archaeology for Nindowari (Khuzdar district, reached about 40 km west of the highway, in the Ornach valley, after Possehl's gazetteer) prints exactly the stored point. Wikidata's 27.0, 66.5 is rounded to whole and half degrees, and the 27.221, 66.793 recorded for the English article is not tied to the Ornach valley by any page read.
+
+## 8f34775c-ca69-41e8-9517-35005cdc21b8 Aughlish - country: keep (stored 'Northern Ireland'), field_researcher:wd5s-r0-b0011
+quote: in County Londonderry, Northern Ireland, 3.6 km from Feeny
+  at https://en.wikipedia.org/wiki/Aughlish
+reason: The article places the stone circles in County Londonderry, Northern Ireland; the review's finding concerns the point, not the country.
+
+## 91ad730f-4a6d-48c3-aa2d-e79d940878ca Roman Aqueduct of Vieu - country: keep (stored 'France'), field_researcher:wd5s-r0-b0006
+quote: Localisation Pays France Région Auvergne-Rhône-Alpes Département Ain Commune Vieu
+  at https://fr.wikipedia.org/wiki/Aqueduc_romain_de_Vieu
+reason: The French article places the aqueduct in France, department of Ain, commune of Vieu. The review's finding concerns the point, not the country.
+
+## 922d8301-02e3-4e2f-946b-3e217fc78307 Gumbat Stupa - coordinates: unresolved (stored '34.689668921037736, 72.18498292517835'), field_researcher:wd5s-r0-b0012
+reason: The only point read is that of the English article and its Wikidata item (34.689528, 72.184972), which is the stored one, and it contradicts the article's own text: the stupa lies about 9 km south of Birkot in the Kandag valley, while the point is beside the Swat river north-west of the town. The likely better point (vici.org 102172, by the review 34.63096, 72.17962) could not be read: vici.org refuses this machine, as do academia.edu and salampakistan.gov.pk; the Commons picture of the Balo Kale stupa prints no point.
+
+## 92ccc418-b751-408f-8187-01f2d2fd8ffa Sirnikot - period_start: keep (stored 401), field_researcher:wd5s-r0-b0013
+quote: Relative Chronology: 5th - 6th Century CE
+  at https://doam.gov.pk/public/sites/7157
+reason: The record of Pakistan's Department of Archaeology for Sirni Kot (kot and mud-brick stupa, Moro, Naushahro Feroze) dates the site to the 5th - 6th century CE, so it begins in the 5th century (401), the stored bucket. Wikipedia only says that Buddhism reached Sindh under Ashoka and reports a tradition of his time, which is no date for this fort and stupa.
+
+## a09044a9-4ff3-4df3-be04-72a953b67429 Lebak Cibedug Temple - country: keep (stored 'Indonesia'), field_researcher:wd5s-r0-b0009
+quote: near Citorek village in Banten Province at the west end of the island of Java, Indonesia
+  at https://en.wikipedia.org/wiki/Lebak_Cibedug
+reason: The article places the terraced monument near Citorek village in Banten Province on Java, Indonesia. The finding concerns the point only.
+
+## a36951c3-c172-4782-8fa0-a0cfd2e7650c Roman Villa of Camino de Albalate - coordinates: unresolved (stored '40.930235037653354, 0.20185364081523943'), field_researcher:wd5s-r0-b0017
+reason: Wikidata, Commons and the English, Spanish and Catalan articles all print 40.93, 0.2018 east, some 36 km east of Calanda, while the Calanda study group's page puts the find about two kilometres from Calanda; the printed longitude is therefore wrong (probably a lost minus sign). That page prints no coordinates and the vici.org record refused the request (403), so no readable source gives the villa's point.
+
+## a3b55317-bae1-42b5-9c64-477749bdc2d5 Huamboy - coordinates: keep (stored '-16.435592, -72.529571'), field_researcher:wd5s-r0-b0014
+quote: 8 181 271 N y 763 804 E
+  at https://www.turismoperuano.com/conjunto-arqueologico-huamboy-arequipa
+reason: The tourism inventory's entry for the Conjunto Arqueológico Huamboy (no. 6044, district Nicolás de Piérola, Camaná, 227 m above sea level) prints the UTM point 8 181 271 N, 763 804 E, which in zone 18 south is the stored point. The other point (-16.5723, -72.7155) is the Wikidata item's, described there as a mountain, and carries no reference.
+
+## a6d480fd-bb81-4339-bb85-59c7e8bf8d63 Kaljaja, Teneš Do - coordinates: unresolved (stored '42.66354628548327, 21.162232925560378'), field_researcher:wd5s-r0-b0017
+reason: The only printed point, 42.785454, 21.173462 on the site's Serbian article, is identical with the point the Serbian article of the village Tenes Do prints for the village, so it is not the point of the hill Kaljaja. Wikidata and the English article print no point, and the Serbian monuments register could not be read. The stored point, in the city of Pristina, is not supported by any page either.
+
+## b048a095-8e3e-41af-a715-e785e3a1a51d Roman Road from Silchester to Bath - country: keep (stored 'England'), field_researcher:wd5s-r0-b0005
+quote: The road was a significant route for east–west travel and military logistics in south-east England during the 1st to 5th centuries.
+  at https://en.wikipedia.org/wiki/Roman_road_from_Silchester_to_Bath
+reason: The article places the road from Silchester to Bath in south-east England; both ends and all places it names on the way lie in England. The review's finding concerns the point, not the country.
+
+## ba2e3e1a-f3d0-4c41-9508-946ceced696a Purunllacta, Soloco - coordinates: unresolved (stored '-6.284854713601982, -77.71295364859199'), field_researcher:wd5s-r0-b0015
+reason: The English and Spanish articles and the Wikidata item of the Soloco site print the same point (6.2851 S, 77.7129 W) that the article on the other Purunllacta, in Cheto District, prints for that site, while the Soloco article says its site lies south-west of the Cheto one: the point is the namesake's and cannot confirm ours. The Commons category prints only a camera location (-6.304123, -77.746897), 4.3 km from the stored point, which is not the place of the site and disagrees with the OpenStreetMap outline named by the review; OpenStreetMap is no accepted source. No page read gives the site's own point.
+
+## c207499d-5adf-4758-a902-09c031c6aad8 Kot Bala - coordinates: keep (stored '25.4625, 66.708333'), field_researcher:wd5s-r0-b0012
+quote: 25°27'45"N, 66°42'30"E
+  at https://www.wikidata.org/wiki/Q6433728
+reason: Wikidata prints this point for Balakot and names Kenoyer's paper on shell working at Balakot as its reference (the paper itself refused this machine). The English article's 25.4473, 66.7273, 2.5 km away, carries no reference in what was read.
+
+## c5b89e54-5127-4500-b6b4-e63f35efdc8d Machu Pirqa - coordinates: unresolved (stored '-6.33679739126575, -77.91295708906874'), field_researcher:wd5s-r0-b0014
+reason: Wikipedia and Wikidata print a point near the stored one, but they copy each other (Wikipedia marks its point as taken from Wikidata, Wikidata its own as imported from Wikipedia) and neither cites a source. The review measured it at about 2,540 m and more than 2 km from the river, while the article and the tourism inventory's entry (no. 5803, on turismoperuano.com) put the site at 1,900 m on a spur at the bottom of the valley, on the left bank of the Condechaca. No page read prints another point; the proposed one rests on OpenStreetMap alone, which is no source here.
+
+## c967f1ad-c198-4e0c-88da-c0f591af9e43 Alexandria in the Caucasus - coordinates: keep (stored '34.998860432188586, 69.31137786871578'), field_researcher:wd5s-r0-b0001
+quote: 34°59′45″N 69°18′39″E
+  at https://en.wikipedia.org/wiki/Alexandria_in_the_Caucasus
+quote: 34°59'26"N, 69°18'44"E
+  at https://www.wikidata.org/wiki/Q2005166
+reason: The article on this city prints a point at Begram 0.34 km from the stored one, and Wikidata's lies 0.7 km from it. Livius calls the identification with the hill near Begram uncontested, while the German Wikipedia names Charikar as the other proposal; no page read gives a point for a rival place, so the Begram point stands.
+second reader (adversarial:adv-r0-p001): confirm: The article on this very colony prints a point at Begram, 0.34 km from the stored one, and Wikidata's own point is also at Begram. The German article names Charikar as a second proposal in research, which makes the identification debated but gives no rival point and does not contradict the Begram position.
+
+## d6ea97bd-2ddb-4065-961a-1e2c8d6a2a3b Kultepe-2 - coordinates: unresolved (stored '39.27097447117145, 45.45476511189733'), field_researcher:wd5s-r0-b0001
+reason: The stored point, printed by Wikidata and all language articles (39°16′15″N 45°27′17″E), lies some 240 m from the point of Kultepe I (39°16′13″N 45°27′07″E), although the same articles put Kultepe II 1.5 or 4 km north of it and the excavators of Kultepe I (Paléorient 45-1, 2019) about 5 km north, at the confluence of the Naxçıvançay and Çehriçay. It therefore marks Kultepe I, not this site. That paper prints no coordinates, vici.org 63963 (named by the review) refused this machine, and no other page read gives a point.
+
+## d9dc6883-3762-4abc-9dca-736e3292f527 Ebbsfleet Valley - coordinates: unresolved (stored '51.43450048339496, 0.297061839544849'), field_researcher:wd5s-r0-b0004
+reason: No page read gives a point for the archaeological Ebbsfleet Valley as a whole. The stored point is that of the new town of the same name (Wikipedia, Ebbsfleet Valley: 51.434322, 0.297071), west of the river valley. The Oxford Archaeology chapter prints no grid reference; the points found are those of parts of the valley: the river's source (51.437, 0.315) and mouth (51.4503, 0.3296), Baker's Hole (51.444, 0.317) and the scheduled Neolithic sites (TQ 61746 73613, TQ 61568 73077), and no source names one of them as the valley's centre or main monument.
+
+## dfc745b9-b361-4d9e-9f95-90bb2237c66d Lynford Quarry - coordinates: unresolved (stored '52.50841810333876, 0.655670895430411'), field_researcher:wd5s-r0-b0004
+reason: The stored point is the centre of Mundford village, not the quarry, but no readable page prints the quarry's own point. Wikipedia and Wikidata give none, the Southampton repository page and the Prehistoric Society's review print no grid reference, and the pages of Historic England, the Archaeology Data Service, Cambridge, ScienceDirect and the Durham repository refused the request. Grokipedia prints TL 825 948 (about 52.521, 0.689), which is no admissible source but a lead.
+
+## e282f2a0-5fbd-445b-81dc-63432936feff Amazmaz - coordinates: unresolved (stored '19.72748556699224, -13.43288746656914'), field_researcher:wd5s-r0-b0010
+reason: No page read gives the point of the painted rocks at the gueltas. The English, German and Arabic articles, Commons and Wikidata print 19°43'N 13°26'W, the Geographic Names Server's point of the hill, rounded to whole minutes; it lies 1.2 km from the stored point, no more than its rounding allows, and cannot show that the stored point is wrong. The French article prints 19°41'N 13°26'W, 5 km away. The Swedish article's 19°43'24"N 13°25'57"W is 0.5 km from the stored point, but a program wrote it from GeoNames, which is no source for a point. The photographs of the gueltas on Commons carry no position.
+
+## e8235f8c-e30c-4c97-8297-639b2681d46b Rock Carvings at Åsli - period_start: keep (stored -4501), field_researcher:wd5s-r0-b0012
+quote: 9066 Åsli (Vasshalsen) Åsli (Vasshalsen) Åsli (Vasshalsen) Bergkunst Steinalder
+  at https://no.wikipedia.org/wiki/Liste_over_kulturminner_i_Balsfjord
+reason: The list, taken from the Norwegian Directorate for Cultural Heritage's register, dates the rock art of Åsli (id 9066) to the Stone Age; no page read gives a year with a source. The 'cirka 3000 år' of the Norwegian article on Balsfjord names no source and not the site. The word is coarse, so the band rests on the epoch table alone.
+
+## f24eeac5-51df-4456-bcee-607d7deacdef Kemune - coordinates: unresolved (stored '36.76861, 42.73194'), field_researcher:wd5s-r0-b0009
+reason: The English and German Wikipedias print the stored point (36°46'7"N 42°43'55"E); Wikidata and the Italian and Spanish Wikipedias print 36°47'2"N 42°43'44"E, 1.7 km to the north. These are one source that contradicts itself, and none of them names where its point comes from; the edit history of the English article only calls a change of October 2019 "more approximate". The news reports read give no point, and the Tuebingen press release and vici.org could not be read. No independent page decides between the two.
+
+## f3ab5721-49ad-4aa7-b2f2-1ac7604d8ae2 Stone of the Guanches - coordinates: unresolved (stored '28.268781162807798, -16.605469773227735'), field_researcher:wd5s-r0-b0018
+reason: The Wikidata item and the English, Spanish, French and Arabic articles print no point for the stone. They place it in the ravine of Afur, on the path from Taganana to the beach of Afur; the only printed point known nearby is that of the hamlet of Afur, which is not the stone's. The stored point, in the Teide area, is contradicted by that description but cannot be replaced from a source.
+
+## f7a58094-985b-4f4c-ad0e-c7d8b4c5c2f4 Tikra - coordinates: keep (stored '-10.063219, -76.630634'), field_researcher:wd5s-r0-b0015
+quote: -10.063219, -76.630634
+  at https://es.wikipedia.org/wiki/Ticra
+reason: The Spanish article on this site prints the stored point and describes it as just west of San José de Ticra on the western slope of Pitacmachay. The Commons photograph of the site taken from San José de Ticra has its camera location at -10.062871, -76.630125, some 70 m away, which supports it against the English article's point 1.8 km north-east.
+
+## f7a88213-58c1-4ee4-b791-4babfa0cd67a Hadrian's Wall - country: keep (stored 'England'), field_researcher:wd5s-r0-b0004
+quote: Hadrian's Wall lies entirely within England and has never formed the Anglo-Scottish border
+  at https://en.wikipedia.org/wiki/Hadrian's_Wall
+reason: The article states that the Wall lies entirely within England. The review's finding concerns the point, not the country.
+
+## f9cfcc0f-960a-4184-b72d-ab054ed01221 Krasnyi Yar, Kazakhstan - coordinates: keep (stored '53.3305, 69.1865'), field_researcher:wd5s-r0-b0010
+quote: 53.3305°N 69.1865°E
+  at https://en.wikipedia.org/wiki/Krasnyi_Yar_(Kazakhstan)
+reason: The English article prints the stored point. Its edit history says that on 18 March 2025 the older coordinates were corrected to this point after a personal communication from Alan K. Outram, who has worked on the Botai sites, and that house marks and the two old excavation pits can be seen there. The point of Wikidata and the German article, 4.6 km to the west, is given without a source.
+
+## faab0d7b-1f66-45b9-8b1b-95697a3fc320 Wiraqucha Pirqa - coordinates: keep (stored '-13.543305, -75.379422'), field_researcher:wd5s-r0-b0015
+quote: 13°32'35.8980"S, 75°22'45.9203"W
+  at https://www.wikidata.org/wiki/Q17104644
+reason: The site's Wikidata item gives the stored point. The English article prints another one 3.9 km east-north-east, but states a height of 3,781 m: a terrain model gives about 3,843 m at the Wikidata point and about 3,553 m at the article's, so the stored point fits the described site better. No independent page with a point was found.
+
+## fbe56df2-9a50-4b70-a012-f2e666d2f2f9 El Tajín - period_start: keep (stored 1), field_researcher:wd5s-r0-b0011
+quote: the settlement was founded in the 1st century CE
+  at https://en.wikipedia.org/wiki/El_Taj%C3%ADn
+quote: Surviving evidence suggests that the settlement of El Tajín began in the first century.
+  at https://www.ebsco.com/research-starters/architecture/el-tajin-pre-hispanic-city
+reason: The Wikipedia article and the EBSCO encyclopedia entry (2022) both start the settlement in the 1st century AD, the stored bucket. UNESCO's statement differs (one occupation phase, 800 to 1200 AD); both sources quoted treat those centuries as the time the city flourished, not as its beginning.
+
+## fead42ae-fdd5-48d1-bcc9-567c1c7873b8 Denbury Hill - country: keep (stored 'England'), field_researcher:wd5s-r0-b0003
+quote: is the name of an Iron Age hill fort near the village of Denbury in Devon, England
+  at https://en.wikipedia.org/wiki/Denbury_Hill
+reason: The site's article places the hill fort in Devon, England. The review's finding concerns the point, not the country.
+
+## ff29e0ab-00e7-471c-974f-639b900ea612 Cromlech de Mzoura - period_start: held (stored -400), adversarial:adv-r1-p001
+reason: adversarial unclear (round 1, adversarial:adv-r1-p001): The amphorae date the mound to the 4th or 3rd century BC, and -400 is right for the whole site only if mound and stone ring are one work, as Tarradell and Camps held. The French article puts the ring, by Iberian parallels, in the Middle Neolithic and only the tumulus in the 4th century BC. The sources disagree on the ring, which gives the site its type, and no page read reports a date measured on the ring itself. | the researcher decided keep '-400' (field_researcher:wd5s-r0-b0011): The article dates the site by the amphorae in the mound to the 4th or 3rd century BC and reports that Tarradell and Camps took mound and stone ring for one burial monument of a Mauri ruler. The French article's Middle Neolithic for the ring is only an inference from Iberian parallels ('aurait pu êtr
+second reader (adversarial:adv-r1-p001): unclear: The amphorae date the mound to the 4th or 3rd century BC, and -400 is right for the whole site only if mound and stone ring are one work, as Tarradell and Camps held. The French article puts the ring, by Iberian parallels, in the Middle Neolithic and only the tumulus in the 4th century BC. The sources disagree on the ring, which gives the site its type, and no page read reports a date measured on the ring itself.
+
+## ffb35fc7-24f7-4722-8036-e4173ac6d8e6 Cardiccia - period_start: unresolved (stored -4500), field_researcher:wd5s-r0-b0005
+reason: No page read dates the start of this very site. The site's own article and the Megalithic Portal page (a dolmen; only the general category 'Neolithic and Bronze Age') state no date. Wikipedia's 'Prehistory of Corsica' only lists the name 'Cardiccia (Sartène)' among Middle Neolithic places and does not say which remains it means, while the study by Tramoni and D'Anna (2016) names Cardiccia only as a label in two chronology charts (fig. 1 and 7), without a date in its text; the review read the charts as Terrinian, about 3000 to 2500 BC, which contradicts the list. The French list of megalithic sites of Corse-du-Sud gives 3 cists and 1 dolmen, undated.
+

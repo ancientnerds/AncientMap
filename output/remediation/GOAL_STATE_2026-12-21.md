@@ -4,7 +4,18 @@ Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
 
-## Now (2026-12-23 12:05 UTC)
+## Now (2026-12-23 12:35 UTC)
+
+- **Deep check goes over all texts**: rates by lane so far W 13 %, L 16 %, N 8 % with an error. Run `pages-2` (p001 to p123, done but for one packet; p001 to p062 imported) and run
+  `pages-3` (snapshot 12:09 UTC, `handoff/pages-2026-12-23c`): p201 to p252 lane W (rewritten texts), p301 to p368 lane L, p401 to p572 lane N. Running: deep-check-3 (W), deep-check-4 (L); then
+  deep-check-5 (N: every p4xx/p5xx without an answer file in `pages-3/web`). Progress: `page_check.py status --run RUN`.
+- **Texts**: correction run `wcs-2026-12-23-pa` (207 texts, list `C:/tmp/new/c-pa.txt`), steps `step_c.sh RUN reask|verify|reverify|plan|judged` with the third argument `pages-3/SNAPSHOT-1.jsonl`;
+  then runs pb, pc from the list of open description points (`goal_status.py --out`). `wn-2026-12-23-m-r1` (Demre) is written.
+- **Points** `points-1`: g07 outstanding, then import with `--also <id8>:location` for every error with a `proposed` point whose finding was closed as owner/no-source, field run `2026-12-23j`.
+- **Pictures**: run `served-image-2026-12-23-review7` (check round running; Sanchi ce0db75b by hand).
+- **Cards**: run k after the deep check's imports (held ones, twins, trial 2, deep check), plus a shorts-v1 run for the version-3 cards.
+
+## Earlier (2026-12-23 12:05 UTC)
 
 - **Trial sample 2** (100 sites, `trial-2/`): 11 with an error, 17 only unclear; imported into `second/REVIEW.jsonl`.
 - **P11, the deep check** (`drivers/second/deep_check.py`, run `pages-2`, packets `handoff/pages-2026-12-23b/pNNN`): readers open at least one page our text does not rest on. First stage: the 1,346

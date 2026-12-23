@@ -267,7 +267,7 @@ Everything you need is in this file: per site its QUESTION and then PAGES, the t
 For every kept sentence read the whole passage around its quote in PAGES, and look in the other pages of the site for a statement that disagrees:
 - SUPPORTED: a page states every claim of the sentence, about THIS place (not its surroundings, the modern town, a namesake), with the hedge the page has. Every word is a claim: how, by whom, from what, "only", "largest".
 - WRONG: a page contradicts a claim as worded, or the pages disagree and the sentence gives one side as settled. Give that quote.
-- UNSUPPORTED: no page states some claim. For both, "proposed" is the whole sentence as the pages support it, or null.
+- UNSUPPORTED: no page states some claim. For both, end the note with "Proposed:" and the whole sentence as the pages support it, or "Proposed: null" (the answer has no field of its own for it).
 STEPS (run from C:/PythonProjects/AncientMap)
 1. With one Python script write every answer, only its JSON object, to {scratch}/<site_id>.json
 2. Check their shape: {py} -X utf8 {tool} check --run {run} --handoff {handoff} --batch-id {batch}

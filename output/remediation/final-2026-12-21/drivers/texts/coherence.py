@@ -22,6 +22,9 @@ Write ONE JSON list to {answer} with only the texts that fail: [{{"site_id": "..
 """
 
 
+CITED = re.compile(r" *\[\d+\]")
+
+
 def planned(run: Path) -> list[tuple[str, str, str]]:
     out = []
     for line in (run / "WC4.jsonl").read_text(encoding="utf-8").splitlines():
@@ -44,18 +47,19 @@ def main() -> int:
         args.out.mkdir(parents=True, exist_ok=True)
         parts = [texts[i : i + args.group] for i in range(0, len(texts), args.group)]
         for number, part in enumerate(parts, 1):
-            body = "".join(f"\n### {sid} {name}\n" + "\n".join(f"[{n}] {re.sub(r' *\\[\\d+\\]', '', s)}" for n, s in enumerate(checked_sentences(text), 1)) + "\n"
+            body = "".join(f"\n### {sid} {name}\n" + "\n".join(f"[{n}] {CITED.sub('', s)}" for n, s in enumerate(checked_sentences(text), 1)) + "\n"
                            for sid, name, text in part)
             answer = (ROOT / args.out / f"part{number}.json").as_posix()
             (args.out / f"brief{number}.txt").write_text(HEAD.format(answer=answer) + body, encoding="utf-8", newline="\n")
         print(json.dumps({"texts": len(texts), "briefs": len(parts)}))
         return 0
-    known, failed = {sid for sid, _, _ in planned(args.run)}, {}
+    failed: dict[str, list[str]] = {}
     briefs = sorted(args.out.glob("brief*.txt"))
     for brief in briefs:
+        known = set(re.findall(r"^### (\S+)", brief.read_text(encoding="utf-8"), re.M))  # the judge may have taken one out of the plan since
         for row in json.loads(brief.with_name(brief.name.replace("brief", "part")).with_suffix(".json").read_text(encoding="utf-8")):
             if row["site_id"] not in known:
-                raise SystemExit(f"{row['site_id']} is no text of the plan")
+                raise SystemExit(f"{row['site_id']} is no text of {brief.name}")
             failed.setdefault(row["site_id"], []).append(f"sentence {row['n']}: {row['why']}")
     args.also.write_text(json.dumps([{"site_id": s, "reason": "; ".join(w)} for s, w in failed.items()], ensure_ascii=False, indent=1), encoding="utf-8")
     hold = args.run / "HOLD.txt"

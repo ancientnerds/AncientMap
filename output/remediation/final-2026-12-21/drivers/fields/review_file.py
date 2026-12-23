@@ -5,6 +5,8 @@
 `open_fields.py` reads one file and one row per site; the campaign's findings lie in two (the site review and the
 looks after it). What stands is decided as in `goal_status.py`: the latest word on an aspect, without the closed ones.
 `read_at` is the time the row that holds the finding read the site, so a value written since is not asked.
+`round` counts the looks at the site up to the one that holds the finding: `open_fields.py` tells two questions apart by
+round and day only, and several looks on one day are different questions.
 """
 
 import argparse
@@ -28,8 +30,11 @@ def main() -> int:
     campaign = GS.read_campaign(HERE)
     closed = GS.closing_rows(campaign.ledger)
     read_at = {}  # (site, time of the row) -> when that row read the site
+    look, looks = {}, Counter()  # (site, time of the row) -> which look at the site it was
     for row in [*campaign.review, *campaign.second]:
         read_at[row["site_id"], row["at"]] = row["read_at"]
+        looks[row["site_id"]] += 1
+        look[row["site_id"], row["at"]] = looks[row["site_id"]]
     out, tally = [], Counter()
     for sid, row in GS.standing(campaign.review, campaign.second).items():
         mine = {}
@@ -44,7 +49,8 @@ def main() -> int:
         # one row carries one `read_at`: a value written since an older finding has its closing, so the latest counts
         if mine:
             times = {a: read_at[sid, f["at"]] for a, f in mine.items()}
-            out.append({**{k: row[k] for k in ("site_id", "name", "round")}, "aspects": mine, "read_at": max(times.values())})
+            nth = max(look[sid, f["at"]] for f in mine.values())
+            out.append({"site_id": sid, "name": row["name"], "round": nth, "aspects": mine, "read_at": max(times.values())})
     args.out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in out), encoding="utf-8", newline="\n")
     print(json.dumps({"sites": len(out), "findings": dict(sorted(tally.items()))}))
     return 0

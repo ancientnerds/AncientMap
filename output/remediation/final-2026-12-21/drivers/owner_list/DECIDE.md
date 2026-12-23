@@ -38,6 +38,40 @@ Hier gibt es einen besseren Wert als den gespeicherten, aber die Quelle nennt ih
 | {f947a367} | 1000 n. Chr. | um 19 n. Chr. | die Artikel schreiben „mindestens 1.500 Jahre vor den Spaniern“ (1519) |
 | {20f1479a} | ohne Beginn | rund 7100 v. Chr. | die Quelle nennt nur das rohe Radiokarbonalter (8130 ± 70 BP), das Kalenderjahr ist gerechnet |
 
+### Punkte, die daneben liegen, mit einem Vorschlag
+
+Die Prüfer haben eine bessere Lage gefunden, konnten sie aber nicht mit einem wörtlichen Zitat belegen (Karte, Tabelle, Wegverlauf) oder die Quellen nennen nur eine Näherung. Ein Ja setzt den Vorschlag ein.
+
+| Site | Gespeichert | Vorschlag | Abstand |
+| --- | --- | --- | --- |
+| {08886555} | 29,9451 / 39,5035 | 29,8114 / 39,8674 | 38 km |
+| {14aacb74} | 52,7082 / −2,7539 | 52,290 / −1,475 (auf dem Weg) | 98 km |
+| {03be9fbc} | 53,1801 / −1,6101 | 53,1578 / −1,7549 (auf der Straße) | 10 km |
+| {0e627b04} | 35,2335 / 25,1667 | 35,2163 / 25,1514 | 2,4 km |
+| {22a7c5e7} | 15,7428 / −90,3659 | 15,6167 / −90,5500 | 24 km |
+| {390afd0a} | 17,2307 / −90,8037 | 17,2377 / −90,5688 | 25 km |
+| {08f54fa9} | 17,9832 / −94,7017 | 17,7536 / −94,7600 (Fundort des Blocks) | 26 km |
+| {8590c435} | −16,0024 / −69,6535 | −18,859 / −68,170 (Escara, Oruro) | 355 km |
+| {eb13e438} | 16,9016 / −89,9001 | ungefähr 17,4 / −89,3 | 85 km |
+| {a7e18bef} | 45,1335 / 20,0667 | 45,1697 / 20,0797 | 4 km |
+| {a2c6e1bf} | 50,8375 / −0,7813 | 50,797 / −0,689 | 8 km |
+| {bdd92d68} | 17,7835 / −88,9499 | 17,8354 / −89,0511 | 12 km |
+| {b0db0a0f} | 37,0833 / 66,7167 | 37,0865 / 66,6954 | 1,9 km |
+| {cde70126} | 22,7442 / 121,0114 | 22,8219 / 121,1892 | 20 km |
+| {be5e8af5} | −34,0673 / 115,1065 | −34,15 / 115,07 | 10 km |
+| {82c9fb95} | 20,2463 / −87,4640 | 20,3153 / −87,4314 | 8 km |
+| {2753c6bb} | 39,7471 / −0,9975 | 39,807 / −1,014 | 7 km |
+| {50ec8479} | 35,1696 / 8,8327 | 35,1679 / 8,7984 (Pleiades 324694) | 3 km |
+| {5137c62f} | 9,4854 / −83,5941 | 9,4203 / −83,6589 (Dorf Rivas) | 10 km |
+| {57fdae55} | 48,3768 / 25,7503 | 48,3878 / 25,7408 | 1,4 km |
+| {775deb7e} | 45,8548 / 20,3924 | 45,8479 / 20,4117 | 1,7 km |
+| {922d8301} | 34,6897 / 72,1850 | 34,6310 / 72,1796 | 6,5 km |
+| {d6ea97bd} | 39,2710 / 45,4548 | 39,2886 / 45,4474 | 2 km |
+| {dfc745b9} | 52,5084 / 0,6557 | 52,519 / 0,686 | 2,4 km |
+| {f3ab5721} | 28,2688 / −16,6055 | 28,5553 / −16,2481 | 47 km |
+| {03fdf67f} | 48,6835 / 30,3489 (Dorf) | 48,6591 / 30,3601 (Fundliste „From Ros to Prut“) | 2,8 km |
+| {6a4cdd7d} | −13,4799 / −72,1112 | 4 km nördlich der Terrassen von Zurite, also etwa −13,42 / −72,26 | 16 km |
+
 ### Grundsatzfragen
 
 - **Westjordanland und Golan:** Bei {fdc3a783}, {cc775c2a}, {ce7db300} und {ad1ee295} steht „Israel“ als Land. Die Artikel ordnen sie dem Westjordanland beziehungsweise den Golanhöhen zu. Vorschlag: „Palestine“ für das Westjordanland, „Syria (Golan Heights)“ für den Golan, oder bewusst bei „Israel“ bleiben.

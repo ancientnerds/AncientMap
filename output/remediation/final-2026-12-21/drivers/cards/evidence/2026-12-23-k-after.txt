@@ -1,0 +1,57 @@
+Cards rewritten and checked in run card-repair-2026-12-23k after the deep check had read the older card: the claim the reader objected to is gone from the live card (read by the orchestrator, 2026-12-23).
+
+## 07892a09-1ce0-440e-8300-9f097e3be591 Lissus
+reason: the objected claim is no longer in the card
+objected: A stronghold of the Labeatai
+live card: Lissus had walls of Illyrian construction from the late 4th century BC, and Philip V of Macedon took its citadel. In 1444, Skanderbeg convened the League of Lezhë here against the Ottomans.
+
+## 0dcce77c-ef2f-481b-8069-ad5818b26aaa Curdon Camp
+reason: the objected claim is no longer in the card
+objected: What remains of Curdon Camp still stands 2.5 metres high on the southern and western sides
+live card: Curdon Camp, a Scheduled Monument, was nearly destroyed by quarrying and bulldozing. A bank 8 feet high survives of what was an Iron Age hillfort or perhaps a hill-slope enclosure.
+
+## 1e3e3665-7232-4c54-bceb-9973db4af1e5 Grabbist Hillfort
+reason: the objected claim is no longer in the card
+objected: inside a ditch up to 32.8 feet wide
+live card: West of Dunster, the oval Iron Age enclosure of Grabbist Hillfort has no defences on its steep southern edge. Ploughing has worn away features, a possible inner rampart among them.
+
+## 38e9688f-57a8-4e96-b465-d685bccdfb3f Shivta National Park
+reason: the objected claim is no longer in the card
+objected: two wine-presses
+live card: In the Negev Desert, the ancient city of Shivta holds three Byzantine churches. Beside the northern one, where a beardless depiction of Jesus was found, is a large winepress.
+
+## 6a8bc59c-77c3-4359-8f65-19f67ee0ac04 Astale
+reason: the objected claim is no longer in the card
+objected: The Stadiasmus Maris Magni places it 300 stadia from Herakleion
+live card: Astale was a Roman town on the north coast of Crete and the harbour of Axus. The Stadiasmus, an ancient text that lists coastal places and distances, says seafarers could find water here.
+
+## 79287e36-88cb-434f-8fa3-a259f235a089 Sitio Arqueológico Yarumela El Chircal
+reason: the objected claim is no longer in the card
+objected: Only 9 are surface-visible; the rest await excavation beneath the overburden.
+live card: Occupied 1000 BC–250 AD by ancestors of the Lenca, Yarumela holds more than 60 structures in the Comayagua Valley. Shells, jadeite and obsidian found here point to a trade center.
+
+## 85a6e978-d910-4e7d-9158-d1f8fae88dc0 Maxta
+reason: the objected claim is no longer in the card
+objected: stone and mud-brick buildings / a stone-built temple
+live card: Digging at this Early Bronze Age settlement in Nakhchivan revealed mud-brick buildings, grey pottery, obsidian and flint sickle teeth and a temple with stone idols inside.
+
+## a898b46f-484a-4975-a9e6-9a396670eeeb Andle Stone
+reason: the objected claim is no longer in the card
+objected: a gritstone boulder covered in cup and ring marks
+live card: On Stanton Moor, within a low circular dry stone wall, lies a gritstone boulder 6 m long, known as the Twopenny Loaf. Its inscription recalls Wellington and the battle of Waterloo.
+
+## af071bf2-f99f-4bf3-84d6-67093c74e5dd Oakmere Hill Fort
+reason: the objected claim is no longer in the card
+objected: one of only seven Iron Age hill forts in Cheshire
+live card: On a triangle of land projecting into a mere, the Iron Age Oakmere Hill Fort raised ramparts behind a ditch 50 ft wide at its zenith, whose uneven depth may mean the fort was unfinished.
+
+## dc38ed07-f75e-4d92-b932-cd8275b35a09 Clovelly Dykes
+reason: the objected claim is no longer in the card
+objected: one of the largest Early Iron Age hill-forts in Devon
+live card: On a high plateau behind the Devon coast, the complex earthworks of Clovelly Dykes cover more than 20 acres. By one account, the Iron Age hillfort began as two concentric banks and ditches.
+
+## f80ffef9-a3c9-472f-a429-dd591ce7372b Tomb of Leonidas
+reason: the objected claim is no longer in the card
+objected: this temple-like limestone building is the only surviving monument of Sparta's ancient Agora
+live card: Local tradition holds this temple-like limestone building in Sparta to be the tomb of King Leonidas, though nothing shows a link. Many researchers take it for the temple of Karneios Apollo.
+

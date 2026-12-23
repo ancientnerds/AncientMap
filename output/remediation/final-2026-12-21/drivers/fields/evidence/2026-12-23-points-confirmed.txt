@@ -1,0 +1,17 @@
+Points and one picture confirmed by the orchestrator, 2026-12-23. The finding of the deep check was made on the snapshot
+of the morning; the live value (read from production at 13:36 UTC) is the one of run 2026-12-23j.
+
+## 84f1b5af-954a-4b0a-aa4f-7911bb2adc74 Berry Camp - location: live 50.6878, -3.15047
+quote: NGR: SY18828819 X: 318867 Y: 88175 (OSGB36) Summary Univallate level terrain fort located on S-facing chalk plateau at Berry Cliff, Branscombe directly above sea to S.
+  at https://hillforts.arch.ox.ac.uk/records/EN3469.html
+reason: The Atlas of Hillforts converts its grid reference to 50.68748, -3.14993. The live point lies 52 m from it.
+
+## c70f123f-bf31-4408-8204-1b8ef717e0dd Piddington Roman Villa - location: live 52.179798, -0.834561
+quote: Roman Villa (SP 79785414), S.W. of Piddington, on limestone at 94 m. above OD.
+  at https://www.british-history.ac.uk/rchme/northants/vol2/pp61-71
+reason: SP 79785414 is 52.1798, -0.8346, the live point; Pleiades 79640 (52.1794013, -0.8348422) lies 48 m from it.
+
+## ce0db75b-b995-4bb3-bed8-578514de2205 Sanchi Stupa - picture: File:003 Front View (33709016166).jpg, Stupa no. 3
+quote: Sanchi Stupa is a complex of Buddhist monuments on a hilltop at Sanchi in the Indian state of Madhya Pradesh
+  at our own description of the site (production, 2026-12-23)
+reason: The finding held only if the entry meant the Great Stupa alone. The entry is the whole complex, and its text names Stupa 3 as part of it; the picture shows a genuine part of the site (D116).
