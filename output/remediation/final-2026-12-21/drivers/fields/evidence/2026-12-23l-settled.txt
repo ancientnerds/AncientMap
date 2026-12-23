@@ -1,0 +1,7 @@
+Two field points settled by hand on 2026-12-23, 14:50 UTC.
+
+## 69af1cc6 Antipolis, start (confirmed)
+stored: -1000 (band 1500 - 500 BC), written by run 2026-12-22b_fields-wd5s-s001 from this source.
+Princeton Encyclopedia of Classical Sites, http://www.perseus.tufts.edu/hopper/text?doc=Perseus:text:1999.04.0006:entry=antipolis
+quote: It was in the Ligurian territory of the Deciates, and was inhabited from the 10th c. B.C. on.
+The site begins with its first settlement, not with the Greek colony; the text names the colony and its debated date.

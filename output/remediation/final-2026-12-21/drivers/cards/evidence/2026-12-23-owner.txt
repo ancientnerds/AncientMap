@@ -1,0 +1,5 @@
+Points for the owner (2026-12-23, 15:00 UTC).
+
+## 86383b38-f1a1-4f04-9b7e-8a49c3495829 Casteddu di Puzzonu
+reason: No card and only a one-sentence text, because no page found describes this site: the English and the French Wikipedia stubs say "archaeological site in Corsica, commune of Sartène" and cite a paper on another site, Punta di Casteddu (Gallia Préhistoire 56), which names Puzzonu separately among the sites of the Alta Rocca. The period on the page (final Bronze Age, first Iron Age) comes from that paper too, so it is the other site's. Decide whether the site stays with its one sentence or is retired.
+proposal: retire it (rule for sites without a citable source), or keep it with one sentence and "Undated"

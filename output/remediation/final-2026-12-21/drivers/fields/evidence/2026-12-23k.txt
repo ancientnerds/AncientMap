@@ -1,0 +1,217 @@
+## 03fdf67f-1fcc-49ae-b6c8-ed3aff640d30 Sushkivka - coordinates: unresolved (stored '48.68346288921235, 30.348878539383023'), field_researcher:wd5s-r0-b0010
+reason: Appendix 2 of From Ros to Prut (volume 1, https://www.sidestone.com/openaccess/9789464270723.pdf) lists the Trypillia site Sushkovka second, and the second values of its latitude and longitude columns are 48,65908 and 30,36010. The table prints the two columns apart, so no passage holds just this pair and it cannot be quoted. Ukrainian and Romanian Wikipedia give only the modern village (48.68333, 30.34889), which is what the stored point marks, about 2.8 km north of the site; volume 2 and the paper on Trypillian altars give no point. For the owner's list: 48.65908, 30.36010 is the likely point of the site.
+
+## 08886555-0ddd-40e1-bfe7-0322a41079ea Dumat al-Jandal Wall - country: keep (stored 'Saudi Arabia'), field_researcher:wd5s-r0-b0007
+quote: Dumat Al-Jandal Wall is located on the west end of Dumat al-Jandal in Al-Jawf province, in northwestern Saudi Arabia.
+  at https://en.wikipedia.org/wiki/Dumat_al-Jandal_Wall
+reason: The article on the wall places it in Saudi Arabia; the finding concerns the point, not the country.
+
+## 097bd79b-a0d9-40d1-832d-c8a0671f7ab3 Hathial - period_start: keep (stored -3000), field_researcher:wd5s-r0-b0005
+quote: earlier than all three-Hathial-dating back to the middle of the third millennium BC.
+  at https://os.pennds.org/archaeobib_filestore/pdf_articles/Antiquity/1982_56_216_Allchin.pdf
+reason: Allchin's article in Antiquity (1982) reports in-situ deposits with Kot Dijian pottery in area A of the Hathial mound itself, evidence of a settlement going back to the middle of the third millennium BC. The 1000 BC of Wikipedia rests on the later red burnished ware higher up the same mound, so it is not the beginning.
+
+## 09b07712-628c-4c14-bf87-62c586f1ced3 Currachjaghju - coordinates: unresolved (stored '41.70483431074699, 9.123600367839257'), field_researcher:wd5s-r0-b0003
+reason: Read: the Wikidata item (no coordinate), the English, Corsican and Hausa Wikipedia articles (none), the French Wikipedia pages on Levie and on Corsican prehistory (site not named) and the page of Lanfranchi's 1967 excavation report on Persée. The report places the shelter at the locality Curacchiaghiu (cadastre of Levie, section A, sheet 1, plots 96 and 97), between Levie and San Gavino di Carbini, but the readable page prints no coordinates. No source for the point was found; the stored point looks like the village of Levie, not the shelter.
+
+## 1803acf9-1c91-4958-aa2c-3a6a83ff8e77 Vlajkovac - period_start: unresolved (stored -4501), field_researcher:wd5s-r0-b0008
+reason: No page read dates the start reliably. English Wikipedia says the circles outside the village are considered to belong to the Vinča culture, but RTS reports that as the hypothesis of enthusiasts, while archaeologists take the circles between Vatin and Vlajkovac for medieval, with their investigation unfinished. The Bronze Age graves are named only as finds in the village, and Serbian Wikipedia gives only the first mention of the village in 1597. The stored band before 4500 BC has no reliable source.
+
+## 1eb455d8-2117-4094-8c4d-76707b3a4890 Senegambian Stone Circles - period_start: keep (stored -500), field_researcher:wd5s-r0-b0007
+quote: the generally accepted range is between the 3rd century BCE and the 16th century CE
+  at https://en.wikipedia.org/wiki/Senegambian_stone_circles
+reason: The article gives the 3rd century BCE as the start of the generally accepted range for the building of the monuments, as UNESCO's short description does for the excavated material (3rd century BC to 16th century AD). The start is uncertain and part of the research argues for a later one, but no page read gives another start year for the circles as a whole.
+
+## 24a45da1-8a7e-4f93-8a04-03e3e29a2376 T'uqu T'uquyuq - coordinates: unresolved (stored '-13.321532944715551, -72.0829463601414'), field_researcher:wd5s-r0-b0006
+reason: No page read prints a point for the rock shelter: neither Wikidata nor English Wikipedia has coordinates, and Hostnig's study (rupestreweb.info) only says that it lies at 3150 m on the slopes of the Sayhua, about 800 m from Ayawayq'u. The point aroundus.com prints is that of the neighbouring site Ayawayq'u. The stored point is that of the town of Yucay.
+
+## 2caba95a-c797-4e59-bea2-959793b6c6fc Nyons - period_start: keep (stored -1500), field_researcher:wd5s-r0-b0003
+quote: Des vestiges de l’âge du fer et de la période romaine sont présents
+  at https://terre-eygues.net/musee/le-musee-virtuel-de-nyons/
+reason: The virtual museum of Nyons (Terre d'Eygues, the archaeology and history museum's association) records, with the Carte archéologique de la Gaule p. 465 as reference, Iron Age and Roman remains with the walls under the north wall of the church of Saint-Vincent in Nyons: remains in place in the town itself, not a stray find. German Wikipedia only doubts a Gallo-Roman settlement and the equation with Nyrax and does not mention these remains; no page gives a year for the start.
+
+## 3e483113-87b4-4219-86ef-cd56a034f8c8 Ermita de la Virgen del Pilar Dam - period_start: keep (stored -100), field_researcher:wd5s-r0-b0008
+quote: The initial dam was built ca. 100 B.C.–10 A.D., probably in the period of Augustus
+  at https://zaguan.unizar.es/record/121151
+reason: The study of the dam by the University of Zaragoza, with radiocarbon dates from the mortar of both phases, puts the first building at about 100 BC to 10 AD, probably under Augustus, which lies in the stored band. The 1st or 2nd century AD of the Wikipedia articles rests on older literature; the study dates the raising of the wall to the mid-2nd century.
+
+## 3e60d066-60c4-41a5-a114-26569645efce Gamigaya Petroglyphs - coordinates: unresolved (stored '39.160191308045114, 45.920075098399515'), adversarial:adv-r1-p001
+reason: adversarial reject (round 1, adversarial:adv-r1-p001): The point is printed for the whole mixed property 'Gamigaya and Goy-gol Historical-Cultural and Natural Complex', not for the carvings. The page spreads the carvings over seven pastures and puts their main area at about 3,700 m in the Garangush pasture, while by the researcher's own elevation reading the point lies at only about 2,400 m, so it is not the centre or main group of this site. | the researcher decided replace '39.163241, 45.956669' (field_researcher:wd5s-r0-b0001): Azerbaijan's own tentative-list entry for the Gamigaya rock-art complex gives this point, 3.2 km east of the stored one. The same page puts the carvings on the southern and western slopes of the Gapydzhik peak, the main area at about 3,700 m in the Garangush pasture. The stored point follows the Wik
+second reader (adversarial:adv-r1-p001): reject: The point is printed for the whole mixed property 'Gamigaya and Goy-gol Historical-Cultural and Natural Complex', not for the carvings. The page spreads the carvings over seven pastures and puts their main area at about 3,700 m in the Garangush pasture, while by the researcher's own elevation reading the point lies at only about 2,400 m, so it is not the centre or main group of this site.
+
+## 3f170e16-175a-4e4c-9717-1f0e32d05e8e Appolonia Temple Ruins - coordinates: keep (stored '36.16676530569336, 29.727806621538996'), field_researcher:wd5s-r0-b0009
+quote: 36°9'59.69"N, 29°43'38.14"E
+  at https://www.wikidata.org/wiki/Q135582527
+reason: The Wikidata item of this very building (it carries the Kültür Envanteri number 145484 of the stored source page) gives a point 0.05 km from the stored one. The city of Apollonia at 36.1865, 29.7637 (ToposText) is a separate Kültür Envanteri record, so its point does not contradict the building's. The Kültür Envanteri page prints no coordinates in its text, so Wikidata is the only quotable source.
+
+## 41552c37-9349-4c1d-a6e6-a7493f8b16bf Watling Street - country: keep (stored 'England'), field_researcher:wd5s-r0-b0002
+quote: Watling Street is a historic route in England, running from Dover through London and St Albans to Wroxeter.
+  at https://en.wikipedia.org/wiki/Watling_Street
+reason: The article places the road in England. The review's finding is about the point (east of the road's line in London), not the country.
+
+## 456ddcd7-75de-4626-b009-3172c196249d Hob Hurst's House - period_start: held (stored -1000), adversarial:adv-r1-p001
+reason: adversarial unclear (round 1, adversarial:adv-r1-p001): Only the short Wikipedia article calls this barrow Bronze Age. English Heritage does not date it: it says many Peak District barrows are Bronze Age, but that the unusual form of this one has led some to suggest it is significantly later, perhaps Iron Age. The article cites the National Heritage List entry 1008600, but that host refused every request, so the official dating could not be read. | the researcher decided replace '-3000' (field_researcher:wd5s-r0-b0002): The article calls the monument itself a Bronze Age barrow. English Heritage's history page reports only that the unusual form has led some to suggest a later, perhaps Iron Age date, which is no rejection. The 1000 BC of the stored value came from a travel page.
+second reader (adversarial:adv-r1-p001): unclear: Only the short Wikipedia article calls this barrow Bronze Age. English Heritage does not date it: it says many Peak District barrows are Bronze Age, but that the unusual form of this one has led some to suggest it is significantly later, perhaps Iron Age. The article cites the National Heritage List entry 1008600, but that host refused every request, so the official dating could not be read.
+
+## 519f6ff4-934d-46c5-8d84-b73ca0e4d594 Swanborough Tump - period_start: unresolved (stored -3000), field_researcher:wd5s-r0-b0002
+reason: The sources disagree on what the mound is. Wikipedia says it has been considered a Bronze Age bowl barrow but is untypical of one and may have been built as a meeting-place in the Middle Ages; its Swanborough Hundred article reports that Historic England now takes it for a medieval construction; the Victoria County History (Wiltshire, vol. 10) calls it a bowl-barrow without a date and notes the name in a charter of 987, which is a first mention. Historic England's own entry could not be read (HTTP 403), so no source settles the start.
+
+## 611a3218-4df9-4018-8d46-c1e731f04b2a Brean Down - period_start: keep (stored -10050), field_researcher:wd5s-r0-b0001
+quote: some were remains of meals left by communities of hunters about 12,000 years ago
+  at https://archaeologynationaltrustsw.wordpress.com/2014/03/02/brean-down-reindeer-to-battery/
+reason: The National Trust's own archaeologist for the South West, writing on the Trust's archaeology pages about this Trust property, dates the lowest human remains in the sand cliff of Brean Down to hunters about 12,000 years ago. The review had not read this page. Wikipedia counts occupation only from the Beaker culture / Bronze Age and the hillfort is Iron Age; those are later phases of the same multi-period site.
+
+## 62ea668a-68e5-41fe-93ed-3429127d6b4c Huandacareo - period_start: unresolved (stored 1000), field_researcher:wd5s-r0-b0005
+reason: INAH (inah.gob.mx and lugares.inah.gob.mx) describes two occupations: a first small Cuitzeo settlement with a sunken patio and Teotihuacan-like pottery, which it does not date, and only then the Tarascan administrative seat early in the second millennium. Spanish Wikipedia gives about AD 1200 for the most visible buildings but says itself that substructures and materials of earlier times belong to the foundation of the centre. So 1200 is a later building phase, and no page read (Wikidata, English and Spanish Wikipedia, both INAH pages) dates the beginning.
+
+## 632d47b7-53ec-4514-b39c-87dbe7f8a9ab Frourio Hill - period_start: keep (stored -3000), field_researcher:wd5s-r0-b0003
+quote: ο λόφος «Φρούριο», η αρχαία ακρόπολη, κατοικείται από την Πρώιμη εποχή του Χαλκού (αρχές της 3ης χιλιετίας π.Χ.) συνεχώς
+  at https://www.larissa.gov.gr/episkeptis/istoria/mythologia-istoria/
+reason: The Municipality of Larissa separates the hill from the town: of six prehistoric settlements within the modern town, the hill Frourio is inhabited from the Early Bronze Age, the beginning of the 3rd millennium BC, while the Neolithic (6th millennium) is given for the town as a whole. The Neolithic start in the finding comes from the article on the town and is less specific.
+
+## 6814a205-8ebc-46b8-8581-94c1cbb06745 Rudna Glava - coordinates: unresolved (stored '44.339494, 22.087591'), field_researcher:wd5s-r0-b0008
+reason: The points in print contradict each other and none is tied to the mine. The Serbian, French and Czech articles on the mine and one Wikidata statement give 44°19′14″ N, 22°04′48″ E, south-west of the village centre (44.3262, 22.0863); English Wikipedia describes the mine as north-west of the village. The second Wikidata statement prints the stored point, without a reference and identical with an OpenStreetMap node, which is no source here. The English, German and Russian point (44.339, 22.069) is also the one of the articles on the town, and the Megalithic Portal has 44.352091, 22.064929 and asks for an accurate position. The Serbian heritage register's page prints no coordinates. Needs a check on a map.
+
+## 695ecfa5-bd4e-4e81-9a5c-8251127d724e Çimdin Kalesi - period_start: keep (stored 1182), field_researcher:wd5s-r0-b0009
+quote: 1182-1239 yılları arasında bölgeyi ellerinde tutan Eyyûbiler zamanında savunma ve konaklama amaçlı “Ribat” olarak inşa edildiği tahmin edilmektedir.
+  at https://ekitap.ktb.gov.tr/TR-80705/kasr-ul-benat---cimdin-kale.html
+reason: The Culture Ministry's book on Sanliurfa describes the castle (Arabic inscription, Mamluk restorations) and supposes that it was built as a ribat under the Ayyubids, 1182-1239; a hedged date counts. The Roman 2nd-century date stands only in Kültür Envanteri, a contributor-written inventory that names no source for it; no public body or publication read supports it.
+
+## 704e228b-e4e7-4097-bd71-819f72fb8a0a Cave of Bacinete - period_start: keep (stored -4501), field_researcher:wd5s-r0-b0008
+quote: both teams date it to the Neolithic and Chalcolithic periods
+  at https://www.mdpi.com/2624-599X/5/1/18
+reason: The peer-reviewed study of the Bacinete shelter names two styles in it. Both teams that studied the paintings date the later, Schematic one to the Neolithic and Chalcolithic, and the earlier Laguna de la Janda style is placed after the adoption of farming by one team and possibly from the last hunter-gatherers on by the other. The painting thus began in the Neolithic at the latest; the Copper and Bronze Age dates of the Spanish and German Wikipedia articles concern most of the figures, not the first.
+
+## 753a8b5b-669c-4062-b935-93e619291597 Gyrton, Thessaly - coordinates: keep (stored '39.7981874597533, 22.569786569594875'), field_researcher:wd5s-r0-b0004
+quote: 39°47′53″N 22°34′11″E
+  at https://en.wikipedia.org/wiki/Gyrton_(Thessaly)
+reason: Wikipedia's article on this city places it at Mourlari, south-east of Evangelismos, and gives this point, 7 m from the stored one. The other points (Wikidata, French Wikipedia, ToposText with confidence 'Low', the Mycenaean Atlas) mark the hill of Bakraina near modern Gyrtoni, about 11 to 15 km away; the Mycenaean Atlas itself calls Mopsion the probable ancient name of that hill.
+
+## 775b2ff8-3307-475c-a3d8-c0d8e7aecea0 Blagaj Fortress - period_start: keep (stored -1500), field_researcher:wd5s-r0-b0001
+quote: It has been established that the area of the Old Town of Blagaj was continuously inhabited from the Iron Age
+  at https://fort-net.org/objekt/stjepan-grad/?lang=en
+reason: The Fort-Net record reports from the excavations of the later 20th century that the fort's area was continuously inhabited from the Iron Age; the Bosnian Wikipedia says the same and names an Illyrian hillfort as the first building. The German Wikipedia's 3rd to 2nd century BC for a Daorsi settlement rests on no cited publication beside a travel guide, and the 4th century AD in the English article dates the masonry of the later fort.
+
+## 792dd8d0-be86-45d9-9cfd-bfc7da7c0082 Boundary Stones, Ukraine - coordinates: keep (stored '48.21267, 32.03824'), field_researcher:wd5s-r0-b0010
+quote: Latitude: 48.212670N Longitude: 32.038240E
+  at https://www.megalithic.co.uk/article.php?sid=60594
+quote: 48.212667° N, 32.038433° E
+  at https://funtime.com.ua/art-and-culture/mezhovi-kameni
+reason: The Megalithic Portal's record of these standing stones and the Ukrainian page on them both give the stored point. Ukrainian and Russian Wikipedia place the stones at the confluence of the Suhokleia and the Suhokleichyk, south of Nechaivka, which fits a point south of the village; the 48.25225, 32.01778 of Wikidata and Ukrainian Wikipedia lies 4.6 km further north and is that of the village according to the review.
+
+## 7bb92044-9831-42cc-9909-f4532dceb21d Keston Roman Villa - period_start: keep (stored -2000), field_researcher:wd5s-r0-b0002
+quote: Settlements remains at the site of the later villa date back to the time around 2000 BC.
+  at https://en.wikipedia.org/wiki/Keston_Roman_villa
+reason: The article, citing page 12 of Philp's excavation report, dates the first settlement remains on the spot to around 2000 BC, which is the first occupation of the site. They are mainly flint tools; the Middle Iron Age pits (about 600 to 200 BC) and the first villa buildings (about AD 160) are later phases. If the record is meant to stand for the villa building alone, its year would be about AD 160.
+
+## 7cfb8a17-e0c7-4062-be2a-f79777dacf94 Laqaya - coordinates: held (stored '-20.81520443693119, -67.70873688986327'), adversarial:adv-r1-p001
+reason: adversarial unclear (round 1, adversarial:adv-r1-p001): The decree's corners are this site's, but it names no datum. Read as WGS 84 their middle is near -20.8119, -67.7057; read in the older Bolivian datum PSAD56 it is near -20.8153, -67.7075, about 130 m from the stored point, so the decree may as well bear out the stored value. The excavators' paper gives a third point, 20°49'05'' S 67°44'38'' O, about 3.7 km further west, and no page read settles the difference. | the researcher decided replace '-20.811711, -67.705716' (field_researcher:wd5s-r0-b0001): Supreme Decree 27607, which declares Laqaya a national monument, prints ten UTM corners of the protected area (zone 19 south); the value is the middle of that area. The stored point follows the Wikipedia coordinate and lies about 0.5 km to the south-west, just outside the area, so it marks the slope
+second reader (adversarial:adv-r1-p001): unclear: The decree's corners are this site's, but it names no datum. Read as WGS 84 their middle is near -20.8119, -67.7057; read in the older Bolivian datum PSAD56 it is near -20.8153, -67.7075, about 130 m from the stored point, so the decree may as well bear out the stored value. The excavators' paper gives a third point, 20°49'05'' S 67°44'38'' O, about 3.7 km further west, and no page read settles the difference.
+
+## 82a98ba6-5bd5-4a0c-8170-5ac93df1a89b Ruthergate - country: keep (stored 'England'), field_researcher:wd5s-r0-b0002
+quote: Ruthergate is an old road near Guisborough in Redcar and Cleveland, England, now disused.
+  at https://en.wikipedia.org/wiki/Ruthergate
+reason: The article places the road near Guisborough in England. The review's finding is about the point (the town centre instead of the road south of it), not the country.
+
+## 8a68279e-6456-48ab-9543-7c33376fac42 Ayamachay - coordinates: unresolved (stored '-14.10389, -71.44183'), field_researcher:wd5s-r0-b0006
+reason: The only point any page prints is the one of English Wikipedia and Wikidata, 14 06 14 S 71 26 31 W, which carries no source and does not fit the article's own text: the paintings lie above the left bank of the Salcca near Oroscocha, and Hostnig's study (rupestreweb.info) puts them in the community of Orosqocha, while the point lies at the town of Combapata some 7 km down the valley. Hostnig gives no coordinates, and neither do the other pages read.
+
+## 8fc0c418-49b4-459a-abc9-9c54c09ef5ba Salou - period_start: unresolved (stored -1500), field_researcher:wd5s-r0-b0009
+reason: Read: English, Spanish and Catalan Wikipedia and Wikidata; visitsalou.eu answered 403. English and Spanish Wikipedia state a Greek founding in the 6th century BC without a publication behind it, resting on the name Salauris in Avienus. The Catalan article says there is no find that certifies Salauris and none that locates an Iberian or Roman settlement in the town of Salou. The Roman villa of Barenys (late 1st century BC) is another monument in the municipality. No source read dates the start of Salou itself.
+
+## 9aaa53a6-b89d-4511-b9ae-e5e89e640bea Wanakawri, Huánuco - coordinates: unresolved (stored '-9.770664118954866, -76.08807706204706'), field_researcher:wd5s-r0-b0007
+reason: No page read prints a point for the site: the Ministry of Culture report on the Huanacaure project, English Wikipedia, the Wikidata item and the page restating the tourism inventory give only the district (Chinchao), the community (Pillao) and the height (3,100 m on average, 3,359 m). The inventory record itself (ficha 2198 at mincetur.gob.pe) closed the connection, over http and https. The stored point at about 2,300 m therefore does not fit the site, but no source gives another one.
+
+## 9e37c354-9a78-4372-90cf-6fae13200286 Sar Ruins - period_start: keep (stored -750), field_researcher:wd5s-r0-b0009
+quote: Settlement; 750 BC - AD 640
+  at https://pleiades.stoa.org/places/628959/json
+reason: Pleiades (after the Barrington Atlas) dates the settlement of Comana at Sar from 750 BC, with a confident attestation for the Archaic period. A second-millennium start rests only on equating Comana with Hittite Kummanni, which English Wikipedia calls not proven and German Wikipedia says is now questioned.
+
+## aba339e0-48a6-44d3-ad40-247c76200b1b Tubuco - period_start: keep (stored -1200), field_researcher:wd5s-r0-b0005
+quote: Las excavaciones estratigráficas indican, por el momento, una ocupación desde el preclásico medio (1200-400 A.C)
+  at http://cronistadetuxpan.blogspot.com/2009/08/tabuco.html
+reason: The chronicler of Tuxpan reports here the result of a named excavation report, Ponciano Ortiz and Lourdes Aquino, 'Rescate Arqueologico de Tabuco' (Instituto de Antropologia, Universidad Veracruzana, 1997; digs of 1976-77): the stratigraphy shows occupation from the Middle Preclassic, 1200-400 BC. The 100 BC of the Informador article is Ekholm's older estimate from the 1940s, which the later stratigraphic excavation takes further back. The report itself was not read, only this summary of it.
+
+## b801d712-8e04-4b96-86dd-cf1b4bb9db11 Petroglyphs of Arpa-Uzen - country: keep (stored 'Kazakhstan'), field_researcher:wd5s-r0-b0004
+quote: Kazakhstan - Petroglyphs of Arpa-Uzen
+  at https://worldheritagetentativelist.blogspot.com/2018/01/kazakhstan-petroglyphs-of-arpa-uzen.html
+quote: The Petroglyphs of the Karatau Range (Arpaozen and Sauyskandyk) form part of an extensive archaeological landscape in southern Kazakhstan
+  at https://whc.unesco.org/en/tentativelists/6912/
+reason: UNESCO's tentative list places the petroglyphs of Arpaozen (Arpa-Uzen) in the Karatau Range in southern Kazakhstan, and the stored source heads its entry with the same country. The finding concerns the exact point, not the country: both places it compares lie in Kazakhstan.
+
+## c010f54a-5ced-4bf6-973b-89fd6130cf14 Prokuplje - period_start: keep (stored -3000), field_researcher:wd5s-r0-b0007
+quote: ustanovljeno je da je ovaj prostor bio naseljen od bronzanog doba do kraja srednjeg veka
+  at https://www.rts.rs/lat/magazin/zanimljivosti/4597837/tvrdjava-prokuplje-brdo-hisar.html
+reason: The Serbian public broadcaster reports the result of the 2021 excavations on Hisar, the fortress hill of Prokuplje: the area was settled from the Bronze Age to the end of the Middle Ages. That dates the first settlement at the town itself; the Neolithic and Copper Age sites of the articles lie in villages around it.
+
+## c18ed010-6938-4961-83ff-0e9e6ec640c7 Sóndor - period_start: keep (stored 1000), field_researcher:wd5s-r0-b0006
+quote: The Chanka originally constructed a village on the eastern ridge of Sondor beginning around 1080 CE.
+  at https://docslib.org/doc/13184626/the-sondor-bioarchaeology-project-peru-course-id-arch-315h-july-21-august-18-2018-field-school-director-dr
+reason: The project that excavates at Sondor (field-school programme of 2018, director D. Kurin) says the place was first occupied by the Chanka, who built their village from about AD 1080. The ministry's inventory sheet speaks of a sequence from the Formative on and of Formative sherds on the hill Suyturumi, but gives no year and no building of that time, so the dated foundation stands.
+
+## c52fd25f-8ddf-4d21-a875-f5602d15b623 Careyeros Hill - period_start: unresolved (stored 800), field_researcher:wd5s-r0-b0004
+reason: Read: the Megalithic Portal page (by C. Michael Hogan), Wikipedia's Punta Mita article and its category for Nayarit; the ResearchGate and ScienceDirect papers could not be read. The Portal page contradicts itself: it dates the constructions to 'at least as early as 200 BC', then gives circa 200 BC for the earliest Aztatlan architecture in general and says the architecture here 'is properly dated to the Post-Classic Period, or about 1200 AD'. Wikipedia's c. 800 AD cites only that page, where the date does not stand. A contributor's page that gives two dates decides none, and the stored 800 has no support in it.
+
+## c8855169-8cd1-40ae-9f2a-cfc8be715d8b Mulinuyuq - coordinates: keep (stored '-13.023333, -74.243056'), field_researcher:wd5s-r0-b0006
+quote: 13°01′24″S 74°14′35″O
+  at https://es.wikipedia.org/wiki/Anexo:Monumentos_arqueol%C3%B3gicos_del_Departamento_de_Ayacucho
+reason: The list of Ayacucho's protected monuments gives this point for Molinuyucc (AYA-ARQ-180) in Iguain, Huanta Province. The same list has Inca-Raccay (AYA-ARQ-177) at 13 00 47 S 74 15 10 W, about 1.6 km to the north-west, which fits the statement that Molinuyoc lies 2 km south of Incaraccay; the doubt came from this database's own point for Incaraccay.
+
+## c961d960-661c-4406-a645-4185684b4c89 Ras il-Wardija - period_start: keep (stored -1500), field_researcher:wd5s-r0-b0004
+quote: Ras il-Wardija was probably first inhabited in the Bronze Age, in around 1500 BC.
+  at https://en.wikipedia.org/wiki/Ras_il-Wardija
+quote: Ras il-Wardija was probably first inhabited in the Bronze Age, around 1500 BC
+  at https://culture-malta.org/ras-il-wardija-phoenician-sanctuary/
+reason: Both pages, in their account of the site, give its first habitation as probably about 1500 BC; a hedged date for the first occupation counts. The Punic sanctuary of the 3rd century BC is a later phase of the same place.
+
+## cb637b1a-4f1b-4856-815f-67f2424a717f Fa'ahia - period_start: keep (stored 1050), field_researcher:wd5s-r0-b0003
+quote: 12 new radiocarbon dates on short lifespan material from the lowest cultural layer which indicate initial human occupation about AD 1050-1160.
+  at https://pacificarchaeology.org/index.php/journal/article/view/279
+reason: The 2019 report of the renewed excavations at Fa'ahia dates the first occupation from 12 radiocarbon dates of the lowest layer to about AD 1050-1160 and finds no compelling case for an earlier colonisation. This replaces the older 700-1200 CE that the Wikipedia articles repeat.
+
+## d0fafe30-c48a-4939-8e97-af0ff2a10689 Cup and Ring marks, Kilmartin Glen - country: keep (stored 'Scotland'), field_researcher:wd5s-r0-b0007
+quote: a remarkable concentration of some of the most impressive cup and ring decorated rock surfaces in Scotland
+  at https://en.wikipedia.org/wiki/Kilmartin_Glen
+reason: The article says this of the cup and ring marks of Kilmartin Glen itself, in its section on them, and so places them in Scotland; the finding concerns the point, not the country.
+
+## d59ece30-3681-4056-ac17-068b36088e96 La Table de Jugurtha - period_start: unresolved (stored -200), adversarial:adv-r1-p001
+reason: adversarial reject (round 1, adversarial:adv-r1-p001): The same UNESCO page dates the first centres of human settlement from protohistory, a narrower phase than the general 'préhistoire' of the quote, and speaks of permanent exchange over more than three thousand years. The snail middens it lists are undated, so the page does not state a start before 4500 BC. | the researcher decided replace '-4501' (field_researcher:wd5s-r0-b0009): Tunisia's World Heritage tentative-list entry for the Table of Jugurtha itself lets the human imprint on the site begin in prehistory and names snail middens, dolmens and haouanet there. The stored -200 is only the legend of a first fortress of Masinissa, a later phase; no page gives a year for the 
+second reader (adversarial:adv-r1-p001): reject: The same UNESCO page dates the first centres of human settlement from protohistory, a narrower phase than the general 'préhistoire' of the quote, and speaks of permanent exchange over more than three thousand years. The snail middens it lists are undated, so the page does not state a start before 4500 BC.
+
+## dac7cdd2-495d-4410-b711-9d633c27c090 Caños de Carmona - period_start: keep (stored -500), field_researcher:wd5s-r0-b0008
+quote: estime qu'il fut construit approximativement entre 68 et 65 av. J.-C. par les Romains
+  at https://fr.wikipedia.org/wiki/Ca%C3%B1os_de_Carmona
+quote: The aqueduct was constructed approximately between 68 and 65 BC
+  at https://en.wikipedia.org/wiki/Ca%C3%B1os_de_Carmona
+reason: French Wikipedia says that the time of building is not clearly established, but that a large majority of specialists, the Royal Academy of History among them, puts it at about 68 to 65 BC; the English article gives the same years. The Latin article alone has the late 1st or early 2nd century AD, and the Spanish one only reports that some link a cistern to an aqueduct of the 2nd century AD.
+
+## dc025c66-9391-4ad3-95d5-77a2006c529b Palatki Heritage Site - period_start: held (stored 1100), adversarial:adv-r1-p001
+reason: adversarial unclear (round 1, adversarial:adv-r1-p001): The age of 5,000 to 6,000 years for some petroglyphs stands only in the Wikipedia article, whose references are visitor pages beside Forest Service pages and a handout on the ruins; the text read does not show which of them carries the estimate. The second quote is a hiking site and speaks of the pictographs. The Forest Service's own pages refused the request, so no reputable source for the date was reached, and none against it. | the researcher decided replace '-4050' (field_researcher:wd5s-r0-b0010): The article, which cites a US Forest Service handout among its references, says rock art at Palatki predates the cliff dwellings: petroglyphs estimated at 5,000 to 6,000 years, about 4050 BC at the earliest and in the band 4500 - 3000 BC over the whole range; the second page, a weak one by itself, g
+second reader (adversarial:adv-r1-p001): unclear: The age of 5,000 to 6,000 years for some petroglyphs stands only in the Wikipedia article, whose references are visitor pages beside Forest Service pages and a handout on the ruins; the text read does not show which of them carries the estimate. The second quote is a hiking site and speaks of the pictographs. The Forest Service's own pages refused the request, so no reputable source for the date was reached, and none against it.
+
+## e3af20a8-86db-43d5-9562-909cfbdf3bbd Cueva de los Casares - country: keep (stored 'Spain'), field_researcher:wd5s-r0-b0008
+quote: Cueva de los Casares is a cave in Riba de Saelices (Province of Guadalajara, Castile-La Mancha, Spain).
+  at https://en.wikipedia.org/wiki/Cueva_de_los_Casares
+reason: The article on the cave places it in Spain; the finding concerns the point, not the country.
+
+## e3cf8ea1-6146-400c-a642-6f855dd88031 Sanghao Cave - coordinates: keep (stored '34.483333, 72.183333'), field_researcher:wd5s-r0-b0006
+quote: Latitude: 34.483333333 Longitude: 72.183333333
+  at https://doam.gov.pk/public/sites/2761
+reason: The register of Pakistan's Department of Archaeology and Museums gives exactly the stored point for Sanghao Cave in Mardan District, from the published survey of the Peshawar plain; it is rounded to whole minutes, so it may be off by about a kilometre. The point of Italian Wikipedia and Wikidata, 2.3 km to the south-east, carries no source, and the one of the English article lies 75 km away near Peshawar.
+
+## e9d94ed6-b8f1-489a-baa3-0934e14fff08 Taksai Kurgans - coordinates: keep (stored '51.201085749144404, 52.177254912538686'), field_researcher:wd5s-r0-b0004
+quote: 51.196575°N 52.176884°E
+  at https://en.wikipedia.org/wiki/Taksai_kurgans
+reason: Wikipedia's article on these kurgans gives this point, 0.5 km from the stored one, in the Terekti District east of Uralsk. Wikidata's point (43.3373, 76.8684) lies in Almaty, 2,045 km away, and cannot be the site. Russian Wikipedia puts the complex 8 km from Dolinny and 2 km from the village of Taksai, whose own point is about 6.5 km west of this one, so the point may be some kilometres off; no page read prints another point for the kurgans.
+
+## ed334343-bff8-4397-b8b6-889903614fd4 Rehman Dheri - coordinates: keep (stored '31.996667, 70.818333'), field_researcher:wd5s-r0-b0005
+quote: Latitude: 31.996666667 Longitude: 70.818333333
+  at https://doam.gov.pk/public/sites/4696
+reason: The register of Pakistan's Department of Archaeology and Museums gives this point for Rehman Dheri, from the published Gomal survey. Satellite imagery (Esri World Imagery) bears it out: a large bare rounded-rectangular mound of the described size lies about 0.45 km south-west of the point, near 31.9943, 70.8143, while the 31.94587, 70.88509 of English and German Wikipedia falls on a modern village in a river bend without any mound.
+second reader (adversarial:adv-r0-p001): confirm: The register of Pakistan's Department of Archaeology and Museums prints exactly the stored point for Rehman Dheri, described as the settlement mound in Dera Ismail Khan District, from the published Gomal survey. UNESCO's tentative list prints only a garbled position (31° 30" N 70° 5' 22" E) that is no counter-evidence.
+
+## fd5aa52d-ca69-4398-b052-a3f2a601655c Aspendos Ruins - period_start: keep (stored -4000), field_researcher:wd5s-r0-b0009
+quote: had human activity dating back to around 4000-3500 B.C., according to excavation director Associate Professor Mustafa Bilgin of Afyon Kocatepe University
+  at https://www.turkiyetoday.com/culture/excavations-push-aspendos-settlement-history-back-6000-years-3228873
+reason: The report of September 2026 gives the excavation director's result: Late Chalcolithic pottery, bowls and tools under the floors of the shops on the Aspendos acropolis, settlement from around 4000-3500 BC. The UNESCO entry (Early Iron Age finds) is older than these excavations and says itself that the earlier archaeology was still being investigated; the 12th-century BC founding is Greek tradition.
+

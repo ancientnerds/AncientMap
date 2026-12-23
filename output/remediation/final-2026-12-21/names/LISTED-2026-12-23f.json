@@ -1,0 +1,54 @@
+{
+ "remove": [
+  {
+   "site_id": "4dc60f9f-66cf-4a4a-9c47-bf24cc0d618d",
+   "names": [
+    "La puerta del sol es una simbologia cultural"
+   ],
+   "why": "a sentence ('the Gate of the Sun is a cultural symbolism'), not a name; Puerta del Sol stays",
+   "quote": "Puerta del Sol (Tiahuanaco)",
+   "source": "https://es.wikipedia.org/wiki/Puerta_del_Sol_(Tiahuanaco)",
+   "by": "reader of spot check 1 (Gate of the Sun) and the orchestrator's own reading of all other names that are sentences or carry markup, 2026-12-23"
+  },
+  {
+   "site_id": "df850648-a8ae-40c9-9b63-e1545d6746f2",
+   "names": [
+    "Esta situado en el municipio de santa Fe de mondújar en la provincia de Almería, España"
+   ],
+   "why": "a sentence that says where the site lies, not a name",
+   "quote": "Los Millares",
+   "source": "https://es.wikipedia.org/wiki/Los_Millares",
+   "by": "reader of spot check 1 (Gate of the Sun) and the orchestrator's own reading of all other names that are sentences or carry markup, 2026-12-23"
+  },
+  {
+   "site_id": "57fa22f7-4aec-42ad-a776-19566dba8adc",
+   "names": [
+    "Acueducto Declarado Patrimonio de la Humanidad en 1985 junto con la ciudad antigua."
+   ],
+   "why": "a sentence about the World Heritage listing, not a name",
+   "quote": "Acueducto de Segovia",
+   "source": "https://es.wikipedia.org/wiki/Acueducto_de_Segovia",
+   "by": "reader of spot check 1 (Gate of the Sun) and the orchestrator's own reading of all other names that are sentences or carry markup, 2026-12-23"
+  },
+  {
+   "site_id": "c8a346a9-bed2-4420-83db-3a6fcca051e4",
+   "names": [
+    "イタリカ<!-- [[:en:Italika]] とリンク -->"
+   ],
+   "why": "an HTML comment is part of the stored string",
+   "quote": "イタリカ",
+   "source": "https://ja.wikipedia.org/wiki/イタリカ",
+   "by": "reader of spot check 1 (Gate of the Sun) and the orchestrator's own reading of all other names that are sentences or carry markup, 2026-12-23"
+  },
+  {
+   "site_id": "f69cf72f-d7b2-48d8-996d-82e19c289eee",
+   "names": [
+    "ソロイ<!-- [[:en:Soli, Cilicia]] とリンク -->"
+   ],
+   "why": "an HTML comment is part of the stored string, and it names the other Soli (Cilicia)",
+   "quote": "[[:en:Soli, Cilicia]]",
+   "source": "unified_site_names of the site itself",
+   "by": "reader of spot check 1 (Gate of the Sun) and the orchestrator's own reading of all other names that are sentences or carry markup, 2026-12-23"
+  }
+ ]
+}

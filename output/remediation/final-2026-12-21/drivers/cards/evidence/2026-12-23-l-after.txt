@@ -1,0 +1,57 @@
+Cards rewritten and checked in an earlier run of the card lane after the deep check had read the older card: the claim the reader objected to is gone from the live card (read by the orchestrator, 2026-12-23).
+
+## 02dbd963-d64f-4c40-a267-2ad5b2ea821a Oxkintok
+reason: the objected claim is no longer in the card
+objected: keeps The Labyrinth, explored in 1842
+live card: In Yucatán's Puuc region, the Maya center Oxkintok has a very early Long Count date, 475 CE, on a lintel. A friar wrote that great offenders were thrown into a place called Satunsat to die.
+
+## 156c5fab-d729-4aa6-8e44-83ad9191f583 Aigai Ancient City
+reason: the objected claim is no longer in the card
+objected: A mosaic of the god Poseidon was found in the cold room of its ancient bath.
+live card: Aigai, a Greek and later Roman city in Aeolis, flourished under the Attalids of nearby Pergamon. Remains survive of its three-story market hall, its upper floor renewed in Roman times.
+
+## 19e57e66-7781-42ef-88d6-cb2d5327b8f2 Necropolis at Wietrzychowice (Kujawsko-Pomorskie Voivodeship)
+reason: the objected claim is no longer in the card
+objected: Human remains from one show skull trepanation, which the patients survived.
+live card: Five Funnelbeaker tombs of huge boulders and earth, nicknamed "Kuyavian Pyramids," lie in the forest, arranged like a fan. The mounds are up to 150 metres long and 2 to 3 metres high.
+
+## 35d7d24f-f520-472b-9799-3897b9833255 Ballymeanoch, Kilmartin Glen
+reason: the objected claim is no longer in the card
+objected: a stone circle and a henge with a small burial cairn
+live card: At Ballymeanoch, Kilmartin Glen, six standing stones, two of them heavily carved with cup and ring marks, form two parallel rows. The henge held two burial cists and a decorated Beaker pot.
+
+## 3f40b195-d3cf-422b-b903-9f3d68b62903 Palencia
+reason: the objected claim is no longer in the card
+objected: this fortified Celtiberian settlement endured Roman sieges by Lucullus, Lepidus and Pompey
+live card: Palencia lies over ancient Pallantia, chief town of the Vaccaei. Strabo and Ptolemy mention the fortified settlement, and finds include a gold and silver hoard and mosaics, one of a Medusa.
+
+## 524ad4af-2109-4994-8881-1ecd527ee65c Alcántara Bridge
+reason: the objected claim is no longer in the card
+objected: Built over the Tagus between 104 and 106 AD by order of Trajan
+live card: Allied troops destroyed one arch of this Roman bridge to block Napoleon's army. An archway refers to Trajan and to municipalities that contributed, but the bridge's date is debated.
+
+## 571c2899-adaa-4520-b758-3bdcaaf8d503 Sutkagan Dor
+reason: the objected claim is no longer in the card
+objected: On the Makran coast near the Iranian border lies Sutkagan Dor
+live card: Sutkagan Dor, a fortified settlement near the Iranian border, is the westernmost known site of the Indus Valley civilisation. Copper arrowheads and shell beads were found here.
+
+## 6069036e-08d0-48dc-b808-ba568efe707f Nijmegen
+reason: the objected claim is no longer in the card
+objected: Roman city rights followed in 98 AD
+live card: One of the oldest cities in the Netherlands, Nijmegen grew around Roman camps. A village by the first camp was destroyed in the Batavi revolt, and Emperor Trajan renamed the town.
+
+## 943f68a1-7483-4fe7-beb9-d114c2092d5a Kanlı Divane Ören Yeri
+reason: the objected claim is no longer in the card
+objected: where Queen Aba built a mausoleum for her husband and sons
+live card: Around a big sinkhole in Mersin Province lies Kanlı Divane, the ancient Canytelis, where a noblewoman named Aba built a temple-tomb for her husband and two sons in the 2nd century AD.
+
+## 9989d873-9183-41e1-aeda-d543deb038ce Paracas Candelabra
+reason: the objected claim is no longer in the card
+objected: cut 60 cm into a hillside
+live card: Trenches dug into a hillside at Pisco Bay draw the Paracas Candelabra, a geoglyph like a three-branched candlestick, seen from 19 km out at sea. Pottery found nearby dates to about 200 BC.
+
+## d9bf804c-0891-424e-a272-cb3681d3497a Regional Museum of Ancash
+reason: the objected claim is no longer in the card
+objected: Recuay (400 BC–600 AD)
+live card: Created in 1935, this museum in Huaraz shows mummies, ceramics, textiles and stonework, following prehispanic Áncash from the finds of Guitarrero Cave to the Inca culture.
+

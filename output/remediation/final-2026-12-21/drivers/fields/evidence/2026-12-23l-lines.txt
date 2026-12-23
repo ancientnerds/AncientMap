@@ -1,0 +1,6 @@
+A line has no one point: the stored one stays, the owner decides (2026-12-23, 14:50 UTC).
+
+## d48e9c91-2bb0-4960-be2b-a80eeb957d62 Bolla Aqueduct
+reason: The point is that of the Bourbon Tunnel under Pizzofalcone, about 2.6 km from Porta Capuana, where the Bolla reached the ancient city; the water system at the point is of the 16th or 17th century. "It reached the city at Porta Capuana before splitting into a network of underground channels" (source: https://en.wikipedia.org/wiki/Bolla_Aqueduct)
+stored: 40.83350374066868, 14.249946352451712
+proposal: Porta Capuana, about 40.8539, 14.2664 (to be checked on the map)

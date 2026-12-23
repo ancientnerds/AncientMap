@@ -18,6 +18,9 @@ Ein kurzes Ja oder Nein je Zeile genügt.
 | {64b2e0cd} | Der einzige Punkt des Hügels steht in einer PLOS-ONE-Tabelle (31,55206 / 65,57959), 17 km vom gespeicherten. Die Tabelle lässt sich nicht als Zitat prüfen. | Punkt versetzen |
 | {251ac618} | Die Stadt ist nicht gefunden. Der gespeicherte Punkt liegt im Park von Sybaris/Thurii, 28 km daneben. Der antike Atlas Pleiades nennt nur einen Näherungspunkt (39,5906 / 16,7710, auf 10 km genau). | Näherungspunkt von Pleiades nehmen |
 | {c64c62c4} | Zwei Höhlen heißen so: bei Torremolinos (hier liegt der Punkt) und bei Antequera, 36 km nördlich (36,95286 / −4,53837). Name, Text und Datierung passen zur zweiten (Q97632800). | Punkt und Verknüpfung auf Antequera setzen |
+| {86383b38} | Die Datierung stammt aus einem Aufsatz über einen anderen Ort (Punta di Casteddu), der Kartentext hat deshalb keinen Beleg. | auf einen Satz kürzen und auf „Undated“ setzen, oder herausnehmen |
+| {cecfe56c} | Die Festung entstand unter den Johannitern ab 1309. Das liegt weit hinter der Zeitgrenze 500 n. Chr. | herausnehmen |
+| {22362770} | Die Mauer, um die es geht, beginnt 860. Eine frühere Prüfung hat den Ort behalten, weil zwei Seiten die ältesten Teile spätrömisch nennen. | behalten oder herausnehmen, beides ist vertretbar |
 | {28e69878} | Neue Site, vollständig bis auf ein freies Bild. Ohne Bild wird eine neue Site nicht gezeigt. | Bild besorgen oder ohne Bild freigeben |
 
 ### Bessere Werte, die der Ablauf nicht selbst schreiben durfte
@@ -71,6 +74,14 @@ Die Prüfer haben eine bessere Lage gefunden, konnten sie aber nicht mit einem w
 | {f3ab5721} | 28,2688 / −16,6055 | 28,5553 / −16,2481 | 47 km |
 | {03fdf67f} | 48,6835 / 30,3489 (Dorf) | 48,6591 / 30,3601 (Fundliste „From Ros to Prut“) | 2,8 km |
 | {6a4cdd7d} | −13,4799 / −72,1112 | 4 km nördlich der Terrassen von Zurite, also etwa −13,42 / −72,26 | 16 km |
+| {b048a095} | 51,3591 / −1,0319 | 51,3572 / −1,0825 (Beginn am Westtor von Silchester) | 3,5 km |
+| {a36951c3} | 40,9302 / 0,2019 | 40,9405 / −0,1858 (Vorzeichen der Länge vertauscht) | 33 km |
+| {fe4edbed} | 41,7281 / 9,4019 | 41,5056 / 8,8837 (Punta di Murtoli, 600 m vom Abri) | 50 km |
+| {fa63f634} | 36,9240 / 22,6650 | 37,085 / 22,420 (Hügel in Sparta, ungefähr) | 28 km |
+| {473987c8} | 37,8669 / −4,7666 | 37,8848 / −4,7764 | 2,2 km |
+| {bb0df218} | 52,2274 / −1,0300 | 52,2227 / −1,0513 | 1,5 km |
+| {d48e9c91} | 40,8335 / 14,2499 | 40,8539 / 14,2664 (Porta Capuana, ungefähr) | 2,7 km |
+| {afb20664} | −14,6937 / −74,1241 | −14,387 / −73,961 (ungefähr) | 38 km |
 
 ### Grundsatzfragen
 

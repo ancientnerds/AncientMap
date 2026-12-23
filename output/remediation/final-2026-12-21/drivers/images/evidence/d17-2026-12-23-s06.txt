@@ -1,0 +1,8 @@
+Picture stage d17-2026-12-23-s06: Wikimedia Commons searched by the Commons category and the pictures (P18) of the site's
+Wikidata item, the pictures of its Wikipedia articles and its names. A picture counts only when it shows this site,
+is at least 800x300 and carries a free licence; every candidate was looked at up to three times (prefilter, depicts, re-check).
+
+a945d5ef-bbbf-42bd-be5b-27c25eda9df1  Archaeological Site of La Ribera de Algaida (Spain)
+    none_confirmed: 13 candidate(s): 5 prefilter dropped, 8 not depicts
+ff136c0c-2d3a-4621-b27b-294758b9cc4d  Treasury of Cyrene (Greece)
+    none_confirmed: 26 candidate(s): 26 not depicts

@@ -1,0 +1,42 @@
+Cards rewritten and checked in an earlier run of the card lane after the deep check had read the older card: the claim the reader objected to is gone from the live card (read by the orchestrator, 2026-12-23).
+
+## 0b69c962-04ae-4c4a-a624-6398b6f856b1 Roman Temple-Deir El Aachaiyer
+reason: the objected claim is no longer in the card
+objected: A Greek inscription found below this Roman temple records a bench set up under Beeliabos
+live card: A Greek inscription found below this Roman temple, dated to AD 132, names Beeliabos, high priest of the gods of Kiboreia. The temple's planned outer colonnade may never have been built.
+
+## 1e7ec452-34c4-4630-ac4e-e53d0dcbd184 Seri Bahlol
+reason: the objected claim is no longer in the card
+objected: its relics associated with Buddha not yet properly excavated
+live card: Near Takht-i-Bahi lies Seri Bahlol, a small fortified town of the Kushan period, on the UNESCO World Heritage List since 1980. Digs yielded many Buddhist sculptures in schist and stucco.
+
+## 2607b059-3e7c-4eb3-97b2-737e1517c526 Scythian Neapolis
+reason: the objected claim is no longer in the card
+objected: destroyed by the Goths
+live card: On the edge of Simferopol lie the ruins of Scythian Neapolis, centre of Crimea's Scythian tribes. Its sudden destruction left many skeletons under the collapsed buildings.
+
+## 34182e34-cef8-4fe8-bcd0-bb1640be1cec Accua
+reason: the objected claim is no longer in the card
+objected: Quintus Fabius Maximus recovered this small Apulian town from the Carthaginians
+live card: In 214 BC Quintus Fabius Maximus won this small Apulian town back from the Carthaginians. Only Livy mentions Accua, and one translation of his text calls the captured town Aecae instead.
+
+## 38a50d38-0077-4957-ae63-27f5375858d7 Knocknakilla
+reason: the objected claim is no longer in the card
+objected: Its large phallic portal stone now leans.
+live card: In blanket peat high on Musherabeg mountain, the megalithic complex of Knocknakilla is thought to be 3500 years old. By its stone circle a 3.7 metre standing stone now leans heavily.
+
+## ad346943-799d-4c32-8ee0-22593797f59f Pyramid of Djedefre
+reason: the objected claim is no longer in the card
+objected: probably never completed
+live card: At Abu Rawash lie the ruins of the Pyramid of Djedefre, son of Khufu, its chambers set not inside but beneath it, in a pit cut into a natural mound. Whether it was completed is disputed.
+
+## ce4058e7-7631-40ad-beb1-188e3cd27232 Teanum Apulum
+reason: the objected claim is no longer in the card
+objected: a Roman dictator later chose it for his winter quarters
+live card: An ancient town of Apulia that submitted to Rome in 318 BC. Its many coins bear Oscan legends with its pre-Roman name, Teate, and an old bridge over the Fortore still exists.
+
+## eb2c2736-4019-4ef4-8e0d-5e444af09de7 Puy Foradado Dam
+reason: the objected claim is no longer in the card
+objected: an underground conduit probably supplied Roman villas around Los Bañales / It closed off a small natural lake fed by many streams
+live card: Roman arch-gravity dam of the 2nd or 3rd century AD in Aragon, part of the water system of Los Bañales. Its curving wall closed off a small natural lake fed by many local streams.
+

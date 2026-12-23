@@ -4,7 +4,20 @@ Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
 
-## Now (2026-12-23 14:20 UTC)
+## Now (2026-12-23 14:55 UTC)
+
+- **Ranking check (P12)**: `ranks-1` (926 sites, 1,360 sentences), `ranks-2` (35), `ranks-3` (18, no finding) read and imported; sites whose texts were not live then: `ranks-3/LEFT_FOR_4.txt`.
+  Then the ranking statements of the cards written today (runs m, n, p, v3b, v3c, v3d).
+- **Write chain** (each waits for the marker of the one before): texts s, cards m (154), retirement of merge wave `2026-12-23b`, texts s-r1, t, t-r1/u/u-r1/v, cards n (88), the point of Narona
+  (`mechanical/country_point.py`, wave `2026-12-23a`).
+- **Cards** in work: `card-repair-2026-12-23p` (80 sites whose texts o/o-r1 are live), `wb-shorts-v3d-2026-12-23` (22 version-3 cards), `wb-shorts-v3c-2026-12-23` (one check open). After the chain a last run
+  for the cards of the q-r1, s, t, u, v sites and `cards-again-4` (Les Ferreres).
+- **Fields** closed but Narona. **Pictures** closed (stage s06: 4 found, 2 without a free picture).
+- **Trial sample 4** (100 settled sites, `trial-4`) runs; its error classes go into work before the close-out.
+- Mutation sweeps run in the separate checkout `.worktrees/sweep-1223` (remove it at the end: `git worktree remove`).
+- Then: card_stats, export, `static_export_check --curated`, spot check 2 (`goal_status.py draw --n 100 --seed 2`), test suite, `drivers/evidence_audit.py`, owner list, report.
+
+## Earlier (2026-12-23 14:20 UTC)
 
 - **Deep check complete** (pages-2 1,346 texts, pages-3 292 packets), all findings imported. Trial sample 3 (60 sites): 5 with an error, 5 only unclear.
 - **Write chain** (one after the other, each waits for the marker of the one before): texts `wn-2026-12-23-q` (193), merge wave `2026-12-23b` (then `drivers/d13/close_dup.py`),

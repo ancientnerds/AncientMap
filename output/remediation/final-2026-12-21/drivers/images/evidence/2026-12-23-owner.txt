@@ -2,3 +2,6 @@ Picture points that hang on a decision of the owner.
 
 ## d7f5b63f-d9a6-41a4-b491-7ba11aa9cc96 Menhirs of Sardinia
 The record is named after all menhirs of Sardinia, its source page describes the row of Brentoni and its picture names Pranu Muttedu. Which picture is right follows from the place the record is given. Advice: tie it to Brentoni and take a picture of that row.
+
+## add7a025-751a-4335-98f4-8808ccc1221f Brandon Camp
+reason: The picture does show the hillfort (checked against its outline in run served-image-2026-12-23-review7), but where it comes from is not known: the Commons file, author and licence named beside it belong to a painting of 2000 by Alexey Kuripko. A free picture of the site is https://commons.wikimedia.org/wiki/File:A_lidar_view_looking_across_to_Brandon_Camp_Iron_Age_Hillfort_and_Roman_Fort.jpg (used in the English Wikipedia article).
