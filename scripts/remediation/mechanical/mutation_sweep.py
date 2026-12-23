@@ -16228,17 +16228,17 @@ D57_GO_LIVE_CASES: list[Case] = [
     Case(
         "d57 unretire sql: the reason before was the staged one",
         IDENTITY_LANES,
-        '        f"coalesce((SELECT r.new_value = {a}.scope_reason AND r.old_value LIKE "\n'
-        "        f\"{sql_literal(D57_STAGED_PREFIX + '%')} FROM remediation_change_log r \"\n",
-        '        f"coalesce((SELECT r.new_value = {a}.scope_reason FROM remediation_change_log r "\n',
+        '        f"coalesce((SELECT prior.new_value = {a}.scope_reason AND prior.old_value LIKE "\n'
+        "        f\"{sql_literal(D57_STAGED_PREFIX + '%')} FROM remediation_change_log prior \"\n",
+        '        f"coalesce((SELECT prior.new_value = {a}.scope_reason FROM remediation_change_log prior "\n',
         D57_STAGED_SQL,
         UNRETIRE_TESTS,
     ),
     Case(
         "d57 unretire sql: the latest reason row decides",
         IDENTITY_LANES,
-        '        f"AND r.row_pk = CAST({a}.id AS text) ORDER BY r.id DESC LIMIT 1), false)"\n',
-        '        f"AND r.row_pk = CAST({a}.id AS text) ORDER BY r.id LIMIT 1), false)"\n',
+        '        f"AND prior.row_pk = CAST({a}.id AS text) ORDER BY prior.id DESC LIMIT 1), false)"\n',
+        '        f"AND prior.row_pk = CAST({a}.id AS text) ORDER BY prior.id LIMIT 1), false)"\n',
         D57_STAGED_SQL,
         UNRETIRE_TESTS,
     ),

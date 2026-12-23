@@ -75,7 +75,7 @@ def main() -> int:
             mine = [p for p in points if p["aspect"] == aspect]
             status = SL.QU.WRONG if any(p["result"] == "error" for p in mine) else SL.QU.UNCLEAR
             notes = [{"status": SL.QU.WRONG if p["result"] == "error" else SL.QU.UNCLEAR, "why": SL.QU.CONTRADICTED if p["result"] == "error" else SL.QU.HEDGE_LOST,
-                      "claim": p["claim"], "quote": p["quote"], "url": p["url"], "detail": f"{p['detail']} (source: {p['url']})"} for p in mine]  # fmt: skip
+                      "claim": p["claim"], "quote": p["quote"], "url": p["url"], "detail": f"{p['detail']} (source: {p['url']})", **({"proposed": p["proposed"]} if p.get("proposed") else {})} for p in mine]  # fmt: skip
             if aspect == "description":
                 old = {s["n"]: s for s in aspects.get("description", {}).get("sentences", []) if s["status"] != SL.QU.OK}
                 for note in notes:

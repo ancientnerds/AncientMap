@@ -11,5 +11,6 @@ step $C leads --run-dir $RUN --runs-root $RUNS --findings $RUN/DESC.jsonl --out 
 step $C export --run-dir $RUN --handoff $H/$Q-w --wn --sites $RUN/REPLACE.txt --replace $RUN/REPLACE.txt.reasons.jsonl --leads $RUN/LEADS.jsonl
 cp $RUN/REPLACE.txt $RUN/CANDIDATES.txt
 step $PY $D/packets.py pages --run $RUN --second $X/second
+step $PY $D/packets.py cited --run $RUN --live $X/pages-1/SNAPSHOT-1.jsonl
 step $PY $D/packets.py build --run $RUN --handoff $H/$Q-w --group 1
 echo "sites $(wc -l < $RUN/REPLACE.txt)"; wc -c $H/$Q-w-packets/*.txt | awk '{print $1,$2}'

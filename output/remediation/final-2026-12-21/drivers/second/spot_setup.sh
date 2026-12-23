@@ -23,6 +23,7 @@ How to count, strictly and fairly:
 - unclear: two sources of the same weight disagree and our page gives one side as settled, or the source our page names does not carry the claim.
 - ok: a page bears it out. A claim you merely could not find a second time is no finding: write it with result "ok" and the detail "not found again".
 - A point within about 1 km, or anywhere on or in a long or large site; a year inside the band the page shows; a picture of a real part of the site: ok.
+- A picture of a find from this very site (also where a museum keeps it), or a plan, drawing, lidar image or reconstruction of this very site counts as its picture (rule of the map, owner decision D116): ok.
 - The page shows time as a band (before 4500 BC, 4500-3000, 3000-1500, 1500-500, 500 BC-AD 1, AD 1-500, 500-1000, 1000-1500). Where the sources give only
   an epoch word (Neolithic, Bronze Age, Iron Age, Hellenistic, Roman), the band of that epoch's beginning in the region is right, and so is a neighbouring
   band when the epoch's beginning lies near its edge.

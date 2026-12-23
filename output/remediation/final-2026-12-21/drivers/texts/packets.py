@@ -346,7 +346,7 @@ def build(run: Path, handoff: Path, group: int, notes: Path | None) -> dict:
                 parts.append("\nPAGES of this site" + (": THIN - you may search for this site (see above)" if thin else ""))
                 for page in held[sid]["pages"]:
                     if "text" in page and "oldid=" not in page["url"]:
-                        text = page["text"][: 24000 if kind == "v" else 8000 if page.get("second") else 6000 if "en.wikipedia" in page["url"] else 3000]  # a verifier needs every quoted passage
+                        text = page["text"][: 24000 if kind == "v" else 9000 if "\n[... at " in page["text"] else 8000 if page.get("second") else 6000 if "en.wikipedia" in page["url"] else 3000]  # the quoted passages stand at the end of a page's text
                         parts.append(f"--- {page['url']} ({page['chars']} characters)\n{wrapped(text)}")
         text = "\n".join(parts)
         packet = members[0] if group == 1 else f"g{start // group + 1:02d}"

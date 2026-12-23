@@ -4,7 +4,37 @@ Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
 
-## Now (2026-12-23 10:00 UTC)
+## Now (2026-12-23 12:05 UTC)
+
+- **Trial sample 2** (100 sites, `trial-2/`): 11 with an error, 17 only unclear; imported into `second/REVIEW.jsonl`.
+- **P11, the deep check** (`drivers/second/deep_check.py`, run `pages-2`, packets `handoff/pages-2026-12-23b/pNNN`): readers open at least one page our text does not rest on. First stage: the 1,346
+  untouched texts taken from Wikipedia (`ORDER-a.txt`, p001 to p123), workflows deep-check-1/-2. First 187 sites: 25 with an error, 40 only unclear, so the second stage
+  covers every other text too (`ORDER-b.txt` = 516 corrected ones, then lanes N and L): new snapshot after the running write, `--origin written` for N and L.
+- **Points** (`points-1/`): `drivers/geo/articles_points.py` (coordinates of all language articles), `compare_points.py` (against ours, with the registers of our own database), packets g01 to g10 (567
+  sites) and h01, h02 (106 doubtful points with a register entry nearby); answers `points-1/web`, field `proposed`. What is an error goes into field run `2026-12-23j` with the points of the old list.
+- **Pictures** (`pictures-1/`): `drivers/images/commons_facts.py` + `facts_packets.py`, 3,875 pictures in 13 packets; the errors go through the picture lane (part A, `drivers/images/PLAYBOOK.md`).
+- Then: import with `spot_findings.py --spot … --unclear --open-only`, sentence flow C for the texts, card repair, fields, pictures; trial or spot check; close-out.
+- Production write running at this moment: texts k-r1 + l, then cards `card-repair-2026-12-23j`; l-r1 (p4-5008) is judged and waits.
+
+## Earlier (2026-12-23 11:45 UTC)
+
+- **Page check complete**: 4,763 sites read, 382 with an error (443 lines), 282 only unclear (396 lines); all findings imported
+  (`pages-1/IMPORTED.txt`). Many "ok" lines rest on the packet's excerpts, not on a second page (report it).
+- **Texts**: run `wcs-2026-12-23-g` (132) written. In the write: `wcs-2026-12-23-h` (78) with `wn-2026-12-23-j` (27). In work:
+  `wn-...-j-r1` (5 repairs), `wn-...-k` (33: thin texts of h, slips, wrong distances), `wn-...-l` (30: the doubted sentence stood
+  on a page and was kept by the sentence check, so the text is written anew), then `wn-...-m` (`C:/tmp/new/m-also.json`: Demre,
+  Caesar's Camp Bracknell, Umm el-Jimal, Herxheim; only after h is live). `close_kept.py` is not used for g and h.
+- **Fields** `2026-12-23i` (67 sites, 34 values): second check done, one start asked again; then apply, `wd5_wave.sh`, `close_wave.sh`,
+  `close_answers.py`. Nine settled starts closed as confirmed. Next run: Arpa-Uzen b801d712 (43.80779, 68.82868 by silkadv.com).
+- **Cards** `card-repair-2026-12-23j` (99): written after the texts and fields. Then run k: the 96 held ones, the 29 cards that
+  repeat a sentence doubted in the text (`card-twins-1`), and a shorts-v1 run for the version-3 cards.
+- **Evidence files**: a second call of `close_answers.py` had erased `fields/evidence/2026-12-22b.txt` (restored from git; the tool
+  appends now), and a later id round had rewritten `RESULT.jsonl` (68 quotes copied to `drivers/ids/evidence/confirmed-quotes.txt`).
+  `drivers/evidence_audit.py` checks every closing's proof: run it before the end.
+- **Owner list**: `drivers/owner_list/build.py` builds (510 sites); section 13 holds doubted points without a printed better one.
+- After the last wave: trial sample 2, then card_stats, export, `static_export_check --curated`, spot check 2 (seed 2), report.
+
+## Earlier (2026-12-23 10:00 UTC)
 
 - **Page check (P10, `drivers/second/page_check.py`)**: every page held against pages it does not rest on. Stage 1 (320 random
   sites): 35 with an error, 26 only unclear, so the rate behind the failed spot check is in all sites, and the check goes over all

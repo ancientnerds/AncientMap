@@ -1,0 +1,86 @@
+Cards the page check read in the state of 09:24 UTC and that were rewritten (card steps s098, s099) before its finding was filed.
+The finding is about words the live card no longer holds; each pair was read by the orchestrator on 2026-12-23.
+
+## 03f33939-7a7b-49f1-8ed1-99fb54897ae6 Babylonian Theatre
+live card: This Greek theatre in Babylon, mostly of mud brick, was so foreign to Mesopotamian tradition that a new ideogram was created to name it. A Greek inscription found there reports renovation.
+card read: A Greek-style theatre built in Babylon in the era of Alexander the Great, where the city's Greek community met. A Greek inscription of the 2nd century AD records its repair.
+finding: The founding date is not recorded and Alexander's reign is only a possibility (Livius gives it as fact); the card states it as settled, against sentence 2 of our own text. (source: https://de.wikipedia.org/wiki/Theater_von_Babylon)
+reason: the live card no longer makes the statement the finding is about
+
+## 1249652f-d141-4928-84ca-cc5c310111a3 Periano Ghundai
+live card: Called 'Hill of Fairies', this mound on the Zhob River showed great resemblance to the Harappan culture and yielded saucers painted with birds and fish. Local people later destroyed it.
+card read: Called 'Hill of Fairies', this mound along the Zhob River was settled as early as 4300 BC. Excavated in 1924 by Sir Aurel Stein, it showed strong resemblance to the Harappan culture.
+finding: Stein excavated Periano Ghundai in 1927, on the tour he published in 1929, not in 1924. (source: http://ojs.uop.edu.pk/ancientpakistan/article/download/14/10/19)
+reason: the live card no longer makes the statement the finding is about
+
+## 270c2134-0bdc-4874-a038-d1b7c0bd80a4 Romuald's Cave
+live card: Between 32 and 46 m from the entrance of Romuald's Cave, 44 paintings in red pigment cover four panels on its walls, among them a bison and an animal read as either an ibex or a chamois.
+card read: Between 32 and 46 m from the entrance of Romuald's Cave, 44 paintings in red pigment cover four panels on its walls, and among the figures are a bison and an ibex.
+finding: The finders' own abstract names a chamois (divokoza), not an ibex; our description says ibex or chamois, the card gives the ibex as settled. (source: https://hrcak.srce.hr/235875)
+reason: the live card no longer makes the statement the finding is about
+
+## 31b8b0fa-4110-4e2a-b53e-fe2667876579 Iturranduz Dam
+live card: The wall of this buttress dam was only 0.9 m thick, and even its buttresses could not keep it from failing. It is described as Roman, but one engineer dates it to the 19th century.
+card read: A Roman buttress dam system of two structures, one from the 2nd century AD, the other from the 3rd or 4th. Buttresses could not save a dam wall only 0.9 m thick from failure.
+finding: The card gives the Roman date as settled, while the page (and our own text, sentence 4) reports that Moreno Gallo disputes it and dates the dam to the 19th century; the card should say 'described as Roman' or name the dispute. (source: https://eu.wikipedia.org/wiki/Iturranduz_urtegia)
+reason: the live card no longer makes the statement the finding is about
+
+## 44d4554c-4277-46a5-8f07-2de2778750be Acueducto de los Milagros
+live card: The pillars of this Roman aqueduct in Mérida alternate courses of granite and brick, linked by arches at different heights. Arcades up to 25 metres high carried the channel across a valley.
+card read: A Roman aqueduct with pillars of alternating granite and brick courses, 25 metres high, linked by arches at different heights. Its channel from the Proserpina reservoir wound 10 or 11 km.
+finding: The card gives the origin at the Proserpina reservoir and the length as settled, while later studies trace the channel above Proserpina and make it considerably longer; our own text calls the link disputed. (source: https://es.wikipedia.org/wiki/Acueducto_de_los_Milagros)
+reason: the live card no longer makes the statement the finding is about
+
+## 46243017-7de4-4851-8742-5061bc856904 Elborough Hill
+live card: At this possible hillfort in North Somerset, steep slopes, a bank and an outer ditch were recorded in 1935. Farming had almost destroyed the site by 1981, and it is probably gone.
+card read: This oval Iron Age hillfort in North Somerset is defined by a triple bank on the northern side and a double out-turned bank on the southern side.
+finding: The recorded defences are a bank on the east and a bank with outer ditch on the west, with only steep natural slopes on the north and south, as our own text says; the Atlas also calls it only a possible hillfort without dating evidence. (source: https://hillforts.arch.ox.ac.uk/records/EN3982.html)
+reason: the live card no longer makes the statement the finding is about
+
+## 5583b792-3239-4362-a627-1923a30356dc Alvastra Pile-Dwelling
+live card: Built in a mire around 3000 BC, this wooden platform on piles was no everyday home but a place of large-scale rituals. Waterlogged ground preserved apples, charred grain and human bones.
+card read: A pile dwelling built in a spring mire around 3000 BC. It was the seasonal social and religious centre of a tribe that left Funnelbeaker culture objects but Pitted Ware culture pottery.
+finding: Most of the pottery is neither Pitted Ware nor Funnel Beaker but a separate "Pile Dwelling pottery" inspired by both (Browall 2011, quoted by the Swedish History Museum); the card also contradicts sentence 4 of our own text. (source: https://alvastra.historiska.se/archaeological-materials/eroded-pottery/analysing-ceramics/)
+reason: the live card no longer makes the statement the finding is about
+
+## 60ae4c7a-9c8e-49cf-b85b-d49d8022787c Qasr Chbib
+live card: On Mount Hermon, two Roman temples stand one behind the other, the western one partly cut out of the rock. Kevin Butcher suggested this was meant to bring the temples closer to the gods.
+card read: Near the summit of Mount Hermon, the two Roman temples of Qasr Chbib have northern walls carved out of solid bedrock, a design Kevin Butcher suggested brought them closer to the gods.
+finding: The site lies at about 1550 m, just north-east above the village of Arné (1400 m), more than 1200 m below the summit of Hermon (2814 m). (source: https://books.openedition.org/ifpo/1460)
+reason: the live card no longer makes the statement the finding is about
+
+## 62b23da1-7a44-4827-8bdd-bd03ac3157a5 Dalj
+live card: Dalj, called Teutoburgium in Latin, is a village on the Danube near its confluence with the Drava. A Scordisci site here was part of their settlement network around Vinkovci.
+card read: At Dalj in eastern Croatia, rescue excavations in the 1970s and 1980s uncovered a Scordisci site of the late La Tène culture, once part of their settlement network around Vinkovci.
+finding: The rescue excavations of the 1970s and 1980s were at the Bosut settlements around Vinkovci and in Osijek, not at Dalj, a separate Late La Tène site on the Danube. (source: https://www.austriaca.at/0xc1aa5576%200x003437f9.pdf)
+reason: the live card no longer makes the statement the finding is about
+
+## 6c736688-98d7-4c57-bf53-1f4367950131 Le Grand-Pressigny
+live card: At Le Grand-Pressigny, craftsmen made long blades from yellow flint cores nicknamed pounds of butter. In the Final Neolithic, large blades travelled as far as the Alps, Brittany and Holland.
+card read: At Le Grand-Pressigny, carvers struck blades up to 40 cm long from caramel-coloured flint and sent them to the Alps, Brittany and Holland. The mines were active around 3000 BC.
+finding: There were no mines: the knappers took their flint only from weathered surface deposits, as our own text says; it was the workshops that were active around 3000 BC. (source: https://journals.openedition.org/rao/6337)
+reason: the live card no longer makes the statement the finding is about
+
+## 7e88e3ce-568c-4cea-aa71-79713b290df1 Berel Kurgan
+live card: Wooden goat horns topped the masks of some horses buried with harness ornaments. The wooden ornaments were plated in gold and tin, and the animals were buried beside their owners.
+card read: Lavishly decorated horses lay buried next to their owner in these grave mounds. The mounds date from the 5th-3rd century BCE, and they held vast quantities of precious golden jewelry.
+finding: The page on the excavations describes mainly wooden ornaments and dress parts covered with gold foil or tin, and robbed graves with single gold earrings; masses of gold jewellery are named only by the short Wikipedia article. (source: https://archaeology.kz/en/heritages/295-berel-qorymy)
+reason: the live card no longer makes the statement the finding is about
+
+## b801d712-8e04-4b96-86dd-cf1b4bb9db11 Petroglyphs of Arpa-Uzen
+live card: Rock carvings in the Karatau range show pastoral life, rituals, war chariots and freight wagons. By the account given to UNESCO, they were made from the Bronze Age to the early 20th century.
+card read: Over 3,500 petroglyphs on ancient migration routes in the Karatau mountains, the largest collection in southern Kazakhstan. They span from the Late Bronze Age to the early 20th century.
+finding: The UNESCO entry of 2025 counts around 5,000 carvings at Arpaozen; more than 3,500 is the figure of the older tentative-list text. (source: https://whc.unesco.org/en/tentativelists/6912/)
+reason: the live card no longer makes the statement the finding is about
+
+## c5d2dfc5-1a50-4b7c-a3f1-6879aa5b1c67 Castlenalacht Stone Row
+live card: Castlenalacht Stone Row, the largest of over 80 stone rows in south-west Ireland, sets four tall stones in rising height across 13.4 m. Their precise function is unknown.
+card read: Castlenalacht Stone Row, the largest of over 80 stone rows in south-west Ireland, sets four tall stones in rising height across 13.4 m on a Cork hilltop. Their precise function is unknown.
+finding: The national monuments record sets the row in level pasture on the east side of a broad valley, as our own text says; only Wikipedia puts it on a hilltop. (source: https://services-eu1.arcgis.com/HyjXgkV6KGMSF3jt/ArcGIS/rest/services/SMROpenData/FeatureServer/0/query?where=SMRS%3D%27CO096-015----%27&outFields=*&returnGeometry=false&f=json)
+reason: the live card no longer makes the statement the finding is about
+
+## e255c084-20ff-49d1-a93e-883578b94758 Temple of Maharraqa
+live card: Dedicated to Isis and Serapis, this temple was never completed: its columned court was finished, its sanctuary never built. It was relocated in the 1960s because of the Aswan Dam project.
+card read: A Roman-built temple that was never completed or inscribed. It was dismantled and relocated in the 1960s to save it from the rising Aswan Dam waters.
+finding: The temple was never completed, but it does carry a few hieroglyphic and demotic inscriptions and Greek ones left by Roman soldiers, and travellers recorded two relief registers with hieroglyphic captions; say 'never completed and hardly inscribed'. (source: https://de.wikipedia.org/wiki/Tempel_von_Maharraka) The building date is not fixed: English Wikipedia calls the temple Roman-built and perhaps Augustan, German Wikipedia says it is assumed to have been laid out already in the Ptolemaic period. (source: https://de.wikipedia.org/wiki/Tempel_von_Maharraka)
+reason: the live card no longer makes the statement the finding is about

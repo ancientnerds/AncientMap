@@ -137,6 +137,11 @@ def main() -> None:
             continue
         for aspect, path in sorted(found.items()):
             groups[aspect].append(f"| {link} | {where} | {why(sid, path)} |")
+    doubted: dict[str, dict] = {}  # a reader calls the point wrong, and no page prints a better one: closed without a source, still told
+    for path in sorted(LEDGER.parent.glob("*-1*/web/*.jsonl")):
+        for r in rows(path):
+            if r["aspect"] == "location" and r["result"] != "ok" and r["site_id"] in sites and last.get((r["site_id"], "location"), {}).get("outcome") == "no-source":
+                doubted[r["site_id"]] = r
     head = "| Site | Land | Was die Prüfer gefunden haben |\n| --- | --- | --- |"
     out = ["# Owner-Liste des Laufs vom 21. Dezember 2026", ""]
     out += [f"{len(owner):,} sichtbare Sites mit einer offenen Entscheidung. Alles andere ist geschrieben, bestätigt oder nach Recherche ohne Quelle.".replace(",", "."), ""]
@@ -155,6 +160,10 @@ def main() -> None:
         if aspect in groups:
             out += [f"## {number}. {title} ({len(groups[aspect])})", "", head, *groups[aspect], ""]
             number += 1
+    if doubted:
+        out += [f"## {number}. Punkte, an denen ein Prüfer zweifelt und für die keine Seite einen besseren druckt ({len(doubted)})", "", head]
+        out += [f"| {linked(sid[:8])} | {sites[sid]['country']} | {short(doubted[sid]['detail'])} |" for sid in sorted(doubted, key=lambda s: (sites[s]["country"], sites[s]["name"]))] + [""]
+        number += 1
     out += [f"## {number}. Nach Recherche ohne Quelle", ""]
     out += ["Hier hat die Suche nichts Belegbares ergeben, die Felder bleiben leer oder unverändert:", ""]
     out += [f"- {WHAT[a]}: {n}" for a, n in sorted(empty.items(), key=lambda x: -x[1])] + [""]

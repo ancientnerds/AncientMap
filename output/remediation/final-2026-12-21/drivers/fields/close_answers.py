@@ -70,8 +70,12 @@ def main() -> int:
             print(n, *key)
     if args.dry_run:
         return 0
+    if not rows:  # an earlier call closed them all: its evidence and its rows stay as they are
+        print(json.dumps({"rows": 0}))
+        return 0
     evidence.parent.mkdir(exist_ok=True)
-    (ROOT / evidence).write_text("\n\n".join(text) + "\n", encoding="utf-8", newline="\n")
+    with (ROOT / evidence).open("a", encoding="utf-8", newline="\n") as file:  # a second call must not erase what the first one's closings rest on
+        file.write("\n\n".join(text) + "\n\n")
     out = HERE / "closings" / f"fields-answers-{args.run.name}.jsonl"
     (ROOT / out).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
     print(json.dumps({"rows": len(rows), "file": out.as_posix()}))

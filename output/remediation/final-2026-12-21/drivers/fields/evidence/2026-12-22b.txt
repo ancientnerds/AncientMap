@@ -1,1 +1,550 @@
+## 008ecaa5-ce9b-484d-9eb8-0f27659bc91d Phulra Fort - period_start: unresolved (stored None), field_researcher:wd5s-r0-b0025
+reason: The handbook says only that Phulra 'is said to have existed long before the domination of the Vikas' and was repaired later; its inscription of 1166 Hijri belongs to that later palace phase. No founding year, century or period is given.
 
+## 01d20059-dc53-4f51-8669-33dac18f46bb Mezhyrich, Cherkasy Oblast - coordinates: keep (stored '49.625104221430156, 31.431709612452902'), field_researcher:wd5s-r0-b0035
+quote: Latitude: 49.632628N Longitude: 31.426769E
+  at https://www.megalithic.co.uk/article.php?sid=59610
+quote: 49.63257, 31.42677
+  at https://uk.wikipedia.org/wiki/Межиріцька_стоянка
+reason: The Megalithic Portal and the Ukrainian article on the Palaeolithic site give the excavation's point, about 0.9 km from the stored village point and so within the 1 km tolerance.
+second reader (adversarial:adv-r0-p013): confirm: Both pages are about the Palaeolithic mammoth-bone site at Mezhyrich itself and give practically the same point, 49.6326, 31.4268. The stored point lies about 0.9 km from it, in the same village and within the 1 km tolerance, though the quoted point is the more exact one.
+
+## 0286a741-77f2-4148-8e62-487041920281 Cochapata - coordinates: unresolved (stored '-12.863071797717536, -72.69302341782117'), field_researcher:wd5s-r0-b0025
+reason: The only printed point (Wikidata, Spanish Wikipedia: 13°00′25″S 72°33′15″O) has no reference and an earlier check put it about 300 m from the point given for Huayopata district, while a search result places the ruins 17 km from Huyro on the slopes of Cerro Qochapata: it looks like the town's point. The Mincetur record 6917 and its archive copy could not be opened. The stored point is in another part of the province and unsupported too.
+
+## 03ae634b-9c91-450a-89eb-9e9f79bdb726 Soyuqbulaq, Agstafa - coordinates: unresolved (stored '41.322914746520176, 45.265032183163406'), field_researcher:wd5s-r0-b0001
+reason: No page prints degrees for the kurgans. The excavation report says 1 km north of the village; Internet Archaeology 59 (https://intarch.ac.uk/journal/issue59/11/full-text.cfm, Table 1) prints Gauss-Kruger zone 8, Pulkovo 1942: easting 8522375, northing 4578749, which works out to about 41.3426, 45.2661, 2.2 km north of the stored point. The grid tool refuses this grid, so it cannot be quoted as a point; the owner's list should take it.
+
+## 076be159-500d-490f-b804-aea33c1160e9 Inka Tampu, Vilcabamba - coordinates: unresolved (stored '-13.063801415252183, -72.93393563131005'), field_researcher:wd5s-r0-b0025
+reason: Wikidata and the Spanish article print one unreferenced point (13°06′39″S 72°55′44″O), but the inventory texts restated by turismoperuano.com put the ruin on the summit north of Yupanca in the community of Lucma, and nothing read confirms that this point is that summit. The Mincetur record 3631 and its archive copy could not be opened; no other page with a point was found.
+
+## 077ae374-79a5-41ae-9bc0-c547adc3164e Oinochori - period_start: unresolved (stored None), field_researcher:wd5s-r0-b0020
+reason: The English article only says the ruins are thought to be from the Dorian or pre-Dorian city of Dryopis. The village association assumes, without evidence, that the walls predate the Dorians, Elliniko Panorama gives no date, and a Greek search brought no excavation or register page. No page read supports the '5th c. BC' of the import.
+
+## 077ae374-79a5-41ae-9bc0-c547adc3164e Oinochori - coordinates: unresolved (stored '38.70315905400051, 22.35697853885475'), field_researcher:wd5s-r0-b0020
+reason: Every point found (Wikidata, the English, Greek and French articles) is that of the modern village. The ruins lie outside it; Elliniko Panorama and the village association describe the walls without a point, and a Greek search for the fortification brought no register entry.
+
+## 0784c790-17b2-4450-9a95-286c1d9ef2f2 Domus De Janas Torre Argentina - period_start: unresolved (stored None), field_researcher:wd5s-r0-b0021
+reason: No page of this tomb group could be read: the search for the domus de janas of Torre Argentina (Bosa) found only a travel blog that lists the place among some 36 rock-cut tombs of Bosa, and a tourist page on Tentizzos whose host does not resolve. The blog dates the tombs of Bosa in general, to the Ozieri culture or the Copper Age, not this one.
+
+## 0784c790-17b2-4450-9a95-286c1d9ef2f2 Domus De Janas Torre Argentina - source_url: unresolved (stored None), field_researcher:wd5s-r0-b0021
+reason: No page of this tomb group could be read: the search for the domus de janas of Torre Argentina (Bosa) found only a travel blog that lists the place among some 36 rock-cut tombs of Bosa, and a tourist page on Tentizzos whose host does not resolve. Neither is a page about this site; the general article on domus de janas is about the class.
+
+## 0784c790-17b2-4450-9a95-286c1d9ef2f2 Domus De Janas Torre Argentina - source_url: unresolved (stored None), field_researcher:wd5s-r0-b0021
+reason: No page of this tomb group could be read: the search for the domus de janas of Torre Argentina (Bosa) found only a travel blog that lists the place among some 36 rock-cut tombs of Bosa, and a tourist page on Tentizzos whose host does not resolve. Neither is a page about this site; the general article on domus de janas is about the class.
+
+## 095b09bf-61d4-4ac8-9c91-7b7eb9d11aa7 Medmenham Camp - coordinates: keep (stored '51.5540333265163, -0.8380107316120866'), field_researcher:wd5s-r0-b0011
+quote: Longitude: -0.8377002700558026 Latitude: 51.55529408927477
+  at https://hillforts.arch.ox.ac.uk/records/EN3444.html
+reason: The Atlas of Hillforts gives the hillfort's point, 142 m from the stored one.
+second reader (adversarial:adv-r0-p004): confirm: The Atlas record is that of this very hillfort and its point is quoted rightly; the stored point is 142 m from it, within the extent of a fort of about 350 by 300 m.
+
+## 0d938cf2-c77d-4741-83cb-c3413761d2c1 Ivinghoe Beacon - period_start: keep (stored -1000), field_researcher:wd5s-r0-b0010
+quote: this is an early hillfort, constructed in the early 6th century BC
+  at https://hillforts.arch.ox.ac.uk/records/EN3316.html
+reason: The Atlas of Hillforts, after the 1963-5 excavations, dates the construction to the early 6th century BC; its radiocarbon dates point to the late Bronze Age, which is the same bucket.
+second reader (adversarial:adv-r0-p004): confirm: The Atlas of Hillforts dates this fort's construction to the early 6th century BC and reports late Bronze Age radiocarbon dates for its occupation; the stored -1000 and the quoted -600 both lie in 1500-500 BC.
+
+## 0ed41363-8709-42cc-a676-7cb76e3440bf Mitla, Entrance to Tomb 1 - source_url: unresolved (stored None), adversarial:adv-r0-p009
+reason: adversarial reject (round 0, adversarial:adv-r0-p009): The article treats the tombs of Mitla as a group, their typology and the work of Batres; Tomb 1 appears only as one example of a variant beside Tombs 2, 3, 6, 7 and 10 and those of Xaaga and Guirun. It is not a page about this very tomb. | the researcher decided replace 'https://arqueologiamexicana.mx/mexico-antiguo/las-tumbas-de-mitla-y-los-estudios-de-batres' (field_researcher:wd5s-r0-b0024): No page treats Tomb 1 alone. This article of Arqueologia Mexicana is about the tombs of Mitla and describes Tomb 1, its entrance to the south, its column and its date; the Wikipedia article is about the whole of Mitla.
+second reader (adversarial:adv-r0-p009): reject: The article treats the tombs of Mitla as a group, their typology and the work of Batres; Tomb 1 appears only as one example of a variant beside Tombs 2, 3, 6, 7 and 10 and those of Xaaga and Guirun. It is not a page about this very tomb.
+
+## 1203a68d-5c19-4f8e-828f-053129f79a63 Ziari - coordinates: keep (stored '41.71699242192665, 45.74665596783993'), field_researcher:wd5s-r0-b0018
+quote: 41.71694; 45.74667
+  at https://ka.wikipedia.org/wiki/%E1%83%96%E1%83%98%E1%83%90%E1%83%A0%E1%83%98
+reason: The Georgian article on Ziari gives the stored point. It is the village's; the Georgian article on the archaeological sites of Ziari puts the main excavated one, the Lower Palaeolithic workshop Ziari, 0.5 km south of the village, so the point lies within 1 km of it.
+second reader (adversarial:adv-r0-p007): confirm: The Georgian article prints the stored point for Ziari. The Stone Age sites lie in and around the village, and the Georgian article on them puts the main excavated one 0.5 km south of it, so the point stands for the place.
+
+## 12851166-9039-4782-b5e3-98bce8e3ccc7 Temple of Aphrodite, Ancient Cassope - source_url: unresolved (stored None), field_researcher:wd5s-r0-b0020
+reason: One search in Greek and English and the pages listed found no page about the temple itself: ancient-greece.org, the Greek Wikipedia article and the site guide all treat the city of Kassope and give the temple only a passage, and the English article Cassope does not mention it.
+
+## 12851166-9039-4782-b5e3-98bce8e3ccc7 Temple of Aphrodite, Ancient Cassope - source_url: unresolved (stored None), field_researcher:wd5s-r0-b0020
+reason: One search in Greek and English and the pages listed found no page about the temple itself: ancient-greece.org, the Greek Wikipedia article and the site guide all treat the city of Kassope and give the temple only a passage, and the English article Cassope does not mention it.
+
+## 16818a72-af8e-4397-a814-36c1502b27d3 Derventio (Papcastle) - coordinates: keep (stored '54.66999997270271, -3.3807107314209066'), field_researcher:wd5s-r0-b0009
+quote: 54°40'15.240"N, 3°22'57.144"W
+  at https://www.wikidata.org/wiki/Q17650281
+reason: The item of the scheduled Roman forts gives this point, stated in the National Heritage List for England; it is 154 m from the stored point.
+second reader (adversarial:adv-r0-p003): confirm: The item is the scheduled Roman forts at Papcastle; 54°40'15.24"N, 3°22'57.144"W is 54.6709, -3.38254, about 150 m from the stored point, so the stored point holds.
+
+## 174016a6-75a8-416d-b0e5-e316b4f96330 Harold's Stones, Trellech - coordinates: keep (stored '51.74516625788389, -2.7256321892723245'), field_researcher:wd5s-r0-b0035
+quote: 51.742749°N 2.726595°W
+  at https://cy.wikipedia.org/wiki/Meini_Harold
+reason: The Welsh article on the stones gives this point, which agrees with Cadw's easting 349929 northing 205144; it is 0.28 km from the stored point.
+second reader (adversarial:adv-r0-p013): confirm: The Welsh article is about the three stones at Trellech and its point agrees with Cadw's grid position 349929, 205144 for the monument; the stored point is about 0.28 km away.
+
+## 17483f6c-6a12-4652-83e1-e0a2f6665429 Veliki Vetren - period_start: unresolved (stored None), field_researcher:wd5s-r0-b0028
+reason: The tourist guide dates the Celtic fortress on Veliki Vetren to the 2nd century BC but says the oldest traces of life there are of the 5th millennium, so the fortress is not the site's start. An article after M. Stojić's monograph Veliki Vetren (2003) calls the site multi-layered from the Copper Age on, but its text mixes Cyrillic letters into Latin words and no quote from it can be read by the check. No register or scholarly page with the start was found.
+
+## 17483f6c-6a12-4652-83e1-e0a2f6665429 Veliki Vetren - coordinates: unresolved (stored '43.81243894845903, 21.264220340964275'), adversarial:adv-r1-p001
+reason: adversarial reject (round 1, adversarial:adv-r1-p001): The quote is the point of the mountain Juhor from the site's own article, not of the fortress. The infobox prints it beside the highest point, but no page outside that article shows that it is the peak Veliki Vetren or the fortress on it; the mountain a site stands on is no position of the site. | the researcher decided keep '43.812222, 21.264167' (field_researcher:wd5s-r0-b0028): The English article gives this point for the highest point of Juhor, whose peak it names as Veliki Vetren; the tourist guide's history page places the Celtic fortress on the very top of that peak. The point is the stored one.
+second reader (adversarial:adv-r1-p001): reject: The quote is the point of the mountain Juhor from the site's own article, not of the fortress. The infobox prints it beside the highest point, but no page outside that article shows that it is the peak Veliki Vetren or the fortress on it; the mountain a site stands on is no position of the site.
+
+## 1803a375-2b6b-4335-b158-98a371ce8889 Merrivale Prehistoric Settlement - coordinates: unresolved (stored '50.55845673823808, -4.050824900984552'), adversarial:adv-r0-p004
+reason: adversarial reject (round 0, adversarial:adv-r0-p004): The quote puts the monuments at 50.5531, -4.0433; the stored point is 798 m to the north-west, left from the old record of the hamlet of Merrivale, and the monuments lie to the south-east of that hamlet at SX556746. The stored value is not this site's place. | the researcher decided keep '50.553112, -4.043294' (field_researcher:wd5s-r0-b0011): The item gives the site's point, the same that English Heritage prints on its directions page (50.553112, -4.043294), 798 m from the stored one and so within 1 km.
+second reader (adversarial:adv-r0-p004): reject: The quote puts the monuments at 50.5531, -4.0433; the stored point is 798 m to the north-west, left from the old record of the hamlet of Merrivale, and the monuments lie to the south-east of that hamlet at SX556746. The stored value is not this site's place.
+
+## 1b68e8c4-22fd-4e5a-8708-92fb516034f0 The Burgs - period_start: unresolved (stored None), adversarial:adv-r1-p001
+reason: adversarial reject (round 1, adversarial:adv-r1-p001): 'Iron Age' stands only in a passing sentence of the Wikipedia article on the village, with no publication cited there for it. The Atlas of Hillforts calls the fort undated, records no dating evidence and marks its period of activity as unknown, so the start rests on a weak source alone. | the researcher decided replace '-1500' (field_researcher:wd5s-r0-b0013): The article on Bayston Hill calls The Burgs an Iron Age hillfort. The Atlas of Hillforts records no dating evidence for it but does not reject the period; no page gives a year.
+second reader (adversarial:adv-r1-p001): reject: 'Iron Age' stands only in a passing sentence of the Wikipedia article on the village, with no publication cited there for it. The Atlas of Hillforts calls the fort undated, records no dating evidence and marks its period of activity as unknown, so the start rests on a weak source alone.
+
+## 1b68e8c4-22fd-4e5a-8708-92fb516034f0 The Burgs - coordinates: unresolved (stored '52.67284960100919, -2.7654536468878375'), adversarial:adv-r0-p005
+reason: adversarial reject (round 0, adversarial:adv-r0-p005): The Atlas gives the hillfort's own point at the east side of the village; the stored point was taken over from the record of the village Bayston Hill and lies 619 m to the west, outside a fort of about 2.1 ha. The quote supports a replacement, not the stored value. | the researcher decided keep '52.674058, -2.756504' (field_researcher:wd5s-r0-b0013): The Atlas of Hillforts gives a point 0.6 km from the stored one.
+second reader (adversarial:adv-r0-p005): reject: The Atlas gives the hillfort's own point at the east side of the village; the stored point was taken over from the record of the village Bayston Hill and lies 619 m to the west, outside a fort of about 2.1 ha. The quote supports a replacement, not the stored value.
+
+## 1d578399-9992-4c37-ad18-5fba658492c7 Templeborough Roman fort - coordinates: unresolved (stored '53.41883424583169, -1.3879785449910138'), adversarial:adv-r0-p005
+reason: adversarial reject (round 0, adversarial:adv-r0-p005): Both quotes place the fort at about 53.4196, -1.3800, while the stored point is the one the article on the suburb Templeborough prints (53.4187, -1.388), about 530 m west of the fort. The sources support a replacement, not the stored value. | the researcher decided keep '53.419591, -1.380035' (field_researcher:wd5s-r0-b0013): The item of the fort gives a point 0.5 km from the stored one, and the grid reference of Roman Inscriptions of Britain (SK 41301 91600) works out to the same place.
+second reader (adversarial:adv-r0-p005): reject: Both quotes place the fort at about 53.4196, -1.3800, while the stored point is the one the article on the suburb Templeborough prints (53.4187, -1.388), about 530 m west of the fort. The sources support a replacement, not the stored value.
+
+## 1ed5dbae-e0da-47a2-af08-2e46d6fb1e21 Danilo, Croatia - period_start: keep (stored -5000), field_researcher:wd5s-r0-b0004
+quote: current evidence for Danilo Bitinj places occupation at 5300–4800 cal BCE
+  at https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0202807
+reason: The radiocarbon dates of the Neolithic village Danilo Bitinj at Danilo put its occupation at 5300-4800 cal BCE, in the stored band. The article's 4500 BC is an unreferenced date of the Danilo culture, not of the site.
+second reader (adversarial:adv-r0-p001): confirm: The peer-reviewed paper places the occupation of the village Danilo Bitinj at 5300-4800 cal BCE by radiocarbon, which is the stored band. The article's 4500 BC dates the Danilo culture and is unreferenced.
+
+## 221d4702-9626-4430-a71f-d5b70bcb9d4e Naveta de Biniac Occidental - site_type: unresolved (stored 'Necropolis/tombs complex'), field_researcher:wd5s-r0-b0030
+reason: The record now names one single naveta. de.wikipedia calls it a prehistoric 'Grabbau' and menorca.es a 'naveta de enterramiento', so Tomb fits better than the stored Necropolis/tombs complex, but the quote check reads neither word as a tomb, and no page read (also fr.wikipedia, the thesis annex, the BOE declaration of 2015) uses one it accepts. For the owner: Tomb.
+
+## 264ac74e-f5bc-4b73-b28a-c2db99132c50 Wednesbury - period_start: unresolved (stored None), field_researcher:wd5s-r0-b0014
+reason: The Atlas of Hillforts says the site is undated and only suspects that any Iron Age features were destroyed; the ramparts tested proved post-medieval or modern. That dates nothing. Read: the Atlas record and the Wikidata item; no separate search was made.
+
+## 285a2a92-7213-48ca-b4d9-fd157697e096 Coriovallum - period_start: unresolved (stored 1), adversarial:adv-r0-p009
+reason: adversarial reject (round 0, adversarial:adv-r0-p009): The same report does more than name the Augustan period: its coin study puts the start of activity at AD 9-15 and its pottery points to about the beginning of the common era. A stated year goes before a period word, and it lies in the stored bucket 1 - 500 AD, not in 500 BC - 1 AD. | the researcher decided replace '-500' (field_researcher:wd5s-r0-b0024): The heritage agency's report NAR 65 dates the first occupation of Coriovallum to the Augustan period, around the beginning of the common era.
+second reader (adversarial:adv-r0-p009): reject: The same report does more than name the Augustan period: its coin study puts the start of activity at AD 9-15 and its pottery points to about the beginning of the common era. A stated year goes before a period word, and it lies in the stored bucket 1 - 500 AD, not in 500 BC - 1 AD.
+
+## 2caba95a-c797-4e59-bea2-959793b6c6fc Nyons - coordinates: keep (stored '44.360431184125375, 5.1396578237989345'), field_researcher:wd5s-r0-b0017
+quote: 44°21'39"N, 5°8'26"E
+  at https://www.wikidata.org/wiki/Q209810
+reason: The record is the town of Nyons with its ancient remains in the town; its item gives a point 84 m from the stored one.
+second reader (adversarial:adv-r0-p007): confirm: The record is the town of Nyons, and the town's item prints 44°21'39"N, 5°8'26"E, 84 m from the stored point; the ancient remains cited lie in the town, under the church of St-Vincent.
+
+## 2d89e6d4-8fa0-4258-a70a-bc42ad3c47bf Neuchâtel - period_start: unresolved (stored 1011), adversarial:adv-r0-p012
+reason: adversarial reject (round 0, adversarial:adv-r0-p012): 1011 is only the first written mention: the same article's history section says that Rudolph III gave a 'Novum castellum' to his wife in 1011 and that nothing about its location or design is known. French Wikipedia on the castle calls 1011 the first mention and puts the building shortly before; no page dates the town's start to 1011. | the researcher decided keep '1011' (field_researcher:wd5s-r0-b0033): The record names the town of Neuchâtel, which begins with the castle completed in 1011. The Magdalenian camp at Monruz, the Neolithic village of 3571 BC and the Roman baths at Serrières are separate find spots in the later municipal area, not the start of the town.
+second reader (adversarial:adv-r0-p012): reject: 1011 is only the first written mention: the same article's history section says that Rudolph III gave a 'Novum castellum' to his wife in 1011 and that nothing about its location or design is known. French Wikipedia on the castle calls 1011 the first mention and puts the building shortly before; no page dates the town's start to 1011.
+
+## 365696cd-688a-412c-bb9f-66ff88fc7f35 Bulstrode Camp - coordinates: keep (stored '51.58698663962928, -0.5540536469535781'), field_researcher:wd5s-r0-b0007
+quote: Longitude: -0.5658267348435064 Latitude: 51.58221188227065
+  at https://hillforts.arch.ox.ac.uk/records/EN3442.html
+reason: The Atlas of Hillforts gives the camp's point 0.97 km from the stored one, just within the 1 km tolerance; the Atlas point is the better one.
+second reader (adversarial:adv-r0-p002): confirm: The Atlas of Hillforts page is about Bulstrode Camp at Gerrards Cross itself and its point is 0.97 km from the stored one, just inside the 1 km of a keep, although the Atlas point is the more exact one.
+
+## 36778e23-1b9f-4094-a1cb-d3e1272e8d35 Isla de Sacrificios - period_start: unresolved (stored None), field_researcher:wd5s-r0-b0024
+reason: Spanish Wikipedia says the Totonacs used the island for worship in the Postclassic but cites no publication for it, and the Megalithic Portal gives AD 900-1521 for one vessel, not for the site. The INAH photo library entry was throttled (429) and the UNAM article answered 500. The Universidad Veracruzana text gives no date for the island; the other pages give only the visit of 1518.
+
+## 37d8c068-dfb3-4fc5-a99e-a09c4aad18d3 Susupillo - period_start: unresolved (stored None), field_researcher:wd5s-r0-b0025
+reason: No page dates Susupillo itself reliably. Spanish Wikipedia only assigns the Tantamayo complex to the Yarowilca culture; a news article (Infobae) says of the complex as a whole that its buildings are believed to be of the 10th to 14th centuries and in the same text lets the Yarowilca rise after about 1100. The Mincetur record 4143 could not be opened.
+
+## 37d8c068-dfb3-4fc5-a99e-a09c4aad18d3 Susupillo - coordinates: unresolved (stored '-9.399735371306296, -76.68436930252896'), adversarial:adv-r0-p010
+reason: adversarial reject (round 0, adversarial:adv-r0-p010): The stored point is the mountain's own point, not the ruin's. The quoted page puts the ruin 0.96 km west of it, and the article puts the ruin on the northern slope at 9 23 32.4 S, 76 41 33.5 W, about 1.2 km from the stored point; both speak against keeping the stored value. | the researcher decided keep '-9.401503, -76.69291' (field_researcher:wd5s-r0-b0025): The Megalithic Portal gives the ruin's point, 0.96 km west of the stored one, so the stored point counts as sourced. A photograph taken from the ruins (Commons, camera at 9° 24′ 06.32″ S, 76° 41′ 32.32″ W, 4,127 m) supports this point; the one in the Wikipedia article lies 1 km further north. The st
+second reader (adversarial:adv-r0-p010): reject: The stored point is the mountain's own point, not the ruin's. The quoted page puts the ruin 0.96 km west of it, and the article puts the ruin on the northern slope at 9 23 32.4 S, 76 41 33.5 W, about 1.2 km from the stored point; both speak against keeping the stored value.
+
+## 37eecbe3-b8a7-45aa-bde5-7d063a68630e Caska, Croatia - coordinates: keep (stored '44.55065053091611, 14.920243640830568'), field_researcher:wd5s-r0-b0003
+quote: 44°33′02″N 14°55′11″E
+  at https://bs.wikipedia.org/wiki/Caska
+reason: The article of Caska gives a point some 40 m from the stored one. The Roman settlement Cissa lies in the bay at this small hamlet; the pages read describe its remains in Caska inlet and give no separate point for them.
+second reader (adversarial:adv-r0-p001): confirm: The article of Caska, the place the record names, prints 44.55056, 14.91972, some 40 m from the stored point. The Croatian article places the remains of Cissa in the sea directly in front of Caska, so no other place is meant.
+
+## 383a0107-b7f7-4431-a752-590f3c0a42b2 Aartswoud - coordinates: keep (stored '52.74459375520652, 4.953546724280683'), field_researcher:wd5s-r0-b0024
+quote: 52°44'44.376"N, 4°58'1.524"E
+  at https://www.wikidata.org/wiki/Q18813389
+reason: The item of the protected site in Polder De Hooge Weere gives this point, 919 m from the stored one, so within 1 km.
+second reader (adversarial:adv-r0-p009): confirm: The item is the protected archaeological monument in Polder De Hooge Weere at Aartswoud, and 52 44 44.376 N, 4 58 1.524 E converts to 52.74566, 4.96709; the excavation archive's Dutch grid point 126640 528930 falls at the same place. It is within 1 km of the stored point.
+
+## 3d12019c-b7fc-4966-8f9e-c6eab13b6f18 Trepuco - period_start: keep (stored -1500), field_researcher:wd5s-r0-b0032
+quote: around the late 2nd millennium BC (1300-1000 BC)
+  at https://www.menorcatalayotica.info/en/Talayotic_Settlement_of_Trepuco_/10689
+reason: The site's official page gives carbon-14 dates of 1300-1000 BC for a building that preceded the taula enclosure; German Wikipedia puts the settlement's beginnings at 850-550 BC. Both lie in the stored bucket.
+second reader (adversarial:adv-r0-p012): confirm: The site's official page gives carbon-14 dates of 1300-1000 BC for a building of this settlement that was removed for the taula enclosure; that lies in the stored band 1500 - 500 BC.
+
+## 3e634b8b-68d6-4601-80d9-f795a6fa217f Edeta - coordinates: unresolved (stored '39.62603986191441, -0.5941452457570788'), adversarial:adv-r0-p011
+reason: adversarial reject (round 0, adversarial:adv-r0-p011): The quoted point is that of the Iberian city on the hill, but the stored point lies 0.66 km from it and came from the record of the modern town Lliria, whose centre the same page puts about 500 m from the hill. The quote therefore supports 39.620798, -0.597836, not the stored town point. | the researcher decided keep '39.620798, -0.597836' (field_researcher:wd5s-r0-b0030): The article on the hill of ancient Edeta gives a point about 0.66 km from the stored one.
+second reader (adversarial:adv-r0-p011): reject: The quoted point is that of the Iberian city on the hill, but the stored point lies 0.66 km from it and came from the record of the modern town Lliria, whose centre the same page puts about 500 m from the hill. The quote therefore supports 39.620798, -0.597836, not the stored town point.
+
+## 3f40b195-d3cf-422b-b903-9f3d68b62903 Palencia - period_start: unresolved (stored None), field_researcher:wd5s-r0-b0031
+reason: Read: Wikipedia (en, de, es, es Historia de Palencia), the Museo de Palencia page, Sacristan de Lama's El urbanismo vacceo, the Ministry's toponym thesaurus and Romero Carnicero; two searches. They speak of undated pre-Roman settlement under the city and call its origins uncertain; the oldest phase at the cathedral is put about the 1st century AD. The sieges of 151 and 136 BC are events, not a start, and Sacristan places the Pallantia of the conquest-era sources at Palenzuela, not here.
+
+## 3f7e973f-f972-4677-9d02-6ae0b6942fcd Plain of Jars Site 3 - period_start: unresolved (stored -4501), adversarial:adv-r1-p001
+reason: adversarial reject (round 1, adversarial:adv-r1-p001): UNESCO's 500 BCE is a blanket date for all 15 components, not a date of Site 3. The later dating study (PLOS ONE 2021), which counts Site 3 in the same group but did not date it, puts the placing of the jars potentially as early as the late second millennium BC, before the proposed bucket. | the researcher decided replace '-500' (field_researcher:wd5s-r0-b0023): UNESCO dates the 15 component sites of the property, Site 3 among them (components 1587-003 to 1587-007), from 500 BCE; the stored -4501 has no source.
+second reader (adversarial:adv-r1-p001): reject: UNESCO's 500 BCE is a blanket date for all 15 components, not a date of Site 3. The later dating study (PLOS ONE 2021), which counts Site 3 in the same group but did not date it, puts the placing of the jars potentially as early as the late second millennium BC, before the proposed bucket.
+
+## 41aca9cf-1bfc-4ef6-90e2-3de22ff55604 Oddendale Stone Circle - period_start: unresolved (stored None), field_researcher:wd5s-r0-b0011
+reason: The c. 2872-2350 BC date belongs to another monument: the timber circle and ring cairn excavated in 1990 about 0.8 km to the north (Turnbull and Walsh 1997). For the stone circle itself the Oxford Archaeology North Hardendale report only counts it among Neolithic and Bronze Age monuments of the area. 'Bronze Age' stands on the Megalithic Portal, a community page, alone, while Wikishire says Neolithic; Historic England's entry could not be read (403).
+
+## 41aca9cf-1bfc-4ef6-90e2-3de22ff55604 Oddendale Stone Circle - coordinates: unresolved (stored '54.51409339452808, -2.6280214602665466'), adversarial:adv-r0-p005
+reason: adversarial reject (round 0, adversarial:adv-r0-p005): The quoted point is the circle's own (NY59201291), but the stored point under check lies about 0.53 km north of it, at the hamlet of Oddendale, as the researcher says too. The nearest settlement's point is not the position of a small stone circle; the stored value does not match the quote and should be replaced by it. | the researcher decided keep '54.509846, -2.631652' (field_researcher:wd5s-r0-b0011): The Megalithic Portal gives the circle's own point, about 0.53 km from the stored one and so within 1 km; the stored point sits at the hamlet.
+second reader (adversarial:adv-r0-p005): reject: The quoted point is the circle's own (NY59201291), but the stored point under check lies about 0.53 km north of it, at the hamlet of Oddendale, as the researcher says too. The nearest settlement's point is not the position of a small stone circle; the stored value does not match the quote and should be replaced by it.
+
+## 431f09a6-ea26-4a63-9c27-139a9acf4486 Deepcar - coordinates: keep (stored '53.47412768551517, -1.5700000026593532'), field_researcher:wd5s-r0-b0008
+quote: Latitude: 53.478826N Longitude: 1.562999W
+  at https://www.megalithic.co.uk/article.php?sid=18745
+reason: The Megalithic Portal gives the Mesolithic settlement's point (SK291981, matching the excavation's grid reference) about 0.7 km from the stored one, within tolerance.
+second reader (adversarial:adv-r0-p003): confirm: The page is about the Deepcar Mesolithic settlement and its SK291981 matches the grid reference SK 2920 9812 of the excavation; it lies about 0.7 km from the stored point, within the 1 km the check allows.
+
+## 4598fdbb-4025-4bb3-955f-cdd68dae05ba Grzybowa Góra - coordinates: unresolved (stored '51.13120533052312, 20.97198731254192'), field_researcher:wd5s-r0-b0026
+reason: The site is the Rydno complex, about 10 km along the Kamienna valley. The heritage page zabytek.pl, the Polish article Rydno and Boroń's paper on Rydno IV/47 print no point for it or for the hematite mine; the only points found (Wikidata, geoview) are those of the modern village Grzybowa Góra, which decide nothing for the site. One search found no other.
+
+## 45c293d7-6d69-47e5-adec-68b8e1ce6ec0 Çatalat Viranşehir Antik Kent - coordinates: unresolved (stored '36.98943617476909, 39.498067436881286'), field_researcher:wd5s-r0-b0034
+reason: Read: turkiyedegez.com, the German Wikipedia article on the Tektek Dağları and the 2017 Şanlıurfa survey report; one web search. They place Çatalat 16 km from Soğmatar and south of Kasr-ül Benat but print no point for it; the only degrees are those of the whole mountain range.
+
+## 45c293d7-6d69-47e5-adec-68b8e1ce6ec0 Çatalat Viranşehir Antik Kent - period_start: keep (stored 1), field_researcher:wd5s-r0-b0034
+quote: im Dorf Çatalat, gibt es Überreste von Gebäuden aus der römisch-byzantinischen Zeit des 4.–5. Jahrhunderts
+  at https://de.wikipedia.org/wiki/Tektek_Daglari
+reason: The referenced German article dates the ruins at Çatalat itself to the 4th-5th century, as does the stored source page ("IV.-V. yüzyıl"). The start lies in the stored bucket (1 - 500 AD).
+second reader (adversarial:adv-r0-p013): confirm: The passage dates the ruins in the village of Çatalat itself, 16 km from Soğmatar as the stored point is, to the 4th-5th century, and cites a Turkish publication on the Şanlıurfa sites. That start (301) lies in the stored value's band 1 - 500 AD; no earlier or later start is named.
+
+## 4b4a9785-3993-4bc1-91f2-6df76949b100 Laurum - coordinates: keep (stored '52.08345194628636, 4.883429856778545'), field_researcher:wd5s-r0-b0024
+quote: N52 5 9.98 E4 53 2
+  at https://whc.unesco.org/en/list/1631/maps/
+reason: UNESCO's point for the component Woerden-Centrum, the fort, lies about 0.3 km from the stored point.
+second reader (adversarial:adv-r0-p009): confirm: UNESCO's component 1631-013 Woerden-Centrum of the Lower German Limes is the fort area of Laurium; N52 5 9.98 E4 53 2 converts to 52.086106, 4.883889, about 0.3 km from the stored point.
+
+## 57fdae55-1910-4354-b9d3-76d7525c6bc7 Shypyntsi - coordinates: unresolved (stored '48.376809199512955, 25.750288525873092'), field_researcher:wd5s-r0-b0035
+reason: Every point found (Wikidata, the English, German, Polish, Russian and Ukrainian articles, map sites) is that of the modern village of Shypyntsi. The English article puts the Trypillia settlement north of the village without a point, and a search in English and Ukrainian found no coordinates for the settlement itself.
+
+## 6287ace1-7bcd-4b92-91c9-5cc2be238981 Więckowy - coordinates: unresolved (stored '54.06011961834513, 18.387243655048678'), field_researcher:wd5s-r0-b0026
+reason: The heritage register page of the barrow cemetery (zabytek.pl g-290750) names only Więckowy, gmina Skarszewy, and shows no point in its text; the points on Polish and English Wikipedia are those of the village. No page read gives the cemetery's own point; no separate search was made for it.
+
+## 69ebf29c-3073-449e-b99f-bb71f9208189 Alby settlement - coordinates: keep (stored '56.48292588133378, 16.575320712593477'), field_researcher:wd5s-r0-b0032
+quote: 56.489467145736235 16.57636129139455
+  at https://karta.raa.se/geo/arkreg_v1.0/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=arkreg_v1.0:publicerade_lamningar_centrumpunkt&CQL_FILTER=lamningsnummer%3D%27L1958:6118%27&outputFormat=csv&srsName=urn:ogc:def:crs:EPSG::4326
+reason: The national register's point for the settlement (Boplats, L1958:6118) lies 0.73 km from the stored one.
+second reader (adversarial:adv-r0-p012): confirm: The national register's point is for a settlement site (Boplats) at Alby; the Megalithic Portal's own point for the Alby Mesolithic village, 56.49023, 16.57378, lies about 0.2 km from it, so it is this site, 0.73 km from the stored point.
+
+## 6b0c9ab6-58dd-4989-a937-b83a957ef665 Maltepe Tumulus - source_url: unresolved (stored 'https://lostinplovdiv.com/en/articles/archeologists-maltepe-the-highest-tomb-in-europe'), adversarial:adv-r0-p013
+reason: adversarial reject (round 0, adversarial:adv-r0-p013): The file is the nomination dossier for the whole of Pergamon and its landscape; Maltepe is only one short component section (2.a.ix) in it. The page is about the wider area, not this very site, and is no address of an article on it. The stored Plovdiv page is wrong too, but this does not make the dossier the site's own page. | the researcher decided replace 'https://whc.unesco.org/uploads/nominations/1457.pdf' (field_researcher:wd5s-r0-b0034): The stored page is about the Maltepe tumulus near Plovdiv in Bulgaria. The World Heritage nomination treats this mound as component 9 in a section of its own, with a point (39°6'32.60", 27°10'21.50") about 40 m from ours. The file covers all of Pergamon; no page about this mound alone was found.
+second reader (adversarial:adv-r0-p013): reject: The file is the nomination dossier for the whole of Pergamon and its landscape; Maltepe is only one short component section (2.a.ix) in it. The page is about the wider area, not this very site, and is no address of an article on it. The stored Plovdiv page is wrong too, but this does not make the dossier the site's own page.
+
+## 6b808340-302a-4866-9c2d-46391aff4ce3 Tarazona - period_start: keep (stored -500), field_researcher:wd5s-r0-b0031
+quote: Los restos más antiguos de la actual Tarazona datan de fines del siglo I a. C.
+  at https://es.wikipedia.org/wiki/Tarazona
+reason: The oldest remains of the town date from the 1st century BC; Celtiberian Turiasu, minting from the 2nd century BC, is not proven to lie here. Either date falls in the stored bucket.
+second reader (adversarial:adv-r0-p011): confirm: The page dates the oldest remains of present Tarazona to the end of the 1st century BC; the Celtiberian Turiasu that minted from the 2nd century BC may have lain elsewhere, but either start falls in the stored bucket 500 BC - 1 AD.
+
+## 6c0e4341-7f4f-439e-98ed-8d4e95794e76 Amaya, Burgos - period_start: unresolved (stored None), adversarial:adv-r0-p011
+reason: adversarial reject (round 0, adversarial:adv-r0-p011): The quote does put the first stable occupation in the Late Bronze Age, but that period begins in Iberia about 1300 BC, so its band is 1500 - 500 BC (-1500) and not 3000 - 1500 BC. The value -3000 is the wrong conversion; the earlier Bell Beaker presence is called only sporadic. | the researcher decided replace '-3000' (field_researcher:wd5s-r0-b0029): The article reports that the excavations and museum studies set the first stable occupation of the hillfort in the Late Bronze Age, after only a sporadic Bell Beaker presence.
+second reader (adversarial:adv-r0-p011): reject: The quote does put the first stable occupation in the Late Bronze Age, but that period begins in Iberia about 1300 BC, so its band is 1500 - 500 BC (-1500) and not 3000 - 1500 BC. The value -3000 is the wrong conversion; the earlier Bell Beaker presence is called only sporadic.
+
+## 6c736688-98d7-4c57-bf53-1f4367950131 Le Grand-Pressigny - coordinates: keep (stored '46.92124297218708, 0.8036325546263905'), field_researcher:wd5s-r0-b0016
+quote: Lat. 46° 55' 30" N Long. 000° 48' 25" E
+  at http://www.flintsource.net/flint/F_pressigny.html
+reason: FlintSource gives this point for the mining site Le Grand-Pressigny (F12 of the Bochum catalogue), about 490 m from the stored one; the page says it was read off a small-scale map and the flint exposure is at the castle just north of the village centre. The mines lie in and around the village, and no page read gives a more exact point (the Megalithic Portal says their position is unknown).
+second reader (adversarial:adv-r0-p007): confirm: FlintSource gives this point for the flint mining site Le Grand-Pressigny (F12), with a stated imprecision; it lies about 490 m from the stored point, and the page places the flint exposure at the castle directly north of the village centre.
+
+## 6f73b33c-bd37-46f0-9b52-a9bde97574da Alassa - coordinates: keep (stored '34.764351762548266, 32.92753218285328'), field_researcher:wd5s-r0-b0004
+quote: 34.758° N, 32.922° E
+  at https://www.ancientcyprus.com/sites/alassa
+reason: The page on the excavated Late Bronze Age town gives this position, marked approximate. It is 0.87 km from the stored point, which is the modern village's, and so within 1 km.
+second reader (adversarial:adv-r0-p002): confirm: The page is about the excavated Late Bronze Age town at Alassa (Paliotaverna and Pano Mandilaris) and prints its approximate position; the stored point lies about 0.87 km from it, inside the 1 km of a keep.
+
+## 7268effd-38c0-4961-a203-561e19982b1f Waraqayuq - period_start: unresolved (stored None), field_researcher:wd5s-r0-b0026
+reason: The English article and Wikidata name an archaeological site on the northern slope but give no date, period or culture; the Ladin and Chinese articles describe only the mountain, and the linked marefa.org page is about Ollantaytambo and lists the name only. No page read dates the site; no separate web search was made for it.
+
+## 740c492e-c3fb-41ad-8d93-339ff4b24598 Bosporthennis - source_url: unresolved (stored None), adversarial:adv-r0-p002
+reason: adversarial reject (round 0, adversarial:adv-r0-p002): The article is that of the hamlet Bosporthennis, with an item of its own (Q11688673); the record's item Q17641729 is the scheduled courtyard house settlement 440 m south of Bosporthennis Farm Cottage, which the article only describes as one of several antiquities in the hamlet. | the researcher decided replace 'https://en.wikipedia.org/wiki/Bosporthennis' (field_researcher:wd5s-r0-b0006): The English article of this name describes the courtyard house settlement, the beehive hut and the quoit; the register pages refuse a plain request.
+second reader (adversarial:adv-r0-p002): reject: The article is that of the hamlet Bosporthennis, with an item of its own (Q11688673); the record's item Q17641729 is the scheduled courtyard house settlement 440 m south of Bosporthennis Farm Cottage, which the article only describes as one of several antiquities in the hamlet.
+
+## 74e0a41e-6437-4691-b430-35a076358628 Lydney Park Camp - period_start: keep (stored -500), field_researcher:wd5s-r0-b0010
+quote: found promontory fort established in or around 1st century BC with later Romano-British settlement
+  at https://hillforts.arch.ox.ac.uk/records/EN4149.html
+reason: The Atlas dates the promontory fort to in or around the 1st century BC (after Wheeler, shortly before it); both lie in the stored bucket.
+second reader (adversarial:adv-r0-p004): confirm: The Atlas says of this very fort that it was established in or around the 1st century BC, which lies in the stored bucket 500 BC - 1 AD; the temple is later.
+
+## 789a9fa1-5e23-4631-912d-75ce1726bf89 Old Sodbury Camp - coordinates: unresolved (stored '51.54625785773673, -2.351249427910409'), adversarial:adv-r0-p005
+reason: adversarial reject (round 0, adversarial:adv-r0-p005): The Atlas gives the hillfort's own point; the stored point was taken over from the record of the village Little Sodbury and lies 618 m north-west, outside a fort whose interior is about 277 by 190 m. The quote supports a replacement, not the stored value. | the researcher decided keep '51.541739, -2.34604' (field_researcher:wd5s-r0-b0012): The Atlas of Hillforts gives the hillfort's point, 618 m from the stored one.
+second reader (adversarial:adv-r0-p005): reject: The Atlas gives the hillfort's own point; the stored point was taken over from the record of the village Little Sodbury and lies 618 m north-west, outside a fort whose interior is about 277 by 190 m. The quote supports a replacement, not the stored value.
+
+## 7adac3e8-3eef-4c99-a403-e0ef8f6be97e Nether Largie North Cairn, Kilmartin Glen - coordinates: keep (stored '56.133724668944375, -5.486955131328478'), field_researcher:wd5s-r0-b0027
+quote: NR 83095 98471
+  at https://portal.historicenvironment.scot/designation/SM13294
+reason: The scheduled monument record gives the cairn's grid reference, which works out to this point, about 0.56 km from the stored point, so within the 1 km of a keep; the cairn's own point is the better one.
+second reader (adversarial:adv-r0-p010): confirm: The scheduling record of Nether Largie North gives NR 83095 98471 for this cairn; the stored point lies about 0.56 km away, inside the 1 km of a keep, though the cairn's own point is the better one.
+
+## 7c40fd0e-0b13-4b8a-979c-96f11452525f Lempa, Cyprus - coordinates: keep (stored '34.81321412716749, 32.40560923987359'), field_researcher:wd5s-r0-b0004
+quote: 34° 48′ 48″ N, 32° 24′ 21″ O
+  at https://de.wikipedia.org/wiki/Lemba-Lakkous
+reason: The article is about the excavated Chalcolithic settlement Lemba-Lakkous itself, not the village, and its point is 24 m from the stored one.
+second reader (adversarial:adv-r0-p002): confirm: The article is about the excavated settlement Lemba-Lakkous in Paphos District; 34 48 48 N, 32 24 21 E converts to 34.81333, 32.40583, some 25 m from the stored point.
+
+## 7e18e007-0d87-4a66-92fc-1fae8937c8c7 Luoyang - coordinates: unresolved (stored '34.62066769086498, 112.4543629891215'), adversarial:adv-r1-p001
+reason: adversarial reject (round 1, adversarial:adv-r1-p001): The quote is the point of the modern prefecture-level city, not of any of the ancient capitals. The Chinese article on the Sui-Tang Luoyang site, a protected national monument, gives 34.6813, 112.4541, almost 7 km north of the stored point; Wangcheng and Chengzhou lie elsewhere too. | the researcher decided keep '34.6197, 112.4539' (field_researcher:wd5s-r0-b0003): The record is the city of Luoyang as a whole, and its own Wikipedia article gives a point 0.12 km from the stored one. The successive ancient capitals lie at several places in and east of the city, and no page read gives one point for them all; Wikidata's other city point is 5 km off and unsourced b
+second reader (adversarial:adv-r1-p001): reject: The quote is the point of the modern prefecture-level city, not of any of the ancient capitals. The Chinese article on the Sui-Tang Luoyang site, a protected national monument, gives 34.6813, 112.4541, almost 7 km north of the stored point; Wangcheng and Chengzhou lie elsewhere too.
+
+## 81ac6019-eba7-4117-846e-e10dadb4dfe5 Bema - period_start: unresolved (stored None), field_researcher:wd5s-r0-b0018
+reason: It stays open which bema this record means: the stored point lies about 20 m from the Stoa of Attalos in the Athenian Agora, about 600 m from the Pnyx, while the name comes from the general article on the speaker's platform and the picture shows the Pnyx. The pages read date the building periods of the Pnyx, not a platform at the stored point.
+
+## 81ac6019-eba7-4117-846e-e10dadb4dfe5 Bema - site_type: unresolved (stored None), field_researcher:wd5s-r0-b0018
+reason: It stays open which bema this record means: the stored point lies about 20 m from the Stoa of Attalos in the Athenian Agora, about 600 m from the Pnyx, while the name comes from the general article on the speaker's platform and the picture shows the Pnyx. The pages read describe the platform on the Pnyx as a stone speaker's platform; none describes one at the stored point, and none uses a word of a canonical type.
+
+## 81ac6019-eba7-4117-846e-e10dadb4dfe5 Bema - source_url: unresolved (stored None), field_researcher:wd5s-r0-b0018
+reason: It stays open which bema this record means: the stored point lies about 20 m from the Stoa of Attalos in the Athenian Agora, about 600 m from the Pnyx, while the name comes from the general article on the speaker's platform and the picture shows the Pnyx. No page about this very site was found: those read are about the Pnyx as a whole or about the bema as a kind of structure.
+
+## 81ac6019-eba7-4117-846e-e10dadb4dfe5 Bema - coordinates: unresolved (stored '37.97538021653319, 23.724239858320697'), field_researcher:wd5s-r0-b0018
+reason: It stays open which bema this record means: the stored point lies about 20 m from the Stoa of Attalos in the Athenian Agora, about 600 m from the Pnyx, while the name comes from the general article on the speaker's platform and the picture shows the Pnyx. The pages read (ToposText, Madain Project, Wikipedia on the Pnyx) give a point for the Pnyx only.
+
+## 81ac6019-eba7-4117-846e-e10dadb4dfe5 Bema - source_url: unresolved (stored None), field_researcher:wd5s-r0-b0018
+reason: It stays open which bema this record means: the stored point lies about 20 m from the Stoa of Attalos in the Athenian Agora, about 600 m from the Pnyx, while the name comes from the general article on the speaker's platform and the picture shows the Pnyx. No page about this very site was found: those read are about the Pnyx as a whole or about the bema as a kind of structure.
+
+## 820ff35d-d611-4865-b4e3-27e09843aa9a Banoštor - period_start: unresolved (stored None), adversarial:adv-r1-p001
+reason: adversarial reject (round 1, adversarial:adv-r1-p001): The quotes date excavated houses to the 1st-4th centuries AD, not the start of the settlement. The researcher's own second source says that the place began as a Celtic or partly Celtic settlement, which is a beginning before the Roman houses and so before the proposed bucket. | the researcher decided replace '1' (field_researcher:wd5s-r0-b0027): The Princeton Encyclopedia of Classical Sites reports the excavations of 1965 and 1970-71: the earliest dated remains are houses of the 1st c. AD. An earlier Celtic settlement is only inferred from the name (EBSCO) or stated without a cited publication (Wikipedia, after 279 BC), so no usable source 
+second reader (adversarial:adv-r1-p001): reject: The quotes date excavated houses to the 1st-4th centuries AD, not the start of the settlement. The researcher's own second source says that the place began as a Celtic or partly Celtic settlement, which is a beginning before the Roman houses and so before the proposed bucket.
+
+## 820ff35d-d611-4865-b4e3-27e09843aa9a Banoštor - coordinates: keep (stored '45.21683294000714, 19.61660232384529'), field_researcher:wd5s-r0-b0027
+quote: 45°12′50.71″N 19°36′46.15″E
+  at https://it.wikipedia.org/wiki/Bano%C5%A1tor
+reason: The Italian article on Banoštor gives this point, about 0.43 km from the stored one, and places the ancient Malata/Bononia on the spot of the present village. Pleiades' own point for the ancient place Malata (45.211899, 19.614221, place 207261, read as JSON) lies about 0.6 km from the stored point and agrees.
+second reader (adversarial:adv-r1-p001): confirm: The Princeton Encyclopedia identifies the excavated fortress Bononia-Malata with Banoštor itself, and the quoted point is Banoštor's, about 0.4 km from the stored one. Pleiades' point for the ancient Malata, a source outside Wikipedia, lies about 0.6 km from the stored point and agrees at this precision.
+
+## 85ee60a8-9452-4359-89a6-3a937c5523d8 Bela Reka, Šabac - coordinates: unresolved (stored '44.649041526468565, 19.488686198680774'), field_researcher:wd5s-r0-b0027
+reason: The Oxford hoard record (CHRE 2806) prints 44.6483 / 19.4886 but says itself that the point is centred on the village; the find spot Crkvina with the villa rustica is not located by it. One search for Crkvina at Bela Reka found no page with a point of the site.
+
+## 871fbe6a-2eb0-4d28-b2bf-1a58d9e5766c Naulochus - coordinates: keep (stored '42.81687915934389, 27.88323673720971'), field_researcher:wd5s-r0-b0002
+quote: 42°48'59.8"N, 27°52'59.9"E
+  at https://www.wikidata.org/wiki/Q136325291
+reason: The item of ancient Naulochus gives a point 31 m from the stored one; Pleiades places it at the same spot.
+second reader (adversarial:adv-r0-p001): confirm: The item of ancient Naulochus prints 42 48 59.8 N, 27 52 59.9 E, that is 42.8166, 27.8833, some 30 m from the stored point; Pleiades places Naulochus at the same spot.
+
+## 894e8180-b166-4986-b273-ea719c7c3a34 Hill-Fort at St. Dennis - coordinates: keep (stored '50.38301365411703, -4.88294635866666'), field_researcher:wd5s-r0-b0009
+quote: SW 95055830
+  at https://cornisharchaeology.org.uk/app/uploads/cas-journal/articles/public/ca-4-0036-the-hill-fort-at-st-dennis.pdf
+reason: Thomas gives the grid reference of the church that stands inside the hill-fort; it works out to a point 0.66 km from the stored one.
+second reader (adversarial:adv-r0-p003): confirm: Thomas's paper is on this hill-fort and SW 95055830 is the church that stands inside it; the point lies about 0.66 km north of the stored one, within the 1 km the check allows.
+
+## 89a2046e-296d-444b-9eb6-4e644f0deeb5 Acropolis of Tlos - source_url: unresolved (stored None), adversarial:adv-r0-p012
+reason: adversarial reject (round 0, adversarial:adv-r0-p012): The article is about the whole ancient city of Tlos, with stadium, baths, theatre and tombs; the acropolis is one short section of it. The record names only the acropolis, so the page is about the town the site lies in, and the researcher found no page about the acropolis itself. | the researcher decided replace 'https://en.wikipedia.org/wiki/Tlos' (field_researcher:wd5s-r0-b0033): No page about the acropolis alone was found. The English Wikipedia article on Tlos, a name on record for this entry, describes the acropolis in a section of its own (palace, Lycian wall, Ottoman fort, rock tombs) and is the best page for it.
+second reader (adversarial:adv-r0-p012): reject: The article is about the whole ancient city of Tlos, with stadium, baths, theatre and tombs; the acropolis is one short section of it. The record names only the acropolis, so the page is about the town the site lies in, and the researcher found no page about the acropolis itself.
+
+## 89be3bc4-f58c-4641-b56d-fb76041392f8 Beckfoot Roman Fort - coordinates: keep (stored '54.833505021333245, -3.413042917918265'), field_researcher:wd5s-r0-b0006
+quote: 54°49'34.320"N, 3°25'5.988"W
+  at https://www.wikidata.org/wiki/Q17642650
+reason: The fort's item, after the National Heritage List for England, gives a point 0.88 km from the stored one, inside the 1 km of a keep; the source's point is the more exact one.
+second reader (adversarial:adv-r0-p002): confirm: The item is the scheduled Roman fort at Beckfoot (1007170, NY0897448851) and its point 54.8262, -3.41833 lies about 0.88 km from the stored one, inside the 1 km of a keep.
+
+## 8b78f040-2e72-4754-b3e1-0b78a4e970c0 Gevninge - coordinates: keep (stored '55.645108953598324, 11.95698731281979'), field_researcher:wd5s-r0-b0005
+quote: 55°38′43″N 11°57′26″E
+  at https://es.wikipedia.org/wiki/Gevninge
+reason: The record is Gevninge itself, the settlement with its Iron Age and Viking Age finds; the article's point for it is a few dozen metres from the stored one. No page read gives a separate point for the excavated finds.
+second reader (adversarial:adv-r0-p002): confirm: The record is Gevninge itself in Lejre Municipality, the page is about that very place, and its point is a few dozen metres from the stored one.
+
+## 8df1e714-b5bb-4d4b-846b-71cdf7cb3d21 Tsitsamuri - coordinates: unresolved (stored '41.860833271243656, 44.73253218319073'), adversarial:adv-r1-p001
+reason: adversarial reject (round 1, adversarial:adv-r1-p001): The quote is the point of an item classed as a village, imported from Wikipedia. The ancient place is the acropolis that the article puts near Tsitsamuri, not in it, and no page read locates it at this point; the position of the nearest village is not that of the site. | the researcher decided keep '41.860833, 44.7325' (field_researcher:wd5s-r0-b0017): The item of Tsitsamuri gives the stored point. It is the village's; the Greek article, which calls Tsitsamuri a village and an archaeological place, heads with a point some 450 m away. No page read gives a separate point for the acropolis.
+second reader (adversarial:adv-r1-p001): reject: The quote is the point of an item classed as a village, imported from Wikipedia. The ancient place is the acropolis that the article puts near Tsitsamuri, not in it, and no page read locates it at this point; the position of the nearest village is not that of the site.
+
+## 9064eade-4e85-43d6-a640-653866a2a59d Pierre Levée - coordinates: unresolved (stored '48.85983510805066, 0.005886941244326923'), adversarial:adv-r0-p007
+reason: adversarial reject (round 0, adversarial:adv-r0-p007): The stored point is the village's, about 740 m from the dolmen. The item and the French article both print the dolmen's own point, 48.855, -0.0011, so the quote speaks for replacing the stored value, not for keeping it. | the researcher decided keep '48.855, -0.0011' (field_researcher:wd5s-r0-b0017): The item of this dolmen gives its point (its French article the same) about 740 m from the stored one, inside the 1 km of a keep; the stored point is the village's, the value here is the dolmen's.
+second reader (adversarial:adv-r0-p007): reject: The stored point is the village's, about 740 m from the dolmen. The item and the French article both print the dolmen's own point, 48.855, -0.0011, so the quote speaks for replacing the stored value, not for keeping it.
+
+## 917cd017-9d91-4c24-a8e2-1af2f6d04c1e Cave 20 - Pandavleni Caves - source_url: unresolved (stored None), adversarial:adv-r0-p008
+reason: adversarial reject (round 0, adversarial:adv-r0-p008): The article is about the whole complex of twenty-four caves at Nashik, with its own point and item for the group; Cave 20 is only one section of it. The page is therefore not about the single cave this record names. | the researcher decided replace 'https://en.wikipedia.org/wiki/Nasik_Caves' (field_researcher:wd5s-r0-b0021): The article treats the cave group the record is named after and has a section of its own on Cave No. 20, its hall, date and inscription. None of the pages read is about Cave 20 alone, and this one treats it in most detail.
+second reader (adversarial:adv-r0-p008): reject: The article is about the whole complex of twenty-four caves at Nashik, with its own point and item for the group; Cave 20 is only one section of it. The page is therefore not about the single cave this record names.
+
+## 97a2bde9-0352-465a-94ca-745bcec77e7d Dobrovody - coordinates: unresolved (stored '48.766245434286375, 30.389711468223705'), field_researcher:wd5s-r0-b0035
+reason: The French and Russian articles on the site print 48°45′58″N 30°23′23″E, which is exactly the point the Ukrainian article gives for the modern village; Wikidata's and the Spanish article's 49.72, 25.63 lies 361 km away at another place. Zavalii 2023 (SCIRP) puts the settlement on the western edge of the village, west of a small river, without a point. A search found only one non-scholarly page (mysteria.co, 48.739, 30.381), which calls its own point adjusted and lies 3 km south, against that description. No reliable source gives the settlement's own point.
+
+## 9977d351-4c1a-465f-8928-f84c3a67248f Han Underground City - period_start: unresolved (stored 1), field_researcher:wd5s-r0-b0034
+reason: The stored 1 looks wrong, but no quotable passage states the better year in a form the check reads. The 1st century AD dates the graves of the necropolis (kulturportali.gov.tr, eskisehir.ktb.gov.tr), not the galleries. On arkeofili.com the excavation's adviser A. Oğuz Alp puts the galleries at about the 7th to 9th centuries, against the Arab raids ("yaklaşık olarak 7. ila 9. yüzyıllar arasında"), which would be 601; the culture directorate's page calls them Byzantine and says no record dates them. The check reads only the 9th century in that sentence, and 801 is not the start the source gives.
+
+## 9ad64db8-ba14-45f4-b565-7bf2c29db1f1 Maidanetske - coordinates: unresolved (stored '48.81014834790942, 30.70034217007728'), field_researcher:wd5s-r0-b0035
+reason: The sources that name a point for the mega-site contradict each other: Wikidata has 48.838611, 30.692222 (3.2 km north of the stored village point), while two chapters of From Ros to Prut print 48°48′N, 30°38′E (over 4 km west of it). The Ukrainian article and Zavalii 2023 put the site on the northern outskirts of the village, west of the Talianka river, without a point. The Kiel project page and Hofmann et al. 2019 (PLOS One) print no point either, and a search found none, so neither can be chosen.
+
+## 9b5751dd-d54e-4e8a-b4c0-7b4dc2a863c7 Kameishi - period_start: unresolved (stored 600), field_researcher:wd5s-r0-b0022
+reason: The Asuka Historical Museum's page (asukanet.gr.jp/ASUKA2/ASUKAISI/kameisi.html) dates the stone to the 7th century, which supports the stored 600, but only as the Japanese figure for 7th century, which the quote check does not read as a date. Japanese Wikipedia calls the date unknown and lists theories; the English pages read give none. No readable reliable source was found, and none contradicts the stored value.
+
+## 9c3e1746-6da1-412c-aeb3-eb61cb3cafbb Qalagah - coordinates: unresolved (stored '40.717066348722845, 47.93251072546105'), field_researcher:wd5s-r0-b0001
+reason: The Azerbaijani article and the state heritage page describe the ancient settlement as near the village without a point for it; the heritage page's point is that of the church. A search found only the modern village's coordinates.
+
+## a25850c8-b73b-4eed-9eff-8fc6dc28ff73 Louisville - source_url: keep (stored 'https://www.barpublishing.com/book/classic-maya-polychrome-stucco-sculptures-from-louisville-belize/'), field_researcher:wd5s-r0-b0002
+quote: This work presents archaeological data assembled at the ancient Maya site of Louisville in northern Belize.
+  at https://www.barpublishing.com/book/classic-maya-polychrome-stucco-sculptures-from-louisville-belize/
+reason: The publisher's page of the excavation monograph is about the Maya site itself and summarises the work there; the Wikipedia article is mainly about the modern village.
+second reader (adversarial:adv-r0-p001): confirm: The publisher's page of the monograph is about the ancient Maya site of Louisville in northern Belize and summarises the survey and excavation there; the English Wikipedia article is mainly about the modern village.
+
+## a29a678a-721c-48ae-9d1d-02fdda6c4aa5 Wall Hills Camp - coordinates: unresolved (stored '52.234151098920606, -2.556053646914522'), adversarial:adv-r0-p006
+reason: adversarial reject (round 0, adversarial:adv-r0-p006): The quoted point is the hillfort's, but the stored point lies 869 m west of it and is the one of the former record, Thornbury village; the village article puts the camp nine hundred metres east of the village. It should be replaced by 52.235221, -2.543416. | the researcher decided keep '52.235221, -2.543416' (field_researcher:wd5s-r0-b0014): The Gazetteer of British Place Names gives the hillfort a point 0.9 km from the stored one.
+second reader (adversarial:adv-r0-p006): reject: The quoted point is the hillfort's, but the stored point lies 869 m west of it and is the one of the former record, Thornbury village; the village article puts the camp nine hundred metres east of the village. It should be replaced by 52.235221, -2.543416.
+
+## a4b56463-b8e7-48af-80d0-c01b5c9caba9 Karchaghbyur - coordinates: unresolved (stored '40.173879418161455, 45.58224791451196'), field_researcher:wd5s-r0-b0001
+reason: Wikidata and the Wikipedia articles give only the modern village's point (40.1639, 45.5722), 1.4 km away. No source read gives the walled settlement's own position; the search named the Rediscovering Armenia guide (no coordinates seen) and the survey by Parmegiani and Poscolieri (CAA 1998), whose file could not be loaded.
+
+## a7afa2f1-87c5-4fa8-ab8f-0e86d714a8f8 Dorn, Gloucestershire - coordinates: keep (stored '52.00413206654878, -1.7020107315849693'), field_researcher:wd5s-r0-b0009
+quote: 52°0'8.280"N, 1°42'6.120"W
+  at https://www.wikidata.org/wiki/Q17675616
+reason: The item is the scheduled Roman small town itself, not the hamlet; its point, stated in the National Heritage List for England, is 205 m from the stored point.
+second reader (adversarial:adv-r0-p003): confirm: The item is the scheduled Roman small town at Dorn, not the hamlet; 52°0'8.28"N, 1°42'6.12"W is 52.0023, -1.7017, about 200 m from the stored point, so the stored point holds.
+
+## a85f5309-ddd4-445e-b447-75f1cb48c76b Gortyn - period_start: unresolved (stored -4500), field_researcher:wd5s-r0-b0018
+reason: The sources conflict and the scholarly ones could not be read. The 7000 BC of the review is an unsourced sentence about the area in the article on the municipality; the Greek article gives both about 3000 BC and 7000 BC; the English article on the ancient town says only Neolithic, and the French School's chronicle entry gives no Neolithic date. The study of the Haghios Ioannis hill (late fourth millennium BC, on record) sits behind a bot check and the ministry's page (end of the Neolithic, 3000 BC, on record) did not answer. A bare Neolithic would move the site to an earlier band against that study. Searched twice.
+
+## ace74343-3a13-4391-bc13-46a9907f197f Marcham/Frilford - coordinates: unresolved (stored '51.671166315751954, -1.3620107316050447'), adversarial:adv-r0-p004
+reason: adversarial reject (round 0, adversarial:adv-r0-p004): The quote gives the excavated site at 51.6627, -1.36647, but the stored point is 0.99 km north of it and is, as the researcher says, the village of Frilford left from the old record; the stored value is therefore the nearest village and not this site. | the researcher decided keep '51.6627, -1.36647' (field_researcher:wd5s-r0-b0010): The item is the excavated site south-east of the Noah's Ark Inn; its point, stated in the National Heritage List for England, is 0.99 km from the stored point, just within the limit. The stored point is the village of Frilford, so the source's point would be the better one.
+second reader (adversarial:adv-r0-p004): reject: The quote gives the excavated site at 51.6627, -1.36647, but the stored point is 0.99 km north of it and is, as the researcher says, the village of Frilford left from the old record; the stored value is therefore the nearest village and not this site.
+
+## ace74343-3a13-4391-bc13-46a9907f197f Marcham/Frilford - site_type: keep (stored 'City/town/settlement'), field_researcher:wd5s-r0-b0010
+quote: an Iron Age settlement and ritual complex overlain by a Romano-British temple
+  at https://www.arch.ox.ac.uk/vale-and-ridgeway-project
+reason: The excavators describe an Iron Age settlement and ritual complex under a later Romano-British temple; the site began as a settlement, so the stored type is described.
+second reader (adversarial:adv-r0-p004): confirm: The Oxford project page describes this very site as an Iron Age settlement and ritual complex under a later Romano-British temple; the 1937-8 excavators also call its first phase an open village, so the stored type is stated.
+
+## ad16f637-fa0c-4920-bfae-7a53dee2593a Tal-Barrani - period_start: unresolved (stored None), field_researcher:wd5s-r0-b0023
+reason: Wikipedia calls the tombs at Tal-Hotba Punic without a year, and the period list holds no Punic. The heritage group Wirt iz-Zejtun only repeats a newspaper line that most tombs could date as far back as 600 BC, an earliest limit and not a date; the study by Pace, Cutajar et al. 2012, said in search results to call the cluster Roman, could not be read (403). One web search found no other date.
+
+## ae9f040d-018b-40cf-948e-5b95b4604fb5 Al-Rabba Roman and Byzantine Ruins - period_start: unresolved (stored 1), field_researcher:wd5s-r0-b0022
+reason: No reliable page read states when the town began. The Princeton Encyclopedia says only that the first settlement of the Roman period was by the Nabateans, on the site of biblical Ir Moab; Wikipedia has it conquered by Alexander Jannaeus, so it existed before 1 AD. The one clear founding statement (built by the Nabataeans) stands in a ChatGPT introduction on deadseaquake.info and is no source. The standing temple is late Roman, which dates a building and not the start.
+
+## af65dcac-14b8-4dcc-802f-183c9fbf5db8 Martinhoe Castle (Roman signal station) - coordinates: unresolved (stored '51.22174108264611, -3.909864375811358'), adversarial:adv-r0-p004
+reason: adversarial reject (round 0, adversarial:adv-r0-p004): The quote puts the fortlet at 51.2275, -3.91605 above the coast; the stored point is 772 m inland to the south-east, left from the old record of the village of Martinhoe, and the fortlet lies to the north west of that village. The stored value is not this site's place. | the researcher decided keep '51.2275, -3.91605' (field_researcher:wd5s-r0-b0010): The item is the scheduled Roman signal station; its point, stated in the National Heritage List for England, is 772 m from the stored one.
+second reader (adversarial:adv-r0-p004): reject: The quote puts the fortlet at 51.2275, -3.91605 above the coast; the stored point is 772 m inland to the south-east, left from the old record of the village of Martinhoe, and the fortlet lies to the north west of that village. The stored value is not this site's place.
+
+## b05b08cb-d006-40fb-8488-325f3a94bba0 Nitriansky Hrádok - coordinates: keep (stored '48.06930288893798, 18.204765112362992'), field_researcher:wd5s-r0-b0028
+quote: 48.067670; 18.210322
+  at https://sk.wikipedia.org/wiki/Z%C3%A1me%C4%8Dek
+quote: Latitude: 48.068241N Longitude: 18.209765E
+  at https://www.megalithic.co.uk/article.php?sid=46207
+reason: The Slovak article on the tell Zámeček itself gives this point, about 0.45 km from the stored one; the Megalithic Portal's point for the settlement lies some 80 m from it.
+second reader (adversarial:adv-r0-p010): confirm: The Slovak article on the tell Zámeček itself and the Megalithic Portal's record of the settlement give points about 80 m apart; the stored point lies about 0.45 km away, inside the 1 km of a keep.
+
+## b06e5cec-35e1-409c-aff9-ed4bfcd30556 Dilmun Burial Mounds - A'ali West Burial Mound Field - source_url: unresolved (stored None), adversarial:adv-r0-p001
+reason: adversarial reject (round 0, adversarial:adv-r0-p001): The document is the nomination file for the whole serial property 'Dilmun Burial Mounds' with all its fields and the royal mounds; A'ali West is one component with a chapter in it. It is not a page about this very site. | the researcher decided replace 'https://whc.unesco.org/document/166288' (field_researcher:wd5s-r0-b0002): No Wikipedia article or page of its own exists for this field. The nomination file of the World Heritage property describes it in chapters of its own (boundaries, 723 mounds, description, conservation) and is the scholarly source for this component.
+second reader (adversarial:adv-r0-p001): reject: The document is the nomination file for the whole serial property 'Dilmun Burial Mounds' with all its fields and the royal mounds; A'ali West is one component with a chapter in it. It is not a page about this very site.
+
+## b11e591e-1f4c-4850-a7af-b5a13bc499cc Dispilio - coordinates: keep (stored '40.48071878393064, 21.28744635243415'), field_researcher:wd5s-r0-b0018
+quote: 40°29'7.710"N, 21°17'31.945"E
+  at https://www.wikidata.org/wiki/Q27243667
+reason: The item of the Neolithic lakeside settlement gives its point about 670 m from the stored one, inside the 1 km of a keep; the stored point is the village's, the value here is the settlement's.
+second reader (adversarial:adv-r0-p008): confirm: The item is the Neolithic lakeside settlement at Dispilio itself; 40°29'7.710"N, 21°17'31.945"E converts to 40.485475, 21.292207, and the stored point lies about 670 m away, within the 1 km of a keep.
+
+## b4357b01-a483-4b2b-b667-68e0a6e6f500 Gradište Archaeological Site, Iđoš - coordinates: unresolved (stored '45.824045878670304, 20.309732925729605'), field_researcher:wd5s-r0-b0028
+reason: No readable page prints the site's point: the Serbian article and the Wikidata item have none, and the open excavation paper (IANSA 2017) only places the site 6 km northwest of Kikinda. A search summary attributes a UTM position (34T 452536 E, 5077885 N, about 7 km from the stored point) to the 2014 season report, but ResearchGate, Academia and Taylor & Francis refused the request, so it could not be read or quoted.
+
+## b803b66a-768d-4040-bdac-6176611241da Horgen - coordinates: keep (stored '47.2609716147678, 8.597542912317193'), field_researcher:wd5s-r0-b0033
+quote: 47°15′39″N 8°35′51″E
+  at https://es.wikipedia.org/wiki/Horgen
+reason: The record names Horgen, the town on Lake Zurich, and its article gives this point, 16 m from the stored one. No page read gives a separate point for the lakeside station Horgen-Scheller, which lies in the same place.
+second reader (adversarial:adv-r0-p012): confirm: The record names the town of Horgen, and the article on Horgen prints 47 15 39 N, 8 35 51 E, which is 47.26083, 8.5975, 16 m from the stored point.
+
+## c54b1f6c-0870-401c-8857-5b4aac198056 Bakka Roman Temple - coordinates: unresolved (stored '33.56982467287783, 35.9140102202399'), field_researcher:wd5s-r0-b0023
+reason: The only point found is the village's in the English Wikipedia article Bakka, Lebanon (33.593334, 35.924442), 2.8 km from the stored point; it is given for the village, not the temple. The Archiqoo, LebanonUntravelled and Temples of Mount Hermon pages print no point for the temple; the UNESCO tentative-list page read does not name Bakka; one web search found no other point.
+
+## c62411bd-d3cb-4d12-af56-39488288dd40 Amsa-dong Prehistoric Site - coordinates: keep (stored '37.56065596414981, 127.13026754065164'), field_researcher:wd5s-r0-b0028
+quote: 37° 33′ 37.7″ N, 127° 07′ 48.5″ E
+  at https://commons.wikimedia.org/wiki/Category:Amsa-dong_Prehistoric_Site
+reason: The Commons category of the prehistoric site gives this point, about 25 m from the stored one.
+second reader (adversarial:adv-r0-p010): confirm: The Commons category of the prehistoric site itself prints 37 33 37.7 N, 127 07 48.5 E, which converts to 37.560472, 127.130139, about 25 m from the stored point.
+
+## c8370b05-1d32-491a-a735-344f6534b4d8 Ashley, Northamptonshire - period_start: unresolved (stored 1), adversarial:adv-r0-p002
+reason: adversarial reject (round 0, adversarial:adv-r0-p002): The same county record names a narrower phase than Iron Age: it dates the round houses and the farmstead to the Late Iron Age (100 BC to 42 AD) and its earliest settlement pottery to the Middle Iron Age (from 400 BC), so the start falls in the band 500 BC - 1 AD, not in 1500 - 500 BC. | the researcher decided replace '-1500' (field_researcher:wd5s-r0-b0006): The county record has the site begin as an Iron Age enclosed settlement, which the Roman buildings succeeded; it names no single phase for the settlement's start.
+second reader (adversarial:adv-r0-p002): reject: The same county record names a narrower phase than Iron Age: it dates the round houses and the farmstead to the Late Iron Age (100 BC to 42 AD) and its earliest settlement pottery to the Middle Iron Age (from 400 BC), so the start falls in the band 500 BC - 1 AD, not in 1500 - 500 BC.
+
+## caf19500-efd7-4258-b429-2b41bec64d3e Temple of Atargatis - coordinates: keep (stored '33.997621612704684, 35.808318335032254'), field_researcher:wd5s-r0-b0023
+quote: 33.997364,35.807762
+  at https://vici.org/vici/17881/
+reason: Vici.org's entry for the Temple of Atargatis at Faqra gives this point, about 60 m from the stored one.
+second reader (adversarial:adv-r0-p009): confirm: The Vici.org entry is about the Temple of Atargatis at Faqra in Lebanon, the temple at the stored point, and gives 33.997364, 35.807762, about 60 m from it; the Dura-Europos article is about a namesake in Syria.
+
+## caf19500-efd7-4258-b429-2b41bec64d3e Temple of Atargatis - period_start: keep (stored 1), field_researcher:wd5s-r0-b0023
+quote: the temple was attributed to the Phoenician goddess Atargatis thanks to a dedication discovered on the spot and which dates from the 1st century AD
+  at https://en.libnanews.com/lebanon-heritage-small-temple-faqra/
+quote: This Sanctuary can be dated to the second half of the first century, under emperor Claudius.
+  at https://en.wikipedia.org/wiki/Qalaat_Faqra
+reason: Both pages date the small temple of Atargatis at Faqra to the 1st century AD, by its dedication; that lies in the stored bucket.
+second reader (adversarial:adv-r0-p009): confirm: The pages speak of the temple at Faqra and put it in the 1st century AD, and Livius too dates this sanctuary to the second half of the first century. Vici.org puts the dedication in the 2nd century, which is still inside the stored bucket 1 - 500 AD.
+
+## d3dde28f-ad70-41ce-b5b4-6bb943aebbee Nether Largie Mid Cairn, Kilmartin Glen - coordinates: keep (stored '56.133724668944375, -5.486955131328478'), field_researcher:wd5s-r0-b0027
+quote: Latitude: 56.128042N Longitude: 5.492614W
+  at https://www.megalithic.co.uk/article.php?sid=246
+reason: The Megalithic Portal gives the point of this cairn (grid reference NR8303798309, the same as the scheduled monument's). It lies about 0.72 km from the stored point, so within the 1 km of a keep; the stored point itself is a general one of the glen and the cairn's own point is the better one.
+second reader (adversarial:adv-r0-p010): confirm: The quoted page is about Nether Largie Mid itself and gives its grid reference NR 83037 98309 with this point; the stored point lies about 0.72 km away, inside the 1 km of a keep, though the cairn's own point is the better one.
+
+## d5552eb9-0155-4139-9070-449ffa88e628 Cosgrove Roman villa - coordinates: keep (stored '52.07615823032484, -0.8470429180882184'), field_researcher:wd5s-r0-b0008
+quote: 52°4'18.120"N, 0°50'31.528"W
+  at https://www.wikidata.org/wiki/Q17647704
+reason: The villa's item, citing the National Heritage List and the excavation report, gives a point 0.6 km from the stored one.
+second reader (adversarial:adv-r0-p003): confirm: The item is the scheduled Roman villa south-east of Cosgrove Hall and its point agrees with the RCHME reference SP 795421; it lies about 0.6 km from the stored point, within the 1 km the check allows.
+
+## d7f5b63f-d9a6-41a4-b491-7ba11aa9cc96 Menhirs of Sardinia - period_start: unresolved (stored None), field_researcher:wd5s-r0-b0021
+reason: The Megalithic Portal, a community page, calls the Brentoni menhirs only probably connected with the Ozieri culture (Neolithic/Chalcolithic); donnanuragica.com rests on that page and says no closer dating is possible. The other pages date Sardinian menhirs as a class. No register or publication dating this site was found.
+
+## d7f5b63f-d9a6-41a4-b491-7ba11aa9cc96 Menhirs of Sardinia - source_url: keep (stored 'https://www.megalithic.co.uk/article.php?sid=32552'), field_researcher:wd5s-r0-b0021
+quote: Stone Row / Alignment in Sardinia (Sardegna) The pre-Nuragic stone row of Brentoni consists of 3 menhirs, 2 of which are over 2 m high.
+  at https://www.megalithic.co.uk/article.php?sid=32552
+reason: The page is about the Sardinian menhirs that stand at the record's point (Brentoni, Villa Sant'Antonio). The name of the record is wider than the place it marks; the page fits the place.
+second reader (adversarial:adv-r0-p008): confirm: The page treats the three menhirs of Brentoni in Sardinia, and its point is about 20 m from the record's: it is the page of the monument the record marks, though the record's name is wider than that one row.
+
+## d8f00889-db62-46af-a113-5365b4cdadba Milefortlet 5 (Cardurnock) - coordinates: unresolved (stored '54.91009865434067, -3.290032189077609'), adversarial:adv-r0-p004
+reason: adversarial reject (round 0, adversarial:adv-r0-p004): The quote puts the fortlet at 54.913343, -3.29555, in a field just south of the hamlet; the stored point is 505 m further to the south-east, left from the old record of the settlement of Cardurnock, and no source places the small fortlet there. | the researcher decided keep '54.913343, -3.29555' (field_researcher:wd5s-r0-b0011): The article gives the milefortlet's point, 505 m from the stored one.
+second reader (adversarial:adv-r0-p004): reject: The quote puts the fortlet at 54.913343, -3.29555, in a field just south of the hamlet; the stored point is 505 m further to the south-east, left from the old record of the settlement of Cardurnock, and no source places the small fortlet there.
+
+## dde17f3b-8489-41f6-83e4-7cb23927e266 Roman villa Positano - coordinates: keep (stored '40.63350425389763, 14.483333296620957'), field_researcher:wd5s-r0-b0022
+quote: 40°37′42.77″N 14°29′11.64″E
+  at https://it.wikipedia.org/wiki/Museo_archeologico_romano_Santa_Maria_Assunta
+reason: The article on the museum, which is the excavated villa under the church of Santa Maria Assunta, gives this point, 615 m from the stored one and so within the 1 km of a keep. It is the more exact point.
+second reader (adversarial:adv-r0-p009): confirm: The museum is the excavated villa under Santa Maria Assunta, so its point is the villa's; 40 37 42.77 N, 14 29 11.64 E converts to 40.628547, 14.486567, about 0.6 km from the stored point and within the tolerance of a keep.
+
+## e11457a6-9938-45af-9b8e-00cdbc929123 Thistleton - coordinates: unresolved (stored '52.752110366612456, -0.6480107315395315'), adversarial:adv-r0-p006
+reason: adversarial reject (round 0, adversarial:adv-r0-p006): The quoted point is that of the excavated temple complex and town, but the stored point lies 957 m away and is the one of the former record, Thistleton village. A point of the neighbouring village is not the site's own place; it should be replaced by 52.744528, -0.654747. | the researcher decided keep '52.744528, -0.654747' (field_researcher:wd5s-r0-b0013): The item of the Roman temple complex and town gives, after the excavation overview, a point just under 1 km from the stored one.
+second reader (adversarial:adv-r0-p006): reject: The quoted point is that of the excavated temple complex and town, but the stored point lies 957 m away and is the one of the former record, Thistleton village. A point of the neighbouring village is not the site's own place; it should be replaced by 52.744528, -0.654747.
+
+## e1548be0-b310-4afd-82dc-bce186b01410 West Hill Romano-Celtic temple - period_start: unresolved (stored None), field_researcher:wd5s-r0-b0014
+reason: No readable page dates the start. The search summary of Oxford Reference (West Hill, Uley) puts the wooden shrines in the 2nd or 1st century BC and the stone temple in the early 2nd century AD, but that page answers 403 and cannot be quoted. Wikipedia says only that the temple stands on an earlier prehistoric shrine, and the item carries only the tag British Iron Age, which the period table would file centuries before the date the Oxford entry gives. Also tried: Curse Tablets of Roman Britain (404), Historic England and the Archaeology Data Service (403).
+
+## e33ae2af-e4d5-45e3-af05-426849f0dad0 Great Casterton - coordinates: keep (stored '52.66953009405064, -0.5127892738728069'), field_researcher:wd5s-r0-b0009
+quote: 52°40'13.080"N, 0°31'7.835"W
+  at https://www.wikidata.org/wiki/Q17640673
+reason: The item is the scheduled site of the Roman town, not the modern village; its point, stated in the National Heritage List for England, is 417 m from the stored point.
+second reader (adversarial:adv-r0-p003): confirm: The item is the scheduled site of the Roman town and the air photography site at Great Casterton (TF 00256 09037), not the village; its point is about 0.4 km from the stored one, within the 1 km the check allows.
+
+## e3cf8ea1-6146-400c-a642-6f855dd88031 Sanghao Cave - coordinates: keep (stored '34.483333, 72.183333'), field_researcher:wd5s-r0-b0025
+quote: Latitude: 34.483333333 Longitude: 72.183333333
+  at https://doam.gov.pk/public/sites/2761
+reason: The federal Department of Archaeology's own record of Sanghao Cave (Mardan, Dani's excavation) prints the stored point, taken from a published survey. The point 2.3 km away on Wikidata and the Italian article carries no reference, so it does not outweigh the register; the register value is given to whole arcminutes only.
+second reader (adversarial:adv-r0-p010): confirm: The federal archaeology department's own record of Sanghao Cave (Mardan, Dani's excavation) prints exactly the stored point; it is rounded to arc minutes, and the point 2.3 km away carries no reference, so it does not outweigh the register.
+
+## e8a07988-7219-449d-8cd1-612761502bfd Cocoraque Butte Archaeological District - period_start: unresolved (stored None), field_researcher:wd5s-r0-b0034
+reason: Two pages point to about AD 1, but neither states it in a form the check reads: the National Register lists the periods of significance "1499-1000 AD 1000-500 AD 499-0 AD", so AD 0-499 at the earliest, and the Wikipedia article gives the petroglyphs as "1150 to 2000 years old". A local history (gvrhc.org) adds that some petroglyphs are probably Archaic, before 2100 BC. No page read prints a start year or century for the site.
+
+## e8bc112c-9e95-4728-b181-e78d7de1fa26 The Wolseong Belt - source_url: unresolved (stored None), field_researcher:wd5s-r0-b0029
+reason: The Wolseong Belt is the World Heritage component that holds the Wolseong palace ruins, Gyerim, Donggung and Wolji and Cheomseongdae. Read: the Wikidata item (no article), en.wikipedia Wolseong and the Korea Heritage Service record (both only the palace fortress, one part of the belt), ko.wikipedia on the Gyeongju Historic Areas (the whole property, the belt is one of its five districts); one web search found no page about the belt itself.
+
+## ea159045-9163-41c2-9026-71edd41683ec Blaškovina Archaeological Site - coordinates: unresolved (stored '43.82039388625767, 20.017243654457072'), field_researcher:wd5s-r0-b0027
+reason: Neither the Serbian heritage register's record of Blaškovina nor the Serbian article prints a point; the search found coordinates only for the village Visibaba, which are not the site's.
+
+## ea159045-9163-41c2-9026-71edd41683ec Blaškovina Archaeological Site - period_start: keep (stored 100), field_researcher:wd5s-r0-b0027
+quote: На основу облика и рељефне декорације надгробни споменици се датују у II-III век
+  at https://nasledje.gov.rs/index.cfm/spomenici/pregled_spomenika?spomenik_id=44339
+quote: Налазиште је датовано у период између 2. и 3. века
+  at https://sr.wikipedia.org/wiki/%D0%91%D0%BB%D0%B0%D1%88%D0%BA%D0%BE%D0%B2%D0%B8%D0%BD%D0%B0_(%D0%92%D0%B8%D1%81%D0%B8%D0%B1%D0%B0%D0%B1%D0%B0)
+reason: The Serbian heritage register dates the Roman tombstones of this necropolis to the 2nd-3rd century, the Serbian article the site to between the 2nd and 3rd century. The register's dating field says 3rd-4th century, which is the same bucket.
+second reader (adversarial:adv-r0-p010): confirm: The register's page on Blaškovina dates the Roman tombstones of the site to the 2nd-3rd century, as does the Serbian article; its dating field says 3rd-4th century, but every reading stays in the stored bucket 1 - 500 AD.
+
+## eb56629d-c8e4-4f74-bebf-85b06ee5ba20 Burghead Well - period_start: unresolved (stored None), adversarial:adv-r0-p010
+reason: adversarial reject (round 0, adversarial:adv-r0-p010): The quote is right but the conversion is not: 'late prehistoric' before 'early medieval' in Scotland means the Iron Age, and the same record ties the well to the Pictish fort with probable Iron Age antecedents. Nothing on the page supports a start in the Neolithic band 4500 - 3000 BC. | the researcher decided replace '-4500' (field_researcher:wd5s-r0-b0026): Historic Environment Scotland dates the well itself to the late prehistoric or early medieval period; the span begins with the late prehistoric.
+second reader (adversarial:adv-r0-p010): reject: The quote is right but the conversion is not: 'late prehistoric' before 'early medieval' in Scotland means the Iron Age, and the same record ties the well to the Pictish fort with probable Iron Age antecedents. Nothing on the page supports a start in the Neolithic band 4500 - 3000 BC.
+
+## ed7d0f05-9dd1-4452-915c-11be01ecd9cc Brampton, Norfolk - coordinates: keep (stored '52.76004542036564, 1.2799892684609844'), field_researcher:wd5s-r0-b0007
+quote: 52°45'51.120"N, 1°17'29.580"E
+  at https://www.wikidata.org/wiki/Q17646451
+reason: The Wikidata item of the scheduled Roman settlement at Brampton gives its point 0.9 km east-north-east of the stored one, so the stored point is within the 1 km tolerance of the ancient site, although it marks the village.
+second reader (adversarial:adv-r0-p002): confirm: The item is the scheduled Roman settlement at Brampton in Broadland, Norfolk (1003698), with its point from the National Heritage List; it lies about 0.9 km from the stored point, inside the 1 km of a keep.
+
+## f3fa78cb-e363-43e8-971e-954d4e9f9b27 Whelpley Hill - coordinates: keep (stored '51.728013262646485, -0.555903443242929'), field_researcher:wd5s-r0-b0014
+quote: Longitude: -0.5580929642893646 Latitude: 51.725612494797915
+  at https://hillforts.arch.ox.ac.uk/records/EN3447.html
+reason: The Atlas of Hillforts gives a point 0.3 km from the stored one.
+second reader (adversarial:adv-r0-p006): confirm: The Atlas point is that of this fort, which it places within the village of Whelpley Hill; the stored point lies 307 m away in the same village, close enough for this monument about 120 m across.
+
+## f666ad09-20d2-4078-ba70-77d96662acbd Damića Gradina - coordinates: keep (stored '45.28345405213214, 18.550053641043366'), field_researcher:wd5s-r0-b0003
+quote: 45.283984], [18.55888
+  at https://iron-age-danube.eu/archiv/site/detail/5333
+reason: The Iron Age Danube record prints the outline of the tell; its middle is about 45.2842, 18.5580, some 620 m from the stored point and so within 1 km. The quoted pair is a latitude and a longitude of that outline.
+second reader (adversarial:adv-r0-p001): confirm: The Iron Age Danube record is about this very tell and its outline has its middle at about 45.2842, 18.5580; the stored point lies some 620 m west of it, within the 1 km tolerance, though the outline's middle is the better point.
+
+## f7d0fdbc-8e4f-488c-879a-774eff5dfb4e Huéscar - period_start: keep (stored 1201), field_researcher:wd5s-r0-b0030
+quote: Es a partir del siglo XIII cuando en la actual Huéscar nació un asentamiento urbano.
+  at https://es.wikipedia.org/wiki/Hu%C3%A9scar
+reason: The article dates the urban settlement at present Huéscar from the 13th century, and says that the old identification with a Roman Osca has been shown to be false.
+second reader (adversarial:adv-r0-p011): confirm: The passage dates the urban settlement at present-day Huescar from the 13th century, so 1201; before that the page knows only scattered farmsteads there, and it says the Roman inscriptions reused in the town come from an unknown original place.
+
+## fc5e292b-28af-4645-be1f-3bce1299ecb2 Apethorpe Roman villa - coordinates: keep (stored '52.54978478289053, -0.49127854504426577'), field_researcher:wd5s-r0-b0006
+quote: TL 02639493
+  at https://www.british-history.ac.uk/rchme/northants/vol1/pp8-11
+reason: The Royal Commission's inventory gives this grid reference for the villa, 0.8 km from the stored point and so inside the 1 km of a keep; the inventory's point is the more exact one.
+second reader (adversarial:adv-r0-p002): confirm: The Royal Commission's inventory gives TL 02639493 for this very villa south of Apethorpe Hall; it lies about 0.83 km from the stored point, inside the 1 km of a keep.
