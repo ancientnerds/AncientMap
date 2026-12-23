@@ -4,7 +4,18 @@ Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
 
-## Now (2026-12-23 14:55 UTC)
+## Now (2026-12-23 15:40 UTC)
+
+- **All checks read and imported**: page check, deep check, points, pictures, rankings (`ranks-1` to `ranks-4`), cards that say more than their text (`beyond-1`, `beyond-2`), trial samples 1 to 4
+  (60: 6 with an error/12 only unclear; 100: 11/17; 60: 5/5; 100: 6/11).
+- **Write chain** (each waits for the marker of the one before): texts w (4), w-r1 (1), cards r (160), the point of Narona (`mechanical/country_point.py`, wave `2026-12-23a`; its first try stopped
+  at the probe, order of the two site rules corrected in eefe8b8). Behind it, once ready: text x (Cillium), cards s, `wb-shorts-v3d/-v3e/-v3f-2026-12-23`.
+- **In work**: `C:/tmp/new/auto-lanes.js` takes `card-repair-2026-12-23s`, `wb-shorts-v3f` and text x to their end; v3e and v3d in fleets of their own.
+- **Tests**: full suite in four parts green after one fix (the pacing test measured the loading of the certificates); mutation sweep of today's files in `.worktrees/sweep-1223`.
+- Then: `goal_status.py --out` (nothing open), `drivers/closeout/closeout.sh WAVE CONFIRM`, IndexNow for the new sites, spot check 2 (`goal_status.py draw --n 100 --seed 2`), `drivers/evidence_audit.py`,
+  owner list (`drivers/owner_list/build.py`), worktree and temp folders removed, report.
+
+## Earlier (2026-12-23 14:55 UTC)
 
 - **Ranking check (P12)**: `ranks-1` (926 sites, 1,360 sentences), `ranks-2` (35), `ranks-3` (18, no finding) read and imported; sites whose texts were not live then: `ranks-3/LEFT_FOR_4.txt`.
   Then the ranking statements of the cards written today (runs m, n, p, v3b, v3c, v3d).

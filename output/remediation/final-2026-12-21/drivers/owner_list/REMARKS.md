@@ -19,6 +19,9 @@ Nichts davon ist dringend. Es sind Beobachtungen der Prüfer, die zu keiner offe
 - East Myne und Furzebury Brake: rund 590 m daneben.
 - Bakka, Çatalat, Bela Reka, Blaškovina, Cochapata, Inka Tampu, Grzybowa Góra und Wieckowy: kein Punkt der Stätte selbst gefunden.
 
+- Cappadocia-Punkt bei Yeşilhisar, Stepanivka (`cd10aef4`), White Tank, Aguateca (`2b060651`, rund 2,5 km), Quesera de Zonzamas (`64ad25a0`, rund 1,4 km), Embury Beacon (`5179583f`), Dewerstone (`b065a36f`) und Broomfield Camp (`b10bc2a8`): Die Lage wirkt ungenau.
+- Fünf Einträge in Kilmartin Glen (darunter `25a909ba`, `d0fafe30` und `c6a4851c`) tragen fast denselben Punkt.
+
 **Datierungen, die niemand belegen konnte**
 
 - Serdica (`b427d092`): Beginn −7000.
@@ -34,6 +37,9 @@ Nichts davon ist dringend. Es sind Beobachtungen der Prüfer, die zu keiner offe
 - Kilclooney More (Q3644603) und Chesterfield (`fe252099`, Q823600) sind mit dem heutigen Ort verknüpft, nicht mit der Stätte.
 - Eigene Einträge, die noch verknüpft werden können: Coriovallum Q2320554, Ebbsfleet Valley Q5331561, Locmariaquer Q133545489, Luoyang der Sui- und Tang-Zeit Q15931216, Lindos Q65122097, Burridge Fort Q17648751, `f927f3d3` Q5856544.
 
+- Die Einträge zu Dmanisi (Q261243) und Walton Common (Q7966727) meinen auf Wikidata die heutige Stadt und das Gemeindeland.
+- Die verlinkte Quelle von Castle of Cola (`2d98b59c`) zeigt inzwischen Werbung für Glücksspiel. Der Quellenlink von Cave of El Toro (`c64c62c4`) beschreibt eine andere Höhle gleichen Namens.
+
 **Namen**
 
 - `aaeb620b` heißt seit 2024 „Crane Petroglyph Heritage Site“.
@@ -43,11 +49,16 @@ Nichts davon ist dringend. Es sind Beobachtungen der Prüfer, die zu keiner offe
 - Wymondley: Ob „Roman Villa“ stimmt, ist umstritten.
 - „Lycian rock-cut tomb“ (`9aaf411b`) ist eine Beschreibung, kein Eigenname. Mehr ließ sich nicht belegen.
 
+- Tubuco (`aba339e0`) schreibt sich in den Quellen Tabuco. La Alcudia (`c1c984e7`) könnte zusätzlich den antiken Namen Ilici tragen.
+
 **Bilder**
 
 - Kein frei nutzbares Bild gefunden für Uxul, die Westmauern von Thessaloniki, das Mithräum von Tienen, Nixtun-Ch'ich', El Argar, Barranco León, Goyet, Swanborough Tump, Sacul, Chanhudaro, den Poseidontempel am Kap Tainaron, Pusilha, Blue Bell Hill, Great Casterton, Dorn und das Museum von Leptis Magna (`f1ec1e6c`).
 - Das Hauptbild von Mont'e Prama zeigt den Kopf einer Statue im Hochformat.
 - Das Bild von Tébessa ist schwach.
 - In der Galerie des Tempels Ramses' III. liegen Bilder von Medinet Habu.
+
+- Einzelne Bilder zeigen nicht die Fundstätte selbst: Chakdara (`9e91dedc`) das britische Fort von 1912, Costa Beck (`2f70b365`) einen Flussabschnitt 3,6 km weiter nördlich, Rivas (`5137c62f`) die heutige Kirche, Glastonbury Lake Village (`9f3c5cb7`) ein nachgebautes Haus von 1992, Heiligenberg (`dfed1a81`) vor allem den Turm von 1885. Bei Brandon Camp (`add7a025`) ist das Bild zweifelhaft.
+- Der Commons-Titel des Bilds von Rinaghju (`fea39465`) nennt fälschlich Palaghju.
 
 Die Einzelbemerkungen aller Prüfer stehen in `output/remediation/final-2026-12-21/drivers/fleet/PROBLEMS.jsonl`.

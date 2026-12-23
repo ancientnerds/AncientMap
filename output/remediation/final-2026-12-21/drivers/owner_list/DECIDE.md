@@ -82,11 +82,13 @@ Die Prüfer haben eine bessere Lage gefunden, konnten sie aber nicht mit einem w
 | {bb0df218} | 52,2274 / −1,0300 | 52,2227 / −1,0513 | 1,5 km |
 | {d48e9c91} | 40,8335 / 14,2499 | 40,8539 / 14,2664 (Porta Capuana, ungefähr) | 2,7 km |
 | {afb20664} | −14,6937 / −74,1241 | −14,387 / −73,961 (ungefähr) | 38 km |
+| {46da573c} | 53,1801 / −1,6099 | 52,9381 / −1,5678 (auf der Straße) | 27 km |
 
 ### Grundsatzfragen
 
 - **Westjordanland und Golan:** Bei {fdc3a783}, {cc775c2a}, {ce7db300} und {ad1ee295} steht „Israel“ als Land. Die Artikel ordnen sie dem Westjordanland beziehungsweise den Golanhöhen zu. Vorschlag: „Palestine“ für das Westjordanland, „Syria (Golan Heights)“ für den Golan, oder bewusst bei „Israel“ bleiben.
 - **Kosovo:** {1e02642d} und {a6d480fd} stehen unter Serbien. Die Quellen nennen teils Serbien, teils Kosovo, und bei beiden stimmt auch der Punkt nicht. Vorschlag: eine einheitliche Schreibweise für alle Orte im Kosovo festlegen.
 - **Einträge, die keine einzelne Stätte sind:** {e8bb0905} (Kirchspiel), {9e551c56}, {36359f5c} und {2c1d6960} (Bautypen), {00daa905} (Moorgebiet), {d7b8c0a6} (ein ganzer Bundesstaat). Vorschlag: herausnehmen.
+- **Mittelalterliche Brücken mit römischem Ruf:** {0a3362a9} und {dca491e4} stammen nach den Fachartikeln eher aus dem Mittelalter (Saint-Thibéry etwa 1150 bis 1250). Das liegt hinter der Zeitgrenze 500 n. Chr. Vorschlag: herausnehmen.
 - **Bilder, die du selbst verknüpft hast:** Bei 125 davon meinen beide Prüfer, dass sie die Stätte nicht zeigen. Sie bleiben stehen, bis du etwas anderes sagst. Die Liste steht weiter unten unter „Bild“.
 
