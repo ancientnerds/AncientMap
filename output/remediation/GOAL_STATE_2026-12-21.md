@@ -3,7 +3,23 @@
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
-## Now (2026-12-23 09:15 UTC)
+
+## Now (2026-12-23 10:00 UTC)
+
+- **Page check (P10, `drivers/second/page_check.py`)**: every page held against pages it does not rest on. Stage 1 (320 random
+  sites): 35 with an error, 26 only unclear, so the rate behind the failed spot check is in all sites, and the check goes over all
+  4,763 (60 trial sites were read before). Loop: `drivers/second/page_batch.sh` prints the packets of every site whose pages are
+  fetched -> fleet of 12 to 14 (`pages-1-packets/pNNN`) -> `page_check.py status` -> import in stages with `spot_findings.py --spot
+  $X/pages-1 --run $X/second --unclear --take name site_type --open-only --packets pAAA pBBB` (imported so far: p001-p016).
+  The fetch (`page_check.py fetch --shard k/4`, resumable) writes `pages-1/PAGES-k.jsonl`.
+- **Repair waves on its findings**: texts `drivers/texts/start_c.sh RUN LIST` then `step_c.sh RUN reask|verify|reverify|plan|judged`,
+  `write_texts.sh RUN`, `close_kept.py --run RUN`; fields `drivers/fields/start_run.sh LABEL PREVIOUS`, then the PLAYBOOK; cards after
+  the texts they stand on (`repair.py select ...`). Running: `wcs-2026-12-23-f` (63 texts), fields `2026-12-23g`.
+- **Written since the last entry**: cards s098 (8), run i (41); texts, fields 23f; all with 0 deviations. Geography check
+  (`geo-1`, 843 sites against GeoNames) closed.
+- After the last wave: card_stats, export, `static_export_check --curated`, spot check 2 (seed 2), report.
+
+## Earlier (2026-12-23 09:15 UTC)
 
 - **Remarks round (`remarks-1`)**: about 1,300 remarks the fleets' agents had left (`drivers/fleet/PROBLEMS.jsonl`) were never
   collected before; 16 agents checked them against today's pages. New findings: 184 sites (texts 106, cards 65, fields 59);

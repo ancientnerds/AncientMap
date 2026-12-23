@@ -70,7 +70,7 @@ def main() -> int:
         aspects = json.loads(json.dumps(before["aspects"])) if before else {}
         for aspect in [x for x in aspects if (sid, x) in closed and closed[sid, x]["at"] > before["at"]]:
             del aspects[aspect]  # settled since: carried into a newer row it would stand open again
-        said = SL.checked_sentences(site["description"])
+        said = SL.checked_sentences(site["description"]) if site["description"] else []
         for aspect in {p["aspect"] for p in points}:
             mine = [p for p in points if p["aspect"] == aspect]
             status = SL.QU.WRONG if any(p["result"] == "error" for p in mine) else SL.QU.UNCLEAR
@@ -89,7 +89,7 @@ def main() -> int:
             else:
                 aspects.setdefault(aspect, {**notes[0], "status": status})
         fresh.append({"site_id": sid, "name": site["name"], "round": max((r["round"] for r in known if r["site_id"] == sid), default=0) + 1, "batch_id": a.spot.name, "at": SL.now(), "by": f"spot check {a.spot.name}", "model": "claude-opus-5-6",
-                      "lane": SL.P.lane_of(site), "description_sha256": SL.P.sha(site["description"]), "card": site["card"], "handoff": a.spot.as_posix(), "read_at": SL.read_at(snapshot), "aspects": aspects})  # fmt: skip
+                      "lane": SL.P.lane_of(site), "description_sha256": SL.P.sha(site["description"]) if site["description"] else None, "card": site["card"], "handoff": a.spot.as_posix(), "read_at": SL.read_at(snapshot), "aspects": aspects})  # fmt: skip
     SL.common.write_jsonl(a.run / "REVIEW.jsonl", [*known, *fresh])
     print(json.dumps({"sites": len(fresh), "findings": dict(Counter(f"{x}:{v['status']}" for r in fresh for x, v in r["aspects"].items())), "left_out": dict(left_out)}))
     return 0

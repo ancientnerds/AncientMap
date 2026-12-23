@@ -1,0 +1,397 @@
+[
+ {
+  "site_id": "06f6a014-f2c1-423a-8944-17c81374fd02",
+  "notes": [
+   {
+    "claim": "contradicted: Measured 18.6 km south-east of Cohuna in a straight line; our point matches the site article's own coordinates on the eastern rim of the swamp. (source: )",
+    "sentence": 2,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 2,
+    "sentence": "contradicted: Measured 18.6 km south-east of Cohuna in a straight line; our point matches the site article's own coordinates on the eastern rim of the swamp. (source: ) - it read: \"The site is 10 kilometres south-east of Cohuna in the central Murray River valley\"",
+    "checker": "The note is a measurement (about 18 km by the coordinates) and probably right, but no page held here states another distance, so there is no quote that contradicts the sentence, and it is the only one that says where the site is. Kept for that reason; the 10 km figure stays doubtful. The at least forty individuals named later in the article include finds beyond Thorne's and do not contradict more than 22.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Ghow_Swamp_Aboriginal_Place",
+      "title": "Ghow Swamp Aboriginal Place",
+      "quote": "The site is 10 kilometres (6 mi) south-east of Cohuna in the central Murray River valley"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Ghow_Swamp_Aboriginal_Place",
+      "title": "Ghow Swamp Aboriginal Place",
+      "quote": "which recovered the partial skeletal remains of more than 22 individuals"
+     }
+    ],
+    "second_reader": "The article's lead states this; its later figure of at least forty individuals by 1972 includes further remains found around the swamp and is compatible with more than 22."
+   }
+  ]
+ },
+ {
+  "site_id": "152323b2-51d4-4c65-b66c-8d9bd34e5ba8",
+  "notes": [
+   {
+    "claim": "contradicted: Measured distance from Guatemala City is about 30 km (north-west to north) in a straight line; 50 km can at best be a road figure. (source: )",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: Measured distance from Guatemala City is about 30 km (north-west to north) in a straight line; 50 km can at best be a road figure. (source: ) - it read: \"some 50 kilometres to the north of Guatemala City\"",
+    "checker": "The note is a measurement (about 30 km in a straight line). No page held here states another distance, so there is no quote that contradicts the sentence, and it is the only one that says where the site is. Kept for that reason; the 50 km can at best be a road distance, which the article does not say.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Mixco_Viejo",
+      "title": "Mixco Viejo",
+      "quote": "is an archaeological site in the north east of the Chimaltenango department of Guatemala, some 50 kilometres (31 mi) to the north of Guatemala City"
+     }
+    ],
+    "second_reader": "The article states this; its 53.3 km is the distance by road and no contradiction."
+   }
+  ]
+ },
+ {
+  "site_id": "3f06d44f-7bcc-4a9e-882f-c19f436b0612",
+  "notes": [
+   {
+    "claim": "hedge_lost: The archaeologist Tim Darvill spells the labourer Zebedee Western, our page (after Wikipedia) Weston. (source: http://digitaldigging.net/stoney-littleton-long-barrow-wellow-bath-north-east-somerset/)",
+    "sentence": 6,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 6,
+    "sentence": "hedge_lost: The archaeologist Tim Darvill spells the labourer Zebedee Western, our page (after Wikipedia) Weston. (source: http://digitaldigging.net/stoney-littleton-long-barrow-wellow-bath-north-east-somerset/) - it read: \"and a labourer named Zebedee Western\"",
+    "checker": "Darvill's 'Western' for 'Weston' is another spelling of the same labourer's name, not a contradiction; he confirms Skinner, Colt Hoare, the labourer and May 1816, within the article's 1816-17.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Stoney_Littleton_Long_Barrow",
+      "title": "Stoney Littleton Long Barrow",
+      "quote": "The site was excavated by John Skinner and Richard Hoare in 1816–17, along with a labourer Zebedee Weston"
+     },
+     {
+      "url": "http://digitaldigging.net/stoney-littleton-long-barrow-wellow-bath-north-east-somerset/",
+      "title": "Stoney Littleton Long Barrow, Wellow, Bath and North East Somerset",
+      "quote": "This happened on 24-25 May 1816 and involved the Revd John Skinner of Camerton"
+     }
+    ],
+    "second_reader": "The article states this; Darvill's date of 24-25 May 1816 lies within the range."
+   }
+  ]
+ },
+ {
+  "site_id": "5a04c048-e207-42fe-9d26-b39a0217bf09",
+  "notes": [
+   {
+    "claim": "contradicted: The Old Churchyard lies about 170 m north-west of Church Henge (SU02391028); on the page the words \"It is east of Church Henge\" describe the Great Barrow (SU02541028). (source: https://en.wikipedia.org/wiki/Knowlton_Circles)",
+    "sentence": 6,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 6,
+    "sentence": "contradicted: The Old Churchyard lies about 170 m north-west of Church Henge (SU02391028); on the page the words \"It is east of Church Henge\" describe the Great Barrow (SU02541028). (source: https://en.wikipedia.org/wiki/Knowlton_Circles) - it read: \"Old Churchyard (grid reference SU02241037) is an enclosure of uncertain origin and function situated southwest of the North Circle.\"",
+    "checker": "The note is a misreading: in this text 'It' follows the Great Barrow of S5, not the Old Churchyard, just as in the article. The grid references agree: Great Barrow SU02541028 lies due east of Church Henge SU02391028.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Knowlton_Circles",
+      "title": "Knowlton Circles",
+      "quote": "Great Barrow (grid reference SU02541028) is a large round barrow of probable Late Neolithic or Early Bronze Age date. It is east"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Knowlton_Circles",
+      "title": "Knowlton Circles",
+      "quote": "Church Henge (also known as the Central Circle, grid reference SU02391028)"
+     }
+    ],
+    "second_reader": "The grid references of the article put Great Barrow due east of Church Henge."
+   }
+  ]
+ },
+ {
+  "site_id": "6228ca17-0d5a-4142-85df-4474a8eb6943",
+  "notes": [
+   {
+    "claim": "contradicted: About 13 km north-east of Abancay in a straight line (bearing 42 degrees); 47 km can only be a road distance. (source: )",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: About 13 km north-east of Abancay in a straight line (bearing 42 degrees); 47 km can only be a road distance. (source: ) - it read: \"Sayhuite is an archaeological site 47 kilometres east of the city Abancay, about 3 hours away from the city of Cusco, in the province Abancay in the region Apurímac in Peru.\"",
+    "checker": "The note measures about 13 km in a straight line and itself allows 47 km as a road distance; it names no source, and no page held here gives another distance or place. Without a source that says otherwise the sentence stays.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Sayhuite",
+      "title": "Sayhuite",
+      "quote": "east of the city Abancay, about 3 hours away from the city of Cusco, in the province Abancay in the region Apurímac in Peru"
+     }
+    ],
+    "second_reader": "The pinned article carries it; the pages read show nothing against it."
+   }
+  ]
+ },
+ {
+  "site_id": "6ff3e4f1-8f21-410a-9c93-d4468c91a762",
+  "notes": [
+   {
+    "claim": "contradicted: Our own sentence is off: from our point to Stonehenge (51.1789, -1.8262) it is 2.7 km, about 1.7 miles. (source: )",
+    "sentence": 2,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 2,
+    "sentence": "contradicted: Our own sentence is off: from our point to Stonehenge (51.1789, -1.8262) it is 2.7 km, about 1.7 miles. (source: )",
+    "checker": "The note measures 2.7 km from our own point to Stonehenge and names no source; no page held here gives another distance, so there is no quote that contradicts it. The direction and the hillfort are right. The mile is a loose figure.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Blick_Mead",
+      "title": "Blick Mead",
+      "quote": "It is close to an Iron Age hillfort known as Vespasian's Camp and about a mile east of the Stonehenge ancient monument."
+     }
+    ],
+    "second_reader": "The pinned article carries it; the pages read show nothing against it."
+   }
+  ]
+ },
+ {
+  "site_id": "84d9c1fb-6f17-4a2e-84a5-5cb05ed6adf2",
+  "notes": [
+   {
+    "claim": "contradicted: Our point agrees with the one in the infobox of the Wikipedia article (26.877, 49.818) and lies about 25 km south-east of the town of Jubail, not 12 km south. (source: )",
+    "sentence": 3,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 3,
+    "sentence": "contradicted: Our point agrees with the one in the infobox of the Wikipedia article (26.877, 49.818) and lies about 25 km south-east of the town of Jubail, not 12 km south. (source: ) - it read: \"The site is located about 12 km south of Jubail and 800 m inland from the present coastline of the Persian Gulf.\"",
+    "checker": "The note rests on a distance measured from a map point to the town centre; it names no page that states another distance, and none printed here does. Without a quote that contradicts it the sentence stays.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Dosariyah",
+      "title": "Dosariyah",
+      "quote": "The site is located about 12 km south of Jubail and 800 m inland from the present coastline of the Persian Gulf."
+     }
+    ],
+    "second_reader": "The pinned article carries it; the pages read show nothing against it."
+   }
+  ]
+ },
+ {
+  "site_id": "8a66f7db-94df-45d9-919f-760b966192be",
+  "notes": [
+   {
+    "claim": "contradicted: The site lies about 21 km south-south-west of Cianjur (-6.82, 107.1408), not 50 km; our point is right. (source: )",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: The site lies about 21 km south-south-west of Cianjur (-6.82, 107.1408), not 50 km; our point is right. (source: ) - it read: \"Gunung Padang is an archaeological site located in Karyamukti, West Java, Indonesia, 50 kilometres southwest of Cianjur.\"",
+    "checker": "The note rests on a straight line measured between map points, about 21 km; it names no page with another distance and none printed here gives one. It is also the only sentence that says where the site is, so it stays; the 50 km remains doubtful as a straight line.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Gunung_Padang",
+      "title": "Gunung Padang",
+      "quote": "Gunung Padang is an archaeological site located in Karyamukti, West Java, Indonesia, 50 kilometres (31 mi) southwest of Cianjur."
+     }
+    ],
+    "second_reader": "The pinned article carries it; the pages read show nothing against it."
+   }
+  ]
+ },
+ {
+  "site_id": "941b3241-8cc0-408b-a1be-2ee5cd8ad6f7",
+  "notes": [
+   {
+    "claim": "contradicted: Our point is right (the English article prints 46.95, 35.47), but the centre of Terpinnia lies 4.66 km (about 3 miles) to the north-west; the village about a mile away (2 km) is Myrne; how near Terpinnia's outer houses come was not measured. (source: https://ru.wikipedia.org/wiki/Каменная_Могила)",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: Our point is right (the English article prints 46.95, 35.47), but the centre of Terpinnia lies 4.66 km (about 3 miles) to the north-west; the village about a mile away (2 km) is Myrne; how near Terpinnia's outer houses come was not measured. (source: https://ru.wikipedia.org/wiki/Каменная_Могила) - it read: \"Каменная Могила расположена в 2 км от посёлка Мирное Мелитопольского района Запорожской области\"",
+    "checker": "The Russian article gives 2 km from Myrne, another village; that does not say how far Terpinnia is, and the note itself did not measure Terpinnia's outer houses. No page contradicts the sentence, and it alone says what and where the site is.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Kamyana_Mohyla",
+      "title": "Kamyana Mohyla",
+      "quote": "valley, about a mile from the village of Terpinnia, Zaporizhzhia Oblast, Ukraine."
+     }
+    ],
+    "second_reader": "The pinned article carries it; the pages read show nothing against it."
+   }
+  ]
+ },
+ {
+  "site_id": "a56bd06f-2305-409d-99e5-47e4f7e29ae4",
+  "notes": [
+   {
+    "claim": "contradicted: About 33 km south of Chachapoyas in a straight line; 60 km can only be a road distance. (source: )",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: About 33 km south of Chachapoyas in a straight line; 60 km can only be a road distance. (source: ) - it read: \"The Revash funerary complex is located in Peru's Santo Tomás District, part of Luya Province, which is approximately 60 km to the south of Chachapoyas.\"",
+    "checker": "The note measures 33 km in a straight line and allows that 60 km is the road distance, which the sentence does not exclude; no page gives another figure. It is also the only sentence that says where the site is.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Revash",
+      "title": "Revash",
+      "quote": "The Revash funerary complex is located in Peru's Santo Tomás District, part of Luya Province, which is approximately 60 km to the south of Chachapoyas."
+     }
+    ],
+    "second_reader": "The pinned article carries it; the pages read show nothing against it."
+   }
+  ]
+ },
+ {
+  "site_id": "b777562e-098d-4091-988f-79fe2b58db6c",
+  "notes": [
+   {
+    "claim": "contradicted: The report of the find says that Michala Potts came upon the circle and called Bennett over; right would be 'by a party with Michala Potts and Paul Bennett'. (source: http://megalithix.wordpress.com/2010/07/19/snowden-crags-circle/)",
+    "sentence": 3,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 3,
+    "sentence": "contradicted: The report of the find says that Michala Potts came upon the circle and called Bennett over; right would be 'by a party with Michala Potts and Paul Bennett'. (source: http://megalithix.wordpress.com/2010/07/19/snowden-crags-circle/) - it read: \"with the help and attention of the hardworking Keighley volunteer Michala Potts on Thursday, 20 May, 2010, this large and very well-defined antiquity has been relocated\"",
+    "checker": "The report confirms the relocation in May 2010 and thanks Michala Potts for her help. Help in the find does not contradict that Bennett rediscovered it; the passage we hold does not say that she came upon the circle first and called him over.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Snowden_Crags",
+      "title": "Snowden Crags",
+      "quote": "It was rediscovered in 2010 by amateur archaeologist Paul Bennett, who described the stone circle in more detail"
+     },
+     {
+      "url": "http://megalithix.wordpress.com/2010/07/19/snowden-crags-circle/",
+      "title": "The Northern Antiquarian",
+      "quote": "with the help and attention of the hardworking Keighley volunteer Michala Potts on Thursday, 20 May, 2010, this large and very well-defined antiquity has been relocated"
+     }
+    ],
+    "second_reader": "The pinned article carries the sentence; the Northern Antiquarian page tells the same relocation of 20 May 2010, with the help of Michala Potts."
+   }
+  ]
+ },
+ {
+  "site_id": "baece784-4e12-4344-b9e4-bb4ed232ac3e",
+  "notes": [
+   {
+    "claim": "hedge_lost: The distance is right, but from these coordinates the fort (53.2365, -3.4800) lies about 2.4 km south and 2.5 km west of St Asaph, that is south-west, not west. (source: https://en.wikipedia.org/wiki/St_Asaph)",
+    "sentence": 3,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 3,
+    "sentence": "hedge_lost: The distance is right, but from these coordinates the fort (53.2365, -3.4800) lies about 2.4 km south and 2.5 km west of St Asaph, that is south-west, not west. (source: https://en.wikipedia.org/wiki/St_Asaph) - it read: \"Coordinates: 53°15′29″N 3°26′31″W\"",
+    "checker": "The note grants the distance and rests on a measurement between coordinates: the fort lies to the south-west rather than due west. The direction is given roughly, under 'approximately', and no page states another one, so this is imprecision and no contradiction.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Bedd-y-Cawr_Hillfort",
+      "title": "Bedd-y-Cawr Hillfort",
+      "quote": "Bedd-y-Cawr Hillfort is a scheduled monument that lies approximately 3.3 kilometres"
+     }
+    ],
+    "second_reader": "The pinned article carries the sentence; no page read contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "d78800a3-e78d-4c72-90b0-069140ad9b02",
+  "notes": [
+   {
+    "claim": "contradicted: Measured distance from Rethymno is about 23 km (south-east) in a straight line; 38 km can at best be a road figure. (source: )",
+    "sentence": 2,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 2,
+    "sentence": "contradicted: Measured distance from Rethymno is about 23 km (south-east) in a straight line; 38 km can at best be a road figure. (source: ) - it read: \"The site is on the plain of Amari, west of the Ida massif, 38 kilometres from Rethymnon.\"",
+    "checker": "The note measures about 23 km in a straight line and names no source. The sentence does not say how the 38 km are measured, and a road distance through the mountains fits; no page gives another distance.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Monastiraki,_Crete",
+      "title": "Monastiraki, Crete",
+      "quote": "The site is on the plain of Amari, west of the Ida massif, 38 kilometres (24 miles) from Rethymnon."
+     }
+    ],
+    "second_reader": "The pinned article carries the sentence; no page read contradicts it."
+   }
+  ]
+ },
+ {
+  "site_id": "f2753198-6435-4d5a-a137-7603ed289edc",
+  "notes": [
+   {
+    "claim": "contradicted: Measured 33.5 km north-north-west of Belize City in a straight line; about 50 km can only be a road figure. (source: )",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: Measured 33.5 km north-north-west of Belize City in a straight line; about 50 km can only be a road figure. (source: ) - it read: \"located in the Belize District about 50 kilometres north of Belize City\"",
+    "checker": "The note measures 33.5 km in a straight line and names no source; the sentence does not say how the distance is measured and fits the road. No page gives another distance, and it is the only sentence that says what and where the site is.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Altun_Ha",
+      "title": "Altun Ha",
+      "quote": "located in the Belize District about 50 kilometres (31 mi) north of Belize City and about 10 kilometres (6.2 mi) west of the shore of the Caribbean Sea"
+     }
+    ],
+    "second_reader": "The pinned article carries it. The coordinates lie only about 30 km from Belize City as the crow flies, but no page read gives another distance."
+   }
+  ]
+ },
+ {
+  "site_id": "f7fec312-2d2f-4dc7-87dd-a425ddbfa454",
+  "notes": [
+   {
+    "claim": "contradicted: Measured about 14 km north-east of the centre of Limassol in a straight line; \"near Parekklisia\" is right. (source: )",
+    "sentence": 1,
+    "url": ""
+   }
+  ],
+  "sentences": [
+   {
+    "n": 1,
+    "sentence": "contradicted: Measured about 14 km north-east of the centre of Limassol in a straight line; \"near Parekklisia\" is right. (source: ) - it read: \"Shillourokambos is a Pre-Pottery Neolithic B (PPNB) site near Parekklisia, 6 km east of Limassol in southern Cyprus.\"",
+    "checker": "The reader's 14 km is a measurement from the stored coordinates to the centre of Limassol; it names no source, and no page printed here gives another distance, so there is no quote that contradicts the 6 km. It is also the only sentence that says what and where the site is. The distance itself remains doubtful.",
+    "quotes": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Shillourokambos",
+      "title": "Shillourokambos",
+      "quote": "is a Pre-Pottery Neolithic B (PPNB) site near Parekklisia, 6 km (3.7 mi) east of Limassol in southern Cyprus."
+     }
+    ],
+    "second_reader": "The article states type, place and distance."
+   }
+  ]
+ }
+]

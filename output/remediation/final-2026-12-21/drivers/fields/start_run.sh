@@ -11,7 +11,9 @@ step $PY $F/harvest.py --root $HV export
 step $PY $F/harvest.py --root $HV fetch
 step $PY $F/classify.py --root $HV unmapped
 FOUND="--review $FR"; [ -n "$REF" ] && FOUND="$FOUND --referent $REF"
-step $PY $F/open_fields.py list --out $P $FOUND --to $SITES
+step $PY $F/open_fields.py list --out $P $FOUND --to $P/LIST.jsonl
+step $PY scripts/remediation/goal_status.py --out $P/OPEN.jsonl
+step $PY $X/drivers/fields/only_open.py $P/LIST.jsonl $P/OPEN.jsonl $SITES; tail -n 1 $LOG | cut -c1-2500
 [ -n "$EXTRA" ] && cat "$EXTRA" >> $SITES
 step $PY $F/open_fields.py build --out $P --root $HV --sites $SITES $FOUND
 step $PY $F/handoff.py copy-hints --run $P --from output/remediation/fields/wd4/ORIGINAL_PERIODS.jsonl
