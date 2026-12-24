@@ -2,7 +2,7 @@
 
     $PY output/remediation/final-2026-12-21/drivers/texts/language_also.py --run X/lang-1 --packets p001 p060 --out ALSO.json --ids IDS.txt [--skip IDS.txt ...]
 
-ALSO.json is what `start_wn.sh RUN ALSO.json REFS.jsonl` takes: `[{"site_id", "reason"}]`. The reason carries the findings word
+ALSO.json is what `start_wn.sh RUN ALSO.json REFS.jsonl` takes: `[{"site_id", "reason"}]`. Only answers that `language_check.py import` took count. The reason carries the findings word
 for word (claim, what is right, address, quote), the open points of earlier readers that this one did not settle, and for a
 text under 450 characters the facts the articles in other languages add, each with its words.
 """
@@ -31,13 +31,14 @@ def main() -> int:
     ap.add_argument("--points", type=Path, help="OPEN.jsonl: the open points of earlier readers")
     ap.add_argument("--skip", type=Path, nargs="*", default=[])
     args = ap.parse_args()
+    imported = {r["site_id"] for r in rows(args.run / "READ.jsonl")}
     skip = {x for path in args.skip for x in path.read_text(encoding="utf-8").split()}
     said, facts, settled, before = defaultdict(list), {}, Counter(), defaultdict(list)
     for path in sorted((args.run / "web").glob("p*.jsonl")):
         if not args.packets[0] <= path.stem <= args.packets[1]:
             continue
         for w in rows(path):
-            if w["site_id"] in skip:
+            if w["site_id"] in skip or w["site_id"] not in imported:
                 continue
             if w["aspect"] == "description" and w["result"] in ("error", "unclear"):
                 said[w["site_id"]].append(f"{w['result']}: \"{w['claim']}\" - {w['detail']} ({w['url']}: \"{w['quote']}\")")
@@ -48,6 +49,7 @@ def main() -> int:
     for p in rows(args.points) if args.points else []:
         if p["aspect"] == "description" and p["site_id"] in said and not settled[p["site_id"]]:
             before[p["site_id"]].append(p["detail"])
+    counted = {"with_a_finding": len(said), "short": len(facts), "only_short": len(set(facts) - set(said)), "settled_only": len(set(settled) - set(said))}
     out = []
     for site_id in dict.fromkeys([*said, *facts]):
         told = " ".join(said[site_id])
@@ -57,7 +59,7 @@ def main() -> int:
         out.append({"site_id": site_id, "reason": " || ".join([*parts, TAIL])})
     args.out.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
     args.ids.write_text("".join(x["site_id"] + "\n" for x in out), encoding="utf-8", newline="\n")
-    print(json.dumps({"texts": len(out), "with_a_finding": len(said), "short": len(facts), "only_short": len(set(facts) - set(said)), "settled_only": len(set(settled) - set(said))}))
+    print(json.dumps({"texts": len(out), **counted}))
     return 0
 
 

@@ -4,7 +4,7 @@ Ein kurzes Ja oder Nein je Zeile genügt.
 
 | Site | Worum es geht | Empfehlung |
 | --- | --- | --- |
-| {3b04e370} | Name, Wikidata-Eintrag, Artikel und Text meinen den natürlichen Granitfelsen. Typ, Datierung und Quelle meinen das verlassene Dorf daneben, das mit {4fa6f0c5} schon einen eigenen Eintrag hat. | Hound Tor herausnehmen |
+| {3b04e370} | Name, Wikidata-Eintrag und Artikel meinen den natürlichen Granitfelsen. Text, Typ, Datierung und Quelle meinen das verlassene Dorf daneben, das mit {4fa6f0c5} schon einen eigenen Eintrag hat. | Hound Tor herausnehmen |
 | {27d45d98} | Der Eintrag heißt nach einer einzelnen Zisterne von Kyaneai, Text und Karte erzählen von der Stadt. Keine Seite beschreibt die Zisterne. | mit Kyaneai zusammenlegen oder herausnehmen |
 | {34d064de} | Der Punkt liegt in Fethiye, der Kartentext erzählt von einem Grab in Kaş. Keine Seite sagt, welches Grab gemeint ist. | herausnehmen |
 | {fc4faaa4} | Keine Seite verbindet den Namen „Saba“ oder den Punkt mit einer Stätte. | herausnehmen |
@@ -41,6 +41,17 @@ Hier gibt es einen besseren Wert als den gespeicherten, aber die Quelle nennt ih
 | {a85d081b} | 500 v. Chr. | 193 n. Chr. | die Aquädukt-Datenbank nennt nur „Septimius Severus“ (Kaiser ab 193) |
 | {f947a367} | 1000 n. Chr. | um 19 n. Chr. | die Artikel schreiben „mindestens 1.500 Jahre vor den Spaniern“ (1519) |
 | {20f1479a} | ohne Beginn | rund 7100 v. Chr. | die Quelle nennt nur das rohe Radiokarbonalter (8130 ± 70 BP), das Kalenderjahr ist gerechnet |
+| {8e1838d6} | 600 n. Chr. | um 1450 | die Denkmalbehörde INAH nennt eine erste Besiedlung ab 600, die Purépecha-Stadt, die man sieht, entstand erst im 14. oder 15. Jahrhundert |
+| {348770cd} | 4800 v. Chr. | rund 4300 v. Chr. | Serge Cassen hält die Kohleproben hinter „4700 v. Chr.“ für eingeschleppt, der französische Artikel bleibt bei 4700 |
+| {7d453e37} | 4500 v. Chr. | ohne Beginn | die Grabung 2008/09 fand kein Steinzeitgrab; der Stein wurde zwischen 1450 und 1600 neu gesetzt, wann er zuerst stand, weiß niemand |
+| {2882893b} | 700 v. Chr. | um Christi Geburt | die Gemeinde nennt den Anfang des 1. Jahrhunderts n. Chr., das staatliche Register das 1. Jahrhundert v. Chr. |
+| {2dceb336} | 500 n. Chr. | vor 426 n. Chr. | der Ausgräber William Fash nennt nur „vor der Dynastie von Copán“, die ausgegrabenen Häuser sind von etwa 600 |
+| {9a4ccc75} | 4500 v. Chr. | Bronzezeit | das einzige Fachurteil über diesen Stein (Weatherhill, „wahrscheinlich Bronzezeit“) liegt nur als Zitat in einem Forum vor |
+| {88c417e9} | 500 n. Chr. | Mittelalter oder Jungsteinzeit | gemeint ist entweder das mittelalterliche Dorf oder eine der 17 Fundstellen darin, für 500 spricht keine Seite |
+| {78dcb136} | ohne Beginn | rund 600 v. Chr. | die Quellen sagen „Cypro-Archaic II“ und nennen kein Jahr |
+| {9aab078b} | ohne Beginn | rund 50 v. Chr. | drei Fachaufsätze sagen „vor etwa 2000 Jahren“, die nationale Denkmalliste nennt Song bis Qing |
+| {a9c5d1bf} | ohne Beginn | 4. Jahrhundert v. Chr. | die Quellen sagen nur „antike Zeit“ |
+| {82b9ba8e} | ohne Beginn | älter als 1800 v. Chr. | das Register sagt nur „Archaikum bis Formativum“, unsere Liste kennt das Archaikum der Anden nicht |
 
 ### Punkte, die daneben liegen, mit einem Vorschlag
 
@@ -84,11 +95,37 @@ Die Prüfer haben eine bessere Lage gefunden, konnten sie aber nicht mit einem w
 | {d48e9c91} | 40,8335 / 14,2499 | 40,8539 / 14,2664 (Porta Capuana, ungefähr) | 2,7 km |
 | {afb20664} | −14,6937 / −74,1241 | −14,387 / −73,961 (ungefähr) | 38 km |
 | {46da573c} | 53,1801 / −1,6099 | 52,9381 / −1,5678 (auf der Straße) | 27 km |
+| {41552c37} | 51,5388 / −0,1376 | 51,5200 / −0,1690 (auf der Edgware Road, ungefähr) | 3,0 km |
+| {0386a5a3} | 48,3004 / 9,3561 | 48,4038 / 9,3914 (Kastell Gomadingen) | 12 km |
+| {ca8a1e9e} | 47,6804 / 8,6161 | 47,6982 / 10,0672 (Kastell Vemania bei Isny, auf dem deutschen Abschnitt) | 109 km |
+| {d281428b} | 31,2819 / 36,2920 | 24,4 / 44,3 (südwestlich von Dawadmi, ungefähr; der gespeicherte Punkt liegt in Jordanien) | 1097 km |
+| {de237c9a} | 27,9838 / 39,8110 | 27,6 / 38,5 (Oase Tayma, ungefähr) | 136 km |
+| {430a3857} | 14,3009 / −90,7886 | 14,08 / −91,05 (südöstlich von La Gomera, ungefähr) | 37 km |
+| {c5b89e54} | −6,3368 / −77,9130 | −6,3708 / −77,8838 (so in OpenStreetMap als „Machupirca“) | 5,0 km |
+| {0a9380b3} | 45,2168 / 18,9834 | 45,1757 / 18,9696 (Gradina an der Bosut, ungefähr) | 4,7 km |
+| {db85cd62} | 44,0001 / 20,9999 | 45,49 / 18,98 (Teutoburgium bei Dalj, auf dem kroatischen Abschnitt) | 230 km |
+| {482a2a89} | 24,9187 / 67,0850 | 24,9370 / 67,1190 (bei der Universität Karatschi, ungefähr) | 4,0 km |
+| {5ae4b331} | −15,0911 / −72,7872 | −15,0553 / −72,6945 (Kartenort „Maukkallaccta“ bei Puyca) | 11 km |
+| {a6d480fd} | 42,6635 / 21,1622 | 42,7870 / 21,1720 (Dorf Teneš Do, ungefähr; der gespeicherte Punkt ist die Stadtmitte von Pristina) | 14 km |
+
+### Punkte, die daneben liegen, ohne genaue Lage
+
+Hier steht fest oder ist wahrscheinlich, dass der gespeicherte Punkt falsch ist, aber keine Seite nennt die richtige Stelle. Vorschlag: so lassen, bis jemand die Lage kennt.
+
+| Site | Was wir wissen |
+| --- | --- |
+| {6153e9bc} | Der Punkt ist die Stadt Lamay (2.950 m), die Stätte liegt auf rund 3.800 m. |
+| {82b9ba8e} | Der Punkt ist eine Straße in San Jerónimo (2.956 m), das Register nennt 3.449 m, rund 15 km weiter bei Lliupapuquio. |
+| {c08d8ce8} | Der Punkt ist das Dorf, die Höhle liegt 3 km östlich davon. |
+| {1a3c1c74} | Der Punkt liegt 8,6 km westlich von Užice, die Siedlung 11 km westlich in der Schlucht der Đetinja. |
+| {d2403f87} | Punkt und Bezirk passen nicht zusammen: Der Punkt liegt in La Primavera, der Text nennt Pacllón. |
+| {706c0a4d} | Punkt und Bezirk passen nicht zusammen: Der Punkt liegt im Bezirk Cabana, Text und Artikel nennen Aucará. |
+| {d6fabe8c} | Der Punkt liegt 40 km südwestlich von Carinda. Die Artikel setzen den Ort in die Nähe von Carinda beziehungsweise Brewarrina. |
 
 ### Grundsatzfragen
 
 - **Westjordanland und Golan:** Bei {fdc3a783}, {cc775c2a}, {ce7db300} und {ad1ee295} steht „Israel“ als Land. Die Artikel ordnen sie dem Westjordanland beziehungsweise den Golanhöhen zu. Vorschlag: „Palestine“ für das Westjordanland, „Syria (Golan Heights)“ für den Golan, oder bewusst bei „Israel“ bleiben.
-- **Kosovo:** {1e02642d} und {a6d480fd} stehen unter Serbien. Die Quellen nennen teils Serbien, teils Kosovo, und bei beiden stimmt auch der Punkt nicht. Vorschlag: eine einheitliche Schreibweise für alle Orte im Kosovo festlegen.
+- **Kosovo:** {1e02642d} und {a6d480fd} stehen unter Serbien. Die Quellen nennen teils Serbien, teils Kosovo, und bei beiden stimmt auch der Punkt nicht (für {a6d480fd} steht oben ein Vorschlag). Vorschlag: eine einheitliche Schreibweise für alle Orte im Kosovo festlegen.
 - **Einträge, die keine einzelne Stätte sind:** {e8bb0905} (Kirchspiel), {9e551c56}, {36359f5c} und {2c1d6960} (Bautypen), {00daa905} (Moorgebiet), {d7b8c0a6} (ein ganzer Bundesstaat). Vorschlag: herausnehmen.
 - **Mittelalterliche Brücken mit römischem Ruf:** {0a3362a9} und {dca491e4} stammen nach den Fachartikeln eher aus dem Mittelalter (Saint-Thibéry etwa 1150 bis 1250). Das liegt hinter der Zeitgrenze 500 n. Chr. Vorschlag: herausnehmen.
 - **Bilder, die du selbst verknüpft hast:** Bei 125 davon meinen beide Prüfer, dass sie die Stätte nicht zeigen. Sie bleiben stehen, bis du etwas anderes sagst. Die Liste steht weiter unten unter „Bild“.

@@ -308,7 +308,13 @@ def judged(run: Path, packet: str, sites: list[str]) -> tuple[list[str], list[di
     live = {r["site_id"]: r for r in PC.rows(run / "SNAPSHOT-1.jsonl") if r["site_id"] in sites}
     chosen = {r["site_id"]: r for r in PC.rows(run / "SITES.jsonl") if r["site_id"] in sites}
     texts = {s: {x: flat(article(run, x, chosen[s]["qid"])) for x in chosen[s]["langs"]} for s in sites}
-    client, out = PC.WS.StoreClient(wait_seconds=60), []
+    client, out, read = PC.WS.StoreClient(wait_seconds=60), [], {}
+
+    def page_text(url: str) -> str:  # one read a page: kanazawa-u.repo.nii.ac.jp stops for an hour after each
+        if url not in read:
+            read[url] = PC.WS.read(url, client).text
+        return read[url]
+
     for i, w in enumerate(said, 1):
         sid, aspect, result = w.get("site_id"), w.get("aspect"), w.get("result")
         where = f"line {i} ({live[sid]['name'] if sid in live else sid}, {aspect})"
@@ -344,7 +350,7 @@ def judged(run: Path, packet: str, sites: list[str]) -> tuple[list[str], list[di
                 if "wikipedia.org" in str(w.get("url")) and result == "settled":
                     out.append(f"{where}: settled needs a page outside Wikipedia")
                 try:
-                    if quote not in flat(PC.WS.read(str(w.get("url")), client).text):
+                    if quote not in flat(page_text(str(w.get("url")))):
                         out.append(f"{where}: the quote is not on {w.get('url')}")
                 except Exception as exc:  # noqa: BLE001 - named to the reader, who takes another page
                     out.append(f"{where}: {w.get('url')} cannot be read again: {str(exc)[:100]}")

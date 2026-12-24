@@ -3,8 +3,16 @@
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
+## Now (2026-12-24 09:50 UTC): RUNNING, the last texts and the cards
 
-## Now (2026-12-24 07:45 UTC): RUNNING on the owner's new goal (D169 in GOAL_2026-12-21.md)
+- **Language check**: 1,586 of 1,594 read and filed. Packet p066 (8 sites) is answered (`lang-1/web/p066.jsonl`); its page at kanazawa-u.repo.nii.ac.jp answers once an hour: `bash C:/tmp/lang/imp.sh p066`, then `sf.sh p066 p066`.
+- **Written** with 0 deviations: texts `wn-2026-12-24-a, -b, -b-r1, -c, -c-r1, -d, -d-r1`, fields `2026-12-24a, b, c` (closed, P5 is 0), picture Lugdunum. In the queue `C:/tmp/lang/queue1.sh` (log `queue1.log`): texts `-e, -e-r1, -f`.
+- **Text run `wn-2026-12-24-g`** (23 sites: every other open description, seven short Peruvian texts with pages found by search, El Puente, Balcon de Montezuma): lane workflow, then repair round, `write_texts.sh`.
+- **Cards**: `new-texts-3` held 355 old cards against the texts of runs zf to d-r1 (filed). Repair runs `card-repair-2026-12-24a` (175) and `-b` (69), version-3 run `wb-shorts-v3m-2026-12-24` (22). After the write of e, f, g: the same for their
+  cards (`new-texts-4`), then the cards held back by `HOLD_text_2026-12-24*.txt`. Never plan a card step while a text write runs.
+- **Then**: fields for El Puente and Balcon (after p066 is filed; EXTRA in `C:/tmp/lang/extra-d.jsonl`), short texts that got no more closed with a `language` row, close-out labels `2026-12-24a/b`, draw seed 3, spot check 3, owner list, clean-up, report.
+
+## Earlier (2026-12-24 07:45 UTC): RUNNING on the owner's new goal (D169 in GOAL_2026-12-21.md)
 
 The new goal: the leftovers of 23 December, the language check of 1,594 texts, a fresh spot check of 100. `goal_status.py` holds it as P8 (aspect `language`) and P9 (aspect `outside`).
 

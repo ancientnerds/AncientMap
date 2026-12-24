@@ -1,0 +1,75 @@
+{"site_id": "b539ba9e-5d7e-4ce8-a9ff-943ac3247297", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "b596bc7e-15ff-4dfd-b052-710626210123", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "b5e251e7-b1d1-46d4-8bba-b02956ff13c9", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "b6ecca26-a3f9-437e-bda5-aa52368598d7", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "b7e6747e-9081-404a-b294-f53ea0b8e3f3", "aspect": "card", "claim": "considered the most important archaeological complex in its area", "result": "unclear", "url": "https://en.wikipedia.org/wiki/Wajxaklajun", "quote": "Wajxaklajun, also known as El Calvario, is a ruined Maya town beside San Mateo Ixtatán in the Huehuetenango Department of Guatemala", "detail": "The text carries no ranking within the area; the card should leave out 'considered the most important archaeological complex in its area'."}
+{"site_id": "b7e6747e-9081-404a-b294-f53ea0b8e3f3", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "b8bf4ddf-8b56-4544-adde-843e7577320f", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "ba0866bd-4186-4722-8e4d-ea67e228062b", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "ba3cbac4-815f-4e9c-85d7-4118d4e23499", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "baece784-4e12-4344-b9e4-bb4ed232ac3e", "aspect": "card", "claim": "an Iron Age fort at the end of a ridge", "result": "unclear", "url": "https://en.wikipedia.org/wiki/Bedd-y-Cawr_Hillfort", "quote": "Defended enclosures like Bedd-y-Cawr probably date to the Iron Age, although Cadw notes that several are known to go back to the Late Bronze Age", "detail": "The text gives the Iron Age only as probable; the card should say 'probably an Iron Age fort' or leave the period out."}
+{"site_id": "baece784-4e12-4344-b9e4-bb4ed232ac3e", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "baf89ae1-61ca-47d4-a5ee-9e4a02362803", "aspect": "card", "claim": "one of Delphi's largest buildings", "result": "unclear", "url": "https://en.wikipedia.org/wiki/Portico_of_the_Aetolians", "quote": "is a ruined colonnaded building beside the sanctuary of Apollo at Delphi", "detail": "The text carries no ranking by size; the card should leave out 'one of Delphi's largest buildings'."}
+{"site_id": "baf89ae1-61ca-47d4-a5ee-9e4a02362803", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "bb263810-ca13-4ab1-b97d-d5ce2b2d0ab3", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "bb9dc8f4-100f-4159-99e6-e44c79bc8e57", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "bbde3c09-ac95-4fe7-b9d9-1be1fd6452fb", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "bc85d3d5-a47e-4c4d-be70-aaa1c18915d1", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "bc879dfc-3a9d-4007-832b-ecf2bd8fbe75", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "be26197d-61ab-4221-83d9-d43be9976e33", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "be2bb871-ba24-49cf-9172-d20d673a2c3d", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "be81c1a6-cd42-4fea-8bb9-323bf0a1c586", "aspect": "card", "claim": "a gigantism unparalleled in antiquity", "result": "unclear", "url": "https://en.wikipedia.org/wiki/Baalbek_Stones", "quote": "Estimates of the weight of each Trilithon stone run from about 750 to 800 tons", "detail": "The text gives weights but no claim that the size was without parallel in antiquity; the card should leave that phrase out."}
+{"site_id": "be81c1a6-cd42-4fea-8bb9-323bf0a1c586", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "bf6f967e-3161-45c3-840d-d68ebff231b7", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c1eb720c-5523-4f48-8fed-ca7aa0199e54", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c2984c15-07c8-4109-ad99-0ecc2e2e2d82", "aspect": "card", "claim": "their stones hammered smooth", "result": "error", "url": "https://en.wikipedia.org/wiki/The_Hurlers_(stone_circles)", "quote": "Three circles of roughly dressed granite stand close together", "detail": "The text calls the granite roughly dressed; the card should say 'their granite stones roughly dressed' or leave out 'hammered smooth'."}
+{"site_id": "c2984c15-07c8-4109-ad99-0ecc2e2e2d82", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c2cd2a6a-8f1d-4fce-9645-234908ef7d37", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c3fda873-10be-4040-878f-350d6da7d70d", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c5a5ae3a-46fd-45e6-8d02-45abfdee24aa", "aspect": "card", "claim": "keeps 78 carved tombs", "result": "unclear", "url": "https://www.atlasobscura.com/places/vounteni-mycenaean-cemetery", "quote": "Counts of the excavated tombs range from 75 to 78", "detail": "The text gives a range of counts; the card should say '75 to 78 tombs' or 'more than 70 tombs' instead of a settled 78."}
+{"site_id": "c5a5ae3a-46fd-45e6-8d02-45abfdee24aa", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c5b89e54-5127-4500-b6b4-e63f35efdc8d", "aspect": "card", "claim": "High on the left bank of the river Kuntichaka", "result": "unclear", "url": "https://en.wikipedia.org/wiki/Machu_Pirqa", "quote": "stand on the left bank of the Condechaca, a river that flows into the Utcubamba", "detail": "Card and text name the same river differently (apparently two spellings of one name); the card should use the text's form, Condechaca."}
+{"site_id": "c5b89e54-5127-4500-b6b4-e63f35efdc8d", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c5d05e95-f6a3-454f-85ba-6ebb4736b7bb", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c5d612d7-5604-4de3-b797-7cbcbdafdde7", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c63b0df7-79e5-4734-bb99-b17ccd8f54eb", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c69e6b19-ea4d-4983-841b-4682f9963d04", "aspect": "card", "claim": "Among the largest and earliest Neolithic flint mines in north-western Europe", "result": "unclear", "url": "https://en.wikipedia.org/wiki/Neolithic_flint_mines_of_Spiennes", "quote": "UNESCO places the intensive mining between the last third of the 5th millennium and the first half of the 3rd millennium BC", "detail": "The text carries no ranking by size or age; the card should leave out 'Among the largest and earliest ... in north-western Europe'."}
+{"site_id": "c69e6b19-ea4d-4983-841b-4682f9963d04", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c70fe2a7-a7d0-4b6e-b59d-b4d1510573bf", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c7a71867-0a74-4bf4-a77a-a0d53acbf2bb", "aspect": "card", "claim": "It marked the brief moment when Thebes was the most powerful city in the Hellenic world.", "result": "unclear", "url": "https://en.wikipedia.org/wiki/Theban_Treasury_(Delphi)", "quote": "The Thebans dedicated the treasury after defeating the Lacedaemonians at Leuctra", "detail": "The text carries only the dedication after Leuctra, not that Thebes was the most powerful Greek city; the card should leave that sentence out."}
+{"site_id": "c7a71867-0a74-4bf4-a77a-a0d53acbf2bb", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c85493c5-808e-4d63-b06a-a570a21af151", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c8a346a9-bed2-4420-83db-3a6fcca051e4", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c8dc3d03-6c81-4ef7-a8f2-e2cb2d047359", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c9358837-e3ee-4daa-aedc-34e45afa1692", "aspect": "card", "claim": "Combs Ditch was once at least 6.4 kilometres long", "result": "error", "url": "https://en.wikipedia.org/wiki/Combs_Ditch", "quote": "The Inventory of the Historical Monuments in Dorset gives its length as some 2¾ miles (about 4.4 km)", "detail": "The text gives a length of about 4.4 km and no longer original course; the card should say 'about 4.4 kilometres long' or leave the length out."}
+{"site_id": "c9358837-e3ee-4daa-aedc-34e45afa1692", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c947e9b6-41c7-4c94-81c3-d79fc9e601b2", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c96274da-bdec-445d-a79f-2a43c0688421", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "c9645011-82ed-4818-b2fd-0b3632713d1c", "aspect": "card", "claim": "founded in the 2nd century BC", "result": "unclear", "url": "https://en.wikipedia.org/wiki/Oppidum_d%27Altimurium", "quote": "The settlement probably began in the 2nd century BC", "detail": "The text gives the founding date only as probable; the card should say 'probably founded in the 2nd century BC'."}
+{"site_id": "c9645011-82ed-4818-b2fd-0b3632713d1c", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "cad0ee78-1954-4ca9-b8e4-dde794c99117", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "cafcb3e7-fc61-4867-98ba-0a5f3cf68d6e", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "cb039044-f134-4131-9d34-148eaf14840e", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "cb1b00bc-0495-43d9-8a69-c54aa3fb93b4", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "cb3119c9-4740-4255-a825-21816d822ff1", "aspect": "card", "claim": "the best preserved temple of the Kharga Oasis", "result": "unclear", "url": "https://en.wikipedia.org/wiki/Temple_of_Hibis", "quote": "The Temple of Hibis is an ancient Egyptian temple in the Kharga Oasis of Egypt", "detail": "The text carries no ranking by preservation; the card should leave out 'the best preserved temple' and say 'a temple of the Kharga Oasis'."}
+{"site_id": "cb3119c9-4740-4255-a825-21816d822ff1", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "cc38f616-81ad-4cfc-9732-c57b0302cb20", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "cc8c8638-cb77-4b61-a248-5c0f8e19cb66", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "cd8a601a-db65-43d3-82a5-afd0d7cf3e8f", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "cdecef79-7895-4765-af67-14e60868a220", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "ce8a19e4-c1b3-42e6-9bf9-4eb5600c0650", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "cecfe56c-84f1-4958-b40e-ebaf52ace4a9", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "cf614eac-2835-4d18-9904-13b9c47c1ed2", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "cf772251-cfa0-47e5-ad66-fa56770aaa41", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "cfe7373f-ccbd-42a0-88db-bc19fe33d950", "aspect": "card", "claim": "a menhir in Moraña dated between 3000–2000 BC", "result": "unclear", "url": "https://fr.wikipedia.org/wiki/Lapa_de_Gargant%C3%A1ns", "quote": "Dates proposed for the menhir fall in the Neolithic or the Copper Age", "detail": "The text knows only proposed dates in two different periods; the card should say 'proposed dates fall in the Neolithic or the Copper Age' instead of a settled 3000-2000 BC."}
+{"site_id": "cfe7373f-ccbd-42a0-88db-bc19fe33d950", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "d1fb1d89-fc92-428f-9156-0b462f50569f", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "d213752b-d8df-4d17-bd75-63538e87b8ab", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "d2403f87-24a1-4f20-bb4c-ffd68ac59268", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "d2575f3f-5a83-4e7a-8e7c-d3325602aee5", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "d281428b-8acc-438a-9056-7742575b7b8c", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "d28a0fac-0bfa-4c3f-a6c7-c616617e9286", "aspect": "card", "claim": "of all these ditches, the one on the western rampart is the best preserved", "result": "unclear", "url": "https://en.wikipedia.org/wiki/Pf%C3%BCnz_Roman_Fort", "quote": "Remains of double V-shaped ditches, cut out of the rock, can still be traced in front of the fort", "detail": "The text says only that remains of the ditches can be traced and ranks none of them; the card should leave out that the western one is the best preserved."}
+{"site_id": "d28a0fac-0bfa-4c3f-a6c7-c616617e9286", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "d2b71745-bf32-4027-8920-18fcd5600c8d", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}
+{"site_id": "d48e9c91-2bb0-4960-be2b-a80eeb957d62", "aspect": "card", "claim": "The first aqueduct in Naples", "result": "unclear", "url": "https://en.wikipedia.org/wiki/Bolla_Aqueduct", "quote": "The Bolla Aqueduct is an ancient underground water system beneath the city of Naples in Italy", "detail": "The text does not say that the Bolla was the first aqueduct of Naples; the card should say 'An ancient aqueduct of Naples'."}
+{"site_id": "d48e9c91-2bb0-4960-be2b-a80eeb957d62", "aspect": "read", "claim": "", "result": "ok", "url": "", "quote": "", "detail": ""}

@@ -1,0 +1,3 @@
+# fields_adv.sh LABEL: import the answers of round 0, choose what a second reader sees, build its packets
+cd /c/PythonProjects/AncientMap; X=output/remediation/final-2026-12-21; export L=$1; . $X/drivers/fields/env.sh; g() { "$@" </dev/null 2>&1 | grep -v INFO | tail -${N1:-6} | cut -c1-900; }
+g $PY $OH validate --dir $H-r0; g $PY $F/handoff.py import --run $P; g $PY $F/adversarial.py select --run $P --seed 20261224 --keep-share 1.0; g $PY $F/adversarial.py export --adv $P/adv --handoff $H-adv-r0; g $PY $X/drivers/fields/adv_packets.py build --adv $P/adv --handoff $H-adv-r0 --group 3; ls $H-adv-r0-packets

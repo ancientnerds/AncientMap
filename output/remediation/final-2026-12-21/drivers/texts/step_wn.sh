@@ -10,8 +10,11 @@ packets() { step $PY $D/packets.py build --run $RUN --handoff $H/$Q-$1 --group $
 case $2 in
 verify) step $C import --run-dir $RUN --handoff $H/$Q-w; show; step $PY $D/cand.py $RUN; step $PY $D/packets.py cited --run $RUN --live $S; show 1
   step $C verify-export --run-dir $RUN --handoff $H/$Q-v; show 4; packets v 1;;
-plan) step $C verify-import --run-dir $RUN --handoff $H/$Q-v; show; [ -f $RUN/FIRST_BATCH ] || next_ordinal > $RUN/FIRST_BATCH
-  step $C build --run-dir $RUN --first-batch $(cat $RUN/FIRST_BATCH); show 22; step $C judge-export --run-dir $RUN --handoff $H/$Q-j; show 3; packets j 4;;
+plan) step $C verify-import --run-dir $RUN --handoff $H/$Q-v; show
+  # two runs that plan at the same time took the same batch numbers once (24.12., c-r1 and d-r1): one after the other
+  until mkdir $RUNS/.planning 2>/dev/null; do sleep 2; done; trap 'rmdir $RUNS/.planning' EXIT
+  [ -f $RUN/FIRST_BATCH ] || next_ordinal > $RUN/FIRST_BATCH
+  step $C build --run-dir $RUN --first-batch $(cat $RUN/FIRST_BATCH); show 22; rmdir $RUNS/.planning; trap - EXIT; step $C judge-export --run-dir $RUN --handoff $H/$Q-j; show 3; packets j 4;;
 judged) echo "== judge-import" >> $LOG; $C judge-import --run-dir $RUN --handoff $H/$Q-j </dev/null > $LOG.last 2>&1; cat $LOG.last >> $LOG; show 8
   grep -q "JUDGE_EXIT=[01]" $LOG.last || exit 1; step $C judge-drops --run-dir $RUN --apply; show 9; step $C build --run-dir $RUN --first-batch $(cat $RUN/FIRST_BATCH); show 1;;
 repair) N=$RUNS/$Q-r1; step $C revise-export --run-dir $N --handoff $H/$Q-r1-w --from $RUN --after ${3:-verify}; show 4; cp $RUN/PACKET_PAGES.jsonl $N/

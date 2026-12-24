@@ -23,10 +23,17 @@ def main(session: Path) -> None:
         result = flow.get("result")
         if flow.get("workflowName") != "brief-fleet" or not isinstance(result, dict):
             continue
-        for problem in result.get("problems", []):
-            batch, _, remark = problem.partition(": ")
-            if (flow["runId"], batch, remark) not in known:
-                new.append({"run": flow["runId"], "fleet": result["name"], "batch": batch, "remark": remark})
+        journal = session / "subagents/workflows" / flow["runId"] / "journal.jsonl"  # the result names at most 60 remarks, the journal all
+        labels = {}
+        for line in journal.read_text(encoding="utf-8").splitlines():
+            row = json.loads(line)
+            if row["type"] == "started":
+                labels[row["agentId"]] = row["label"].split(":", 1)[-1]
+            elif row["type"] == "result" and isinstance(row["result"], dict) and row["result"].get("problem"):
+                entry = (flow["runId"], labels[row["agentId"]], row["result"]["problem"])
+                if entry not in known:
+                    known.add(entry)
+                    new.append(dict(zip(("run", "fleet", "batch", "remark"), (entry[0], result["name"], *entry[1:]), strict=True)))
     with OUT.open("a", encoding="utf-8", newline="\n") as handle:
         for row in new:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
