@@ -12572,3 +12572,8 @@
 {"aspect": "card", "at": "2026-12-24T17:25:46+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s143"}, "outcome": "fixed", "site_id": "f13da15c-a8df-4b8b-9346-4b0c529a3a26"}
 {"aspect": "card", "at": "2026-12-24T17:25:46+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s143"}, "outcome": "fixed", "site_id": "f510b136-b416-4769-b5eb-e9eb314bf001"}
 {"aspect": "description", "at": "2026-12-24T17:36:28+00:00", "by": "texts", "evidence": {"run_stamp": "phase4wc:p4wc-5146:chunk-0001"}, "outcome": "fixed", "site_id": "0ed9dd74-23c1-45e4-9d4e-8b80dfe46b0c"}
+{"aspect": "picture", "at": "2026-12-24T18:05:09+00:00", "by": "images", "evidence": {"run_stamp": "served-image-2026-12-24-gone-files-001"}, "outcome": "fixed", "site_id": "3e60d066-60c4-41a5-a114-26569645efce"}
+{"aspect": "picture", "at": "2026-12-24T18:05:09+00:00", "by": "images", "evidence": {"run_stamp": "insert-2026-12-24-s08-001"}, "outcome": "fixed", "site_id": "9a9a0dca-52c8-44c2-94f6-adb655db17dd"}
+{"aspect": "picture", "at": "2026-12-24T18:05:09+00:00", "by": "images", "evidence": {"run_stamp": "served-image-2026-12-24-gone-files-001"}, "outcome": "fixed", "site_id": "b1b150e6-ebca-4c21-ad56-ddccd8c9afcc"}
+{"aspect": "picture", "at": "2026-12-24T18:05:09+00:00", "by": "images", "evidence": {"run_stamp": "served-image-2026-12-24-gone-files-001"}, "outcome": "fixed", "site_id": "89c1b8db-9d47-4183-b46f-e43bf3d90ecf"}
+{"aspect": "picture", "at": "2026-12-24T18:05:09+00:00", "by": "images", "evidence": {"run_stamp": "served-image-2026-12-24-gone-files-001"}, "outcome": "fixed", "site_id": "e2f8cf43-f499-4363-8fcb-af93e79ea756"}
