@@ -3,7 +3,14 @@
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
-## Now (2026-12-24 09:50 UTC): RUNNING, the last texts and the cards
+## Now (2026-12-24 11:20 UTC): RUNNING, the last cards, then the close-out
+
+- **Open**: P2 only. Text runs h, h-r1, i, i-r1, j, k are written (a run must start after the previous text write of its sites is live: twelve versions had been refused as `moved-since-check`; all are compared with
+  the live pages now). Text `wn-2026-12-24-l` (Aqueduct of Vieu alone) and the cards `wb-shorts-v3o-2026-12-24` (3) and `-v3p` (2) are in their lanes; `-v3m` is being written.
+- **Then**: the cards of Tenam Puente and Vieu against their new texts, `goal_status.py --out` until nothing is open, `drivers/closeout/closeout.sh 2026-12-24a 2026-12-24b`, `goal_status.py draw --n 100 --seed 3`,
+  `spot_setup.sh $X/spot-3`, owner list (`drivers/owner_list/build.py`, works again), clean-up, tests, report.
+
+## Earlier (2026-12-24 09:50 UTC): the last texts and the cards
 
 - **Language check**: 1,586 of 1,594 read and filed. Packet p066 (8 sites) is answered (`lang-1/web/p066.jsonl`); its page at kanazawa-u.repo.nii.ac.jp answers once an hour: `bash C:/tmp/lang/imp.sh p066`, then `sf.sh p066 p066`.
 - **Written** with 0 deviations: texts `wn-2026-12-24-a, -b, -b-r1, -c, -c-r1, -d, -d-r1`, fields `2026-12-24a, b, c` (closed, P5 is 0), picture Lugdunum. In the queue `C:/tmp/lang/queue1.sh` (log `queue1.log`): texts `-e, -e-r1, -f`.

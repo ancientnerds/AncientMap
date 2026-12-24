@@ -25,6 +25,7 @@ SQL = "select json_build_object('id', id, 'name', name, 'country', coalesce(coun
 WHAT = {
     "identity": "Zuordnung", "location": "Punkt", "period": "Datierung", "site_type": "Typ", "name": "Name", "card": "Kartentext",
     "description": "Beschreibung", "picture": "Bild", "source_url": "Quellenlink", "scope": "Zeitrahmen", "duplicate": "Dublette",
+    "language": "Kurze Beschreibung, zu der auch die anderen Sprachen nichts Belegtes ergänzen",
 }  # fmt: skip
 #: `{1a2b3c4d}` in the hand-written parts becomes the site's name with a link to its page.
 PLACE = re.compile(r"\{([0-9a-f]{8})\}")
@@ -125,6 +126,7 @@ def main() -> None:
         return short(r.get("basis") or r.get("reason") or "")
 
     groups: dict[str, list[str]] = defaultdict(list)
+    decided = (HERE / "DECIDE.md").read_text(encoding="utf-8")
     for sid in sorted(owner, key=lambda s: (sites[s]["country"], sites[s]["name"])):
         found = owner[sid]
         by_place = {a: p for a, p in found.items() if "d13" in p.parts and "SCOPE_EVIDENCE" not in p.name}
@@ -136,6 +138,9 @@ def main() -> None:
             groups["place"].append(f"| {link} | {where} | {why(sid, path)} | {others} |")
             continue
         for aspect, path in sorted(found.items()):
+            if path.name == "DECIDE.md":  # the hand-written part tells it already, with advice
+                assert f"{{{sid[:8]}}}" in decided, sid
+                continue
             groups[aspect].append(f"| {link} | {where} | {why(sid, path)} |")
     doubted: dict[str, dict] = {}  # a reader calls the point wrong, and no page prints a better one: closed without a source, still told
     for path in sorted(LEDGER.parent.glob("*-1*/web/*.jsonl")):
