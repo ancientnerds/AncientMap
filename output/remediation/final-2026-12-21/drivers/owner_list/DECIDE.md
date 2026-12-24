@@ -21,6 +21,7 @@ Ein kurzes Ja oder Nein je Zeile genügt.
 | {cecfe56c} | Die Festung entstand unter den Johannitern ab 1309. Das liegt weit hinter der Zeitgrenze 500 n. Chr. | herausnehmen |
 | {22362770} | Die Mauer, um die es geht, beginnt 860. Eine frühere Prüfung hat den Ort behalten, weil zwei Seiten die ältesten Teile spätrömisch nennen. | behalten oder herausnehmen, beides ist vertretbar |
 | {c74cd952} | Name, Punkt und Text meinen die römische Siedlung mit dem Apollo-Heiligtum. Der angezeigte Name ist der des heutigen Dorfs. Die Quellen schreiben „Nettleton Shrub“ oder „Nettleton Scrubb“. | in „Nettleton Shrub“ umbenennen |
+| {3f170e16} | Der Name ist falsch geschrieben: Stadt, Quelle und Text heißen „Apollonia“. Der Ablauf darf einen Namen nur nach einem englischen Fachtext ändern, und für dieses einzelne Gebäude gibt es keinen. | in „Apollonia Temple Ruins“ umbenennen |
 | {0057a907} | Eine Liste von Wanderrouten setzt die Festung 1,2 km weiter südlich (50,2994 / −3,8653) als Wikipedia. Der Punkt von Wikipedia hat keine Quelle, und das Verzeichnis der Grafschaft (MDV125419) lässt unser Programm nicht zu. | im Browser MDV125419 nachsehen und den Punkt danach setzen |
 | {28e69878} | Neue Site, vollständig bis auf ein freies Bild. Ohne Bild wird eine neue Site nicht gezeigt. | Bild besorgen oder ohne Bild freigeben |
 
@@ -30,8 +31,6 @@ Hier gibt es einen besseren Wert als den gespeicherten, aber die Quelle nennt ih
 
 | Site | Gespeichert | Vorschlag | Warum nicht geschrieben |
 | --- | --- | --- | --- |
-| {2a44dd94} | Punkt 43,2875 / 24,8511 | 43,3478 / 24,7981 (Pleiades 216822) | Pleiades gibt nur einen Kartenpunkt im Maßstab 1:1 Million; der gespeicherte liegt 8 km daneben |
-| {d2dd6e95} | Punkt 24,8634 / 67,0001 | 24,95 / 67,31 (Pleiades) | ungefährer Punkt aus Luftbildern; der gespeicherte ist die Stadtmitte von Karatschi, 40 km entfernt |
 | {a7dcc8b1} | ohne Beginn | 300 v. Chr. | steht im aserbaidschanischen Artikel, aber in einer Schreibweise, die die Zitatprüfung nicht liest |
 | {74cdba2f} | 500 v. Chr. | 600 v. Chr. | der italienische Artikel nennt den Beginn des 6. oder das 5. Jahrhundert |
 | {fa2075b9} | 3500 v. Chr. | rund 6050 v. Chr. | die Parkverwaltung schreibt nur „mehr als 8.000 Jahre“ |
@@ -40,7 +39,7 @@ Hier gibt es einen besseren Wert als den gespeicherten, aber die Quelle nennt ih
 | {379931c0} | 1000 v. Chr. | um Christi Geburt | Wikipedia nennt „ungefähr das erste Jahrhundert“, die Quellen sind sich nicht einig |
 | {a85d081b} | 500 v. Chr. | 193 n. Chr. | die Aquädukt-Datenbank nennt nur „Septimius Severus“ (Kaiser ab 193) |
 | {f947a367} | 1000 n. Chr. | um 19 n. Chr. | die Artikel schreiben „mindestens 1.500 Jahre vor den Spaniern“ (1519) |
-| {20f1479a} | ohne Beginn | rund 7100 v. Chr. | die Quelle nennt nur das rohe Radiokarbonalter (8130 ± 70 BP), das Kalenderjahr ist gerechnet |
+| {20f1479a} | 6180 v. Chr. | rund 7100 v. Chr. | gespeichert ist das rohe Radiokarbonalter (8130 ± 70 BP) ohne Kalibrierung, wie die Quelle es nennt; das Kalenderjahr ist gerechnet |
 | {8e1838d6} | 600 n. Chr. | um 1450 | die Denkmalbehörde INAH nennt eine erste Besiedlung ab 600, die Purépecha-Stadt, die man sieht, entstand erst im 14. oder 15. Jahrhundert |
 | {348770cd} | 4800 v. Chr. | rund 4300 v. Chr. | Serge Cassen hält die Kohleproben hinter „4700 v. Chr.“ für eingeschleppt, der französische Artikel bleibt bei 4700 |
 | {7d453e37} | 4500 v. Chr. | ohne Beginn | die Grabung 2008/09 fand kein Steinzeitgrab; der Stein wurde zwischen 1450 und 1600 neu gesetzt, wann er zuerst stand, weiß niemand |

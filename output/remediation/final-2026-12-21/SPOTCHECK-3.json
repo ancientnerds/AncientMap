@@ -1,0 +1,843 @@
+{
+ "drawn_at": "2026-12-24 13:55:20.838615+00",
+ "n": 100,
+ "seed": 3,
+ "sites": [
+  {
+   "name": "Dharmarajika Stupa",
+   "result": "ok",
+   "site_id": "6a0af920-9ec1-4fab-934f-1d96a330e386",
+   "findings": []
+  },
+  {
+   "name": "Carrock Fell",
+   "result": "ok",
+   "site_id": "ed3e4264-7d20-4bbc-ba73-2d11563f2006",
+   "findings": []
+  },
+  {
+   "name": "Blewbury",
+   "result": "ok",
+   "site_id": "39896f94-30a7-4b94-8974-b880b83bdca4",
+   "findings": [
+    {
+     "site_id": "39896f94-30a7-4b94-8974-b880b83bdca4",
+     "aspect": "card",
+     "claim": "Bronze Age sites cluster across the chalk downland",
+     "result": "unclear",
+     "url": "https://en.wikipedia.org/wiki/Blewbury",
+     "quote": "The southern part of the parish is chalk downland and includes a number of prehistoric sites.",
+     "detail": "The linked article speaks of prehistoric sites and round barrows without a Bronze Age date; the Bronze Age is likely for the barrows, but no page that could be read says it.",
+     "counted": false,
+     "ledger": "owner"
+    }
+   ]
+  },
+  {
+   "name": "Shukhuti Mosaic",
+   "result": "ok",
+   "site_id": "a2e7ed0a-b619-4b9c-8626-6bfac777e811",
+   "findings": []
+  },
+  {
+   "name": "The Linear Cemetery, Kilmartin Glen",
+   "result": "ok",
+   "site_id": "ce507a92-23cf-49e2-ada8-734277dee902",
+   "findings": []
+  },
+  {
+   "name": "Barry Troglodyte Village",
+   "result": "ok",
+   "site_id": "fd42ae8f-5d57-4764-9d0e-5020eaf3eb13",
+   "findings": []
+  },
+  {
+   "name": "Cerje, Skopje",
+   "result": "ok",
+   "site_id": "1c53f8e7-180d-491c-aece-68cc625891e0",
+   "findings": []
+  },
+  {
+   "name": "Nevado de Toluca",
+   "result": "ok",
+   "site_id": "04cdaa66-9cc6-4135-b4b6-ae0f3dbcef2d",
+   "findings": []
+  },
+  {
+   "name": "Ri Cruin Cairn, Kilmartin Glen",
+   "result": "ok",
+   "site_id": "cc700fa7-64f3-46d6-9a97-7223f1c4d15d",
+   "findings": []
+  },
+  {
+   "name": "Koonalda Cave",
+   "result": "ok",
+   "site_id": "730f6c51-c41c-4f6a-9443-31acb7f007a3",
+   "findings": []
+  },
+  {
+   "name": "Durnovaria",
+   "result": "ok",
+   "site_id": "f0531983-dafb-4e80-8465-89bdc6860d27",
+   "findings": []
+  },
+  {
+   "name": "Castlestrange Stone",
+   "result": "error",
+   "site_id": "6848b0cc-552a-4e7d-b767-281d3658a5ac",
+   "findings": [
+    {
+     "site_id": "6848b0cc-552a-4e7d-b767-281d3658a5ac",
+     "aspect": "card",
+     "claim": "Only three other stones of this type have been found in the same country.",
+     "result": "error",
+     "url": "https://en.wikipedia.org/wiki/Derrykeighan",
+     "quote": "Derrykeighan (from Irish Doire Chaocháin, meaning 'Caochán’s oak-wood') is a village, civil parish and townland (of 161 acres) in County Antrim, Northern Ireland",
+     "detail": "One of the three, the Derrykeighan Stone, is from County Antrim in Northern Ireland (United Kingdom), so the three others are on the island of Ireland, not in the same country.",
+     "counted": true,
+     "ledger": null
+    }
+   ]
+  },
+  {
+   "name": "Nimrod Fortress",
+   "result": "ok",
+   "site_id": "564bde41-2281-41fb-979e-9d75e413a845",
+   "findings": []
+  },
+  {
+   "name": "Castro of Cidadelhe",
+   "result": "ok",
+   "site_id": "ccb5fcce-35d3-463a-bb98-0cfc09918465",
+   "findings": []
+  },
+  {
+   "name": "Pyramid of Userkaf",
+   "result": "ok",
+   "site_id": "eb760e32-f0d1-48f3-9fe8-486680efe0f4",
+   "findings": []
+  },
+  {
+   "name": "Minerva's Shrine, Chester",
+   "result": "ok",
+   "site_id": "efc5d816-988a-4e81-9cbb-29be23f75771",
+   "findings": []
+  },
+  {
+   "name": "Situs Megalit Tebing Tinggi",
+   "result": "ok",
+   "site_id": "cf3b581a-c47f-41c6-9922-48c6e3b8d3a0",
+   "findings": []
+  },
+  {
+   "name": "Araguina-Sennola",
+   "result": "ok",
+   "site_id": "af25c5ad-8050-456e-94bd-c8f6e5fa1715",
+   "findings": []
+  },
+  {
+   "name": "Havránok",
+   "result": "ok",
+   "site_id": "41bb2c5e-4eb3-4bdf-8d1e-6ea497c44b26",
+   "findings": []
+  },
+  {
+   "name": "Noviomagus Reginorum",
+   "result": "ok",
+   "site_id": "673d799c-45de-440d-9e65-df84ddf7ee95",
+   "findings": []
+  },
+  {
+   "name": "Temple of Segesta",
+   "result": "ok",
+   "site_id": "4290304f-a120-40b4-bf61-9ebc7d52673c",
+   "findings": []
+  },
+  {
+   "name": "Turkistan - City",
+   "result": "ok",
+   "site_id": "e3ac6021-f7ef-464d-a6d0-e0df9e91f553",
+   "findings": []
+  },
+  {
+   "name": "Castell Cawr",
+   "result": "ok",
+   "site_id": "ac94e596-0960-45e2-acc5-bba445decae9",
+   "findings": []
+  },
+  {
+   "name": "Lescudjack Hill Fort",
+   "result": "ok",
+   "site_id": "05d60350-c231-4179-851b-380505d30a87",
+   "findings": []
+  },
+  {
+   "name": "Roman Theatre, Mainz",
+   "result": "ok",
+   "site_id": "1bda8d7d-01e8-4063-b1c1-c2f46c6b9a64",
+   "findings": []
+  },
+  {
+   "name": "Charax Spasinu",
+   "result": "ok",
+   "site_id": "4641bd18-a6d7-4f26-b895-e67f50af8e53",
+   "findings": []
+  },
+  {
+   "name": "Rispebjerg",
+   "result": "ok",
+   "site_id": "1327e266-b4d2-484a-a6c8-f165ec0e0716",
+   "findings": []
+  },
+  {
+   "name": "Stanegate",
+   "result": "ok",
+   "site_id": "861015a5-d704-4231-a835-069e4ee5b4a4",
+   "findings": []
+  },
+  {
+   "name": "Orongo",
+   "result": "ok",
+   "site_id": "0db1078f-012b-42ef-a9b4-e5e482c92767",
+   "findings": []
+  },
+  {
+   "name": "Blagaj Fortress",
+   "result": "ok",
+   "site_id": "775b2ff8-3307-475c-a3d8-c0d8e7aecea0",
+   "findings": []
+  },
+  {
+   "name": "Berry Castle, Huntshaw",
+   "result": "ok",
+   "site_id": "cdde5a6a-ab08-42ae-a3e7-ab1d0d2c0f20",
+   "findings": []
+  },
+  {
+   "name": "Tubuco",
+   "result": "error",
+   "site_id": "aba339e0-48a6-44d3-ad40-247c76200b1b",
+   "findings": [
+    {
+     "site_id": "aba339e0-48a6-44d3-ad40-247c76200b1b",
+     "aspect": "name",
+     "claim": "Tubuco",
+     "result": "error",
+     "url": "https://www.informador.mx/Cultura/Localizan-arqueologos-vestigios-de-antiguo-muelle-en-Veracruz-20130405-0015.html",
+     "quote": "Tabuco se ubica en el margen sur del río Tuxpan",
+     "detail": "The site is called Tabuco; Tubuco is a misspelling taken from the Megalithic Portal, whose own text writes Tabuco.",
+     "counted": true,
+     "ledger": "no-source"
+    }
+   ]
+  },
+  {
+   "name": "Hagia Triada",
+   "result": "ok",
+   "site_id": "bbfd5685-5e03-4a18-8625-9435c4cf8e7b",
+   "findings": []
+  },
+  {
+   "name": "Welwyn Roman Baths",
+   "result": "ok",
+   "site_id": "ae4088f2-d0f0-472e-a783-459f246811c6",
+   "findings": []
+  },
+  {
+   "name": "Arles Amphitheatre",
+   "result": "unclear",
+   "site_id": "fbd17b3c-3aed-48d2-8682-df610a98a31c",
+   "findings": [
+    {
+     "site_id": "fbd17b3c-3aed-48d2-8682-df610a98a31c",
+     "aspect": "card",
+     "claim": "Built in 90 AD",
+     "result": "unclear",
+     "url": "https://de.wikipedia.org/wiki/Amphitheater_von_Arles",
+     "quote": "zwischen 80 und dem beginnenden 2. Jahrhundert n. Chr.",
+     "detail": "The English article gives the year 90, the German one 80 to the early 2nd century and the French one about 80-90; the year is not settled.",
+     "counted": true,
+     "ledger": "fixed"
+    }
+   ]
+  },
+  {
+   "name": "Hodson Stone Circle",
+   "result": "ok",
+   "site_id": "c2cd2a6a-8f1d-4fce-9645-234908ef7d37",
+   "findings": []
+  },
+  {
+   "name": "Burgstallkogel, Sulm Valley",
+   "result": "error",
+   "site_id": "3b512b0e-f4d7-4d81-8467-87796cdf405a",
+   "findings": [
+    {
+     "site_id": "3b512b0e-f4d7-4d81-8467-87796cdf405a",
+     "aspect": "card",
+     "claim": "a burnt house held a large loom, its stone weights still in place",
+     "result": "error",
+     "url": "https://www.archaeologie-erlebnis.eu/mitgraben/nekropole-kleinklein/",
+     "quote": "den Nachweis eines Webstuhls mit 107 Webgewichten aus Ton erbringen konnten",
+     "detail": "The 107 loom weights were of clay, not of stone; the English article's 'stone weights' is a mistake.",
+     "counted": true,
+     "ledger": "fixed"
+    },
+    {
+     "site_id": "3b512b0e-f4d7-4d81-8467-87796cdf405a",
+     "aspect": "description",
+     "claim": "A house destroyed by fire held a large vertical loom, whose stone weights were still in place",
+     "result": "error",
+     "url": "https://www.archaeologie-erlebnis.eu/mitgraben/nekropole-kleinklein/",
+     "quote": "den Nachweis eines Webstuhls mit 107 Webgewichten aus Ton erbringen konnten",
+     "detail": "The 107 loom weights were of clay, not of stone.",
+     "counted": true,
+     "ledger": "fixed"
+    }
+   ]
+  },
+  {
+   "name": "Heraion of Argos",
+   "result": "ok",
+   "site_id": "a12d37a7-29a7-40d8-947d-68b69ae30eb1",
+   "findings": []
+  },
+  {
+   "name": "Tham Lod Rockshelter",
+   "result": "ok",
+   "site_id": "2a37333e-17ba-4a27-8084-3759d0b8501f",
+   "findings": []
+  },
+  {
+   "name": "Ancient Byblos",
+   "result": "unclear",
+   "site_id": "0f5bb5fa-e4a9-4e6e-ae02-48929ed84921",
+   "findings": [
+    {
+     "site_id": "0f5bb5fa-e4a9-4e6e-ae02-48929ed84921",
+     "aspect": "description",
+     "claim": "Byblos was first settled between 8800–7000 BC",
+     "result": "unclear",
+     "url": "https://whc.unesco.org/en/list/295/",
+     "quote": "from the first settlement by a community of fishermen dating back 8000 years",
+     "detail": "UNESCO puts the first settlement about 6000 BC; the date of 8800 to 7000 BC is that of Wikipedia, which says 'is believed to' and 'appears'.",
+     "counted": true,
+     "ledger": null
+    },
+    {
+     "site_id": "0f5bb5fa-e4a9-4e6e-ae02-48929ed84921",
+     "aspect": "card",
+     "claim": "first settled between 8800 and 7000 BC",
+     "result": "unclear",
+     "url": "https://whc.unesco.org/en/list/295/",
+     "quote": "from the first settlement by a community of fishermen dating back 8000 years",
+     "detail": "UNESCO puts the first settlement about 6000 BC, so the date is disputed and should not stand as settled.",
+     "counted": true,
+     "ledger": "fixed"
+    }
+   ]
+  },
+  {
+   "name": "Concangis",
+   "result": "ok",
+   "site_id": "3c590c1e-d1d8-4768-b3f1-3146d9f04b8d",
+   "findings": []
+  },
+  {
+   "name": "Dolaucothi Gold Mines",
+   "result": "ok",
+   "site_id": "d760f193-0c0a-46fe-9af2-517846bf9171",
+   "findings": []
+  },
+  {
+   "name": "Posbury Hill Fort",
+   "result": "ok",
+   "site_id": "60212fa1-b2c0-4262-a434-adb4ade54b04",
+   "findings": []
+  },
+  {
+   "name": "Waraqayuq",
+   "result": "ok",
+   "site_id": "7268effd-38c0-4961-a203-561e19982b1f",
+   "findings": []
+  },
+  {
+   "name": "Barriles",
+   "result": "ok",
+   "site_id": "bf730d05-edd1-42cf-8746-a081c4ac78a6",
+   "findings": []
+  },
+  {
+   "name": "Asclepieion in Paphos",
+   "result": "ok",
+   "site_id": "860e80c9-8b12-409d-867b-270c9acc17bb",
+   "findings": []
+  },
+  {
+   "name": "Horkstow Roman Villa",
+   "result": "ok",
+   "site_id": "b987ab73-469a-4c3a-9c38-bfe90d05db82",
+   "findings": []
+  },
+  {
+   "name": "The Poind and his Man",
+   "result": "ok",
+   "site_id": "dc277dc8-5631-484f-b07a-d1462403dd92",
+   "findings": []
+  },
+  {
+   "name": "Mar Gerges Blue Yanouh",
+   "result": "ok",
+   "site_id": "ab06e877-d8c6-497a-b448-7d35499eadbc",
+   "findings": []
+  },
+  {
+   "name": "Umm Qays",
+   "result": "unclear",
+   "site_id": "fa58a468-7383-43cd-ae53-202b74c07f14",
+   "findings": [
+    {
+     "site_id": "fa58a468-7383-43cd-ae53-202b74c07f14",
+     "aspect": "picture",
+     "claim": "Modern Umm Qais, Jordan",
+     "result": "error",
+     "url": "https://commons.wikimedia.org/wiki/File:Modern_Umm_Qais,_Jordan.jpg",
+     "quote": "View of the modern community of Umm Qais, Jordan, from the museum at the Roman ruins north of the town",
+     "detail": "The picture shows only the modern town, looking away from the ruins of Gadara; a picture of the ruins belongs here.",
+     "counted": false,
+     "ledger": "owner"
+    },
+    {
+     "site_id": "fa58a468-7383-43cd-ae53-202b74c07f14",
+     "aspect": "description",
+     "claim": "The western theatre of Gadara was built of basalt in the Severan period.",
+     "result": "unclear",
+     "url": "https://deadseaquake.info/EarthquakeCatalogOfTheDeadSea/Sites/Archaeo/Gadara.html",
+     "quote": "the best preserved is the west theater, built of black basalt stone and dating to the first and second centuries CE",
+     "detail": "The basalt is right, but the date is disputed: this page says first and second centuries, only a caption in Wikipedia says Severan.",
+     "counted": true,
+     "ledger": null
+    }
+   ]
+  },
+  {
+   "name": "Ancient City of Jiaohe",
+   "result": "ok",
+   "site_id": "9ae855cf-9f27-49e3-9fec-30b5169411f9",
+   "findings": []
+  },
+  {
+   "name": "Rock Carvings at Åsli",
+   "result": "unclear",
+   "site_id": "e8235f8c-e30c-4c97-8297-639b2681d46b",
+   "findings": [
+    {
+     "site_id": "e8235f8c-e30c-4c97-8297-639b2681d46b",
+     "aspect": "period",
+     "claim": "< 4500 BC",
+     "result": "unclear",
+     "url": "https://no.wikipedia.org/wiki/Balsfjord",
+     "quote": "Ved botnen av Nordfjorden, i Malangen, finnes også et cirka 3000 år gammelt helleristningsfelt.",
+     "detail": "This article makes the field at the head of the Nordfjord about 3,000 years old (about 1000 BC), while the heritage list only says Stone Age; the band before 4500 BC is not settled.",
+     "counted": true,
+     "ledger": "confirmed"
+    }
+   ]
+  },
+  {
+   "name": "Roman Aqueduct of Paris",
+   "result": "ok",
+   "site_id": "fedd9198-56b3-4810-bcba-33f382a6240c",
+   "findings": []
+  },
+  {
+   "name": "Haga Dolmen",
+   "result": "unclear",
+   "site_id": "b367310b-a211-40b3-b376-80e9da0fdd32",
+   "findings": [
+    {
+     "site_id": "b367310b-a211-40b3-b376-80e9da0fdd32",
+     "aspect": "description",
+     "claim": "no grave goods from the first use of the dolmen in the Early Neolithic have been discovered",
+     "result": "unclear",
+     "url": "https://www.orust.se/uppleva-och-gora/kulturhistoria-kulturarv/megalitgravar/hagadosen",
+     "quote": "bortsett från en liten pärla av bärnsten inget gravgods från dösens egen tid",
+     "detail": "The municipality and the county board except one small amber bead, which belongs to the dolmen's own time; Wikipedia says that nothing of that time was found.",
+     "counted": true,
+     "ledger": "fixed"
+    }
+   ]
+  },
+  {
+   "name": "Trajan's Bridge, Chaves",
+   "result": "ok",
+   "site_id": "fea0865c-9b28-4d88-9f66-36e61ed0f0e2",
+   "findings": []
+  },
+  {
+   "name": "Treasury of Atreus",
+   "result": "ok",
+   "site_id": "67661f87-a03e-4e21-b8d1-c62fbf91361d",
+   "findings": []
+  },
+  {
+   "name": "Magh Slécht",
+   "result": "ok",
+   "site_id": "94b971b9-ea1f-4879-8c25-bf59020f891a",
+   "findings": []
+  },
+  {
+   "name": "Arena of Nîmes",
+   "result": "ok",
+   "site_id": "0c4851de-cccd-41fc-8cb1-223a83b2e67f",
+   "findings": []
+  },
+  {
+   "name": "Danubian Limes",
+   "result": "ok",
+   "site_id": "7c5cfb65-93b9-4f0b-ba6f-c998b5cd460f",
+   "findings": []
+  },
+  {
+   "name": "Rutland Roman Villa",
+   "result": "ok",
+   "site_id": "48767303-6f43-4ddb-88e5-fb43ea3dfd89",
+   "findings": []
+  },
+  {
+   "name": "Dunchraigaig Cairn",
+   "result": "ok",
+   "site_id": "90aea48d-7062-4d8a-b650-266b1478ae5b",
+   "findings": []
+  },
+  {
+   "name": "Sfireh Roman Temple",
+   "result": "ok",
+   "site_id": "ebf764c6-27e7-45d9-834a-3f660c82193b",
+   "findings": []
+  },
+  {
+   "name": "Chanctonbury Ring",
+   "result": "ok",
+   "site_id": "f9bb5abb-8ef2-4a21-adb5-2504fc9e87bb",
+   "findings": []
+  },
+  {
+   "name": "Adam's Grave",
+   "result": "ok",
+   "site_id": "f8263779-fd9f-4983-9561-3f7755417987",
+   "findings": []
+  },
+  {
+   "name": "Amelungsburg, Süntel",
+   "result": "ok",
+   "site_id": "2ce50a62-f812-4204-bbb6-892a581fee52",
+   "findings": []
+  },
+  {
+   "name": "Dmanisi Paleolithic site",
+   "result": "ok",
+   "site_id": "5d97461b-02b7-4227-8918-bc6c80a531ac",
+   "findings": []
+  },
+  {
+   "name": "Mausoleum at Halicarnassus",
+   "result": "ok",
+   "site_id": "fa26417b-eb7c-49d0-aaf7-adcd4909e78a",
+   "findings": []
+  },
+  {
+   "name": "Acidava",
+   "result": "ok",
+   "site_id": "768e341f-d9fa-4a3c-a4bf-27d099d7f6da",
+   "findings": []
+  },
+  {
+   "name": "Oldberry Castle",
+   "result": "ok",
+   "site_id": "7e6261c5-5292-4019-8a1b-5860a37714f9",
+   "findings": []
+  },
+  {
+   "name": "Tomb of Lyson and Kallikles",
+   "result": "ok",
+   "site_id": "36b645fb-d402-4609-a842-623f8dc0f0e3",
+   "findings": []
+  },
+  {
+   "name": "Tomba dei Giganti e Nuraghe Imbertighe",
+   "result": "ok",
+   "site_id": "1bb82113-962e-4782-9e83-9e3f19470949",
+   "findings": []
+  },
+  {
+   "name": "Thracian Tomb of Aleksandrovo",
+   "result": "ok",
+   "site_id": "d1f638bc-edc3-4669-b390-20b2df56348b",
+   "findings": []
+  },
+  {
+   "name": "Mesa Verde National Park",
+   "result": "ok",
+   "site_id": "d2520ed1-a2fc-4c03-99c6-b429af1f4104",
+   "findings": []
+  },
+  {
+   "name": "Anakeion",
+   "result": "ok",
+   "site_id": "26c567ca-9af0-486b-9599-dcb0b7792628",
+   "findings": []
+  },
+  {
+   "name": "Barreira Megalithic Complex",
+   "result": "ok",
+   "site_id": "97eeca75-a0d6-4365-a610-c3b5044a3043",
+   "findings": []
+  },
+  {
+   "name": "East Myne",
+   "result": "ok",
+   "site_id": "1cce02f8-8133-4c7a-aa65-b770587bc389",
+   "findings": []
+  },
+  {
+   "name": "Gradište Archaeological Site, Iđoš",
+   "result": "ok",
+   "site_id": "b4357b01-a483-4b2b-b667-68e0a6e6f500",
+   "findings": [
+    {
+     "site_id": "b4357b01-a483-4b2b-b667-68e0a6e6f500",
+     "aspect": "picture",
+     "claim": "Gradište Archaeological Site, Iđoš",
+     "result": "error",
+     "url": "https://commons.wikimedia.org/wiki/Category:Iđoš",
+     "quote": "Crkva svetih arhangela Mihaila i Gavrila u Idjošu 01.jpg",
+     "detail": "The picture shows the tower of the village church of the Archangels Michael and Gabriel in Iđoš (same tower as in the photographs of that church on Commons), not the archaeological site.",
+     "counted": false,
+     "ledger": "owner"
+    }
+   ]
+  },
+  {
+   "name": "Tŷ Newydd Burial Chamber",
+   "result": "ok",
+   "site_id": "41eb7a6d-7eb0-4842-b25a-52cca7b3355e",
+   "findings": []
+  },
+  {
+   "name": "Kavousi Kastro",
+   "result": "ok",
+   "site_id": "0849cdd5-5b9a-40c2-9aa9-f58c1ac32b22",
+   "findings": []
+  },
+  {
+   "name": "Apollon Tapınağı",
+   "result": "ok",
+   "site_id": "82e28821-420e-426b-a72f-cbbb27fa64a3",
+   "findings": []
+  },
+  {
+   "name": "Calakmul",
+   "result": "ok",
+   "site_id": "bc28c81f-db22-46a5-bc4e-18cb8c2ecbec",
+   "findings": []
+  },
+  {
+   "name": "Tarragona Amphitheatre",
+   "result": "ok",
+   "site_id": "b68b5ee3-74cb-41bf-8033-8678da454cf9",
+   "findings": []
+  },
+  {
+   "name": "Carn Brea, Redruth",
+   "result": "ok",
+   "site_id": "33f2b3eb-5fe2-444d-8168-807b81e17f2b",
+   "findings": [
+    {
+     "site_id": "33f2b3eb-5fe2-444d-8168-807b81e17f2b",
+     "aspect": "picture",
+     "claim": "Carn Brea Castle by Ansom",
+     "result": "error",
+     "url": "https://en.wikipedia.org/wiki/Carn_Brea_Castle",
+     "quote": "extensively remodelled in the 18th century as a hunting lodge in the style of a castle for the Basset family",
+     "detail": "The picture shows a folly on the hill, a chapel of 1379 rebuilt in the 18th century, and not the Neolithic enclosure or the Iron Age hillfort.",
+     "counted": false,
+     "ledger": "owner"
+    }
+   ]
+  },
+  {
+   "name": "Yaynu",
+   "result": "ok",
+   "site_id": "13b836d4-2d0d-4295-90e4-57fa86d9e359",
+   "findings": []
+  },
+  {
+   "name": "South Street Barrow",
+   "result": "ok",
+   "site_id": "14570acc-bcd9-43b4-abca-f7a2a8d9035b",
+   "findings": []
+  },
+  {
+   "name": "Arthur's Stone, Herefordshire",
+   "result": "ok",
+   "site_id": "a733c26d-3c3d-492a-b644-231da1aecf02",
+   "findings": []
+  },
+  {
+   "name": "Maleme tholos",
+   "result": "unclear",
+   "site_id": "ff53d37c-ab2b-4874-8ed8-a3336ccd12fc",
+   "findings": [
+    {
+     "site_id": "ff53d37c-ab2b-4874-8ed8-a3336ccd12fc",
+     "aspect": "description",
+     "claim": "A corridor (\"dromos\"), 25.10m long and 1.60m wide, leads to the chamber.",
+     "result": "unclear",
+     "url": "https://www.incrediblecrete.gr/en/place/vaulted-tomb-of-maleme/",
+     "quote": "Access to the tomb was possible through a long “dromos” (13,80m in length)",
+     "detail": "The Region of Crete gives the corridor 13.80 m, Wikipedia 25.10 m; our page gives one figure as settled.",
+     "counted": true,
+     "ledger": null
+    },
+    {
+     "site_id": "ff53d37c-ab2b-4874-8ed8-a3336ccd12fc",
+     "aspect": "card",
+     "claim": "a corridor 25.10m long",
+     "result": "unclear",
+     "url": "https://www.incrediblecrete.gr/en/place/vaulted-tomb-of-maleme/",
+     "quote": "Access to the tomb was possible through a long “dromos” (13,80m in length)",
+     "detail": "The Region of Crete gives the corridor 13.80 m, Wikipedia 25.10 m; our page gives one figure as settled.",
+     "counted": true,
+     "ledger": null
+    }
+   ]
+  },
+  {
+   "name": "Greater Ridgeway",
+   "result": "ok",
+   "site_id": "925b8dc7-7932-426d-af72-bcb406bb6f12",
+   "findings": []
+  },
+  {
+   "name": "Welsh Way",
+   "result": "ok",
+   "site_id": "7c097275-ba5b-44f8-852b-77f450b7b813",
+   "findings": []
+  },
+  {
+   "name": "Dinies Camp",
+   "result": "ok",
+   "site_id": "db4bbdf7-ca01-419d-ba8c-038520196c2c",
+   "findings": []
+  },
+  {
+   "name": "Ennigaldi-Nanna's Museum",
+   "result": "error",
+   "site_id": "696624d4-3f88-4175-a4cd-fd145d00174a",
+   "findings": [
+    {
+     "site_id": "696624d4-3f88-4175-a4cd-fd145d00174a",
+     "aspect": "description",
+     "claim": "Kudur-Mabug, a Larsa-period king",
+     "result": "error",
+     "url": "https://en.wikipedia.org/wiki/Kudur-Mabuk",
+     "quote": "Though never a ruler he wielded much power in the region",
+     "detail": "He was a powerful official and tribal leader, never king; his sons Warad-Sin and Rim-Sin I were kings of Larsa. The Penn Museum page our text follows calls him a king.",
+     "counted": true,
+     "ledger": "fixed"
+    }
+   ]
+  },
+  {
+   "name": "Cataractonium",
+   "result": "unclear",
+   "site_id": "0f785541-1f36-4dc8-9daa-3ebc5c540bd0",
+   "findings": [
+    {
+     "site_id": "0f785541-1f36-4dc8-9daa-3ebc5c540bd0",
+     "aspect": "description",
+     "claim": "Catterick Racecourse and a main road now cover most of the area",
+     "result": "unclear",
+     "url": "https://www.roman-britain.co.uk/places/cataractonium/",
+     "quote": "Most of the Roman town survives beneath agricultural land, roads, modern development and the northern portion of Catterick Racecourse.",
+     "detail": "Wikipedia names racecourse and A1(M) as cover of most of the area; this page names farmland, roads and modern buildings as well, and only the northern part of the racecourse.",
+     "counted": true,
+     "ledger": "fixed"
+    }
+   ]
+  },
+  {
+   "name": "Hill-Fort at St. Dennis",
+   "result": "ok",
+   "site_id": "894e8180-b166-4986-b273-ea719c7c3a34",
+   "findings": []
+  },
+  {
+   "name": "Bathampton Down",
+   "result": "ok",
+   "site_id": "02941d88-16e9-42c6-8abf-e7d5b5b38821",
+   "findings": []
+  },
+  {
+   "name": "Armazi",
+   "result": "ok",
+   "site_id": "21660e33-c3b7-462f-aaec-cbaded7b4a8d",
+   "findings": []
+  },
+  {
+   "name": "Mehrgarh",
+   "result": "ok",
+   "site_id": "2eae8fd6-d3d4-4764-a8bd-2d3a8f88ebbe",
+   "findings": []
+  },
+  {
+   "name": "Sollentuna Socken",
+   "result": "ok",
+   "site_id": "e8bb0905-e8ca-441d-a35b-041af4645ffb",
+   "findings": [
+    {
+     "site_id": "e8bb0905-e8ca-441d-a35b-041af4645ffb",
+     "aspect": "period",
+     "claim": "Undated",
+     "result": "unclear",
+     "url": "https://sv.wikipedia.org/wiki/Sollentuna_socken",
+     "quote": "Från bronsåldern finns spridda gravrösen.",
+     "detail": "The oldest remains named for the parish are of the Bronze Age, while the page shows no date; the parish itself is first recorded in 1287.",
+     "counted": false,
+     "ledger": "owner"
+    }
+   ]
+  },
+  {
+   "name": "Beeley Moor",
+   "result": "unclear",
+   "site_id": "0de3da9b-5aeb-45a2-8f72-31ac1ad74a13",
+   "findings": [
+    {
+     "site_id": "0de3da9b-5aeb-45a2-8f72-31ac1ad74a13",
+     "aspect": "name",
+     "claim": "Beeley Moor",
+     "result": "unclear",
+     "url": "https://her.derbyshire.gov.uk/Monument/MDR10069",
+     "quote": "TWO CAIRNS ON BEELEY MOOR, EAST OF HELL BANK PLANTATION",
+     "detail": "The linked record names the pair of cairns; Beeley Moor alone is the name of the whole upland with many other cairns.",
+     "counted": true,
+     "ledger": null
+    }
+   ]
+  },
+  {
+   "name": "Isla Palenque",
+   "result": "ok",
+   "site_id": "5860ecf2-57f8-44e6-93a1-0f6b5d6994e1",
+   "findings": []
+  },
+  {
+   "name": "Hengistbury Head",
+   "result": "ok",
+   "site_id": "b38b0f66-79cb-40db-9881-215e01196d2b",
+   "findings": []
+  }
+ ]
+}

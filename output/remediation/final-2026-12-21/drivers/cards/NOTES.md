@@ -456,3 +456,175 @@
 2026-12-24T11:12:20Z wb-shorts-v3p-2026-12-24 exported write: 2 questions
 2026-12-24T11:13:55Z wb-shorts-v3p-2026-12-24 imported write: {"answers": 2, "mechanical_failures": 0, "stage": "write", "thin": 0}
 2026-12-24T11:13:57Z wb-shorts-v3p-2026-12-24 exported rate: 2 questions
+2026-12-24T11:14:41Z wb-shorts-v3p-2026-12-24 imported rate: {"answers": 2, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate"}
+2026-12-24T11:14:43Z wb-shorts-v3p-2026-12-24 exported check: 2 questions
+2026-12-24T11:16:16Z wb-shorts-v3p-2026-12-24 imported check: {"answers": 2, "canaries": 2, "stage": "check"}
+2026-12-24T11:16:33Z wb-shorts-v3p-2026-12-24 exported verify: 2 questions
+2026-12-24T11:19:24Z wb-shorts-v3o-2026-12-24 imported verify: {"answers": 3, "stage": "verify"}
+2026-12-24T11:19:30Z wb-shorts-v3o-2026-12-24 exported rewrite-v: 3 questions
+2026-12-24T11:22:43Z wb-shorts-v3o-2026-12-24 imported rewrite-v: {"answers": 3, "mechanical_failures": 0, "stage": "rewrite-v", "undrawable": 0}
+2026-12-24T11:22:47Z wb-shorts-v3o-2026-12-24 exported check-v: 2 questions
+2026-12-24T11:23:57Z wb-shorts-v3p-2026-12-24 imported verify: {"answers": 2, "stage": "verify"}
+2026-12-24T11:24:05Z wb-shorts-v3p-2026-12-24 outcomes: { "counts": { "accepted": 2, "kept no-description": 13 }, "description_defects": 0, "outcomes": 15, "sha256": "67cb14c1808b67327768fb3a92baa1c660ce3d9b314e8ae22f07e081f5f129fe" }
+2026-12-24T11:24:07Z wb-shorts-v3p-2026-12-24 judge exported: { "batches": { "judge-001": 2 }, "judge_questions": 2 }
+2026-12-24T11:24:35Z wb-shorts-v3o-2026-12-24 imported check-v: {"answers": 2, "canaries": 2, "stage": "check-v"}
+2026-12-24T11:24:37Z wb-shorts-v3o-2026-12-24 exported verify2: 2 questions
+2026-12-24T11:34:59Z wb-shorts-v3p-2026-12-24 judge imported: {"cards": 2, "claims": 16, "contradicted": 0, "contradicted_unproven": 0, "disputed": 0, "pilot": "PASS", "supported": 16, "unproven": 0, "unproven_share": 0.0}
+2026-12-24T11:37:47Z wb-shorts-v3o-2026-12-24 imported verify2: {"answers": 2, "stage": "verify2"}
+2026-12-24T11:37:51Z wb-shorts-v3o-2026-12-24 outcomes: { "counts": { "accepted": 1, "kept description-defect-after-verify": 1, "kept no-description": 13, "kept unproven-after-verify": 1 }, "description_defects": 1, "outcomes": 16, "sha256": "878ed555561d513e1429d3ca63b6a7aa9fd1a85e6c59b133c145fbc6af879127" }
+2026-12-24T11:37:54Z wb-shorts-v3o-2026-12-24 judge exported: { "batches": { "judge-001": 1 }, "judge_questions": 1 }
+2026-12-24T11:50:07Z wb-shorts-v3o-2026-12-24 judge imported: {"cards": 1, "claims": 8, "contradicted": 0, "contradicted_unproven": 0, "disputed": 0, "pilot": "PASS", "supported": 8, "unproven": 0, "unproven_share": 0.0}
+2026-12-24T12:02:14Z wb-shorts-v3q-2026-12-24 exported write: 1 questions
+2026-12-24T12:03:42Z wb-shorts-v3q-2026-12-24 imported write: {"answers": 1, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-24T12:03:45Z wb-shorts-v3q-2026-12-24 exported rate: 1 questions
+2026-12-24T12:04:26Z wb-shorts-v3q-2026-12-24 imported rate: {"answers": 1, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate"}
+2026-12-24T12:04:29Z wb-shorts-v3q-2026-12-24 exported check: 1 questions
+2026-12-24T12:05:35Z wb-shorts-v3q-2026-12-24 imported check: {"answers": 1, "canaries": 1, "stage": "check"}
+2026-12-24T12:05:53Z wb-shorts-v3q-2026-12-24 exported verify: 1 questions
+2026-12-24T12:14:00Z wb-shorts-v3q-2026-12-24 imported verify: {"answers": 1, "stage": "verify"}
+2026-12-24T12:14:03Z wb-shorts-v3q-2026-12-24 exported rewrite-v: 1 questions
+2026-12-24T12:15:22Z wb-shorts-v3q-2026-12-24 imported rewrite-v: {"answers": 1, "mechanical_failures": 0, "stage": "rewrite-v", "undrawable": 0}
+2026-12-24T12:15:24Z wb-shorts-v3q-2026-12-24 exported check-v: 1 questions
+2026-12-24T12:16:39Z wb-shorts-v3q-2026-12-24 imported check-v: {"answers": 1, "canaries": 1, "stage": "check-v"}
+2026-12-24T12:16:42Z wb-shorts-v3q-2026-12-24 exported verify2: 1 questions
+2026-12-24T12:16:43Z wb-shorts-v3r-2026-12-24 exported write: 1 questions
+2026-12-24T12:17:50Z wb-shorts-v3r-2026-12-24 imported write: {"answers": 1, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-24T12:17:54Z wb-shorts-v3r-2026-12-24 exported rate: 1 questions
+2026-12-24T12:18:46Z wb-shorts-v3r-2026-12-24 imported rate: {"answers": 1, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate"}
+2026-12-24T12:18:49Z wb-shorts-v3r-2026-12-24 exported check: 1 questions
+2026-12-24T12:19:48Z wb-shorts-v3r-2026-12-24 imported check: {"answers": 1, "canaries": 1, "stage": "check"}
+2026-12-24T12:20:10Z wb-shorts-v3r-2026-12-24 exported verify: 1 questions
+2026-12-24T12:22:20Z wb-shorts-v3r-2026-12-24 imported verify: {"answers": 1, "stage": "verify"}
+2026-12-24T12:22:36Z wb-shorts-v3r-2026-12-24 outcomes: { "counts": { "accepted": 1, "kept no-description": 13 }, "description_defects": 0, "outcomes": 14, "sha256": "653c22af710583f8b30b658f1ac11a6d72a3c4a8c35f91b964409fe2226e04cd" }
+2026-12-24T12:22:40Z wb-shorts-v3r-2026-12-24 judge exported: { "batches": { "judge-001": 1 }, "judge_questions": 1 }
+2026-12-24T12:25:42Z wb-shorts-v3q-2026-12-24 imported verify2: {"answers": 1, "stage": "verify2"}
+2026-12-24T12:25:45Z wb-shorts-v3q-2026-12-24 outcomes: { "counts": { "accepted": 1, "kept no-description": 13 }, "description_defects": 0, "outcomes": 14, "sha256": "efd9dbdf51fedb3ec245a49c4312c374b3af09780c6e7011c4a79d335edf80ec" }
+2026-12-24T12:25:49Z wb-shorts-v3r-2026-12-24 judge imported: {"cards": 1, "claims": 9, "contradicted": 0, "contradicted_unproven": 0, "disputed": 0, "pilot": "PASS", "supported": 9, "unproven": 0, "unproven_share": 0.0}
+2026-12-24T12:25:53Z wb-shorts-v3q-2026-12-24 judge exported: { "batches": { "judge-001": 1 }, "judge_questions": 1 }
+2026-12-24T12:30:05Z wb-shorts-v3q-2026-12-24 judge imported: {"cards": 1, "claims": 7, "contradicted": 0, "contradicted_unproven": 0, "disputed": 1, "pilot": "FAIL", "supported": 6, "unproven": 0, "unproven_share": 0.0}
+2026-12-24T12:31:05Z wb-shorts-v3s-2026-12-24 exported write: 1 questions
+2026-12-24T12:32:15Z wb-shorts-v3s-2026-12-24 imported write: {"answers": 1, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-24T12:32:17Z wb-shorts-v3s-2026-12-24 exported rate: 1 questions
+2026-12-24T12:32:57Z wb-shorts-v3s-2026-12-24 imported rate: {"answers": 1, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate"}
+2026-12-24T12:33:00Z wb-shorts-v3s-2026-12-24 exported check: 1 questions
+2026-12-24T12:33:55Z wb-shorts-v3s-2026-12-24 imported check: {"answers": 1, "canaries": 1, "stage": "check"}
+2026-12-24T12:34:18Z wb-shorts-v3s-2026-12-24 exported verify: 1 questions
+2026-12-24T12:38:17Z wb-shorts-v3s-2026-12-24 imported verify: {"answers": 1, "stage": "verify"}
+2026-12-24T12:38:20Z wb-shorts-v3s-2026-12-24 exported rewrite-v: 1 questions
+2026-12-24T12:39:38Z wb-shorts-v3s-2026-12-24 imported rewrite-v: {"answers": 1, "mechanical_failures": 0, "stage": "rewrite-v", "undrawable": 0}
+2026-12-24T12:39:41Z wb-shorts-v3s-2026-12-24 exported check-v: 1 questions
+2026-12-24T12:41:00Z wb-shorts-v3s-2026-12-24 imported check-v: {"answers": 1, "canaries": 1, "stage": "check-v"}
+2026-12-24T12:41:04Z wb-shorts-v3s-2026-12-24 exported verify2: 1 questions
+2026-12-24T12:45:37Z wb-shorts-v3s-2026-12-24 imported verify2: {"answers": 1, "stage": "verify2"}
+2026-12-24T12:45:40Z wb-shorts-v3s-2026-12-24 outcomes: { "counts": { "kept no-description": 13, "kept unproven-after-verify": 1 }, "description_defects": 0, "outcomes": 14, "sha256": "c3062c2797bc2bdf768110ecd1cb0a06d99739aed93049fc0be3f961f2d83c34" }
+2026-12-24T12:45:42Z wb-shorts-v3s-2026-12-24 judge exported: { "batches": {}, "judge_questions": 0 }
+2026-12-24T12:45:43Z wb-shorts-v3s-2026-12-24 BLOCKED validate output/remediation/handoff/teaser-wb-shorts-v3s-2026-12-24-judge: exit 1: [32m2026-12-24 13:45:43[0m | [1mINFO    [0m | [36mpipeline.utils.logging[0m:[36msetup_logging[0m:[36m57[0m - [1mLogging configured: level=INFO[0m Traceback (most recent call last):   File "C:\PythonProjects\AncientMap\scripts\remediation\opus_handoff.py", line 653, in <module>     raise SystemExit(main())                      ~~~~^^   File "C:\PythonProjects\AncientMap\scripts\remediation\opus_handoff.py", line 606, in main     result = validate(root)   File "C:\PythonProjects\AncientMap\scripts\reme
+2026-12-24T12:46:18Z wb-shorts-v3t-2026-12-24 exported write: 1 questions
+2026-12-24T12:47:14Z wb-shorts-v3t-2026-12-24 imported write: {"answers": 1, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-24T12:47:16Z wb-shorts-v3t-2026-12-24 exported rate: 1 questions
+2026-12-24T12:48:01Z wb-shorts-v3t-2026-12-24 imported rate: {"answers": 1, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate"}
+2026-12-24T12:48:03Z wb-shorts-v3t-2026-12-24 exported check: 1 questions
+2026-12-24T12:48:51Z wb-shorts-v3t-2026-12-24 imported check: {"answers": 1, "canaries": 1, "stage": "check"}
+2026-12-24T12:49:06Z wb-shorts-v3t-2026-12-24 exported verify: 1 questions
+2026-12-24T12:52:24Z wb-shorts-v3t-2026-12-24 imported verify: {"answers": 1, "stage": "verify"}
+2026-12-24T12:52:26Z wb-shorts-v3t-2026-12-24 exported rewrite-v: 1 questions
+2026-12-24T12:53:44Z wb-shorts-v3t-2026-12-24 imported rewrite-v: {"answers": 1, "mechanical_failures": 0, "stage": "rewrite-v", "undrawable": 0}
+2026-12-24T12:53:47Z wb-shorts-v3t-2026-12-24 exported check-v: 1 questions
+2026-12-24T12:55:02Z wb-shorts-v3t-2026-12-24 imported check-v: {"answers": 1, "canaries": 1, "stage": "check-v"}
+2026-12-24T12:55:04Z wb-shorts-v3t-2026-12-24 exported verify2: 1 questions
+2026-12-24T12:57:21Z wb-shorts-v3t-2026-12-24 imported verify2: {"answers": 1, "stage": "verify2"}
+2026-12-24T12:57:23Z wb-shorts-v3t-2026-12-24 outcomes: { "counts": { "kept disputed-after-verify": 1, "kept no-description": 13 }, "description_defects": 0, "outcomes": 14, "sha256": "5f17591dcb646d8c5772fc30b207889ae34a965b277fa02af5b807d49bd2578d" }
+2026-12-24T12:57:26Z wb-shorts-v3t-2026-12-24 judge exported: { "batches": {}, "judge_questions": 0 }
+2026-12-24T12:57:27Z wb-shorts-v3t-2026-12-24 BLOCKED validate output/remediation/handoff/teaser-wb-shorts-v3t-2026-12-24-judge: exit 1: [32m2026-12-24 13:57:27[0m | [1mINFO    [0m | [36mpipeline.utils.logging[0m:[36msetup_logging[0m:[36m57[0m - [1mLogging configured: level=INFO[0m Traceback (most recent call last):   File "C:\PythonProjects\AncientMap\scripts\remediation\opus_handoff.py", line 653, in <module>     raise SystemExit(main())                      ~~~~^^   File "C:\PythonProjects\AncientMap\scripts\remediation\opus_handoff.py", line 606, in main     result = validate(root)   File "C:\PythonProjects\AncientMap\scripts\reme
+2026-12-24T13:19:46Z wb-shorts-v3u-2026-12-24 exported write: 1 questions
+2026-12-24T13:20:50Z wb-shorts-v3u-2026-12-24 imported write: {"answers": 1, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-24T13:20:52Z wb-shorts-v3u-2026-12-24 exported rate: 1 questions
+2026-12-24T13:21:27Z wb-shorts-v3u-2026-12-24 imported rate: {"answers": 1, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate"}
+2026-12-24T13:21:29Z wb-shorts-v3u-2026-12-24 exported check: 1 questions
+2026-12-24T13:22:15Z wb-shorts-v3u-2026-12-24 imported check: {"answers": 1, "canaries": 1, "stage": "check"}
+2026-12-24T13:22:30Z wb-shorts-v3u-2026-12-24 exported verify: 1 questions
+2026-12-24T13:27:18Z wb-shorts-v3u-2026-12-24 imported verify: {"answers": 1, "stage": "verify"}
+2026-12-24T13:27:25Z wb-shorts-v3u-2026-12-24 outcomes: { "counts": { "accepted": 1, "kept no-description": 13 }, "description_defects": 0, "outcomes": 14, "sha256": "9eeccb26b0f91999adb1b46b7478abcdac5410dd84ef4d1b7d5c7468ea48a343" }
+2026-12-24T13:27:27Z wb-shorts-v3u-2026-12-24 judge exported: { "batches": { "judge-001": 1 }, "judge_questions": 1 }
+2026-12-24T13:45:03Z wb-shorts-v3u-2026-12-24 judge imported: {"cards": 1, "claims": 9, "contradicted": 0, "contradicted_unproven": 0, "disputed": 0, "pilot": "PASS", "supported": 9, "unproven": 0, "unproven_share": 0.0}
+2026-12-24T14:11:29Z wb-shorts-v3v-2026-12-24 exported write: 2 questions
+2026-12-24T14:13:01Z wb-shorts-v3v-2026-12-24 imported write: {"answers": 2, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-24T14:13:03Z wb-shorts-v3v-2026-12-24 exported rate: 2 questions
+2026-12-24T14:13:40Z wb-shorts-v3v-2026-12-24 imported rate: {"answers": 2, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate"}
+2026-12-24T14:13:42Z wb-shorts-v3v-2026-12-24 exported check: 2 questions
+2026-12-24T14:14:53Z wb-shorts-v3v-2026-12-24 imported check: {"answers": 2, "canaries": 2, "stage": "check"}
+2026-12-24T14:14:55Z wb-shorts-v3v-2026-12-24 exported rewrite1: 1 questions
+2026-12-24T14:15:49Z wb-shorts-v3v-2026-12-24 imported rewrite1: {"answers": 1, "mechanical_failures": 0, "stage": "rewrite1", "thin": 0}
+2026-12-24T14:15:51Z wb-shorts-v3v-2026-12-24 exported rate1: 1 questions
+2026-12-24T14:16:20Z wb-shorts-v3v-2026-12-24 imported rate1: {"answers": 1, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate1"}
+2026-12-24T14:16:22Z wb-shorts-v3v-2026-12-24 exported check1: 1 questions
+2026-12-24T14:17:07Z wb-shorts-v3v-2026-12-24 imported check1: {"answers": 1, "canaries": 1, "stage": "check1"}
+2026-12-24T14:17:19Z wb-shorts-v3v-2026-12-24 exported verify: 2 questions
+2026-12-24T14:27:21Z wb-shorts-v3v-2026-12-24 imported verify: {"answers": 2, "stage": "verify"}
+2026-12-24T14:27:23Z wb-shorts-v3v-2026-12-24 exported rewrite-v: 1 questions
+2026-12-24T14:28:17Z wb-shorts-v3v-2026-12-24 imported rewrite-v: {"answers": 1, "mechanical_failures": 0, "stage": "rewrite-v", "undrawable": 0}
+2026-12-24T14:28:19Z wb-shorts-v3v-2026-12-24 exported check-v: 1 questions
+2026-12-24T14:29:13Z wb-shorts-v3v-2026-12-24 imported check-v: {"answers": 1, "canaries": 1, "stage": "check-v"}
+2026-12-24T14:29:15Z wb-shorts-v3v-2026-12-24 exported verify2: 1 questions
+2026-12-24T14:30:55Z wb-shorts-v3w-2026-12-24 exported write: 3 questions
+2026-12-24T14:32:56Z wb-shorts-v3w-2026-12-24 imported write: {"answers": 3, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-24T14:32:58Z wb-shorts-v3w-2026-12-24 exported rate: 3 questions
+2026-12-24T14:33:50Z wb-shorts-v3w-2026-12-24 imported rate: {"answers": 3, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate"}
+2026-12-24T14:33:52Z wb-shorts-v3w-2026-12-24 exported check: 3 questions
+2026-12-24T14:35:30Z wb-shorts-v3w-2026-12-24 imported check: {"answers": 3, "canaries": 2, "stage": "check"}
+2026-12-24T14:35:32Z wb-shorts-v3w-2026-12-24 exported rewrite1: 1 questions
+2026-12-24T14:36:58Z wb-shorts-v3w-2026-12-24 imported rewrite1: {"answers": 1, "mechanical_failures": 0, "stage": "rewrite1", "thin": 0}
+2026-12-24T14:37:00Z wb-shorts-v3w-2026-12-24 exported rate1: 1 questions
+2026-12-24T14:37:28Z wb-shorts-v3w-2026-12-24 imported rate1: {"answers": 1, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate1"}
+2026-12-24T14:37:30Z wb-shorts-v3w-2026-12-24 exported check1: 1 questions
+2026-12-24T14:38:18Z wb-shorts-v3w-2026-12-24 imported check1: {"answers": 1, "canaries": 1, "stage": "check1"}
+2026-12-24T14:38:27Z wb-shorts-v3w-2026-12-24 exported verify: 3 questions
+2026-12-24T14:38:31Z wb-shorts-v3v-2026-12-24 imported verify2: {"answers": 1, "stage": "verify2"}
+2026-12-24T14:38:33Z wb-shorts-v3v-2026-12-24 outcomes: { "counts": { "accepted": 1, "kept no-description": 13, "kept unproven-after-verify": 1 }, "description_defects": 0, "outcomes": 15, "sha256": "5bb36eb5026f33ec9ee1b0d0c92378ee7e9cced33b247d0654aada0e6c4291a2" }
+2026-12-24T14:38:35Z wb-shorts-v3v-2026-12-24 judge exported: { "batches": { "judge-001": 1 }, "judge_questions": 1 }
+2026-12-24T14:42:50Z wb-shorts-v3v-2026-12-24 judge imported: {"cards": 1, "claims": 11, "contradicted": 0, "contradicted_unproven": 0, "disputed": 0, "pilot": "PASS", "supported": 11, "unproven": 0, "unproven_share": 0.0}
+2026-12-24T14:44:14Z wb-shorts-v3x-2026-12-24 exported write: 1 questions
+2026-12-24T14:44:49Z wb-shorts-v3x-2026-12-24 exported write: 1 questions
+2026-12-24T14:45:55Z wb-shorts-v3x-2026-12-24 imported write: {"answers": 1, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-24T14:45:57Z wb-shorts-v3x-2026-12-24 exported rate: 1 questions
+2026-12-24T14:46:29Z wb-shorts-v3x-2026-12-24 imported rate: {"answers": 1, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate"}
+2026-12-24T14:46:31Z wb-shorts-v3x-2026-12-24 exported check: 1 questions
+2026-12-24T14:47:05Z wb-shorts-v3x-2026-12-24 imported check: {"answers": 1, "canaries": 1, "stage": "check"}
+2026-12-24T14:47:16Z wb-shorts-v3x-2026-12-24 exported verify: 1 questions
+2026-12-24T14:50:02Z wb-shorts-v3x-2026-12-24 imported verify: {"answers": 1, "stage": "verify"}
+2026-12-24T14:50:09Z wb-shorts-v3x-2026-12-24 outcomes: { "counts": { "accepted": 1, "kept no-description": 13 }, "description_defects": 0, "outcomes": 14, "sha256": "a48ced7b67a4d19a352dc20e229e16a1dcdb4acf8a2ad2682f85c69994c9e6d1" }
+2026-12-24T14:50:11Z wb-shorts-v3x-2026-12-24 judge exported: { "batches": { "judge-001": 1 }, "judge_questions": 1 }
+2026-12-24T14:50:21Z wb-shorts-v3w-2026-12-24 imported verify: {"answers": 3, "stage": "verify"}
+2026-12-24T14:50:23Z wb-shorts-v3w-2026-12-24 exported rewrite-v: 2 questions
+2026-12-24T14:51:54Z wb-shorts-v3w-2026-12-24 imported rewrite-v: {"answers": 2, "mechanical_failures": 0, "stage": "rewrite-v", "undrawable": 0}
+2026-12-24T14:51:56Z wb-shorts-v3w-2026-12-24 exported check-v: 2 questions
+2026-12-24T14:52:31Z wb-shorts-v3x-2026-12-24 judge imported: {"cards": 1, "claims": 7, "contradicted": 0, "contradicted_unproven": 0, "disputed": 0, "pilot": "PASS", "supported": 7, "unproven": 0, "unproven_share": 0.0}
+2026-12-24T14:53:26Z wb-shorts-v3w-2026-12-24 imported check-v: {"answers": 2, "canaries": 2, "stage": "check-v"}
+2026-12-24T14:53:28Z wb-shorts-v3w-2026-12-24 exported verify2: 2 questions
+2026-12-24T15:07:12Z wb-shorts-v3w-2026-12-24 imported verify2: {"answers": 2, "stage": "verify2"}
+2026-12-24T15:07:14Z wb-shorts-v3w-2026-12-24 outcomes: { "counts": { "accepted": 3, "kept no-description": 13 }, "description_defects": 0, "outcomes": 16, "sha256": "3d2c07d8bd299f4df7b59f59a75e43bde3de61cfab994b763bcfb4ffaac0f0fc" }
+2026-12-24T15:07:16Z wb-shorts-v3w-2026-12-24 judge exported: { "batches": { "judge-001": 3 }, "judge_questions": 3 }
+2026-12-24T15:12:57Z wb-shorts-v3w-2026-12-24 judge imported: {"cards": 3, "claims": 20, "contradicted": 0, "contradicted_unproven": 0, "disputed": 0, "pilot": "PASS", "supported": 20, "unproven": 0, "unproven_share": 0.0}
+2026-12-24T16:37:56Z wb-shorts-v3y-2026-12-24 exported write: 8 questions
+2026-12-24T16:41:06Z wb-shorts-v3y-2026-12-24 imported write: {"answers": 8, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-24T16:41:08Z wb-shorts-v3y-2026-12-24 exported rate: 8 questions
+2026-12-24T16:42:05Z wb-shorts-v3y-2026-12-24 imported rate: {"answers": 8, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate"}
+2026-12-24T16:42:07Z wb-shorts-v3y-2026-12-24 exported check: 8 questions
+2026-12-24T16:43:41Z wb-shorts-v3y-2026-12-24 imported check: {"answers": 8, "canaries": 2, "stage": "check"}
+2026-12-24T16:43:43Z wb-shorts-v3y-2026-12-24 exported rewrite1: 3 questions
+2026-12-24T16:45:25Z wb-shorts-v3y-2026-12-24 imported rewrite1: {"answers": 3, "mechanical_failures": 0, "stage": "rewrite1", "thin": 0}
+2026-12-24T16:45:26Z wb-shorts-v3y-2026-12-24 exported rate1: 3 questions
+2026-12-24T16:46:15Z wb-shorts-v3y-2026-12-24 imported rate1: {"answers": 3, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate1"}
+2026-12-24T16:46:17Z wb-shorts-v3y-2026-12-24 exported check1: 3 questions
+2026-12-24T16:47:19Z wb-shorts-v3y-2026-12-24 imported check1: {"answers": 3, "canaries": 2, "stage": "check1"}
+2026-12-24T16:47:25Z wb-shorts-v3y-2026-12-24 exported verify: 8 questions
+2026-12-24T17:01:36Z wb-shorts-v3y-2026-12-24 imported verify: {"answers": 8, "stage": "verify"}
+2026-12-24T17:01:38Z wb-shorts-v3y-2026-12-24 exported rewrite-v: 5 questions
+2026-12-24T17:03:26Z wb-shorts-v3y-2026-12-24 imported rewrite-v: {"answers": 5, "mechanical_failures": 0, "stage": "rewrite-v", "undrawable": 0}
+2026-12-24T17:03:28Z wb-shorts-v3y-2026-12-24 exported check-v: 5 questions
+2026-12-24T17:04:55Z wb-shorts-v3y-2026-12-24 imported check-v: {"answers": 5, "canaries": 2, "stage": "check-v"}
+2026-12-24T17:04:57Z wb-shorts-v3y-2026-12-24 exported verify2: 3 questions
+2026-12-24T17:17:02Z wb-shorts-v3y-2026-12-24 imported verify2: {"answers": 3, "stage": "verify2"}
+2026-12-24T17:17:04Z wb-shorts-v3y-2026-12-24 outcomes: { "counts": { "accepted": 5, "kept disputed-after-verify": 1, "kept failed-after-verify-rewrite": 2, "kept no-description": 13 }, "description_defects": 0, "outcomes": 21, "sha256": "0227fb95d052c6db652ab17191e5263637b390c504b469b2d818770c52ed4476" }
+2026-12-24T17:17:06Z wb-shorts-v3y-2026-12-24 judge exported: { "batches": { "judge-001": 5 }, "judge_questions": 5 }
+2026-12-24T17:23:14Z wb-shorts-v3y-2026-12-24 judge imported: {"cards": 5, "claims": 31, "contradicted": 0, "contradicted_unproven": 0, "disputed": 0, "pilot": "PASS", "supported": 31, "unproven": 0, "unproven_share": 0.0}

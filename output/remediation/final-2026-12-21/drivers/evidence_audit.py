@@ -2,7 +2,7 @@
 
     ./.venv/Scripts/python.exe -X utf8 output/remediation/final-2026-12-21/drivers/evidence_audit.py
 
-For the newest row of each site and aspect: the file exists and holds the quote, or without a quote the site's id. Exit 1 when one does not.
+For the newest row of each site and aspect: the file exists and holds the quote, or without a quote the site's id (whole, or {its first eight characters} as DECIDE.md writes it). Exit 1 when one does not.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ def main() -> int:
         if path not in held:
             held[path] = flat(path.read_text(encoding="utf-8")) if path.exists() else None
         text = held[path]
-        wanted = [flat(quote), flat(json.dumps(quote, ensure_ascii=False)[1:-1])] if quote else [site_id]
+        wanted = [flat(quote), flat(json.dumps(quote, ensure_ascii=False)[1:-1])] if quote else [site_id, "{" + site_id[:8] + "}"]
         if text is None or not any(w in text for w in wanted):
             bad[name, "no file" if text is None else "no quote" if quote else "no site"].append(f"{site_id}:{aspect}")
     print(json.dumps({"closings": dict(seen), "files": len(held), "without_proof": sum(map(len, bad.values()))}))

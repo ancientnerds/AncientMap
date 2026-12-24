@@ -1,3 +1,3 @@
-[32m2026-12-23 22:01:57[0m | [1mINFO    [0m | [36mpipeline.utils.logging[0m:[36msetup_logging[0m:[36m57[0m - [1mLogging configured: level=INFO[0m
-index.json exported_at: 2026-12-23T21:57:46.109592+00:00; sites in the file: 4822
+[32m2026-12-24 15:25:32[0m | [1mINFO    [0m | [36mpipeline.utils.logging[0m:[36msetup_logging[0m:[36m57[0m - [1mLogging configured: level=INFO[0m
+index.json exported_at: 2026-12-24T15:21:26.639837+00:00; sites in the file: 4822
 differing sites: 0

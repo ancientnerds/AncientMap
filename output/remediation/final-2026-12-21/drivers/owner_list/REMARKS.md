@@ -66,4 +66,8 @@ Nichts davon ist dringend. Es sind Beobachtungen der Prüfer, die zu keiner offe
 - Der Commons-Titel des Bilds von Rinaghju (`fea39465`) nennt fälschlich Palaghju.
 - Verraco de El Oso (`4e2c28ed`): Der spanische Artikel nennt die Figur verschwunden, der Katalog der Provinz Ávila und das Foto zeigen sie auf dem Dorfplatz. Das Jahrhundert steht nur in einem unbelegten Wikidata-Eintrag, deshalb bleibt die Datierung leer.
 
+**Quellen**
+
+- Flavisches Amphitheater von Pozzuoli (`4115430c`): Die zitierte Seite pafleg.it war die Parkseite der Campi Flegrei und ist heute ein Nachrichtenblog. Der Artikel steht dort noch unverändert, jeder Satz hat außerdem weitere Quellen.
+
 Die Einzelbemerkungen aller Prüfer stehen in `output/remediation/final-2026-12-21/drivers/fleet/PROBLEMS.jsonl`.

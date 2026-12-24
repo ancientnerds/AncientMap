@@ -3,7 +3,26 @@
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
-## Now (2026-12-24 11:20 UTC): RUNNING, the last cards, then the close-out
+## Now (2026-12-24 16:50 UTC): RUNNING, repairs after spot check 4, then spot check 5
+
+- **Spot check 4** (seed 4, 15:23 UTC): 5 errors, 2 unclear, failed (`SPOTCHECK-4.json`; entry in `GOAL_2026-12-21.md` section 0, point 4). The classes are searched over all sites (folders `claims-1` to `-3`, `points-2`,
+  `own-text-1`; number check `C:/tmp/lang/misnumber.py`).
+- **Written since** with 0 deviations: texts `wn-2026-12-24-s` and `-s-r1` (15), fields `2026-12-24e` and `-f`, picture `served-image-2026-12-24-review11`.
+- **In their lanes**: texts `wn-2026-12-24-t` (9: Nimrud, Eryx, Colosseum, Comalcalco, Great Aten Temple, Achadizo, Wambarrows, Pedra dos Mouros, Buckland Rings) and cards `wb-shorts-v3y-2026-12-24` (8).
+- **Then**: write both, one at a time; file the card findings of Bradley Hill Fort, Tlatelolco, Brownshill, Nimrud, Eryx in a new folder `claims-4` and run cards `v3z`; `goal_status.py --out` (nothing open);
+  `closeout.sh 2026-12-24e 2026-12-24f`; `goal_status.py draw --n 100 --seed 5`; `spot_setup.sh $X/spot-5`; a fleet of ten; result by the rule. After a pass no production write.
+- Restore drill: valid until 23:00 UTC on 24 December, a new one before any write after that.
+
+## Earlier (2026-12-24 15:10 UTC): repairs after spot check 3, then spot check 4
+
+- **Spot check 3** (seed 3, 13:55 UTC): 4 errors, 8 unclear, failed; the record is `final-2026-12-21/SPOTCHECK.json` (kept as `SPOTCHECK-3.json` when check 4 is drawn), the counting decision on Tabuco stands in
+  `GOAL_2026-12-21.md` section 0, point 4.
+- **Written since** with 0 deviations: texts `wn-2026-12-24-r` (6) and `-r-r1` (Ennigaldi), names `2026-12-24a` (Tabuco, Karaböcülü, Two cairns on Beeley Moor), cards `wb-shorts-v3v` (Arles), `-v3x` (Castlestrange).
+  Last run: cards `wb-shorts-v3w-2026-12-24` (Byblos, Burgstallkogel, Maleme), write with `drivers/cards/write_cards.sh`.
+- **Then**: `goal_status.py --out` (nothing open), `drivers/closeout/closeout.sh 2026-12-24c 2026-12-24d`, `goal_status.py draw --n 100 --seed 4`, `drivers/second/spot_setup.sh $X/spot-4`, a fleet of ten, result by the rule.
+  After a pass no production write: IndexNow for the new sites, owner list, clean-up, commit, `goal_status.py`, report.
+
+## Earlier (2026-12-24 11:20 UTC): the last cards, then the close-out
 
 - **Open**: P2 only. Text runs h, h-r1, i, i-r1, j, k are written (a run must start after the previous text write of its sites is live: twelve versions had been refused as `moved-since-check`; all are compared with
   the live pages now). Text `wn-2026-12-24-l` (Aqueduct of Vieu alone) and the cards `wb-shorts-v3o-2026-12-24` (3) and `-v3p` (2) are in their lanes; `-v3m` is being written.
