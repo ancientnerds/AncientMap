@@ -18,6 +18,11 @@ The campaign folder (`--campaign`, default `output/remediation/final-2026-12-21`
     LEDGER.jsonl          the closing rows, append-only; the latest row per site and aspect counts
     SPOTCHECK.json        {seed, n, drawn_at, sites: [{site_id, name, result}]}; the driver sets each
                           result to "ok", "unclear" or "error"
+    lang-1/SITES.jsonl    the language check's sites (owner, 2026-12-24), frozen: {site_id, home, langs}, the
+                          articles to read, the one in the language of the country first
+    lang-1/READ.jsonl     one proven reading per site: {site_id, langs, at, extend, found}
+    pages-4/LEFT.jsonl    the sites no page outside Wikipedia was read for on 2026-12-23, frozen
+    pages-4/READ.jsonl    their reading since: {site_id, at, result: "ok" with url, or "no-source" with detail}
     CLOSEOUT.json         {"export_check": {"at", "raw"}, "card_stats_confirm": {"at", "raw"}}: when each
                           ran and the file with its raw output
 
@@ -37,6 +42,12 @@ type or source link) whose latest closing row is neither `no-source` nor `owner`
 `confirmed` never hide a gap that is still there, and a gap filled in production needs no row. A
 `missing` finding is such a gap, so production alone decides it. A duplicate whose other record is no
 longer visible is closed by that.
+
+The language check is open for a site until its reading names every article it was given, until every
+finding of that reading stands in `second/REVIEW.jsonl` (or the aspect is with the owner, or on record
+without a source), and, where an article could add to a text under 450 characters (`extend: facts`), until
+the text has 450 or a later row of the aspect `language` says how it ended: `fixed` (written anew, that is
+all the articles carry), `no-source` or `owner`.
 """
 
 from __future__ import annotations
@@ -79,6 +90,8 @@ CAMPAIGN_START = "2026-12-21"
 REVIEW, LEDGER = Path("review") / "REVIEW.jsonl", "LEDGER.jsonl"
 SECOND = Path("second") / "REVIEW.jsonl"
 SPOTCHECK, CLOSEOUT = "SPOTCHECK.json", "CLOSEOUT.json"
+LANGUAGE_SITES, LANGUAGE_READ = Path("lang-1") / "SITES.jsonl", Path("lang-1") / "READ.jsonl"
+OUTSIDE_SITES, OUTSIDE_READ = Path("pages-4") / "LEFT.jsonl", Path("pages-4") / "READ.jsonl"
 
 FIXED, CONFIRMED, NO_SOURCE, OWNER = "fixed", "confirmed", "no-source", "owner"
 OUTCOMES = (FIXED, CONFIRMED, NO_SOURCE, OWNER)
@@ -87,9 +100,12 @@ CLOSES_GAP = frozenset({NO_SOURCE, OWNER})
 ROW_KEYS = frozenset({"site_id", "aspect", "outcome", "evidence", "by", "at"})
 
 MIN_DESCRIPTION = 300
+#: How many sites the two rounds of 2026-12-24 have, as the owner's goal names them, and the length
+#: (without the source markers) under which a text was to be added to.
+LANGUAGE_COUNT, OUTSIDE_COUNT, SHORT_TEXT = 1594, 48, 450
 SPOT_SITES, SPOT_ERRORS, SPOT_UNCLEAR = 100, 3, 10
 SPOT_RESULTS = ("ok", "unclear", "error")
-FREE_BYTES = 40 * 10**9
+FREE_BYTES = 15 * 10**9
 #: What the raw output of a close-out step must say (`static_export_check.py`; `mechanical/
 #: card_stats.py --write` of the confirm wave).
 CLOSEOUT_PROOF: Mapping[str, tuple[str, re.Pattern[str]]] = {
@@ -117,6 +133,8 @@ IDENTITY_COLUMNS: Mapping[str, tuple[tuple[str, str], ...]] = {
     "card": (("card_stats", "card_description"),),
     "picture": PICTURE_COLUMNS,
 }
+#: The two rounds of 2026-12-24: the article in another language, and a page outside Wikipedia.
+LANGUAGE, OUTSIDE = "language", "outside"
 #: Aspect -> the journalled columns that change what the review judged: of the period its start, the
 #: band is made of it. The page prints the other names too, and the looks of 2026-12-23 judge them under
 #: `name`: a foreign one is fixed when its row goes. Identity goes by its part.
@@ -131,6 +149,7 @@ ASPECT_COLUMNS: Mapping[str, tuple[tuple[str, str], ...]] = {
     "picture": PICTURE_COLUMNS,
     "duplicate": (("unified_sites", "scope_status"),),
     "scope": (("unified_sites", "scope_status"),),
+    LANGUAGE: (("unified_sites", "description"),),
 }
 
 #: A site of the insert lane (`insert_site/plan.py`: `source_record_id` is `d57-<item>`).
@@ -147,6 +166,8 @@ PACKAGES: Mapping[str, tuple[str, tuple[str, ...]]] = {
     "P5": ("Felder", ("name", "site_type", "period", "location", "source_url")),
     "P6": ("Bilder", ("picture",)),
     "P7": ("Neue Sites", (NEW_SITE,)),
+    "P8": ("Sprachabgleich", (LANGUAGE,)),
+    "P9": ("Außenquelle gelesen", (OUTSIDE,)),
 }
 PACKAGE_OF = {aspect: package for package, (_, aspects) in PACKAGES.items() for aspect in aspects}
 
@@ -159,9 +180,12 @@ class GoalError(ValueError):
 
 
 # ------------------------------------------------------------------------------------ production
-SITES_SQL = f"""
+SITES_SQL = rf"""
 SELECT u.id::text AS site_id, u.name, u.source_record_id,
        length(btrim(coalesce(u.description, ''))) AS description_chars,
+       length(btrim(regexp_replace(
+         coalesce(u.description, ''), '\s*\[\d+(,\s*\d+)*\]', '', 'g'
+       ))) AS plain_chars,
        coalesce(btrim(c.card_description), '') <> '' AS has_card,
        coalesce(u.thumbnail_url, '') <> '' OR EXISTS (
          SELECT 1 FROM wiki_images w WHERE w.site_id = u.id AND w.is_excluded IS NOT TRUE
@@ -333,6 +357,89 @@ def open_points(
     return out
 
 
+@dataclass(frozen=True)
+class Rounds:
+    """The two rounds of 2026-12-24: the frozen lists and what was read of them."""
+
+    language: Sequence[Mapping[str, Any]] = ()
+    language_read: Sequence[Mapping[str, Any]] = ()
+    outside: Sequence[Mapping[str, Any]] = ()
+    outside_read: Sequence[Mapping[str, Any]] = ()
+
+    def problems(self) -> list[str]:
+        """A list that is not the one the goal names: a round cannot be done over fewer sites."""
+        return [
+            f"{title}: die Liste hat {number(found)} statt {number(count)} Sites"
+            for title, found, count in (
+                ("Sprachabgleich", len({r["site_id"] for r in self.language}), LANGUAGE_COUNT),
+                ("Außenquelle", len({r["site_id"] for r in self.outside}), OUTSIDE_COUNT),
+            )
+            if found != count
+        ]
+
+
+def language_problem(
+    asked: Mapping[str, Any],
+    read: Mapping[str, Any] | None,
+    site: Mapping[str, Any],
+    closed: Mapping[tuple[str, str], Mapping[str, Any]],
+    taken_in: frozenset[tuple[str, str]],
+) -> tuple[str, str] | None:
+    """Kind and text of what is open of the language check of one site, or `None`."""
+    sid = asked["site_id"]
+    if read is None or not set(asked["langs"]) <= set(read["langs"]):
+        return UNREVIEWED, f"nicht gegen den Artikel in {', '.join(asked['langs'])} geprüft"
+    later = {
+        aspect
+        for (owner, aspect), row in closed.items()
+        if owner == sid and (row["outcome"] in CLOSES_GAP or moment(row["at"]) > moment(read["at"]))
+    }
+    for found in read["found"]:
+        aspect, result = found.split(":")
+        if result != "settled" and (sid, aspect) not in taken_in and aspect not in later:
+            return UNCLEAR, f"Befund zu {aspect} nicht übernommen"
+    row = closed.get((sid, LANGUAGE))
+    ended = row is not None and moment(row["at"]) > moment(read["at"])
+    if read["extend"] == "facts" and site["plain_chars"] < SHORT_TEXT and not ended:
+        return GAP, f"unter {SHORT_TEXT} Zeichen, die Artikel geben mehr her"
+    return None
+
+
+def round_points(
+    live: Live,
+    rounds: Rounds,
+    ledger: Sequence[Mapping[str, Any]],
+    second: Sequence[Mapping[str, Any]] = (),
+) -> list[Point]:
+    """What is open of the two rounds, over the sites of their lists that are still visible."""
+    closed: dict[str, dict[tuple[str, str], Mapping[str, Any]]] = defaultdict(dict)
+    for key, row in closing_rows(ledger).items():
+        closed[key[0]][key] = row
+    read = {row["site_id"]: row for row in rounds.language_read}
+    taken_in = frozenset(
+        (row["site_id"], aspect)
+        for row in second
+        if Path(row.get("handoff", "")).name == LANGUAGE_READ.parent.name
+        for aspect in row["aspects"]
+    )
+    out = []
+    for asked in rounds.language:
+        sid = asked["site_id"]
+        if sid not in live.sites:
+            continue
+        site = live.sites[sid]
+        problem = language_problem(asked, read.get(sid), site, closed[sid], taken_in)
+        if problem is not None:
+            out.append(Point(sid, site["name"], LANGUAGE, *problem))
+    seen = {row["site_id"] for row in rounds.outside_read}
+    out += [
+        Point(sid, live.sites[sid]["name"], OUTSIDE, UNREVIEWED, "keine Außenquelle gelesen")
+        for sid in (row["site_id"] for row in rounds.outside)
+        if sid in live.sites and sid not in seen
+    ]
+    return out
+
+
 def new_sites_open(live: Live, ledger: Sequence[Mapping[str, Any]]) -> int:
     """How many of the 37 new sites (D164) are neither visible nor closed."""
     records = {str(site["source_record_id"]) for site in live.sites.values()}
@@ -429,6 +536,7 @@ class Campaign:
     spot: Mapping[str, Any] | None
     closeout: Mapping[str, Any]
     second: Sequence[Mapping[str, Any]] = ()
+    rounds: Rounds = Rounds()
 
 
 def _rows(path: Path) -> list[dict[str, Any]]:
@@ -448,11 +556,32 @@ def read_campaign(folder: Path) -> Campaign:
         _document(folder / SPOTCHECK),
         _document(folder / CLOSEOUT) or {},
         _rows(folder / SECOND),
-    )
+        Rounds(*(
+            _rows(folder / name)
+            for name in (LANGUAGE_SITES, LANGUAGE_READ, OUTSIDE_SITES, OUTSIDE_READ)
+        )),
+    )  # fmt: skip
 
 
 def number(value: int) -> str:
     return f"{value:,}".replace(",", ".")
+
+
+def round_lines(rounds: Rounds, live: Live) -> list[str]:
+    """How far the two rounds are, in one line each."""
+    out = []
+    for title, asked, read in (
+        ("Sprachabgleich", rounds.language, rounds.language_read),
+        ("Außenquelle", rounds.outside, rounds.outside_read),
+    ):
+        ids = {row["site_id"] for row in asked}
+        done = {row["site_id"] for row in read} & ids
+        gone = len(ids - set(live.sites))
+        out.append(
+            f"{title}: {number(len(done))} von {number(len(ids))} Sites gelesen"
+            + (f", {gone} nicht mehr sichtbar" if gone else "")
+        )
+    return out
 
 
 def status_lines(
@@ -460,9 +589,10 @@ def status_lines(
 ) -> tuple[list[str], list[Point]]:
     """The German table with its verdict, at most 40 lines, and every open point behind it."""
     points = open_points(live, campaign.review, campaign.ledger, campaign.second)
+    unreviewed = sum(1 for point in points if point.kind == UNREVIEWED)
+    points += round_points(live, campaign.rounds, campaign.ledger, campaign.second)
     new_open = new_sites_open(live, campaign.ledger)
     visible = len(live.sites)
-    unreviewed = sum(1 for point in points if point.kind == UNREVIEWED)
     lines = [
         f"Stand {live.read_at[:16]} UTC: {number(visible)} sichtbare Sites, "
         f"{number(visible - unreviewed)} geprüft",
@@ -476,7 +606,8 @@ def status_lines(
         mine = [point for point in points if point.package == package]
         count = new_open if package == "P7" else len({point.site_id for point in mine})
         kinds = Counter(point.kind for point in mine)
-        cells = [number(kinds[kind]) if mine and package != "P1" else "" for kind in KINDS]
+        shown = mine and package not in ("P1", "P9")
+        cells = [number(kinds[kind]) if shown else "" for kind in KINDS]
         lines.append(
             f"{package + ' ' + title:<32}{number(count):>13}"
             + "".join(f"{cell:>9}" for cell in cells)
@@ -487,10 +618,11 @@ def status_lines(
     spot_line, spot = spot_problems(campaign.spot, live.last_write)
     close_line, close = closeout_problems(campaign.closeout, live.last_write, root)
     machine_line, state = machine_problems(machine)
-    problems += [*spot, *close, *state]
+    problems += [*campaign.rounds.problems(), *spot, *close, *state]
     lines += [
         "",
         "Abschlusszeilen: " + ", ".join(f"{name} {number(tally[name])}" for name in OUTCOMES),
+        *round_lines(campaign.rounds, live),
         f"Stichprobe: {spot_line}",
         f"Abschluss: {close_line}; {machine_line}",
         "",
@@ -597,8 +729,10 @@ def prove(
     journal: Mapping[str, Sequence[Mapping[str, Any]]],
     root: Path,
     clock: str,
+    language: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> str | None:
-    """Why a closing row may not stand on the ledger, or `None`."""
+    """Why a closing row may not stand on the ledger, or `None`. `language`: the readings of the language
+    check, which a row of the aspect `language` answers."""
     problem = shape_problem(row)
     if problem is not None:
         return problem
@@ -606,7 +740,11 @@ def prove(
         return f"at {row['at']} lies in the future"
     if row["aspect"] == NEW_SITE:
         return prove_file(row, root)
-    found = reviews.get(row["site_id"])
+    if row["aspect"] == LANGUAGE:
+        read = (language or {}).get(row["site_id"])
+        found = None if read is None else {"at": read["at"], "aspects": {}}
+    else:
+        found = reviews.get(row["site_id"])
     if found is None:
         return "the site has no review row: nothing to close"
     judged = judged_at(found, row["aspect"])
@@ -620,7 +758,7 @@ def prove(
 def shape_problem(row: Mapping[str, Any]) -> str | None:
     if set(row) != ROW_KEYS:
         return f"needs exactly the keys {sorted(ROW_KEYS)}"
-    if row["aspect"] not in (*QU.ASPECTS, NEW_SITE):
+    if row["aspect"] not in (*QU.ASPECTS, NEW_SITE, LANGUAGE):
         return f"{row['aspect']!r} is no aspect"
     if row["outcome"] not in OUTCOMES:
         return f"{row['outcome']!r} is no outcome of {list(OUTCOMES)}"
@@ -660,9 +798,12 @@ def close(
     for entry in read(journal_sql(asked)) if asked else []:
         journal[entry["site_id"]].append(entry)
     reviews, at = standing(campaign.review, campaign.second), clock()
+    language = {row["site_id"]: row for row in campaign.rounds.language_read}
     problems = []
     for row in todo:
-        problem = prove(row, reviews=reviews, journal=journal, root=root, clock=at)
+        problem = prove(
+            row, reviews=reviews, journal=journal, root=root, clock=at, language=language
+        )
         if problem is not None:
             problems.append(f"{row.get('site_id')} {row.get('aspect')}: {problem}")
     if problems:

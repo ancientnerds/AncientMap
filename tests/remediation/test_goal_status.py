@@ -28,6 +28,7 @@ CLEAN = G.Machine(0, 50 * 10**9)
 def live_site(sid: str, **fields: Any) -> dict[str, Any]:
     full = {
         "site_id": sid, "name": sid[:1].upper(), "source_record_id": sid, "description_chars": 400,
+        "plain_chars": 380,
         "has_card": True, "has_picture": True, "has_period": True, "has_type": True,
         "has_source": True,
     }  # fmt: skip
@@ -182,9 +183,9 @@ def test_scope_and_duplicate_findings_are_open_and_a_retired_twin_closes_its_own
 
 
 def test_every_aspect_has_columns_and_a_package() -> None:
-    assert {*G.ASPECT_COLUMNS, "identity"} == set(QU.ASPECTS)
+    assert {*G.ASPECT_COLUMNS, "identity"} == {*QU.ASPECTS, G.LANGUAGE}
     assert set(G.IDENTITY_COLUMNS) == set(QU.IDENTITY_PART)
-    assert set(G.PACKAGE_OF) == {*QU.ASPECTS, "review", G.NEW_SITE}
+    assert set(G.PACKAGE_OF) == {*QU.ASPECTS, "review", G.NEW_SITE, G.LANGUAGE, G.OUTSIDE}
 
 
 def test_new_sites_are_open_until_visible_or_closed() -> None:
@@ -252,7 +253,92 @@ def test_the_close_out_reads_the_raw_output(closeout: dict[str, Any], tmp_path: 
 
 def test_the_machine_must_be_clean_and_have_room() -> None:
     assert G.machine_problems(CLEAN)[1] == []
-    assert len(G.machine_problems(G.Machine(2, 40 * 10**9))[1]) == 2
+    assert len(G.machine_problems(G.Machine(2, 15 * 10**9))[1]) == 2
+    assert G.machine_problems(G.Machine(0, 15 * 10**9 + 1))[1] == []
+
+
+# ----------------------------------------------------------------------- the rounds of 2026-12-24
+def reading(sid: str = A, **fields: Any) -> dict[str, Any]:
+    return {
+        "site_id": sid,
+        "langs": ["el", "de"],
+        "at": LATER,
+        "extend": None,
+        "found": {},
+        **fields,
+    }
+
+
+def finished_rounds(unread: int = 0, no_page: int = 0) -> G.Rounds:
+    """Both rounds read to the end, the first sites of them visible (`new_sites`)."""
+    ids = [site["site_id"] for site in new_sites(G.LANGUAGE_COUNT)]
+    return G.Rounds(
+        [{"site_id": sid, "home": "el", "langs": ["el", "de"]} for sid in ids],
+        [reading(sid) for sid in ids[unread:]],
+        [{"site_id": sid} for sid in ids[: G.OUTSIDE_COUNT]],
+        [{"site_id": sid, "at": LATER, "result": "ok"} for sid in ids[no_page : G.OUTSIDE_COUNT]],
+    )
+
+
+AFTER = "2026-12-23T12:00:00+00:00"
+
+
+@pytest.mark.parametrize(
+    ("read", "chars", "ledger", "second", "kind"),
+    [
+        (None, 500, [], [], G.UNREVIEWED),
+        (reading(langs=["de"]), 500, [], [], G.UNREVIEWED),  # not the language of the country
+        (reading(langs=["de", "el", "fr"]), 500, [], [], None),
+        (reading(extend="facts"), 449, [], [], G.GAP),
+        (reading(extend="facts"), 450, [], [], None),
+        (reading(extend="nothing"), 100, [], [], None),
+        (reading(extend="facts"), 100, [closing("fixed", G.LANGUAGE, at=AFTER)], [], None),
+        (reading(extend="facts"), 100, [closing("no-source", G.LANGUAGE, at=AFTER)], [], None),
+        (reading(extend="facts"), 100, [closing("fixed", G.LANGUAGE)], [], G.GAP),  # not later
+        (reading(extend="facts"), 100, [closing("fixed", "description", at=AFTER)], [], G.GAP),
+        (reading(found={"card:error": 1}), 500, [], [], G.UNCLEAR),
+        (reading(found={"card:error": 1}), 500, [], ["card"], None),
+        (reading(found={"card:error": 1}), 500, [], ["description"], G.UNCLEAR),
+        (reading(found={"card:unclear": 1}), 500, [closing("owner", at=REVIEWED)], [], None),
+        (reading(found={"card:unclear": 1}), 500, [closing("fixed", at=REVIEWED)], [], G.UNCLEAR),
+        (reading(found={"card:settled": 1}), 500, [], [], None),
+    ],
+)
+def test_what_is_open_of_the_language_check(
+    read: Any, chars: int, ledger: list[Any], second: list[str], kind: str | None
+) -> None:
+    rounds = G.Rounds([{"site_id": A, "home": "el", "langs": ["el", "de"]}], [read] if read else [])
+    looks = [{"site_id": A, "handoff": "x/lang-1", "aspects": {a: WRONG}} for a in second]
+    # the same finding of another look is not the one of this round
+    looks.append({"site_id": A, "handoff": "x/pages-4", "aspects": {"card": WRONG}})
+    found = G.round_points(live(live_site(A, plain_chars=chars)), rounds, ledger, looks)
+    assert [(p.aspect, p.kind) for p in found] == ([] if kind is None else [(G.LANGUAGE, kind)])
+    assert G.round_points(live(live_site(B)), rounds, ledger, looks) == []  # retired since
+
+
+def test_a_page_outside_wikipedia_is_read_or_on_record_as_not_found() -> None:
+    rounds = G.Rounds(outside=[{"site_id": A}, {"site_id": B}], outside_read=[{"site_id": B}])
+    [point] = G.round_points(live(live_site(A), live_site(B)), rounds, [])
+    assert (point.site_id, point.aspect, point.package) == (A, G.OUTSIDE, "P9")
+
+
+def test_a_shortened_list_is_no_finished_round() -> None:
+    assert finished_rounds().problems() == []
+    assert len(G.Rounds().problems()) == 2
+
+
+def test_a_row_of_the_language_check_answers_its_reading(folder: Path) -> None:
+    fixed = closing("fixed", G.LANGUAGE, at=AFTER, evidence={"run_stamp": "cards-1"})
+    text = write(1, table_name="unified_sites", column_name="description")
+    late = {**text, "applied_at": "2026-12-23 11:00:00+00"}
+    assert "no review row" in close(folder, [fixed], [late])["problems"][0]
+    common.write_jsonl(folder / G.LANGUAGE_READ, [reading()])
+    assert "before the review" in close(folder, [fixed], [text])["problems"][0]
+    assert (
+        "nothing of language"
+        in close(folder, [fixed], [{**late, **{"column_name": "name"}}])["problems"][0]
+    )
+    assert close(folder, [fixed], [late])["appended"] == 1
 
 
 # ------------------------------------------------------------------------------------ the verdict
@@ -261,13 +347,17 @@ def test_the_goal_is_reached_only_when_every_part_holds(
 ) -> None:
     now = live(*new_sites(37), last_write="2026-12-23 09:00:00+00")
     rows = [review(sid) for sid in now.sites]
-    good = G.Campaign(rows, [], spot(), closeout)
+    read = finished_rounds()
+    good = G.Campaign(rows, [], spot(), closeout, (), read)
     lines, open_ = G.status_lines(now, good, CLEAN, tmp_path)
     assert lines[-1] == "ZIEL ERREICHT: JA" and open_ == []
     for campaign, machine in (
-        (G.Campaign(rows[1:], [], spot(), closeout), CLEAN),
-        (G.Campaign(rows, [], None, closeout), CLEAN),
-        (G.Campaign(rows, [], spot(), {}), CLEAN),
+        (G.Campaign(rows[1:], [], spot(), closeout, (), read), CLEAN),
+        (G.Campaign(rows, [], None, closeout, (), read), CLEAN),
+        (G.Campaign(rows, [], spot(), {}, (), read), CLEAN),
+        (G.Campaign(rows, [], spot(), closeout), CLEAN),
+        (G.Campaign(rows, [], spot(), closeout, (), finished_rounds(unread=1)), CLEAN),
+        (G.Campaign(rows, [], spot(), closeout, (), finished_rounds(no_page=1)), CLEAN),
         (good, G.Machine(1, 50 * 10**9)),
     ):
         lines, _ = G.status_lines(now, campaign, machine, tmp_path)

@@ -249,7 +249,7 @@ Then report in one or two sentences how many you recorded and which texts you wi
 Everything you need is in this file: per site its QUESTION and then PAGES, the text of the pages we fetched for it. PAGES take the place of the web research the question asks for: no other file of the repository.
 - A site marked THIN has too little in PAGES. For it, and only for it, one WebSearch (name, country, kind of place) and then up to four pages, all THIN sites together in at most four calls: {py} -X utf8 scripts/remediation/web_store.py batch <<'E' (one line per page: --url '<url>' --find '<words>' '<other words>'; then a line E). A refused search is not replaced by another search tool: open the likely pages (register, museum, university, Wikipedia in the country's language) by their address. A THIN site for which that finds nothing gets no sentences, and the note names what you searched and opened.
 What decides whether your text is published:
-- 4 to 6 sentences, together 350 to 700 characters, never under 320. The text on the page now is missing, too short or wrong.
+- 4 to 7 sentences, together 450 to 700 characters wherever PAGES carry that much about this place, never under 320. The text on the page now is missing, too short or wrong.
 - Sentence 1: what kind of place it is and where it lies; no figure, date, period or superlative; it carries the "name".
 - A number, date, century, count, measurement, superlative, cause or name origin stands only on two witnesses (all Wikipedias together are ONE) or is attributed in the sentence to the scholar, excavation or institution the page names ("attributed_to"). Otherwise leave it out and say what can be seen, was found or happened there. Period words ("Iron Age", "Roman") need no second witness.
 - A sentence never opens with It, Its, This, These, They, Their, He, She, There or Here, shares no run of words with its quote as long as the question forbids, and says only what its quotes say, hedges included.
@@ -401,7 +401,10 @@ def each(run: Path, handoff: Path, batches: str, recording: bool) -> int:
 def shown(said: str) -> str:
     """The length of the text a written answer leaves."""
     found = re.search(r'"description": "((?:[^"\\]|\\.)*)"', said)
-    return "" if found is None else f", {len(re.sub(r' ?\\[[0-9]+\\]', '', json.loads(chr(34) + found[1] + chr(34))))} characters"
+    if found is None:
+        return ""
+    text = re.sub(r" ?\[[0-9]+\]", "", json.loads(f'"{found[1]}"'))
+    return f", {len(text)} characters"
 
 
 def main() -> int:

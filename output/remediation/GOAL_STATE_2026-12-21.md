@@ -4,9 +4,23 @@ Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
 
-## Now (2026-12-23, 23:57 UTC): still PAUSED, goal cleared by the owner; the next run takes in the other languages (D168)
+## Now (2026-12-24 07:45 UTC): RUNNING on the owner's new goal (D169 in GOAL_2026-12-21.md)
 
-**Start nothing until the owner says so.** The session goal is cleared, so a new goal text is needed for the next run (propose one when the owner is ready).
+The new goal: the leftovers of 23 December, the language check of 1,594 texts, a fresh spot check of 100. `goal_status.py` holds it as P8 (aspect `language`) and P9 (aspect `outside`).
+
+- **Language check** (`drivers/second/language_check.py`, run `$X/lang-1`, packets `handoff/lang-1/p001..`): `SITES.jsonl` names per site the article of the country's language and the fullest other one. Readers hold text,
+  card, band, point, type, name and picture against them; an error needs a page outside Wikipedia. Fleet: `brief-fleet.js`, "open the file whole", 14 wide, about 5 minutes and 150,000 tokens a packet of 8 sites.
+  Answers `lang-1/web/pNNN.jsonl`; then `language_check.py import` (writes READ.jsonl) and `spot_findings.py --spot $X/lang-1 --run $X/second --unclear --take name site_type`.
+  The last sites whose articles were not on disk: `C:/tmp/lang/order.py all OUT`, then `build --first <next>`.
+- **48 sites without an outside page**: packets `handoff/pages-2026-12-23d/p901..p905`, answers `pages-4/web/p90N.jsonl`; from their read lines comes `pages-4/READ.jsonl`.
+- **Texts**: `wn-2026-12-24-a` holds the 40 open texts that are not in the language list (workflow `C:/tmp/new/auto-lanes.js`, step `text_next.sh`). The other open texts, the texts with a language finding and the short
+  ones with `extend: facts` follow in runs `-b`, `-c` ...: REFS from `drivers/texts/language_refs.py`, then `start_wn.sh RUN ALSO.json REFS.jsonl`. `wn-2026-12-23-zh` is not used (D168).
+- Then: fields (from label `2026-12-24a`, previous `2026-12-23p`), pictures (review10, insert stage s08), every card of a rewritten text against its text, close-out labels from `2026-12-24a`, draw seed 3, owner list, report.
+- Restore drill of 24 December is valid until 23:00 UTC. No writes 02:10 to 04:45 UTC. C: stays above 15 GB (20 GB free at 07:40).
+
+## Earlier (2026-12-23, 23:57 UTC): PAUSED, goal cleared by the owner; the next run takes in the other languages (D168)
+
+The session goal is cleared, so a new goal text is needed for the next run (propose one when the owner is ready).
 
 - **D168**: the next run reads the Wikipedia articles in other languages from the start, not in a round of its own after the report.
 - What this changes in the list below: all 183 open texts rest on the English article alone, so the packets of `wn-2026-12-23-zh` (built from the English article and the page named in the finding, no answer yet)
