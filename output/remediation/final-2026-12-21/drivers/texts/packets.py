@@ -170,7 +170,8 @@ def quoted_by_second(second: Path | None) -> dict[str, dict[str, list[str]]]:
     titles = {r["site_id"]: r["titles"] for r in rows(second / "SITES.jsonl")}
     for r in rows(second / "REVIEW.jsonl"):
         for s in r["aspects"].get("description", {}).get("sentences", []):
-            if source := re.search(r"\(source: ([^()]+(?:\([^()]*\))?[^()]*)\)$", s.get("detail", "")):
+            # a finding of the own-page check quotes no page: it names no passage to print
+            if s.get("quote") and (source := re.search(r"\(source: ([^()]+(?:\([^()]*\))?[^()]*)\)$", s.get("detail", ""))):
                 name = source[1]
                 url = name if name.startswith("http") else f"https://{name}.wikipedia.org/wiki/" + quote(titles[r["site_id"]][name].replace(" ", "_"), safe="_(),'")
                 out[r["site_id"]][url].append(s["quote"])

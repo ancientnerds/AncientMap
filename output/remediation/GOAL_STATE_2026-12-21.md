@@ -3,7 +3,32 @@
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
-## Now (2026-12-24 16:50 UTC): RUNNING, repairs after spot check 4, then spot check 5
+## Now (2026-12-24 21:23 UTC): nothing open; close-out and spot check 5
+
+- **Written since 19:16** with 0 deviations: fields `2026-12-24g`, `-h`, `-i`, `-k` (`-j` was refused by the second reader); names waves `2026-12-24b` and `-c` (14 renamed); texts `wn-2026-12-24-x`, `-y`, `-z`, `-aa-r1`
+  (Gologoç), `-ac` (Sebeda, the site once called "Saba in Ancient Sites": name, text, type, start and card are new); cards `v4b` (Kekova), `v4c` (Salou, Gilching, Segura Bridge, Beacon Castle), `v4d` (Sebeda).
+- **Last write**: cards `wb-shorts-v4e-2026-12-24` (Y Gaer, Showery Tor, Gologoç), 21:20 UTC. `goal_status.py` has no open point.
+- **On the owner list**: Gologoç (name), Botley Stone, Giant's Grave, Minoan Modi, Llamuqa (start without a source), Akkale (type).
+- **Then**: `goal_status.py --out` (nothing open), commit, `closeout.sh 2026-12-24e 2026-12-24f`, `goal_status.py draw --n 100 --seed 5`, `spot_setup.sh $X/spot-5`, a fleet of ten, `C:/tmp/new/spot5_record.py`. After a pass no
+  production write. Restore drill: valid until 23:00 UTC on 24 December, a new one before any write after that.
+
+## Earlier (2026-12-24 19:16 UTC): repairs of the own-page search, then the close-out and spot check 5
+
+- **Own-page search** (`own-page-1` read, `own-page-2` and `own-page-3` filed: 276 points; entry in `GOAL_2026-12-21.md` section 0, point 4). In their lanes: fields `2026-12-24g` (88 sites) and `2026-12-24h` (100 sites whose
+  question counted as settled; asked again with the quote of our own page), names web round r11 (7 asked before) and then r12 (19 new), cards `wb-shorts-v4b-2026-12-24` (3), texts `wn-2026-12-24-x` (9).
+- **Written**: cards `wb-shorts-v4a` (Örükaya) and `card-repair-2026-12-24f` (45).
+- **Then**: write each, hold the cards of the nine texts against the new texts, `goal_status.py --out` (nothing open), commit, `closeout.sh 2026-12-24e 2026-12-24f`, `goal_status.py draw --n 100 --seed 5`,
+  `spot_setup.sh $X/spot-5`, a fleet of ten, `C:/tmp/new/spot5_record.py`. After a pass no production write. Restore drill: valid until 23:00 UTC on 24 December, a new one before any write after that.
+
+## Earlier (2026-12-24 18:58 UTC): the last card, then the close-out and spot check 5
+
+- **Written since 16:50** with 0 deviations: texts `wn-2026-12-24-t`, `-t-r1`, `-u`, `-w` (Örükaya; run `-v` is not used, its page excerpt had no title page), cards `wb-shorts-v3y` (5) and `-v3z` (7), pictures
+  `served-image-2026-12-24-gone-files-001` (five files deleted from Commons) and `insert-2026-12-24-s08-001` (Lion Tombs of Dedan).
+- **In its lane**: card `wb-shorts-v4a-2026-12-24` (Örükaya alone, WebSearch allowed: `C:/tmp/new/auto-lanes-web.js`). Write with `drivers/cards/write_cards.sh`.
+- **Then**: `goal_status.py --out` (nothing open), commit, `closeout.sh 2026-12-24e 2026-12-24f`, `goal_status.py draw --n 100 --seed 5`, `spot_setup.sh $X/spot-5`, a fleet of ten, `C:/tmp/new/spot5_record.py`. After a pass no production write.
+- Restore drill: valid until 23:00 UTC on 24 December, a new one before any write after that.
+
+## Earlier (2026-12-24 16:50 UTC): repairs after spot check 4, then spot check 5
 
 - **Spot check 4** (seed 4, 15:23 UTC): 5 errors, 2 unclear, failed (`SPOTCHECK-4.json`; entry in `GOAL_2026-12-21.md` section 0, point 4). The classes are searched over all sites (folders `claims-1` to `-3`, `points-2`,
   `own-text-1`; number check `C:/tmp/lang/misnumber.py`).

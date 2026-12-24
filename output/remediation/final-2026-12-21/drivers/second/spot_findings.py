@@ -68,7 +68,7 @@ def main() -> int:
     for sid, points in found.items():
         site, before = sites[sid], last.get(sid)
         aspects = json.loads(json.dumps(before["aspects"])) if before else {}
-        for aspect in [x for x in aspects if (sid, x) in closed and closed[sid, x]["at"] > before["at"]]:
+        for aspect in [x for x in aspects if (sid, x) in closed and closed[sid, x]["at"].replace(" ", "T") > before["at"]]:  # a write is stamped with a blank, a reading with a T
             del aspects[aspect]  # settled since: carried into a newer row it would stand open again
         said = SL.checked_sentences(site["description"]) if site["description"] else []
         for aspect in {p["aspect"] for p in points}:

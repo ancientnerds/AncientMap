@@ -1,0 +1,11 @@
+Points of the last field and name rounds that go to the owner (2026-12-24T20:42:08+00:00)
+
+5f3d80f4 GOLOGOÇ VİRANŞEHİR ŞANLIURFA TARİHİ KEMER, name: web verifier r13-b01 (2026-12-24, claude-opus-5-6) KEEP only because no English source names the
+  site (names-web-2026-12-24f/r13-b01); second reader r10-b02 rejected "Gellegöç Hilltop Settlement". The guide of the GAP administration
+  (https://www.gap.gov.tr/Yayin/Dosya/www.gap.gov.tr_282_YD7O55XF.pdf?v=ead0b4d2205f) and a thesis of Atatürk University write "Gologoç Harabeleri".
+9085faef Botley Stone, period: stored -4500, no page read supports it; fields wd5s-2026-12-24i, first reader: unresolved.
+c2b44932 Giant's Grave, Cumbria, period: stored -4500, no page read supports it; fields wd5s-2026-12-24i, first reader: unresolved.
+68e1b08b Minoan Modi, period: stored -4500; the source says only "Minoan"; fields wd5s-2026-12-24i, first reader: unresolved.
+b3b5da82 Llamuqa, period: stored -4501; the only page that dates it says "pre inca e inca"; fields wd5s-2026-12-24h, first reader: unresolved.
+70695bd4 Akkale, site_type: stored City/town/settlement; surveys (Eyice, Hild and Hellenkemper) say palace, Mersin University is reported to see a
+  lodging place for seafarers; fields wd5s-2026-12-24i, second reader: unclear twice.

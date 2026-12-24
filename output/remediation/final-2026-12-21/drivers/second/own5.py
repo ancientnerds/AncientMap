@@ -1,0 +1,10 @@
+import json
+X='output/remediation/final-2026-12-21/own-page-5/'
+S={json.loads(l)['site_id'][:8]:json.loads(l) for l in open(X+'SNAPSHOT-1.jsonl',encoding='utf-8')}
+F=[
+("fc4faaa4","card","4th-century AD Lycian cave and tombs complex.","https://www.lycianmonuments.com/sebeda/","The acropolis walls are dated to the Dynastic period, while the outer fortifications exhibit features of the Hellenistic period","No page read knows a 4th-century AD cave and tombs complex here; the site is the ancient city Sebeda with walls of the Dynastic and Hellenistic periods, sarcophagi and rock-cut tombs, as the new text says. Write the card from the text."),
+("fc4faaa4","period","None","https://pleiades.stoa.org/places/639097/json","Settlement; 330 BC - 30 BC","The period is empty. Pleiades, after the Barrington Atlas and DARE, gives the settlement Sebeda '330 BC - 30 BC' (Hellenistic), and lycianmonuments.com dates the acropolis walls to the Lycian Dynastic period before it and the outer walls to the Hellenistic period; the earliest year a page prints for the site itself falls into the band 500 BC - 1 AD."),
+("5f3d80f4","name","GOLOGOÇ VİRANŞEHİR ŞANLIURFA TARİHİ KEMER","https://www.gap.gov.tr/Yayin/Dosya/www.gap.gov.tr_282_YD7O55XF.pdf?v=ead0b4d2205f","GOLOGOÇ HARABELERİ","The stored name is a map label in capitals: Gologoç, the district, the province and 'historic arch' in Turkish. The guide of the GAP administration and a thesis of Atatürk University call the place Gologoç Harabeleri, that is the ruins of Gologoç; 'Gologoç' alone, or 'Gologoç Ruins', would fit. It is not Gellegöç, whose identity with this ruin no page states."),
+]
+open(X+'web/k01.jsonl','w',encoding='utf-8',newline='\n').writelines(json.dumps({"site_id":S[s]['site_id'],"aspect":a,"claim":c,"result":"unclear","url":u,"quote":q,"detail":d},ensure_ascii=False)+'\n' for s,a,c,u,q,d in F)
+print(S['fc4faaa4']['name'],S['fc4faaa4']['site_type'],S['fc4faaa4']['period_name'],'|',S['fc4faaa4']['card'],'|',S['5f3d80f4']['name'])

@@ -7,7 +7,6 @@ Ein kurzes Ja oder Nein je Zeile genügt.
 | {3b04e370} | Name, Wikidata-Eintrag und Artikel meinen den natürlichen Granitfelsen. Text, Typ, Datierung und Quelle meinen das verlassene Dorf daneben, das mit {4fa6f0c5} schon einen eigenen Eintrag hat. | Hound Tor herausnehmen |
 | {27d45d98} | Der Eintrag heißt nach einer einzelnen Zisterne von Kyaneai, Text und Karte erzählen von der Stadt. Keine Seite beschreibt die Zisterne. | mit Kyaneai zusammenlegen oder herausnehmen |
 | {34d064de} | Der Punkt liegt in Fethiye, der Kartentext erzählt von einem Grab in Kaş. Keine Seite sagt, welches Grab gemeint ist. | herausnehmen |
-| {fc4faaa4} | Keine Seite verbindet den Namen „Saba“ oder den Punkt mit einer Stätte. | herausnehmen |
 | {78123025} | Gemeint ist eine ganze Gräberart mit vielen Gräbern in ganz Sardinien, nicht ein Ort. | herausnehmen oder auf ein benanntes Grab festlegen |
 | {d7f5b63f} | Der Eintrag heißt nach allen Menhiren Sardiniens, die Quelle beschreibt die Steinreihe von Brentoni. | auf Brentoni festlegen und umbenennen |
 | {33d852f7} | Der eigene Eintrag der Fundstätte (Wikidata Q38281449) liegt 1,2 km vom Punkt, auf der anderen Seite des Dorfs. | Q38281449 verknüpfen und den Punkt dorthin setzen |
@@ -22,6 +21,9 @@ Ein kurzes Ja oder Nein je Zeile genügt.
 | {22362770} | Die Mauer, um die es geht, beginnt 860. Eine frühere Prüfung hat den Ort behalten, weil zwei Seiten die ältesten Teile spätrömisch nennen. | behalten oder herausnehmen, beides ist vertretbar |
 | {c74cd952} | Name, Punkt und Text meinen die römische Siedlung mit dem Apollo-Heiligtum. Der angezeigte Name ist der des heutigen Dorfs. Die Quellen schreiben „Nettleton Shrub“ oder „Nettleton Scrubb“. | in „Nettleton Shrub“ umbenennen |
 | {3f170e16} | Der Name ist falsch geschrieben: Stadt, Quelle und Text heißen „Apollonia“. Der Ablauf darf einen Namen nur nach einem englischen Fachtext ändern, und für dieses einzelne Gebäude gibt es keinen. | in „Apollonia Temple Ruins“ umbenennen |
+| {0fb3b6cd} | Der Name sagt „Villa“, gemeint ist aber die ganze römische Stadt Ammaia. | in „Ammaia“ umbenennen |
+| {5f3d80f4} | Der Name ist ein türkisches Kartenetikett in Großbuchstaben. Zwei türkische Quellen nennen den Ort „Gologoç Harabeleri“, eine englische fehlt, deshalb durfte der Ablauf ihn nicht ändern. | in „Gologoç Ruins“ umbenennen |
+| {70695bd4} | Als Typ steht „Stadt/Siedlung“. Die Bauforscher sehen einen Palast mit Landgut, die Universität Mersin eher eine Unterkunft für Seeleute. | Typ auf „Palast“ setzen |
 | {0057a907} | Eine Liste von Wanderrouten setzt die Festung 1,2 km weiter südlich (50,2994 / −3,8653) als Wikipedia. Der Punkt von Wikipedia hat keine Quelle, und das Verzeichnis der Grafschaft (MDV125419) lässt unser Programm nicht zu. | im Browser MDV125419 nachsehen und den Punkt danach setzen |
 | {28e69878} | Neue Site, vollständig bis auf ein freies Bild. Ohne Bild wird eine neue Site nicht gezeigt. | Bild besorgen oder ohne Bild freigeben |
 
@@ -46,6 +48,10 @@ Hier gibt es einen besseren Wert als den gespeicherten, aber die Quelle nennt ih
 | {2882893b} | 700 v. Chr. | um Christi Geburt | die Gemeinde nennt den Anfang des 1. Jahrhunderts n. Chr., das staatliche Register das 1. Jahrhundert v. Chr. |
 | {2dceb336} | 500 n. Chr. | vor 426 n. Chr. | der Ausgräber William Fash nennt nur „vor der Dynastie von Copán“, die ausgegrabenen Häuser sind von etwa 600 |
 | {9a4ccc75} | 4500 v. Chr. | Bronzezeit | das einzige Fachurteil über diesen Stein (Weatherhill, „wahrscheinlich Bronzezeit“) liegt nur als Zitat in einem Forum vor |
+| {9085faef} | 4500 v. Chr. | Bronzezeit | nur eine Bildunterschrift beim Megalithic Portal nennt den Steinkreis einen bronzezeitlichen Grabhügel; das amtliche Denkmalregister lässt unser Programm nicht zu. Für 4500 spricht keine Seite |
+| {c2b44932} | 4500 v. Chr. | Bronzezeit | stone-circles.org.uk schreibt „wahrscheinlich Bronzezeit“, ohne Beleg; das amtliche Denkmalregister lässt unser Programm nicht zu. Für 4500 spricht keine Seite |
+| {b3b5da82} | 4501 v. Chr. | ohne Beginn | das Tourismusregister sagt nur „vor den Inka und Inka“; für einen Beginn vor 4500 v. Chr. gibt es keine Quelle |
+| {68e1b08b} | 4500 v. Chr. | rund 2100 v. Chr. | die Quelle sagt nur „minoisch“; Gipfelheiligtümer entstanden auf Kreta nach der Fachliteratur erst ab etwa 2300 bis 1900 v. Chr. |
 | {88c417e9} | 500 n. Chr. | Mittelalter oder Jungsteinzeit | gemeint ist entweder das mittelalterliche Dorf oder eine der 17 Fundstellen darin, für 500 spricht keine Seite |
 | {78dcb136} | ohne Beginn | rund 600 v. Chr. | die Quellen sagen „Cypro-Archaic II“ und nennen kein Jahr |
 | {9aab078b} | ohne Beginn | rund 50 v. Chr. | drei Fachaufsätze sagen „vor etwa 2000 Jahren“, die nationale Denkmalliste nennt Song bis Qing |
