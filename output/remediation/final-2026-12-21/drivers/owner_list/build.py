@@ -149,7 +149,7 @@ def main() -> None:
                 doubted[r["site_id"]] = r
     head = "| Site | Land | Was die Prüfer gefunden haben |\n| --- | --- | --- |"
     out = ["# Owner-Liste des Laufs vom 21. Dezember 2026", ""]
-    out += [f"{len(owner):,} sichtbare Sites mit einer offenen Entscheidung. Alles andere ist geschrieben, bestätigt oder nach Recherche ohne Quelle.".replace(",", "."), ""]
+    out += [f"{len(owner)} sichtbare Sites mit einer offenen Entscheidung. Alles andere ist geschrieben, bestätigt oder nach Recherche ohne Quelle.", ""]
     out += ["Die Begründungen stehen in den Worten der Prüfer (Englisch). Bis du entscheidest, bleibt jeder Eintrag, wie er ist.", ""]
     out += [written("DECIDE.md"), ""]
     out += [f"## 2. Welcher Ort ist gemeint? ({len(groups['place'])} Sites)", ""]

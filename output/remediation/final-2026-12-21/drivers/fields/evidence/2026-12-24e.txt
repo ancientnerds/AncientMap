@@ -1,0 +1,68 @@
+## 10704e44-182a-4fdd-8d78-9060e204db5a Chersonesus - period_start: keep (stored -422), field_researcher:wd5s-r0-b0004
+quote: The city was established in 422–21 BC by Megarian Greek colonists from Heraclea Pontica
+  at https://www.encyclopediaofukraine.com/display.asp?linkpath=pages\C\H\ChersoneseTaurica.htm
+reason: The Encyclopedia of Ukraine dates the foundation to 422-21 BC. An earlier Greek settlement of 528-527 BC has been proposed (CISS report, Wikipedia's 6th century), but the Encyclopaedia of the Hellenic World (Kovalenko 2007) reports that the re-examined early finds were lowered to the second and third quarters of the 5th century BC and takes the beginning of its second quarter as best documented: the same band.
+second reader (adversarial:adv-r0-p001): confirm: The Encyclopedia of Ukraine states the foundation of this very city by colonists from Heraclea Pontica in 422-21 BC. The sources disagree about an earlier settlement of the late 6th century BC, which is a disputed proposal and not a contradiction of the foundation date.
+
+## 10be8151-2981-40f5-9f0d-23b66b2d8fef Prei Khmeng - period_start: keep (stored 1), field_researcher:wd5s-r0-b0001
+quote: An Iron Age occupation occurred at Prei Khmeng during the 1st–6th centuries CE.
+  at https://en.wikipedia.org/wiki/Prei_Khmeng,_Cambodia
+quote: The site was originally an Iron-age cemetery and habitual occupation area from the 1st–6th centuries CE.
+  at https://en.wikipedia.org/wiki/Prei_Khmeng,_Cambodia
+reason: The Iron Age occupation before the temple is itself dated to the 1st to 6th centuries CE, so the first occupation begins in the 1st century AD, inside the stored band.
+second reader (adversarial:adv-r0-p001): confirm: The article dates the Iron Age occupation and cemetery of this very site, the phase before the temple, to the 1st-6th centuries CE in two places, so the start is the 1st century AD (year 1). Nothing in it names an earlier layer; the excavators' paper could not be opened (bot check).
+
+## 31203a3c-220a-41a8-87ff-befc4263c8d4 Qʼumarkaj - period_start: keep (stored 1000), field_researcher:wd5s-r0-b0002
+quote: The site was founded by king Qʼuqʼumatz around 1400 for its defensive position
+  at https://en.wikipedia.org/wiki/Q%CA%BCumarkaj
+reason: The article gives the foundation of the site as around 1400, in the stored band. The Preclassic is named only for some pieces among the ceramic remains, without an occupation of that time.
+second reader (adversarial:adv-r0-p001): confirm: The page states the foundation of this very site by Qʼuqʼumatz around 1400, inside the stored band. The Preclassic is named only for some ceramic pieces, without an occupation of that time.
+
+## 4df0cef0-d57b-417b-a0e3-c949b0811685 Cape St. Athanasius Ancient Settlement - period_start: unresolved (stored -600), adversarial:adv-r0-p001
+reason: adversarial reject (round 0, adversarial:adv-r0-p001): The museum's sentence dates the overlapping architectural and construction periods, not the first use of the cape. The Bulgarian article calls the site multi-layered with the earliest finds from the late Chalcolithic or the Early Bronze Age, and the English one traces the settlement's origins to the Chalcolithic, so 600 BC is a later phase. | the researcher decided keep '-600' (field_researcher:wd5s-r0-b0001): The Byala museum, which keeps the site, begins its phases in the 6th century BC with the Thracian cult place. What is older are single stone and copper tools that the Bulgarian Wikipedia article leaves open between the late Chalcolithic (5th millennium BC) and the Early Bronze Age (end of the 4th to
+second reader (adversarial:adv-r0-p001): reject: The museum's sentence dates the overlapping architectural and construction periods, not the first use of the cape. The Bulgarian article calls the site multi-layered with the earliest finds from the late Chalcolithic or the Early Bronze Age, and the English one traces the settlement's origins to the Chalcolithic, so 600 BC is a later phase.
+
+## 582777a5-6a82-4883-8092-ef8c9b4dc78d Warham Camp - period_start: held (stored -200), adversarial:adv-r1-p001
+reason: adversarial unclear (round 1, adversarial:adv-r1-p001): The 2nd century BC rests on one passing sentence in the article on the village of Warham, and no publication for that date is visible in the excerpt. The better-sourced article on the camp says a precise chronology has been difficult to make clear, and it gives only 800 BC to AD 43, as the BBC report on the 2023 dig does; the UEA and Current Archaeology pages speak of Iron Age activity without a year. No page read contradicts 200 BC, but none supports it either: the Historic England entry was refused (403) and the Norfolk Heritage Explorer record answered 404. | the researcher decided keep '-200' (field_researcher:wd5s-r0-b0002): The article on Warham dates the building of the fort to the 2nd century BC; a hillfort survey page read beside it dates the pottery to circa 200 BC. The 800 BC to AD 43 of the Warham Camp article is the whole span of the Iron Age given for the monument, and the same article says that a precise chron
+second reader (adversarial:adv-r1-p001): unclear: The 2nd century BC rests on one passing sentence in the article on the village of Warham, and no publication for that date is visible in the excerpt. The better-sourced article on the camp says a precise chronology has been difficult to make clear, and it gives only 800 BC to AD 43, as the BBC report on the 2023 dig does; the UEA and Current Archaeology pages speak of Iron Age activity without a year. No page read contradicts 200 BC, but none supports it either: the Historic England entry was refused (403) and the Norfolk Heritage Explorer record answered 404.
+
+## 7d39dd8c-cca7-4b3a-a412-6bbe5afa9307 Taxila - period_start: unresolved (stored -1000), adversarial:adv-r0-p001
+reason: adversarial reject (round 0, adversarial:adv-r0-p001): The quote dates only the first 'major' settlement, at Hathial. UNESCO counts Saraikala among the four settlement sites at Taxila and calls it the earliest settlement of Taxila, with Neolithic and Bronze Age occupation; the article dates it to the late 4th or early 3rd millennium BCE (3360 BCE), long before 1000 BC. | the researcher decided keep '-1000' (field_researcher:wd5s-r0-b0003): The article places the earliest settlement at Taxila in the Hathial section (sherds from the late 2nd millennium BCE, the same band) and its founding around 1000 BCE. The Neolithic remains of 3360 BCE are those of Sarai Khola, which it describes as a separate place in the Taxila Valley, 2 km from th
+second reader (adversarial:adv-r0-p001): reject: The quote dates only the first 'major' settlement, at Hathial. UNESCO counts Saraikala among the four settlement sites at Taxila and calls it the earliest settlement of Taxila, with Neolithic and Bronze Age occupation; the article dates it to the late 4th or early 3rd millennium BCE (3360 BCE), long before 1000 BC.
+
+## 7ec11470-fc03-404c-a2bc-db2f6507bb4a Durrës - period_start: keep (stored -1500), field_researcher:wd5s-r0-b0001
+quote: The city was founded by Greek colonists in 627 BC on the coast of the Taulantii.
+  at https://en.wikipedia.org/wiki/Durr%C3%ABs
+quote: A city, ca. 30 km W of Tirana, founded in 627 B.C. by Corinth and Kerkyra.
+  at https://topostext.org/place/413194PEpi
+reason: Both sources found the city in 627 BC, in the stored band. The Eneolithic remark of the article speaks of 'the territory of Durrës', the wider area, and the older hill settlement it mentions is given no date.
+second reader (adversarial:adv-r0-p001): confirm: Both pages speak of Epidamnos/Dyrrachium, the modern Durrës, and state its foundation by Corinth and Corcyra in 627 BC. The Eneolithic remark is about the territory of Durrës, and the earlier peoples named have no dated settlement on the spot.
+
+## 9effdfa3-4808-45e7-be9a-578a870e1899 Waqlamarka - coordinates: unresolved (stored '-11.797552957642287, -75.54964291968976'), field_researcher:wd5s-r0-b0003
+reason: No page read prints a point for the site: not the tourism ministry's record (ficha 3723: summit of Cerro Huaclas, 4005 m, 2.75 km on foot from Pucutanja), nor Wikipedia, Wikidata or turismoperuano.com; one web search for the site's coordinates with its spellings found none. The stored point is that of the town of Parco by the review, not of the site.
+
+## c18ed010-6938-4961-83ff-0e9e6ec640c7 Sóndor - period_start: unresolved (stored 1000), field_researcher:wd5s-r0-b0003
+reason: The stored start looks too late, but no page read gives a year for the earlier one. The excavation thesis (alicia.concytec.gob.pe, UNSCH/5652) has an occupation sequence at Sóndor 'que viene desde el Formativo', and Pérez, Vivanco and Amorín 2003 report Formative sherds, some attributed to the Early Formative, from fills and floors of Sondor, Pukacorral and Muyumuyu. The period vocabulary has no name for the Andean Formative and the quote check reads 'Formativo' as no period, so the period word cannot be sent; c. 1080 (docslib) is only the start of the Chanka village. For the owner's list: Formative.
+
+## e7ad39e0-062c-4fe6-a534-3126b72c9e9c Woodcutts Settlement - period_start: keep (stored 1), field_researcher:wd5s-r0-b0002
+quote: The three phases appear to have begun, respectively, in the early 1st century A.D., the late 2nd century and the early 4th century, but occupation was apparently continuous.
+  at https://heritage.dorsetcouncil.gov.uk/Monument/MDO6059
+quote: Originally, in the early 1st century AD, there was a roughly circular enclosure about 300 feet (91 m) in diameter, with wide entrances, and trackways leading away.
+  at https://en.wikipedia.org/wiki/Woodcutts_Settlement
+reason: The Royal Commission text in the Dorset record begins the first of the three phases in the early 1st century AD. That is before the Roman conquest, which is why the site is also called late Iron Age; the year stated for the start beats the period word.
+second reader (adversarial:adv-r0-p001): confirm: The Dorset record of this very settlement, with the Royal Commission's text, begins the first of its three phases in the early 1st century AD, which is year 1. The late Iron Age label fits that pre-conquest start, and the older brooch and pottery are named as finds without an earlier phase.
+
+## f31b4aea-5e0d-42f8-80f0-60fcf2f3c37f Clare, Suffolk - period_start: keep (stored -800), field_researcher:wd5s-r0-b0001
+quote: postholes of a late Bronze/Early Iron Age structure were located, with an associated ring ditch.
+  at https://en.wikipedia.org/wiki/Clare,_Suffolk
+reason: The earliest structure attested inside the town is the late Bronze/Early Iron Age one at the primary school, which the article ties to Clare Camp at the north end of the town; the span begins with the Late Bronze Age. The Palaeolithic to Neolithic items are single finds, or monuments across the river, and 'habitation throughout prehistory' is said of 'Clare and its vicinity', so they do not date the start of the town site.
+second reader (adversarial:adv-r0-p001): confirm: The postholes and ring ditch at Clare's primary school are the earliest structure reported inside the town; of the span late Bronze/Early Iron Age the first phase counts, which gives the band 1500 - 500 BC. The older items in the article are single finds or monuments outside the town.
+
+## f57509f6-ee97-464e-8b8c-0393db104d05 Aquincum - period_start: keep (stored 1), field_researcher:wd5s-r0-b0002
+quote: AD 89 The Legio II Adiutrix builds a permanent base in Óbuda.
+  at https://www.aquincum.hu/en/muzeumtori/aquincum-tortenete-roviden/
+quote: was stationed there by AD 89. The city gradually grew around the fortress
+  at https://en.wikipedia.org/wiki/Aquincum
+reason: The Aquincum Museum dates the legionary base in Óbuda, from which the city grew, to AD 89. It places the centre of the Eravisci on Gellért Hill and the earlier cavalry fort of about AD 49 in Víziváros, both elsewhere in Budapest, so the Celtic settlement does not date this site.
+second reader (adversarial:adv-r0-p001): confirm: The Aquincum Museum dates the permanent legionary base in Óbuda, from which the city grew, to AD 89, and places the Eraviscan centre on Gellért Hill and the earlier cavalry fort in Víziváros, both elsewhere in Budapest. The site's start lies in the band 1 - 500 AD.
+

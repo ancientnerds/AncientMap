@@ -1,4 +1,4 @@
-"""Grid references as a point: OSGB, UTM and Gauss-Krueger (lane wd5s, campaign of 2026-12-21).
+"""Grid references as a point: OSGB, UTM, Gauss-Krueger and Moroccan Lambert (lane wd5s, campaign of 2026-12-21).
 
 British registers print an Ordnance Survey reference (`SE7060407233`, `SP 78865 91693`,
 `SJ 569 091`), Latin American and Mediterranean ones a UTM easting and northing (`19L 192420
@@ -15,7 +15,9 @@ such a site has. They are read here with `pyproj`:
   the point by a few hundred metres, less than that distance;
 * a Gauss-Krueger pair is two numbers of seven figures, the easting with its zone in front
   (`8522404, 4578685`: zone 8). The zone is one of 6 degrees on Pulkovo 1942 (the former Soviet
-  Union and its neighbours) or, from 2 to 5, one of 3 degrees on the German datum: both are offered.
+  Union and its neighbours) or, from 2 to 5, one of 3 degrees on the German datum: both are offered;
+* a `CL.` pair of French archaeology in Morocco (`CL. 470,5-401,1`: "coordonnées Lambert" in
+  kilometres) lies in the Lambert zone Nord Maroc or Sud Maroc: both are offered.
 
 The Irish grid (one letter) is not read.
 
@@ -55,6 +57,9 @@ _NUMBER = re.compile(r"(?<![\d.,])(\d{1,3}(?:[ .,'’]\d{3})+|\d+)(?:[.,]\d{1,2}
 _EASTINGS, _NORTHINGS = range(100_000, 900_000), range(100_000, 10_000_000)
 #: The EPSG codes of a Gauss-Krueger zone: Pulkovo 1942 (28402 to 28432) and DHDN (31466 to 31469).
 _PULKOVO, _DHDN = {z: 28_400 + z for z in range(2, 33)}, {z: 31_464 + z for z in range(2, 6)}
+#: Easting and northing in kilometres on the Moroccan 1:50 000 sheets, as the BAM and Euzennat cite them.
+_MOROCCO = re.compile(r"\bCL\.?\s*(\d{3},\d{1,2})\s?-\s?(\d{3},\d{1,2})(?![\d,])")
+_MOROCCAN_ZONES = (26191, 26192)
 Candidate = tuple[float, float, float]
 
 
@@ -123,6 +128,19 @@ def _gauss_krueger(text: str) -> list[Candidate]:
     return out
 
 
+def _moroccan_lambert(text: str) -> list[Candidate]:
+    found = _MOROCCO.findall(text)
+    if len(found) != 1:
+        return []
+    east, north = (float(value.replace(",", ".")) * 1000 for value in found[0])
+    step = 1000.0 / 10 ** len(found[0][0].split(",")[1])
+    out = []
+    for epsg in _MOROCCAN_ZONES:
+        lon, lat = _to_degrees(epsg).transform(east, north)
+        out.append((lat, lon, step))
+    return out
+
+
 def nearest(text: str, near: tuple[float, float]) -> Candidate:
     """`(lat, lon, step in metres)` of the one reference `text` holds, in the reading that lies
     next to `near`; `Rejected` when it holds none or more than one."""
@@ -130,10 +148,11 @@ def nearest(text: str, near: tuple[float, float]) -> Candidate:
     british = _osgb(text)
     if len(british) > 1:
         raise Rejected("grid-reference", f"{text!r} holds {len(british)} grid references, not one")
-    found = british or [*_utm(text, near), *_gauss_krueger(text)]
+    found = british or _moroccan_lambert(text) or [*_utm(text, near), *_gauss_krueger(text)]
     if not found:
         raise Rejected(
-            "grid-reference", f"{text!r} holds no OSGB, UTM or Gauss-Krueger reference this reads"
+            "grid-reference",
+            f"{text!r} holds no OSGB, UTM, Gauss-Krueger or Moroccan Lambert reference this reads",
         )
     return min(found, key=lambda c: haversine_distance(c[0], c[1], near[0], near[1]))
 
@@ -146,7 +165,7 @@ def distance_km(text: str, value: tuple[float, float]) -> float:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="An OSGB, UTM or Gauss-Krueger reference in decimal degrees.")
+    parser = argparse.ArgumentParser(description="An OSGB, UTM, Gauss-Krueger or Moroccan Lambert reference in decimal degrees.")
     parser.add_argument("--near", required=True, help='the stored point, "lat, lon"')
     parser.add_argument("reference")
     args = parser.parse_args(argv)

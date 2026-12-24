@@ -114,6 +114,7 @@ FOREIGN: Mapping[str, tuple[str, ...]] = {
     "chalcolithic": (
         "Chalkolithikum", "Äneolithikum", "eneolit", "eneolitu", "Eneolithic", "Aeneolithic",
         "eneolitik", "calcolític*", "eneolític*", "chalcolithique*", "énéolithique*",
+        "Kupfersteinzeit", "kupfersteinzeitlich*",
         "chalkolithisch*", "Chalkolithikums", "äneolithisch*", "eneolityczn*", "энеолит*",
         "енеоліт*", "енеолит*", "халколит*", "Kalkolitik*", "Χαλκολιθικ*",
     ),
@@ -192,6 +193,8 @@ FOREIGN: Mapping[str, tuple[str, ...]] = {
     "la tene": (
         "La Tène", "Latène", "Latènezeit", "Latènekultur", "kultura lateńska", "latènezeitlich*",
         "La-Tène-Zeit", "latènien*", "laténsk*",
+        # "keltisch" alone reaches back into the Hallstatt time; "spätkeltisch" is the late La Tène time
+        "spätkeltisch*",
     ),
     "mycenaean": (
         "micénic*", "miceneo", "micenea", "micenei", "micenee", "mycénien*", "mykenisch*", "mykeńsk*",

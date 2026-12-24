@@ -3,7 +3,27 @@
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
-## Now (2026-12-24 21:23 UTC): nothing open; close-out and spot check 5
+## Now (2026-12-24 23:35 UTC): the last site (Ljuljaci), then close-out and spot check 6
+
+- **Written since 22:30** with 0 deviations: cards `wb-shorts-v4f` and `-v4g` (5), texts `wn-2026-12-24-ae-r1` and `-af` (4), fields `2026-12-24l` (55 sites) and `2026-12-24m` (9, with the points of Sidi Said and Chama).
+  Closed without a write: 92 points (confirmed, no source, or owner list with a proposal). The word table reads "Kupfersteinzeit" and "spätkeltisch" now (`period_words.py`, tests).
+- **Held back**: the point of the Northern Avenue Petroglyph Site (two readers confirmed it, but the National Register withholds the address): owner list.
+- **In its lane**: text `wn-2026-12-24-ag` (Ljuljaci: Bronze Age settlement first, then the mounds), after its write card run `wb-shorts-v4h-2026-12-24` for the same site.
+- **Then**: `goal_status.py --out` (nothing open), commit, `closeout.sh 2026-12-24g 2026-12-24h`, `draw --n 100 --seed 6`, `spot_setup.sh $X/spot-6`, a fleet of ten, `C:/tmp/new/spot6_record.py`. After a pass no production write.
+- Restore drill of 25 December (server date) passed at 23:05 UTC, valid until 23:00 UTC on 25 December; no writes 02:10 to 04:45 UTC.
+
+## Earlier (2026-12-24 22:30 UTC): spot check 5 failed; its classes in repair
+
+- **Spot check 5** (seed 5, 21:34 UTC): 5 errors, 6 unclear, failed (`SPOTCHECK-5.json`; entry in `GOAL_2026-12-21.md` section 0, point 4). Class searches: `known-1` (starts and points against a specialist's knowledge),
+  `points-3` (`PRINTED.jsonl`, `PROSE.jsonl`: what the cited pages print), filed through `own-page-7`.
+- **In its lane**: fields `2026-12-24l` (155 sites; round 0 answered, second reader running: handoff `fields-wd5s-2026-12-24l-adv-r0`). Then `adversarial.py import`, re-ask, `apply`, `wd5_wave.sh`, `close_wave.sh`, `close_answers.py`.
+  After it a small run `2026-12-24m` for Sidi Said's point: `grids.py` reads its Lambert reference since 22:26.
+- **In their lanes**: cards `wb-shorts-v4f-2026-12-24` (Goldbusch, Rudchester), text `wn-2026-12-24-ae` (Ljuljaci; its card after it). **Written**: texts `wn-2026-12-24-ad` (22:17).
+- **Open**: picture of Cefn Bryn (shows the ridge, no cairn); owner rows for Kuntur Amaya, Rivas, Lungkeng and the other points nobody prints.
+- **Then**: commit, `closeout.sh 2026-12-24g 2026-12-24h`, `draw --n 100 --seed 6`, `spot_setup.sh $X/spot-6`, a fleet of ten, `spot5_record.py` copied for 6. Restore drill: a new one before any write after 23:00 UTC;
+  no writes 02:10 to 04:45 UTC.
+
+## Earlier (2026-12-24 21:23 UTC): nothing open; close-out and spot check 5
 
 - **Written since 19:16** with 0 deviations: fields `2026-12-24g`, `-h`, `-i`, `-k` (`-j` was refused by the second reader); names waves `2026-12-24b` and `-c` (14 renamed); texts `wn-2026-12-24-x`, `-y`, `-z`, `-aa-r1`
   (Gologoç), `-ac` (Sebeda, the site once called "Saba in Ancient Sites": name, text, type, start and card are new); cards `v4b` (Kekova), `v4c` (Salou, Gilching, Segura Bridge, Beacon Castle), `v4d` (Sebeda).

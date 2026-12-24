@@ -34,7 +34,6 @@ Hier gibt es einen besseren Wert als den gespeicherten, aber die Quelle nennt ih
 | Site | Gespeichert | Vorschlag | Warum nicht geschrieben |
 | --- | --- | --- | --- |
 | {a7dcc8b1} | ohne Beginn | 300 v. Chr. | steht im aserbaidschanischen Artikel, aber in einer Schreibweise, die die Zitatprüfung nicht liest |
-| {74cdba2f} | 500 v. Chr. | 600 v. Chr. | der italienische Artikel nennt den Beginn des 6. oder das 5. Jahrhundert |
 | {fa2075b9} | 3500 v. Chr. | rund 6050 v. Chr. | die Parkverwaltung schreibt nur „mehr als 8.000 Jahre“ |
 | {bebf0066} | 5000 v. Chr. | rund 3250 v. Chr. | Paraguays staatliche Nachrichtenagentur nennt 5.200 Jahre vor heute; zwei Magazine schreiben 5.000 v. Chr. |
 | {70762563} | 700 v. Chr. | vor 4500 v. Chr. | 700 n. Chr. gilt nur für die Sachsenburg, der Berg ist seit der Jungsteinzeit genutzt |
@@ -53,10 +52,14 @@ Hier gibt es einen besseren Wert als den gespeicherten, aber die Quelle nennt ih
 | {b3b5da82} | 4501 v. Chr. | ohne Beginn | das Tourismusregister sagt nur „vor den Inka und Inka“; für einen Beginn vor 4500 v. Chr. gibt es keine Quelle |
 | {68e1b08b} | 4500 v. Chr. | rund 2100 v. Chr. | die Quelle sagt nur „minoisch“; Gipfelheiligtümer entstanden auf Kreta nach der Fachliteratur erst ab etwa 2300 bis 1900 v. Chr. |
 | {88c417e9} | 500 n. Chr. | Mittelalter oder Jungsteinzeit | gemeint ist entweder das mittelalterliche Dorf oder eine der 17 Fundstellen darin, für 500 spricht keine Seite |
-| {78dcb136} | ohne Beginn | rund 600 v. Chr. | die Quellen sagen „Cypro-Archaic II“ und nennen kein Jahr |
 | {9aab078b} | ohne Beginn | rund 50 v. Chr. | drei Fachaufsätze sagen „vor etwa 2000 Jahren“, die nationale Denkmalliste nennt Song bis Qing |
 | {a9c5d1bf} | ohne Beginn | 4. Jahrhundert v. Chr. | die Quellen sagen nur „antike Zeit“ |
 | {82b9ba8e} | ohne Beginn | älter als 1800 v. Chr. | das Register sagt nur „Archaikum bis Formativum“, unsere Liste kennt das Archaikum der Anden nicht |
+| {89dd3a0c} | 1500 v. Chr. | rund 1650 v. Chr. | der deutsche Artikel datiert die ältesten Schichten auf etwa 1650 v. Chr. und nennt nebenbei kupferzeitliche Siedlungen; der Aufsatz der Ausgräber lässt unser Programm nicht zu |
+| {6fa8cd4d} | 1500 v. Chr. | rund 4000 v. Chr. | auf dem Burgfelsen lag schon in der Jungsteinzeit eine Siedlung, der italienische Artikel nennt etwa 4000 v. Chr., der archäologische Park das 5. Jahrtausend |
+| {f3ab5721} | 1500 v. Chr. | frühestens 155 n. Chr. | vor 155 bis 385 n. Chr. war Teneriffa nach der Radiokarbonstudie von 2024 unbewohnt; den Stein selbst datiert niemand |
+| {8fc0c418} | 1500 v. Chr. | 1. Jahrhundert v. Chr. | ältester datierter Fund im Ort ist die Villa von Barenys; die iberische Siedlung La Cella (4. Jahrhundert v. Chr.) lag auf dem Kap daneben |
+| {15264f9b} | 3000 v. Chr. | 1500 v. Chr. oder später | die Quellen sagen „Bronzezeit oder frühe Eisenzeit“; der sichtbare Wall ist spätrömisch oder jünger |
 
 ### Punkte, die daneben liegen, mit einem Vorschlag
 
@@ -68,7 +71,6 @@ Die Prüfer haben eine bessere Lage gefunden, konnten sie aber nicht mit einem w
 | {14aacb74} | 52,7082 / −2,7539 | 52,290 / −1,475 (auf dem Weg) | 98 km |
 | {03be9fbc} | 53,1801 / −1,6101 | 53,1578 / −1,7549 (auf der Straße) | 10 km |
 | {0e627b04} | 35,2335 / 25,1667 | 35,2163 / 25,1514 | 2,4 km |
-| {22a7c5e7} | 15,7428 / −90,3659 | 15,6167 / −90,5500 | 24 km |
 | {390afd0a} | 17,2307 / −90,8037 | 17,2377 / −90,5688 | 25 km |
 | {08f54fa9} | 17,9832 / −94,7017 | 17,7536 / −94,7600 (Fundort des Blocks) | 26 km |
 | {8590c435} | −16,0024 / −69,6535 | −18,859 / −68,170 (Escara, Oruro) | 355 km |
@@ -85,7 +87,6 @@ Die Prüfer haben eine bessere Lage gefunden, konnten sie aber nicht mit einem w
 | {5137c62f} | 9,4854 / −83,5941 | 9,4203 / −83,6589 (Dorf Rivas) | 10 km |
 | {57fdae55} | 48,3768 / 25,7503 | 48,3878 / 25,7408 | 1,4 km |
 | {775deb7e} | 45,8548 / 20,3924 | 45,8479 / 20,4117 | 1,7 km |
-| {922d8301} | 34,6897 / 72,1850 | 34,6310 / 72,1796 | 6,5 km |
 | {d6ea97bd} | 39,2710 / 45,4548 | 39,2886 / 45,4474 | 2 km |
 | {dfc745b9} | 52,5084 / 0,6557 | 52,519 / 0,686 | 2,4 km |
 | {f3ab5721} | 28,2688 / −16,6055 | 28,5553 / −16,2481 | 47 km |
@@ -112,6 +113,8 @@ Die Prüfer haben eine bessere Lage gefunden, konnten sie aber nicht mit einem w
 | {482a2a89} | 24,9187 / 67,0850 | 24,9370 / 67,1190 (bei der Universität Karatschi, ungefähr) | 4,0 km |
 | {5ae4b331} | −15,0911 / −72,7872 | −15,0553 / −72,6945 (Kartenort „Maukkallaccta“ bei Puyca) | 11 km |
 | {a6d480fd} | 42,6635 / 21,1622 | 42,7870 / 21,1720 (Dorf Teneš Do, ungefähr; der gespeicherte Punkt ist die Stadtmitte von Pristina) | 14 km |
+| {fc514046} | −17,3249 / −68,0972 | −17,350 / −68,136 (Mitte des Schutzgebiets nach Gesetz 3597, ungefähr) | 5 km |
+| {f82d4a70} | 16,9840 / −89,6501 | 16,988 / −89,662 (Halbinsel am Nordufer des Salpetén-Sees, von der Karte abgelesen) | 1,3 km |
 
 ### Punkte, die daneben liegen, ohne genaue Lage
 
@@ -126,6 +129,13 @@ Hier steht fest oder ist wahrscheinlich, dass der gespeicherte Punkt falsch ist,
 | {d2403f87} | Punkt und Bezirk passen nicht zusammen: Der Punkt liegt in La Primavera, der Text nennt Pacllón. |
 | {706c0a4d} | Punkt und Bezirk passen nicht zusammen: Der Punkt liegt im Bezirk Cabana, Text und Artikel nennen Aucará. |
 | {d6fabe8c} | Der Punkt liegt 40 km südwestlich von Carinda. Die Artikel setzen den Ort in die Nähe von Carinda beziehungsweise Brewarrina. |
+| {049c8637} | Der Punkt ist die Stadt Rasgrad, also das antike Abritus. Dausdava lag zwischen Nikopolis und Abritus, die Stelle ist nicht bekannt. |
+| {8b190e2c} | Der Punkt ist die Stadt Alosno. Der Hügel Cabezo Juré liegt 3 km südöstlich des Bergbaureviers Tharsis. |
+| {dd538ad7} | Der Punkt liegt bei Hengchun, die Stätte über 10 km weiter südöstlich, 2 km östlich der Fundstelle Eluanbi II. |
+| {9110faff} | Der Punkt ist die Stadt El Salto, die Höhle liegt in der Sierra von Milpillas. |
+| {50e8bf7e} | Der Punkt ist die Ortsmitte von Ollantaytambo, die Stätte liegt über dem Dorf Socma. |
+| {69fb2e9b} | Der Punkt liegt in der Stadt Nuñoa, die Ruine 17 bis 18 km außerhalb. Zwei Quellen nennen verschiedene Richtungen. |
+| {fe9d2d34} | Der Punkt liegt rund 5 km zu weit südlich. Der genaue Punkt steht in einem Blog, aber das US-Denkmalregister hält die Adresse zum Schutz der Felsbilder geheim. Vorschlag: so lassen oder nur grob verorten. |
 
 ### Grundsatzfragen
 

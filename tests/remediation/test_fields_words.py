@@ -323,6 +323,15 @@ class TestTheBandOfAWord:
         assert "D111" in check("period_start", "a Bronze Age settlement", rule=R.RECHECK,
                                period_rule=None, period_name="bronze age")  # fmt: skip
 
+    def test_the_copper_stone_age_is_the_chalcolithic(self) -> None:
+        quote = "Jedoch gab es schon seit der Kupfersteinzeit einheimische Siedlungen"
+        dated = self.dated(quote, "chalcolithic", country="Italy")
+        assert dated.value == self.dated("a Chalcolithic village", "chalcolithic", country="Italy").value
+
+    def test_spaetkeltisch_is_the_la_tene_time_and_keltisch_alone_no_epoch(self) -> None:
+        assert self.dated("an der Stelle eines spätkeltischen Gehöftes", "la tene", country="Germany").value == "-500"
+        assert isinstance(self.dated("ein keltisches Gehöft", "la tene", country="Germany"), str)
+
     def test_a_coarse_word_goes_to_the_oldest_band(self) -> None:
         assert self.dated("a prehistoric settlement", "prehistoric").value == "-4501"
 
@@ -565,6 +574,7 @@ class TestTheGrids:
             ("4578685 8522404", (41.32, 45.27), (41.3420, 45.2664)),
             ("R 4567890 H 5678901", (52.0, 13.0), (51.241, 12.971)),
             ("R 4567890 H 5678901", (51.2, 22.0), (51.236, 21.971)),
+            ("L'inscription de Sidi Saïd 84 CL. 470,5-401,1.", (34.07, -5.57), (34.2088, -5.7186)),
         ],
     )
     def test_a_reference_is_read(self, text: str, near: tuple[float, float],
@@ -584,6 +594,8 @@ class TestTheGrids:
             "H 1499 4161",
             "33522404, 4578685",  # no zone 33
             "8922404, 4978685",  # no easting either way
+            "CL. 470,5-401,1 et CL. 512,3-388,0",  # two sites of one page
+            "470,5-401,1",  # nothing says which grid
         ):
             with pytest.raises(A.Rejected):
                 G.nearest(text, (52.0, -1.0))

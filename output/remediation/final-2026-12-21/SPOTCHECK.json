@@ -1,707 +1,618 @@
 {
- "drawn_at": "2026-12-24 15:23:41.089684+00",
+ "drawn_at": "2026-12-24 21:34:27.532022+00",
  "n": 100,
- "seed": 4,
+ "seed": 5,
  "sites": [
   {
-   "name": "Garni Temple",
+   "name": "Kirkdale Cave",
    "result": "ok",
-   "site_id": "696fa141-d76e-4882-ab59-75f8a0d46d47",
-   "findings": []
-  },
-  {
-   "name": "Dykyi Sad Archaeological Site",
-   "result": "ok",
-   "site_id": "86c101ad-fcdb-413a-8aec-6aad2d1574e7",
-   "findings": []
-  },
-  {
-   "name": "Great Aten Temple",
-   "result": "ok",
-   "site_id": "2cabda2f-f7d3-4cc4-8346-7afcff7babcf",
-   "findings": []
-  },
-  {
-   "name": "The Bridestones",
-   "result": "ok",
-   "site_id": "aea029cf-6583-48a3-9c2e-67376db31da8",
-   "findings": []
-  },
-  {
-   "name": "Ventarron",
-   "result": "ok",
-   "site_id": "d025918d-e26d-4ba9-a4e5-ab60509b55e0",
-   "findings": []
-  },
-  {
-   "name": "Leahill Turret, Hadrian's Wall",
-   "result": "ok",
-   "site_id": "44c520ac-00bf-4bb6-a11a-8875c559b10e",
-   "findings": []
-  },
-  {
-   "name": "Ninia",
-   "result": "ok",
-   "site_id": "274600b9-31f5-45ce-96da-b0f326977dd5",
-   "findings": []
-  },
-  {
-   "name": "Al-Mnaykhrat",
-   "result": "ok",
-   "site_id": "1cc5420b-1545-470c-bff0-dacfea7ec800",
-   "findings": []
-  },
-  {
-   "name": "Ringlemere Barrow",
-   "result": "ok",
-   "site_id": "08122cd2-522f-4ebc-b363-aabc7bd60de3",
-   "findings": []
-  },
-  {
-   "name": "Kosenivka",
-   "result": "ok",
-   "site_id": "b0fed6c8-fd75-44e0-b57b-65ed6215f46d",
+   "site_id": "7155aa5a-4eff-4b1d-a105-b15d17b786c6",
    "findings": [
     {
-     "site_id": "b0fed6c8-fd75-44e0-b57b-65ed6215f46d",
-     "aspect": "location",
-     "claim": "48.83128, 30.43186",
+     "site_id": "7155aa5a-4eff-4b1d-a105-b15d17b786c6",
+     "aspect": "scope",
+     "claim": "Kirkdale Cave as an ancient site of the map",
      "result": "unclear",
-     "url": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11633957",
-     "quote": "is located on a plateau north of the Kolodichna River valley and southwest of the modern-day village of Kosenivka",
-     "detail": "Our point lies only some 230 m from the marker of the modern village, while the excavators put the 80 ha settlement southwest of the village; no page read gives its coordinates.",
+     "url": "https://www.farndalefamily.co.uk/The%20Farndale%20Story/P001%20-%20Kirkdale%20Cave.htm",
+     "quote": "There is no prehistoric evidence of human habitation from the Kirkdale excavations.",
+     "detail": "The cave is an Ice Age fossil den of hyenas; no page read names a trace of people in it (the quote is on the excavations at Kirkdale, not on the cave alone), so whether it belongs on the map is a decision of the owner.",
+     "counted": false,
+     "ledger": "owner"
+    }
+   ]
+  },
+  {
+   "name": "Sanctuary of Pandion",
+   "result": "ok",
+   "site_id": "9e4cc13d-57c5-484f-9a55-8770ac95019a",
+   "findings": []
+  },
+  {
+   "name": "Calatia",
+   "result": "ok",
+   "site_id": "e6e02f02-3df6-44e3-ada1-7f41b60617a5",
+   "findings": []
+  },
+  {
+   "name": "West Wycombe Camp",
+   "result": "ok",
+   "site_id": "0ccb45b7-c632-4f9f-b3d2-698d397ac9b3",
+   "findings": []
+  },
+  {
+   "name": "Lugdunum",
+   "result": "ok",
+   "site_id": "cb3fa612-c066-4646-ba63-ec80fa8c57c2",
+   "findings": []
+  },
+  {
+   "name": "Inka Raqay, Apurímac",
+   "result": "ok",
+   "site_id": "6ec6df2d-af82-49d5-8e37-1309ddc4793b",
+   "findings": []
+  },
+  {
+   "name": "Veliki Vetren",
+   "result": "ok",
+   "site_id": "17483f6c-6a12-4652-83e1-e0a2f6665429",
+   "findings": []
+  },
+  {
+   "name": "Hob Hurst's House",
+   "result": "ok",
+   "site_id": "456ddcd7-75de-4626-b009-3172c196249d",
+   "findings": []
+  },
+  {
+   "name": "Huilai Monument Archaeology Park",
+   "result": "ok",
+   "site_id": "316b3d27-1295-41ce-a5c0-3b9c8251647e",
+   "findings": []
+  },
+  {
+   "name": "Bignor Roman Villa",
+   "result": "ok",
+   "site_id": "a4057ca6-8123-45d9-b213-91e18a1b9193",
+   "findings": []
+  },
+  {
+   "name": "Wat's Dyke",
+   "result": "ok",
+   "site_id": "cc5fb86d-5a12-4ff9-85dc-5c02534e9d7a",
+   "findings": []
+  },
+  {
+   "name": "Ancient City of Pergamon",
+   "result": "ok",
+   "site_id": "6da6eaa8-4d63-48cb-8c9e-c9eac12f1d04",
+   "findings": []
+  },
+  {
+   "name": "Corinium Dobunnorum",
+   "result": "ok",
+   "site_id": "a84f2dc9-ad83-4d21-95c3-c117cecbdf18",
+   "findings": []
+  },
+  {
+   "name": "Storhøj",
+   "result": "ok",
+   "site_id": "ecea9050-b22b-475c-ad05-7f7f53d34194",
+   "findings": []
+  },
+  {
+   "name": "Ljuljaci",
+   "result": "ok",
+   "site_id": "2c2eaf7a-0c07-460c-8893-9a0443f8f9d4",
+   "findings": [
+    {
+     "site_id": "2c2eaf7a-0c07-460c-8893-9a0443f8f9d4",
+     "aspect": "identity",
+     "claim": "Wikidata Q3257463 (village)",
+     "result": "unclear",
+     "url": "https://en.wikipedia.org/wiki/Ljuljaci",
+     "quote": "is a village located in the Knić municipality",
+     "detail": "The linked item and article are the modern village; the mounds have no item of their own that was found.",
+     "counted": false,
+     "ledger": "owner"
+    },
+    {
+     "site_id": "2c2eaf7a-0c07-460c-8893-9a0443f8f9d4",
+     "aspect": "location",
+     "claim": "44.01684, 20.66676",
+     "result": "unclear",
+     "url": "https://sr.wikipedia.org/wiki/Љуљаци",
+     "quote": "44.016666; 20.666666",
+     "detail": "This is the point of the village; the mounds lie on Krčevine near Ljuljaci, and no page read gives their own point.",
+     "counted": false,
+     "ledger": "owner"
+    },
+    {
+     "site_id": "2c2eaf7a-0c07-460c-8893-9a0443f8f9d4",
+     "aspect": "period",
+     "claim": "Undated",
+     "result": "unclear",
+     "url": "https://balcanica.rs/index.php/journal/article/download/659/668/651",
+     "quote": "rather obscure period between the 5thand 3rdcenturies BC",
+     "detail": "The mounds can be dated: Tasić puts their culture between the 5th and 3rd century BC, at the end of the Early Iron Age (band 500 BC - AD 1), while the English Wikipedia calls them Bronze Age.",
+     "counted": false,
+     "ledger": "owner"
+    },
+    {
+     "site_id": "2c2eaf7a-0c07-460c-8893-9a0443f8f9d4",
+     "aspect": "card",
+     "claim": "Triballi Thracian tombs were also found",
+     "result": "unclear",
+     "url": "https://balcanica.rs/index.php/journal/article/download/659/668/651",
+     "quote": "He returned to these discoveries about ten years later in his work, Tribalski grobovi u Ljuljacima (1991)",
+     "detail": "The Triballian graves are the excavated mounds themselves, not a second find as 'also' suggests; Tasić adds that the ethnic name needs care.",
+     "counted": false,
+     "ledger": "owner"
+    }
+   ]
+  },
+  {
+   "name": "New Guinea II Cave",
+   "result": "ok",
+   "site_id": "fa425008-1b60-43fa-8ac9-31b17fba3821",
+   "findings": []
+  },
+  {
+   "name": "Lartos, Rhodes",
+   "result": "ok",
+   "site_id": "6ee96ec3-9a2f-41be-ad77-f8187a54e493",
+   "findings": []
+  },
+  {
+   "name": "Nevado de Toluca",
+   "result": "unclear",
+   "site_id": "04cdaa66-9cc6-4135-b4b6-ae0f3dbcef2d",
+   "findings": [
+    {
+     "site_id": "04cdaa66-9cc6-4135-b4b6-ae0f3dbcef2d",
+     "aspect": "description",
+     "claim": "Underwater archaeologists have dived in the icy crater lakes in a project of Arturo Montero García.",
+     "result": "unclear",
+     "url": "https://www.inah.gob.mx/boletines/abre-exposicion-sobre-el-culto-pasado-y-presente-al-nevado-de-toluca",
+     "quote": "el subdirector de Arqueología Subacuática (SAS) del INAH, Roberto Junco Sánchez, expresó que esta iniciativa de investigación, la cual él lidera, fue creada hace 15 años",
+     "detail": "INAH names Roberto Junco as head of the project and Montero as a colleague who took part, while the Spanish Wikipedia credits Montero; better: a project of Mexico's INAH.",
+     "counted": true,
+     "ledger": null
+    }
+   ]
+  },
+  {
+   "name": "Bhir Mound",
+   "result": "ok",
+   "site_id": "6005666e-206a-4e73-b72a-72fbe8ffc6cf",
+   "findings": []
+  },
+  {
+   "name": "Catacombs of Saint Gaudiosus",
+   "result": "ok",
+   "site_id": "b39a1e3a-d7fa-473f-aad8-0aea535c4802",
+   "findings": []
+  },
+  {
+   "name": "Lempa, Cyprus",
+   "result": "ok",
+   "site_id": "7c40fd0e-0b13-4b8a-979c-96f11452525f",
+   "findings": []
+  },
+  {
+   "name": "Naulette",
+   "result": "ok",
+   "site_id": "51c8708e-d263-400a-ae34-57d52ca69638",
+   "findings": []
+  },
+  {
+   "name": "Stapeley Hill",
+   "result": "error",
+   "site_id": "ac5e0ce6-db45-4199-a285-83941a839851",
+   "findings": [
+    {
+     "site_id": "ac5e0ce6-db45-4199-a285-83941a839851",
+     "aspect": "period",
+     "claim": "1500 - 500 BC",
+     "result": "error",
+     "url": "https://en.wikipedia.org/wiki/Stapeley_Hill",
+     "quote": "There are two Bronze Age cairns at or near the summit",
+     "detail": "The only date is the epoch word Bronze Age, which in Britain begins about 2500-2200 BC (https://en.wikipedia.org/wiki/Bronze_Age_Britain: 'The Bronze Age in Great Britain spanned from c. 2500–2200 BC until c. 800 BC'), so the band is 3000 - 1500 BC.",
+     "counted": true,
+     "ledger": "no-source"
+    }
+   ]
+  },
+  {
+   "name": "Bhamala Stupa",
+   "result": "ok",
+   "site_id": "465c2630-67b7-42fe-95ac-e2a66a733531",
+   "findings": []
+  },
+  {
+   "name": "Shinewater",
+   "result": "ok",
+   "site_id": "1eaf26d7-d381-4796-ad1c-605833ec077a",
+   "findings": []
+  },
+  {
+   "name": "Assiros Toumba",
+   "result": "ok",
+   "site_id": "3d68442a-8cd7-4679-8845-189db9470f27",
+   "findings": []
+  },
+  {
+   "name": "Villa Armira",
+   "result": "ok",
+   "site_id": "c2d8b523-cc72-4987-bc2c-99fd5e5af3c2",
+   "findings": []
+  },
+  {
+   "name": "Susupillo",
+   "result": "ok",
+   "site_id": "37d8c068-dfb3-4fc5-a99e-a09c4aad18d3",
+   "findings": [
+    {
+     "site_id": "37d8c068-dfb3-4fc5-a99e-a09c4aad18d3",
+     "aspect": "period",
+     "claim": "Undated",
+     "result": "unclear",
+     "url": "https://www.turismoperuano.com/complejo-arqueologico-susupillo-huanuco",
+     "quote": "tienen un antigüedad aproximada de unos 1 200 años",
+     "detail": "The place can be dated, but sources differ: about 1,200 years old here, 10th to 14th century AD for the Tantamayo buildings in Infobae and DePeru.",
      "counted": false,
      "ledger": "no-source"
     }
    ]
   },
   {
-   "name": "Pikillaqta",
+   "name": "Ramesses III Temple",
    "result": "ok",
-   "site_id": "efaa3f7a-4a10-4d40-84b7-e4a1a49e47c6",
+   "site_id": "3a86a102-9b92-4f11-8dcf-4230d3534858",
    "findings": []
   },
   {
-   "name": "Great Dolmen of Comenda da Igreja",
+   "name": "Castulo",
    "result": "ok",
-   "site_id": "80260626-f0b7-4a1a-95e4-5f26bcfe1ecd",
+   "site_id": "0088c7e5-4a78-4b89-945d-3d5c787818e5",
    "findings": []
   },
   {
-   "name": "Entremont (Oppidum)",
-   "result": "ok",
-   "site_id": "1a01ebc7-570b-4f83-8b09-86ab7a57390f",
-   "findings": []
-  },
-  {
-   "name": "Savaria Mithraeum",
-   "result": "ok",
-   "site_id": "626e8712-71b4-48ac-9b58-8440bade0fcc",
-   "findings": []
-  },
-  {
-   "name": "Pasli",
-   "result": "ok",
-   "site_id": "e258fc5f-e771-442a-9c65-3839a084199a",
-   "findings": []
-  },
-  {
-   "name": "Belören Kalesi",
-   "result": "ok",
-   "site_id": "e8fea646-0b0c-466c-913a-9a99c7dd786d",
-   "findings": []
-  },
-  {
-   "name": "Waqlamarka",
+   "name": "Sidi Said",
    "result": "error",
-   "site_id": "9effdfa3-4808-45e7-be9a-578a870e1899",
+   "site_id": "01e7b609-0bfd-4cf2-b9a6-91553a137fcc",
    "findings": [
     {
-     "site_id": "9effdfa3-4808-45e7-be9a-578a870e1899",
+     "site_id": "01e7b609-0bfd-4cf2-b9a6-91553a137fcc",
      "aspect": "location",
-     "claim": "-11.79755, -75.54964",
+     "claim": "34.07229, -5.56979",
      "result": "error",
-     "url": "https://consultasenlinea.mincetur.gob.pe/fichaInventario/index.aspx?cod_Ficha=3723",
-     "quote": "Plaza Principal del anexo de Pucutanja - Centro Arqueológico de Huaclas Marca. Terrestre A pie Camino de Herradura 2.75 Km / 45 min.",
-     "detail": "The point is that of the district and town of Parco (es.wikipedia.org/wiki/Distrito_de_Parco: -11.7977184, -75.5496365); the site lies on Cerro Huajlas, reached from Parco by 4.82 km of road to Pucutanja and then 2.75 km on foot; no page read gives its coordinates.",
+     "url": "https://www.persee.fr/doc/etaf_0768-2352_1989_mon_2_1?pageId=T1_195",
+     "quote": "Le site se trouve à 20 km au nord-ouest de Volubilis, entre la zaouïa de Sidi Kacem et le seyyid de Sidi Said",
+     "detail": "The point lies 1.7 km from Volubilis, while the ruins of Sidi Said lie about 20 km north-west of Volubilis, at Bab Tisra on the Rdom just south of Sidi Kacem (town at about 34.217, -5.700).",
      "counted": true,
-     "ledger": null
-    }
-   ]
-  },
-  {
-   "name": "Ganweriwal",
-   "result": "error",
-   "site_id": "7aee6833-f789-49f0-8643-afa9830e90ce",
-   "findings": [
-    {
-     "site_id": "7aee6833-f789-49f0-8643-afa9830e90ce",
-     "aspect": "description",
-     "claim": "has not been properly excavated",
-     "result": "error",
-     "url": "https://tribune.com.pk/story/2558321/ganweriwala-excavation-halts-unexpectedly",
-     "quote": "A team of former directors and experts from various institutions across Punjab commenced excavation on February 24, 2024",
-     "detail": "A team of archaeologists dug six areas in February and March 2024 and found brick walls, pottery and figurines, until the money ran out; the sentence is out of date.",
-     "counted": true,
-     "ledger": null
+     "ledger": "owner"
     },
     {
-     "site_id": "7aee6833-f789-49f0-8643-afa9830e90ce",
-     "aspect": "card",
-     "claim": "never properly excavated",
+     "site_id": "01e7b609-0bfd-4cf2-b9a6-91553a137fcc",
+     "aspect": "location",
+     "claim": "34.07229, -5.56979 (second source)",
      "result": "error",
-     "url": "https://tribune.com.pk/story/2558321/ganweriwala-excavation-halts-unexpectedly",
-     "quote": "A team of former directors and experts from various institutions across Punjab commenced excavation on February 24, 2024",
-     "detail": "The site was excavated in six areas in early 2024; only the second phase was put on hold.",
+     "url": "https://www.perseus.tufts.edu/hopper/text?doc=Perseus%3Atext%3A1999.04.0006%3Aentry%3Dsidi-said",
+     "quote": "Important Roman ruins 1 km S of the village of Sidi Kacem, on the right bank of the Rdom as it flows out of the Bab Tisra pass.",
+     "detail": "The Princeton Encyclopedia confirms the same place near Sidi Kacem, some 20 km from our point; this is the same finding as the line before.",
      "counted": true,
-     "ledger": null
+     "ledger": "owner"
     }
    ]
   },
   {
-   "name": "Saraakallio Rock Paintings",
+   "name": "Badshot Lea Long Barrow",
    "result": "ok",
-   "site_id": "4d0928dd-8050-4e45-a9d2-f9a8331fa425",
+   "site_id": "5d252b0e-96d1-4857-9883-72f508cabcd9",
    "findings": []
   },
   {
-   "name": "The Sanseong Belt",
+   "name": "Anta de Carcavelos",
    "result": "ok",
-   "site_id": "2dcdec07-a26e-42bc-9490-b277628835f5",
+   "site_id": "5f9bc540-443e-41d6-93af-9c65dd28673b",
    "findings": []
   },
   {
-   "name": "Tillya Tepe",
+   "name": "Temple of Augustus, Pula",
    "result": "ok",
-   "site_id": "74a81d2a-f0a4-482b-ae66-15b51bbdb7ee",
+   "site_id": "4a07cc38-1b55-4254-b0ad-fe875310caf7",
    "findings": []
   },
   {
-   "name": "Astuvansalmi Rock Paintings",
-   "result": "ok",
-   "site_id": "5f37d1a0-0f23-4053-afb0-d225e876d58b",
-   "findings": []
-  },
-  {
-   "name": "Sandy Roman settlement",
-   "result": "ok",
-   "site_id": "0b15deb1-cfb6-4f85-ab6c-ef09ceef175f",
-   "findings": []
-  },
-  {
-   "name": "Burgh Walls Camp",
-   "result": "ok",
-   "site_id": "739f3b71-4f87-4f30-9a58-de5e2c95f0af",
-   "findings": []
-  },
-  {
-   "name": "Marcianopolis",
-   "result": "ok",
-   "site_id": "785bc662-62c6-43ad-a631-32d0a0a38842",
-   "findings": []
-  },
-  {
-   "name": "Cieza, Murcia",
-   "result": "ok",
-   "site_id": "56e12b4a-f51a-40ab-8026-846a76db0d6e",
-   "findings": []
-  },
-  {
-   "name": "Samsø",
-   "result": "ok",
-   "site_id": "49835383-20b8-44e0-9bf1-9e06cf2ecbb1",
-   "findings": []
-  },
-  {
-   "name": "Bimaran",
-   "result": "ok",
-   "site_id": "89823dee-539f-45c3-aebf-e6a84cd0151f",
-   "findings": []
-  },
-  {
-   "name": "Tyberissos (Tubure) Kaya Mezarı",
-   "result": "ok",
-   "site_id": "8044f723-251d-47db-9036-4839b2d4dc96",
-   "findings": []
-  },
-  {
-   "name": "Arroyo de Piedra",
-   "result": "ok",
-   "site_id": "a4856c44-4e78-4a45-b618-d558b763942d",
-   "findings": []
-  },
-  {
-   "name": "Bluestonehenge",
-   "result": "ok",
-   "site_id": "25cf40c9-4d5a-4818-9d6a-254bc7e097a7",
-   "findings": []
-  },
-  {
-   "name": "Stobi",
-   "result": "ok",
-   "site_id": "94e18246-8ec7-4da8-9bad-ea33e78d2dcb",
-   "findings": []
-  },
-  {
-   "name": "Petroglyph Provincial Park",
-   "result": "ok",
-   "site_id": "abcf3620-5667-441d-b2dc-dc5b23bd7fce",
-   "findings": []
-  },
-  {
-   "name": "Porlock Stone Circle",
-   "result": "ok",
-   "site_id": "db73b982-65ce-4782-a5ee-9f641a61a229",
-   "findings": []
-  },
-  {
-   "name": "Medvednjak",
-   "result": "ok",
-   "site_id": "6eaec8c3-97e1-4e7b-b1d8-96b14c96a323",
-   "findings": []
-  },
-  {
-   "name": "Hasting Hill Barrow",
-   "result": "ok",
-   "site_id": "4fe33206-24d7-4d57-9bde-670139eed9cb",
-   "findings": []
-  },
-  {
-   "name": "Örükaya Dam",
+   "name": "Cefn Bryn",
    "result": "unclear",
-   "site_id": "6e1bc7d5-624c-41c8-b69b-e64917ae5164",
+   "site_id": "4a4dcea2-c940-416e-a217-b397396179e1",
    "findings": [
     {
-     "site_id": "6e1bc7d5-624c-41c8-b69b-e64917ae5164",
-     "aspect": "card",
-     "claim": "one of four ancient dams of the Roman period in Türkiye",
+     "site_id": "4a4dcea2-c940-416e-a217-b397396179e1",
+     "aspect": "picture",
+     "claim": "Cefn Bryn - geograph.org.uk - 301407",
      "result": "unclear",
-     "url": "https://ojs.lib.unideb.hu/classica/article/download/13204/12927",
-     "quote": "In this brief article we have dealt in particular with six Roman dams in Asia Minor, respectively Böğet, Örükaya, Seleucia Pieria, Ancyra, Aezani and Sardis.",
-     "detail": "The count of four is that of the Çorum culture directorate; a study of the Roman dams of Asia Minor treats six, two of them doubtful, so the card should not give four as settled.",
+     "url": "https://commons.wikimedia.org/wiki/File:Cefn_Bryn_-_geograph.org.uk_-_301407.jpg",
+     "quote": "Cefn Bryn Looking towards the highest point on Cefn Bryn, 186m.",
+     "detail": "The picture shows the ridge and its summit; neither the picture nor its caption shows one of the burial cairns the record is about.",
      "counted": true,
      "ledger": "fixed"
     }
    ]
   },
   {
-   "name": "Koviljkin grad",
+   "name": "Sima de las Palomas",
    "result": "ok",
-   "site_id": "ce1d8e3d-924e-4667-9ba6-9e32a3fac6d3",
+   "site_id": "801f9478-d27d-4c58-919b-2e14a07ca1a4",
    "findings": []
   },
   {
-   "name": "Tonina",
-   "result": "ok",
-   "site_id": "7c6a563b-df2f-4c13-b743-76efc1a67382",
-   "findings": []
-  },
-  {
-   "name": "Sozopol",
-   "result": "ok",
-   "site_id": "27190db9-7e95-4f0e-a757-a897fcf7c390",
-   "findings": []
-  },
-  {
-   "name": "Tregeseal East Stone Circle",
-   "result": "ok",
-   "site_id": "ef0072cc-9021-4f21-8e22-4163967650d6",
-   "findings": []
-  },
-  {
-   "name": "Maxta",
-   "result": "ok",
-   "site_id": "85a6e978-d910-4e7d-9158-d1f8fae88dc0",
-   "findings": []
-  },
-  {
-   "name": "Bathampton Down",
-   "result": "ok",
-   "site_id": "02941d88-16e9-42c6-8abf-e7d5b5b38821",
-   "findings": []
-  },
-  {
-   "name": "Siraj-ji-Takri",
-   "result": "ok",
-   "site_id": "818cc875-92d0-4bc3-be80-704620304599",
-   "findings": []
-  },
-  {
-   "name": "Gate of All Nations",
-   "result": "ok",
-   "site_id": "f9cfc5f7-a6c8-4c6f-9d82-f30151a36d6c",
-   "findings": []
-  },
-  {
-   "name": "Amphipolis",
-   "result": "ok",
-   "site_id": "8a4ea255-abed-47fe-9c37-636756e90450",
-   "findings": []
-  },
-  {
-   "name": "Cicerone Tower",
-   "result": "ok",
-   "site_id": "dc9fd8fe-77ad-439d-8374-2b5563c00b15",
-   "findings": []
-  },
-  {
-   "name": "Cueva de los Murciélagos",
-   "result": "error",
-   "site_id": "57828dbd-9f7f-49e7-92bc-0f4eebae4829",
-   "findings": [
-    {
-     "site_id": "57828dbd-9f7f-49e7-92bc-0f4eebae4829",
-     "aspect": "picture",
-     "claim": "Auge des Mauren01 as the picture of the Cueva de los Murciélagos",
-     "result": "error",
-     "url": "https://cuevasdecordoba.es/_libros_/ruta-de-las-cuevas-de-zuheros.pdf",
-     "quote": "la Cueva del Fraile (con la gran estalagmita que da nombre a la cavidad) se hace notar desde lejos. Este enorme abrigo",
-     "detail": "The picture shows the Cueva del Fraile, another cave of Zuheros above the Bailón: the guide's own photos of that cave (pp. 61-63) show the same large open shelter with the same friar-shaped stalagmite in its mouth, while the Commons caption names the Murciélagos cave by mistake.",
-     "counted": true,
-     "ledger": "confirmed"
-    }
-   ]
-  },
-  {
-   "name": "Caves of Nerja",
-   "result": "ok",
-   "site_id": "b5e251e7-b1d1-46d4-8bba-b02956ff13c9",
-   "findings": []
-  },
-  {
-   "name": "Loughton Camp",
-   "result": "ok",
-   "site_id": "ba7e3421-2f30-4f00-91e4-52d989e50000",
-   "findings": []
-  },
-  {
-   "name": "Windmill Tump",
-   "result": "ok",
-   "site_id": "7f9f3957-7fc4-4775-8c45-93c279feb753",
-   "findings": []
-  },
-  {
-   "name": "Mas d'Azil Cave",
-   "result": "ok",
-   "site_id": "bddad876-e487-4c8c-a0ff-8b84b0dfbef4",
-   "findings": []
-  },
-  {
-   "name": "Lucus Angitiae",
-   "result": "ok",
-   "site_id": "c5c4cc93-5ab1-40f1-8b8f-b42255fea0c5",
-   "findings": []
-  },
-  {
-   "name": "Cave of Salemas",
-   "result": "ok",
-   "site_id": "474fa9e0-74cc-4a87-9cac-dd7dbe83ddd5",
-   "findings": []
-  },
-  {
-   "name": "Roman Nymphaeum Amman",
-   "result": "ok",
-   "site_id": "67afbdc6-2f22-4678-88aa-df76baf9f7ea",
-   "findings": []
-  },
-  {
-   "name": "Stairhaven",
-   "result": "ok",
-   "site_id": "8747ac16-0730-4bdc-8afa-49c3d8d6819b",
-   "findings": []
-  },
-  {
-   "name": "Burscough Roman Fort",
-   "result": "ok",
-   "site_id": "732c789d-d491-4614-85f0-0d08890acaf8",
-   "findings": []
-  },
-  {
-   "name": "Aya Muqu",
-   "result": "ok",
-   "site_id": "134e6d5f-86de-4c3a-afc6-2959a360db15",
-   "findings": []
-  },
-  {
-   "name": "Quriwayrachina, La Convención",
-   "result": "ok",
-   "site_id": "23098ff4-34c5-4071-8298-97e16d7bae84",
-   "findings": []
-  },
-  {
-   "name": "Pyramid of Pepi II",
-   "result": "ok",
-   "site_id": "14fab6bd-8c5b-4233-816b-a90169bcefea",
-   "findings": []
-  },
-  {
-   "name": "Chabukauri Basilica",
-   "result": "ok",
-   "site_id": "ca28f10c-b6b6-41bb-bf64-980908425ab7",
-   "findings": []
-  },
-  {
-   "name": "Ephesus Archaeological Museum",
-   "result": "ok",
-   "site_id": "7ca988d4-73af-4ed2-b4ab-d93d080aa486",
-   "findings": []
-  },
-  {
-   "name": "Maa Palaeokastro",
-   "result": "ok",
-   "site_id": "e1edddb2-56c8-498b-b926-78642bc312e2",
-   "findings": []
-  },
-  {
-   "name": "Gallo-Roman Villa of Orbe-Boscéaz",
-   "result": "ok",
-   "site_id": "e8777e45-24e2-46bb-8171-1f94220727c0",
-   "findings": []
-  },
-  {
-   "name": "Dacian Fortresses of the Orăştie Mountains",
-   "result": "ok",
-   "site_id": "cd21e416-7458-42af-afa9-4141e9bca954",
-   "findings": []
-  },
-  {
-   "name": "Oldendorfer Totenstatt",
-   "result": "ok",
-   "site_id": "9760e579-1005-4b8f-bf08-b9be81a716da",
-   "findings": []
-  },
-  {
-   "name": "Barranco León",
-   "result": "ok",
-   "site_id": "3f888db6-1b30-44c7-b2f6-3effec34f650",
-   "findings": []
-  },
-  {
-   "name": "Pigi Artemidos",
-   "result": "ok",
-   "site_id": "57c8634d-3306-4f87-81e0-fe3f4d07e367",
-   "findings": []
-  },
-  {
-   "name": "Punic-Roman Towers in Malta",
-   "result": "ok",
-   "site_id": "b5627c73-537c-4301-a6d1-9a3afb45faec",
-   "findings": []
-  },
-  {
-   "name": "Gabarnmung Cave",
-   "result": "ok",
-   "site_id": "5a71ba67-536f-405f-8aa8-eb386bb98dff",
-   "findings": [
-    {
-     "site_id": "5a71ba67-536f-405f-8aa8-eb386bb98dff",
-     "aspect": "location",
-     "claim": "-12.16827, 133.83353",
-     "result": "error",
-     "url": "https://press-files.anu.edu.au/downloads/press/n3991/pdf/ch10.pdf",
-     "quote": "Nawarla Gabarnmang is situated at the heart of the Arnhem Land plateau, in an elevated region from which radiate the headwaters of the Katherine River to the south, South Alligator River and Jim Jim Creek to the west and northwest, East Alligator River to the north",
-     "detail": "The shelter stands 400 m above sea level on the plateau in the south-west, by the headwaters of the Katherine River; our point, copied from Wikipedia, lies in the northern lowland west of Maningrida at 68 m (Open-Meteo elevation) and is another place.",
-     "counted": false,
-     "ledger": "owner"
-    }
-   ]
-  },
-  {
-   "name": "Sóndor",
-   "result": "error",
-   "site_id": "c18ed010-6938-4961-83ff-0e9e6ec640c7",
-   "findings": [
-    {
-     "site_id": "c18ed010-6938-4961-83ff-0e9e6ec640c7",
-     "aspect": "period",
-     "claim": "1000 - 1500 AD (start 1000)",
-     "result": "error",
-     "url": "https://alicia.concytec.gob.pe/vufind/Record/UNSJ_6c1548eb6964d87a59ec36704dadab99/Details",
-     "quote": "Nuestras investigaciones en el sitio de Sondor nos ha revelado una secuencia ocupacional completa que viene desde el Formativo, Intermedio Temprano (Qasawirka), Horizonte Medio (Wari), Periodo del Intermedio Tardío (Chanka)",
-     "detail": "The excavated occupation of Sóndor begins in the Formative, long before 1000 AD; Pérez, Vivanco and Amorín 2003 (https://pdfs.semanticscholar.org/6fa7/82a0c82274dc3b179326c69f5ed2b40ad7fc.pdf) also report Formative pottery and earlier occupations in the sectors Muyumuyu and Suyturumi, while the visible buildings are Chanka and Inca.",
-     "counted": true,
-     "ledger": "confirmed"
-    }
-   ]
-  },
-  {
-   "name": "Whitley Castle",
-   "result": "ok",
-   "site_id": "7ab48a71-0bbd-49a3-b562-563dc5e26bf6",
-   "findings": []
-  },
-  {
-   "name": "Sitio Sierra",
-   "result": "ok",
-   "site_id": "52583420-ea5f-42ae-933c-4872c54e0676",
-   "findings": []
-  },
-  {
-   "name": "Fethiye Antik Tiyatrosu",
-   "result": "ok",
-   "site_id": "9ca828d9-f880-4675-b304-0718ddce9010",
-   "findings": []
-  },
-  {
-   "name": "Santa Rosa Xtampak",
-   "result": "ok",
-   "site_id": "bf6ada10-e9c6-49f0-b911-52e277f4368b",
-   "findings": []
-  },
-  {
-   "name": "Castle Close",
-   "result": "ok",
-   "site_id": "8e4daf07-4633-4481-865a-9243993c227c",
-   "findings": []
-  },
-  {
-   "name": "Eccles Roman Villa",
-   "result": "ok",
-   "site_id": "f35475c3-21c3-4cfe-9226-887e38b7d0ec",
-   "findings": []
-  },
-  {
-   "name": "Phaselis Aqueduct",
-   "result": "ok",
-   "site_id": "58c0a320-200d-42ce-9477-2148736e6a65",
-   "findings": []
-  },
-  {
-   "name": "Cantalloc Aqueducts",
+   "name": "Goldbusch",
    "result": "unclear",
-   "site_id": "8fbbcbd3-8f18-471d-8515-0960e2e093b7",
+   "site_id": "8b0b4ce8-ce4c-4dad-95b0-a342973aea43",
    "findings": [
     {
-     "site_id": "8fbbcbd3-8f18-471d-8515-0960e2e093b7",
-     "aspect": "period",
-     "claim": "500 - 1000 AD",
+     "site_id": "8b0b4ce8-ce4c-4dad-95b0-a342973aea43",
+     "aspect": "description",
+     "claim": "was originally completely covered by an earth mound",
      "result": "unclear",
-     "url": "https://consultasenlinea.mincetur.gob.pe/fichaInventario/index.aspx?cod_Ficha=250",
-     "quote": "Esta sociedad empezó la construcción de esta obra aproximadamente 400 d.c.",
-     "detail": "The tourism ministry's record of this very aqueduct puts the start at about AD 400, and Peru's UNESCO tentative-list entry puts most of the aqueducts between 300 and 500 AD, which is the band 1 - 500 AD, while Spanish Wikipedia gives the mid-6th century and English Wikipedia about AD 500.",
+     "url": "https://de.wikipedia.org/wiki/Goldbusch",
+     "quote": "Möglicherweise lag die Anlage ursprünglich unter einem mit Rollsteinen abgedeckten Erdhügel.",
+     "detail": "The English and the German article each say it once flatly and once only as probable or possible; the mound should be given as probable.",
+     "counted": true,
+     "ledger": "fixed"
+    },
+    {
+     "site_id": "8b0b4ce8-ce4c-4dad-95b0-a342973aea43",
+     "aspect": "card",
+     "claim": "once lay under an earth mound",
+     "result": "unclear",
+     "url": "https://de.wikipedia.org/wiki/Goldbusch",
+     "quote": "Möglicherweise lag die Anlage ursprünglich unter einem mit Rollsteinen abgedeckten Erdhügel.",
+     "detail": "The mound is only probable; the article our page names says so too (\"The chamber was probably originally buried under an earth mound\").",
      "counted": true,
      "ledger": null
     }
    ]
   },
   {
-   "name": "Tito Bustillo Cave",
+   "name": "Carn Menyn",
    "result": "ok",
-   "site_id": "2bf713bc-9782-4f70-9a9f-4b93fd1d5b15",
+   "site_id": "58e730c7-6ec4-44a4-97e8-d2f75d9a1c9e",
    "findings": []
   },
   {
-   "name": "Eflatun Pınar Hitit Anıtı",
+   "name": "Uushigiin Övör",
    "result": "ok",
-   "site_id": "1b0139f7-0c1f-4e6b-b64a-a176296a8185",
+   "site_id": "ea95860c-6226-406e-b606-4d8ee4e8f6a3",
    "findings": []
   },
   {
-   "name": "Puna Pau",
+   "name": "Pillkukayna",
    "result": "ok",
-   "site_id": "6582c043-0113-4fb9-a3d3-d3a2b0820a53",
+   "site_id": "5b4a848a-90b8-432e-9016-d931607218cd",
    "findings": []
   },
   {
-   "name": "Lyrbe",
+   "name": "Swanborough Tump",
    "result": "ok",
-   "site_id": "7b747114-5587-42b6-816a-b701f791bd19",
+   "site_id": "519f6ff4-934d-46c5-8d84-b73ca0e4d594",
    "findings": []
   },
   {
-   "name": "Herodion National Park",
+   "name": "Warham Camp",
    "result": "ok",
-   "site_id": "fdc3a783-3b1a-473a-bf22-8510308e0054",
+   "site_id": "582777a5-6a82-4883-8092-ef8c9b4dc78d",
+   "findings": []
+  },
+  {
+   "name": "El Zotz",
+   "result": "ok",
+   "site_id": "a9a3d2fe-0f58-4627-a34d-124e0190d7e8",
+   "findings": []
+  },
+  {
+   "name": "Susa",
+   "result": "ok",
+   "site_id": "84f91317-c1bd-4322-9f5b-a81880072d74",
+   "findings": []
+  },
+  {
+   "name": "Temple of Khnum- Esna",
+   "result": "ok",
+   "site_id": "08f27e9a-8ad4-49b2-8676-a9c7a43cde8b",
+   "findings": []
+  },
+  {
+   "name": "Diolkos",
+   "result": "ok",
+   "site_id": "9f746d42-3cd0-4dfa-a05d-096a6bb8afd6",
+   "findings": []
+  },
+  {
+   "name": "Villa of Augustus",
+   "result": "ok",
+   "site_id": "b66e9572-4469-4d1a-b13f-b927af5d79db",
+   "findings": []
+  },
+  {
+   "name": "Roman fort 300m NE of Cudmore Farm",
+   "result": "ok",
+   "site_id": "4a0e1f79-aa9f-45f4-a978-6eb304b4a9ed",
+   "findings": []
+  },
+  {
+   "name": "Thuburbo Majus",
+   "result": "ok",
+   "site_id": "3fccdb58-627d-4e17-b711-15921d2b681d",
+   "findings": []
+  },
+  {
+   "name": "Bury Barton Roman Fort",
+   "result": "ok",
+   "site_id": "756eef96-c792-4ecc-a998-b0eb2ee70e93",
+   "findings": []
+  },
+  {
+   "name": "Barikot",
+   "result": "ok",
+   "site_id": "1c486e79-c7b2-4466-934f-1dd448d32974",
+   "findings": []
+  },
+  {
+   "name": "Anta da Barrosa",
+   "result": "ok",
+   "site_id": "92b64f9c-50e1-4769-b239-424949a2546d",
+   "findings": []
+  },
+  {
+   "name": "Sømarkedyssen",
+   "result": "ok",
+   "site_id": "861136bb-c3b6-4cf6-8e0c-ff756d744c12",
+   "findings": []
+  },
+  {
+   "name": "Sarcophagi of Carajía",
+   "result": "ok",
+   "site_id": "ff3dcd2e-6e3b-405b-a532-09b7cf71dff0",
+   "findings": []
+  },
+  {
+   "name": "Dobberworth",
+   "result": "ok",
+   "site_id": "01704ebd-c0b1-4c2b-bdd0-7ffb3b6b4370",
+   "findings": []
+  },
+  {
+   "name": "Rudchester Mithraeum",
+   "result": "unclear",
+   "site_id": "95034077-b765-40f7-aefc-7e4f660613f3",
    "findings": [
     {
-     "site_id": "fdc3a783-3b1a-473a-bf22-8510308e0054",
-     "aspect": "location",
-     "claim": "country: Israel",
-     "result": "error",
-     "url": "https://de.wikipedia.org/wiki/Herodium",
-     "quote": "zwölf Kilometer südlich von Jerusalem im heutigen Westjordanland gelegen",
-     "detail": "The site lies in the West Bank (Palestinian territory under Israeli administration), not in Israel; the point itself is right.",
-     "counted": false,
-     "ledger": "owner"
-    }
-   ]
-  },
-  {
-   "name": "Alby settlement",
-   "result": "ok",
-   "site_id": "69ebf29c-3073-449e-b99f-bb71f9208189",
-   "findings": []
-  },
-  {
-   "name": "La Alberca",
-   "result": "error",
-   "site_id": "357287dd-81db-4190-968d-1bf3b094ab84",
-   "findings": [
-    {
-     "site_id": "357287dd-81db-4190-968d-1bf3b094ab84",
-     "aspect": "site_type",
-     "claim": "City/town/settlement",
-     "result": "error",
-     "url": "https://www.famsi.org/reports/01088/",
-     "quote": "This research project focused on a highland cliff painting site in the foothills of the Tancítaro volcanic range",
-     "detail": "The excavator's report describes cliff paintings with a burial below them and ritual use, so Rock art is right, not a town or settlement.",
+     "site_id": "95034077-b765-40f7-aefc-7e4f660613f3",
+     "aspect": "description",
+     "claim": "the local farmer uncovered a statue and five altars in his field",
+     "result": "unclear",
+     "url": "https://rudchester.org/Excavations1953.html",
+     "quote": "discovered in 1844 when five altars were unearthed by workmen",
+     "detail": "The number and the year are borne out, but this page has workmen find them and names Thomas James as the landowner.",
      "counted": true,
-     "ledger": "owner"
+     "ledger": "fixed"
+    },
+    {
+     "site_id": "95034077-b765-40f7-aefc-7e4f660613f3",
+     "aspect": "card",
+     "claim": "In 1844 a farmer by Hadrian's Wall found a statue and altars in his field",
+     "result": "unclear",
+     "url": "https://rudchester.org/Excavations1953.html",
+     "quote": "discovered in 1844 when five altars were unearthed by workmen",
+     "detail": "This page has workmen, not the farmer, unearth the altars in 1844.",
+     "counted": true,
+     "ledger": null
     }
    ]
   },
   {
-   "name": "Patara Meclis Binası",
+   "name": "Laüs",
    "result": "ok",
-   "site_id": "925c2577-4b50-4955-a0f0-f6eb032518e3",
+   "site_id": "1c899f53-4414-4954-821d-9119802aa39a",
    "findings": []
   },
   {
-   "name": "Calleva Atrebatum",
+   "name": "Shatial",
    "result": "ok",
-   "site_id": "4fb5bdfa-4ff6-4897-a54c-7533e2bd2308",
+   "site_id": "898f67da-9f3f-46ca-bc0d-d91d1d58ae45",
    "findings": []
   },
   {
-   "name": "Blennerhasset Roman fort, 300m south west of Harbybrow",
+   "name": "Roman Ruins of São Cucufate",
    "result": "ok",
-   "site_id": "81112e4f-9b95-4dcf-be7b-0c62b9580c19",
+   "site_id": "9c776b7e-cc75-46e4-a169-2aa16b47ae86",
    "findings": []
   },
   {
-   "name": "Satellite Pyramid (to Bent Pyramid)",
+   "name": "Bhimashankar Buddhist Caves",
    "result": "ok",
-   "site_id": "c8b957fb-37fa-46eb-84fd-39e572072d05",
+   "site_id": "87d83a5b-d7a2-45dc-b8fd-1bed588bbeec",
    "findings": []
   },
   {
-   "name": "Rispebjerg",
+   "name": "Cadbury Castle, Somerset",
    "result": "ok",
-   "site_id": "1327e266-b4d2-484a-a6c8-f165ec0e0716",
+   "site_id": "d138a529-7499-4ed5-b039-5607886bce86",
    "findings": []
   },
   {
-   "name": "Al-'Ula",
+   "name": "Petroglyph Beach State Historic Park",
    "result": "ok",
-   "site_id": "9d6541e1-162d-475e-a01a-efa1da58c9ee",
+   "site_id": "8c39badd-8113-4a71-a041-21d68f47bf58",
    "findings": []
   },
   {
-   "name": "Rockbourne Roman Villa",
+   "name": "El Castillón",
    "result": "ok",
-   "site_id": "23ddb957-c31f-4ec9-9fcc-e02bc5316c5c",
+   "site_id": "52fe4aef-2fab-4d5b-9a5c-19b7f491a7fb",
    "findings": []
   },
   {
-   "name": "Osmantəpə",
+   "name": "Palazzo a Mare",
+   "result": "error",
+   "site_id": "d1877f2c-7bdb-46ee-8368-950eacc0edd5",
+   "findings": [
+    {
+     "site_id": "d1877f2c-7bdb-46ee-8368-950eacc0edd5",
+     "aspect": "period",
+     "claim": "1 - 500 AD",
+     "result": "error",
+     "url": "http://www.scienzeelettere.it/book/49198.html",
+     "quote": "hanno permesso di attribuire l’edificazione della villa ad una fase proto-augustea",
+     "detail": "Di Franco's monograph on the villa dates its building to the early Augustan phase, after Octavian took the island in 29 BC and decided to build there; the start belongs in the band 500 BC - AD 1, not AD 1 - 500. No page gives an exact building year.",
+     "counted": true,
+     "ledger": null
+    }
+   ]
+  },
+  {
+   "name": "Eshkaft Salman",
    "result": "ok",
-   "site_id": "7eba70f1-aa71-47c7-9ccd-80ff5f1fb4cf",
+   "site_id": "cdde29e6-99d8-4bcd-9460-ac9c09713c0e",
    "findings": []
   },
   {
-   "name": "Otrar",
+   "name": "Catholme Ceremonial Complex",
    "result": "ok",
-   "site_id": "90dac465-52f7-495a-ae8e-79953fa8d9b9",
+   "site_id": "4f32070e-25b0-4f96-a895-37499099f745",
+   "findings": []
+  },
+  {
+   "name": "Hidirlik Tower",
+   "result": "ok",
+   "site_id": "197ce800-a003-49e9-b797-3e029f766520",
+   "findings": []
+  },
+  {
+   "name": "Eketorp",
+   "result": "ok",
+   "site_id": "71b04ac9-3273-4928-b38b-d830e7610755",
+   "findings": []
+  },
+  {
+   "name": "Two Roman forts and two Roman camps at St Andrew's Hill",
+   "result": "ok",
+   "site_id": "097e94ed-e1c1-4fd4-8f61-878aea9de121",
+   "findings": []
+  },
+  {
+   "name": "Cahors",
+   "result": "ok",
+   "site_id": "9da5ad49-9327-44f5-bcbf-80deb823aabd",
+   "findings": []
+  },
+  {
+   "name": "Anta do Paço da Vinha",
+   "result": "ok",
+   "site_id": "b225e9cc-8097-43b6-9ea7-844b62bbba54",
    "findings": []
   },
   {
@@ -711,27 +622,219 @@
    "findings": []
   },
   {
-   "name": "Skarkos",
+   "name": "Pfahlbaumuseum Unteruhldingen",
    "result": "ok",
-   "site_id": "8f32afcc-457a-4143-8862-ebc774736fb3",
+   "site_id": "ef91e19e-db13-4475-b6a8-feb6f3298146",
    "findings": []
   },
   {
-   "name": "Thracian Tomb of Kazanlak",
+   "name": "Waqrapukara",
    "result": "ok",
-   "site_id": "7ff27a12-f5eb-46e4-b875-310c171a926a",
+   "site_id": "b8244ad8-45ad-411c-a3f3-053aa0a3d4aa",
    "findings": []
   },
   {
-   "name": "Rhodes Footbridge",
+   "name": "Clava Cairns of Aviemore",
+   "result": "unclear",
+   "site_id": "a16a45df-5e26-47da-838d-e61f63826f21",
+   "findings": [
+    {
+     "site_id": "a16a45df-5e26-47da-838d-e61f63826f21",
+     "aspect": "period",
+     "claim": "4500 - 3000 BC",
+     "result": "unclear",
+     "url": "https://portal.historicenvironment.scot/designation/SM898",
+     "quote": "Excavations elsewhere indicate that Clava-type cairns were constructed and in use during the Bronze Age",
+     "detail": "Historic Environment Scotland gives the Aviemore cairn the fourth to third millennia BC (SM889), but dates the Delfour cairn to 2500-800 BC and Clava-type cairns to the Bronze Age, so the band of 4500-3000 BC shows only the earliest side; 3000-1500 BC would fit the type.",
+     "counted": true,
+     "ledger": "confirmed"
+    }
+   ]
+  },
+  {
+   "name": "Umm El Baragat- Tebtunis",
    "result": "ok",
-   "site_id": "8ece5123-5b53-4545-929d-0519137c13ea",
+   "site_id": "a6d23a55-e3d1-4846-a7c9-ca5856a9e0cf",
    "findings": []
   },
   {
-   "name": "Bejsebakke",
+   "name": "Kuntur Amaya",
+   "result": "error",
+   "site_id": "fc514046-4f2c-42b1-a3f6-ca88404d2e18",
+   "findings": [
+    {
+     "site_id": "fc514046-4f2c-42b1-a3f6-ca88404d2e18",
+     "aspect": "location",
+     "claim": "-17.32493, -68.09724",
+     "result": "error",
+     "url": "https://www.lexivox.org/norms/BO-L-3597.xhtml",
+     "quote": "que comprende un área irregular de diez kilómetros cuadrados (10 Km2), los 17°20'11\" y 17°21'49\" de latitud Sur y de 68°07' 10\" y 68°09' 10\" de longitud Oeste",
+     "detail": "The law that protects the site puts it between -17.3364 and -17.3636 and between -68.1194 and -68.1528; our point lies about 2.7 km north-east of the nearest corner of that area and about 5 km from its middle (-17.350, -68.136).",
+     "counted": true,
+     "ledger": null
+    }
+   ]
+  },
+  {
+   "name": "Baalbek",
    "result": "ok",
-   "site_id": "434a12f5-3cdd-4669-9db0-4cb31fd322d4",
+   "site_id": "0371ed0a-82f5-4578-b7bf-10dc40faf580",
+   "findings": []
+  },
+  {
+   "name": "Cave of El Toro",
+   "result": "ok",
+   "site_id": "c64c62c4-89e3-4479-b27b-3853e9a81ad3",
+   "findings": []
+  },
+  {
+   "name": "Mixco Viejo",
+   "result": "ok",
+   "site_id": "152323b2-51d4-4c65-b66c-8d9bd34e5ba8",
+   "findings": []
+  },
+  {
+   "name": "Rivas Site",
+   "result": "error",
+   "site_id": "5137c62f-7a51-4144-9ee1-9bd565b10bc8",
+   "findings": [
+    {
+     "site_id": "5137c62f-7a51-4144-9ee1-9bd565b10bc8",
+     "aspect": "location",
+     "claim": "9.48540, -83.59413",
+     "result": "error",
+     "url": "https://www.megalithic.co.uk/article.php?sid=64327",
+     "quote": "Nearest Village: Rivas Latitude: 9.420300N Longitude: 83.6589W",
+     "detail": "Our point lies about 10 km north-east of the site at Rivas village: it is the centre point Wikipedia gives for the whole Rivas district of 310 km2 (9.4851959, -83.5941563), in the mountains above San Gerardo de Rivas, while the ruins lie on the floor of the General River valley in and around Rivas (the portal itself gives the point of the nearest village).",
+     "counted": true,
+     "ledger": "owner"
+    }
+   ]
+  },
+  {
+   "name": "Bedd Arthur",
+   "result": "ok",
+   "site_id": "5801a79b-8780-405a-9e1b-6a6016c5438b",
+   "findings": []
+  },
+  {
+   "name": "Aves Ditch",
+   "result": "ok",
+   "site_id": "34139009-7bb5-42d7-b9d1-f5163fdb856d",
+   "findings": []
+  },
+  {
+   "name": "Roman Bridge of Talamanca de Jarama",
+   "result": "ok",
+   "site_id": "6d615647-22ef-4614-abca-fad00fc83994",
+   "findings": []
+  },
+  {
+   "name": "Castro of Santa Trega",
+   "result": "ok",
+   "site_id": "c9ea41a4-53e0-481a-9e3c-d314cfa36c9e",
+   "findings": []
+  },
+  {
+   "name": "Bziza Roman Temple",
+   "result": "ok",
+   "site_id": "98299c91-a01b-4dfc-bc31-f8f8ce1b84a5",
+   "findings": []
+  },
+  {
+   "name": "Bodrum Antique Theatre",
+   "result": "ok",
+   "site_id": "df056ae9-c7c1-4a2d-93f9-76e9d6bd0f93",
+   "findings": []
+  },
+  {
+   "name": "Cularo",
+   "result": "ok",
+   "site_id": "9c2327c0-112b-4d32-9d73-c4ffac345288",
+   "findings": []
+  },
+  {
+   "name": "Roman Theatre, Benevento",
+   "result": "ok",
+   "site_id": "e45af002-3182-479c-984e-0692325c40c7",
+   "findings": []
+  },
+  {
+   "name": "Sudheran-Jo-Thul",
+   "result": "unclear",
+   "site_id": "6fa3017d-6545-48c6-b54b-c041b9f860b8",
+   "findings": [
+    {
+     "site_id": "6fa3017d-6545-48c6-b54b-c041b9f860b8",
+     "aspect": "period",
+     "claim": "500 BC - 1 AD (start -500)",
+     "result": "unclear",
+     "url": "https://doam.gov.pk/public/sites/7183",
+     "quote": "Relative Chronology: 5th - 6th Century CE",
+     "detail": "The federal archaeology department dates the site to the 5th to 6th century AD, while the abstract of a 2023 paper (ojs.ahss.org.pk/journal/article/download/220/230/311) says 1st century BC to 2nd century AD and its own table 5th century, so the band shown is only one side.",
+     "counted": true,
+     "ledger": "confirmed"
+    }
+   ]
+  },
+  {
+   "name": "Lagartero",
+   "result": "ok",
+   "site_id": "ca329810-35cd-431c-9313-0b53a706b325",
+   "findings": []
+  },
+  {
+   "name": "Mehrgarh",
+   "result": "ok",
+   "site_id": "2eae8fd6-d3d4-4764-a8bd-2d3a8f88ebbe",
+   "findings": []
+  },
+  {
+   "name": "Heidentor",
+   "result": "ok",
+   "site_id": "a228ae71-4a7e-4fb5-b773-cee87ffc946b",
+   "findings": []
+  },
+  {
+   "name": "Sudha Gad Fort",
+   "result": "ok",
+   "site_id": "838d58ef-f389-42b1-8740-198904bf1cc1",
+   "findings": []
+  },
+  {
+   "name": "Burra Ness Broch",
+   "result": "ok",
+   "site_id": "0fa0df95-200a-40bf-805d-51a1f530f973",
+   "findings": []
+  },
+  {
+   "name": "Saldae",
+   "result": "ok",
+   "site_id": "beb7f985-afb1-48b4-a77c-daffe463deba",
+   "findings": []
+  },
+  {
+   "name": "Berry Castle, Black Dog",
+   "result": "ok",
+   "site_id": "27d651ad-32dc-4bbc-bbb9-9218d9aec357",
+   "findings": []
+  },
+  {
+   "name": "Monte Grossu",
+   "result": "ok",
+   "site_id": "5c7bd8b5-b6c8-4efa-be21-c84bfecdc3c7",
+   "findings": []
+  },
+  {
+   "name": "Phaselis",
+   "result": "ok",
+   "site_id": "966f26e0-c2ae-4a0f-ac46-8a481ad80b19",
+   "findings": []
+  },
+  {
+   "name": "Odeon of Philippopolis",
+   "result": "ok",
+   "site_id": "df0881e1-4fd6-4d2d-b9de-ffdca718970c",
    "findings": []
   }
  ]

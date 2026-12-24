@@ -1,0 +1,5 @@
+Points the lane does not ask (roads, avenues), read by the session against the page (2026-12-24).
+
+## 0989a7d5-9fa2-447d-a774-5f5b8351fd27 Kennet Avenue
+reason: The specialist's lead ("a point 1.5 km north-east of Avebury") does not fit the stored point: 51.42318, -1.84799 lies 0.75 km south-east of the Avebury henge (51.42874, -1.85417) and on the way to The Sanctuary (51.41012, -1.83171), where the avenue ran.
+quote: "It was originally an avenue of two parallel lines of stones 25m wide and 2.5km in length, which ran between the Neolithic sites of Avebury and The Sanctuary." (https://en.wikipedia.org/wiki/Kennet_Avenue)

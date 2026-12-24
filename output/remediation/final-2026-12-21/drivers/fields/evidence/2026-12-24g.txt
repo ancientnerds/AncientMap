@@ -1,0 +1,282 @@
+## 0047ae41-af8e-44e1-b196-4035f5860554 Gonnus - period_start: keep (stored -6500), field_researcher:wd5s-r0-b0007
+quote: The archaic acropolis was inhabited since Neolithic times.
+  at http://www.perseus.tufts.edu/hopper/text?doc=Perseus:text:1999.04.0006:entry%3Dgonnos
+reason: The Princeton Encyclopedia of Classical Sites, in its entry on Gonnos, says that the acropolis of the city was inhabited since Neolithic times. That is the first occupation of the site itself; the polis is its later phase.
+second reader (adversarial:adv-r0-p002): confirm: The Princeton Encyclopedia's entry on Gonnos says of the city's own acropolis that it was inhabited since Neolithic times. That is first occupation of the site itself, and the entry names no narrower phase.
+
+## 0e176a05-5bb7-4b69-a3da-b346599d3910 İssium - period_start: unresolved (stored None), adversarial:adv-r0-p003
+reason: adversarial reject (round 0, adversarial:adv-r0-p003): The value -250 stands only on a personal travel blog (The Art of Wayfaring, 'some time between 250 and 200 BC', no publication named), and the two other pages are travel pages too and give another date, the 2nd century BC. A start that rests only on travel and blog pages does not count; the study in AJA 87 could not be opened (HTTP 403), so no citable source for the year was read. | the researcher decided replace '-250' (field_researcher:wd5s-r0-b0014): Issium Kalesi / Beymelek Kalesi is the fort called Ision above the Beymelek lagoon (same place and plan with two towers). The pages date its building to 250 - 200 BC or to the 2nd century BC; the third page names the Culture Ministry Lycian Way site as its source. Both dates fall in 500 BC - 1 AD; t
+second reader (adversarial:adv-r0-p003): reject: The value -250 stands only on a personal travel blog (The Art of Wayfaring, 'some time between 250 and 200 BC', no publication named), and the two other pages are travel pages too and give another date, the 2nd century BC. A start that rests only on travel and blog pages does not count; the study in AJA 87 could not be opened (HTTP 403), so no citable source for the year was read.
+
+## 18ab996a-0aea-4f62-bd8d-3461adda0c88 Showery Tor - site_type: keep (stored 'Cairn'), field_researcher:wd5s-r0-b0005
+quote: enveloped by a giant man-made ring cairn of stones
+  at https://en.wikipedia.org/wiki/Showery_Tor
+quote: The tor is encircled by a massive ring cairn made of piled stone
+  at https://www.iwalkcornwall.co.uk/pi/showery_tor
+reason: The outcrop itself is natural, but the ancient monument at Showery Tor is the large man-made ring cairn built round it, so the stored type names what makes it an archaeological site.
+second reader (adversarial:adv-r0-p001): confirm: Both pages say that the natural tor is encircled by a massive man-made ring cairn; that cairn is the ancient monument of the site.
+
+## 2141f6e0-ab5c-4108-9f2e-8110f1585f43 Troldborg Ring - period_start: keep (stored 1), field_researcher:wd5s-r0-b0002
+quote: Troldborg Ring er bygget omkring år 100-200 e.Kr.
+  at https://slks.dk/fileadmin/user_upload/kulturarv/fortidsminder/dokumenter/doil_troldborg_ring.pdf
+reason: The leaflet of the Danish Agency for Culture and Palaces, the national heritage body, states that the ring fort was built around AD 100-200. That lies in the stored band 1 - 500 AD, and the year is more precise than the bare 'Iron Age'.
+second reader (adversarial:adv-r0-p001): confirm: The leaflet of the Danish heritage agency says of Troldborg Ring itself that it was built around AD 100-200; that is the stored band 1 - 500 AD.
+
+## 2a486734-8365-4c1e-93b2-f1c2f092789e Aslantepe Ruins - period_start: keep (stored -6000), field_researcher:wd5s-r0-b0014
+quote: Archaeological evidence from the site testifies to its occupation from at least the 6th millennium BCE up until the Medieval period.
+  at https://whc.unesco.org/en/list/1622/
+reason: UNESCO states occupation of the mound from at least the 6th millennium BCE, whose first year is -6000. The same page describes the earliest layers as Late Chalcolithic 1-2 (4300-3900 BCE), but gives the 6th millennium as the start of occupation of the site.
+second reader (adversarial:adv-r0-p003): confirm: UNESCO's page is about this very mound (Arslantepe, Malatya) and says the evidence from the site testifies to its occupation from at least the 6th millennium BCE, whose first year is -6000; the 4300-3900 BCE layers it names next are the earliest described levels and do not replace the stated start of occupation.
+
+## 2a87862a-98dc-4cbd-8d8e-89f7c1368e63 Caer Lêb - period_start: keep (stored -500), field_researcher:wd5s-r0-b0015
+quote: Based on the excavation of a similar site elsewhere on Anglesey, it may date from the 2nd century BCE.
+  at https://en.wikipedia.org/wiki/Caer_L%C3%AAb
+quote: Part of the sign describing the history of the site which dates back to the Iron Age around 200 BC.
+  at https://www.megalithic.co.uk/article.php?sid=8380
+reason: The Wikipedia article, which lists Frances Lynch's guide to Gwynedd and the Cadw board at the site as its references, dates the enclosure with a hedge to the 2nd century BC by a comparable Anglesey site; the Megalithic Portal's caption of the sign at the site gives about 200 BC. Cadw's own page says only 'Iron Age origins', which agrees, and a stated date beats the period word. The year lies in the stored bucket 500 BC - 1 AD.
+second reader (adversarial:adv-r0-p003): confirm: The Wikipedia article dates this enclosure, with a hedge, to the 2nd century BC (-200), and a caption of the sign at the site says about 200 BC. Cadw's page was read: it gives the enclosure Iron Age origins from similar sites and calls the 3rd-century Roman finds traces of later occupants, which agrees with the date.
+
+## 2d98b59c-598f-4e05-b7ec-7233cd4e88ca Castle of Cola - period_start: keep (stored -1900), field_researcher:wd5s-r0-b0012
+quote: permitiram identificar uma longa sequência de ocupação, em que a mais antiga se integra na Idade do Bronze e a mais recente na Idade Média
+  at https://arqueologia.patrimoniocultural.pt/index.php?sid=sitios&subsid=47703
+reason: Portugal's national archaeological register, on the Castro da Cola itself (CNS 158) and not on the surrounding circuit, dates the oldest occupation found in Viana's excavations to the Bronze Age; the Iron Age hilltop settlement is a later phase.
+second reader (adversarial:adv-r0-p002): confirm: Portugal's archaeological register, in its entry on the Castro da Cola itself (CNS 158), puts the oldest occupation in the Bronze Age and names no narrower phase. The Iron Age settlement is given as a later phase, so the stored bucket 3000 - 1500 BC stands.
+
+## 37c35150-d91b-44bb-a039-48783357de8e Kosmaj - period_start: keep (stored 1), field_researcher:wd5s-r0-b0013
+quote: The beginning of mine exploitation is roughly dated into the 1st – end of the 1st century, i.e. during the reign of the Roman Emperor Trajan (98–117).
+  at https://doi.fil.bg.ac.rs/pdf/journals/gsad/2024/gsad-2024-40-7.pdf
+quote: The activity of the Kosmaj mines dates back to the period between the 1st and 4th centuries CE, based on epigraphic evidence.
+  at https://www.nisandbyzantium.org.rs/doc/zbornik23/PDF-XXIII/20%20Maric%20Crnobrnja-23.pdf
+reason: The entry is the Roman mining district on Mt. Kosmaj. Two specialist papers date the beginning of its mines to the 1st century AD. Maric and Crnobrnja also mention earlier exploitation of minerals, but without any date; a general history of Serbian mining only lists Stojnik on Kosmaj among several sites of the Neolithic/Eneolithic beginnings of mining, without evidence for it, so it does not outweigh the papers on the mine itself.
+second reader (adversarial:adv-r1-p001): confirm: The entry is the Roman mining district on Mt. Kosmaj, and the 2024 paper dates the beginning of its mine exploitation in terms to the 1st century AD, which is the stored value. The second paper's earlier traces are undated and only said to precede the imperial domain, which does not by itself mean before AD 1; the pre-Roman iron digging of the Wikipedia article is undated too. No page read gives another dated start for the mines.
+
+## 40903f93-9088-4673-be0d-65d9e5583655 Cerro Quiac - site_type: keep (stored 'Fortress/citadel'), field_researcher:wd5s-r0-b0008
+quote: An ethnohistoric document from the early Colonial period describes the site as a fortress founded by the Mam Maya
+  at https://en.wikipedia.org/wiki/Cerro_Quiac
+quote: Se cree que fue originalmente una fortaleza de los mayas mames
+  at https://www.soy502.com/articulo/cerro-quiac-historia-senderismo-cantel-quetzaltenango-102082
+reason: The article reports an early Colonial document that describes the site as a fortress founded by the Mam Maya, on a steep-sided hilltop, and a Guatemalan news page says the same. The stelae platform and today's ceremonies are a further use; no source read gives another type for the original site.
+second reader (adversarial:adv-r0-p002): confirm: The quote reports an early Colonial document that describes this very site as a fortress founded by the Mam Maya, and a Guatemalan news page repeats it. The later sculptures and ceremonies name no other original type.
+
+## 424eed88-76e7-402b-8d62-3f598eb9c9ce Aquae Calidae, Bulgaria - site_type: keep (stored 'City/town/settlement'), field_researcher:wd5s-r0-b0002
+quote: was an ancient town in Thrace located in the territory of today's Bulgarian port city of Burgas on the Black Sea.
+  at https://en.wikipedia.org/wiki/Aquae_Calidae,_Bulgaria
+quote: Aquae Calidae – Therma, the city of the hot mineral baths
+  at https://www.burgasmuseums.bg/en/encdetail/aqaue-calidae-24
+reason: The article calls the site an ancient town built around thermal baths, and the Burgas museum calls it the city of the hot mineral baths. The baths are its best-known part; the town, with its road station, fortress and churches, is the whole.
+second reader (adversarial:adv-r0-p001): confirm: The article calls Aquae Calidae an ancient town built around baths and the Burgas museum, which excavated it, 'the city of the hot mineral baths'.
+
+## 4ccebe8e-9f02-4188-b9f1-431108bbcd58 Te Pito O Te Henua - site_type: keep (stored 'Magnetic anomaly'), field_researcher:wd5s-r0-b0002
+quote: One of the most well known magnetic sites is a large, oval rock called Te Pito Kura.
+  at https://moevarua.com/en/magnetism-on-rapa-nui/
+reason: The article by the historian Cristian Moreno Pakarati, on the island's magnetic anomalies, names this stone as one of its best known magnetic sites and gives a very high measured magnetic susceptibility. The stone is also a traditional object of high ethnographic value beside an ahu, but no page read calls it a megalith, and the stored type is attested.
+second reader (adversarial:adv-r0-p001): confirm: The article is about this very stone (Te Pito Kura, at the stored place), names it among the best known magnetic sites of the island and gives a very high measured magnetic susceptibility, so the stored type is attested.
+
+## 56b27be6-0aca-42b7-806b-1e0a096262c5 Lepreum - period_start: unresolved (stored -6500), adversarial:adv-r1-p001
+reason: adversarial reject (round 1, adversarial:adv-r1-p001): ToposText gives only the wide word Neolithic, while the excavation monograph of this very settlement (Ayios Dhimitrios, doi 10.30861/9781407302591, abstract in OpenAlex) names a narrower phase: its Period I is LN II, Late Neolithic II. The start has to be read from that late phase, which lies close to the 4500 BC edge, and not from the first band of the Neolithic as a whole; the abstract gives no years. | the researcher decided keep '-4501' (field_researcher:wd5s-r0-b0008): ToposText, after the Greek Ministry of Culture's Odysseus page, says that the site of Lepreum was first inhabited in the Neolithic, on its prehistoric acropolis at Agios Dimitrios. That is the first occupation; the polis is later.
+second reader (adversarial:adv-r1-p001): reject: ToposText gives only the wide word Neolithic, while the excavation monograph of this very settlement (Ayios Dhimitrios, doi 10.30861/9781407302591, abstract in OpenAlex) names a narrower phase: its Period I is LN II, Late Neolithic II. The start has to be read from that late phase, which lies close to the 4500 BC edge, and not from the first band of the Neolithic as a whole; the abstract gives no years.
+
+## 5b4a848a-90b8-432e-9016-d931607218cd Pillkukayna - site_type: keep (stored 'Palace'), field_researcher:wd5s-r0-b0001
+quote: El vicepresidente David Choquehuanca reinauguró este domingo el histórico Palacio Pilkokaina
+  at https://correodelsur.com/cultura/20230618/con-un-atuendo-de-inca-choquehuanca-reinaugura-historico-palacio-de-pilkokaina-en-la-isla-del-sol.html
+reason: The report on the official reopening in 2023 (after a government press note) calls the monument the historic Pilkokaina palace. National Geographic calls it a temple in passing, so the wording varies, but the stored type is attested for this very building.
+second reader (adversarial:adv-r0-p001): confirm: The report calls this very monument on the Isla del Sol the historic Palacio Pilkokaina; the temple reading elsewhere is another reading of the same building, not a refutation.
+
+## 5b9393ea-f867-4553-b497-7079cebbff61 Chacchoben - period_start: keep (stored -500), field_researcher:wd5s-r0-b0009
+quote: Settlement by the Maya at the site is estimated at 200 BC, and the structures date from 700 AD.
+  at https://en.wikipedia.org/wiki/Chacchoben
+quote: A Maya settlement dating from ~200 BCE whose main structures were completed around 700 CE.
+  at https://www.megalithic.co.uk/article.php?sid=22796
+reason: Two sources date the Maya settlement at this site to about 200 BC, which lies in the stored band; the Mexican culture register gives the same Late Preclassic date (200 BC) for the first hamlets by the lagoons, Chacchoben's among them. The Early Classic is the date of the main public buildings, not of the first occupation.
+second reader (adversarial:adv-r0-p002): confirm: Both pages date the Maya settlement at Chacchoben itself to about 200 BC and keep the main structures (about AD 700) apart as a later phase. The start lies in the stored bucket 500 BC - 1 AD.
+
+## 60722e7e-587a-46fb-b09c-e6e82f1b74f7 Stanydale Temple - period_start: keep (stored -3000), field_researcher:wd5s-r0-b0013
+quote: It is probably built between 2500 – 2000 BC.
+  at https://app-hes-pubs-prod-neu-01.azurewebsites.net/api/file/a0344e16-e28b-40e6-b5b4-b35900e9c6c8
+reason: Historic Environment Scotland's Statement of Significance for Stanydale 'Temple' dates the building itself to 2500 - 2000 BC (3rd millennium BC), so the stored band 3000 - 1500 BC stands; the bare word Neolithic on our page yields to this year.
+second reader (adversarial:adv-r0-p003): confirm: Historic Environment Scotland's Statement of Significance dates the construction of the 'temple' itself, with a hedge, to 2500 - 2000 BC, which gives -2500; the 3000 - 2000 BC line in the same list is about the settling of the valley, not the building.
+
+## 63d56bb0-10de-42e3-ab43-c76ffca8c323 Uley Bury - period_start: keep (stored -500), field_researcher:wd5s-r0-b0005
+quote: Around the 4th century BC new hill-top sites emerged at Uley Bury (Saville 1983b)
+  at https://www.somersetheritage.org.uk/downloads/swarf/swarf_6.pdf
+reason: The South West archaeological research framework, citing Saville's excavation report, has the hilltop site at Uley Bury emerge around the 4th century BC; Wikipedia says about 300 BC. Both lie in the stored band 500 BC - 1 AD.
+second reader (adversarial:adv-r0-p001): confirm: The regional research framework, citing Saville's excavation, has the hilltop site at Uley Bury emerge around the 4th century BC, inside the stored band.
+
+## 6763f7a6-45af-4b74-8ef6-2cbda7cdd0e8 Anku - site_type: keep (stored 'Fortress/citadel'), field_researcher:wd5s-r0-b0011
+quote: Type Citadel
+  at https://en.wikipedia.org/wiki/Anku
+quote: La ciudadela fue habitada y asentada en la parte alta de una montaña
+  at https://www.turismoperuano.com/sitio-arqueologico-ango-huanuco
+reason: Both pages call the site a citadel; the inventory text adds towers, gateways, perimeter walls and a strategic place on the summit. 'Templos' is only the inventory's subgroup, and no text there describes a temple.
+second reader (adversarial:adv-r0-p002): confirm: Both pages call the site a citadel; the Peruvian page describes a walled hilltop place with gateways and towers, strategically set on the summit. 'Templos' is only the inventory's subgroup and no text there describes a temple.
+
+## 6eaec8c3-97e1-4e7b-b1d8-96b14c96a323 Medvednjak - period_start: unresolved (stored -4500), adversarial:adv-r1-p001
+reason: adversarial reject (round 1, adversarial:adv-r1-p001): The year 4500 BC stands only in a Wikipedia stub that is marked as needing citations and names no publication for it. The museum's page gives another date, the end of the 5th millennium, for the younger Vinča phase, in the older chronology. XRONOS lists a radiocarbon date from this site (LJ-2523, charcoal, Vinča, after Borić 2015), so a direct date exists that the decision did not use; its value was not shown to me. | the researcher decided keep '-4500' (field_researcher:wd5s-r0-b0013): Two independent sources date this settlement inside the stored band. The National Museum in Smederevska Palanka, which holds the finds, dates it from the revision excavations to the younger Vinca phase, the end of the 5th and first half of the 4th millennium (its page omits the letters BC); Wikipedi
+second reader (adversarial:adv-r1-p001): reject: The year 4500 BC stands only in a Wikipedia stub that is marked as needing citations and names no publication for it. The museum's page gives another date, the end of the 5th millennium, for the younger Vinča phase, in the older chronology. XRONOS lists a radiocarbon date from this site (LJ-2523, charcoal, Vinča, after Borić 2015), so a direct date exists that the decision did not use; its value was not shown to me.
+
+## 6ff3e4f1-8f21-410a-9c93-d4468c91a762 Blick Mead - site_type: keep (stored 'City/town/settlement'), field_researcher:wd5s-r0-b0003
+quote: Mesolithic settlement near Stonehenge: excavations at Blick Mead
+  at https://www.buckingham.ac.uk/directory/david-jacques/
+quote: Type: Ancient Village or Settlement
+  at https://www.megalithic.co.uk/article.php?sid=36719
+reason: The excavators' own report is titled 'Mesolithic settlement near Stonehenge: excavations at Blick Mead', and the Megalithic Portal files the site as Ancient Village or Settlement. The type City/town/settlement covers a settlement of any size and is more specific than Archaeological site.
+second reader (adversarial:adv-r0-p001): confirm: The excavators' own report on Blick Mead is titled 'Mesolithic settlement near Stonehenge', and the Megalithic Portal files the site as a settlement.
+
+## 71b04ac9-3273-4928-b38b-d830e7610755 Eketorp - period_start: keep (stored 1), field_researcher:wd5s-r0-b0013
+quote: Den första borgen, Eketorp I, byggdes på 300-talet under en period av välstånd på Öland.
+  at https://eketorpsborg.se/historia/borgens-historia/
+quote: byggdes på 300-talet under en period av välstånd på Öland
+  at https://www.morbylanga.se/uppleva-och-gora/eketorps-borg/historia/
+reason: The fort's own museum site and the municipality that runs it both date the first fort, Eketorp I, to the 300s AD (Wikipedia: about 400 AD). Both lie in the stored band 1 - 500 AD; the year beats the bare word Iron Age.
+second reader (adversarial:adv-r0-p003): confirm: The fort's own site and the municipality that runs it both say the first fort, Eketorp I, was built in the 300s AD, which is 300; the about 400 AD of the Wikipedia article is close to it and lies in the same band.
+
+## 7345ac3a-0fbd-4507-807b-a2f8a592c39d Osirion - site_type: keep (stored 'Funerary'), field_researcher:wd5s-r0-b0002
+quote: have led to the conclusion that it is a funerary monument although not a tomb – perhaps a cenotaph.
+  at https://chrisnaunton.com/the-osireion-links-further-reading/
+reason: The Egyptologist Chris Naunton (2025) reports the conclusion that the Osireion is a funerary monument, perhaps a cenotaph, and the English article also calls it the believed cenotaph of Seti I. The German article sees a small temple complex and finds the tomb or mock-tomb reading rather unlikely, so the function is debated, but the stored type is attested by a specialist.
+second reader (adversarial:adv-r0-p001): confirm: The Egyptologist's page on this very building calls it a funerary monument, perhaps a cenotaph; the temple reading makes the function debated but does not refute the type.
+
+## 75dccc9d-fb68-40a9-aa2e-e58a47067580 Elephanta Caves - period_start: keep (stored -500), field_researcher:wd5s-r0-b0008
+quote: The Elephanta site was first occupied by Hinayana Buddhists, before the arrival of the Brahmans to the island, to raise a large stupa to the Buddha with seven smaller stupas around it, probably around the 2nd century BCE.
+  at https://en.wikipedia.org/wiki/Elephanta_Caves
+quote: These archaeological remains reveal evidence of occupation from as early as the 2nd century BC.
+  at https://ibhforum.org/elephanta-caves/
+reason: The article dates the first occupation of the Elephanta site, with its Buddhist stupas, to about the 2nd century BC. The stupas and Buddhist caves belong to the same site as the Shiva caves, which were cut later, from about the 5th century AD. The first occupation lies in the stored bucket 500 BC - 1 AD.
+second reader (adversarial:adv-r0-p002): confirm: Both pages put the first occupation of the Elephanta site, with its Buddhist stupas, at about the 2nd century BC; the Shiva caves of the 5th-6th century AD are a later phase. The start lies in 500 BC - 1 AD.
+
+## 776629fa-7b09-4af3-ad4c-3de6dff22753 Midsummer Hill - period_start: keep (stored -500), field_researcher:wd5s-r0-b0004
+quote: Excavations by Stanford showed 17 phases of construction between 470 BC to AD 30, based on C14 dating
+  at https://hillforts.arch.ox.ac.uk/records/EN0024.html
+reason: The Atlas of Hillforts reports 17 construction phases from 470 BC on, based on radiocarbon dates of Stanford's excavations, and lists no pre-hillfort activity. Wikipedia's c. 390 BC lies in the same bucket. The Herefordshire HER suggests a Late Bronze Age date only for an earlier bank under the defences, inferred from its relation to the Shire Ditch, not for the fort.
+second reader (adversarial:adv-r0-p001): confirm: The Atlas of Hillforts gives this fort's construction phases from 470 BC on, from radiocarbon dates of Stanford's excavation, inside the stored band.
+
+## 8ca3f6a9-2b4a-461e-8f64-84b43eb87201 Karfi - period_start: keep (stored -3000), field_researcher:wd5s-r0-b0007
+quote: There was a peak sanctuary here in the Middle Minoan period (2200-1550 BC).
+  at https://topostext.org/place/352255UKar
+reason: ToposText, after the Archaeological Atlas of the Aegean, dates the peak sanctuary at Karphi to the Middle Minoan period, 2200-1550 BC, before the Late Minoan IIIC town. The first use of the site is that sanctuary, so the start lies in the stored bucket 3000 - 1500 BC.
+second reader (adversarial:adv-r0-p002): confirm: ToposText, naming the Archaeological Atlas of the Aegean, puts a peak sanctuary on Karphi itself in the Middle Minoan period, 2200-1550 BC, before the Late Minoan IIIC town. This earliest use lies in 3000 - 1500 BC.
+
+## 9c35081a-a345-4545-962d-d3aeeb2f2b0c Gilching - site_type: keep (stored 'Mound/tumulus'), field_researcher:wd5s-r0-b0006
+quote: Auf dem Gilchinger Gemeindegebiet finden sich an vielen Stellen Hinweise auf Hügelgräber
+  at https://www.zeitreise-gilching.de/ortsgeschichte/bronzezeit/hugelgraber/
+quote: Grabhügel mit Bestattungen der Hallstattzeit.
+  at https://www.geodaten.bayern.de/denkmal_static_data/externe_denkmalliste/pdf/denkmalliste_merge_188121.pdf
+reason: The stored source page describes the burial mounds in the municipality of Gilching, and the Bavarian monument register lists them there. The linked Wikidata item and the site text are about the modern municipality, which is not the ancient site; the text needs the repair, not the type.
+second reader (adversarial:adv-r0-p001): confirm: The record's own source page is about the burial mounds in the municipality of Gilching and the state register lists them there, so the stored type names the ancient monuments meant.
+
+## a1435e3d-4c9d-410e-992e-842f24dfba16 Priddy Circles - period_start: keep (stored -3000), field_researcher:wd5s-r0-b0004
+quote: the Priddy Circles fit within an emerging monument class of circular enclosures which date to the very beginnings of the third millennium BC
+  at https://ubss.org.uk/resources/proceedings/vol25/UBSS_Proc_25_2_133-163.pdf
+quote: place the construction of the monument some time before 2870 cal BC
+  at https://ubss.org.uk/resources/proceedings/vol25/UBSS_Proc_25_2_133-163.pdf
+reason: The excavation report on Circle 1 places its construction, from radiocarbon dates of the ditch, some time before 2870 cal BC and sets the Priddy Circles among enclosures of the very beginning of the third millennium BC. That is the stored bucket 3000 - 1500 BC.
+second reader (adversarial:adv-r0-p001): confirm: The excavation report on Circle 1 has a ditch date of 2920-2870 cal BC and sets the circles at the very beginning of the third millennium BC; the Mesolithic charcoal lies in the soil from before the monument.
+
+## a42d9ff4-6d8d-4cb2-bb1d-64b1c66cb290 Llyn Cerrig Bach - period_start: keep (stored -500), field_researcher:wd5s-r0-b0015
+quote: a repeated series of deposits that had been brought to the site between 300 BC and AD 100
+  at https://the-past.com/news/iron-age-offerings-new-elements-of-the-llyn-cerrig-bach-assemblage-identified/
+quote: deposited over a long period from about 300 BC to 100 AD
+  at https://en.wikipedia.org/wiki/Llyn_Cerrig_Bach
+reason: Current Archaeology reports that radiocarbon dating of a draft pole, spear shafts and animal bones puts the offerings between 300 BC and AD 100, and the Wikipedia article gives the same span. The site begins as a site with these offerings, so the start is about 300 BC; the stated year beats the bare word Iron Age and lies in the stored bucket 500 BC - 1 AD.
+second reader (adversarial:adv-r0-p003): confirm: The archaeology magazine's page is about this very assemblage and reports that radiocarbon dates of the draft pole, spear shafts and animal bones place the deposits between 300 BC and AD 100, so the site's use as an offering place starts at -300; a stated year beats the word Iron Age.
+
+## a68e0f4e-3d6a-4e33-a768-b7fad0b07a8e Dendra - period_start: keep (stored -6500), field_researcher:wd5s-r0-b0007
+quote: It was inhabited during the Neolithic and Early Helladic periods
+  at https://en.wikipedia.org/wiki/Dendra
+reason: The referenced article says of the site of Dendra itself that it was inhabited in the Neolithic and Early Helladic periods, before its use as a Late Helladic cemetery. The start is the first occupation, so the Neolithic decides, not the later cemetery.
+second reader (adversarial:adv-r0-p002): confirm: Outside Wikipedia, the Swedish Institute at Athens, whose archaeologists dug the site, says the earliest remains here are of habitation in the Early Neolithic and Early Helladic periods (building foundations, sherds). An Early Neolithic start lies before 4500 BC.
+
+## a85f5309-ddd4-445e-b447-75f1cb48c76b Gortyn - period_start: keep (stored -4500), field_researcher:wd5s-r0-b0007
+quote: L'endroit est habité depuis la dernière phase du Néolithique (4000-3500 av. J.-C.)
+  at https://fr.wikipedia.org/wiki/Gortyne
+quote: Le site est occupé dès le Néolithique, probablement entre -4000 et -3500 avant notre ère.
+  at https://fr.wikipedia.org/wiki/Gortyne
+reason: The article dates the first occupation of the site to the last phase of the Neolithic, 4000-3500 BC, with Neolithic pottery from the hill of the later acropolis. That lies in the stored bucket 4500 - 3000 BC. ToposText also places the first habitation at the end of the Neolithic (it prints 3000 B.C. for that end), so an early Neolithic start before 4500 BC is not supported by it.
+second reader (adversarial:adv-r0-p002): confirm: The French article dates the occupation of the site itself to the last phase of the Neolithic, 4000-3500 BC, with Neolithic pottery on the later acropolis hill. The English article's 7000 BC is said of the area, not of the site, so it does not contradict the stored bucket.
+
+## ab2ae6ec-ad7c-469b-a03d-b925beaaa21a Whirlow Hall Farm - period_start: keep (stored -350), field_researcher:wd5s-r0-b0005
+quote: it probably dates to 350 – 121 cal BC (68.2% probability). It is clearly a late Iron Age date and indicates that the enclosure was constructed during this period
+  at https://archaeologicalresearchservices.com/Whirlow%20Hall%20Farm%20Excavation%20Report%20Final%20v5.compressed.pdf
+reason: The full excavation report calls the enclosure ditch the earliest dated feature of the farming settlement and dates it by radiocarbon to probably 350-121 cal BC. An older heritage trail leaflet rounds the Iron Age settlement to at least 2,500 years ago without a measured date. The 2018 report has a late Mesolithic hearth pit (5900-5749 cal BC) in another field, which it treats as earlier activity and not as part of the Iron Age occupation; the Bronze Age is attested in the reports by stray flints only.
+second reader (adversarial:adv-r0-p001): confirm: The excavation report calls the enclosure ditch the earliest dated feature and dates it to probably 350-121 cal BC; the Mesolithic flints are residual and belong to an earlier activity, and the report names no Bronze Age occupation.
+
+## ac5e0ce6-db45-4199-a285-83941a839851 Stapeley Hill - period_start: unresolved (stored -1500), adversarial:adv-r0-p001
+reason: adversarial reject (round 0, adversarial:adv-r0-p001): The quote dates Mitchell's Fold, a separate stone circle on the same hill, and not the Stapeley Hill cairn that the record's type and source page mean; a neighbouring monument's date is no date for this site. The source page of the cairn carries only the general heading Neolithic and Bronze Age. | the researcher decided replace '-3000' (field_researcher:wd5s-r0-b0005): English Heritage calls the stone circle standing on Stapeley Hill Bronze Age; no readable page gives an earlier or more precise start for the monuments of the hill. The quote dates the circle on the hill, not the ring cairn of the stored source page: the Shropshire HER record of that cairn (MSA13588
+second reader (adversarial:adv-r0-p001): reject: The quote dates Mitchell's Fold, a separate stone circle on the same hill, and not the Stapeley Hill cairn that the record's type and source page mean; a neighbouring monument's date is no date for this site. The source page of the cairn carries only the general heading Neolithic and Bronze Age.
+
+## adc55f80-0185-4eae-a227-ccc3885007be Pilluchu - site_type: keep (stored 'City/town/settlement'), field_researcher:wd5s-r0-b0011
+quote: Identifican 200 viviendas y seis chullpas en antiguo asentamiento del Intermedio Tardío ubicado en Vilcashuamán
+  at https://andina.pe/agencia/noticia-ayacucho-investigacion-revela-como-fue-vida-cotidiana-sitio-arqueologico-pilluchu-1100970.aspx
+reason: Peru's state news agency reports the excavation project at Pilluchu: about 200 dwellings and six funerary chullpas in an ancient settlement of the Late Intermediate Period on the hilltop. The dwellings make it a settlement; the chullpas are a part of it.
+second reader (adversarial:adv-r0-p002): confirm: The state news agency reports about 200 dwellings and six funerary chullpas in an ancient settlement at Pilluchu in Vilcashuaman province. The dwellings carry the settlement type; the chullpas are a part of it.
+
+## b0b461de-f74e-47b9-8b91-32c35b7c89c6 Sassi di Matera - period_start: keep (stored -7000), field_researcher:wd5s-r0-b0009
+quote: The Sassi originate from a prehistoric troglodyte settlement and are suspected to be among the first human settlements in Italy. There is evidence that people were living here as early as the year 7000 BC.
+  at https://en.wikipedia.org/wiki/Sassi_di_Matera
+reason: The article on the Sassi themselves states habitation here as early as 7000 BC. The band agrees with the Treccani Enciclopedia dell'Arte Antica (Neolithic farmers left traces in the area of the present town centre, from the start of the 5th millennium) and with the Italian article (the old town dug into the rock inhabited since the Palaeolithic). The AD 850 date concerns the medieval rock-cut quarter, not the first occupation.
+second reader (adversarial:adv-r0-p002): confirm: The quote dates habitation at the Sassi themselves to as early as 7000 BC. The Italian article agrees on the band: the old town dug into the rock at the ravine has been inhabited since the Palaeolithic. AD 850 concerns the later rock-cut quarter.
+
+## b14ea9dc-def2-4394-88b3-055f7fdf977b Nan Madol - period_start: keep (stored 1), field_researcher:wd5s-r0-b0010
+quote: Set apart between the main island of Pohnpei and Temwen Island, it was a scene of human activity as early as the first or second century AD.
+  at https://en.wikipedia.org/wiki/Nan_Madol
+reason: The article states human activity at Nan Madol itself as early as the first or second century AD, the earliest start given for the site. Islet construction from the 8th or 9th century and the megalithic architecture from AD 1180-1200 are later phases of the same site.
+second reader (adversarial:adv-r0-p002): confirm: The quote states human activity at Nan Madol itself as early as the first or second century AD. Islet building from the 8th-9th century and the megalithic architecture from AD 1180-1200 are given as later phases, so they do not contradict a start in 1 - 500 AD.
+
+## b6ecca26-a3f9-437e-bda5-aa52368598d7 Yagul - period_start: unresolved (stored -500), adversarial:adv-r1-p001
+reason: adversarial reject (round 1, adversarial:adv-r1-p001): The start is the earliest one a source states for the site itself, and by the finding and the researcher's own account the heritage institute INAH gives the zone of Yagul a chronology from 1500 BC, which is another band. That it names no find of that age is no ground to pass over it. For 500 BC there are only the Wikipedia lead, whose own history section says 'Middle to Late Preclassic', and a tourism page. The INAH page itself could not be opened here. | the researcher decided keep '-500' (field_researcher:wd5s-r0-b0010): The article states the first occupation of Yagul itself as about 500-100 BC, and the Oaxaca state page dates its earliest occupation to the time of Monte Albán, 500 BC. INAH prints a chronology of 1500 BC to AD 1521 for the zone, but its text names no find of that age at Yagul, only the older rock s
+second reader (adversarial:adv-r1-p001): reject: The start is the earliest one a source states for the site itself, and by the finding and the researcher's own account the heritage institute INAH gives the zone of Yagul a chronology from 1500 BC, which is another band. That it names no find of that age is no ground to pass over it. For 500 BC there are only the Wikipedia lead, whose own history section says 'Middle to Late Preclassic', and a tourism page. The INAH page itself could not be opened here.
+
+## bf372514-0d2b-4f83-b16a-7e4a2c9c97d7 Walls of Seville - period_start: keep (stored -500), field_researcher:wd5s-r0-b0013
+quote: podemos suponer a Hispalis a mediados del siglo I a.C. rodeada de sólidas murallas
+  at https://idus.us.es/server/api/core/bitstreams/5217c160-4fb1-4acd-a413-7a0406a232ee/content
+quote: approximately between the years 68 and 65 BC, when he was quaestor of the city.
+  at https://en.wikipedia.org/wiki/Walls_of_Seville
+reason: The entry covers the city walls since the Roman period. J. M. Campos (University of Seville repository) shows from the ancient texts that Hispalis was walled by the middle of the 1st century BC, and Wikipedia dates the first Roman wall to 68 - 65 BC. The builder is disputed (the Spanish article calls the Caesar story a legend), the century is not contradicted; the Almoravid and Almohad walls are later phases.
+second reader (adversarial:adv-r0-p003): confirm: Campos infers from the ancient texts that Hispalis was surrounded by solid walls by the middle of the 1st century BC, and the Wikipedia article puts the first Roman wall at 68 - 65 BC; both are the 1st century BC, -100. The entry covers the walls since the Roman period, so the Almoravid and Almohad walls are later phases.
+
+## c7994816-1b61-4c2b-a82b-513380825948 Carn Euny - period_start: keep (stored -500), field_researcher:wd5s-r0-b0003
+quote: The first timber huts there were built about 500 BC
+  at https://en.wikipedia.org/wiki/Carn_Euny
+quote: probably built of timber and turf sometime between 500 and 400 BC
+  at https://www.english-heritage.org.uk/visit/places/carn-euny-ancient-village/history/
+quote: was occupied from about 500 BC to AD 400
+  at https://www.cornwallheritagetrust.org/our_sites/carn-euny/
+reason: The first huts of the settlement were built about 500 BC (Wikipedia), and English Heritage dates the earliest houses between 500 and 400 BC; Cornwall Heritage Trust has the village occupied from about 500 BC. The Neolithic is attested only as traces of activity, not as occupation or as the start of the village.
+second reader (adversarial:adv-r0-p001): confirm: English Heritage dates the earliest houses of this village to between 500 and 400 BC and the Cornwall Heritage Trust its occupation from about 500 BC; the Neolithic is attested only as activity.
+
+## ca012875-d72b-4d00-99a7-0246f1769a32 Golem Grad - period_start: unresolved (stored -500), adversarial:adv-r1-p001
+reason: adversarial reject (round 1, adversarial:adv-r1-p001): The Macedonian article calls the site a settlement of Neolithic time but reports only Neolithic artefacts from the digs; its house foundations are Hellenistic and Roman. The researcher's own reading of Archaeology magazine (2025) and history.mk is that Neolithic people only fished there and that Iron Age pottery marks the first attempt to inhabit the island. A Neolithic first occupation is therefore not established. The magazine article could not be opened here. | the researcher decided replace '-4501' (field_researcher:wd5s-r0-b0010): The Macedonian article on the archaeological site, which cites Koco's 1996 archaeological work, calls it a settlement of Neolithic, Hellenistic and Roman times and reports Neolithic artefacts from the excavations on the island. Against it: Archaeology magazine (2025) and history.mk also place Neolit
+second reader (adversarial:adv-r1-p001): reject: The Macedonian article calls the site a settlement of Neolithic time but reports only Neolithic artefacts from the digs; its house foundations are Hellenistic and Roman. The researcher's own reading of Archaeology magazine (2025) and history.mk is that Neolithic people only fished there and that Iron Age pottery marks the first attempt to inhabit the island. A Neolithic first occupation is therefore not established. The magazine article could not be opened here.
+
+## de449341-fecc-48c2-ab1d-0087ce60e174 Tumulus of Bougon - period_start: keep (stored -4800), field_researcher:wd5s-r0-b0006
+quote: The oldest structures of this prehistoric monument, called E1 and F0 date to 4800 BC.
+  at https://en.wikipedia.org/wiki/Tumulus_of_Bougon
+reason: The article dates the oldest structures of the necropolis to 4800 BC and F0 to the first half of the 5th millennium BC, in the stored band. The 6,000 years of the site text is a round figure.
+second reader (adversarial:adv-r0-p001): confirm: The quote dates the oldest structures of this very necropolis to 4800 BC; the French article's radiocarbon ranges for them (4940-4530 for F0, 4940-4395 for E1) agree with that and with the stored band.
+
+## e2f7cf07-9034-4e60-82e1-b43f37fc91c1 Geißkopf, Central Black Forest - site_type: keep (stored 'Military'), field_researcher:wd5s-r0-b0006
+quote: die eher als militärischer Stützpunkt denn als Fürstensitz zu deuten ist
+  at https://www.berghaupten.de/gemeinde--politik/infos-zur-gemeinde/geschichtliches/die-alamannen-auf-dem-geisskopf
+quote: it seems to have acted purely as a military camp
+  at https://en.wikipedia.org/wiki/Gei%C3%9Fkopf_(Central_Black_Forest)
+reason: The municipality, summing up the excavation led by Michael Hoeper, says the archaeologists read the hilltop settlement as a military base rather than a princely seat, and Wikipedia, with Steuer and Hoeper 2008 as its literature, as purely a military camp. Occupation over a longer time does not change that function.
+second reader (adversarial:adv-r0-p001): confirm: The municipality's summary of Hoeper's excavation reads the hilltop settlement on this very hill as a military base rather than a princely seat; longer occupation does not contradict that function.
+
+## f42a2997-d354-48b1-99b5-1a38cef7d01c Tipu - period_start: keep (stored -500), field_researcher:wd5s-r0-b0001
+quote: Tipu was occupied from ca. 300 BC.
+  at https://pdfs.semanticscholar.org/d4f2/4f808f27032ab5241614ba73aad1cb7639e1.pdf
+reason: Cockrell, Martinon-Torres and Graham (2013), Graham being the excavator of Tipu, date the occupation of the site from about 300 BC to AD 1707. That lies in the stored band 500 BC - 1 AD. The Library of Congress country study says only 'preclassic', which the year makes precise. A thesis with an earlier Preclassic start could not be read (HTTP 403).
+second reader (adversarial:adv-r0-p001): confirm: The paper, co-written by the excavator Graham, says of this very Tipu on the Macal River that it was occupied from about 300 BC, which lies in the stored band 500 BC - 1 AD.
+
+## fcc36c87-27e6-48cb-a701-c0188e545c6e Ravensburgh Castle - period_start: keep (stored -500), field_researcher:wd5s-r0-b0005
+quote: Period 1 rampart 4th to 3rd century BC, also La Tene 1b bow brooch c. 350 BC
+  at https://hillforts.arch.ox.ac.uk/records/EN1827.html
+reason: The Atlas of Hillforts dates the first rampart from excavated pottery to the 4th to 3rd century BC, which is in the stored band 500 BC - 1 AD. The Chilterns page as fetched holds no Early Iron Age phase of c. 850-400 BC, and the Atlas does not tick 800BC - 400BC for this fort; the cultivation before the fort is undated.
+second reader (adversarial:adv-r0-p001): confirm: The Atlas, after the excavations of Dyer and Moss-Eccardt, dates the first rampart of this fort to the 4th to 3rd century BC; the Chilterns page as read holds no Iron Age dates that would contradict it.
+
+## ffd325ad-d579-4510-90c7-acb87b753c88 Majorville Cairn and Medicine Wheel - period_start: keep (stored -4500), field_researcher:wd5s-r0-b0002
+quote: Analysis demonstrates that cairn construction was initiated in the Oxbow Complex (ca. 3200 B.C.)
+  at https://ucalgary.scholaris.ca/items/452963d2-54a2-44d8-a1bc-d27cdc68909d
+reason: The excavation thesis (Calder 1975, University of Calgary) puts the start of cairn construction at about 3200 BC. The radiocarbon date of 3845 +/- 85 BP does not come from the earliest construction period, as the Wikipedia article itself says, so it does not date the start. The stored band 4500 - 3000 BC holds.
+second reader (adversarial:adv-r0-p001): confirm: The excavation thesis on this very cairn dates the beginning of its construction to the Oxbow Complex, about 3200 BC, inside the stored band 4500 - 3000 BC.
+

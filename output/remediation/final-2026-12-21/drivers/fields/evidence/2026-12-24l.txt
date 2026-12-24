@@ -1,0 +1,409 @@
+## 0312b756-2f79-4b8e-bcef-d00885080bca The Temple of Horus at Edfu - period_start: unresolved (stored -500), field_researcher:wd5s-r0-b0003
+reason: Read: the English, German, Spanish, French and Italian Wikipedia articles on the temple and the English one on Edfu; World History Encyclopedia refused the request and the Chicago and UCL addresses tried held no Edfu page. The standing temple was begun in 237 BC, but it was built on the site of an earlier, smaller temple of Horus, whose ruined pylon just to the east bears inscriptions of Ramesses I, Seti I and Ramesses II. An older temple of the same god in the same place is the site's own start, so 237 BC does not date it. No page read gives a year for that older temple: the kings named reigned from about 1292 BC, which would be the band 1500 - 500 BC, while the only epoch word, New Kingdom, begins before 1500 BC and would put the site one band too early. The Italian article traces the temple to the Old Kingdom, but without a source or a year. The stored value stays until a page dates the older temple.
+
+## 049c8637-f2b9-4d6c-ad6d-5fa0ab23e1e3 Dausdava - coordinates: unresolved (stored '43.530124427853345, 26.50995708142655'), field_researcher:wd5s-r0-b0001
+reason: The article only places Dausdava in Moesia between the Danube and the Balkan Mountains, in the region between Nicopolis and Abritus (Razgrad). The point it and Wikidata carry (43.53, 26.51) is that of the modern town of Razgrad, Abritus itself, so it marks a neighbour and not Dausdava. No page read gives a located site of this town.
+
+## 100ab5ea-fdf9-4d78-9f65-961ee8190b7b Temple of Poseidon, Sounion - period_start: keep (stored -1500), field_researcher:wd5s-r0-b0010
+quote: It became the site of religious activities at least as early as 700 B.C.
+  at https://www.perseus.tufts.edu/hopper/text?doc=Perseus:text:1999.04.0006:entry=sounion
+quote: Two cult centers dedicated to Athena and Poseidon respectively are believed to have been established by 700 BCE.
+  at https://en.wikipedia.org/wiki/Temple_of_Poseidon,_Sounion
+reason: The Princeton Encyclopedia has the cape, the site of Poseidon's temple, as a place of religious activity at least as early as 700 BC, and Wikipedia puts the founding of the cult centre of Poseidon by 700 BC. The start of the site as a sanctuary therefore lies in the stored band; the older temple of about 490 BC and the standing one of 444-440 BC are later buildings on it.
+second reader (adversarial:adv-r0-p003): confirm: The Princeton entry on Sounion says of the highest point of the cape with the temple of Poseidon that it was a site of religious activities at least as early as 700 BC. The sanctuary's start therefore lies in the stored band 1500 - 500 BC; the temples of the 5th century BC are later buildings in it.
+
+## 12e0a51b-54c4-4d30-abcb-7ef995ccd49f Wayna Tawqaray - coordinates: keep (stored '-13.54423577770857, -71.93863256198847'), field_researcher:wd5s-r0-b0020
+quote: 13°32'46"S, 71°56'4"W
+  at https://www.wikidata.org/wiki/Q16903038
+reason: The item of the site prints a point near the stored one (its own decimals are -13.5444, -71.9386, within 20 m). The point 13° 30' 54'' / 70° 50' 30'' in the Cusco culture directorate's document cannot be the site's: the same page says the site lies on the right bank of the Huatanay, south-west of San Sebastián and five kilometres from Cusco, which fits the stored point, while the printed longitude is over 100 km east and is evidently a misprint.
+second reader (adversarial:adv-r1-p002): confirm: The item's own data (EntityData JSON of Q16903038) hold latitude -13.5444, longitude -71.9386 with a precision of 0.00924 degrees, about 20 m from the stored point; the printed 13°32'46"S, 71°56'4"W is only the display of that point rounded to this coarse precision, which explains the 0.5 km. The point fits the site's description (San Sebastián district, about 5 km southeast of central Cusco). The item took its point from the English Wikipedia, so it is not a second survey, but nothing opened contradicts it.
+
+## 1803acf9-1c91-4958-aa2c-3a6a83ff8e77 Vlajkovac - period_start: unresolved (stored -4501), field_researcher:wd5s-r0-b0021
+reason: The stored Neolithic start rests only on the Vlajkovac circles, whose Vinca date Wikipedia takes from a newspaper piece on an amateur reading; an earlier check found the circles uninvestigated. The Bronze Age graves of steppe nomads stand in the same short article without any reference. The Serbian, Serbo-Croatian and Hungarian articles, the Pancevo institute interview, the Dnevnik report (which names a dig at Banatski Karlovac - Potporanj - Vlajkovac without a date) and one search give no dated find for Vlajkovac; the Vrsac museum page did not load.
+
+## 22f53fa2-6170-4d7b-ac52-5904861bb47c Seven Barrows - period_start: keep (stored -3000), field_researcher:wd5s-r0-b0006
+quote: Seven Barrows is a Bronze Age bowl barrow cemetery
+  at https://en.wikipedia.org/wiki/Seven_Barrows
+quote: when its Bronze Age inhabitants were constructing their burial mounds, known as 'barrows'
+  at https://www.bbowt.org.uk/nature-reserves/seven-barrows
+reason: The article on the site and the trust that manages it both date the building of these burial mounds to the Bronze Age. The Neolithic long barrow, about 2,000 years older, is a monument of its own to the west of the Seven Barrows (Wikipedia, Lambourn) with a scheduling of its own; only a trail's visitor page counts it into the cemetery, so its date is a neighbour's and not the start of this barrow cemetery.
+second reader (adversarial:adv-r0-p002): confirm: Both pages are about this barrow cemetery and date the building of its mounds to the Bronze Age, which begins in England in the stored band 3000 - 1500 BC. The Neolithic Lambourn long barrow is a separate neighbouring monument and does not date the bowl barrows.
+
+## 2b7bb7a9-4759-41bf-a703-8f4da42a1b5c Toquepala Caves - coordinates: keep (stored '-17.30423951896697, -70.71809851958355'), field_researcher:wd5s-r0-b0019
+quote: 17°18'15.61"S, 70°43'4.75"W
+  at https://www.wikidata.org/wiki/Q568661
+quote: 17°18′16″S 70°43′05″O
+  at https://es.wikipedia.org/wiki/Cuevas_de_Toquepala
+reason: The item and the Spanish article of the caves print one point, 16 m from the stored one. The article puts the caves in the surroundings of the Toquepala mining settlement, on the north-west flank of the Cimarrona ravine at km 103 of the railway, so a point some kilometres from the mine is no contradiction. No page read gives another point.
+second reader (adversarial:adv-r0-p005): confirm: The Wikidata item and the Spanish article on the caves both print 17°18'16"S 70°43'05"W, which is -17.3043, -70.7180, about 15 m from the stored point; the article is about the caves and not the mine, and nothing on it gives another place.
+
+## 2e117929-e3f1-48d5-8abe-cf58ffb9e9e7 Chisbury - period_start: keep (stored 1), field_researcher:wd5s-r0-b0004
+quote: Also at Chisbury the banks and ditches of a hill fort, probably constructed in the 1st century A.D., remain well defined.
+  at https://www.british-history.ac.uk/vch/wilts/vol16/pp50-69
+reason: The Victoria County History dates the building of the hillfort itself, probably to the 1st century AD. The Atlas of Hillforts (EN0415) has only chance finds of late Iron Age pottery and a coin of Verica, rates its dating evidence low and gives the wide phase 400 BC to AD 50, which does not contradict it; an earlier date from the type of fort alone dates no single site.
+second reader (adversarial:adv-r0-p001): confirm: The Victoria County History dates the construction of this very hillfort, probably to the 1st century AD. The wide phase of the Atlas of Hillforts as reported (400 BC to AD 50, low reliability) overlaps that date, and the finding rests only on the type of fort.
+
+## 2e547c1d-6f33-4342-b285-69b46d4a0b6e Ancient City of Terina - period_start: keep (stored -500), field_researcher:wd5s-r0-b0012
+quote: Terina's foundation is dated to 480–470 BC.
+  at https://en.wikipedia.org/wiki/Terina_(ancient_city)
+reason: The referenced article dates the foundation by Croton to 480-470 BC, inside the stored band 500 BC - 1 AD. Italian Wikipedia gives the first half of the 5th century BC; Treccani knows only a time after the fall of Sybaris with 480 BC as the latest date. A foundation before 500 BC, as in the finding, is stated by no page read.
+second reader (adversarial:adv-r0-p003): confirm: The article dates the foundation of Terina itself by Croton to 480-470 BC, with coins from soon after 480 BC, and explains it by the loss of Temesa in those years. That lies inside the stored band 500 BC - 1 AD, and no page shown states a foundation before 500 BC.
+
+## 2e8550b6-1358-471f-9be5-9957b2613c9d Mynydd Maendy - period_start: keep (stored -1500), field_researcher:wd5s-r0-b0026
+quote: The monument comprises the remains of a hillfort which probably dates to the Iron Age period (c. 800 BC - AD 74).
+  at https://cadwpublic-api.azurewebsites.net/reports/sam/FullReport?id=2866
+reason: Cadw's scheduled monument record GM099 dates the hillfort probably to the Iron Age, from c. 800 BC, which lies in the stored band 1500 - 500 BC. The cairn between the ramparts gives no earlier start: Heneb calls it Bronze Age without a year, the Atlas of Hillforts says its date is unknown, and a cairn is no older settlement in this place.
+second reader (adversarial:adv-r0-p006): confirm: Cadw's record GM099 is this hillfort: its grid position 295721 195507 falls on the stored point. It says the hillfort probably dates to the Iron Age (c. 800 BC - AD 74), a hedged date given for this site, in the stored band 1500 - 500 BC. The cairn between the ramparts is a separate burial monument and has no year in the sources named.
+
+## 2f44fbd5-7420-4904-8ef9-3bb2c7a15064 Bada Valley Megaliths - period_start: unresolved (stored -1000), field_researcher:wd5s-r0-b0011
+reason: No page read dates the megaliths of the Bada Valley themselves. Wikipedia calls them of undetermined age and reports an unproven 14th century; UNESCO's tentative list gives 3,000 years ago as a possible age of the civilization of the whole Lore Lindu area with its four valleys; Kirleis et al. 2012 give a terminus ante quem of about AD 830 and a hypothetical opening of the landscape about 50 BC, both for Pokekea in the neighbouring Besoa valley, and call the chronology uncertain. The other pages with 1000 BC are travel pages.
+
+## 34f757be-a065-458c-9200-05b3beeeca2c Ponton Heath Barrow Cemetery - period_start: keep (stored -1500), field_researcher:wd5s-r0-b0006
+quote: A middle Bronze Age cemetery of at least 11 barrows at Ponton Heath.
+  at https://heritage-explorer.lincolnshire.gov.uk/Monument/MLI34182
+quote: The Ponton Heath Barrow Cemetery is a group of at least eleven Middle Bronze Age round barrows south of Grantham
+  at https://en.wikipedia.org/wiki/Ponton_Heath_Barrow_Cemetery
+reason: The Lincolnshire Historic Environment Record, which rests on Greenfield's excavation report, calls the cemetery Middle Bronze Age, and so does Wikipedia. The collared urn behind the review's lead is recorded there, but no page that could be read draws an earlier date for the cemetery from it.
+second reader (adversarial:adv-r0-p002): confirm: The Lincolnshire Historic Environment Record, which rests on Greenfield's excavation, calls this very cemetery middle Bronze Age; that phase begins about 1500 BC in England, the stored band. The earlier date in the finding is an inference from urn types that no page read draws for this cemetery.
+
+## 36359f5c-4989-4417-8b4b-dc534b6dceea Naviforme - coordinates: unresolved (stored '39.50014070822854, 3.000032183072662'), field_researcher:wd5s-r0-b0023
+reason: Naviforme is a type of Bronze Age house known from some 280 examples on Mallorca, Menorca and Formentera, not one site. The Wikidata item and the English, German, Spanish and French articles give no point for it; the stored point is a rounded centre of Mallorca (39.5, 3.0). A point of one excavated example (Closos de Can Gaia, S'Hospitalet Vell, Son Mercer de Baix) would be that site's, not this record's.
+
+## 37808e2a-8837-485c-9b69-f103a2be79b4 Macellum of Naples - period_start: keep (stored -500), field_researcher:wd5s-r0-b0012
+quote: The first construction dates to 5th or 4th century BC when the area was the location of the agora during the Greek period.
+  at https://en.wikipedia.org/wiki/Macellum_of_Naples
+reason: The article dates the first construction on the site to the 5th or 4th century BC, when it was the agora of Neapolis; the later market building stands on these Greek foundations (Italian Wikipedia: Greek structures of the 4th century BC, imperial complex of the 1st century AD). The record covers the whole excavated complex under San Lorenzo Maggiore, so its start is the Greek phase, inside the stored band.
+second reader (adversarial:adv-r0-p003): confirm: The quote gives the first construction of this very complex, the agora of the 5th or 4th century BC that was later transformed into the macellum on the same spot. Either century lies in the stored band 500 BC - 1 AD; the market hall of the imperial period is a later phase of it.
+
+## 3dde8dfa-0538-4c2e-9236-1dcb5e24693a Sparsholt Roman Villa - period_start: keep (stored 1), field_researcher:wd5s-r0-b0006
+quote: The earliest known house uncovered at Sparsholt was a single-aisled farmhouse probably built in the 2nd century.
+  at https://en.wikipedia.org/wiki/Sparsholt_Roman_Villa
+quote: the Sparsholt villa began as a single rectangular aisled building of the mid to late 2nd century
+  at https://hampshirearchaeology.wordpress.com/2014/12/08/seeing-the-light-of-day-sparsholt-roman-villa/
+reason: Both pages date the beginning of the villa to the 2nd century AD, in the stored band. The Hampshire Archaeology page adds that an Iron Age enclosure existed on the site, without a date or a word on settlement or continuity, and sets it apart from the villa's own beginning; the 2014 monograph's text could not be read on the pages opened.
+second reader (adversarial:adv-r0-p002): confirm: Both pages are about this villa and date its first building to the 2nd century AD (mid to late 2nd century in the county archaeologist's page), inside the stored band. The Iron Age enclosure is mentioned without a date or continuity and is set apart from the beginning of the villa.
+
+## 442dd9ec-8c4a-45ef-9370-6b5c01ecbd47 Lycosura - period_start: keep (stored -500), field_researcher:wd5s-r0-b0009
+quote: There the city walls have been identified, dating from the 5th-4th c. B.C.
+  at https://www.perseus.tufts.edu/hopper/text?doc=Perseus:text:1999.04.0006:entry=lykosoura
+reason: The Princeton Encyclopedia dates the city walls of Lykosoura, the oldest dated remains it names, to the 5th-4th century BC; Wikipedia has no evidence of the city before the 4th century BC. Both lie in the stored band. No page read dates the cult or any Archaic find at the sanctuary, so the recalled start about 550 BC is not confirmed.
+second reader (adversarial:adv-r0-p002): confirm: The Princeton Encyclopedia dates the city walls of this very Lykosoura to the 5th-4th century BC, the oldest dated remains it names, which gives -500 and the stored band. The site's article knows no evidence before the 4th century BC, the same band, and no page read dates an Archaic start.
+
+## 456ddcd7-75de-4626-b009-3172c196249d Hob Hurst's House - period_start: unresolved (stored -1000), field_researcher:wd5s-r0-b0005
+reason: No source that counts dates this barrow. English Heritage's history page says only that many Peak District barrow mounds are Bronze Age and that the unusual form of this one has led some to suggest it is significantly later, perhaps Iron Age. Wikipedia (Hob Hurst's House, Gibbet Moor) and the Megalithic Portal call it Bronze Age without a year; Gibbet Moor cites the National Heritage List entry 1008600 for it, but a page that credits that same entry calls the attribution uncertain, and the entry itself refused the request (403). The stored -1000 is the figure of Britain Express ('around 1000 BC'), a travel page without a source. No page supports the lead of about 2000 BC.
+
+## 4cab063f-a1a1-4e24-a46a-d609f2f87f53 Quillcay Machay - coordinates: keep (stored '-9.401116880738362, -76.82654508903651'), field_researcher:wd5s-r0-b0019
+quote: 9°24'4.745"S, 76°49'35.717"W
+  at https://www.wikidata.org/wiki/Q15950052
+reason: The item of this very site (Singa District, Huamalíes) prints its point 23 m from the stored one. The recalled doubt does not hold against it: English Wikipedia places Singa District at 9.3673 S, 76.7926 W, about 5 km from the point, so the point is near Singa and well north of Llata. No page read gives another point.
+second reader (adversarial:adv-r0-p005): confirm: The Wikidata item is this very site (Singa District, Huamalies Province). 9°24'4.745"S, 76°49'35.717"W converts to -9.401318, -76.826588, some 20 m from the stored point; the recalled doubt names no page with another point.
+
+## 4d0fa83d-8685-49ee-ba7d-27d9f256e303 Craig Rhiwarth - coordinates: keep (stored '52.832900925309374, -3.4019229450269837'), field_researcher:wd5s-r0-b0026
+quote: Latitude: 52.832239N Longitude: 3.401167W
+  at https://www.megalithic.co.uk/article.php?sid=6026
+reason: The Megalithic Portal's entry for the Craig Rhiwarth hillfort (Powys, map reference SJ057270) gives a point about 90 m from the stored one. This is the reference on the hill that the finding itself recalls for the fort, so the stored point marks the hillfort and not the village of Llangynog in the valley to the south.
+second reader (adversarial:adv-r0-p006): confirm: The Megalithic Portal page is about the Craig Rhiwarth hillfort in Powys and gives SJ057270 with 52.832239N, 3.401167W, about 90 m from the stored point. The reference is the one the finding itself recalls for the fort on the hill, north of Llangynog, so the stored point does not mark the village.
+
+## 50e8bf7e-7d23-4d69-9526-14c928d81672 Qurimarka, Cusco - coordinates: unresolved (stored '-13.257232900489797, -72.26307854665028'), field_researcher:wd5s-r0-b0019
+reason: The stored point is the centre of Ollantaytambo town, not the site, which lies on the left bank of the Rayanniyoq river on the land of that community, reached by way of Socma (turismoperuano.com, restating inventory record 7192). No page prints a point for it: Wikidata and Wikipedia have none, the inventory record 7192 closed the connection on every try, the municipality's site is suspended, two searches found only the points of the neighbour Raqaypata/Perolniyoc and of a namesake village near Cusco.
+
+## 5137c62f-7a51-4144-9ee1-9bd565b10bc8 Rivas Site - coordinates: unresolved (stored '9.485396951453017, -83.59413484670726'), field_researcher:wd5s-r0-b0002
+reason: The Megalithic Portal prints 9.420300N 83.6589W for this site but rates it as the point of the nearest village, and it is the centre of the village of Rivas. One search found no point of the excavated site (SJ-148 Rv) in Quilter's publications or at the Museo Nacional; the architect's page that describes it as east of the town on the west bank of the Chirripó del Pacífico could not be reached. The stored point, the centre of the Rivas district about 10 km north-east in the mountains, is not confirmed by anything and is wrong; the village point would be much nearer.
+
+## 52583420-ea5f-42ae-933c-4872c54e0676 Sitio Sierra - coordinates: keep (stored '8.144497, -80.620089'), field_researcher:wd5s-r0-b0018
+quote: 8° 8′40.19″N, 80°37′12.32″W
+  at https://www.ncbi.nlm.nih.gov/research/bionlp/RESTful/pmcoa.cgi/BioC_json/PMC7371745/unicode
+reason: The data article by Sugiyama, France, Cooke and Martinez-Polanco (2020), Cooke being the excavator, prints this point for 'Sitio Sierra (AG-3)'; it equals the stored one. The point in Cooke's thesis, 8°12'40" 80°31'30", belongs to another entry of its site list, AG-7 (Co-17), a shell scatter on the old coast. The thesis puts AG-3 about 500 m north of the Santa Maria river, which fits the stored point.
+second reader (adversarial:adv-r0-p004): confirm: The data article co-written by the excavator Richard Cooke prints 8° 8' 40.19" N, 80° 37' 12.32" W for 'Sitio Sierra (AG-3)', which is 8.144497, -80.620089, the stored value. The other point of the finding belongs to another entry of the thesis list according to the researcher and is not this site's.
+
+## 54559aae-1d96-48f0-a2c0-9790d7ee7c20 Greby Grave Field - coordinates: keep (stored '58.70154357690212, 11.261316554191772'), field_researcher:wd5s-r0-b0024
+quote: 58°42'1.4"N, 11°15'37.4"E
+  at https://www.wikidata.org/wiki/Q1232149
+reason: The Wikidata item of the grave field carries, from the Swedish ancient-monuments register's dataset, a point some 0.14 km from the stored one, and a second point 0.09 km away; the Swedish article gives the same place. The stored point therefore lies on the grave field. The finding's impression that the field lies about 1 km further north is not borne out.
+second reader (adversarial:adv-r0-p006): confirm: The item is the grave field itself (Swedish ancient-monuments register id 10160607340001, excavated by Montelius in 1873), not the village. 58°42'1.4"N, 11°15'37.4"E is 58.700389, 11.260389, about 0.14 km from the stored point, and the item's second point lies as close.
+
+## 54dead1c-8dc0-4cdd-a581-47d2e033fdab Obelisk Of Theodosius - period_start: keep (stored 1), field_researcher:wd5s-r0-b0024
+quote: which was erected by the emperor Theodosius I in 390
+  at https://www.livius.org/articles/place/constantinople-istanbul/constantinople-photos/constantinople-hippodrome/constantinople-hippodrome-obelisk-of-theodosius/
+quote: by the Roman emperor Theodosius I in 390
+  at https://en.wikipedia.org/wiki/Obelisk_of_Theodosius
+reason: The record is the monument in the Hippodrome of Constantinople, at a point in Istanbul: Theodosius I set it up there, on a pedestal of that time, in 390. The shaft itself is older (made for Thutmose III, about 1450 BC), but it then stood at Karnak in Egypt; that date is the object's, not the start of this site.
+second reader (adversarial:adv-r0-p006): confirm: The record is the monument standing in the Hippodrome in Istanbul, and Livius says Theodosius I erected it there in 390. The date of about 1450 BC belongs to the shaft when it stood at Karnak in Egypt, not to this place.
+
+## 5c8779da-b96e-44a7-b460-fa391205e10d Prehistoric Fortress Straževica (Dragaljevo) - period_start: unresolved (stored -4501), adversarial:adv-r0-p001
+reason: adversarial reject (round 0, adversarial:adv-r0-p001): The word 'prehistoric' stands only in the site's name as the infobox prints it ('Prahistorijska gradina / Prehistoric hillfort Straževica'); the article is an unsourced stub that says there are no data about the asset and gives no phase or date. The lists of the monuments commission named in the reasoning are not quoted, and by their account they too give only this name. | the researcher decided replace '-1500' (field_researcher:wd5s-r0-b0001): The national monuments commission's provisional list (no. 46, Berkovići, Dragljevo, Prahistorijska gradina Straževica) and the cultural property list of Republika Srpska (NKD204) register the site as a prehistoric hillfort, and the article names it so and refers to the commission. No page gives a cl
+second reader (adversarial:adv-r0-p001): reject: The word 'prehistoric' stands only in the site's name as the infobox prints it ('Prahistorijska gradina / Prehistoric hillfort Straževica'); the article is an unsourced stub that says there are no data about the asset and gives no phase or date. The lists of the monuments commission named in the reasoning are not quoted, and by their account they too give only this name.
+
+## 62ea668a-68e5-41fe-93ed-3429127d6b4c Huandacareo - period_start: unresolved (stored 1000), field_researcher:wd5s-r0-b0015
+reason: INAH's pages describe two periods of occupation: a first one as a typical Lake Cuitzeo settlement with a sunken patio of the Bajio kind and pottery like that of Teotihuacan, and, after the site had been abandoned for some time, the Tarascan one early in the second millennium AD. The first period, which is the start, is given no year, century or named period. The year 1200 of the Wikipedia articles is the building of the ceremonial centre; the Spanish article itself says that substructures and materials of earlier times belong to the foundation. So no source read dates the start.
+
+## 69fb2e9b-8dda-4cfa-b5de-63ce3015c978 Mawk'allaqta, Melgar - coordinates: unresolved (stored '-14.479709120844728, -70.64111110429936'), field_researcher:wd5s-r0-b0018
+reason: No page gives a usable point for the ruin. The stored point and the Wikidata point lie in or beside the town of Nunoa, while the tourism inventory puts Maucallacta about 18 km north-east of the town and a UNAP thesis 17 km south-east of it, in the community of Kajsili. That thesis (Quispe Pacco) prints two different coordinates for the complex: one is the town's own, the other (14 28 48 S, 70 26 04 W) repeats the town's latitude and lies about 22 km away in a straight line, further than the road distance it states. The ministry's orthophoto page has no coordinates; the MINCETUR inventory sheet 470 refused the connection and its archived copy was throttled (HTTP 429), so whether they print a point is still open. The stored point marks the town, so the site belongs on the owner's list.
+
+## 6eaec8c3-97e1-4e7b-b1d8-96b14c96a323 Medvednjak - period_start: unresolved (stored -4500), field_researcher:wd5s-r0-b0021
+reason: No source that can be quoted dates the start soundly. 4500-3500 BC stands in the Wikipedia articles (English, Serbian) and a town guide without a publication for the date. The museum in Smederevska Palanka assigns the site to the younger phase of the Vinca culture but dates that phase to the end of the 5th and the first half of the 4th millennium, the older chronology. The lead of about 4900 BC could not be confirmed: Archaeologs, the Vinca potscape paper (ResearchGate, Documenta Praehistorica) could not be read, the XRONOS search page prints no date, and one search found no radiocarbon value.
+
+## 70efdd32-f351-43cc-9347-6cbe0dc0614c Kasta Tomb - period_start: keep (stored -500), field_researcher:wd5s-r0-b0009
+quote: It is an ancient Macedonian tomb of the last quarter of the 4th c. BC
+  at https://en.wikipedia.org/wiki/Kasta_Tomb
+quote: Scientific evidence places the construction of the monument in the final quarter of the 4th century BCE
+  at https://archaeologymag.com/2026/05/kasta-tomb-in-amphipolis-fully-revealed/
+reason: The site is the Kasta Tomb. Wikipedia and the excavation news of 2026 date its construction to the last quarter of the 4th century BC, inside the stored band. The mound covered an earlier cemetery of at least 70 graves, but Wikipedia assigns those to the nearby settlement on Hill 133 and gives them no date: another place's burials, not the start of this monument.
+second reader (adversarial:adv-r0-p002): confirm: Both quotes are about this tomb and date its construction to the last quarter of the 4th century BC (-325), inside the stored band 500 BC - 1 AD. The older graves under the mound belong to another settlement's cemetery and are not the start of the monument.
+
+## 723dad90-4cd2-42ca-a8d1-9cf8fe11f1f0 Tupu Inka - period_start: unresolved (stored 1000), field_researcher:wd5s-r0-b0019
+reason: No page dates the site. The two records of the national tourism inventory (4737 sector A, 11762 sector B) describe stone-paved rooms, courtyards and carved stones without a period; they only say that a path crossing it might belong to the royal road to Collasuyo. Wikipedia and Wikidata give no date. A local inventory names Chiripa, Tiahuanaco, Collao and Inca pottery, but for the neighbouring Inti Uyo. One search found nothing further. Neither the stored Inca band nor the recalled Formative date is attested.
+
+## 72fc10c1-c363-4476-a9fe-56ddfdfc8cc2 Sanctuary of Poseidon at Kalaureia - period_start: keep (stored -1500), field_researcher:wd5s-r0-b0010
+quote: The earliest attested human activity on the site dates to the Late Mycenean period, c. 1200 BC
+  at https://www.sia.gr/en/articles.php?tid=329
+reason: The Swedish Institute, which excavates the sanctuary, names the houses of about 1200 BC just west of the later temple as the earliest attested human activity on the site. That confirms the stored band. Its page mentions no Early Helladic or older remains, so the recalled start about 2500 BC has no support there.
+second reader (adversarial:adv-r1-p001): confirm: The Swedish Institute, which excavates the sanctuary, states that the earliest attested human activity on the site dates to about 1200 BC, when small houses were built west of the later temple; that lies in the stored band. Search excerpts of the 2009 report mention Early Bronze Age finds from Area H and an Early Helladic vessel, but no settlement or building of that age, and the report itself could not be opened.
+
+## 7583e021-25bc-41d7-8e48-d00d6f38a495 Suburban Baths, Pompeii - period_start: keep (stored 1), field_researcher:wd5s-r0-b0013
+quote: and the Suburban baths, built in the early first century AD.
+  at https://museum.wa.gov.au/pompeii2010/daily-life/water/
+reason: The Western Australian Museum, in its exhibition on Pompeii, dates the building of the Suburban Baths to the early first century AD. Italian Wikipedia gives the first decade of the 1st century, English Wikipedia the early empire, possibly under Tiberius (14-37 AD). No page read gives a date at the end of the 1st century BC.
+second reader (adversarial:adv-r0-p003): confirm: The museum page names the Suburban Baths of Pompeii and says they were built in the early first century AD, which is the stored year 1 and its band. The Pompeii park's own page gives no other building date; it says only that the walls beneath had lost their defensive function in the 1st century BC.
+
+## 76a5a42b-f24e-4a03-8e19-e32c1493eb1b Temple of Diana - period_start: keep (stored 1), field_researcher:wd5s-r0-b0023
+quote: es un templo romano construido en el siglo I d. C. en la ciudad de Augusta Emerita
+  at https://es.wikipedia.org/wiki/Templo_de_Diana_(M%C3%A9rida)
+quote: Built in the 1st century AD under Emperor Tiberius in the Roman capital of Lusitania
+  at https://www.historyhit.com/locations/temple-of-diana-merida/
+reason: The Spanish article weighs the question and reports that the latest conclusions point to the reign of Tiberius (AD 14-37) as the time of building, within the 1st century AD; History Hit says the same. The town's tourist office writes 'probably' under Augustus without a year, which gives no date before 1 AD.
+second reader (adversarial:adv-r0-p005): confirm: The article on this temple in Mérida dates it to the 1st century AD and, in its history section, weighs the forms and the granite and says the latest conclusions point to the reign of Tiberius (AD 14-37), supported by a sculpture found there. No page read gives a building date before AD 1.
+
+## 7cabe5b9-0710-4205-a52a-55f3b4003896 Early Roman House - period_start: unresolved (stored 1), field_researcher:wd5s-r0-b0002
+reason: The excavator Daszewski (SAAC 17, 2013, and the title of his 2016 paper) has the house built right after the earthquake of 15 BC, taking the Hellenistic House beneath as destroyed then. Later work of the same mission (Miziołek and Marzec, Études et Travaux 37) puts the destruction of that house in the first half of the 2nd century AD and dates a layer below the floor of room 1 of the Early Roman House to the 1st to 2nd century AD. The two do not agree, and no page read states a construction date that takes both into account; the stored value stays.
+
+## 7cfb8a17-e0c7-4062-be2a-f79777dacf94 Laqaya - coordinates: keep (stored '-20.81520443693119, -67.70873688986327'), field_researcher:wd5s-r0-b0001
+quote: 20°48'56.174"S, 67°42'31.705"W
+  at https://www.wikidata.org/wiki/Q17075425
+reason: The item's point lies 45 m from the stored one. Satellite imagery shows the walled hilltop village (Alto Laqaya) with its enclosures exactly there and the lower village on the flat just south-east of it. The decree's UTM corners, read in the older Bolivian datum PSAD56, fall about 130 m away; read as WGS 84 they fall on fields and a bare slope. The point of the 2013 paper (20°49'05" S 67°44'38" W) lies 3.7 km west and agrees with neither the decree nor the imagery, so it is a misprint or rough value.
+second reader (adversarial:adv-r1-p001): confirm: An independent source decides it: Supreme Decree 27607 (lexivox.org) prints ten UTM corners for the site. Converted, their centre lies about 0.13 km from the stored point in the datum PSAD56 and about 0.5 km in WGS 84, but 3.8 to 4.0 km from the point of Lopez and Nielsen 2013. The quoted Wikidata point is thus the site's, and the paper's longitude is the outlier.
+
+## 829e47ff-5760-4865-96ec-05ed93bd4399 Sycurium - coordinates: unresolved (stored '39.71514852480839, 22.73287435609834'), adversarial:adv-r1-p001
+reason: adversarial reject (round 1, adversarial:adv-r1-p001): The atlas gives a point for 'Neromyli' good to 2000 m, and the researcher notes that it stands at the modern village, while the article puts the town with its acropolis near that village. So it is the nearest village's point, not the site's own; Wikipedia repeats the same figures, and Pleiades has only a 500K scale point. The area near Agia is supported, but no page read prints the position of the acropolis. | the researcher decided keep '39.715126, 22.73288' (field_researcher:wd5s-r0-b0010): The Digital Atlas of the Roman Empire places Sykyrion at Neromyli with this very point (precision 2000 m), and Wikipedia prints the same one. Pleiades carries the Barrington Atlas entry 55 D1 a little under 2 km to the east-southeast as a 500K scale point, and ToposText a point 1.4 km to the south w
+second reader (adversarial:adv-r1-p001): reject: The atlas gives a point for 'Neromyli' good to 2000 m, and the researcher notes that it stands at the modern village, while the article puts the town with its acropolis near that village. So it is the nearest village's point, not the site's own; Wikipedia repeats the same figures, and Pleiades has only a 500K scale point. The area near Agia is supported, but no page read prints the position of the acropolis.
+
+## 86cc95dc-f784-43c8-b31c-a68cade567c2 Pir Shah Jurio - coordinates: held (stored '24.933459753473752, 66.74996780946304'), adversarial:adv-r1-p001
+reason: adversarial unclear (round 1, adversarial:adv-r1-p001): The point is printed only by the site's own English article, in whole arcminutes and without an independent witness, and that article places the site at the mouth of the Hub river, some 8 km from the point. The Polish article says near the river mouth, on two mounds, and shows no coordinates in the part read; the rival point belongs to the Sonari sites. Nothing reachable settles the position. | the researcher decided keep '24.933, 66.75' (field_researcher:wd5s-r0-b0017): The site's article gives this point, 14 m from the stored one, on the Hub river as the site is described; it is printed to whole arcminutes only. The other point, 24°52'38"N 66°41'34"E on Biagi and Nisbet's page, stands in their Table 1 as the coordinate of the Sonari sites (SRN) at the river mouth.
+second reader (adversarial:adv-r1-p001): unclear: The point is printed only by the site's own English article, in whole arcminutes and without an independent witness, and that article places the site at the mouth of the Hub river, some 8 km from the point. The Polish article says near the river mouth, on two mounds, and shows no coordinates in the part read; the rival point belongs to the Sonari sites. Nothing reachable settles the position.
+
+## 8b190e2c-f9ea-4d46-803a-11750b5119ba Cabezo Juré - coordinates: unresolved (stored '37.54878119611689, -7.115277803528206'), field_researcher:wd5s-r0-b0022
+reason: The stored point is the town of Alosno. The excavators (Inacio, Nocete et al., digitAR 3, 2016) place Cabezo Jure on the summit of the hill of that name, only 3 km south-east of the Tharsis mining district, but print no coordinates in the text. Wikidata records the location as unknown, the Wikipedia articles, the Andevalo heritage list and Commons give no point, the IAPH guide shows its text only by script, and Mindat, Cambridge and the Junta repository could not be read. One search found no point, so the stored one stays although it looks wrong.
+
+## 8de309a1-1291-4878-8f63-694b2276b934 Roman Theatre of Orange - period_start: keep (stored 1), field_researcher:wd5s-r0-b0008
+quote: It was built early in the 1st century AD.
+  at https://en.wikipedia.org/wiki/Roman_Theatre_of_Orange
+quote: Built under the reign of Emperor Augustus in the 1st century AD
+  at https://www.avignon-et-provence.com/en/monuments/ancient-roman-theatre-orange
+reason: The article on the theatre dates its building to the early 1st century AD, which fits the late Augustan date the Ancient Theatre Archive takes from Sear. The date is contested: the French Wikipedia and another passage of the Archive (after Fabre and Mainjonet-Maniez) put it in the late 1st century BC, without a page read that settles it, so the stored band stands on a source and is kept.
+second reader (adversarial:adv-r0-p002): confirm: The quote dates this theatre to the early 1st century AD. The excavators' own report (ADLFI, campaign of 2007) puts the first state of the stage front at the end of the Augustan period, which ended in AD 14 and so agrees with the stored band 1 - 500 AD.
+
+## 8de612f7-9569-4b28-9883-3143d47fb309 Iria Flavia - period_start: keep (stored 1), field_researcher:wd5s-r0-b0022
+quote: Iria Flavia es un enclave de fundación romana que nacería como centro creado ex novo a mediados del siglo I d.C.
+  at https://www.exofficinahispana.org/secah/publicaciones/Boletin/Boletin7/Sep/08%20Noticia%20Iria%20Flavia%20SECAH_07.pdf
+reason: The bulletin of the Spanish society for ancient ceramics calls Iria Flavia a Roman foundation, created anew in the middle of the 1st century AD, and adds that the date is sometimes moved back to the turn of the era. That stays in the stored band. A pre-Roman settlement is only a possibility on the pages read (Xacopedia), without a dated layer.
+second reader (adversarial:adv-r0-p005): confirm: The bulletin's report on a find from this very site calls Iria Flavia a Roman foundation created anew in the middle of the 1st century AD, a date sometimes moved back to the turn of the era. Both lie in the stored band, and no dated pre-Roman layer is named.
+
+## 9110faff-beed-40af-b688-354c57fa97d3 Cueva del Maguey - coordinates: unresolved (stored '23.78675805797995, -105.370069817558'), field_researcher:wd5s-r0-b0015
+reason: The only page with a point is the Megalithic Portal (23.786601N, 105.370102W), the origin of the stored point, but the same page rates its own accuracy as 1, 'co-ordinates of the nearest town', and names El Salto as that town: it is the town's point and not the cave's. El Siglo de Durango (2025) puts the cave in the sierra of Milpillas, Pueblo Nuevo, and Punzo's article in INAH's Arqueologia 53 on the San Pablo stream in the Mezquital-San Pedro basin; neither prints coordinates. The ENAH paper and the Posta page could not be opened. No source was found for the cave's own point.
+
+## 92a50129-08f7-47c2-903e-6d50c29c2bef Muel Dam - period_start: keep (stored 1), field_researcher:wd5s-r0-b0023
+quote: indicating that the dam was constructed during the 1st century AD
+  at https://produccioncientifica.ucm.es/documentos/5d399a1e299952068445f398
+quote: was created during the time of Augustus in the early 1st century
+  at https://en.wikipedia.org/wiki/Muel_Dam
+reason: The drilling and radiocarbon study of the reservoir fill (Geotemas 2008) concludes that the dam was built in the 1st century AD, and the Wikipedia article puts it under Augustus in the early 1st century AD, which also fits his reign. No page read gives a building date before 1 AD, so the finding's lead of about 15 BC stays unproven.
+second reader (adversarial:adv-r0-p005): confirm: The drilling study of this very reservoir concludes that the dam was constructed during the 1st century AD; its lowest sample, 24 BC with a margin of 34 years, reaches into the first years AD and does not exclude that. The other quoted page puts it under Augustus in the early 1st century, and no page read gives a building date before AD 1.
+
+## 92b64f9c-50e1-4769-b239-424949a2546d Anta da Barrosa - period_start: unresolved (stored -3000), adversarial:adv-r1-p002
+reason: adversarial reject (round 1, adversarial:adv-r1-p002): The start in the third millennium BC rests only on weak pages: an undocumented line in a visitor leaflet of the rock-art and megalith route (Alto Minho) and a Portuguese Wikipedia article that itself carries the notice that its sources do not cover its content. Neither names an excavation or a dating, and the English article puts the building at the end of the 4th millennium BC, the other side of the band edge. The CPGP bulletin article of 2021 on this dolmen gives finds but no date for it, so no page opened supports -3000 for the construction. | the researcher decided keep '-3000' (field_researcher:wd5s-r0-b0020): The guide to the megalithic sites by the Alto Minho intermunicipal community, a public body, dates this dolmen to the third millennium BC, which is the stored band. The Portuguese article (end of the 30th century BC) agrees; the municipality puts it at the end of the 3rd millennium. Only the English
+second reader (adversarial:adv-r1-p002): reject: The start in the third millennium BC rests only on weak pages: an undocumented line in a visitor leaflet of the rock-art and megalith route (Alto Minho) and a Portuguese Wikipedia article that itself carries the notice that its sources do not cover its content. Neither names an excavation or a dating, and the English article puts the building at the end of the 4th millennium BC, the other side of the band edge. The CPGP bulletin article of 2021 on this dolmen gives finds but no date for it, so no page opened supports -3000 for the construction.
+
+## 99115b5a-460c-41e5-98f0-be47a7235402 Utroba Cave - period_start: unresolved (stored -480), adversarial:adv-r1-p001
+reason: adversarial reject (round 1, adversarial:adv-r1-p001): The 11th to 10th century BC stands only in the infobox; the lead of the same page calls the dating uncertain, anywhere from the Copper Age to the Bronze Age, and the text says nothing was found inside the cave. The Italian article only repeats the 11th century BC. Neither secures a start about 1100 BC, and an earlier one is expressly left open. | the researcher decided replace '-1100' (field_researcher:wd5s-r0-b0002): The Bulgarian article, the fullest one, gives the sanctuary's period as the 11th to 10th century BC, Bronze Age, and the Italian one the 11th century BC. The date is hedged: the Bulgarian lead calls the dating uncertain, from the Copper Age to the Bronze Age, and nothing was found inside the cave. A
+second reader (adversarial:adv-r1-p001): reject: The 11th to 10th century BC stands only in the infobox; the lead of the same page calls the dating uncertain, anywhere from the Copper Age to the Bronze Age, and the text says nothing was found inside the cave. The Italian article only repeats the 11th century BC. Neither secures a start about 1100 BC, and an earlier one is expressly left open.
+
+## 9ffa8a42-7b0a-4cd3-8b4f-5cb16c916a97 Ceccia - coordinates: keep (stored '41.56125557216271, 9.248098512011323'), field_researcher:wd5s-r0-b0007
+quote: 41°33'40"N, 9°14'53"E
+  at https://www.wikidata.org/wiki/Q5055863
+reason: Wikidata's item of the archaeological site gives a point 0.02 km from the stored one. The other point named in the finding (41° 35′ 40″ N, 09° 22′ 02″ E) is not Ceccia's: on the Porto-Vecchio page it closes the paragraph on the lighthouse ('Le phare est automatisé. Ses coordonnées géographiques sont'), before the section on the prehistoric sites begins; that page puts the casteddu south-west above the village of Ceccia and prints no coordinates for it.
+second reader (adversarial:adv-r1-p001): confirm: The Wikidata item is the archaeological site Ceccia at Porto-Vecchio and prints the stored place. The rival point 10.6 km away closes the lighthouse paragraph of the town's page and is not Ceccia's. The point is imported from English Wikipedia, so it is no independent witness, but the only other point reported, Wikidata's item for the casteddu, lies about 0.3 km away and is no other place.
+
+## a32abe1a-9378-40b5-93e7-4f0564fb7a53 Lindum Colonia - period_start: keep (stored 1), field_researcher:wd5s-r0-b0005
+quote: It was founded as a Roman Legionary Fortress during the reign of the Emperor Nero (58–68 AD) or possibly later.
+  at https://en.wikipedia.org/wiki/Lindum_Colonia
+reason: The article on the site dates its foundation as a legionary fortress to Nero's reign, given as 58-68 AD, which lies in the stored band. The lead of an Iron Age settlement was followed: Wikipedia's article on the city of Lincoln reports round wooden dwellings of the 1st century BCE found in 1972 by Brayford Pool, at the foot of the hill on which the fortress and the upper colonia stood. That is the city's earlier settlement in another spot; no excavation report or register that shows it under the fortress or colonia could be read, so it does not date the Roman site.
+second reader (adversarial:adv-r0-p002): confirm: The quote is about this very site and dates its foundation as a legionary fortress to Nero (58-68 AD, or possibly later), inside the stored band 1 - 500 AD. The Iron Age dwellings by Brayford Pool lie below the hill and are another spot, not shown under the fortress or colonia.
+
+## a4bfb021-8b30-4a2c-8d13-ed70b474ab0f Myriv - period_start: unresolved (stored -1500), field_researcher:wd5s-r0-b0026
+reason: An older settlement does lie in this place: Artamonov's report of the 1946 season puts the original settlement of Trypillia type inside the inner fortification, and the Vinnytsia council's page tells of 20 house platforms found there in 1909. But no referenced page states its year, and the unreferenced ones disagree across bands: Ukrainian Wikipedia has phase BII, the beginning of the 4th millennium BC (its Ukrainian wording is not read as a date by the quote check), Russian Wikipedia the 3rd millennium BC, funtime.kiev.ua the end of the 4th to the beginning of the 3rd. About -4000 (band 4500 - 3000 BC) is the likely start, since Starkova's thesis places Nemyriv at the end of phase BII, and Chapman and others put phase BII of the megasites at 4000 BC and later. The stored -1500 fits only the Iron Age rampart (8th to 7th century BC); it stays until a source with a year is found, for instance the Hermitage monograph on Nemirov of 2018.
+
+## a5e8bcfc-012b-4e7f-b3ee-906891955899 Cunnilear Camp - coordinates: keep (stored '51.114227941447716, -3.9825678169245404'), field_researcher:wd5s-r0-b0004
+quote: Longitude: -3.9829459139673946 Latitude: 51.11360528389897
+  at https://hillforts.arch.ox.ac.uk/records/EN4239.html
+reason: The Atlas of Hillforts record EN4239 (Cunnilear, Coneybeare Wood, Loxhore; NGR SS613368, scheduled monument 1002511) gives a point about 75 m from the stored one. The page johnhmoore.co.uk names Cunnilear Camp in Loxhore with the reference ss612367, which is the same hill; its other Loxhore reference ss636385, about 3 km to the north-east, is Smythapark hillfort, another site.
+second reader (adversarial:adv-r0-p001): confirm: The Atlas of Hillforts record EN4239 is Cunnilear in Loxhore, Devon, on the spur above the River Yeo, and prints 51.113605, -3.982946 (SS613368), about 75 m from the stored point. The other point of the finding belongs to another grid reference in the same parish, not to this camp.
+
+## a6d5b07a-c9ea-4e5a-a82d-4416a045f1bc Vätteryd Grave Field - period_start: keep (stored 1), field_researcher:wd5s-r0-b0024
+quote: utgjorde brandgravar som anlagts mellan ca år 400 och 900 e.Kr.
+  at https://sv.wikipedia.org/wiki/V%C3%A4tteryds_gravf%C3%A4lt
+quote: built between about the years 400 and 900 AD
+  at https://en.wikipedia.org/wiki/V%C3%A4tteryd
+reason: The Swedish article reports the 1955-1957 excavation: ship settings and single stones were cremation graves laid out between about AD 400 and 900, dated by the finds. The start, about 400, lies in the stored band. The finding's later start of about 550 is what the phrase 'yngre jarnalder' would suggest, but the excavation result names 400.
+second reader (adversarial:adv-r1-p002): confirm: The Swedish article reports the result of the 1955-1957 excavation for this very grave field: cremation graves laid out between about AD 400 and 900, dated by the character of the finds; it lists the excavator's publication (Strömberg 1961) and the heritage register among its references. That start lies in the band 1 - 500 AD. The later start of about 550 turned up only on blog and hobby pages in the search, and 'yngre järnåldern' without a year does not exclude 400; no register or scholarly page opened contradicts it.
+
+## ac5e0ce6-db45-4199-a285-83941a839851 Stapeley Hill - period_start: unresolved (stored -1500), field_researcher:wd5s-r0-b0007
+reason: The only page that dates the cairns of Stapeley Hill itself is the English Wikipedia article ('two Bronze Age cairns at or near the summit'), a marked stub whose two references are trade directories for a farmer of the 1920s and 1930s, so it cannot carry the date. The Megalithic Portal page of the cairn gives only the site heading 'Neolithic and Bronze Age'; English Heritage and the BBC date Mitchell's Fold, a neighbouring stone circle, not the cairn. The record that should carry it, Shropshire HER 01873 (Heritage Gateway MSA13588, which a search described as 'probable Bronze Age'), answered HTTP 403 and could not be read; that refusal is no finding.
+
+## acb24767-be50-43e6-8ef9-10ff2f9e810a Runayoc - period_start: unresolved (stored 1), field_researcher:wd5s-r0-b0019
+reason: No page dates the site. Wikipedia and Wikidata give no period; the text of inventory record 4406, as restated by turismoperuano.com, describes rooms of mortared stone, underground tombs and two looted chullpas but names no culture, period or year. The record itself closed the connection on every try and its archived copy was throttled. One search found no study of the site. The Late Intermediate Period is only an inference from the type of tomb, and no source was found for the stored band 1 - 500 AD either.
+
+## addfeb62-4424-4c58-8a2a-0c5e26a98df9 Roman Ruins of Pisões - period_start: keep (stored 1), field_researcher:wd5s-r0-b0020
+quote: The urban villa dates back to the 1st century, and continued occupied until the 4th century
+  at https://en.wikipedia.org/wiki/Roman_ruins_of_Pis%C3%B5es
+quote: ocupada inicialmente entre os séculos I a IV d.C.
+  at https://pt.wikipedia.org/wiki/Villa_romana_de_Pis%C3%B5es
+reason: The site is the Roman villa, and both articles date it from the 1st century AD (the Portuguese one with the era). No page read gives a 1st-century BC start. The Portuguese article reports older pits and an Iron Age cemetery in the zone around it, from other excavated spots such as Pisões 5, and a likely abandonment there under the Republic: that is an earlier use of the surroundings, not the start of the villa.
+second reader (adversarial:adv-r0-p005): confirm: The Portuguese article on the villa says it was occupied from the 1st to the 4th century AD and, in its history section, that it was built in the 1st century. Its pre-Roman pits, the Iron Age cemetery and the Republican sherds belong to other spots around the villa, not to its start.
+
+## aeee41a7-f003-4d34-ba18-6f9b96563c4d Urbnisi - period_start: unresolved (stored -3000), field_researcher:wd5s-r0-b0008
+reason: What was read points to the second half of the 4th millennium BC, about -3500 (band 4500 - 3000 BC), but no page states it in a form the quote check reads. The Georgian Wikipedia article on Khizanaant Gora (https://ka.wikipedia.org/wiki/ხიზანაანთ_გორა) calls the mound the oldest settlement mound of the ancient town of Urbnisi, in the village itself, and dates its three lowest layers so: 'ქვედა 3 კულტურული ფენა ძვ. წ. IV ათასწლეულის II ნახევრით თარიღდება'; the check does not read Georgian dates. The English article on the Kura-Araxes culture has 'others dating back to the IVth millennium BC were found in Khizanaant Gora' (grape pips); the check does not read 'IVth'. The '3rd millennium BC' of the Wikipedia article on the village and of about.ge covers only the upper layers of the same mound, so it is not taken as a confirmation of the stored -3000. Rova's overview on Persee shows only its first page, ResearchGate and Oxford refused (403), the NYU copy was throttled.
+
+## b1a2bdd2-590d-4a2f-8168-d398739c1661 Marcahuamachuco - coordinates: keep (stored '-7.785066133397381, -78.07828927556277'), field_researcher:wd5s-r0-b0018
+quote: Zona 17, Cuadrícula M; 822073.78E / 9138495.88N
+  at https://patrimoniomundial.cultura.pe/sites/default/files/li/pdf/3.%20Complejo%20Arqueologico%20Marcahuamachuco%20-%20Esp_reduce.pdf
+quote: 7°47′07″S 78°04′42″W
+  at https://en.wikipedia.org/wiki/Marcahuamachuco
+reason: The Ministry of Culture's file for the World Heritage tentative list gives the complex at UTM 17M 822073.78E / 9138495.88N (WGS 84), which is -7.783764, -78.080101, and UNESCO's entry prints the same place: about 0.25 km from the stored point. The site's article prints a point 26 m from the stored one. All lie on the Cerro del Castillo sector of the mesa. The stored point is on the ruins, not in the town.
+second reader (adversarial:adv-r0-p004): confirm: The Ministry of Culture's tentative-list form gives UTM 17M 822073.78E / 9138495.88N for the Marcahuamachuco complex itself, which converts to about -7.7838, -78.0801, some 0.25 km from the stored point and about 5 km north-west of Huamachuco. On a complex of 260 hectares both points are the site's.
+
+## b3b5da82-1302-4f67-841c-28b51e578976 Llamuqa - coordinates: keep (stored '-15.087964997786854, -72.83686731770163'), field_researcher:wd5s-r0-b0018
+quote: 15°05′20.84″S 72°50′13.31″W
+  at https://en.wikipedia.org/wiki/Llamuqa
+reason: The article on the mountain with the remains gives this point, 0.13 km from the stored one. The tourism page's point is malformed (longitude "72° 50.5’ 39” W") and lies about 7 km further north, some 12 km from Huaynacotas, while the same page describes a walk of 8 km from that village to the summit and a view over the whole village; the stored point, about 5 km from the village, fits that.
+second reader (adversarial:adv-r0-p004): confirm: The article on this very mountain prints the point 0.13 km from the stored one, with the height of 4,794 m that the tourism page also gives. The tourism page's own point is malformed (72° 50.5' 39") and lies some 7 km further north, which does not fit the 8 km walk from Huaynacotas to the summit that the same page describes.
+
+## b5627c73-537c-4301-a6d1-9a3afb45faec Punic-Roman Towers in Malta - coordinates: unresolved (stored '35.89067067979077, 14.44193059487714'), field_researcher:wd5s-r0-b0014
+reason: No source gives a point for the group. The English article lists six towers with a point each (Għajn Klieb, Tal-Baqqari, Ta' Ċieda, Ta' Ġawhar, Tas-Santi, Ta' Wilġa), spread over the island from Rabat to Safi, and none of them lies at the stored point in Attard. It calls Ta' Ġawhar the best preserved, but no page names one tower as the main monument of the group. The Wikidata item, Heritage Malta's exhibition page and Arkeonews give no point.
+
+## b6ba249d-9287-4be7-b332-59b9cabe509e Xerez Cromlech - period_start: keep (stored -4501), field_researcher:wd5s-r0-b0020
+quote: a first phase of construction of the site in the early and middle Neolithic
+  at https://en.wikipedia.org/wiki/Xerez_Cromlech
+reason: From Mário Varela Gomes' excavation of 1998 the article places a first phase of construction in the early and middle Neolithic. The Portuguese heritage authority's archaeological register (arqueologia.patrimoniocultural.pt, subsid=53932) says the same, as a hypothesis from plan, carvings and finds (first building phases in the 'Neolítico antigo e médio', the central menhir added in the Late Neolithic); it is not quoted only because the checker does not read its Portuguese phase name. The span begins with the Early Neolithic. A wine tourism guide (early 4th to mid 3rd millennium BC) and a student inventory (4th millennium) are later but weaker than the register; the article's own lead hedges between the 5th and 4th millennium; no radiocarbon date was found.
+second reader (adversarial:adv-r0-p005): confirm: Checked outside Wikipedia: the Portuguese archaeological register's entry for this cromlech puts the first building phases, as a hypothesis from plan, carvings and finds, in the 'Neolítico antigo e médio', with a remodelling in the Late Neolithic. The first phase named is the Early Neolithic, so the band before 4500 BC stands as a hedged date.
+
+## b777562e-098d-4091-988f-79fe2b58db6c Snowden Crags - period_start: unresolved (stored -4500), adversarial:adv-r0-p002
+reason: adversarial reject (round 0, adversarial:adv-r0-p002): The quote only calls the site prehistoric; it gives no phase and nothing that points to 4500 - 3000 BC. The article is a stub that cites no publication for a date (its description rests on a private web page), and the researcher himself found nothing for the early date and thinks a Bronze Age start likely, so the stored value does not stand on this quote. | the researcher decided keep '-4500' (field_researcher:wd5s-r0-b0006): The article on the site, which cites Cowling's survey of 1946, dates the stone circle and its cairns only as prehistoric. Nothing read supports the 4300 BC of the original import. A Bronze Age start is likely, but only The Northern Antiquarian, a private site, says so, and of the settlement next to 
+second reader (adversarial:adv-r0-p002): reject: The quote only calls the site prehistoric; it gives no phase and nothing that points to 4500 - 3000 BC. The article is a stub that cites no publication for a date (its description rests on a private web page), and the researcher himself found nothing for the early date and thinks a Bronze Age start likely, so the stored value does not stand on this quote.
+
+## be92ce6c-0c0e-43da-b5b8-be9137f0e151 Pachat'aqa - coordinates: keep (stored '-16.17156271512171, -69.0849225783414'), field_researcher:wd5s-r0-b0001
+quote: 16°10′18″S 69°05′07″O
+  at https://es.wikipedia.org/wiki/Horca_del_Inca
+reason: The article on the Horca del Inca prints this point, 33 m from the stored one, and places the monument on the Kesanani hill about 600 m south of the town. Satellite imagery shows the point on the rocky hill about 600 m south of the basilica, not by the lake shore as the finding recalled.
+second reader (adversarial:adv-r0-p001): confirm: The article is about the Horca del Inca (Pachataka) at Copacabana itself and prints 16°10'18"S 69°05'07"W, which is -16.1717, -69.0852, some 30 m from the stored point. That fits its place on the Kesanani hill about 600 m south of the town; the finding was only a recollection.
+
+## be92ce6c-0c0e-43da-b5b8-be9137f0e151 Pachat'aqa - period_start: unresolved (stored -1764), field_researcher:wd5s-r0-b0001
+reason: 1764 BC (Wikipedia, ILAMDIR) is an astronomical calculation of the Instituto de Física Cósmica, not a dating of remains. The German article, after J. J. Christie, calls the chronology open: the literature takes the monument for Inca, she doubts that, Trimborn gave such monuments to the Aymara culture and a pre-Inca origin is possible. SIARB gives no date; the Oxford IX paper on the monument (Cambridge) and the Titicaca paper on academia.edu could not be read (403). The sources contradict each other across several bands, so none settles a start.
+
+## bebaa4d3-fb8e-46a4-b9cb-fe6589925889 Situs Megalith Talang Kecepol - period_start: unresolved (stored -1500), field_researcher:wd5s-r0-b0012
+reason: The Megalithic Portal page of Pematang Bango / Talang Kecepol describes a stone cist near Pagar Alam and states no date (its line 'Neolithic and Bronze Age' is the heading of the portal's section, not a dating of this grave), and the Trip.com page has no date. The Dong Son drums of the finding belong to reliefs at other Pasemah sites and date the group, not this site.
+
+## bf30fac5-d015-46c4-b340-74e5614ce274 El Azuzul - period_start: keep (stored -1500), field_researcher:wd5s-r0-b0015
+quote: generally considered contemporary with it (perhaps 1100 to 800 BCE)
+  at https://en.wikipedia.org/wiki/El_Azuzul
+reason: The article dates El Azuzul as contemporary with San Lorenzo, perhaps 1100 to 800 BCE, inside the stored bucket 1500 - 500 BC. The lead of a start about 1700 BC was not borne out: the PNAS cacao study gives the Ojochi phase (1800-1600 BCE) for its sample as a whole, 154 of 156 sherds from San Lorenzo, without saying that Loma del Zapote has it, and Arnold 2009 reports for Loma del Zapote a San Lorenzo phase occupation.
+second reader (adversarial:adv-r0-p004): confirm: The quote dates El Azuzul itself as contemporary with San Lorenzo, perhaps 1100 to 800 BCE, inside the stored band 1500 - 500 BC. Arnold (2009), read as an outside check, likewise reports a San Lorenzo phase occupation for the Loma del Zapote complex to which it belongs, and no page read states an occupation there before 1500 BC.
+
+## c0dce315-a1ed-4be6-8dd2-df515e754875 Fishbourne Roman Palace - period_start: keep (stored 1), field_researcher:wd5s-r0-b0004
+quote: apparently a supply base for the Roman army constructed in the early part of the conquest in 43 AD.
+  at https://en.wikipedia.org/wiki/Fishbourne_Roman_Palace
+quote: together with small finds of armour and weaponry suggest that the site was in use around AD 43, possibly as a short-term military encampment for Legio II Augusta before they moved westwards.
+  at https://archaeology.co.uk/articles/features/fishbourne-at-50-celebrating-half-a-century-at-a-unique-roman-palace.htm
+reason: The first buildings are a Roman supply base or camp of about AD 43. The older ditch east of the palace held Late Iron Age pottery and an Arretine cup made between 10 BC and AD 10, but that dates the making of a cup, not the digging of the ditch before 1 AD, and no page read calls it a settlement; the ditch may as well be of the early 1st century AD, the stored band.
+second reader (adversarial:adv-r0-p001): confirm: Both pages put the first buildings and the first use of the site at about AD 43, which lies in the stored band. The ditch east of the palace held Late Iron Age pottery and an Arretine cup made between 10 BC and AD 10, but the page reads it together with a sword scabbard as evidence of early military occupation, not as a settlement before 1 AD.
+
+## c624f12f-6c16-4b2e-9f8d-11095901b8f8 Yunus Sütunu - coordinates: keep (stored '36.6564970328906, 36.21426140064955'), field_researcher:wd5s-r0-b0025
+quote: 36°39'22.46"N, 36°12'50.58"E
+  at https://www.wikidata.org/wiki/Q18155881
+reason: The Wikidata item of the monument (Jonas' Pillars, İskenderun, Kültür Envanteri no. 10269, the number the Turkish article Yunus Sütunu also carries) gives a point about 35 m from the stored one. Spanish Wikipedia's point (36.65379, 36.21643) lies about 0.36 km to the south-east, still within 1 km. The 2.57 km difference the finding names comes from a point given only as 36° 38' N, 36° 13' E, which is rounded to whole arcminutes and is not a better point.
+second reader (adversarial:adv-r0-p006): confirm: The item is this monument (Jonas' Pillars, Turkish article Yunus Sütunu). 36°39'22.46"N, 36°12'50.58"E is 36.656239, 36.21405, some 35 m from the stored point; the Spanish article's own point is about 0.36 km away. The point 36°38' N, 36°13' E named by the finding is given in whole arcminutes only and does not contradict it.
+
+## ca012875-d72b-4d00-99a7-0246f1769a32 Golem Grad - period_start: unresolved (stored -500), field_researcher:wd5s-r0-b0016
+reason: No page read dates the start of the settlement. Archaeology Magazine (2025) and history.mk say that it began to flourish in the 4th century BC, which is not its beginning; both know Neolithic people only as fishermen on the island, and history.mk reads Iron Age pottery of the first half of the first millennium BC only as attempts to inhabit it. The Macedonian Wikipedia calls it a settlement of Neolithic time but reports only Neolithic artefacts. The excavator's own article (micnews.com.mk) answered with a server error, its archive copy was throttled, and the Fasti Online record is behind a bot check, so they could not be quoted.
+
+## cd10aef4-26b6-477b-bc12-de3786c10594 Stepanivka - period_start: unresolved (stored -5000), field_researcher:wd5s-r0-b0026
+reason: No reliable page dates this settlement. English Wikipedia's 5000 - 4300 B.C. carries no reference for the date (the only note there is a newspaper piece on the Luhansk pyramids), and aroundus.com repeats the figures for another Stepanivka in Sumy Oblast. The Frontiers article of Chapman, Gaydarska and Nebbia names a Stepanivka of 15 ha in the transition from phase A to BI, but gives neither a year nor a place for it; its 5000 to 2800 BC is the whole culture. Ukrainian Wikipedia's article on the Luhansk village says nothing of an ancient settlement, so the identity of the record is open as well. One web search found no register entry. The stored value stays.
+
+## cea5eebe-1a8a-4132-8867-12102672ecc0 Maiden Castle, Cheshire - period_start: keep (stored -1500), field_researcher:wd5s-r0-b0005
+quote: Radiocarbon dating indicates that the ramparts defending Maiden Castle were built in around 600 BC.
+  at https://en.wikipedia.org/wiki/Maiden_Castle,_Cheshire
+quote: The hill fort was probably occupied from its construction in 600 BC until the Roman conquest of Britain in the 1st century AD.
+  at https://en.wikipedia.org/wiki/Maiden_Castle,_Cheshire
+reason: The referenced article on this hillfort dates the building of its ramparts by radiocarbon to around 600 BC, inside the stored band 1500 - 500 BC. No page that could be read gives the start of about 470 BC the review remembered.
+second reader (adversarial:adv-r0-p002): confirm: The article on this hillfort dates its building to about 600 BC by radiocarbon, inside the stored band. A local survey of the literature (basedinchurton.co.uk) gives the three dates of the older inner rampart as 860 to 330 BC, a span that includes 600 BC; only the later outer rampart has dates after 500 BC.
+
+## d9d21ff1-e341-42ac-8283-9d570097a9c6 Xiol (Mérida) - period_start: held (stored 500), adversarial:adv-r1-p001
+reason: adversarial unclear (round 1, adversarial:adv-r1-p001): DW gives 600 to 900 CE as the time when the city had some 4,000 people, and La Jornada Maya calls the buildings Late Classic, which fits the stored band. But the same report says the archaeologists showed older pottery of 700-350 BC and of 350 BC - AD 600. No page read says whether that pottery means an earlier settlement at Xiol, and no INAH report was found, so the start stays open. | the researcher decided keep '600' (field_researcher:wd5s-r0-b0016): The reports from the INAH excavation date the city to 600-900 CE, inside the stored bucket. They also mention that older pottery of the Middle Preclassic (700-350 BC) and of the periods up to AD 600 was shown (La Jornada Maya, DW), but no page read says that a settlement stood at Xiol then, so the s
+second reader (adversarial:adv-r1-p001): unclear: DW gives 600 to 900 CE as the time when the city had some 4,000 people, and La Jornada Maya calls the buildings Late Classic, which fits the stored band. But the same report says the archaeologists showed older pottery of 700-350 BC and of 350 BC - AD 600. No page read says whether that pottery means an earlier settlement at Xiol, and no INAH report was found, so the start stays open.
+
+## db120341-8ea9-4841-9e41-6c9d9df171b3 Vasculaghju - period_start: keep (stored -4501), field_researcher:wd5s-r0-b0008
+quote: 6a : phase ancienne 4800-4400 avant notre ère
+  at https://www.ancientportsantiques.com/wp-content/uploads/Documents/PLACES/Corsica-Sardinia/Corse-Tramoni2016.pdf
+reason: Tramoni and D'Anna's paper on the Corsican Middle Neolithic describes the necropolis of Vasculacciu, on a rise in the Sotta-Figari depression, as tied to a large settlement ('un vaste habitat') that was set up at the beginning of the 5th millennium BC, the cists following on its southern edge. The quoted caption is that of the paper's map of the older Middle Neolithic phase, 4800-4400 BC, on which Vasculacciu is entered (it stands on the maps of both phases). Both statements put the start before 4500 BC, the stored band.
+second reader (adversarial:adv-r0-p002): confirm: The paper enters Vasculacciu on its map of the older phase, 4800-4400 BC, and its text says that the large settlement to which the cists belong was set up at the beginning of the 5th millennium BC, before the necropolis. Both put the start of this site before 4500 BC, the stored band.
+
+## db3840fb-0dfd-444c-be07-ed15ee4874cc Brading Roman Villa - period_start: keep (stored 1), field_researcher:wd5s-r0-b0004
+quote: The first simple villa dates from the mid-1st century but, over the next hundred years, it developed into a large and impressive stone-built villa around three sides of a central courtyard.
+  at https://en.wikipedia.org/wiki/Brading_Roman_Villa
+quote: Some time in the later 1st or early 2nd century, an aisled hall was erected on the southern side of the villa site.
+  at https://archaeology.co.uk/articles/work-unfinished-brading-villa-on-the-isle-of-wight.htm
+reason: The first villa is dated to the mid-1st century AD, and the report on Cunliffe's excavations puts the first buildings in the later 1st or early 2nd century. That report also speaks of people living in this area from as early as 50 BC, but says in the same sentence that no nucleus of Iron Age settlement has been found, so no page shows an older settlement on the site itself.
+second reader (adversarial:adv-r0-p001): confirm: The first villa is dated to the mid-1st century AD, and the report on Cunliffe's excavation has the first buildings on the site in the later 1st or early 2nd century. It mentions people living here from as early as 50 BC but says that no nucleus of Iron Age settlement has been found, so nothing dates an occupation of the site itself before 1 AD.
+
+## dc025c66-9391-4ad3-95d5-77a2006c529b Palatki Heritage Site - period_start: unresolved (stored 1100), field_researcher:wd5s-r0-b0025
+reason: No reliable page dates the start. The rock art alcove holds Archaic pictures older than the cliff dwellings (the Zenodo records of the grotto panels also name the Archaic), but the ages of 3,000 to 6,000 years stand only in Wikipedia and on the visitor page sedonahikingtrails.com; the article's reference for them is its note named hiking, not a Forest Service text. The Forest Service pages answer 403 and the archived Forest Service handout 429, which is no finding. The stored 1100 is the date Wikipedia gives for the Sinagua cliff dwellings, not for the older rock art, so it is not confirmed as the start; it stays.
+
+## dd538ad7-472a-47b0-8a6c-cfc5244134db Lungkeng - coordinates: unresolved (stored '22.001407409377357, 120.74981361807606'), field_researcher:wd5s-r0-b0024
+reason: The site lies on the reef terrace of the east shore of the Eluanbi peninsula, 2 km east of the Eluanbi II site (English and Chinese Wikipedia), so the stored point, at Hengchun town more than 10 km to the north-west, is wrong. But no page read prints the site's own point: neither article, nor the Wikidata item, nor the journal paper on the area's sites, which does not name it; the digital archive refused (403) and the national park's address could not be reached. A point worked out from the neighbour's would be a guess.
+
+## debb506e-ab0d-4e03-876e-320c31ee59d2 Stravomyti Cave - period_start: keep (stored -6500), field_researcher:wd5s-r0-b0010
+quote: Η επιφανειακή κεραμική περιλαμβάνει όστρακα της Νεολιθικής, Υπονεολιθικής και ΠΜ περιόδου.
+  at https://pergamos.lib.uoa.gr/uoa/dl/object/2820306/file.pdf
+reason: A study of the caves of western Crete in the repository of the University of Athens sums up the investigations of Evans and Marinatos in this cave (Stravomyti, also Karnari or cave of Lykastos): the oldest pottery is Neolithic, followed by Sub-Neolithic and Early Minoan sherds, and there was burial use in the Neolithic. It names no narrower phase for this cave, although it uses the term Final Neolithic for others, so a start only in the Final Neolithic is not confirmed.
+second reader (adversarial:adv-r0-p003): confirm: The Athens study describes this very cave on the western foot of Juktas (Evans, Marinatos 1949-50) and lists Neolithic sherds before Sub-Neolithic and Early Minoan ones. It names no narrower Neolithic phase for the cave, so the word Neolithic, which begins before 4500 BC in Greece, carries the stored band.
+
+## ea25fd7b-6bae-4a45-8a75-60ef783a9230 Tombs of Malta - coordinates: unresolved (stored '35.890511403690034, 14.441196973669811'), field_researcher:wd5s-r0-b0015
+reason: The record is a collective one: the English article lists a series of prehistoric tombs scattered over Malta and Gozo (Bingemma, Xemxija, Kercem, Xaghra and others) and gives no point, and the Wikidata item carries no coordinates either. The other pages describe one other monument, the Hal Saflieni Hypogeum. No source gives a point for the series as a whole, and the point of one listed tomb group would not be the point of the series; the stored point marks the middle of the main island.
+
+## f21ef7bb-7a5b-4877-83cd-e7fb1b45e080 Huelva - period_start: keep (stored -1500), field_researcher:wd5s-r0-b0022
+quote: While the existence of an earlier pre-Phoenician settlement within the current urban limits since c. 1250 BC has been tentatively defended by scholars, Phoenicians established a stable colony roughly by the 9th century BC.
+  at https://en.wikipedia.org/wiki/Huelva
+reason: The article gives an earlier settlement within the city since about 1250 BC, hedged, and a stable Phoenician colony by the 9th century BC; both lie in the stored band. The Late Neolithic and Copper Age settlement of La Orden-Seminario (end of the 4th millennium BC, thesis of Armenteros Lojo) is a separate protected site on two hills north of the town, and no page read ties it to the beginning of the town of Onuba.
+second reader (adversarial:adv-r0-p005): confirm: The article's hedged settlement of about 1250 BC and its Phoenician colony of the 9th century BC both lie in the band 1500 - 500 BC. The Spanish article says historians agree on the 10th century BC for the founding of the town; it reports remains of 3000 - 2500 BC only as finds in one zone, not as the start of the town.
+
+## f3210979-6a62-42f6-958f-2ab8566852a8 Almonacid de la Cuba Dam - period_start: keep (stored 1), field_researcher:wd5s-r0-b0022
+quote: dates the construction of this work to the era of Augustus and, particularly, in the early years of the first century A.D.
+  at https://www.traianvs.net/textos/presas_in.htm
+reason: Arenillas and Castillo, the engineers who studied the dam, report that radiocarbon dates of two wood samples put the first dam in the era of Augustus and particularly in the early years of the 1st century AD. That is Augustan, as the finding says, but after the turn of the era, so the stored value stands.
+second reader (adversarial:adv-r0-p005): confirm: Arenillas and Castillo, who studied the dam, report that radiocarbon on two wood samples dates the first dam of Almonacid to the era of Augustus and particularly to the early years of the first century AD. That is the start of this dam and lies after the turn of the era.
+
+## f34e558e-26db-49b6-8f93-67be4a67b097 Mawk'allaqta, Espinar - coordinates: keep (stored '-14.924740813304119, -71.56610037545488'), field_researcher:wd5s-r0-b0018
+quote: 14°55′30″S 71°33′58″W
+  at https://en.wikipedia.org/wiki/Mawk%27allaqta,_Espinar
+reason: The article on this very site, on the border of Coporaque and Suykutambo at the Apurimac, gives this point, 0.03 km from the stored one. No page read gives another place for the ruin; the doubt rested only on the distance to a hamlet with a similar name to the canyon.
+second reader (adversarial:adv-r0-p004): confirm: The article on this very ruin (Espinar, border of Coporaque and Suykutambo) prints the point 0.03 km from the stored one, and Wikidata has a point about 0.4 km away. A Peruvian page read as a check puts the ruin at the Hank'amayu and the Apurimac, 26 km by road from Yauri, which fits the point; no page gives another place.
+
+## f82d4a70-4581-4e06-858a-d52019ecbd0f Zacpeten - coordinates: unresolved (stored '16.983992723615586, -89.65013285437776'), field_researcher:wd5s-r0-b0011
+reason: English and Spanish Wikipedia print only a point rounded to whole minutes (16°59' N, 89°39' W), to which the stored point goes back, and Wikidata prints 16°58'56"N, 89°39'14"W without a source of its own. Rice, Rice and Pugh place Zacpeten on a peninsula on the north shore of Lake Salpeten; on the map outline of that lake (OpenStreetMap, read as a lead only, not quotable) its eastern shore ends near 89.655 W and the peninsula lies near 16.988, -89.662, about 1.3 km west-north-west of the stored point, which falls on land east of the lake. The rounded point therefore does not confirm the stored one, and no quotable page with a better point was found (the Cambridge and Academia pages were refused).
+
+## fc514046-4f2c-42b1-a3f6-ca88404d2e18 Kuntur Amaya - coordinates: unresolved (stored '-17.324929127966044, -68.09724476261675'), field_researcher:wd5s-r0-b0001
+reason: Law 3597 (lexivox BO-L-3597) bounds the protected site by 17°20'11"-17°21'49" S and 68°07'10"-68°09'10" W, which measures about 10 km2 as the law says, so its figures are sound; the stored point lies about 2.7 km north-east of the nearest corner, outside it. The stored point only repeats the Wikipedia/Wikidata point 17°19'30" S 68°05'50" W, so it cannot be confirmed. The law prints ranges and no point, and a corner is not the site's centre; its middle would be near -17.350, -68.136. No other page read or searched (Spanish Wikipedia, the 2023 paper on the chullpas, which is behind a paywall) gives a point of the towers.
+
+## fe9d2d34-c026-44cd-9883-86b23c96c962 Northern Avenue Petroglyph Site - coordinates: held (stored '35.20900227725755, -114.02587834221373'), field_researcher:wd5s-r0-b0025
+reason: owner D169 holds it: Held back by the session, not a veto of the owner: the National Register withholds the address of these petroglyphs, and the point stands on one blog only. The session does not publish a protected place by itself; the owner decides. | the re-check confirmed '35.25322, -114.04225' (round 1, adversarial:adv-r1-p002)
+second reader (adversarial:adv-r1-p002): confirm: The list prints 35.25322, -114.04225 in the row of this very site, and the point fits the way on the author's own page: 2.5 miles north from I-40 exit 51 on Stockton Hill Road, left onto Northern, left onto a dirt road, about 0.3 miles. A visitor's report of April 2025 independently describes the petroglyphs on a pile of volcanic rocks a short walk down a dirt road, but prints no point. The stored point lies about 5 km south, away from the avenue the site is named after. Limit: the source is a blog whose author had not been there, and the National Register withholds the address.
+

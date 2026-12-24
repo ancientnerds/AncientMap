@@ -1,0 +1,30 @@
+## 0b15deb1-cfb6-4f85-ab6c-ef09ceef175f Sandy Roman settlement - period_start: keep (stored 1), field_researcher:wd5s-r0-b0001
+quote: when the settlement was established in the mid-1st century AD
+  at https://static1.squarespace.com/static/5e31b1b469888b7d96de51e0/t/651d8994ec68bf206f0df64b/1696434590772/AOC_Sandy_Monograph_WEB.pdf
+reason: The monograph dates the establishment of the Roman settlement to the mid-1st century AD, which lies in the stored bucket 1 - 500 AD. It reports only as an earlier suggestion that the town was founded on or close to a Late Iron Age settlement.
+second reader (adversarial:adv-r0-p001): confirm: The monograph on the Roman town says the settlement was established in the mid-1st century AD and that its edge was bounded by a ditch at that time, which lies in the stored band 1 - 500 AD. Iron Age remains nearby lead it only to report an earlier suggestion of a pre-Conquest origin; it does not state such a start for the Roman settlement.
+
+## 1c4b5554-8ffd-45ca-862f-c4c80d9cb627 Marki Alonia - coordinates: keep (stored '35.0239, 33.3252'), field_researcher:wd5s-r0-b0001
+quote: 35° 1′ 33″ N, 33° 19′ 35″ O
+  at https://de.wikipedia.org/wiki/Marki_Alonia
+reason: The German Wikipedia article on the excavated settlement prints its point as 35°1′33″N 33°19′35″E, about 0.24 km from the stored point, so the stored one is within the 1 km tolerance. The Levantine Ceramics Project prints the stored point itself for Marki Alonia.
+second reader (adversarial:adv-r0-p001): confirm: The German article is about the excavated Bronze Age settlement itself (excavations 1991-2000, south of the Alykos) and prints 35°1′33″N 33°19′35″E, which converts to 35.02583, 33.32639. That is a point of its own, not the village's, and lies about 0.24 km from the stored point, so the stored value is within the 1 km tolerance; no page read contradicts it.
+
+## 20f1479a-f1f8-46ce-b3a3-05a71847097e Gritulu - coordinates: unresolved (stored '42.883443331443985, 9.466741798587115'), field_researcher:wd5s-r0-b0001
+reason: The excavators' notices in ADLFI (1993, 1996, 1998) place the cave near the hamlet of Tuffo in the commune of Luri but print no point. Wikidata and the English and Corsican Wikipedia have none, and one web search and the Neotoma database gave none. The stored point is the harbour hamlet Marine de Luri, not the cave.
+
+## 6098d612-4f78-437a-87cb-739b74f254a4 Markansaya - coordinates: unresolved (stored '-14.223146087089646, -72.19467928896078'), field_researcher:wd5s-r0-b0002
+reason: Wikidata has no point and Wikipedia prints none. MINCETUR's inventory record 583 puts the site on the hilltop of the same name at 3,915 m, 20 km by road and 3 km on foot from the main square of Haquira, but prints no coordinates, and the site is not in MINCETUR's 2025 annex of coordinates. The stored point is the town of Haquira, so it is not the site's, but no source gives the right one.
+
+## 72ca2dcc-e6fc-44a2-93b1-c575e50929dc Olympe - coordinates: unresolved (stored '40.40906860461974, 19.591111097907227'), field_researcher:wd5s-r0-b0001
+reason: Wikipedia and Wikidata print 40°24'32"N 19°35'28"E, but that is the point of the modern village of Mavrovë, and the iDAI gazetteer entry for Olympe also hangs on the village's GeoNames record. The Albanian Wikipedia article on Mavrovë says the ruins lie in the village, on a hill of about 13 ha, and prints no point for them. Pleiades ids tried and one web search gave no point of the walls, so no source gives the ancient city's own place.
+
+## 80a20be9-edef-45dc-9b97-a79c80eafdf3 Monagrillo - Archaeological Site - coordinates: unresolved (stored '7.9935912347061695, -80.44435708905294'), field_researcher:wd5s-r0-b0002
+reason: Wikipedia and Wikidata print 7.9934, -80.4444, but that is the point of the town of Monagrillo and does not fit the article's own description: 5 km north-east of Chitré, 1.5 km south of the Parita River, on a strip of land in a salt flat. The Spanish Wikipedia article on the town puts the shell midden near Boca de Parita and prints no point. The Smithsonian pages refused the request (403), and one web search gave no citable point of the midden.
+
+## 94895e29-08e0-45a0-a0c6-8a2417974d42 Govurqala, Shaki - coordinates: unresolved (stored '41.10013741377909, 47.000042911988004'), field_researcher:wd5s-r0-b0001
+reason: Wikidata has no point and the English Wikipedia stub prints none; it says only that the site lies in Shaki. The two likely Azerbaijani Wikipedia addresses do not exist. The stored point is Wikidata's point of the whole Shaki District, not of the site, and nothing read gives the site's own.
+
+## b11a5e2b-e4ac-4480-8575-98282c2de8de Baho Dheri - coordinates: unresolved (stored '34.11679990862781, 72.466559407959'), field_researcher:wd5s-r0-b0002
+reason: Wikidata has no point and the English Wikipedia stub prints none; the news reports read (Anadolu Agency, The Nation) say only that the stupa is at Baho Dheri village in Swabi district. The Gandhara heritage portal could not be reached, academia.edu and Buddhistdoor refused the request, and one web search gave no coordinates. The stored point is the centre of the town of Swabi, not the site.
+
