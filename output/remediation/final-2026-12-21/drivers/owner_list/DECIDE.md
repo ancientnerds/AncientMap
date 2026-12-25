@@ -26,6 +26,7 @@ Ein kurzes Ja oder Nein je Zeile genügt.
 | {70695bd4} | Als Typ steht „Stadt/Siedlung“. Die Bauforscher sehen einen Palast mit Landgut, die Universität Mersin eher eine Unterkunft für Seeleute. | Typ auf „Palast“ setzen |
 | {0057a907} | Eine Liste von Wanderrouten setzt die Festung 1,2 km weiter südlich (50,2994 / −3,8653) als Wikipedia. Der Punkt von Wikipedia hat keine Quelle, und das Verzeichnis der Grafschaft (MDV125419) lässt unser Programm nicht zu. | im Browser MDV125419 nachsehen und den Punkt danach setzen |
 | {28e69878} | Neue Site, vollständig bis auf ein freies Bild. Ohne Bild wird eine neue Site nicht gezeigt. | Bild besorgen oder ohne Bild freigeben |
+| {2c2eaf7a} | Der Kartentext zählt die „triballischen Gräber“ als eigenen Fund. Es sind dieselben Hügel, die Dragoslav Srejović ausgegraben hat. Zwei Anläufe für einen neuen Text scheiterten knapp an der Kartenprüfung. | diesen Text einsetzen: „Amphorae here date, by radiocarbon, to the first half of the second millennium BC. By one account, a new culture from between the 5th and 3rd centuries BC lay concealed in two low mounds.“ |
 
 ### Bessere Werte, die der Ablauf nicht selbst schreiben durfte
 

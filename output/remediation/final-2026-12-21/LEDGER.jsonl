@@ -13042,3 +13042,6 @@
 {"aspect": "period", "at": "2026-12-24T23:20:56+00:00", "by": "fields", "evidence": {"path": "output/remediation/final-2026-12-21/drivers/fields/evidence/2026-12-24m.txt"}, "outcome": "no-source", "site_id": "f8ec7ade-8db0-4be6-b75b-ce13fa8e0a70"}
 {"aspect": "card", "at": "2026-12-24T23:28:29+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s152"}, "outcome": "fixed", "site_id": "a88980f8-c949-4f48-94c6-0185f01a6862"}
 {"aspect": "description", "at": "2026-12-24T23:48:28+00:00", "by": "texts", "evidence": {"run_stamp": "phase4wc:p4wc-5158:chunk-0001"}, "outcome": "fixed", "site_id": "2c2eaf7a-0c07-460c-8893-9a0443f8f9d4"}
+{"aspect": "card", "at": "2026-12-24T23:59:41+00:00", "by": "cards", "evidence": {"path": "output/remediation/final-2026-12-21/drivers/owner_list/DECIDE.md"}, "outcome": "owner", "site_id": "2c2eaf7a-0c07-460c-8893-9a0443f8f9d4"}
+{"aspect": "card", "at": "2026-12-25T00:19:41+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s153"}, "outcome": "fixed", "site_id": "da470f76-02c7-479e-b4e5-809381183ab8"}
+{"aspect": "card", "at": "2026-12-25T00:19:41+00:00", "by": "cards", "evidence": {"run_stamp": "wb-teaser-card-s153"}, "outcome": "fixed", "site_id": "e0d56737-6459-4329-9ef5-1a46e8d75f10"}
