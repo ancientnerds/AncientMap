@@ -37,17 +37,20 @@ def ask(argv: Sequence[str]) -> int | None:
         return None  # none runs, or one is writing its address this moment
     with link:
         link.settimeout(None)  # a page waits for its turn, as long as it does without a server
+        # Taken before the call is sent: a server in this process (the tests) redirects both
+        # streams of the process while it reads the command.
+        out, err = sys.stdout, sys.stderr
+        for stream in (out, err):
+            stream.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
         lines = sys.stdin.buffer.read().decode("utf-8") if argv[0] == "batch" else ""
         call = {"token": server["token"], "argv": list(argv), "stdin": lines}
         link.sendall(json.dumps(call).encode("ascii") + b"\n")
-        for stream in (sys.stdout, sys.stderr):
-            stream.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
         with link.makefile("r", encoding="ascii") as answer:
             for line in answer:
                 part = json.loads(line)
                 if "code" in part:
                     return int(part["code"])
-                stream = sys.stdout if "out" in part else sys.stderr
+                stream = out if "out" in part else err
                 print(part.get("out", part.get("err")), file=stream, flush=True)
-    print("NOT READ: the page server ended before its answer, run this again", file=sys.stderr)
+    print("NOT READ: the page server ended before its answer, run this again", file=err)
     return 1

@@ -1247,6 +1247,38 @@ class TestThePageServer:
         assert ("NOT ON THIS PAGE: na\u00efve" if argv[2] == MUSEUM else "") in served.out
         assert (code == 0) == bool(served.out) == (not served.err)
 
+    def test_the_answer_goes_to_the_streams_of_the_call(
+        self,
+        server: WV.Server,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """A server in the same process redirects the two streams while it reads the command."""
+        connect = socket.create_connection
+
+        class Link:
+            def __init__(self, *args: Any) -> None:
+                self.link = connect(*args)
+
+            def __getattr__(self, name: str) -> Any:
+                return getattr(self.link, name)
+
+            def __enter__(self) -> Link:
+                return self
+
+            def __exit__(self, *_: Any) -> None:
+                self.link.close()
+
+            def sendall(self, data: bytes) -> None:
+                monkeypatch.setattr("sys.stdout", io.StringIO())
+                monkeypatch.setattr("sys.stderr", io.StringIO())
+                self.link.sendall(data)
+
+        with monkeypatch.context() as patched:
+            patched.setattr(WC.socket, "create_connection", Link)
+            assert WC.ask(["read", "--url", GONE]) == WS.EXIT_NOT_READ
+        assert "404" in capsys.readouterr().err
+
     def test_a_batch_comes_part_by_part(
         self,
         server: WV.Server,
