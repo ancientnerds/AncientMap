@@ -17,11 +17,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import psutil
 import pytest
 
 if sys.platform != "win32":
     pytest.skip("the write slot needs a Windows job object", allow_module_level=True)
+
+# After the skip: psutil is on the workstation only, the CI image has none.
+import psutil  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 for _path in (REPO, REPO / "scripts" / "remediation"):
