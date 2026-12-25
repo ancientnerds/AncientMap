@@ -1,0 +1,379 @@
+[
+ {
+  "site_id": "270c2134-0bdc-4874-a038-d1b7c0bd80a4",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "Between 32 and 46 m from the entrance of Romuald's Cave",
+    "44 paintings in red pigment cover four panels on its walls",
+    "among them a bison and an animal read as either an ibex or a chamois"
+   ]
+  },
+  "picture": "missing",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The Wikidata point lies 6.6 km away; the cave lies at 45.127, 13.737."
+  ]
+ },
+ {
+  "site_id": "28748d23-bf94-4025-83a1-22ad8a78a882",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "A 1st-century AD legionary fortress on the Danube",
+    "Novae later grew into a town in Moesia Inferior",
+    "The legion I Italica stayed here until at least the 430s"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The stone walls of Novae replaced the earth and timber ones under Trajan and not already under the Flavians."
+  ]
+ },
+ {
+  "site_id": "28c704d5-c448-4d9a-81da-47fc3d0b7f57",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    {
+     "n": 2,
+     "status": "unclear",
+     "why": "not_in_source",
+     "searched": [
+      "central",
+      "centre",
+      "middle"
+     ],
+     "detail": "The article gives one horse of 2.20 m but does not say that it is the central one."
+    },
+    3
+   ]
+  },
+  "card": {
+   "claims": [
+    "A rock shelter with",
+    {
+     "claim": "life-sized",
+     "status": "unclear",
+     "why": "not_in_source",
+     "searched": [
+      "life-size",
+      "life size",
+      "scale",
+      "natural size"
+     ],
+     "detail": "The packet gives one horse of 2.20 m but does not call the sculptures life-sized."
+    },
+    "limestone animal sculptures from 13,000 BC",
+    "A human burial was found among the Magdalenian carvings of horses and bison"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The Wellcome picture M0015284 of a horse in high relief shows Cap Blanc.",
+   "The central horse of the frieze is 2.2 m long.",
+   "The sculptures are life-sized."
+  ]
+ },
+ {
+  "site_id": "28fbf63d-5ca4-45fd-a54e-7a660232b148",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "Looted tombs of high-status, possibly royal people were found in this ruined Maya city in Belize",
+    "one of them with painted glyphs",
+    "Its buildings include temples and a ball court"
+   ]
+  },
+  "picture": "missing",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": []
+ },
+ {
+  "site_id": "2981f5c9-7aa0-4ed2-bb1a-b5bb43ab1b75",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Gravel quarrying in 1972 uncovered massive masonry blocks by the River Tees",
+    "Piercebridge Roman Bridge, which once carried Dere Street across the river",
+    "guarded by a Roman fort"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": []
+ },
+ {
+  "site_id": "2a44dd94-7af2-4cee-9816-c54a2edafa9f",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": {
+   "status": "missing",
+   "detail": "The packet gives no date for the town, only an undated Latin inscription."
+  },
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "card": {
+   "claims": [
+    "A Dacian town in ancient Moesia",
+    "identified with today's Pelišat in northern Bulgaria",
+    {
+     "claim": "The ending -dava in its name was the Dacian word for a city, town or fortress",
+     "status": "unclear",
+     "why": "not_in_source",
+     "searched": [
+      "dava",
+      "fortress",
+      "city",
+      "word"
+     ],
+     "detail": "No line of the packet explains the ending -dava."
+    }
+   ]
+  },
+  "picture": "missing",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Giridava lay at Pelishat, near 43.34, 24.79.",
+   "The ending -dava meant city, town or fortress in Dacian.",
+   "A source dates Giridava."
+  ]
+ },
+ {
+  "site_id": "3329c7e1-5714-4e5f-b101-21c35f905e9e",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "The Iliad names a divine Crissa",
+    "perhaps the ruined town on a hill southwest of Delphi",
+    "where about 1,500 metres of Mycenaean walls, a gate and part of a semicircular tower survive"
+   ]
+  },
+  "picture": {
+   "status": "unclear",
+   "why": "not_the_site",
+   "seen": "a line plan of the wall circuit with the letters A to D",
+   "detail": "A plan of the site, not a view of it."
+  },
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The hill of Agios Georgios lies at 38.4713, 22.4689."
+  ]
+ },
+ {
+  "site_id": "34272ded-e2dd-47ab-b771-f3fc4a68b1bb",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Massive polygonal limestone blocks without mortar, held by their weight alone, form the walls of Amelia in Umbria",
+    {
+     "claim": "Scholars date the main phase between the late 4th and 3rd centuries BC",
+     "status": "unclear",
+     "why": "not_in_source",
+     "searched": [
+      "century",
+      "4th",
+      "fourth",
+      "third"
+     ],
+     "detail": "The packet only says that the walls may have been built after the mid-third century BC."
+    }
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The main phase of the walls of Amelia is dated between the late 4th and the 3rd century BC."
+  ]
+ },
+ {
+  "site_id": "37eecbe3-b8a7-45aa-bde5-7d063a68630e",
+  "identity": {
+   "status": "unclear",
+   "part": "article",
+   "quote": "As of 2021, it had a population of 24.",
+   "detail": "The article is about the living village and treats the ancient settlement in two sentences."
+  },
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "card": {
+   "claims": [
+    "Under water at Caska on Pag island",
+    "investigations revealed Roman vessels filled with rocks, three sewn boats and one mortise-and-tenon ship, deliberately sunk to form harbour structures"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The vessels of Caska are of Roman date and four in number."
+  ]
+ },
+ {
+  "site_id": "3d296ec1-adcb-43da-ae08-ffcdb378d4be",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "card": {
+   "claims": [
+    "Millennia of rain have grooved these three standing stones",
+    "In 2026, a study traced them to rocks about 11 miles west",
+    "a stone cross with their fingerprint may be a fourth"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The grooves were worn by rain."
+  ]
+ }
+]

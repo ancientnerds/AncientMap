@@ -1,0 +1,354 @@
+[
+ {
+  "site_id": "af8e0293-7e40-45db-986b-b2382e5bc272",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Carved columns, ornaments and pagan statues front this Nabataean tomb at Hegra",
+    "dated to 8 AD",
+    {
+     "claim": "one of the largest on site",
+     "status": "unclear",
+     "why": "not_in_source",
+     "searched": [
+      "largest",
+      "large",
+      "أكبر",
+      "كبيرة"
+     ],
+     "detail": "The sources speak of a large facade, none ranks the tomb among the largest at Hegra."
+    },
+    "Large and small graves lie in its chamber's floor and walls"
+   ]
+  },
+  "picture": "missing",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Is Qasr al-Sani one of the largest tombs of Hegra?",
+   "Do statues stand on the facade of Qasr al-Sani?"
+  ]
+ },
+ {
+  "site_id": "b3c4825c-79ff-48c7-bb38-015e73fc7ae2",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "The only Neolithic henge in West Yorkshire",
+    "with activity on the site from 3500 BC",
+    "Earlier circular monuments were built here before the henge itself took shape"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": []
+ },
+ {
+  "site_id": "b3f7a897-e4b1-4c2f-b7fd-c91efd9523ae",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3
+   ]
+  },
+  "card": {
+   "claims": [
+    "Goethe visited this cave three times",
+    "its largest chamber bears his name",
+    "Humans have used the place since the Stone Age",
+    "it is the oldest show cave in the country"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Which Stone Age finds come from Baumann's Cave (Palaeolithic?)"
+  ]
+ },
+ {
+  "site_id": "b5e251e7-b1d1-46d4-8bba-b02956ff13c9",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "Five friends slipped through a sinkhole into the Caves of Nerja",
+    "whose walls bear Paleolithic paintings",
+    "Prehistoric people came in 12 phases",
+    "for a time in seasonal turns with cave hyenas"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": []
+ },
+ {
+  "site_id": "ba2e3e1a-f3d0-4c41-9508-946ceced696a",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "card": {
+   "claims": [
+    "At this Chachapoya site near Purum Llaqta",
+    {
+     "claim": "archaeologists found a pair of silver ceremonial vessels in a house in 2014",
+     "status": "unclear",
+     "why": "not_in_source",
+     "searched": [
+      "silver",
+      "vessels",
+      "2014",
+      "plata"
+     ],
+     "detail": "No line of the packet tells of the silver vessels."
+    },
+    {
+     "claim": "They were probably buried between 1536 and 1580",
+     "status": "unclear",
+     "why": "not_in_source",
+     "searched": [
+      "1536",
+      "1580",
+      "buried"
+     ],
+     "detail": "No line of the packet dates the burial of the vessels."
+    }
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The pair of silver vessels (aquillas) from Purun Llacta de Soloco: found 2014, in a house, buried 1536-1580?",
+   "Where exactly is Purun Llacta de Soloco?"
+  ]
+ },
+ {
+  "site_id": "bae811ad-fc0c-4a2b-9f46-57d7d62d2cf8",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "Daggers, halberds and shield-like shapes are carved into this granite slab",
+    "The Bronze Age carvings are thought to have served religious purposes associated with warrior culture"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Is the site still neglected in 2026?"
+  ]
+ },
+ {
+  "site_id": "bbb154a9-15fc-4c3a-b0ca-8b46a26a3af7",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Part of Khafre's pyramid complex at Giza",
+    "this temple stands at the end of the causeway near the Great Sphinx",
+    "is among the best preserved of the Old Kingdom"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": []
+ },
+ {
+  "site_id": "bd8def7d-14df-4ba8-902f-a2ba0d93fdd6",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "At the edge of a wood in Gloucestershire lies the Neolithic Nympsfield Long Barrow",
+    "its chambers open to view",
+    "A stone cist in the northern chamber held the remains of one or more children"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Wikipedia gives about 2800 BC; what do the excavation and radiocarbon dates say?"
+  ]
+ },
+ {
+  "site_id": "c1980a31-6a2b-4e83-ad99-8f36b6036ff2",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": {
+   "status": "unclear",
+   "quote": "Siècle de campagne principale de construction Néolithique",
+   "detail": "The packet dates the graves only by the word Neolithic, nothing puts them before 4500 BC."
+  },
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "A group of megalithic passage graves on a small natural hill",
+    "Excavations here yielded pottery fragments, a polished axe, an arrowhead and flint pieces"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "When were the passage graves of Mané-Bras built?"
+  ]
+ },
+ {
+  "site_id": "c34f1705-3a2e-490a-875c-8ece315c36c1",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3
+   ]
+  },
+  "card": {
+   "claims": [
+    "An Inca rest station between Sayaqmarka and Phuyupatamarka on the trail to Machu Picchu",
+    "It serviced travellers on the empire's mountain highway"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Is Qunchamarka a tambo (rest station)?"
+  ]
+ }
+]

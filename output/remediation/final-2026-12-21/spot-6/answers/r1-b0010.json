@@ -1,0 +1,351 @@
+[
+ {
+  "site_id": "a80f19c6-ffde-4350-b122-095a4ef5c97a",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Near Tarquinia",
+    "two bulls painted on one of its frescoes gave the Tomb of the Bulls its name",
+    "its explicit sexual scenes remain relatively rare examples in Etruscan art"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The tomb was discovered in 1892",
+   "It is the earliest tomb with complex frescoes in the necropolis"
+  ]
+ },
+ {
+  "site_id": "c2f1098e-8939-4ed4-abe3-61b70bd073b3",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "card": {
+   "claims": [
+    "In Epping Forest lie the remains of Ambresbury Banks",
+    "an Iron Age hill fort",
+    "enclosing roughly 5 hectares",
+    "In 1971 a metal detector turned up 2 Iron Age gold coins near its banks"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The hillfort was built around 500 BC",
+   "The first dig of 1881 was directed by Pitt Rivers for the Essex Field Club"
+  ]
+ },
+ {
+  "site_id": "c40df04b-563c-45b1-80db-82e646445531",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "card": {
+   "claims": [
+    "On the crest of the Berkshire Downs",
+    "a dig in 1871 found a cist grave walled with flint on the south side of the Segsbury Camp rampart",
+    "Finds included a shield boss and human bones"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Occupation of the hillfort between the 6th and 2nd centuries BC",
+   "Phené dug the cist grave in 1871"
+  ]
+ },
+ {
+  "site_id": "c5c4cc93-5ab1-40f1-8b8f-b42255fea0c5",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Sanctuary of Angitia, a goddess venerated by the Marsi",
+    "Lucus Angitiae reveals two temples",
+    "an Italic one of two cellas and a Roman one of three rooms",
+    "among Doric columns and burials"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The Italic temple has two cellas and the Roman one three rooms",
+   "The sanctuary dates to the 3rd century BC"
+  ]
+ },
+ {
+  "site_id": "ccb5fcce-35d3-463a-bb98-0cfc09918465",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "The Castro of Cidadelhe crowns an isolated rural hilltop in Mesão Frio",
+    "a fortified settlement of a proto-historic nature",
+    "later occupied by Roman and Medieval residents"
+   ]
+  },
+  "picture": {
+   "status": "missing",
+   "detail": "The record has no picture."
+  },
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The dating to the 9th-8th century BC of the cited article is about Cidadelhe in Mesão Frio and not another place"
+  ]
+ },
+ {
+  "site_id": "ccf92317-4881-4850-a573-4ccd961772d5",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Between Avebury and Stonehenge lies Marden Henge",
+    "the largest Neolithic henge found to date in the United Kingdom",
+    "where a 1776 record told of a mound approximately 30 feet tall"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Marden Henge is the largest henge in the United Kingdom",
+   "The scheduling dates from 1953"
+  ]
+ },
+ {
+  "site_id": "d2db72cb-3a9d-429f-98ad-e56925fcdc43",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "card": {
+   "claims": [
+    "On a cliff top near St Just",
+    "Ballowall Barrow is 72 feet in diameter",
+    "a central domed structure ringed by an outer cairn",
+    "It was discovered under mining debris and first excavated in 1878"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The barrow is 72 feet (22 m) in diameter",
+   "Borlase excavated it in 1878"
+  ]
+ },
+ {
+  "site_id": "daa573cd-8f9f-4ce7-b141-1652889a2661",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "card": {
+   "claims": [
+    "The main altar of the Temple of Apollo at Delphi",
+    "the Altar of the Chians is limestone clad in bluish marble slabs",
+    "an inscription on its crowning names its donors: the people of Chios"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The promanteia inscription is on the right part of the euthynteria",
+   "The altar's core is limestone and its cladding bluish marble",
+   "The date of the altar lies between 500 BC and AD 1"
+  ]
+ },
+ {
+  "site_id": "e1037d75-2eb6-4076-b28c-86f8159320ab",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "card": {
+   "claims": [
+    "On a promontory between the River Dart and the Holy Brook",
+    "the Iron Age rampart and ditch of Hembury Castle enclose a later motte",
+    "its old ramparts perhaps reused as an outer bailey"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The fort covers about seven acres",
+   "The motte is of the 11th or 12th century"
+  ]
+ },
+ {
+  "site_id": "fffb6208-b675-47ff-8a0b-4d11f455b0ff",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ]
+  },
+  "card": {
+   "claims": [
+    "On a ridge above Chaldon Herring lie the Five Marys, Bronze Age barrows",
+    "In two of them, deep chalk-cut graves held men in a sitting position, stag antlers laid over each shoulder"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The Duchess of Berry excavated two of the barrows before 1866",
+   "The largest barrow is 3.3 m high",
+   "All but one were damaged by antiquarian excavation"
+  ]
+ }
+]

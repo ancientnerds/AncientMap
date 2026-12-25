@@ -1,0 +1,343 @@
+[
+ {
+  "site_id": "6d16aa73-aa0a-4c85-bb33-79b2bb01c0ef",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Raised on a platform",
+    "presumably to keep it dry",
+    "the Carsington Roman Villa had underfloor heating",
+    "hearths that may have been used for lead production",
+    "A reservoir now covers the site"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The point lies under Carsington Water at the junction of Scow Brook and Oldfield Brook"
+  ]
+ },
+ {
+  "site_id": "6f6cebaa-d125-4f80-8625-a9f7dfdf3864",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "A sandstone megalith from around 2600 BC",
+    "lying flat at Stonehenge's center",
+    "One study matched it to north-east Scotland",
+    "a later one judged that very unlikely and left its source unknown"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "A 2026 study judged an Orcadian Basin origin of the Altar Stone very unlikely"
+  ]
+ },
+ {
+  "site_id": "75fdea5d-2f5f-4191-81d4-096ddd468da5",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Cattle took shelter in this underground tomb after it had been emptied",
+    "A family or a small community used it in the Bronze Age",
+    "ships engraved on the wall could be that old or later"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The hypogeum of Torre del Ram dates to about 1700-1400 BC"
+  ]
+ },
+ {
+  "site_id": "761dfa49-30a6-4e09-a4c6-cb5294f3a98e",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3
+   ]
+  },
+  "card": {
+   "claims": [
+    "The Olmec left colossal heads",
+    "several of them are in this museum",
+    "It is part of a university",
+    "also houses artifacts of other Gulf Coast cultures, among them the Totonac and Huastec"
+   ]
+  },
+  "picture": {
+   "status": "unclear",
+   "why": "not_the_site",
+   "seen": "a seated greenstone Olmec figure holding a child, in a museum case",
+   "detail": "An exhibit, not the museum; the title does not name the museum."
+  },
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The Olmec figure Señor de las Limas is kept in the museum in Xalapa"
+  ]
+ },
+ {
+  "site_id": "76cfc1e7-19cc-48fc-a64b-b47f1767640a",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2
+   ]
+  },
+  "card": {
+   "claims": [
+    "Octopuses and hunting scenes decorate painted coffins found in this cemetery",
+    "The tombs date to about 1420-1190 BC",
+    "every one of their entrances faces east"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The Armeni cemetery has 232 tombs in use about 1420-1190 BC"
+  ]
+ },
+ {
+  "site_id": "78a48265-c951-4c65-b513-f39467b85d50",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "card": {
+   "claims": [
+    "Massive half-octagonal columns give this ruined earthen residence at Merv a corrugated look",
+    "It was perhaps a suburban palace for the governor",
+    "with a great hall on its upper floor"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The Great Kyz Kala was built in the 8th/9th century according to the recent excavations"
+  ]
+ },
+ {
+  "site_id": "8019f2d1-7e7d-4651-bc79-226f3f7458b0",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "North west of Dulverton",
+    "the Iron Age earthwork of Mounsey Castle forms an irregular triangle of 1.75 hectares",
+    "Legend tells that a stone here dropped from the Devil's apron"
+   ]
+  },
+  "picture": {
+   "status": "unclear",
+   "why": "not_the_site",
+   "seen": "an old printed plan of the earthwork Mounsey Castle beside the River Barle",
+   "detail": "A plan of this very site, not a view of its remains."
+  },
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The western entrance of Mounsey Castle is original"
+  ]
+ },
+ {
+  "site_id": "86cc95dc-f784-43c8-b31c-a68cade567c2",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "An Indus Valley civilization site at the mouth of the Hub River near Karachi",
+    "discovered by Abdur Rauf Khan",
+    "It probably served as an important port"
+   ]
+  },
+  "picture": {
+   "status": "missing",
+   "detail": "The record has no picture."
+  },
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Pir Shah Jurio lies on the eastern bank of the Hab River near 24.933, 66.750"
+  ]
+ },
+ {
+  "site_id": "8718faea-a442-445c-b369-c8572ec0be7e",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Excavations led by N.G. Majumdar in the 1930s",
+    "at this Indus Valley civilization site",
+    "near the bank of the Indus River",
+    "yielded a terracotta bull figurine"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Majumdar excavated Lohum Jo Daro in the 1930s",
+   "The Commons picture Lohum Jo Daro shows the mound near Piaro Goth, which the register calls only 2 m high"
+  ]
+ },
+ {
+  "site_id": "87d83a5b-d7a2-45dc-b8fd-1bed588bbeec",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Rock-cut caves near Junnar",
+    "parts of them almost inaccessible",
+    "An inscription of AD 124 records the gift of a hall and a cistern by Ayama, a minister of the ruler Nahapana"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The Bhimasankar caves at Junnar were cut in the 1st-2nd century AD"
+  ]
+ }
+]

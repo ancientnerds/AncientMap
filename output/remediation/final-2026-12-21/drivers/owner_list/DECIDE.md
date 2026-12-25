@@ -28,6 +28,18 @@ Ein kurzes Ja oder Nein je Zeile genügt.
 | {28e69878} | Neue Site, vollständig bis auf ein freies Bild. Ohne Bild wird eine neue Site nicht gezeigt. | Bild besorgen oder ohne Bild freigeben |
 | {2c2eaf7a} | Der Kartentext zählt die „triballischen Gräber“ als eigenen Fund. Es sind dieselben Hügel, die Dragoslav Srejović ausgegraben hat. Zwei Anläufe für einen neuen Text scheiterten knapp an der Kartenprüfung. | diesen Text einsetzen: „Amphorae here date, by radiocarbon, to the first half of the second millennium BC. By one account, a new culture from between the 5th and 3rd centuries BC lay concealed in two low mounds.“ |
 
+### Aus der letzten Stichprobe
+
+Die Stichprobe vom 25. Dezember ist bestanden (3 von 100 Sites mit Fehler, erlaubt waren 3). Danach durfte nichts mehr geschrieben werden, sonst hätte sie nicht mehr gegolten. Die drei Fehler stehen deshalb noch auf den Seiten. Ein Ja setzt die Korrektur ein.
+
+| Site | Was falsch ist | Vorschlag |
+| --- | --- | --- |
+| {af8e0293} | Der Kartentext nennt „heidnische Statuen“ an der Fassade. Das steht nur im arabischen Wikipedia-Artikel, ohne Beleg. Die Beschreibung der Gräber bei nabataea.net sagt ausdrücklich „lacks any statues or figures“. | Kartentext, erster Satz: „Pilasters and a triangular pediment frame the entrance of this Nabataean tomb at Hegra, dated to 8 AD, with one of the largest facades on site.“ |
+| {d48494e9} | Der Text sagt, der Tempel des Ares sei gefunden. Bekannt ist er nur aus beschrifteten Säulentrommeln. Die Fachzeitschrift Gephyra schreibt: „the exact location of the cult center of Ares … is unknown“. | Satzteil in der Beschreibung: „inscriptions attest a cult of the war god Ares, whose sanctuary has not been located“. Im Kartentext „with a cult of the war god Ares“ |
+| {d9543648} | Der Kartentext nennt 250 Bauten (so der englische Wikipedia-Artikel). Dorothy Popenoe hat 1936 „more than 500 buildings“ kartiert. | im Kartentext „more than 500 mapped buildings“ statt „250 registered structures“ |
+| {0c055192} | Unklar: Nach einem spanischen Blog war das Grab schon 1870 beschrieben, 1892 wurde zum ersten Mal gegraben. Als Bauzeit nennt er auch das späte 4. Jahrtausend v. Chr. Die Denkmalregister ließen unser Programm nicht zu. | „First excavated in 1892“ statt „Discovered in 1892“, die Bauzeit so lassen |
+| {a80b06cb} | Unklar: Der Kartentext datiert die Tierknochen auf rund 35.000 Jahre. Ein Aufsatz von 2024 nennt mehr als 50.000 bis 37.000 kalibrierte Jahre. | „between more than 50,000 and 37,000 years ago“ |
+
 ### Bessere Werte, die der Ablauf nicht selbst schreiben durfte
 
 Hier gibt es einen besseren Wert als den gespeicherten, aber die Quelle nennt ihn nur ungefähr, oder unsere Zitatprüfung kann die Stelle nicht lesen. Ein Ja setzt den Vorschlag ein.

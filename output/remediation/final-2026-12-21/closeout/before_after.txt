@@ -1,0 +1,14 @@
+before {"sites": 4866, "descriptions": 4543, "under_450": 1833, "median_length": 525, "cards": 4603, "cards_web_verified": 2794, "dated": 4324, "site_type": 4781, "source_link": 4820, "picture": 3918, "wikidata": 4507, "written_by": [["Claude Opus (Anthropic): anthropic/claude-opus-5-5 (Claude C", 2705], ["2026-03 enrichment chain (LLM; model per site not recorded)", 1800], ["None", 329], ["Claude Opus and Claude Sonnet (Anthropic): anthropic/claude-", 32]]}
+after  {"sites": 4822, "descriptions": 4803, "under_450": 505, "median_length": 689, "cards": 4813, "cards_web_verified": 4609, "dated": 4574, "site_type": 4811, "source_link": 4788, "picture": 3876, "wikidata": 4431, "written_by": [["Claude Opus (Anthropic): anthropic/claude-opus-5-6 (Claude C", 3591], ["Claude Opus (Anthropic): anthropic/claude-opus-5-5 (Claude C", 680], ["2026-03 enrichment chain (LLM; model per site not recorded)", 527], ["None", 20], ["Claude Opus and Claude Sonnet (Anthropic): anthropic/claude-", 4]]}
+new 36 gone 80
+changed description 3593
+changed card 3041
+changed name 224
+changed site_type 352
+changed period_name 608
+changed period_start 610
+changed source_url 251
+changed thumbnail_url 482
+changed country 3
+changed point 203
+changed anything 4235

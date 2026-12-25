@@ -1,0 +1,377 @@
+[
+ {
+  "site_id": "d26b2b27-e58b-438d-bdb1-8203b0c73549",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Royal burial complex of the Semirechye-Saka tribe",
+    "in the Altyn-Emel National Park",
+    "covering 2 square kilometres",
+    "The name \"Besshatyr\" means \"Five Tents\" in the local Turkic language"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The point 43.92278, 78.21056 lies on the Besshatyr mounds",
+   "The mounds begin in the 6th century BC or earlier, not only in the 5th"
+  ]
+ },
+ {
+  "site_id": "d3887b75-e839-48a9-ac9c-d24684bd0d91",
+  "identity": {
+   "status": "unclear",
+   "part": "article",
+   "quote": "is a village in the administrative district of Gmina Nowa Karczma, within Kościerzyna County",
+   "detail": "The article is about the living village and gives the ancient cemetery and the stronghold two sentences of its history section."
+  },
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": {
+   "status": "unclear",
+   "quote": "village in Pomeranian, Poland",
+   "detail": "The point is that of the modern village; no source places the stronghold or the cemetery."
+  },
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "A medieval stronghold at the Kashubian village of Skrzydłowo is a listed monument",
+    "as is an Iron Age flat cemetery under the name of Skrzydłówko",
+    "a place in the same village district"
+   ]
+  },
+  "picture": {
+   "status": "wrong",
+   "why": "not_the_site",
+   "seen": "a modern wayside crucifix with ribbons and flowers beside a farm gate",
+   "quote": "there is a cemetery from the Iron Age in the village, now an archaeological site",
+   "detail": "A modern roadside cross in the village, not the cemetery or the stronghold."
+  },
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The Iron Age cemetery of Skrzydłówko dates from before 500 BC",
+   "The stronghold and the cemetery lie within about 1 km of the point"
+  ]
+ },
+ {
+  "site_id": "d48494e9-7b90-40ce-816d-4aa39a43ba59",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "An ancient city about 40 km southeast of İzmir",
+    "with a temple of the war god Ares",
+    "In its theatre, archaeologists discovered a Hellenistic marble seat of honour with griffins"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The temple of Ares at Metropolis has really been located, not only inferred from inscriptions",
+   "The seat of honour with griffins stands in the İzmir museum"
+  ]
+ },
+ {
+  "site_id": "d48e920c-f57c-4f20-8bdf-df646d31029b",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "White Tura limestone once clad the smooth sides of this pyramid",
+    "Much of it was taken for buildings in the Middle Ages",
+    "the stone laid bare has the colour the pyramid is named for"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The casing of the Red Pyramid was white Tura limestone, taken in the Middle Ages for Cairo"
+  ]
+ },
+ {
+  "site_id": "d9543648-1f50-4614-b33e-398edff7d7d6",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "In the Comayagua valley of central Honduras",
+    "the Lenca site of Tenampua",
+    "has 250 registered structures",
+    "a ball court",
+    "a fortress with stepped pyramidal buildings 6 to 12 meters high"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Tenampua has 250 registered structures (other surveys may count more)",
+   "Popenoe's Great Wall of Tenampua is the wall in the picture"
+  ]
+ },
+ {
+  "site_id": "dfd4d30e-1a29-4917-9626-787b823d7748",
+  "identity": {
+   "status": "unclear",
+   "part": "article",
+   "quote": "is a commune in the Alpes-de-Haute-Provence department in the Provence-Alpes-Côte d'Azur region in Southeastern France",
+   "detail": "The article is about the living town and treats the ancient oppidum and Salinae in one section."
+  },
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Upstream of the Gorges du Verdon",
+    "Castellane keeps traces of Neolithic nomads dating back to 6000 BC",
+    "Later, the Suetrii built an oppidum named Ducelia",
+    "sold salt from nearby springs"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Salinae of the Suetrii is Castellane",
+   "The oppidum of the Suetrii was named Ducelia"
+  ]
+ },
+ {
+  "site_id": "e3330c2d-88f8-4101-88f0-4b174cb1bbf8",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "card": {
+   "claims": [
+    "Near the Carrión",
+    "La Olmeda Roman Villa set its rooms around a garden courtyard with four mosaic galleries",
+    "In the reception hall a mosaic pictures the legend of Ulysses and Achilles"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The hunting mosaic in the picture is that of La Olmeda",
+   "The octagonal and square towers stood at the corners"
+  ]
+ },
+ {
+  "site_id": "e4b003f4-3f62-4689-9af9-4b7f120614af",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": {
+   "status": "missing",
+   "detail": "No source dates the beginning of the town; it is only attested in Ptolemy's Geography, which records the knowledge of the 2nd century."
+  },
+  "location": {
+   "status": "unclear",
+   "quote": "De exakte Positschoon blivt so unseker.",
+   "detail": "The point is the centre of modern Essen, one of several proposals for a town whose place is unknown."
+  },
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Ptolemy gave this ancient town coordinates",
+    "yet its exact position remains uncertain",
+    "Copyists may have introduced errors",
+    "researchers have placed the town near Essen or near Arnhem"
+   ]
+  },
+  "picture": {
+   "status": "missing"
+  },
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Navalia is placed at Essen by the 2010 study of Ptolemy's map",
+   "Gysseling placed Navalia at Vechten",
+   "Steinborn and Opitz placed it near Arnhem"
+  ]
+ },
+ {
+  "site_id": "e59e7ff4-2392-4365-ab67-2b7fc0d90472",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "card": {
+   "claims": [
+    "When the funerary slab was lifted, a large offering still sat in place",
+    "The slab lay in the lower chamber of a tomb",
+    "whose remains, covered in cinnabar and hematite, were a woman's"
+   ]
+  },
+  "picture": {
+   "status": "missing"
+  },
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The burial slab stood in the lower chamber",
+   "The point lies on the Acropolis of Copán"
+  ]
+ },
+ {
+  "site_id": "e9f1550f-44ab-4661-b362-0abdb4f33e74",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Inside a large tumulus near Le Pouget",
+    "the Gallardet Dolmen hides a 12 metre long alley",
+    "Its entrance is likened to an oven door",
+    "three large capstones cover its main chamber"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The dolmen is dated 3500 to 2800 BC",
+   "Three capstones cover the chamber"
+  ]
+ }
+]

@@ -3,7 +3,16 @@
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
 
-## Now (2026-12-24 23:35 UTC): the last site (Ljuljaci), then close-out and spot check 6
+## Done (2026-12-25 00:55 UTC): spot check 6 passed, nothing open
+
+- **Written since 23:35** with 0 deviations: text `wn-2026-12-24-ah` (Ljuljaci; `-ag` was not written, it named a wrong author), cards `wb-shorts-v4i-2026-12-25` (Noin-Ula, Giant's Ring), card_stats. The last write ended at 00:22:55.
+- **Close-out** `2026-12-24g`/`-h`: 4,822 sites in the export, 0 differing. Evidence audit: 0 closings without proof. IndexNow: the 36 new pages and the hub accepted.
+- **Spot check 6** (seed 6, 00:29:55 UTC): 3 errors, 4 unclear, passed (entry in `GOAL_2026-12-21.md` section 0, point 4). No production write since, and none before the owner answers.
+- **Owner list**: `OWNER_LIST_2026-12-21.md` (529 sites), written by `drivers/owner_list/build.py`. Known errors that still stand on the pages: Al Sanea Tomb, Metropolis Antik Kenti, Tenampua (corrected wording in the list).
+- **Cleaned up**: `C:/tmp/{new,lang,geo5,...}`, 28 harvest copies, 552 packet folders, 15 snapshots. Kept: the recorded answers under `output/remediation/handoff` (about 4.2 GB, the proof of who answered what).
+- **Next**: the owner's answers to the list. A repair takes the usual lanes (texts `wn-2026-12-25-a`, cards `wb-shorts-v4j-2026-12-25`, fields `2026-12-25a`), then a close-out `2026-12-25a`/`-b`.
+
+## Earlier (2026-12-24 23:35 UTC): the last site (Ljuljaci), then close-out and spot check 6
 
 - **Written since 22:30** with 0 deviations: cards `wb-shorts-v4f` and `-v4g` (5), texts `wn-2026-12-24-ae-r1` and `-af` (4), fields `2026-12-24l` (55 sites) and `2026-12-24m` (9, with the points of Sidi Said and Chama).
   Closed without a write: 92 points (confirmed, no source, or owner list with a proposal). The word table reads "Kupfersteinzeit" and "spätkeltisch" now (`period_words.py`, tests).

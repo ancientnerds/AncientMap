@@ -1,0 +1,352 @@
+[
+ {
+  "site_id": "4bde4866-94ec-41c2-a7c5-d38e3a2280ea",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3
+   ]
+  },
+  "card": {
+   "claims": [
+    "A man's upper arm bone from these caves has been tied to the Aurignacian culture",
+    "The bone is 35,000 years old",
+    "the caves lie in a limestone cliff above a river"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Goyet Caves lie about 15 m above the Samson"
+  ]
+ },
+ {
+  "site_id": "54e2461b-5a65-4da6-9e73-10b14a813736",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": {
+   "status": "unclear",
+   "detail": "The packet only calls it an archaeological site on a mountain top; nothing in it speaks of a settlement."
+  },
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "On the summit of a mountain that shares its name",
+    "about 4,000 m up in the Cusco Region",
+    "lies Mullu Q'awa, an archaeological site",
+    "declared a National Cultural Heritage in 2010"
+   ]
+  },
+  "picture": {
+   "status": "missing",
+   "detail": "The entry has no picture."
+  },
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Mullu Q'awa (Molloqhawa, Espinar) is a settlement",
+   "The ministry's Muyuqhawa monument is this site in Alto Pichigua",
+   "The mountain top is about 4,000 m high"
+  ]
+ },
+ {
+  "site_id": "58aaa531-5cb7-409c-b0a4-755faf668c9e",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "In Lima, Huaca Huantinamarca",
+    "an Ichma culture site",
+    "built in at least two phases",
+    "may have served as the main seat of a community",
+    "Some of the finds show Chancay and Chimu influence"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Huaca Huantinamarca was built around the 15th century"
+  ]
+ },
+ {
+  "site_id": "590d3dff-ec5a-4328-a0d9-5baf03686be0",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": {
+   "status": "missing",
+   "detail": "The field is empty and nothing in the packet dates the building of the ahu."
+  },
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "card": {
+   "claims": [
+    "At Ahu Tongariki, the largest ahu on Easter Island",
+    "fifteen restored moai",
+    "all face sunset during the winter solstice",
+    "one weighing eighty-six tonnes, the heaviest ever erected on the island"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The moai of Tongariki face sunset at the winter solstice, not the summer solstice",
+   "When Ahu Tongariki was built",
+   "The heaviest moai of Tongariki weighs 86 tonnes"
+  ]
+ },
+ {
+  "site_id": "6d2b0b49-565b-41ed-8763-aa0f35d7c627",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ]
+  },
+  "card": {
+   "claims": [
+    "Buried beneath later constructions",
+    "the Roman Theatre of Caesaraugusta",
+    "106 meters across",
+    "one of the largest in Roman Hispania",
+    "stayed hidden until excavations in the 1970s"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The theatre of Zaragoza stands at 41.6522, -0.8777, 520 m from our point"
+  ]
+ },
+ {
+  "site_id": "749c6264-126b-4aca-ab5d-219cee168da3",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "On a ridge near Tickenham",
+    "the Iron Age hill fort of Cadbury Camp",
+    "yielded a bronze spear or axe head",
+    "likely first used in the Bronze Age",
+    "it was probably still occupied in the Roman era"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Cadbury Camp was probably built by the Dobunni"
+  ]
+ },
+ {
+  "site_id": "8126681d-e2a2-49f2-ab9a-4695c751ce23",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "On the eastern shore of Lake Umayo",
+    "stand the chullpas of Sillustani",
+    "funerary towers built by highland societies",
+    "mausoleums for high-ranking individuals and groups linked by lineage"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Sillustani is about 31 km from the city of Puno",
+   "Sillustani is on the eastern shore of Lake Umayo"
+  ]
+ },
+ {
+  "site_id": "8de309a1-1291-4878-8f63-694b2276b934",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "The grand facade of the Roman Theatre of Orange measures 103 meters long and 37 meters high",
+    "The walls show a fire destroyed its roof",
+    "an official edict closed the theatre in AD 391"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The theatre of Orange was closed by edict in AD 391"
+  ]
+ },
+ {
+  "site_id": "93370dfd-9467-4c8b-9dc7-dca5faa812ac",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "Pagoda-like stalagmites, sinter waterfalls and straw stalactites fill Jasov Cave",
+    "in the Slovak Karst",
+    "a UNESCO World Heritage cave",
+    "Paleolithic, Neolithic and Hallstatt finds were made"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Paleolithic finds were made in Jasov Cave"
+  ]
+ },
+ {
+  "site_id": "a71bf02d-0df6-4b15-8436-be73a43950f4",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Built in the time of Augustus",
+    "the Roman Theatre of Tarraco",
+    "yielded materials for new buildings after a fire in the 3rd century",
+    "Today only the first five rows of seating remain intact"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The theatre of Tarraco went out of use at the end of the 2nd century"
+  ]
+ }
+]

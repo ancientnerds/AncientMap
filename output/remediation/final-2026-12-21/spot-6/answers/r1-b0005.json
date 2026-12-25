@@ -1,0 +1,341 @@
+[
+ {
+  "site_id": "8a8f5011-1b32-4b49-b7bd-afd2a0ca81f5",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "The Hamangia culture first settled this island in a lagoon beside the Black Sea",
+    "settlement lasted for thousands of years",
+    "Large houses were rebuilt over generations to a repeated plan"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Whether the Hamangia people settled the island itself first or the lake's western shore"
+  ]
+ },
+ {
+  "site_id": "944099e9-5dfb-435f-a1a2-0c87eb4660be",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "Its name means both Church of the Troll and Church of Sorcery",
+    "Troldkirken, a long barrow built by the Funnelbeaker culture around 3500 BC",
+    "marked out by 47 megaliths",
+    "with a dolmen on top"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "47 kerbstones around the barrow"
+  ]
+ },
+ {
+  "site_id": "9d6d7ffa-cd80-481b-8b57-9ad7d0042776",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2
+   ]
+  },
+  "card": {
+   "claims": [
+    "The Histri tribe had its political capital in this ancient fortified hill town",
+    "That was before Roman times",
+    "the remains revealed there include defensive walls and Roman-era structures"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Settlement at Nesactium began within 1500-500 BC"
+  ]
+ },
+ {
+  "site_id": "9f230ad4-cb35-4ba9-8552-ba1e4b4fae40",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "card": {
+   "claims": [
+    "The earliest known multiple arch dam",
+    "built around the 1st century AD for irrigation",
+    "Part of its 5.6-metre-high Roman wall is a series of arches that lean against buttresses"
+   ]
+  },
+  "picture": {
+   "status": "missing",
+   "detail": "The page shows no picture."
+  },
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The Esparragalejo dam is the earliest known multiple arch dam",
+   "The dam served irrigation"
+  ]
+ },
+ {
+  "site_id": "9f99919a-d5d6-4384-994b-704ece327ab6",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "In the territory of Prosymna, a town of ancient Argolis, stood the celebrated temple of Hera",
+    "People lived here since the Neolithic",
+    "in 1878 a Mycenaean beehive tomb came to light"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The tholos tomb at Prosymna was found in 1878 by Stamatakis",
+   "The picture 'Prosymna Tholos 4' shows the tholos near the Argive Heraion"
+  ]
+ },
+ {
+  "site_id": "9fe61c60-5565-4dfd-99c8-3b51f0396dfd",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Known locally as the Palace of the Queen of Sheba",
+    "this ruined Aksumite mansion in Axum had a double staircase to its entrance",
+    "Its excavator called it a château of one of the elite"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The Dungur building dates from the 7th century and not from before 500 AD"
+  ]
+ },
+ {
+  "site_id": "a4bfb021-8b30-4a2c-8d13-ed70b474ab0f",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Iron Age Scythian fortified settlement of the 7th-6th century BC",
+    "covering over 100 hectares",
+    "It is one of the largest Scythian sites between the Dniester and Dnieper rivers"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The hillfort covers over 100 hectares",
+   "The Trypillia settlement on the hillfort"
+  ]
+ },
+ {
+  "site_id": "a597e522-3aeb-4680-bb33-44b2502f8579",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": {
+   "status": "unclear",
+   "quote": "5500 – 2750 BCE · Ukraine",
+   "detail": "The packet dates only the whole Trypillia culture, which spans several bands, and not this settlement."
+  },
+  "location": "ok",
+  "source_url": {
+   "status": "missing",
+   "detail": "The record links no source page."
+  },
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "Copper Age settlement of the Trypillia culture in central Ukraine",
+    "According to one account it covers up to 100 hectares",
+    "with its houses set out in a circle"
+   ]
+  },
+  "picture": {
+   "status": "missing",
+   "detail": "The page shows no picture."
+  },
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The Trypillia settlement of Ksaverove dates between 4500 and 3000 BC",
+   "The point 49.19455, 31.51810 lies at the village of Ksaverove"
+  ]
+ },
+ {
+  "site_id": "a80b06cb-b249-4f98-b9dd-e4bede83b2db",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "Named after M. J. Picken, who found teeth in badger-disturbed earth",
+    "this Mendip Hills cave held remains of hyena, lion, mammoth and woolly rhinoceros from approximately 35,000 BP"
+   ]
+  },
+  "picture": {
+   "status": "missing",
+   "detail": "The page shows no picture."
+  },
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The fauna of Picken's Hole dates from approximately 35,000 BP"
+  ]
+ },
+ {
+  "site_id": "ac46cdfd-877f-47d4-8403-90d21983364f",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "Once called Cecropia after the legendary serpent-man Cecrops",
+    "the Acropolis of Athens rises on a rocky outcrop",
+    "where Pericles coordinated the building of the Parthenon and the Propylaea"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The first habitation on the Acropolis hill lies in the 4th millennium BC"
+  ]
+ }
+]

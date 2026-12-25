@@ -1,0 +1,356 @@
+[
+ {
+  "site_id": "ea95860c-6226-406e-b606-4d8ee4e8f6a3",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3
+   ]
+  },
+  "card": {
+   "claims": [
+    "Deer stones from 1200-700 BC",
+    "west of Murun in Mongolia",
+    "One, 256 cm tall, shows a human face",
+    "with ring ornaments in pierced ears",
+    "an open mouth that suggests a shamanic song or chant"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The point 49.65547, 99.92942 is that of the Uushigiin Uvur deer stones",
+   "Stone 14 at Uushigiin Uvur is 256 cm tall"
+  ]
+ },
+ {
+  "site_id": "f177368d-855d-4e9e-824a-647213ffccc4",
+  "identity": {
+   "status": "unclear",
+   "part": "article",
+   "quote": "There is some archeological interest of the area because of finding site from Stone Age and Roman Empire",
+   "detail": "The article is about the living village and treats its ancient finds in one sentence only."
+  },
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "card": {
+   "claims": [
+    "This small village in inland Dalmatia",
+    "lies between the mountain Svilaja and Peruća Lake",
+    "The area has finds from the Stone Age and the Roman Empire",
+    "remains of an early Christian church"
+   ]
+  },
+  "picture": "missing",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Which Stone Age finds are known from Otišić",
+   "The bronze sword came from a cave near Otišić"
+  ]
+ },
+ {
+  "site_id": "f31a9f3d-cf05-4d57-8e67-7c747035df86",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "In Mérida",
+    "the granite Albarregas Roman bridge",
+    "carries the Vía de la Plata across the river Albarregas",
+    "a tributary of the Guadiana",
+    "parallel to the nearby Acueducto de los Milagros"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The Albarregas bridge was built under Augustus",
+   "The bridge continues the cardo maximus"
+  ]
+ },
+ {
+  "site_id": "f5893102-13b9-44a0-bc87-8348f7da115c",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "About 70% of the bronze finds at this fort are weapons",
+    "A sandstone wall here probably burned down during a battle",
+    "the fort was later expanded into a strong hillfort"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The Heunischenburg began in the 10th century BC",
+   "About 70% of the bronze finds are weapons"
+  ]
+ },
+ {
+  "site_id": "fa363304-5e02-42f3-b0f6-f38e44c57ebd",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "Named after ancient surgical instruments found inside",
+    "this Pompeii house has a sturdy ashlar facade of Sarno stone",
+    "Modest in size but built to last"
+   ]
+  },
+  "picture": {
+   "status": "unclear",
+   "why": "not_the_site",
+   "seen": "a wall painting of a seated woman painter with onlookers",
+   "detail": "The title names a painting from the house kept in the Naples museum (MAN), not the house itself."
+  },
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The painting of the paintress comes from the House of the Surgeon",
+   "The house was excavated in 1770"
+  ]
+ },
+ {
+  "site_id": "fae3bb4b-85fb-427a-a896-f32f4a2aa69c",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "card": {
+   "claims": [
+    "The devil and a giant threw these stones here in a contest, or so a legend tells",
+    "A burial mound here, excavated in 1931",
+    "held the burnt remains of a person in an urn",
+    "under a cover of oak"
+   ]
+  },
+  "picture": "missing",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The cremation urn with the oak cover is the one from the barrow Gray dug in 1931",
+   "The barrow group was built around 2000 BC"
+  ]
+ },
+ {
+  "site_id": "ff55d038-92b0-4fad-9973-96cab63ec8db",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "card": {
+   "claims": [
+    "A sphinx brought from Egypt stands before the Temple of Jupiter",
+    "in Diocletian's Palace",
+    "When the emperor unexpectedly abdicated in 305, work stopped",
+    "leaving parts of the temple unfinished"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The dedication to Jupiter or Janus is disputed",
+   "The statue of St. John the Baptist is by Ivan Meštrović"
+  ]
+ },
+ {
+  "site_id": "09100b6c-e7a9-4332-afca-8d5c44e31015",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "Isis, Aphrodite, Poseidon and Pan were among gods with cults at this ancient port",
+    "It was one of two ports of an inland city-state",
+    "massive Roman breakwaters enclosed its harbour"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Kenchreai was settled before 500 BC",
+   "The harbour was dug in 1962-1969 under Robert Scranton"
+  ]
+ },
+ {
+  "site_id": "255f657f-15e7-4eee-b9d9-7a30ce68d130",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "card": {
+   "claims": [
+    "Two aqueducts gave this Roman fort a copious water supply",
+    "One was fed from an impounded source to the west",
+    "the fort was built on high ground with clear views around the site"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "The picture geograph 344015 shows a wall of the Lanchester fort",
+   "The fort had two aqueducts, one fed from a dam"
+  ]
+ },
+ {
+  "site_id": "2726f1bb-9af6-4f23-af79-fc0f789a5ddc",
+  "identity": "ok",
+  "name": "ok",
+  "site_type": "ok",
+  "period": "ok",
+  "location": "ok",
+  "source_url": "ok",
+  "description": {
+   "coherent": true,
+   "sentences": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "card": {
+   "claims": [
+    "A change of plan put this stone fort on Hadrian's Wall around AD 124",
+    "a turret was demolished to make way for it",
+    "at the end of a mile-long crag",
+    "By 409 AD the Romans had withdrawn"
+   ]
+  },
+  "picture": "ok",
+  "duplicate": "none",
+  "scope": "in",
+  "needs_web": [
+   "Turret 36B lay under the fort of Housesteads",
+   "The fort was built around AD 124"
+  ]
+ }
+]
