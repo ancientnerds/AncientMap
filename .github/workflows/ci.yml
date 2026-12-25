@@ -211,11 +211,15 @@ jobs:
       - name: Install pip-audit
         run: pip install pip-audit
 
+      # CVE-2026-137940 (Pillow, all versions up to 13.0.0): ImageMath crashes the process on
+      # INT32_MIN / -1. No fixed release exists and nothing here uses ImageMath. Named exception
+      # by the owner's decision of 2026-12-25: raise the Pillow pin and drop the three flags as
+      # soon as a fixed Pillow is out.
       - name: Scan Python dependencies
         run: |
-          pip-audit -r requirements.txt
-          pip-audit -r requirements-api.txt --ignore-vuln CVE-2026-25990  # Pillow CVE — blocked by fastembed<12 pin
-          pip-audit -r requirements.lyra.txt
+          pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
+          pip-audit -r requirements-api.txt --ignore-vuln CVE-2026-137940 --ignore-vuln CVE-2026-25990  # Pillow CVE — blocked by fastembed<12 pin
+          pip-audit -r requirements.lyra.txt --ignore-vuln CVE-2026-137940
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

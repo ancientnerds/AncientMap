@@ -10,6 +10,8 @@ Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
   (workflow `changed-pages-check`); what stood is waves `-d` and `-e`, the text of Lakkos and the cards after it. Files: `final-2026-12-21/owner-yes/`, drivers `drivers/owner_yes/`.
 - **Undo**: wave `2026-12-25a` refuses its own rollback while the text of Brentoni (`wn-2026-12-25-b`) stands: undo the text first.
 - **Spot check**: none was drawn after these writes; `goal_status.py` says so ("vor dem letzten Produktionswrite gezogen"). The 89 changed pages were read in full instead.
+- **Deploy**: the first push to `main` (`665689f`) did not deploy, its CI was red on Linux only: psutil missing in a test, pypdf CVE-2026-150312, then a race in the page client's test and Pillow's CVE-2026-137940.
+  The first three are fixed; the Pillow advisory has no fixed release and is excepted by name in `ci.yml` (owner's yes, 25 December). Lesson: dispatch CI on the work branch (it never deploys there) before pushing `main`.
 - **Open**: section 1 of `OWNER_LIST_2026-12-21.md` (Caer Caradoc on Wikidata, Longyou Grottoes, 125 pictures the owner linked, 13 points nobody prints).
 
 ## Done (2026-12-25 00:55 UTC): spot check 6 passed, nothing open

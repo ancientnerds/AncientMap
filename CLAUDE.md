@@ -445,8 +445,10 @@ Local equivalents of the CI gates: `ruff check api/ pipeline/`, `lint-imports`,
 Installed on the dev machine (2026-09-20), so these CI gates are locally verifiable there:
 `gitleaks git . --config .gitleaks.toml --gitleaks-ignore-path .gitleaksignore` (~1.5 min, full
 history), `pip-audit -r requirements.txt` (likewise for `requirements-api.txt` and
-`requirements.lyra.txt`) with `--ignore-vuln CVE-2026-25990`, and the container config scan — trivy
-only sees copies of the Dockerfiles and the compose file, never the repo tree:
+`requirements.lyra.txt`) with `--ignore-vuln CVE-2026-25990 --ignore-vuln CVE-2026-137940` (the second is
+Pillow's ImageMath crash without a fixed release, excepted by the owner on 2026-12-25; drop the flag in
+`ci.yml` and raise the pin once a fixed Pillow is out), and the container config scan — trivy only sees
+copies of the Dockerfiles and the compose file, never the repo tree:
 
 ```bash
 mkdir -p /tmp/dockerscan && cp Dockerfile* docker-compose.yml /tmp/dockerscan/
