@@ -652,7 +652,7 @@ Zwei unabhängige Prüfer konnten sich nicht belegbar auf einen Ort einigen. Sol
 Hier hat die Suche nichts Belegbares ergeben, die Felder bleiben leer oder unverändert:
 
 - Bild: 917
-- Datierung: 292
+- Datierung: 295
 - Punkt: 63
 - Quellenlink: 31
 - Beschreibung: 23
