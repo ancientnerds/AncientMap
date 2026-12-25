@@ -1,0 +1,666 @@
+[
+ {
+  "site_id": "348770cd-a3a2-4b6e-83f7-bd5f5d699022",
+  "page": {
+   "name": "Barnenez",
+   "country": "France",
+   "lat": 48.66764876911608,
+   "lon": -3.8586218317820107,
+   "type": "Cairn",
+   "start": -4300,
+   "period": "4500 - 3000 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Barnenez",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/348770cd/Barnenez_front2.webp",
+   "description": "The Cairn of Barnenez is a dry-stone burial monument overlooking the Morlaix inlet at Plouezoc'h in Brittany, France [1] [2]. Eleven passage graves lie roughly side by side in the mound, with passages that open towards the south [1] [3]. The cairn consists of two distinct parts, built of stone of different origin and colour [1] [3]. Building went on in several phases, debated by archaeologists, in the fifth millennium BC [1] [3]. Axes, bows and a repeated U-shaped sign are among the symbols engraved in several chambers and passages [2]. In the 1950s a quarry dug into the mound and laid open some of the burial chambers [1] [2]. The archaeologist Pierre-Roland Giot had the quarrying stopped and pressed for a rescue excavation [1].",
+   "card": "On a Breton peninsula rises Barnenez, a Neolithic cairn 72 m long and over 8 m high. Separate passages lead to its 11 chambers, several engraved with symbols.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Barnenez"
+    ],
+    [
+     "wikidata_qid",
+     "Q808456"
+    ]
+   ],
+   "names": [
+    [
+     "Barnenez",
+     "label"
+    ],
+    [
+     "Cairn de Barnenez",
+     "wikidata_alias"
+    ],
+    [
+     "Cairn van Barnenez",
+     "wikidata_alias"
+    ],
+    [
+     "parthénon de la préhistoire",
+     "wikidata_alias"
+    ],
+    [
+     "Μπαρνενές",
+     "wikidata_alias"
+    ],
+    [
+     "Барнене",
+     "wikidata_alias"
+    ],
+    [
+     "Барненес",
+     "wikidata_alias"
+    ],
+    [
+     "바르네네즈",
+     "wikidata_alias"
+    ],
+    [
+     "Barnenezgravdyssen",
+     "wikipedia_title"
+    ],
+    [
+     "Cairn von Barnenez",
+     "wikipedia_title"
+    ],
+    [
+     "Karn Barnenez",
+     "wikipedia_title"
+    ],
+    [
+     "Tumulo di Barnenez",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -4800,
+    "is": -4300
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-1 (claude-opus-5-6), verdict write",
+    "url": "https://www.encyclopedia.com/humanities/encyclopedias-almanacs-transcripts-and-maps/barnenez",
+    "quote": "analyses of the forms of the tombs and the contexts of the charcoal samples used for dating now point toward a date of approximately 4300–4100 b.c."
+   }
+  ]
+ },
+ {
+  "site_id": "379931c0-89c4-4e2a-9c73-ec2472542070",
+  "page": {
+   "name": "Dun Ringill",
+   "country": "Scotland",
+   "lat": 57.17929460732296,
+   "lon": -6.037659785231041,
+   "type": "Fortress/citadel",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Dun_Ringill",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/379931c0/hero.webp",
+   "description": "Dun Ringill is an Iron Age hill fort on the Strathaird peninsula on the island of Skye, Scotland [1]. The original structure of Dun Ringill is consistent with an Iron Age broch dating to approximately the first years of the common era [1]. Dun Ringill today is a stacked stone ruin overlooking Loch Slapin [1]. The present structure is approximately 4 metres in height and 16 m on each side, with a ditch following the outer wall [1]. Its most notable feature is the central landward facing doorway approximately 1.8 m high that leads into the center of the structure [1]. The interior of the structure contained two rectangular buildings measuring 4.5 by 2.4 m [1]. The original layout was similar to that of a broch, a form of complex Atlantic roundhouse [1].",
+   "card": "Above Loch Slapin on Skye, the stacked stone ruin of Dun Ringill still keeps its landward doorway, approximately 1.8 m high, leading into the center of an Iron Age hill fort.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Dun Ringill"
+    ],
+    [
+     "wikidata_qid",
+     "Q1265223"
+    ]
+   ],
+   "names": [
+    [
+     "Dun Ringill",
+     "label"
+    ],
+    [
+     "Dun Ringill,dun 800m E of Cille Mhaire",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -1000,
+    "is": 1
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-2 (claude-opus-5-6), verdict write",
+    "url": "https://en.wikipedia.org/wiki/Dun_Ringill",
+    "quote": "The original structure of Dun Ringill is consistent with an Iron Age broch dating to approximately the first years of the common era."
+   }
+  ]
+ },
+ {
+  "site_id": "390afd0a-2366-4e5a-bb13-9d8319568abc",
+  "page": {
+   "name": "La Joyanca",
+   "country": "Guatemala",
+   "lat": 17.2377,
+   "lon": -90.5688,
+   "type": "City/town/settlement",
+   "start": -917,
+   "period": "1500 - 500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/La_Joyanca",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "La Joyanca is an ancient Maya city on uplands south of the San Pedro Mártir river in north-western Petén, Guatemala [1] [2] [3]. Large buildings ring the Main Plaza of La Joyanca, among them temples that once faced each other on pyramidal bases and a long building on a high platform [2]. As Charlotte Arnauld and her co-authors report, the one stela found there stood in an elite residential compound, Guacamaya, and bears an Early Classic inscription [2]. Charlotte Arnauld's team traces the occupation of La Joyanca from the Middle Preclassic to the Terminal Classic [3]. Vaulted residences were still being added at Guacamaya after AD 950, writes Charlotte Arnauld, but the settlement was largely abandoned by 1050 [2].",
+   "card": "La Joyanca was a Maya city occupied for well over 1000 years, its vaulted Grupo Guacamaya possibly the palace of its rulers. The one stela found there bears an Early Classic inscription.",
+   "ids": [
+    [
+     "enwiki_title",
+     "La Joyanca"
+    ],
+    [
+     "wikidata_qid",
+     "Q6463273"
+    ]
+   ],
+   "names": [
+    [
+     "La Joyanca",
+     "label"
+    ],
+    [
+     "Ла-Хоянка",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 17.230744831865948,
+    "is": 17.2377
+   },
+   "lon": {
+    "was": -90.80370012869534,
+    "is": -90.5688
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-5 (claude-opus-5-6), verdict write",
+    "url": "https://www.geonames.org/search.html?q=Joyanca&country=GT",
+    "quote": "La JoyancaGTSANS Archaeological/prehistoric sitePetén12,Guatemalaelev. ca. 132 mAmerica/GuatemalaN 17°14′16″, W 90°34′08″"
+   }
+  ]
+ },
+ {
+  "site_id": "3f170e16-175a-4e4c-9717-1f0e32d05e8e",
+  "page": {
+   "name": "Apollonia Temple Ruins",
+   "country": "Türkiye",
+   "lat": 36.16676530569336,
+   "lon": 29.727806621538996,
+   "type": "Temple complex",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "source_url": "https://kulturenvanteri.com/asset/apollonia-yapi-kalintisi",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Apollonia Yapı Kalıntısı is a ruined ancient religious building, possibly a temple, linked to the Lycian city of Apollonia in the Kaş district of Antalya Province, Türkiye [1] [2]. Apollonia itself stands on a hill, with a walled acropolis at the top [2]. Pillar tombs in the cemetery north of the city show that the settlement was Lycian in origin [2] [3]. In the time of the Lycian League, Apollonia formed a joint community with Simena, Isinda and Aperlai, which led the group [2] [3]. Among the city's other remains are churches, a bath building, cisterns and a small Hellenistic theatre [2] [3].",
+   "card": "A ruined religious building, possibly a temple, linked to the Lycian city of Apollonia. The city stands on a hill with a walled acropolis, and pillar tombs show its Lycian origin.",
+   "ids": [
+    [
+     "wikidata_qid",
+     "Q135582527"
+    ]
+   ],
+   "names": [
+    [
+     "Appolonia Temple Ruins",
+     "alias"
+    ],
+    [
+     "Apollonia Yapı Kalıntısı",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "name": {
+    "was": "Appolonia Temple Ruins",
+    "is": "Apollonia Temple Ruins"
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader names (claude-opus-5-6), verdict write",
+    "url": "https://kulturenvanteri.com/en/asset/apollonia-yapi-kalintisi",
+    "quote": "Cultural Asset Apollonia Yapı Kalıntısı A. Erdem Şentürk · 2018 · CC BY-NC-ND 4.0 Group Dini Yapı, Antik Yapı Type Tapınak, ?"
+   }
+  ]
+ },
+ {
+  "site_id": "41552c37-9349-4c1d-a6e6-a7493f8b16bf",
+  "page": {
+   "name": "Watling Street",
+   "country": "England",
+   "lat": 51.52,
+   "lon": -0.1702,
+   "type": "Road/avenue/trackway",
+   "start": 43,
+   "period": "1 - 500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Watling_Street",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/41552c37/1911Watling_Street.webp",
+   "description": "Watling Street is a historic route in England running from Dover and London in the southeast, via St Albans to Wroxeter [1] [2] [3] [4]. The road crosses the River Thames at London and was used in Classical Antiquity, Late Antiquity, and throughout the Middle Ages [1]. It was originally used by ancient Britons before being paved as one of the main Roman roads in Britannia [1]. The line of the road was numbered among the major highways of medieval England [1].",
+   "card": "Ancient Britons used this route before it was paved as one of the main Roman roads. The line crosses the Thames at London, and in the Middle Ages it was numbered among the major highways.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Watling Street"
+    ],
+    [
+     "wikidata_qid",
+     "Q1434239"
+    ]
+   ],
+   "names": [
+    [
+     "Watling Street",
+     "label"
+    ],
+    [
+     "Iter a Deva Londinium",
+     "wikidata_alias"
+    ],
+    [
+     "Jalur Watling",
+     "wikidata_alias"
+    ],
+    [
+     "Stryd Watling",
+     "wikidata_alias"
+    ],
+    [
+     "Уотлинг стрит",
+     "wikidata_alias"
+    ],
+    [
+     "Уотлинг-стрит",
+     "wikidata_alias"
+    ],
+    [
+     "דרך ואטלינג",
+     "wikidata_alias"
+    ],
+    [
+     "خیابان واتلینگ",
+     "wikidata_alias"
+    ],
+    [
+     "ウォトリング街道",
+     "wikidata_alias"
+    ],
+    [
+     "ワトリング・ストリート",
+     "wikidata_alias"
+    ],
+    [
+     "ワトリング街道",
+     "wikidata_alias"
+    ],
+    [
+     "华特林古道",
+     "wikidata_alias"
+    ],
+    [
+     "惠特灵大道",
+     "wikidata_alias"
+    ],
+    [
+     "惠特靈大道",
+     "wikidata_alias"
+    ],
+    [
+     "惠特靈街",
+     "wikidata_alias"
+    ],
+    [
+     "沃特林街",
+     "wikidata_alias"
+    ],
+    [
+     "瓦特林街",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 51.538762539900794,
+    "is": 51.52
+   },
+   "lon": {
+    "was": -0.1376286362002111,
+    "is": -0.1702
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-5 (claude-opus-5-6), verdict write_better",
+    "url": "https://api.openstreetmap.org/api/0.6/way/361887075/full.json",
+    "quote": "{\"type\":\"node\",\"id\":298920457,\"lat\":51.5200573,\"lon\":-0.1701770"
+   }
+  ]
+ },
+ {
+  "site_id": "430a3857-be99-4701-91e1-82c5432f0f77",
+  "page": {
+   "name": "Montana",
+   "country": "Guatemala",
+   "lat": 14.0125,
+   "lon": -91.0889,
+   "type": "City/town/settlement",
+   "start": 400,
+   "period": "1 - 500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Montana_(Mesoamerican_site)",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Montana is a Mesoamerican archaeological site on the Pacific coastal plain of southern Guatemala [1]. It is located in the department of Escuintla, near Balberta, and is one of the largest Mesoamerican archaeological sites on the Pacific Coast of Guatemala [1]. Around AD 400, in the Early Classic period, Montana replaced Balberta as the regional capital [1]. The investigating archaeologists consider that Montana was founded as a colony by the great metropolis of Teotihuacan in the distant Valley of Mexico in order to supply that city with locally produced products such as cacao [1]. By the Late Classic, the Montana polity had fragmented into several smaller polities, and around AD 800 it was replaced as a regional capital by Cotzumalhuapa [1]. The site core covers an area of about 1 square kilometre and contains a number of enormous earth constructions [1]. The site core had a complex drainage system that channelled runoff rainwater through sections of ceramic pipe in order to maintain the structural integrity of the architecture [1].",
+   "card": "Enormous earth constructions rise at Montana, on the Pacific coastal plain: archaeologists consider it a colony of distant Teotihuacan, founded to supply that city with goods such as cacao.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Montana (Mesoamerican site)"
+    ],
+    [
+     "wikidata_qid",
+     "Q6904218"
+    ]
+   ],
+   "names": [
+    [
+     "Montana",
+     "label"
+    ],
+    [
+     "Montana (Guatemala)",
+     "wikidata_alias"
+    ],
+    [
+     "Montana (sitio arqueológico)",
+     "wikidata_alias"
+    ],
+    [
+     "Montana (Mesoamerican site)",
+     "wikipedia_title"
+    ],
+    [
+     "Montana (site archéologique maya)",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 14.300940653116042,
+    "is": 14.0125
+   },
+   "lon": {
+    "was": -90.78862263547852,
+    "is": -91.0889
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-5 (claude-opus-5-6), verdict write_better",
+    "url": "https://www.geonames.org/search.html?q=San+Jeronimo+Escuintla&country=GT",
+    "quote": "Montaña San JerónimoGTTHLL HillMunicipio de La Gomera507,Escuintla06,Guatemalaelev. ca. 11 mAmerica/GuatemalaN 14°00′45″, W 91°05′20″"
+   }
+  ]
+ },
+ {
+  "site_id": "46da573c-31ab-4f88-85e3-56ecf56334be",
+  "page": {
+   "name": "The Long Lane, Derbyshire",
+   "country": "England",
+   "lat": 52.9381,
+   "lon": -1.5678,
+   "type": "Road/avenue/trackway",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/The_Long_Lane_(Derbyshire)",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "The Long Lane is a Roman road in Derbyshire, England, that ran almost due west from Derby towards Staffordshire [1] [2]. The road linked the Roman settlement at Little Chester in Derby with those at Rocester and Chesterton [2] [3]. The route probably continued beyond Chesterton to Middlewich in Cheshire, which would have connected it with the legionary fortress at Chester [3]. Modern roads mark much of the Roman line, but not its first stretch from Derby as far as Langley Common [3]. At Kirk Langley, archaeologists found a buried section of the road with a metalled surface and parallel drainage ditches [2].",
+   "card": "This Roman road ran almost due west from the fort of Derventio, in the suburbs of modern Derby, to Rocester and Draycott in the Moors. The Long Lane is its medieval and modern name.",
+   "ids": [
+    [
+     "enwiki_title",
+     "The Long Lane (Derbyshire)"
+    ],
+    [
+     "wikidata_qid",
+     "Q1241217"
+    ]
+   ],
+   "names": [
+    [
+     "The Long Lane, Derbyshire",
+     "label"
+    ],
+    [
+     "The Long Lane",
+     "wikidata_alias"
+    ],
+    [
+     "ロング・レイン (ダービーシャー)",
+     "wikidata_alias"
+    ],
+    [
+     "The Long Lane (Derbyshire)",
+     "wikipedia_title"
+    ],
+    [
+     "The Long Lane (comitatus Derbiensis)",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 53.18013499833858,
+    "is": 52.9381
+   },
+   "lon": {
+    "was": -1.6099141719904708,
+    "is": -1.5678
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-4 (claude-opus-5-6), verdict write",
+    "url": "https://www.british-history.ac.uk/magna-britannia/vol5/cciii-ccxviii",
+    "quote": "and leaving Marston-Montgomery a little on the right, and Long ford and Langley on the left, crosses the Ashborne road to Derby, at right angles between the second and third mile-stones, in a direct line for the gates of Little-Chester. It is known through the country by the name of the Long-lane"
+   }
+  ]
+ },
+ {
+  "site_id": "473987c8-f684-4c4a-8c23-633821731f1e",
+  "page": {
+   "name": "Roman Walls of Córdoba",
+   "country": "Spain",
+   "lat": 37.8848,
+   "lon": -4.7764,
+   "type": "Wall",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Roman_walls_of_C%C3%B3rdoba",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/473987c8/Cordoba_City_Walls,_Córdoba_(Spain).webp",
+   "description": "The Roman Walls of Córdoba are the defensive walls of ancient Corduba, today the city of Córdoba in Andalusia, Spain [1] [2]. The earliest circuit dates from the Roman Republic and enclosed the whole city [3]. Between an outer face and an inner wall of carefully cut stone, the builders packed a wide gap with stones, rubble and clay [3]. Semicircular towers stood along the walls, and a gate on the west side later became the Puerta de Gallegos [1] [3]. Under Augustus, when the city became Colonia Patricia, the southern wall was pulled down so that the city could grow towards the river [1] [3]. Imperial-era remains have come to light along the Avenida de la Ribera, by the Puerta del Puente and in the Alcázar [3].",
+   "card": "Some 2,650 m of carefully cut stone once ringed Corduba: the Roman Walls of Córdoba, built after the Romans took the city in 206 BC. Under Augustus the southern wall was pulled down.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Roman walls of Córdoba"
+    ],
+    [
+     "wikidata_qid",
+     "Q15554384"
+    ]
+   ],
+   "names": [
+    [
+     "Roman Walls of Córdoba",
+     "label"
+    ],
+    [
+     "City walls of Córdoba",
+     "wikidata_alias"
+    ],
+    [
+     "Kurtuba Surları",
+     "wikidata_alias"
+    ],
+    [
+     "Mura romane di Cordova",
+     "wikidata_alias"
+    ],
+    [
+     "Muralhas romanas de Córdoba",
+     "wikidata_alias"
+    ],
+    [
+     "Muralla Urbana",
+     "wikidata_alias"
+    ],
+    [
+     "Muralla urbana (Córdoba)",
+     "wikidata_alias"
+    ],
+    [
+     "Murallas de Cordoba",
+     "wikidata_alias"
+    ],
+    [
+     "Stadtmauer (Córdoba)",
+     "wikidata_alias"
+    ],
+    [
+     "murailles de Cordoue",
+     "wikidata_alias"
+    ],
+    [
+     "Կորդովայի հռոմեական պատեր",
+     "wikidata_alias"
+    ],
+    [
+     "أسوار قرطبة الرومانية",
+     "wikidata_alias"
+    ],
+    [
+     "科尔多瓦古罗马城墙",
+     "wikidata_alias"
+    ],
+    [
+     "Muralhas romanas de Córdova",
+     "wikipedia_title"
+    ],
+    [
+     "科尔多瓦罗马城墙",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 37.86688688608024,
+    "is": 37.8848
+   },
+   "lon": {
+    "was": -4.766602330498061,
+    "is": -4.7764
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-5 (claude-opus-5-6), verdict write",
+    "url": "https://en.wikipedia.org/wiki/Roman_walls_of_C%C3%B3rdoba",
+    "quote": "A section of the Roman wall can be seen from the street next to the Roman temple."
+   }
+  ]
+ },
+ {
+  "site_id": "482a2a89-7c40-4f4d-a411-ab99de88b701",
+  "page": {
+   "name": "Mulri Hills",
+   "country": "Pakistan",
+   "lat": 24.9167,
+   "lon": 67.1,
+   "type": "Archaeological site",
+   "start": -4501,
+   "period": "< 4500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Mulri_Hills",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "The Mulri Hills are a group of hills with archaeological sites in Gulshan Town, in the north-eastern part of Karachi, Pakistan [1] [2]. Like the other hills of Karachi, the Mulri Hills are offshoots of the Kirthar Range and carry no vegetation, and between the heights lie wide plains, dry river beds and water channels [1]. A team from Karachi University discovered Late Palaeolithic and Mesolithic sites on the hills facing the university campus [1]. During surface surveys, flint tools were picked out at a number of different spots [1]. The last hunter-gatherers returned to the Mulri Hills again and again and left plentiful traces behind [1].",
+   "card": "The last hunter-gatherers returned again and again to the Mulri Hills in Karachi. Surface surveys picked out flint tools at some twenty different spots on these hills without vegetation.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Mulri Hills"
+    ],
+    [
+     "wikidata_qid",
+     "Q15982511"
+    ]
+   ],
+   "names": [
+    [
+     "Mulri Hills",
+     "label"
+    ],
+    [
+     "முல்ரி மலைகள்",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 24.918676429867162,
+    "is": 24.9167
+   },
+   "lon": {
+    "was": 67.08501149686796,
+    "is": 67.1
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-4 (claude-opus-5-6), verdict write_better",
+    "url": "https://sujo.usindh.edu.pk/index.php/Grassroots/article/download/1664/1415/3024",
+    "quote": "It stretches between longitudes 67° 5” East to 67° 7” East while latitudes 24° 54” North to 24° 56” North. It is a fault scarp eroded ridge, located just along the Karachi University (Fig 1)."
+   }
+  ]
+ }
+]

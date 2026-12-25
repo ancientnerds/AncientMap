@@ -55,6 +55,7 @@ export const COUNTRY_CODES: Record<string, string> = {
   'Iraq': 'IQ',
   'Iran': 'IR',
   'Syria': 'SY',
+  'Syria (Golan Heights)': 'SY', // owner decision D170: sites in the occupied Golan Heights
   'Jordan': 'JO',
   'Israel': 'IL',
   'Lebanon': 'LB',

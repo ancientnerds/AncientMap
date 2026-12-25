@@ -1,0 +1,12 @@
+[
+ {"site_id":"285a2a92-7213-48ca-b4d9-fd157697e096","page":"Coriovallum (Netherlands), 50.88346, 5.98334, no Wikidata link","proposal":"link Q2320554"},
+ {"site_id":"d9dc6883-3762-4abc-9dca-736e3292f527","page":"Ebbsfleet Valley (England), 51.43450, 0.29706, no Wikidata link; the page is the prehistoric and Roman archaeology of the valley at Northfleet/Swanscombe, Kent","proposal":"link Q5331561"},
+ {"site_id":"0cd58c95-e8da-453a-9ac4-ecaeeda843cc","page":"Locmariaquer Megaliths (France), 47.57205, -2.94989, linked to Q508651 with the enwiki article 'Locmariaquer megaliths'","proposal":"Q133545489 is the site's own item: link it instead of Q508651, or keep"},
+ {"site_id":"7e18e007-0d87-4a66-92fc-1fae8937c8c7","page":"Luoyang (China), 34.62067, 112.45436, linked to Q187136 (the modern city) with the enwiki article 'Luoyang'","proposal":"Q15931216 (Luoyang city of Sui and Tang) as the link, or keep. The page's text and its start (-1036) decide which city is meant"},
+ {"site_id":"c17927cb-4b63-4fa0-9c64-b72a65decaaa","page":"Lindos (Greece), 36.0913, 28.0882, linked to Q738700 with the enwiki article 'Lindos'","proposal":"Q65122097 as the link (the ancient city), or keep"},
+ {"site_id":"c8d56e70-25e4-4814-b5c5-13cd14e68808","page":"Burridge Fort (England), 51.09805, -4.044543, linked to Q5000436 with the enwiki article 'Burridge Fort'","proposal":"Q17648751 (register entry of the scheduled monument) as the link, or keep"},
+ {"site_id":"f927f3d3-7149-4786-94ac-412652b5123f","page":"Rock-cut tomb of Farhad and Shirin (Iran), 34.49100, 47.69560, no Wikidata link, no source link","proposal":"link Q5856544"},
+ {"site_id":"aaeb620b-8363-45e2-b9f5-4dc46320aff5","page":"V Bar V Heritage Site (USA), linked to Q7905802 with the enwiki article 'V Bar V Heritage Site'","proposal":"rename to 'Crane Petroglyph Heritage Site' (the Forest Service's name since 2024)"},
+ {"site_id":"3199f739-6eaf-4065-8a07-4e44ec4695f7","page":"Arch of Augustus (Italy, in Susa), start -500, linked to Q1892101, enwiki 'Arch of Augustus (Susa)'","proposal":"a name that tells it from the arch in Aosta, for example 'Arch of Augustus, Susa'. Also: is the start -500 right? The arch is known for its inscription of 9/8 BC"},
+ {"site_id":"c5d05e95-f6a3-454f-85ba-6ebb4736b7bb","page":"Arch of Augustus (Italy, in Aosta), start -25, linked to Q1891991, enwiki 'Arch of Augustus (Aosta)'","proposal":"a name that tells it from the arch in Susa, for example 'Arch of Augustus, Aosta'"}
+]

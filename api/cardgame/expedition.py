@@ -68,7 +68,16 @@ EXPEDITIONS: dict[str, dict] = {
     "fertile_crescent": {
         "name": "The Fertile Crescent",
         "description": "Visit where humanity first built cities, from Mesopotamia to the Levant.",
-        "countries": ["Iraq", "Syria", "Iran", "Lebanon", "Jordan", "Israel", "Palestine"],
+        "countries": [
+            "Iraq",
+            "Syria",
+            "Syria (Golan Heights)",
+            "Iran",
+            "Lebanon",
+            "Jordan",
+            "Israel",
+            "Palestine",
+        ],
         "lore": [
             "Uruk may have been the world's first true city, home to 80,000 people by 2900 BCE.",
             "The Code of Hammurabi is one of the oldest deciphered legal codes.",

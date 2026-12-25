@@ -299,6 +299,7 @@ NAME_TO_ISO: dict[str, str] = {
     "iraq": "IQ",
     "iran": "IR",
     "syria": "SY",
+    "syria (golan heights)": "SY",  # owner decision D170: sites in the occupied Golan Heights
     "jordan": "JO",
     "israel": "IL",
     "lebanon": "LB",

@@ -1,0 +1,588 @@
+[
+ {
+  "site_id": "0386a5a3-8842-4da8-ba7c-13e5fbcb46a0",
+  "page": {
+   "name": "Alb Limes",
+   "country": "Germany",
+   "lat": 48.4038,
+   "lon": 9.3914,
+   "type": "Fortification",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Alb_Limes",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/0386a5a3/Alblimes bei Drackenstein a.webp",
+   "description": "The Alb Limes was a Roman frontier line in the Swabian Jura, between Rottweil and Heidenheim an der Brenz in Germany [1]. A chain of forts made up the frontier, most of them on the crest of the watershed between Rhine and Danube [2]. No rampart, ditch, wall or palisade secured the line; the road between the forts marked the border [2]. Most of the frontier lay in the Roman province of Raetia, while western forts such as Rottweil stood in Upper Germany [2]. The southwestern forts are thought to go back to the founding of Roman Rottweil and the building of the Kinzig valley road [2]. Dieter Planck links the laying out of the Alb Limes with the reign of Domitian, around AD 85, when Upper Germany became a province [3].",
+   "card": "Just under 135 kilometres long, this Roman frontier dates to the late 1st century AD. From Rottweil in the southwest, the frontier runs northeast to Heidenheim, known in Latin as Aquileia.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Alb Limes"
+    ],
+    [
+     "wikidata_qid",
+     "Q2639695"
+    ]
+   ],
+   "names": [
+    [
+     "Alb Limes",
+     "label"
+    ],
+    [
+     "Alblimes",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 48.30044025588789,
+    "is": 48.4038
+   },
+   "lon": {
+    "was": 9.356072213636333,
+    "is": 9.3914
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-1 (claude-opus-5-6), verdict write",
+    "url": "https://de.wikipedia.org/wiki/Kastell_Gomadingen",
+    "quote": "Koordinaten: 48° 24′ 13,5″ N, 9° 23′ 29″ O ... Das Kastell Gomadingen war ein römisches Grenzkastell des Alblimes."
+   }
+  ]
+ },
+ {
+  "site_id": "03be9fbc-965c-4c56-8d33-11b954d78353",
+  "page": {
+   "name": "The Street, Derbyshire",
+   "country": "England",
+   "lat": 53.1578,
+   "lon": -1.7549,
+   "type": "Road/avenue/trackway",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/The_Street_(Derbyshire)",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/03be9fbc/Plaque_on_The_Street_(Buxton_to_Derby_Roman_Road).webp",
+   "description": "The Street is a Roman road that crossed the high limestone plateau of central Derbyshire, England, from Buxton southeast towards Derby [1] [2]. Surviving features, confirmed by archaeology, show the line between Buxton and Longcliffe, north of Brassington [1]. Beyond Brassington the road is believed to have turned east to Wirksworth, where another road led on towards Derby [1]. A. Shone and D. Smart argue instead that Wirksworth itself was the destination of the road from Buxton [3]. Roman farmsteads grew up beside the road, among them one at Roystone Grange near Minninglow [1] [2].",
+   "card": "A Roman road crossed the high limestone plateau from Buxton southeast toward modern Derby. Archaeology confirms its line as far as Longcliffe; The Street is its medieval name.",
+   "ids": [
+    [
+     "enwiki_title",
+     "The Street (Derbyshire)"
+    ],
+    [
+     "wikidata_qid",
+     "Q1245901"
+    ]
+   ],
+   "names": [
+    [
+     "The Street, Derbyshire",
+     "label"
+    ],
+    [
+     "The Street",
+     "wikidata_alias"
+    ],
+    [
+     "ザ・ストリート (ダービーシャー)",
+     "wikidata_alias"
+    ],
+    [
+     "The Street (Derbyshire)",
+     "wikipedia_title"
+    ],
+    [
+     "The Street (comitatus Derbiensis)",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 53.18013499833858,
+    "is": 53.1578
+   },
+   "lon": {
+    "was": -1.6100536468567603,
+    "is": -1.7549
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-3 (claude-opus-5-6), verdict write",
+    "url": "https://en.wikipedia.org/wiki/The_Street_(Derbyshire)",
+    "quote": "A plaque in the stone wall by The Street 'Buxton Derby' road near Arbor Low (at OS map location SK 1649 6232) is inscribed"
+   }
+  ]
+ },
+ {
+  "site_id": "03fdf67f-1fcc-49ae-b6c8-ed3aff640d30",
+  "page": {
+   "name": "Sushkivka",
+   "country": "Ukraine",
+   "lat": 48.6591,
+   "lon": 30.3601,
+   "type": "City/town/settlement",
+   "start": -4500,
+   "period": "4500 - 3000 BC",
+   "source_url": "https://uk.wikipedia.org/wiki/%D0%A1%D1%83%D1%88%D0%BA%D1%96%D0%B2%D1%81%D1%8C%D0%BA%D0%B5_%D0%BF%D0%BE%D1%81%D0%B5%D0%BB%D0%B5%D0%BD%D0%BD%D1%8F",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Sushkivka is a settlement of the Trypillia culture near the village of that name in the Uman district of Cherkasy region, Ukraine [1] [2]. According to the National Museum of the History of Ukraine, Valeria Kozlovska led her first independent dig near Sushkivka in summer 1916 and examined remains of dwellings [1] [2]. The dwellings stood above ground and had clay floors, ovens and structures for cult use [1]. Clay house models from Sushkivka show the inside of a Trypillia home, though their purpose is still debated [1] [2]. Many figurines of people and animals were found, among them bulls, rams, goats and even horses [2]. The National Museum of the History of Ukraine dates exhibited finds from the site to 3600–3200 BC [2].",
+   "card": "A Cucuteni-Trypillia mega-settlement dating to approximately 3600-3200 BC. Covering about 100 hectares, it was among the largest settlements in Chalcolithic Europe.",
+   "ids": null,
+   "names": [
+    [
+     "Sushkivka",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 48.68346288921235,
+    "is": 48.6591
+   },
+   "lon": {
+    "was": 30.348878539383023,
+    "is": 30.3601
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-4 (claude-opus-5-6), verdict write",
+    "url": "https://dspace.vspu.edu.ua/server/api/core/bitstreams/1a9b21d1-f924-4788-8239-16986b565227/content",
+    "quote": "site Vladimiriovka Sushkovka Pugachivka Andreevka [...] lat 48,56430 48,65908 48,83760 48,80352 [...] long 30,75057 30,36010 30,31260 31,62846"
+   }
+  ]
+ },
+ {
+  "site_id": "08886555-0ddd-40e1-bfe7-0322a41079ea",
+  "page": {
+   "name": "Dumat al-Jandal Wall",
+   "country": "Saudi Arabia",
+   "lat": 29.83,
+   "lon": 39.8442,
+   "type": "Fortification",
+   "start": -400,
+   "period": "500 BC - 1 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Dumat_al-Jandal_Wall",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/08886555/hero.webp",
+   "description": "The Dumat al-Jandal Wall is a fortification on the western side of the oasis town of Dumat al-Jandal in Al-Jawf province, northwestern Saudi Arabia [1] [2]. The wall was built of stone and mud to protect the town [1]. Rectangular towers are attached to the stone wall, and a mud wall supports it on the inner side [3]. The masonry follows the same building pattern as the nearby castle of Marid [1] [3]. Parts of the Dumat al-Jandal Wall are buried under sand, and other parts have collapsed [3]. The medieval geographer Yaqut wrote of a fortified enclosure at Dumat al-Jandal with the castle of Marid inside it [1] [2].",
+   "card": "A 5-metre stone-and-mud wall built to protect the ancient oasis town. It has rectangular towers and follows the same building pattern as the nearby castle of Marid.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Dumat al-Jandal Wall"
+    ],
+    [
+     "wikidata_qid",
+     "Q20386736"
+    ]
+   ],
+   "names": [
+    [
+     "Dumat al-Jandal Wall",
+     "label"
+    ],
+    [
+     "Adummatu Wall",
+     "wikidata_alias"
+    ],
+    [
+     "Wall of Dumat al-Jandal",
+     "wikidata_alias"
+    ],
+    [
+     "سور دومة الجندل",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 29.94509751895767,
+    "is": 29.83
+   },
+   "lon": {
+    "was": 39.5035304781376,
+    "is": 39.8442
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-1 (claude-opus-5-6), verdict write_better",
+    "url": "https://hal.science/hal-00997906/document",
+    "quote": "Sector C - Sounding 1 Coordinates: E = 581 556 m N = 3 300 247 m EL = 610 m"
+   }
+  ]
+ },
+ {
+  "site_id": "08f54fa9-0ca0-490c-82af-47fdd0a40e6b",
+  "page": {
+   "name": "Cascajal Block",
+   "country": "Mexico",
+   "lat": 17.8661,
+   "lon": -94.7083,
+   "type": "Inscription",
+   "start": -1500,
+   "period": "1500 - 500 BC",
+   "source_url": "https://www.megalithic.co.uk/article.php?sid=16211",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/08f54fa9/Bloque de Cascajal, Cultura olmeca.webp",
+   "description": "The Cascajal Block is an inscribed stone slab from El Cascajal, near the Olmec centre of San Lorenzo in Veracruz, Mexico [1]. The block turned up in the debris of a mound quarried for road material, with potsherds and pieces of clay figurines [1]. The flat face of the serpentine block is incised with 62 signs [1] [2]. Some signs resemble maize, insects or fish, while many others are abstract shapes [2]. María del Carmen Rodríguez Martínez and her co-authors presented the signs as the oldest writing in the New World and dated them to probably about 900 BC [1]. David Grove thought the block looked like a fake, while David Freidel and F. Kent Reilly III see an arrangement of sacred objects instead of a script [2].",
+   "card": "Road builders found the Cascajal Block in a pile of debris in the ancient Olmec heartland. Its 62 glyphs include some resembling maize, pineapple, insects and fish, and many abstract blobs.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Cascajal Block"
+    ],
+    [
+     "wikidata_qid",
+     "Q1046912"
+    ]
+   ],
+   "names": [
+    [
+     "Cascajal Block",
+     "label"
+    ],
+    [
+     "Bloc de Cascajal",
+     "wikidata_alias"
+    ],
+    [
+     "Bloco de Cascajal",
+     "wikidata_alias"
+    ],
+    [
+     "Blok z Cascajal",
+     "wikidata_alias"
+    ],
+    [
+     "Bloque de Cascajal",
+     "wikidata_alias"
+    ],
+    [
+     "Cascajal",
+     "wikidata_alias"
+    ],
+    [
+     "Cascajal Bloğu",
+     "wikidata_alias"
+    ],
+    [
+     "Cascajal-Stein",
+     "wikidata_alias"
+    ],
+    [
+     "Cascajalblocket",
+     "wikidata_alias"
+    ],
+    [
+     "Cascajalská deska",
+     "wikidata_alias"
+    ],
+    [
+     "Escrita olmeca",
+     "wikidata_alias"
+    ],
+    [
+     "Estela de Cascajal",
+     "wikidata_alias"
+    ],
+    [
+     "Hiéroglyphe olmèque",
+     "wikidata_alias"
+    ],
+    [
+     "Jeroglifos olmecas",
+     "wikidata_alias"
+    ],
+    [
+     "Kaskachalio bloko",
+     "wikidata_alias"
+    ],
+    [
+     "Pietra di Cascajal",
+     "wikidata_alias"
+    ],
+    [
+     "Sistema de escrita olmeca",
+     "wikidata_alias"
+    ],
+    [
+     "Stele de Cascajal",
+     "wikidata_alias"
+    ],
+    [
+     "Écriture olmèque",
+     "wikidata_alias"
+    ],
+    [
+     "Каскахальский блок",
+     "wikidata_alias"
+    ],
+    [
+     "Каскахальський блок",
+     "wikidata_alias"
+    ],
+    [
+     "கசுகாசல் கற்பலகை",
+     "wikidata_alias"
+    ],
+    [
+     "カスカハルの石塊",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 17.983204077141274,
+    "is": 17.8661
+   },
+   "lon": {
+    "was": -94.70168927538842,
+    "is": -94.7083
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-1 (claude-opus-5-6), verdict write_better",
+    "url": "https://es.wikipedia.org/wiki/Las_Lomas_de_Tacamichapan",
+    "quote": "Coordenadas: 17°51′58″N 94°42′30″O / 17.86611, -94.70833 ... Las Lomas de Tacamichapan es una localidad del estado mexicano de Veracruz. Es parte del municipio de Jáltipan."
+   }
+  ]
+ },
+ {
+  "site_id": "0a9380b3-247c-4564-b1da-0195ea84236f",
+  "page": {
+   "name": "Orolik",
+   "country": "Croatia",
+   "lat": 45.1757,
+   "lon": 18.9696,
+   "type": "City/town/settlement",
+   "start": -4501,
+   "period": "< 4500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Orolik",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Orolik is a village in eastern Croatia, in the municipality of Stari Jankovci south-east of Vinkovci [1] [2]. The village land holds the prehistoric settlements of Gradina and Šuma Aljmaš, a prehistoric cemetery and settlements of classical antiquity [3]. Gradina, ringed by an artificial ditch, stands on a height south of the village, above the Bosut river [2]. Excavations along the Bosut included Orolik, one of several prehistoric settlements there that were used in more than one period [4]. The layers of Gradina hold remains of the Neolithic Sopot, the Copper Age Vučedol, the Bronze Age Vinkovci and the Iron Age La Tène cultures [2]. In the late La Tène period, Orolik belonged to a settlement network of the Scordisci around Vinkovci [1] [4].",
+   "card": "Gradina at Orolik, ringed by an artificial ditch, holds layers from the Neolithic to the Iron Age. In the late La Tène period, Orolik belonged to a settlement network of the Scordisci.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Orolik"
+    ],
+    [
+     "wikidata_qid",
+     "Q2620670"
+    ]
+   ],
+   "names": [
+    [
+     "Orolik",
+     "label"
+    ],
+    [
+     "Оролик",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 45.21678003630754,
+    "is": 45.1757
+   },
+   "lon": {
+    "was": 18.983365483368107,
+    "is": 18.9696
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-2 (claude-opus-5-6), verdict write",
+    "url": "https://min-kulture.gov.hr/UserDocsImages/arhiva/hag2005_29_1_2010_mala.pdf",
+    "quote": "Četiri i pol kilometra južno od sela Orolik, na ušću potoka Kosanovice u Bosut nalazi se umjetno uzvišenje, višeslojno naselje tipa tell"
+   }
+  ]
+ },
+ {
+  "site_id": "0e627b04-0c07-4967-9b94-0967a2eca175",
+  "page": {
+   "name": "Lakkos",
+   "country": "Greece",
+   "lat": 35.2163,
+   "lon": 25.1514,
+   "type": "Archaeological site",
+   "start": null,
+   "period": "Undated",
+   "source_url": "https://es.wikipedia.org/wiki/Lakkos",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Lakkos is an archaeological site south of Mount Juktas, near the village of Karnari on the Greek island of Crete [1]. A Minoan settlement stood at Lakkos, a short way south of Archanes [2]. Finds from the site include a small bronze figure of a bull and a bronze chisel [1] [2]. A chance discovery at Lakkos brought to light a stone cinerary urn holding burnt bones, along with a decorated amphora, iron swords, and spears of bronze and iron [1]. Yannis Sakellarakis later made a trial excavation at Lakkos and found fragments of more stone urns for cremated remains [1].",
+   "card": "Minoan settlement just south of Archanes on Crete. A small bronze bull and a chisel of the Late Minoan III period from this place were taken to the Heraklion museum in 1957.",
+   "ids": null,
+   "names": [
+    [
+     "Lakkos",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 35.23352606761482,
+    "is": 35.2163
+   },
+   "lon": {
+    "was": 25.166731069381616,
+    "is": 25.1514
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-4 (claude-opus-5-6), verdict write",
+    "url": "https://es.wikipedia.org/wiki/Lakkos",
+    "quote": "es un yacimiento arqueológico ubicado al sur del monte Juktas, cerca del pueblo de Karnari, en la isla de Creta (Grecia)"
+   }
+  ]
+ },
+ {
+  "site_id": "0fb3b6cd-57cc-4ed6-b4a3-97a580cadfcc",
+  "page": {
+   "name": "Ammaia",
+   "country": "Portugal",
+   "lat": 39.36950474909985,
+   "lon": -7.386354288097828,
+   "type": "City/town/settlement",
+   "start": -100,
+   "period": "500 BC - 1 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Roman_villa_of_Ammaia",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/0fb3b6cd/Cidade_Romana_de_Ammaia_III.webp",
+   "description": "Ammaia is a ruined Roman town in the Serra de São Mamede Nature Park, in the municipality of Marvão in Portugal [1]. Frank Vermeulen and his colleagues placed the foundation of Ammaia probably in the 1st century AD, under Claudius at the latest, while Cristina Corsi later proposed a foundation under Augustus, around the turn of the era [1] [2]. Excavations at Ammaia have uncovered stretches of the city wall with a towered southern gate, part of a public bath building and a central forum with the high podium of its temple [1]. Inside the southern gate, a main street ran through the middle of a granite-paved square with porticoes and on towards the forum [3]. Ammaia grew on the minerals and other natural resources of its surroundings and on its position at a junction of roads, one of which led to the provincial capital Emerita Augusta, today's Mérida [1] [4]. The amphitheatre identified at Ammaia is the fifth one known from the Roman province of Lusitania, after those of Mérida, Cáparra, Conímbriga and Bobadela [5] [6]. After the 5th century Ammaia fell into decay, and under Arab rule the nearby stronghold of Marvão took its place [1] [7]. Systematic digs at Ammaia began in 1994, and a museum in the Quinta do Deão on the site shows the finds [1] [7].",
+   "card": "In a mountain nature park, excavations at the Roman town of Ammaia have uncovered a towered city gate, part of a public bath building and a forum with the high podium of its temple.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Roman villa of Ammaia"
+    ],
+    [
+     "wikidata_qid",
+     "Q11781"
+    ]
+   ],
+   "names": [
+    [
+     "Roman Villa of Ammaia",
+     "alias"
+    ],
+    [
+     "Ammaia",
+     "wikidata_alias"
+    ],
+    [
+     "Cidade romana de Ammaia - ruínas romanas",
+     "wikidata_alias"
+    ],
+    [
+     "Ruínas romanas situadas na freguesia de São Salvador de Aramenha, incluindo a parte da via romana e a ponte denominada Ponte Velha que se encontra junto às mesmas",
+     "wikidata_alias"
+    ],
+    [
+     "Villa romana di Ammaia",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "name": {
+    "was": "Roman Villa of Ammaia",
+    "is": "Ammaia"
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader names (claude-opus-5-6), verdict write",
+    "url": "https://en.wikipedia.org/wiki/Roman_villa_of_Ammaia",
+    "quote": "The Roman town of Ammaia was founded in the 1st century, likely under the reign of Claudius."
+   }
+  ]
+ },
+ {
+  "site_id": "14aacb74-9cd3-4766-b74b-4911d804c415",
+  "page": {
+   "name": "Welsh Road",
+   "country": "England",
+   "lat": 52.2902,
+   "lon": -1.4748,
+   "type": "Road/avenue/trackway",
+   "start": null,
+   "period": "Undated",
+   "source_url": "https://en.wikipedia.org/wiki/Welsh_Road",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "The Welsh Road, also known as the Welshman's Road or the Bullock Road, was a drover's road running through the English Midlands, used for transporting cattle from North Wales to the markets of South East England [1]. Drovers and their herds would follow the line of Watling Street from Shrewsbury and over Cannock Chase to Brownhills, from where the Welsh Road ran through Stonnall, Castle Bromwich, Stonebridge, Kenilworth, Cubbington, Offchurch, Southam, Priors Hardwick, Boddington, Culworth, Sulgrave, Syresham, Biddlesden, and Buckingham [1]. The age of the route is not known [1]. The parish records of Helmdon record money being given in 1687 \"to a poor Welshman who fell sick on his journey driving beasts to London\", but many lengths of the road coincide with parish or manorial boundaries, suggesting that it probably formed an ancient trackway dating to the pre-Roman era [1].",
+   "card": "A 1687 record notes money for a sick man driving beasts to London this way. Many lengths match parish or manor bounds, a sign the road was probably a trackway from before the Romans.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Welsh Road"
+    ],
+    [
+     "wikidata_qid",
+     "Q7981978"
+    ]
+   ],
+   "names": [
+    [
+     "Welsh Road",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 52.70815957758855,
+    "is": 52.2902
+   },
+   "lon": {
+    "was": -2.7539425468856553,
+    "is": -1.4748
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-2 (claude-opus-5-6), verdict write_better",
+    "url": "https://www.openstreetmap.org/node/1367135026",
+    "quote": "Location: 52.2902181, -1.4748012 ... Part of 4 ways Welsh Road"
+   }
+  ]
+ }
+]

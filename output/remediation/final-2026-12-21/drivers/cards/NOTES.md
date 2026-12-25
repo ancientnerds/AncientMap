@@ -823,3 +823,55 @@
 2026-12-25T00:11:02Z wb-shorts-v4i-2026-12-25 outcomes: { "counts": { "accepted": 2, "kept no-description": 12 }, "description_defects": 0, "outcomes": 14, "sha256": "d3ec6e103c82e9291ce876df59b71de986d9e232e42955dae66df50dd6c5d496" }
 2026-12-25T00:11:04Z wb-shorts-v4i-2026-12-25 judge exported: { "batches": { "judge-001": 2 }, "judge_questions": 2 }
 2026-12-25T00:17:21Z wb-shorts-v4i-2026-12-25 judge imported: {"cards": 2, "claims": 18, "contradicted": 0, "contradicted_unproven": 0, "disputed": 0, "pilot": "PASS", "supported": 18, "unproven": 0, "unproven_share": 0.0}
+2026-12-25T08:08:15Z wb-shorts-v4j-2026-12-25 exported write: 4 questions
+2026-12-25T08:11:00Z wb-shorts-v4j-2026-12-25 imported write: {"answers": 4, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-25T08:11:03Z wb-shorts-v4j-2026-12-25 exported rate: 4 questions
+2026-12-25T08:12:01Z wb-shorts-v4j-2026-12-25 imported rate: {"answers": 4, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate"}
+2026-12-25T08:12:04Z wb-shorts-v4j-2026-12-25 exported check: 4 questions
+2026-12-25T08:13:15Z wb-shorts-v4j-2026-12-25 imported check: {"answers": 4, "canaries": 2, "stage": "check"}
+2026-12-25T08:13:17Z wb-shorts-v4j-2026-12-25 exported rewrite1: 1 questions
+2026-12-25T08:14:37Z wb-shorts-v4j-2026-12-25 imported rewrite1: {"answers": 1, "mechanical_failures": 0, "stage": "rewrite1", "thin": 0}
+2026-12-25T08:14:39Z wb-shorts-v4j-2026-12-25 exported rate1: 1 questions
+2026-12-25T08:15:17Z wb-shorts-v4j-2026-12-25 imported rate1: {"answers": 1, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate1"}
+2026-12-25T08:15:19Z wb-shorts-v4j-2026-12-25 exported check1: 1 questions
+2026-12-25T08:16:17Z wb-shorts-v4j-2026-12-25 imported check1: {"answers": 1, "canaries": 1, "stage": "check1"}
+2026-12-25T08:16:19Z wb-shorts-v4j-2026-12-25 exported rewrite2: 1 questions
+2026-12-25T08:17:38Z wb-shorts-v4j-2026-12-25 imported rewrite2: {"answers": 1, "mechanical_failures": 0, "stage": "rewrite2", "thin": 0}
+2026-12-25T08:17:40Z wb-shorts-v4j-2026-12-25 exported rate2: 1 questions
+2026-12-25T08:18:14Z wb-shorts-v4j-2026-12-25 imported rate2: {"answers": 1, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate2"}
+2026-12-25T08:18:17Z wb-shorts-v4j-2026-12-25 exported check2: 1 questions
+2026-12-25T08:19:09Z wb-shorts-v4j-2026-12-25 imported check2: {"answers": 1, "canaries": 1, "stage": "check2"}
+2026-12-25T08:19:11Z wb-shorts-v4j-2026-12-25 exported verify: 4 questions
+2026-12-25T08:25:22Z wb-shorts-v4j-2026-12-25 imported verify: {"answers": 4, "stage": "verify"}
+2026-12-25T08:25:24Z wb-shorts-v4j-2026-12-25 exported rewrite-v: 2 questions
+2026-12-25T08:26:22Z wb-shorts-v4j-2026-12-25 imported rewrite-v: {"answers": 2, "mechanical_failures": 0, "stage": "rewrite-v", "undrawable": 0}
+2026-12-25T08:26:24Z wb-shorts-v4j-2026-12-25 exported check-v: 2 questions
+2026-12-25T08:26:51Z wb-shorts-v4k-2026-12-25 exported write: 2 questions
+2026-12-25T08:27:13Z wb-shorts-v4j-2026-12-25 imported check-v: {"answers": 2, "canaries": 2, "stage": "check-v"}
+2026-12-25T08:27:15Z wb-shorts-v4j-2026-12-25 exported verify2: 2 questions
+2026-12-25T08:28:35Z wb-shorts-v4k-2026-12-25 imported write: {"answers": 2, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-25T08:28:38Z wb-shorts-v4k-2026-12-25 exported rate: 2 questions
+2026-12-25T08:29:24Z wb-shorts-v4k-2026-12-25 imported rate: {"answers": 2, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate"}
+2026-12-25T08:29:26Z wb-shorts-v4k-2026-12-25 exported check: 2 questions
+2026-12-25T08:30:33Z wb-shorts-v4k-2026-12-25 imported check: {"answers": 2, "canaries": 2, "stage": "check"}
+2026-12-25T08:30:56Z wb-shorts-v4k-2026-12-25 exported verify: 2 questions
+2026-12-25T08:33:34Z wb-shorts-v4j-2026-12-25 imported verify2: {"answers": 2, "stage": "verify2"}
+2026-12-25T08:33:38Z wb-shorts-v4j-2026-12-25 outcomes: { "counts": { "accepted": 3, "kept disputed-after-verify": 1, "kept no-description": 11 }, "description_defects": 0, "outcomes": 15, "sha256": "d5cbda977024304718f4d6c5979456a04e5ebd466ac636675d8096a42a927583" }
+2026-12-25T08:33:42Z wb-shorts-v4j-2026-12-25 judge exported: { "batches": { "judge-001": 3 }, "judge_questions": 3 }
+2026-12-25T08:38:23Z wb-shorts-v4k-2026-12-25 imported verify: {"answers": 2, "stage": "verify"}
+2026-12-25T08:38:26Z wb-shorts-v4k-2026-12-25 exported rewrite-v: 1 questions
+2026-12-25T08:40:06Z wb-shorts-v4k-2026-12-25 imported rewrite-v: {"answers": 1, "mechanical_failures": 0, "stage": "rewrite-v", "undrawable": 0}
+2026-12-25T08:40:23Z wb-shorts-v4k-2026-12-25 outcomes: { "counts": { "accepted": 1, "kept description-defect-after-verify": 1, "kept no-description": 10 }, "description_defects": 1, "outcomes": 12, "sha256": "5d641ff5622dafbf90d17dc19933e0cce5ae71c465204956079259511b9b4964" }
+2026-12-25T08:40:27Z wb-shorts-v4k-2026-12-25 judge exported: { "batches": { "judge-001": 1 }, "judge_questions": 1 }
+2026-12-25T08:44:16Z wb-shorts-v4k-2026-12-25 judge imported: {"cards": 1, "claims": 8, "contradicted": 0, "contradicted_unproven": 0, "disputed": 0, "pilot": "PASS", "supported": 8, "unproven": 0, "unproven_share": 0.0}
+2026-12-25T09:25:35Z wb-shorts-v4l-2026-12-25 exported write: 1 questions
+2026-12-25T09:27:57Z wb-shorts-v4l-2026-12-25 imported write: {"answers": 1, "mechanical_failures": 0, "stage": "write", "thin": 0}
+2026-12-25T09:28:00Z wb-shorts-v4l-2026-12-25 exported rate: 1 questions
+2026-12-25T09:28:40Z wb-shorts-v4l-2026-12-25 imported rate: {"answers": 1, "best_below_floor": 0, "diversity_failures": 0, "stage": "rate"}
+2026-12-25T09:28:43Z wb-shorts-v4l-2026-12-25 exported check: 1 questions
+2026-12-25T09:29:51Z wb-shorts-v4l-2026-12-25 imported check: {"answers": 1, "canaries": 1, "stage": "check"}
+2026-12-25T09:30:10Z wb-shorts-v4l-2026-12-25 exported verify: 1 questions
+2026-12-25T09:32:33Z wb-shorts-v4l-2026-12-25 imported verify: {"answers": 1, "stage": "verify"}
+2026-12-25T09:32:41Z wb-shorts-v4l-2026-12-25 outcomes: { "counts": { "accepted": 1, "kept no-description": 10 }, "description_defects": 0, "outcomes": 11, "sha256": "aa879772de490b08498883ba85cc217dce2f302a43646dcd5769e88eafed3a12" }
+2026-12-25T09:32:43Z wb-shorts-v4l-2026-12-25 judge exported: { "batches": { "judge-001": 1 }, "judge_questions": 1 }
+2026-12-25T09:34:48Z wb-shorts-v4l-2026-12-25 judge imported: {"cards": 1, "claims": 9, "contradicted": 0, "contradicted_unproven": 0, "disputed": 0, "pilot": "PASS", "supported": 9, "unproven": 0, "unproven_share": 0.0}

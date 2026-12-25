@@ -342,7 +342,19 @@ class TestTheLane:
             "u.id), '')), "
         ) in self.lane.premise_sql
         assert self.lane.premise_sql.startswith(L.SCOPE_REVIEW_PREMISE_SQL.removesuffix(")"))
-        assert self.lane.post_commit_residual is L.UNDECIDED_OUTSIDE_LABEL_WINDOW
+        window = L.UNDECIDED_OUTSIDE_LABEL_WINDOW
+        assert self.lane.post_commit_residual.metric == window.metric
+        assert self.lane.post_commit_residual.predicate == IL.as_delivered(WAVE, window.predicate)
+
+    def test_only_a_wave_since_d170_knows_the_golan_name(self) -> None:
+        """The country list took "Syria (Golan Heights)" with D170: a wave applied before keeps its
+        text, one of today reads the name."""
+        name = "'syria (golan heights)'"
+        for wave, knows in ((WAVE, False), ("2026-12-24z", False), ("2026-12-25", True)):
+            lane = IL.scope_unretire_lane(wave)
+            assert (name in lane.site_invariants[0].predicate) is knows, wave
+            assert (name in lane.post_commit_residual.predicate) is knows, wave
+            assert (name in lane.rehearsal_residual.predicate) is knows, wave
 
     def test_the_premise_holds_the_picture_a_staged_site_is_shown_with(self) -> None:
         assert self.lane.premise_sql == IL.SCOPE_UNRETIRE_PREMISE_SQL
@@ -362,7 +374,8 @@ class TestTheLane:
             "md5(coalesce((SELECT cs.card_description FROM card_stats cs WHERE cs.site_id = u.id), "
             "'')))"
         )
-        assert delivered.site_invariants[0].predicate == IL.unretire_violation_sql(d57=False)
+        rule = IL.unretire_violation_sql(d57=False)
+        assert delivered.site_invariants[0].predicate == IL.as_delivered(DELIVERED_WAVE, rule)
         assert "D57" not in delivered.site_invariants[0].predicate
         assert "D57" not in delivered.site_invariants[0].says
         assert "D57" in self.lane.site_invariants[0].says
@@ -392,7 +405,8 @@ class TestTheLane:
         A.validate_records(records, lane=self.lane)
         sql = A.render_transaction(records, site_ids={PRAMBANAN}, lane=self.lane)
         assert "guard 3" in sql and self.lane.site_invariants[0].predicate in sql
-        assert self.lane.site_invariants[0].predicate == IL.unretire_violation_sql()
+        rule = IL.as_delivered(WAVE, IL.unretire_violation_sql())
+        assert self.lane.site_invariants[0].predicate == rule
         undo = [
             A.ChangeRecord(**{**r.__dict__, "old_value": r.new_value, "new_value": r.old_value})
             for r in records
@@ -1413,7 +1427,8 @@ class TestTheWaves:
         A.validate_records(records, lane=lane)
         assert {r.site_id for r in records} == {PELLA}
         write = A.apply_statement(records, lane)
-        assert IL.unretire_violation_sql() in write and IL.SCOPE_UNRETIRE_PREMISE_SQL in write
+        assert IL.as_delivered(WAVE, IL.unretire_violation_sql()) in write
+        assert IL.SCOPE_UNRETIRE_PREMISE_SQL in write
         for held in (
             IL.staged_before_sql("u"),
             IL.description_checked_sql("u"),

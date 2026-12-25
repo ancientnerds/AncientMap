@@ -1,0 +1,283 @@
+[
+ {
+  "site_id": "14aacb74",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 52,7082 / −2,7539; proposal: 52,290 / −1,475 (auf dem Weg); distance 98 km",
+  "value_to_write": "52,290 / −1,475 (auf dem Weg)",
+  "page_now": {
+   "name": "Welsh Road",
+   "country": "England",
+   "type": "Road/avenue/trackway",
+   "start": null,
+   "period": "Undated",
+   "lat": 52.70815957758855,
+   "lon": -2.7539425468856553,
+   "source_url": "https://en.wikipedia.org/wiki/Welsh_Road",
+   "ids": [
+    [
+     "enwiki_title",
+     "Welsh Road"
+    ],
+    [
+     "wikidata_qid",
+     "Q7981978"
+    ]
+   ],
+   "description": "The Welsh Road, also known as the Welshman's Road or the Bullock Road, was a drover's road running through the English Midlands, used for transporting cattle from North Wales to the markets of South East England [1]. Drovers and their herds would follow the line of Watling Street from Shrewsbury and over Cannock Chase to Brownhills, from where the Welsh Road ran through Stonnall, Castle Bromwich, Stonebridge, Kenilworth, Cubbington, Offchurch, Southam, Priors Hardwick, Boddington, Culworth, Sulgrave, Syresham, Biddlesden, and Buckingham [1]. The age of the route is not known [1]. The parish records of Helmdon record money being given in 1687 \"to a poor Welshman who fell sick on his journey driving beasts to London\", but many lengths of the road coincide with parish or manorial boundaries, suggesting that it probably formed an ancient trackway dating to the pre-Roman era [1].",
+   "card": "A 1687 record notes money for a sick man driving beasts to London this way. Many lengths match parish or manor bounds, a sign the road was probably a trackway from before the Romans."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "8590c435",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: −16,0024 / −69,6535; proposal: −18,859 / −68,170 (Escara, Oruro); distance 355 km",
+  "value_to_write": "−18,859 / −68,170 (Escara, Oruro)",
+  "page_now": {
+   "name": "Inka Murata",
+   "country": "Bolivia",
+   "type": "Archaeological site",
+   "start": null,
+   "period": "Undated",
+   "lat": -16.00239474349539,
+   "lon": -69.65346307140356,
+   "source_url": "https://en.wikipedia.org/wiki/Inka_Murata",
+   "ids": [
+    [
+     "enwiki_title",
+     "Inka Murata"
+    ],
+    [
+     "wikidata_qid",
+     "Q17073756"
+    ]
+   ],
+   "description": "Inka Murata is an archaeological site in the Altiplano of Bolivia [1]. It is located in the Oruro Department, Litoral Province, Escara Municipality, in the community of Escara [1]. The site with the adjacent burial towers was declared a National Historical Monument by Law 3833 on January 23, 2008 [1].",
+   "card": "Burial towers stand beside Inka Murata, an archaeological site on the Altiplano of Bolivia in the community of Escara, together declared a National Historical Monument on January 23, 2008."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "b0db0a0f",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 37,0833 / 66,7167; proposal: 37,0865 / 66,6954; distance 1,9 km",
+  "value_to_write": "37,0865 / 66,6954",
+  "page_now": {
+   "name": "Kutlug-Tepe",
+   "country": "Afghanistan",
+   "type": "Fortification",
+   "start": -1000,
+   "period": "1500 - 500 BC",
+   "lat": 37.083333,
+   "lon": 66.716667,
+   "source_url": "https://en.wikipedia.org/wiki/Kutlug-Tepe",
+   "ids": [
+    [
+     "enwiki_title",
+     "Kutlug-Tepe"
+    ],
+    [
+     "wikidata_qid",
+     "Q1794667"
+    ]
+   ],
+   "description": "Kutlug-Tepe is an archaeological site with the remains of a fortified building in the north of Afghanistan, in ancient Bactria [1]. The remains at Kutlug-Tepe belong to a round building whose concentric outer walls are separated by corridors [1]. Openings in the walls let light into the corridors [1]. A rounded tower stood on the east side of the outer wall [1]. The walls enclose a round courtyard with a rectangular building in it [1]. An altar in the inner building may mean that the whole complex was a temple rather than a fortress [1].",
+   "card": "A round building of the Achaemenid era in ancient Bactria, with three outer walls that form two corridors lit by wall openings. An altar may mean that it was a temple rather than a fortress."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "50ec8479",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 35,1696 / 8,8327; proposal: 35,1679 / 8,7984 (Pleiades 324694); distance 3 km",
+  "value_to_write": "35,1679 / 8,7984 (Pleiades 324694)",
+  "page_now": {
+   "name": "Kasserine",
+   "country": "Tunisia",
+   "type": "City/town/settlement",
+   "start": 101,
+   "period": "1 - 500 AD",
+   "lat": 35.16956122920519,
+   "lon": 8.832707288327537,
+   "source_url": "https://www.historyhit.com/locations/kasserine/",
+   "ids": null,
+   "description": "In classical antiquity Kasserine was a Roman colony, known as Cillium [1]. Under Roman Emperor Vespasian (69–79) or Titus (79-81), it was elevated to the rank of municipium, and under the Severan dynasty (193-235) to that of colonia [1]. Cillium was important enough in the Roman province of Byzacena to become a suffragan of the Metropolitan of Hadrumetum [1]. Cillium was represented at the Conference of Carthage (411) between Catholic and Donatist bishops by the Catholic Tertiolus and the Donatist Donatus [1].",
+   "card": "Kasserine was once Cillium, a Roman colony. Its triumphal arch, dating from the 3rd century and restored in the 4th, bears a dedication that gives the ancient name of the town."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "dfc745b9",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 52,5084 / 0,6557; proposal: 52,519 / 0,686; distance 2,4 km",
+  "value_to_write": "52,519 / 0,686",
+  "page_now": {
+   "name": "Lynford Quarry",
+   "country": "England",
+   "type": "Archaeological site",
+   "start": -58000,
+   "period": "< 4500 BC",
+   "lat": 52.50841810333876,
+   "lon": 0.655670895430411,
+   "source_url": "https://en.wikipedia.org/wiki/Lynford_Quarry",
+   "ids": [
+    [
+     "enwiki_title",
+     "Lynford Quarry"
+    ],
+    [
+     "wikidata_qid",
+     "Q6708844"
+    ]
+   ],
+   "description": "Lynford Quarry is an open-air archaeological site near the village of Mundford in Norfolk, England [1]. The remains date from the Middle Palaeolithic, the time of the Neanderthals, and lay in the organic sediments of a former stream channel [1] [2]. The excavation volume edited by William A Boismier, Clive Gamble and Fiona Coward reports more than 1,000 mammoth bones and more than 2,500 stone artefacts from the site [2]. Handaxes, both complete and broken, are numerous among the stone tools found in the quarry [2]. Besides the bones of woolly mammoths, the deposits held remains of other mammals, beetles, pollen and molluscs [2]. The finds from Lynford help to investigate how Neanderthals hunted, used the land and lived in the cold, open landscapes of Ice Age Europe [2].",
+   "card": "At this open-air site from circa 60,000 years ago, more than 1,000 mammoth bones and more than 2,500 stone artefacts were found. It is believed to show evidence of hunting by Neanderthals."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "a36951c3",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 40,9302 / 0,2019; proposal: 40,9405 / −0,1858 (Vorzeichen der Länge vertauscht); distance 33 km",
+  "value_to_write": "40,9405 / −0,1858 (Vorzeichen der Länge vertauscht)",
+  "page_now": {
+   "name": "Roman Villa of Camino de Albalate",
+   "country": "Spain",
+   "type": "Residence/villa/farmhouse",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "lat": 40.930235037653354,
+   "lon": 0.20185364081523943,
+   "source_url": "https://en.wikipedia.org/wiki/Roman_villa_of_Camino_de_Albalate",
+   "ids": [
+    [
+     "enwiki_title",
+     "Roman villa of Camino de Albalate"
+    ],
+    [
+     "wikidata_qid",
+     "Q6169592"
+    ]
+   ],
+   "description": "Roman villa of Camino de Albalate is a Roman site near Calanda, Teruel, Aragon [1]. The archaeological site, now dismantled, is located in the Albalate orchard area and is one of the most significant sites in the province of Teruel [1]. Discovered in January 1964 by Antonio Bielsa Alegre, the Camino de Albalate archaeological site serves as the key evidence of Roman Calanda [1]. The highlight of the site was the flooring of the large Roman villa that once stood there, from which its remarkable mosaic was rescued [1]. This mosaic, of opus tesellatum, is polychrome and features varied themes [1].",
+   "card": "In orchards near Calanda lay the Roman Villa of Camino de Albalate, found in January 1964. Now dismantled, it gave up a polychrome mosaic of varied themes, rescued from its floor."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "d48e9c91",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 40,8335 / 14,2499; proposal: 40,8539 / 14,2664 (Porta Capuana, ungefähr); distance 2,7 km",
+  "value_to_write": "40,8539 / 14,2664 (Porta Capuana, ungefähr)",
+  "page_now": {
+   "name": "Bolla Aqueduct",
+   "country": "Italy",
+   "type": "Reservoir/aqueduct/canal",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "lat": 40.83350374066868,
+   "lon": 14.249946352451712,
+   "source_url": "https://en.wikipedia.org/wiki/Bolla_Aqueduct",
+   "ids": [
+    [
+     "enwiki_title",
+     "Bolla Aqueduct"
+    ],
+    [
+     "wikidata_qid",
+     "Q50152261"
+    ]
+   ],
+   "description": "The Bolla Aqueduct is an ancient underground water system beneath the city of Naples in Italy [1] [2]. Greek settlers cut its first cavities as quarries for the building stone of Neapolis and later linked them with tunnels to carry water [3]. Water for the Bolla came from the marshy plain of Volla near Mount Vesuvius [1] [3]. At Porta Capuana the line entered the city and branched into underground channels that fed private wells [1]. The modern Serino aqueduct finally replaced the Bolla as a major water source for Naples [1]. Parts of the old structure were used as air-raid shelters, and speleologists later rediscovered the whole of it [4].",
+   "card": "The Bolla Aqueduct of Naples, built by Greeks around 400 BC, ran about 10 km from a marshy plain near Mount Vesuvius. In the city, underground channels led its water to private wells."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "ca8a1e9e",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 47,6804 / 8,6161; proposal: 47,6982 / 10,0672 (Kastell Vemania bei Isny, auf dem deutschen Abschnitt); distance 109 km",
+  "value_to_write": "47,6982 / 10,0672 (Kastell Vemania bei Isny, auf dem deutschen Abschnitt)",
+  "page_now": {
+   "name": "Danube - Iller - Rhine Limes",
+   "country": "Germany",
+   "type": "Fortification",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "lat": 47.68043107037653,
+   "lon": 8.616056063890266,
+   "source_url": "https://en.wikipedia.org/wiki/Danube%E2%80%93Iller%E2%80%93Rhine_Limes",
+   "ids": [
+    [
+     "enwiki_title",
+     "Danube–Iller–Rhine Limes"
+    ],
+    [
+     "wikidata_qid",
+     "Q1240786"
+    ]
+   ],
+   "description": "The Danube–Iller–Rhine Limes was a defensive system of the Roman Empire along the rivers Danube, Iller and Rhine [1]. In the narrower sense the name covers only the fortifications between Lake Constance and the Danube; in the broader sense it also takes in those on the High Rhine, the Upper Rhine as far as Bingen and the Upper Danube [1]. Frontier troops withdrew behind the rivers when the older Upper Germanic-Rhaetian Limes was abandoned [1]. Many small fortresses kept watch over the border and deterred plundering, but were not meant to stop major attacks [1]. Late Roman frontier defence also relied on strikes into the tribal areas and on alliances with Germanic princes [1].",
+   "card": "Late Roman defences along the Rhine, Iller and Danube, begun circa 290 AD after Alamannic raids. Their small fortresses were to watch the border and deter raiders, not repel major attacks."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "0a9380b3",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 45,2168 / 18,9834; proposal: 45,1757 / 18,9696 (Gradina an der Bosut, ungefähr); distance 4,7 km",
+  "value_to_write": "45,1757 / 18,9696 (Gradina an der Bosut, ungefähr)",
+  "page_now": {
+   "name": "Orolik",
+   "country": "Croatia",
+   "type": "City/town/settlement",
+   "start": -4501,
+   "period": "< 4500 BC",
+   "lat": 45.21678003630754,
+   "lon": 18.983365483368107,
+   "source_url": "https://en.wikipedia.org/wiki/Orolik",
+   "ids": [
+    [
+     "enwiki_title",
+     "Orolik"
+    ],
+    [
+     "wikidata_qid",
+     "Q2620670"
+    ]
+   ],
+   "description": "Orolik is a village in eastern Croatia, in the municipality of Stari Jankovci south-east of Vinkovci [1] [2]. The village land holds the prehistoric settlements of Gradina and Šuma Aljmaš, a prehistoric cemetery and settlements of classical antiquity [3]. Gradina, ringed by an artificial ditch, stands on a height south of the village, above the Bosut river [2]. Excavations along the Bosut included Orolik, one of several prehistoric settlements there that were used in more than one period [4]. The layers of Gradina hold remains of the Neolithic Sopot, the Copper Age Vučedol, the Bronze Age Vinkovci and the Iron Age La Tène cultures [2]. In the late La Tène period, Orolik belonged to a settlement network of the Scordisci around Vinkovci [1] [4].",
+   "card": "Gradina at Orolik, ringed by an artificial ditch, holds layers from the Neolithic to the Iron Age. In the late La Tène period, Orolik belonged to a settlement network of the Scordisci."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "fc514046",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: −17,3249 / −68,0972; proposal: −17,350 / −68,136 (Mitte des Schutzgebiets nach Gesetz 3597, ungefähr); distance 5 km",
+  "value_to_write": "−17,350 / −68,136 (Mitte des Schutzgebiets nach Gesetz 3597, ungefähr)",
+  "page_now": {
+   "name": "Kuntur Amaya",
+   "country": "Bolivia",
+   "type": "Funerary",
+   "start": 1200,
+   "period": "1000 - 1500 AD",
+   "lat": -17.324929127966044,
+   "lon": -68.09724476261675,
+   "source_url": "https://en.wikipedia.org/wiki/Kuntur_Amaya",
+   "ids": [
+    [
+     "enwiki_title",
+     "Kuntur Amaya"
+    ],
+    [
+     "wikidata_qid",
+     "Q17074933"
+    ]
+   ],
+   "description": "Kuntur Amaya, or Cóndor Amaya in Spanish, is a burial site with funerary towers on the Altiplano in the municipality of Umala, in the La Paz Department of Bolivia [1] [2]. The towers, called chullpas, are mostly four-sided and were built largely of earth and straw, though the technique varies and some also contain stone [1] [2] [3] [4]. Inside each tower is a vault where the dead were once placed in a crouched position [4]. Irene Delaveris, who headed the conservation project, places the oldest towers in the 15th century, while other accounts have the burials begin earlier [1] [3] [4]. Bolivia declared Kuntur Amaya a National Monument in December 2006 [2] [5]. With Swiss support, the culture ministry later restored 11 of the towers [3] [4].",
+   "card": "Andean necropolis with chullpas, the funerary towers of the Aymara, near Wayllani in Aroma Province of Bolivia's La Paz Department. It was declared a National Monument in 2006."
+  },
+  "cited_pages": null
+ }
+]

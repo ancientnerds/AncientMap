@@ -1,0 +1,292 @@
+[
+ {
+  "site_id": "08886555",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 29,9451 / 39,5035; proposal: 29,8114 / 39,8674; distance 38 km",
+  "value_to_write": "29,8114 / 39,8674",
+  "page_now": {
+   "name": "Dumat al-Jandal Wall",
+   "country": "Saudi Arabia",
+   "type": "Fortification",
+   "start": -400,
+   "period": "500 BC - 1 AD",
+   "lat": 29.94509751895767,
+   "lon": 39.5035304781376,
+   "source_url": "https://en.wikipedia.org/wiki/Dumat_al-Jandal_Wall",
+   "ids": [
+    [
+     "enwiki_title",
+     "Dumat al-Jandal Wall"
+    ],
+    [
+     "wikidata_qid",
+     "Q20386736"
+    ]
+   ],
+   "description": "The Dumat al-Jandal Wall is a fortification on the western side of the oasis town of Dumat al-Jandal in Al-Jawf province, northwestern Saudi Arabia [1] [2]. The wall was built of stone and mud to protect the town [1]. Rectangular towers are attached to the stone wall, and a mud wall supports it on the inner side [3]. The masonry follows the same building pattern as the nearby castle of Marid [1] [3]. Parts of the Dumat al-Jandal Wall are buried under sand, and other parts have collapsed [3]. The medieval geographer Yaqut wrote of a fortified enclosure at Dumat al-Jandal with the castle of Marid inside it [1] [2].",
+   "card": "A 5-metre stone-and-mud wall built to protect the ancient oasis town. It has rectangular towers and follows the same building pattern as the nearby castle of Marid."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "08f54fa9",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 17,9832 / −94,7017; proposal: 17,7536 / −94,7600 (Fundort des Blocks); distance 26 km",
+  "value_to_write": "17,7536 / −94,7600 (Fundort des Blocks)",
+  "page_now": {
+   "name": "Cascajal Block",
+   "country": "Mexico",
+   "type": "Inscription",
+   "start": -1500,
+   "period": "1500 - 500 BC",
+   "lat": 17.983204077141274,
+   "lon": -94.70168927538842,
+   "source_url": "https://www.megalithic.co.uk/article.php?sid=16211",
+   "ids": [
+    [
+     "enwiki_title",
+     "Cascajal Block"
+    ],
+    [
+     "wikidata_qid",
+     "Q1046912"
+    ]
+   ],
+   "description": "The Cascajal Block is an inscribed stone slab from El Cascajal, near the Olmec centre of San Lorenzo in Veracruz, Mexico [1]. The block turned up in the debris of a mound quarried for road material, with potsherds and pieces of clay figurines [1]. The flat face of the serpentine block is incised with 62 signs [1] [2]. Some signs resemble maize, insects or fish, while many others are abstract shapes [2]. María del Carmen Rodríguez Martínez and her co-authors presented the signs as the oldest writing in the New World and dated them to probably about 900 BC [1]. David Grove thought the block looked like a fake, while David Freidel and F. Kent Reilly III see an arrangement of sacred objects instead of a script [2].",
+   "card": "Road builders found the Cascajal Block in a pile of debris in the ancient Olmec heartland. Its 62 glyphs include some resembling maize, pineapple, insects and fish, and many abstract blobs."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "bdd92d68",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 17,7835 / −88,9499; proposal: 17,8354 / −89,0511; distance 12 km",
+  "value_to_write": "17,8354 / −89,0511",
+  "page_now": {
+   "name": "La Milpa",
+   "country": "Belize",
+   "type": "City/town/settlement",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "lat": 17.78352587989864,
+   "lon": -88.94994497774996,
+   "source_url": "https://en.wikipedia.org/wiki/La_Milpa",
+   "ids": [
+    [
+     "enwiki_title",
+     "La Milpa"
+    ],
+    [
+     "wikidata_qid",
+     "Q6463877"
+    ]
+   ],
+   "description": "La Milpa is an archaeological site and an ancient Maya city within the Three River region of Northwest Belize bordering Mexico and Guatemala [1]. La Milpa is located between the sites of Rio Azul and Lamanai [1]. Following Caracol and Lamanai, La Milpa is the third largest site in Belize with the Main Plaza alone covering 18,000 square meters, making it one of the largest in the entire Maya region [1]. At La Milpa during the mid-8th century, there was a steep upward climb in the construction of monumental architecture and the dedication of stelae [1]. The site of La Milpa was occupied from the Pre-classic and Early Classic into the Late and Terminal Classic [1]. La Milpa had intensive agriculture as indicated by extensive terraces [1].",
+   "card": "Amid farming terraces in northwest Belize lies La Milpa, a Maya city whose Main Plaza alone covers 18,000 square meters. In the mid-8th century, its monuments and stelae multiplied."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "2753c6bb",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 39,7471 / −0,9975; proposal: 39,807 / −1,014; distance 7 km",
+  "value_to_write": "39,807 / −1,014",
+  "page_now": {
+   "name": "Abrigo de la Quebrada",
+   "country": "Spain",
+   "type": "Cave Structures",
+   "start": -126000,
+   "period": "< 4500 BC",
+   "lat": 39.74707635772751,
+   "lon": -0.9975107322587274,
+   "source_url": "https://en.wikipedia.org/wiki/Abrigo_de_la_Quebrada",
+   "ids": [
+    [
+     "enwiki_title",
+     "Abrigo de la Quebrada"
+    ],
+    [
+     "wikidata_qid",
+     "Q51077891"
+    ]
+   ],
+   "description": "The Abrigo de la Quebrada is an archaeological site in the municipality of Chelva, in the Spanish Province of Valencia, ca. 65 km northwest of the city of Valencia [1] [2]. It shows evidence of frequent occupation by Neanderthals [2]. The site is on the left bank of a small ravine, the Barranco de Ahillas; it is a rock shelter between 2 and 9 meters deep, and 38 meters long, facing the northwest [1]. Flint tools found at the site give evidence of extensive traffic of Neanderthal populations in the area [1]. While much of the flint was procured locally, some of it came from over 100 kilometers away; knapping was done also by way of the Levallois technique [2].",
+   "card": "Neanderthals often lived in this rock shelter on the bank of a small ravine. Flint tools found here show extensive Neanderthal traffic, and some flint came from over 100 kilometers away."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "d6ea97bd",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 39,2710 / 45,4548; proposal: 39,2886 / 45,4474; distance 2 km",
+  "value_to_write": "39,2886 / 45,4474",
+  "page_now": {
+   "name": "Kultepe-2",
+   "country": "Azerbaijan",
+   "type": "City/town/settlement",
+   "start": -3500,
+   "period": "4500 - 3000 BC",
+   "lat": 39.27097447117145,
+   "lon": 45.45476511189733,
+   "source_url": "https://en.wikipedia.org/wiki/Kultepe-2",
+   "ids": [
+    [
+     "enwiki_title",
+     "Kultepe-2"
+    ],
+    [
+     "wikidata_qid",
+     "Q16417549"
+    ]
+   ],
+   "description": "Kultepe-2 is an ancient settlement in the Babek district of Nakhchivan, Azerbaijan, where the Jagri and Nakhchivan rivers meet [1] [2]. River erosion has washed away a large part of the old settlement [1] [2]. The lowest layer belongs to the Kura-Araxes culture of the Early Bronze Age [1] [2]. The Early Bronze Age layer held round dwellings, some of them on foundations of river stones and most divided inside into living and household rooms, and rectangular houses with round additions were found as well [2]. Excavators also found a potters' quarter with kilns, painted vessels, and tools of stone, bone and bronze [1] [3].",
+   "card": "Beside the Nakhchivanchay river, Kultepe-2 rests on an Early Bronze Age layer 7–10 m thick. Remains of circular brick buildings, many painted vessels and bronze tools were found."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "b048a095",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 51,3591 / −1,0319; proposal: 51,3572 / −1,0825 (Beginn am Westtor von Silchester); distance 3,5 km",
+  "value_to_write": "51,3572 / −1,0825 (Beginn am Westtor von Silchester)",
+  "page_now": {
+   "name": "Roman Road from Silchester to Bath",
+   "country": "England",
+   "type": "Road/avenue/trackway",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "lat": 51.359133961586274,
+   "lon": -1.0318751046389953,
+   "source_url": "https://en.wikipedia.org/wiki/Roman_road_from_Silchester_to_Bath",
+   "ids": [
+    [
+     "enwiki_title",
+     "Roman road from Silchester to Bath"
+    ],
+    [
+     "wikidata_qid",
+     "Q7362329"
+    ]
+   ],
+   "description": "The Roman road from Silchester to Bath is an ancient route in England that linked Calleva Atrebatum with Aquae Sulis [1] [2]. Between the two towns, the road passed Spinae at Speen, Cunetio near Marlborough and Verlucio near Sandy Lane [1] [2]. Ivan D Margary, who described the Roman roads of Britain, gave the stretch from Speen to Bath the number 53 [3]. The road carried east–west travel and served military logistics [1]. Earthworks presumed to be part of Wansdyke later followed some stretches of the road [1]. Drovers, merchants and travellers used the road in the Middle Ages [1]. Parts of the Roman road survive, while elsewhere no trace of the route can be seen [1] [2].",
+   "card": "Until a 2013 study, part of this Roman road was known only in isolated sections. Earthworks presumed to be part of Wansdyke followed parts of the route, and in places no trace is in view."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "bb0df218",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 52,2274 / −1,0300; proposal: 52,2227 / −1,0513; distance 1,5 km",
+  "value_to_write": "52,2227 / −1,0513",
+  "page_now": {
+   "name": "Nether Heyford",
+   "country": "England",
+   "type": "Residence/villa/farmhouse",
+   "start": 101,
+   "period": "1 - 500 AD",
+   "lat": 52.22735897853887,
+   "lon": -1.0300432738997016,
+   "source_url": "https://vici.org/vici/6660/",
+   "ids": [
+    [
+     "enwiki_title",
+     "Nether Heyford"
+    ],
+    [
+     "wikidata_qid",
+     "Q584511"
+    ]
+   ],
+   "description": "Site of a Romano-British villa estate at Whitehall Farm in West Northamptonshire, near the Roman road Watling Street (modern A5) [1] [2]. Discovered by metal detectorists in 1996, excavations from 2000 to 2012 revealed roundhouses from the 2nd century AD and a corridor villa with bathhouses [2] [3] [4]. Notable finds include Rhineland glass vessels, a 4th-century beaker engraved with a gladiator, and over 5,000 animal bones [2]. A 7th-century Saxon cemetery was also found on the property [2]. The site featured on Time Team's 2005 Big Roman Dig [2].",
+   "card": "At this Romano-British villa estate near Watling Street, excavators found Rhineland glass vessels and a 4th-century beaker engraved with a gladiator."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "0386a5a3",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 48,3004 / 9,3561; proposal: 48,4038 / 9,3914 (Kastell Gomadingen); distance 12 km",
+  "value_to_write": "48,4038 / 9,3914 (Kastell Gomadingen)",
+  "page_now": {
+   "name": "Alb Limes",
+   "country": "Germany",
+   "type": "Fortification",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "lat": 48.30044025588789,
+   "lon": 9.356072213636333,
+   "source_url": "https://en.wikipedia.org/wiki/Alb_Limes",
+   "ids": [
+    [
+     "enwiki_title",
+     "Alb Limes"
+    ],
+    [
+     "wikidata_qid",
+     "Q2639695"
+    ]
+   ],
+   "description": "The Alb Limes was a Roman frontier line in the Swabian Jura, between Rottweil and Heidenheim an der Brenz in Germany [1]. A chain of forts made up the frontier, most of them on the crest of the watershed between Rhine and Danube [2]. No rampart, ditch, wall or palisade secured the line; the road between the forts marked the border [2]. Most of the frontier lay in the Roman province of Raetia, while western forts such as Rottweil stood in Upper Germany [2]. The southwestern forts are thought to go back to the founding of Roman Rottweil and the building of the Kinzig valley road [2]. Dieter Planck links the laying out of the Alb Limes with the reign of Domitian, around AD 85, when Upper Germany became a province [3].",
+   "card": "Just under 135 kilometres long, this Roman frontier dates to the late 1st century AD. From Rottweil in the southwest, the frontier runs northeast to Heidenheim, known in Latin as Aquileia."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "c5b89e54",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: −6,3368 / −77,9130; proposal: −6,3708 / −77,8838 (so in OpenStreetMap als „Machupirca“); distance 5,0 km",
+  "value_to_write": "−6,3708 / −77,8838 (so in OpenStreetMap als „Machupirca“)",
+  "page_now": {
+   "name": "Machu Pirqa",
+   "country": "Peru",
+   "type": "City/town/settlement",
+   "start": 1100,
+   "period": "1000 - 1500 AD",
+   "lat": -6.33679739126575,
+   "lon": -77.91295708906874,
+   "source_url": "https://en.wikipedia.org/wiki/Machu_Pirqa",
+   "ids": [
+    [
+     "enwiki_title",
+     "Machu Pirqa"
+    ],
+    [
+     "wikidata_qid",
+     "Q17077473"
+    ]
+   ],
+   "description": "Machu Pirqa, also spelled Machupirca, is an archaeological site in the Magdalena District of Chachapoyas Province, in the Amazonas Region of Peru [1] [2]. The ruins belong to the Chachapoyas culture and stand on the left bank of the Condechaca, a river that flows into the Utcubamba [1] [2]. The masonry consists of finely dressed limestone bonded with mud mortar [2]. In Quechua, as recorded in the dictionary of Teofilo Laime Ajacopa, machu means old and pirqa means wall, so that the name can be read as 'old wall' [1] [2].",
+   "card": "On the left bank of the Condechaca, a tributary of the Utcubamba, about 1,900 metres up, lies Machu Pirqa, a Chachapoyas culture site built in finely dressed limestone and mud mortar."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "a6d480fd",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 42,6635 / 21,1622; proposal: 42,7870 / 21,1720 (Dorf Teneš Do, ungefähr; der gespeicherte Punkt ist die Stadtmitte von Pristina); distance 14 km",
+  "value_to_write": "42,7870 / 21,1720 (Dorf Teneš Do, ungefähr; der gespeicherte Punkt ist die Stadtmitte von Pristina)",
+  "page_now": {
+   "name": "Kaljaja, Teneš Do",
+   "country": "Serbia",
+   "type": "Fortress/citadel",
+   "start": null,
+   "period": "Undated",
+   "lat": 42.66354628548327,
+   "lon": 21.162232925560378,
+   "source_url": "https://en.wikipedia.org/wiki/Kaljaja_(Tene%C5%A1_Do)",
+   "ids": [
+    [
+     "enwiki_title",
+     "Kaljaja (Teneš Do)"
+    ],
+    [
+     "wikidata_qid",
+     "Q12752677"
+    ]
+   ],
+   "description": "Archaeological site on the hill Kaljaja in Tenes Do, municipality of Pristina, Kosovo [1]. Remains of fortress walls, buildings, and bricks were uncovered at the site [1]. A slag heap indicates that ore was processed here, and ceramic fragments were also discovered [1]. Traces on the hillside suggest the settlement was destroyed by fire [1]. Designated a cultural heritage site on 1 March 1986, under the protection of the Republic of Serbia [1].",
+   "card": "Fortress walls and buildings were uncovered on a hill in Kosovo. A slag heap indicates that ore was processed here, and traces on the hillside suggest the village was burnt."
+  },
+  "cited_pages": null
+ }
+]

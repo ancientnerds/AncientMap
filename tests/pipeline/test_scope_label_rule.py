@@ -430,3 +430,27 @@ class TestIslamicEurope:
         assert D.label_scope(talamanca) == D.LABEL_QUESTION
         assert D.label_scope(talamanca, ("Q189113",)) == D.LABEL_OUT_OF_SCOPE
         assert D.label_scope(row("Spain", 40.74, -3.51, 1600)) == D.LABEL_OUT_OF_SCOPE
+
+
+class TestGolanHeights:
+    """Owner decision D170 (2026-12-25): the sites in the occupied Golan Heights carry the country
+    "Syria (Golan Heights)". The rule and the flag read it as Syria."""
+
+    NAME = "Syria (Golan Heights)"
+
+    def test_the_window_and_the_code_are_syrias(self) -> None:
+        from pipeline.utils.country_lookup import normalize_country
+
+        assert normalize_country(self.NAME) == normalize_country("Syria") == "SY"
+        assert D.country_key(self.NAME) in D.LABEL_BORDERLINE_COUNTRIES
+        assert D.country_key(self.NAME) in D.REST_OF_WORLD_COUNTRIES
+
+    def test_every_epoch_has_syrias_start(self) -> None:
+        from pipeline import periods as P
+
+        key = P.country_key(self.NAME)
+        tables = [v for v in vars(P).values() if isinstance(v, dict)]
+        tables += [v for t in tables for v in t.values() if isinstance(v, dict)]
+        assert any("syria" in t for t in tables)
+        for table in tables:
+            assert table.get(key) == table.get("syria")

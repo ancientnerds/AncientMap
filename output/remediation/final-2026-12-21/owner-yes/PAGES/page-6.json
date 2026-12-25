@@ -1,0 +1,679 @@
+[
+ {
+  "site_id": "89dd3a0c-d36c-439d-8ccc-f005666e7ec9",
+  "page": {
+   "name": "Motya",
+   "country": "Italy",
+   "lat": 37.86850266366435,
+   "lon": 12.468600367650918,
+   "type": "City/town/settlement",
+   "start": -1650,
+   "period": "3000 - 1500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Motya",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/89dd3a0c/North_gate_1.webp",
+   "description": "Motya was an ancient Phoenician city on the island of San Pantaleo, in the Stagnone lagoon off the west coast of Sicily, Italy [1] [2]. A causeway linked the island to the mainland in antiquity, and much of the city wall can still be seen [1]. The tophet held the cremated remains of children, possibly sacrificed to Tanit or Baal Hammon, though that is not fully proven [1]. After Dionysius I of Syracuse had taken the city, the Carthaginian general Himilcon won it back, but founded a new city at Lilybaeum and moved the few remaining inhabitants there [1]. The marble statue called the Motya Charioteer was found in an area that heaps of rubble had covered after the city's destruction [1] [2].",
+   "card": "On San Pantaleo Island in the Stagnone Lagoon, the port-city of Motya kept an artificial lake, the cothon, that long puzzled archaeologists. It is known, too, for its marble Charioteer.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Motya"
+    ],
+    [
+     "wikidata_qid",
+     "Q962184"
+    ]
+   ],
+   "names": [
+    [
+     "Motya",
+     "label"
+    ],
+    [
+     "Mothia",
+     "wikidata_alias"
+    ],
+    [
+     "Motia",
+     "wikidata_alias"
+    ],
+    [
+     "Motija",
+     "wikidata_alias"
+    ],
+    [
+     "Motja",
+     "wikidata_alias"
+    ],
+    [
+     "Motye",
+     "wikidata_alias"
+    ],
+    [
+     "Mozia",
+     "wikidata_alias"
+    ],
+    [
+     "Μοτύα",
+     "wikidata_alias"
+    ],
+    [
+     "Μοτύη",
+     "wikidata_alias"
+    ],
+    [
+     "Мотия",
+     "wikidata_alias"
+    ],
+    [
+     "Мотија",
+     "wikidata_alias"
+    ],
+    [
+     "Мотія",
+     "wikidata_alias"
+    ],
+    [
+     "מטוא",
+     "wikidata_alias"
+    ],
+    [
+     "موتيا",
+     "wikidata_alias"
+    ],
+    [
+     "موتیا",
+     "wikidata_alias"
+    ],
+    [
+     "モティア",
+     "wikidata_alias"
+    ],
+    [
+     "モーチャ",
+     "wikidata_alias"
+    ],
+    [
+     "摩塔亚",
+     "wikidata_alias"
+    ],
+    [
+     "莫特亚",
+     "wikidata_alias"
+    ],
+    [
+     "莫齐亚",
+     "wikidata_alias"
+    ],
+    [
+     "Mozzia",
+     "wikipedia_title"
+    ],
+    [
+     "Mócia",
+     "wikipedia_title"
+    ],
+    [
+     "معطية",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -1500,
+    "is": -1650
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-2 (claude-opus-5-6), verdict write",
+    "url": "https://de.wikipedia.org/wiki/Motye",
+    "quote": "Jedoch gab es schon seit der Kupfersteinzeit einheimische Siedlungen, von denen die mittel- bis endbronzezeitlichen (Motya Schicht IIA – IIIB, ca. 1650–900 v. Chr.) teilweise erforscht sind."
+   }
+  ]
+ },
+ {
+  "site_id": "8e1838d6-ec4c-4813-b331-7c745f8aa67e",
+  "page": {
+   "name": "Tzintzuntzan",
+   "country": "Mexico",
+   "lat": 19.62414251777689,
+   "lon": -101.57372146185543,
+   "type": "City/town/settlement",
+   "start": 1450,
+   "period": "1000 - 1500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Tzintzuntzan_(Mesoamerican_site)",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/8e1838d6/4thYacatatztztz.webp",
+   "description": "Tzintzuntzan was the ceremonial center of the pre-Columbian Purépecha capital of the same name [1]. The name comes from the Purépecha word Ts’intsuntsani, which means \"place of hummingbirds.\" The site includes at least 1,000 archaeological features in an area that is at least 1,075 hectares [1]. After being in Pátzcuaro for the first years of the Purépecha Empire, power was consolidated in Tzintzuntzan in the mid 15th century [1]. Tzintzuntzan was the capital of the Purépecha Empire when the Spanish arrived in 1522 [1]. The Tzintzuntzan archeological site is mostly what was the ceremonial center [1]. It is situated on a large artificial platform excavated into Yahuarato hill overlooking Lake Pátzcuaro from the northeast shore [1]. The ceremonial center contains a large plaza and several buildings known to house priests and nobility but the main attraction is the five yácatas or semi-circular pyramids that face out over the lake area [1].",
+   "card": "Tzintzuntzan, place of hummingbirds, was the Purépecha capital when the Spanish arrived in 1522. On its platform above Lake Pátzcuaro, five semi-circular pyramids face the lake.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Tzintzuntzan (Mesoamerican site)"
+    ],
+    [
+     "wikidata_qid",
+     "Q14237615"
+    ]
+   ],
+   "names": [
+    [
+     "Tzintzuntzan",
+     "label"
+    ],
+    [
+     "Tzintzuntzan (Purepechastad)",
+     "wikidata_alias"
+    ],
+    [
+     "Tzintzuntzan (sitio arquelógico)",
+     "wikidata_alias"
+    ],
+    [
+     "ツィンツンツァン",
+     "wikidata_alias"
+    ],
+    [
+     "钦春钱遗址",
+     "wikidata_alias"
+    ],
+    [
+     "Tzintzuntzan (Mesoamerican site)",
+     "wikipedia_title"
+    ],
+    [
+     "Tzintzuntzan (stanowisko archeologiczne)",
+     "wikipedia_title"
+    ],
+    [
+     "Tzintzuntzango gune arkeologikoa",
+     "wikipedia_title"
+    ],
+    [
+     "Zona arqueológica de Tzintzuntzan",
+     "wikipedia_title"
+    ],
+    [
+     "钦聪灿遗址",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": 600,
+    "is": 1450
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-3 (claude-opus-5-6), verdict write",
+    "url": "https://sic.cultura.gob.mx/ficha.php?table=zona_arqueologica&table_id=61",
+    "quote": "Como fecha de fundación de la ciudad se menciona el año de 1450, es decir, durante el período posclásico."
+   }
+  ]
+ },
+ {
+  "site_id": "8fc0c418-49b4-459a-abc9-9c54c09ef5ba",
+  "page": {
+   "name": "Salou",
+   "country": "Spain",
+   "lat": 41.07723451388888,
+   "lon": 1.1439892678074344,
+   "type": "City/town/settlement",
+   "start": -100,
+   "period": "500 BC - 1 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Salou",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/8fc0c418/Torre_Vella.webp",
+   "description": "Salou is a coastal town on the Costa Daurada near Tarragona in Catalonia, Spain [1]. Tradition identifies Salou with Salauris, a town mentioned in the Ora Maritima of Avienus, but no find confirms that Salauris existed [2]. No find has located an Iberian or Roman settlement in the urban centre of Salou either [2]. In a newer district of the town, the remains of the Roman villa of Barenys include a large pottery with a round kiln [3]. FestaCatalunya dates the Barenys remains from the late 1st century BC to the mid-2nd century AD [3]. The Barenys potters made roof tiles, loom weights and other ceramics for daily work [3]. In the Middle Ages the fleet of King James I of Aragon set out from Salou to conquer Mallorca [1] [2].",
+   "card": "A king's fleet set out from this coastal town in the Middle Ages to conquer Mallorca. Far older are the remains of a Roman villa, which include a pottery with a round kiln.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Salou"
+    ],
+    [
+     "wikidata_qid",
+     "Q662789"
+    ]
+   ],
+   "names": [
+    [
+     "Salou",
+     "label"
+    ],
+    [
+     "Салоу",
+     "wikidata_alias"
+    ],
+    [
+     "Սալոու",
+     "wikidata_alias"
+    ],
+    [
+     "سالو",
+     "wikidata_alias"
+    ],
+    [
+     "سالو (إسبانيا)",
+     "wikidata_alias"
+    ],
+    [
+     "ซาลอว์",
+     "wikidata_alias"
+    ],
+    [
+     "სალოუ",
+     "wikidata_alias"
+    ],
+    [
+     "サロウ",
+     "wikidata_alias"
+    ],
+    [
+     "살로우",
+     "wikidata_alias"
+    ],
+    [
+     "Salou (munisipyo)",
+     "wikipedia_title"
+    ],
+    [
+     "萨洛 (塔拉戈纳省)",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -1500,
+    "is": -100
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-2 (claude-opus-5-6), verdict write",
+    "url": "https://www.descobrir.cat/noticies/torre-vella-salou-es-converteix-en-gran-centre-cultural_403854_102.html",
+    "quote": "El parc conserva les restes d'un edifici dedicat a la producció ceràmica, actiu entre el segle l aC i el segle l dC."
+   }
+  ]
+ },
+ {
+  "site_id": "9085faef-619a-4d87-bd91-1f33780fe58f",
+  "page": {
+   "name": "Botley Stone",
+   "country": "England",
+   "lat": 52.5007,
+   "lon": -2.87508,
+   "type": "Cairn",
+   "start": -3000,
+   "period": "3000 - 1500 BC",
+   "source_url": "https://www.megalithic.co.uk/article.php?sid=10335",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/9085faef/hero.webp",
+   "description": "The Botley Stone is a ring cairn on Churchmoor Hill, near the hamlet of Hamperley in Shropshire, England [1]. The monument is classed as the remains of a Bronze Age cairn, although Ordnance Survey Explorer maps mark it as a tumulus [1]. What can be seen of the Botley Stone is a hollowed ring of grass, with many angular rocks showing beneath the turf [2]. The cairn stands on the boundary between the parishes of Lydbury North and Myndtown, and a bridleway climbs to it from Churchmoor [1]. Several other tumuli lie in the area around the Botley Stone [1].",
+   "card": "On Churchmoor Hill, near the hamlet of Hamperley, lies the Botley Stone, the remains of a Bronze Age ring cairn that is shown as a tumulus on Ordnance Survey Explorer maps.",
+   "ids": null,
+   "names": [
+    [
+     "Botley Stone",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -4500,
+    "is": -3000
+   },
+   "lat": {
+    "was": 52.501072,
+    "is": 52.5007
+   },
+   "lon": {
+    "was": -2.873522,
+    "is": -2.87508
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-3 (claude-opus-5-6), verdict write",
+    "url": "https://www.megalithic.co.uk/article.php?sid=10335",
+    "quote": "Botley Stone is classified as the remains of a Bronze Age ring cairn."
+   },
+   {
+    "source": "second reader start-3 (claude-opus-5-6): the stored point lies about 100 m too far east",
+    "url": "https://www.wikidata.org/wiki/Q17643401",
+    "quote": "52°30'2.520\"N, 2°52'30.288\"W"
+   }
+  ]
+ },
+ {
+  "site_id": "9a4ccc75-d0d1-4bf8-8068-ef4cf3221aaf",
+  "page": {
+   "name": "Tolvan Holed Stone",
+   "country": "England",
+   "lat": 50.10526547802499,
+   "lon": -5.209001274026521,
+   "type": "Megalithic stones",
+   "start": -3000,
+   "period": "3000 - 1500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Tolvan_holed_stone",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/9a4ccc75/hero.webp",
+   "description": "The Tolvan holed stone is a large triangular-shaped standing stone [1]. It measures 2.3 m high, 2.3 m wide at the base, and is 0.3 m thick [1]. Near the base of the monument is a circular hole, approximately 43 cm in diameter [1]. The standing stone is located about 800 m north of the village of Gweek in Cornwall, England, behind the farmhouse at Tolvan Cross [1]. The Tolvan stone is the largest holed stone in Cornwall [1]. \"Tolvan\" originated from the term, toll-ven meaning holed stone in Cornish [1]. The Tolvan holed stone is mentioned in historical records in Cornwall in 1649, and is referred to as the \"Main-toll great stone\" [1].",
+   "card": "A circular hole about 43 cm across sits near the base of a triangular standing stone. The stone stands 2.3 m high, and its name comes from a Cornish term for a stone with a hole.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Tolvan holed stone"
+    ],
+    [
+     "wikidata_qid",
+     "Q2439441"
+    ]
+   ],
+   "names": [
+    [
+     "Tolvan Holed Stone",
+     "label"
+    ],
+    [
+     "A holed stone known as 'The Tolvan Stone' at Tolvan Cross",
+     "wikidata_alias"
+    ],
+    [
+     "The Tolvan Stone",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -4500,
+    "is": -3000
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-2 (claude-opus-5-6), verdict write",
+    "url": "https://www.megalithic.co.uk/article.php?sid=7474",
+    "quote": "In 'Cornovia' by Craig Weatherhill, the author says: \"A large .... upright slab, triangular in shape, 2.3m tall and 2.2m wide at the base. The centre of the stone is pierced by a circular hole 44cms in diameter, the purpose of which is unknown. It is probably Bronze Age.\""
+   }
+  ]
+ },
+ {
+  "site_id": "a2c6e1bf-1538-43c4-ad4a-65a0186193a7",
+  "page": {
+   "name": "North Bersted Man",
+   "country": "England",
+   "lat": 50.8043,
+   "lon": -0.6915,
+   "type": "Burial",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "source_url": "https://en.wikipedia.org/wiki/North_Bersted_Man",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/a2c6e1bf/Helmet_decoration.webp",
+   "description": "The North Bersted Man is the modern name given to a warrior found in a burial at excavations by the Thames Valley Archaeological services made in 2008 near North Bersted [1]. The burial contained an exceptional set of objects [1]. It was found within settlement remains that date from the Iron Age to the Roman period [1]. The burial of the North Bersted Man dates to the first century BC [1]. The most remarkable object was the helmet of the warrior [1]. It was adorned with two crests that once ran across the top of the helmet and down its back [1].",
+   "card": "Two crests once ran across the top of this warrior's helmet and down its back. Dug up in 2008 from a burial of the first century BC, the helmet was the most remarkable object of the grave.",
+   "ids": [
+    [
+     "enwiki_title",
+     "North Bersted Man"
+    ],
+    [
+     "wikidata_qid",
+     "Q113991131"
+    ]
+   ],
+   "names": [
+    [
+     "North Bersted Man",
+     "label"
+    ],
+    [
+     "North Bersted-Mann",
+     "wikidata_alias"
+    ],
+    [
+     "North-Bersted-Mann",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 50.83753548167294,
+    "is": 50.8043
+   },
+   "lon": {
+    "was": -0.7812678163114544,
+    "is": -0.6915
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-5 (claude-opus-5-6), verdict write_better",
+    "url": "https://api.openstreetmap.org/api/0.6/way/546590030/full.json",
+    "quote": "{\"type\":\"node\",\"id\":5282046672,\"lat\":50.8043417,\"lon\":-0.6915452"
+   }
+  ]
+ },
+ {
+  "site_id": "a36951c3-c172-4782-8fa0-a0cfd2e7650c",
+  "page": {
+   "name": "Roman Villa of Camino de Albalate",
+   "country": "Spain",
+   "lat": 40.9355,
+   "lon": -0.198,
+   "type": "Residence/villa/farmhouse",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Roman_villa_of_Camino_de_Albalate",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/a36951c3/Camino_de_Albalate._Villa;_3ª_habitación_-_Foto_José_Antonio_Bielsa.webp",
+   "description": "Roman villa of Camino de Albalate is a Roman site near Calanda, Teruel, Aragon [1]. The archaeological site, now dismantled, is located in the Albalate orchard area and is one of the most significant sites in the province of Teruel [1]. Discovered in January 1964 by Antonio Bielsa Alegre, the Camino de Albalate archaeological site serves as the key evidence of Roman Calanda [1]. The highlight of the site was the flooring of the large Roman villa that once stood there, from which its remarkable mosaic was rescued [1]. This mosaic, of opus tesellatum, is polychrome and features varied themes [1].",
+   "card": "In orchards near Calanda lay the Roman Villa of Camino de Albalate, found in January 1964. Now dismantled, it gave up a polychrome mosaic of varied themes, rescued from its floor.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Roman villa of Camino de Albalate"
+    ],
+    [
+     "wikidata_qid",
+     "Q6169592"
+    ]
+   ],
+   "names": [
+    [
+     "Roman Villa of Camino de Albalate",
+     "label"
+    ],
+    [
+     "Jaciment del Camin d'Albalate",
+     "wikidata_alias"
+    ],
+    [
+     "Yacimiento del Camino de Albalate",
+     "wikidata_alias"
+    ],
+    [
+     "Jaciment del Camí d'Albalate",
+     "wikipedia_title"
+    ],
+    [
+     "Yacimiento romano del Camino de Albalate",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 40.930235037653354,
+    "is": 40.9355
+   },
+   "lon": {
+    "was": 0.20185364081523943,
+    "is": -0.198
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-2 (claude-opus-5-6), verdict write_better",
+    "url": "https://calandagrec.es/fondo-arqueologico/el-mosaico-de-la-villa-romana-de-albalate/",
+    "quote": "un bancal situado en la partida de la Vega de Albalate, aproximadamente a dos kilómetros de Calanda"
+   }
+  ]
+ },
+ {
+  "site_id": "a6d480fd-bb81-4339-bb85-59c7e8bf8d63",
+  "page": {
+   "name": "Kaljaja, Teneš Do",
+   "country": "Kosovo",
+   "lat": 42.77914532,
+   "lon": 21.16894198,
+   "type": "Fortress/citadel",
+   "start": null,
+   "period": "Undated",
+   "source_url": "https://en.wikipedia.org/wiki/Kaljaja_(Tene%C5%A1_Do)",
+   "scope": "in_scope",
+   "parent": null,
+   "thumb": null,
+   "description": "Archaeological site on the hill Kaljaja in Tenes Do, municipality of Pristina, Kosovo [1]. Remains of fortress walls, buildings, and bricks were uncovered at the site [1]. A slag heap indicates that ore was processed here, and ceramic fragments were also discovered [1]. Traces on the hillside suggest the settlement was destroyed by fire [1]. Designated a cultural heritage site on 1 March 1986, under the protection of the Republic of Serbia [1].",
+   "card": "Fortress walls and buildings were uncovered on a hill in Kosovo. A slag heap indicates that ore was processed here, and traces on the hillside suggest the village was burnt.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Kaljaja (Teneš Do)"
+    ],
+    [
+     "wikidata_qid",
+     "Q12752677"
+    ]
+   ],
+   "names": [
+    [
+     "Kaljaja, Teneš Do",
+     "label"
+    ],
+    [
+     "Kaljaja",
+     "wikidata_alias"
+    ],
+    [
+     "Каљаја (Тенеш До)",
+     "wikidata_alias"
+    ],
+    [
+     "Kaljaja (Teneš Do)",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "country": {
+    "was": "Serbia",
+    "is": "Kosovo"
+   },
+   "lat": {
+    "was": 42.66354628548327,
+    "is": 42.77914532
+   },
+   "lon": {
+    "was": 21.162232925560378,
+    "is": 21.16894198
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader names (claude-opus-5-6), verdict write",
+    "url": "https://en.wikipedia.org/wiki/Kaljaja_(Tene%C5%A1_Do)",
+    "quote": "Kaljaja is an archaeological site, which is located in Teneš Do on the hill Kaljaja (municipality of Pristina) in Kosovo."
+   },
+   {
+    "source": "Serbian register of monuments, marker of this very monument; the point-1 reader's village point lies 950 m away",
+    "url": "http://spomenicikulture.mi.sanu.ac.rs/markeri.php",
+    "quote": "<marker id=\"415\" lng=\"21.16894198\" lat=\"42.77914532\""
+   }
+  ]
+ },
+ {
+  "site_id": "a7dcc8b1-678d-458b-a0a7-31fca6f4c866",
+  "page": {
+   "name": "Axura Nekropolises",
+   "country": "Azerbaijan",
+   "lat": 39.56234623974074,
+   "lon": 45.161388896568205,
+   "type": "Necropolis/tombs complex",
+   "start": -300,
+   "period": "500 BC - 1 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Axura_nekropolises",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "The Axura necropolises are a group of burial grounds at the village of Axura in the Sharur district of Azerbaijan [1]. Necropolis I lies on the right bank of the Axurachay, and floodwaters have washed part of it away [1]. The first burial ground has huge conical headstones with a hole cut where the stone narrows [1]. Earthen graves excavated in Necropolis I held male skeletons but no objects [1]. Necropolis II lies farther east on a low hill near the river bed, and also consists of earthen graves [1]. Pottery from the second burial ground consists of fragments of small jugs [1]. At Necropolis III some graves carried chest-shaped or ram-shaped stones, and weathering has made inscriptions in Arabic script unreadable [2].",
+   "card": "Floodwaters of the Axurachay washed away part of a necropolis at Axura. Its headstones are giant conical stones with holes, and excavated graves held male skeletons but no grave goods.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Axura nekropolises"
+    ],
+    [
+     "wikidata_qid",
+     "Q31308543"
+    ]
+   ],
+   "names": [
+    [
+     "Axura Nekropolises",
+     "label"
+    ],
+    [
+     "Akura nekropolleri",
+     "wikidata_alias"
+    ],
+    [
+     "Axura nekropolu",
+     "wikidata_alias"
+    ],
+    [
+     "Axura nekropolları",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": null,
+    "is": -300
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-1 (claude-opus-5-6), verdict write",
+    "url": "https://az.wikipedia.org/wiki/Axura_nekropollar%C4%B1",
+    "quote": "Nеkrоpоlu оrаdаn аşkаr еdilmiş mаtеriаllаr əsаsındа е.ə. III, еrаmızın I əsrlərinə аid еtmək оlаr"
+   }
+  ]
+ }
+]

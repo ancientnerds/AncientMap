@@ -1,0 +1,263 @@
+[
+ {
+  "site_id": "a7dcc8b1",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: ohne Beginn; proposal: 300 v. Chr.; why it was not written before: steht im aserbaidschanischen Artikel, aber in einer Schreibweise, die die Zitatprüfung nicht liest",
+  "value_to_write": -300,
+  "page_now": {
+   "name": "Axura Nekropolises",
+   "country": "Azerbaijan",
+   "type": "Necropolis/tombs complex",
+   "start": null,
+   "period": "Undated",
+   "lat": 39.56234623974074,
+   "lon": 45.161388896568205,
+   "source_url": "https://en.wikipedia.org/wiki/Axura_nekropolises",
+   "ids": [
+    [
+     "enwiki_title",
+     "Axura nekropolises"
+    ],
+    [
+     "wikidata_qid",
+     "Q31308543"
+    ]
+   ],
+   "description": "The Axura necropolises are a group of burial grounds at the village of Axura in the Sharur district of Azerbaijan [1]. Necropolis I lies on the right bank of the Axurachay, and floodwaters have washed part of it away [1]. The first burial ground has huge conical headstones with a hole cut where the stone narrows [1]. Earthen graves excavated in Necropolis I held male skeletons but no objects [1]. Necropolis II lies farther east on a low hill near the river bed, and also consists of earthen graves [1]. Pottery from the second burial ground consists of fragments of small jugs [1]. At Necropolis III some graves carried chest-shaped or ram-shaped stones, and weathering has made inscriptions in Arabic script unreadable [2].",
+   "card": "Floodwaters of the Axurachay washed away part of a necropolis at Axura. Its headstones are giant conical stones with holes, and excavated graves held male skeletons but no grave goods."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "70762563",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 700 v. Chr.; proposal: vor 4500 v. Chr.; why it was not written before: 700 n. Chr. gilt nur für die Sachsenburg, der Berg ist seit der Jungsteinzeit genutzt",
+  "value_to_write": -4501,
+  "page_now": {
+   "name": "Syberg",
+   "country": "Germany",
+   "type": "Fortress/citadel",
+   "start": -700,
+   "period": "1500 - 500 BC",
+   "lat": 51.42026439072395,
+   "lon": 7.485897670230959,
+   "source_url": "https://en.wikipedia.org/wiki/Sigiburg",
+   "ids": [
+    [
+     "enwiki_title",
+     "Sigiburg"
+    ],
+    [
+     "wikidata_qid",
+     "Q25247879"
+    ]
+   ],
+   "description": "The Sigiburg is a hillfort on the Syberg, a hill above the meeting of the rivers Ruhr and Lenne in southern Dortmund, North Rhine-Westphalia, Germany [1] [2] [3]. Stone axes point to people on the hill in the Neolithic, while Bronze Age finds come from the Wannebach valley to the north [1] [2] [4]. Tradition calls the Sigiburg a Saxon fort, though firm proof of that origin is lacking [2]. According to the Lorsch Annals, Charlemagne's army captured the stronghold in 775 [2] [4]. The Royal Frankish Annals relate that Saxons later besieging the Sigiburg fled in fear at a sign like two flaming red shields over its church [3] [4] [5]. The archbishops of Cologne later built a stone castle on the hill, the Hohensyburg, whose ruins still stand [1] [4].",
+   "card": "Charlemagne's army captured the Sigiburg, a hillfort on the Syberg, in 775, the Lorsch Annals say. Saxons later besieging it are said to have fled at a sign like two flaming red shields."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "f947a367",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 1000 n. Chr.; proposal: um 19 n. Chr.; why it was not written before: die Artikel schreiben „mindestens 1.500 Jahre vor den Spaniern“ (1519)",
+  "value_to_write": 19,
+  "page_now": {
+   "name": "Zempoala",
+   "country": "Mexico",
+   "type": "City/town/settlement",
+   "start": 1000,
+   "period": "1000 - 1500 AD",
+   "lat": 19.44708333333333,
+   "lon": -96.4041111111111,
+   "source_url": "https://en.wikipedia.org/wiki/Cempoala",
+   "ids": [
+    [
+     "enwiki_title",
+     "Cempoala"
+    ],
+    [
+     "wikidata_qid",
+     "Q1053364"
+    ]
+   ],
+   "description": "Cempoala or Zempoala is an important Mesoamerican archaeological site in the municipality of Úrsulo Galván in the Mexican state of Veracruz [1]. It lies on the flat coastal plain, located one kilometer from the shore of the Actopan River and six kilometres from the coast of the Gulf of Mexico [1]. At its peak, Cempoala had a population of between 25,000 and 30,000 [1]. The economy of Cempoala was largely based on marine resources and lowland agriculture [1]. Cempoala and other coastal Veracruz locations were defeated by the Aztec armies of Moctezuma I (mid-15th century) [1]. The Cempoala complex site is an assembly of impressive public spaces and fortress-like buildings surrounded by vegetation [1]. The structures were built with stones from the nearby river, joined with mortar, and covered with lime made from burning shells and snails [1].",
+   "card": "On the coastal plain of Veracruz, the stones of Zempoala came from the nearby river, covered in lime burned from shells and snails. At its peak it held between 25,000 and 30,000 people."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "348770cd",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 4800 v. Chr.; proposal: rund 4300 v. Chr.; why it was not written before: Serge Cassen hält die Kohleproben hinter „4700 v. Chr.“ für eingeschleppt, der französische Artikel bleibt bei 4700",
+  "value_to_write": -4300,
+  "page_now": {
+   "name": "Barnenez",
+   "country": "France",
+   "type": "Cairn",
+   "start": -4800,
+   "period": "< 4500 BC",
+   "lat": 48.66764876911608,
+   "lon": -3.8586218317820107,
+   "source_url": "https://en.wikipedia.org/wiki/Barnenez",
+   "ids": [
+    [
+     "enwiki_title",
+     "Barnenez"
+    ],
+    [
+     "wikidata_qid",
+     "Q808456"
+    ]
+   ],
+   "description": "The Cairn of Barnenez is a dry-stone burial monument overlooking the Morlaix inlet at Plouezoc'h in Brittany, France [1] [2]. Eleven passage graves lie roughly side by side in the mound, with passages that open towards the south [1] [3]. The cairn consists of two distinct parts, built of stone of different origin and colour [1] [3]. Building went on in several phases, debated by archaeologists, in the fifth millennium BC [1] [3]. Axes, bows and a repeated U-shaped sign are among the symbols engraved in several chambers and passages [2]. In the 1950s a quarry dug into the mound and laid open some of the burial chambers [1] [2]. The archaeologist Pierre-Roland Giot had the quarrying stopped and pressed for a rescue excavation [1].",
+   "card": "On a Breton peninsula rises Barnenez, a Neolithic cairn 72 m long and over 8 m high. Separate passages lead to its 11 chambers, several engraved with symbols."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "2dceb336",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 500 n. Chr.; proposal: vor 426 n. Chr.; why it was not written before: der Ausgräber William Fash nennt nur „vor der Dynastie von Copán“, die ausgegrabenen Häuser sind von etwa 600",
+  "value_to_write": 1,
+  "page_now": {
+   "name": "Rastrojón",
+   "country": "Honduras",
+   "type": "Residence/villa/farmhouse",
+   "start": 500,
+   "period": "500 - 1000 AD",
+   "lat": 14.856785269326103,
+   "lon": -89.13111496959593,
+   "source_url": "https://en.wikipedia.org/wiki/Rastroj%C3%B3n",
+   "ids": [
+    [
+     "enwiki_title",
+     "Rastrojón"
+    ],
+    [
+     "wikidata_qid",
+     "Q16492407"
+    ]
+   ],
+   "description": "Rastrojón is a Maya archaeological site in the Copán valley of western Honduras, near the ancient city of Copán [1] [2]. Pottery and architecture show that people lived at Rastrojón before, during and after the rule of Copán's royal dynasty [2] [3]. Masks in the form of animals adorned the stone buildings, and one structure bears a sculpture described as a jaguar [3]. William Fash, who led the Rastrojón Archaeological Project with Jorge Ramos, regards Rastrojón as a defensive site, citing its images of war and the arrowheads and spear points found there [1] [3]. Geological faults damaged the complex, and Jorge Ramos, Honduran co-director of the archaeological project at Rastrojón, says that seismic movements set off landslides that made it unsafe and drove its people out [2] [3].",
+   "card": "Rastrojón, a Maya site just two kilometres from Copán, was built on a geological fault. Its excavation co-director says landslides set off by seismic movements drove its people out."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "c2b44932",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 4500 v. Chr.; proposal: Bronzezeit; why it was not written before: stone-circles.org.uk schreibt „wahrscheinlich Bronzezeit“, ohne Beleg; das amtliche Denkmalregister lässt unser Programm nicht zu. Für 4500 spricht keine Seite",
+  "value_to_write": -3000,
+  "page_now": {
+   "name": "Giant's Grave, Cumbria",
+   "country": "England",
+   "type": "Megalithic stones",
+   "start": -4500,
+   "period": "4500 - 3000 BC",
+   "lat": 54.21846170808956,
+   "lon": -3.326319273777375,
+   "source_url": "https://en.wikipedia.org/wiki/Giant%27s_Grave,_Cumbria",
+   "ids": [
+    [
+     "enwiki_title",
+     "Giant's Grave, Cumbria"
+    ],
+    [
+     "wikidata_qid",
+     "Q15221652"
+    ]
+   ],
+   "description": "Giant's Grave is a pair of standing stones near Kirksanton, at the foot of Black Combe in Cumbria, England [1] [2]. Both stones are slim and shaped like blades, one of them taller than the other [2]. The pair at Giant's Grave probably dates from the Bronze Age [2]. Both stones bear prehistoric rock art, described either as simple cup marks or as cup and ring marks [1] [2]. According to an old report, the stones originally belonged to a burial mound that has since disappeared [2]. The Lacra stone circles lie on the lower hills to the east of Giant's Grave [2].",
+   "card": "Giant's Grave is a pair of standing stones at the foot of Black Combe in Cumbria. The stones are in a field near a road, close to a level crossing."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "88c417e9",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 500 n. Chr.; proposal: Mittelalter oder Jungsteinzeit; why it was not written before: gemeint ist entweder das mittelalterliche Dorf oder eine der 17 Fundstellen darin, für 500 spricht keine Seite",
+  "value_to_write": null,
+  "page_now": {
+   "name": "Krzesin, Lubusz Voivodeship",
+   "country": "Poland",
+   "type": "City/town/settlement",
+   "start": 500,
+   "period": "500 - 1000 AD",
+   "lat": 52.09427872607046,
+   "lon": 14.772457081912926,
+   "source_url": "https://en.wikipedia.org/wiki/Krzesin,_Lubusz_Voivodeship",
+   "ids": [
+    [
+     "enwiki_title",
+     "Krzesin, Lubusz Voivodeship"
+    ],
+    [
+     "wikidata_qid",
+     "Q6439996"
+    ]
+   ],
+   "description": "Krzesin is a village in the commune of Cybinka in western Poland, close to the German border [1]. The village lies on the Krzesin Canal near the river Oder, within the Krzesin Landscape Park [2]. Field surveys have recorded a fairly large number of archaeological sites at Krzesin [3]. The sites include a Neolithic settlement and cemeteries of the Stone Age, the Bronze Age and the late Middle Ages [1] [3]. Krzesin itself was founded in the Middle Ages and belonged to the Knights of St John at Słońsk until their order was secularised [3]. Laid out as a small row village, Krzesin has kept that form to this day [3]. After the Second World War the village passed from Germany back to Poland [1].",
+   "card": "In the historic Lubusz Land of western Poland, close to the German border, this village gives its name to the protected area called Krzesin Landscape Park."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "82b9ba8e",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: ohne Beginn; proposal: älter als 1800 v. Chr.; why it was not written before: das Register sagt nur „Archaikum bis Formativum“, unsere Liste kennt das Archaikum der Anden nicht",
+  "value_to_write": -1800,
+  "page_now": {
+   "name": "Llamachayuq",
+   "country": "Peru",
+   "type": "Petroglyphs",
+   "start": null,
+   "period": "Undated",
+   "lat": -13.650912997294634,
+   "lon": -73.36504291965836,
+   "source_url": "https://en.wikipedia.org/wiki/Llamachayuq",
+   "ids": [
+    [
+     "enwiki_title",
+     "Llamachayuq"
+    ],
+    [
+     "wikidata_qid",
+     "Q21044266"
+    ]
+   ],
+   "description": "Llamachayuq (Quechua llama llama, -cha, -yuq suffixes, \"with a little llama (or llamas)\", also spelled Llamachayoq) is an archaeological complex with petroglyphs in Peru [1]. It is located in the Apurímac Region, Andahuaylas Province, San Jerónimo District [1]. The site with images of llamas, vicuñas, felines, people and the sun lies near Lliwpa Pukyu (Lliupapuquio) at a height of 3,449 metres (11,316 ft) [1].",
+   "card": "Carved felines, people and the sun share these rocks with llamas and vicuñas. The site lies 3,449 metres up, and the name of the complex means with a little llama, or llamas."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "f3ab5721",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 1500 v. Chr.; proposal: frühestens 155 n. Chr.; why it was not written before: vor 155 bis 385 n. Chr. war Teneriffa nach der Radiokarbonstudie von 2024 unbewohnt; den Stein selbst datiert niemand",
+  "value_to_write": 155,
+  "page_now": {
+   "name": "Stone of the Guanches",
+   "country": "Spain",
+   "type": "Rock relief/carving",
+   "start": -1500,
+   "period": "1500 - 500 BC",
+   "lat": 28.268781162807798,
+   "lon": -16.605469773227735,
+   "source_url": "https://en.wikipedia.org/wiki/Stone_of_the_Guanches",
+   "ids": [
+    [
+     "enwiki_title",
+     "Stone of the Guanches"
+    ],
+    [
+     "wikidata_qid",
+     "Q24818493"
+    ]
+   ],
+   "description": "The Stone of the Guanches, also called the Stone of Taganana, is an engraved rock near Taganana on the island of Tenerife in the Canary Islands, Spain [1] [2]. The Stone of the Guanches is a free-standing block in the shape of a truncated pyramid, with one long side turned to the land and the other to the sea [2]. The landward face is covered with carvings, among them vertical rows of cup marks that work like steps to the top, and beside them cross-shaped or human-like figures [2]. Channels and cup marks are also cut into the top of the stone, together with a geometric figure that encloses a cross on a base [2]. Crosses of this kind are often assigned to historical times, but María del Carmen del Arco Aguilar and her colleagues read two of the figures as signs of the Punic goddess Tanit [1] [2]. Del Arco Aguilar and her colleagues also relate the free-standing stone to places of sacrifice and worship, as a kind of altar [2].",
+   "card": "An engraved volcanic stele on Tenerife, elevated on three smaller rocks. Some researchers see it as a kind of altar and read two of its figures as signs of the Punic goddess Tanit."
+  },
+  "cited_pages": null
+ }
+]

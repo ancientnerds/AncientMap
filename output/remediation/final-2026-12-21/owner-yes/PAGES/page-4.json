@@ -1,0 +1,525 @@
+[
+ {
+  "site_id": "50ec8479-7493-4e04-9606-ac49aab0964a",
+  "page": {
+   "name": "Kasserine",
+   "country": "Tunisia",
+   "lat": 35.1679,
+   "lon": 8.7984,
+   "type": "City/town/settlement",
+   "start": 101,
+   "period": "1 - 500 AD",
+   "source_url": "https://www.historyhit.com/locations/kasserine/",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/50ec8479/The Mausoleum of the Flavii in Cillium, erected in the 2nd century AD by Tiberius Flavius Secundus and dedicated to his father and inscribed with two poems totalling 110 lines, Kasserine, Tunisia.webp",
+   "description": "In classical antiquity Kasserine was a Roman colony, known as Cillium [1]. Under Roman Emperor Vespasian (69–79) or Titus (79-81), it was elevated to the rank of municipium, and under the Severan dynasty (193-235) to that of colonia [1]. Cillium was important enough in the Roman province of Byzacena to become a suffragan of the Metropolitan of Hadrumetum [1]. Cillium was represented at the Conference of Carthage (411) between Catholic and Donatist bishops by the Catholic Tertiolus and the Donatist Donatus [1].",
+   "card": "Kasserine was once Cillium, a Roman colony. Its triumphal arch, dating from the 3rd century and restored in the 4th, bears a dedication that gives the ancient name of the town.",
+   "ids": null,
+   "names": [
+    [
+     "Kasserine",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 35.16956122920519,
+    "is": 35.1679
+   },
+   "lon": {
+    "was": 8.832707288327537,
+    "is": 8.7984
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-2 (claude-opus-5-6), verdict write",
+    "url": "https://pleiades.stoa.org/places/324694/json",
+    "quote": "\"coordinates\": [ 8.798446, 35.167856 ]"
+   }
+  ]
+ },
+ {
+  "site_id": "5137c62f-7a51-4144-9ee1-9bd565b10bc8",
+  "page": {
+   "name": "Rivas Site",
+   "country": "Costa Rica",
+   "lat": 9.4203,
+   "lon": -83.6589,
+   "type": "City/town/settlement",
+   "start": 500,
+   "period": "500 - 1000 AD",
+   "source_url": "https://www.megalithic.co.uk/article.php?sid=64327",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "A Chiriqui Period (AD 750-1500) archaeological site in the Perez Zeledon canton, San Jose province, Costa Rica, discovered in the 1980s by Robert Drolet [1]. Excavations began in 1992 under Jeffrey Quilter of the Peabody Museum, Harvard University [1]. Over six years, researchers identified residential areas with river cobble structures in circular patterns ranging from 10 to 30 metres in diameter with adjoining rectangular patios [1]. Paths, causeways, plazas, and stairways were recorded throughout [1]. Over 600,000 ceramic sherds were recovered, with 60% of rims decorated in the Buenos Aires Polychrome tradition, considered Chiriqui Period 'fiesta ware' [1].",
+   "card": "A Chiriqui Period site of AD 750-1500 in Rivas District, with residential areas of river cobbles laid in circles 10 to 30 metres across. Over 600,000 ceramic sherds were recovered here.",
+   "ids": null,
+   "names": null,
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 9.485396951453017,
+    "is": 9.4203
+   },
+   "lon": {
+    "was": -83.59413484670726,
+    "is": -83.6589
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-3 (claude-opus-5-6), verdict write",
+    "url": "https://www.megalithic.co.uk/article.php?sid=64327",
+    "quote": "Nearest Village: Rivas Latitude: 9.420300N Longitude: 83.6589W"
+   }
+  ]
+ },
+ {
+  "site_id": "57fdae55-1910-4354-b9d3-76d7525c6bc7",
+  "page": {
+   "name": "Shypyntsi",
+   "country": "Ukraine",
+   "lat": 48.3878,
+   "lon": 25.7408,
+   "type": "City/town/settlement",
+   "start": -5000,
+   "period": "< 4500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Shypyntsi",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Shypyntsi is a village in Chernivtsi Oblast, Ukraine, on the left bank of the Prut River, with the ruins of an ancient settlement to its north [1]. The ruins belong to the Cucuteni-Trypillia culture, whose settled farming communities lived during the Copper Age in what are now Romania, Moldova and Ukraine [1] [2]. Archaeologists who dug at the settlement, among them F. Volkov, O. Kandyba and Tatiana Passek, found houses, earthenware and pottery sherds [1]. Kandyba published pictures of the finely decorated pottery from Shypyntsi [1]. A clay figurine wearing a corded skirt, dated to the Neolithic, was also found on the village's land [3]. Museums in Chernivtsi and Vienna hold finds from the Shypyntsi ruins [1].",
+   "card": "Houses and finely decorated pottery were found at Shypyntsi, a Cucuteni-Trypillian settlement in Ukraine. The land of the village also yielded a clay figurine wearing a corded skirt.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Shypyntsi"
+    ],
+    [
+     "wikidata_qid",
+     "Q2090245"
+    ]
+   ],
+   "names": [
+    [
+     "Shypyntsi",
+     "label"
+    ],
+    [
+     "Schypynzi",
+     "wikidata_alias"
+    ],
+    [
+     "Shypyntsi (köy)",
+     "wikidata_alias"
+    ],
+    [
+     "Shypyntsi köyü",
+     "wikidata_alias"
+    ],
+    [
+     "Shypyntsi, Ukrayna",
+     "wikidata_alias"
+    ],
+    [
+     "Sjipintsy",
+     "wikidata_alias"
+    ],
+    [
+     "Sjypyntsi",
+     "wikidata_alias"
+    ],
+    [
+     "Szypynci",
+     "wikidata_alias"
+    ],
+    [
+     "Şipeniţ",
+     "wikidata_alias"
+    ],
+    [
+     "Şypyntsi",
+     "wikidata_alias"
+    ],
+    [
+     "Şypyntsi (Ukrayna)",
+     "wikidata_alias"
+    ],
+    [
+     "Şypyntsi (köy)",
+     "wikidata_alias"
+    ],
+    [
+     "Şypyntsi köyü",
+     "wikidata_alias"
+    ],
+    [
+     "Şypyntsi, Ukrayna",
+     "wikidata_alias"
+    ],
+    [
+     "Šypyntsі",
+     "wikidata_alias"
+    ],
+    [
+     "Σιπιντσι",
+     "wikidata_alias"
+    ],
+    [
+     "Шипинцы",
+     "wikidata_alias"
+    ],
+    [
+     "Шипинці",
+     "wikidata_alias"
+    ],
+    [
+     "Шыпынці",
+     "wikidata_alias"
+    ],
+    [
+     "Շիպինցի",
+     "wikidata_alias"
+    ],
+    [
+     "შიპინცი",
+     "wikidata_alias"
+    ],
+    [
+     "Șipeniț, Cozmeni",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 48.376809199512955,
+    "is": 48.3878
+   },
+   "lon": {
+    "was": 25.750288525873092,
+    "is": 25.7408
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-4 (claude-opus-5-6), verdict write",
+    "url": "https://en.wikipedia.org/wiki/Shypyntsi",
+    "quote": "To the north of the village are the ancient ruins of a Cucuteni-Trypillian culture settlement"
+   }
+  ]
+ },
+ {
+  "site_id": "5ae4b331-f6a3-4307-9b5a-6c4c65f111b3",
+  "page": {
+   "name": "Mawk'allaqta, La Unión",
+   "country": "Peru",
+   "lat": -15.0553,
+   "lon": -72.6945,
+   "type": "City/town/settlement",
+   "start": 600,
+   "period": "500 - 1000 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Mawk%27allaqta,_La_Uni%C3%B3n",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Mawk'allaqta is an archaeological site near Puyca in La Unión Province, in the Arequipa Region of Peru [1]. The ruins occupy a plateau between the Huarcaya and Sumana rivers, which join downstream to form the Cotahuasi River [1]. Stone structures have been identified across the complex, with a group of tombs on its east side [1]. Mawk'allaqta is believed to have been an administrative centre of the Wari culture [1]. The Allcca occupied the place later, and after them the Inca, who ran the religious and military administration of the valley from here [1]. From this position the Inca could control trading routes between Cusco and the coast [1].",
+   "card": "The largest complex in the Cotahuasi valley is believed to have been a Wari centre. Later the Allcca held it, then the Inca, able to control trading routes between Cusco and the coast.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Mawk'allaqta, La Unión"
+    ],
+    [
+     "wikidata_qid",
+     "Q15950057"
+    ]
+   ],
+   "names": [
+    [
+     "Mawk'allaqta, La Unión",
+     "label"
+    ],
+    [
+     "Maukallakta",
+     "wikidata_alias"
+    ],
+    [
+     "Mawk'allaqta",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": -15.091133032599227,
+    "is": -15.0553
+   },
+   "lon": {
+    "was": -72.78717066721315,
+    "is": -72.6945
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-5 (claude-opus-5-6), verdict write",
+    "url": "https://www.openstreetmap.org/node/3519205543",
+    "quote": "Node: Maukkallaccta (3519205543) Location: -15.0553457, -72.6945432 Tags name Maukkallaccta place hamlet"
+   }
+  ]
+ },
+ {
+  "site_id": "5f3d80f4-5f79-4dfc-b40f-4583a46d316d",
+  "page": {
+   "name": "Gologoç Ruins",
+   "country": "Türkiye",
+   "lat": 37.004088467508225,
+   "lon": 39.61320460989476,
+   "type": "Gate/archway/bridge",
+   "start": 301,
+   "period": "1 - 500 AD",
+   "source_url": null,
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Gologoç Harabeleri is a group of ruins in the Tektek Mountains, in Şanlıurfa Province in Türkiye [1] [2]. The travel guide of the GAP administration places the ruins of Gologoç south of the remains of Çatalat Monastery [1]. The buildings of Gologoç were made of cut limestone blocks, and remains of their foundations survive [1] [2]. Among the foundations of Gologoç, part of a large arch with mouldings has been preserved [1] [2]. Monks who withdrew into seclusion in the early days of Christianity are thought to have built Gologoç [1] [2]. Mehmet Akbıyık, in a thesis at Atatürk University, dates the monks to the 4th and 5th centuries AD and calls Gologoç their supposed dwelling place, like Kızlar Sarayı [2].",
+   "card": "Part of a large arch with mouldings is left in these mountain ruins of cut limestone. Monks who withdrew into seclusion in early Christian times are thought to have built the place.",
+   "ids": null,
+   "names": [
+    [
+     "GOLOGOÇ VİRANŞEHİR ŞANLIURFA TARİHİ KEMER",
+     "alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "name": {
+    "was": "GOLOGOÇ VİRANŞEHİR ŞANLIURFA TARİHİ KEMER",
+    "is": "Gologoç Ruins"
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader names (claude-opus-5-6), verdict write",
+    "url": "https://www.gap.gov.tr/Yayin/Dosya/www.gap.gov.tr_282_YD7O55XF.pdf?v=ead0b4d2205f",
+    "quote": "GOLOGOÇ HARABELERİ Viranşehir, Çatalat kalıntılarının güneyinde, Tektek Dağları’nda bulunan kalıntıların, Hristiyanlığın ilk yıllarında inzivaya çekilen keşişlerce inşa edildiği sanılmaktadır."
+   }
+  ]
+ },
+ {
+  "site_id": "64b2e0cd-cd66-4612-802e-d0789d8f8b14",
+  "page": {
+   "name": "Said Qala Tepe",
+   "country": "Afghanistan",
+   "lat": 31.55206,
+   "lon": 65.57959,
+   "type": "City/town/settlement",
+   "start": -4000,
+   "period": "4500 - 3000 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Said_Qala_Tepe",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Said Qala Tepe is an archaeological site near Kandahar in Afghanistan [1]. The tell is about 8 meters high and 200 by 200 meters in area [1]. It has produced particularly strong evidence for the prehistoric period, showing an intensive settlement of the site in the fourth and third millennium BC, attributed to the Helmand culture [1]. Limited excavations were carried out at the site in the 1970s by Jim G. Shaffer [1]. During the excavation, six layers were observed [1]. One of the layers was a cemetery that dates to the Kushan–Sassanid period [1]. Four prehistoric occupations were identified at Said Qala [1]. Layers of Said Qala Tepe I-IV mostly correspond to the ceramics of the Mundigak III-IV layers, which are from 2400 to 3500 BC [1].",
+   "card": "Near Kandahar, the tell of Said Qala Tepe, about 8 meters high, held six layers, from an intensive prehistoric settlement attributed to the Helmand culture to a Kushan–Sassanid cemetery.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Said Qala Tepe"
+    ],
+    [
+     "wikidata_qid",
+     "Q86663805"
+    ]
+   ],
+   "names": [
+    [
+     "Said Qala Tepe",
+     "label"
+    ],
+    [
+     "سيد قلعه تپه",
+     "wikidata_alias"
+    ],
+    [
+     "سيد کلا تپه",
+     "wikidata_alias"
+    ],
+    [
+     "سيدکلا تپه",
+     "wikidata_alias"
+    ],
+    [
+     "سید کلا تپه",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 31.631140957845208,
+    "is": 31.55206
+   },
+   "lon": {
+    "was": 65.73780762488191,
+    "is": 65.57959
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader ids-points (claude-opus-5-6), verdict write",
+    "url": "https://journals.plos.org/plosone/article/file?type=supplementary&id=10.1371/journal.pone.0259228.s001",
+    "quote": "Name Said Qala Tepe Spirwan Deh Morasi Ghundai / Long. 65.5795897 65.4190736 65.4965201 / Lat. 31.5520628 31.4974276 31.5286776 / Area (ha) Length (m) Width (m) 2.91 213 185"
+   }
+  ]
+ },
+ {
+  "site_id": "68e1b08b-3997-45bf-a5fe-7a6938279ce4",
+  "page": {
+   "name": "Minoan Modi",
+   "country": "Greece",
+   "lat": 35.1865,
+   "lon": 26.2064,
+   "type": "Sanctuary",
+   "start": -2100,
+   "period": "3000 - 1500 BC",
+   "source_url": "https://topostext.org/place/352262SMod",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Modi is a Minoan peak sanctuary in Lasithi, at the eastern end of Crete, Greece [1] [2]. The sanctuary occupied a distinctive pyramid-shaped peak south of Moni Toplou [1]. Traces of the sanctuary survive together with votive offerings, and the finds include clay figurines of people and animals [1] [3]. Most scholars agree that Minoan peak sanctuaries served for religious rites high in the Cretan mountains [3]. Material from old excavations by Costis Davaras is being prepared for a series of publications planned to include Modi, also written Modhi [4].",
+   "card": "Minoan worshippers left clay human and animal figurines as votive offerings on Modi, a distinctive pyramidal peak in eastern Crete. Peak sanctuaries like it served as elevated ritual sites.",
+   "ids": null,
+   "names": [
+    [
+     "Minoan Modi",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -4500,
+    "is": -2100
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-3 (claude-opus-5-6), verdict write",
+    "url": "http://www.minoer.net/wp-content/uploads/2011/02/Watrous.pdf",
+    "quote": "Thus it is fair to say that at present existing evidence favors a MM IA date, ca 2100-1900 B.C. for the foundation of peak sanctuaries on Crete."
+   }
+  ]
+ },
+ {
+  "site_id": "6a4cdd7d-42a8-4952-a1b9-7d6bb44f090a",
+  "page": {
+   "name": "Quriwayrachina, Anta",
+   "country": "Peru",
+   "lat": -13.405,
+   "lon": -72.241,
+   "type": "Archaeological site",
+   "start": null,
+   "period": "Undated",
+   "source_url": "https://en.wikipedia.org/wiki/Quriwayrachina,_Anta",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Quriwayrachina is an archaeological site with farming terraces in Anta Province, in the Cusco Region of Peru [1]. Besides the terraces, remains of Inca buildings survive at Quriwayrachina [2]. The Quechua name is explained as an oven for smelting gold, from quri, gold, and wayrachina, a special oven for melting metal [1] [2]. Hiram Bingham III visited Quriwayrachina, and Paul Fejos came after him [1]. A guide to Anta takes the name Quriwayrachina as a hint of productive and ceremonial activities at the site in pre-Hispanic times [2].",
+   "card": "This archaeological site in Anta Province in Peru's Cusco Region is a terraced agricultural landscape. It lies about 4 km north of the terraces of Zurite.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Quriwayrachina, Anta"
+    ],
+    [
+     "wikidata_qid",
+     "Q17086613"
+    ]
+   ],
+   "names": [
+    [
+     "Quriwayrachina, Anta",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": -13.479937454974397,
+    "is": -13.405
+   },
+   "lon": {
+    "was": -72.1112342754821,
+    "is": -72.241
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-5 (claude-opus-5-6), verdict write_better",
+    "url": "https://en.wikipedia.org/wiki/Quriwayrachina,_Anta",
+    "quote": "The terraces lie about 4 kilometres (2.5 mi) north of the terraces of Zurite."
+   }
+  ]
+ },
+ {
+  "site_id": "6fa8cd4d-074f-4b88-9f98-95465b49c9ae",
+  "page": {
+   "name": "Mylae",
+   "country": "Italy",
+   "lat": 38.2317,
+   "lon": 15.2417,
+   "type": "City/town/settlement",
+   "start": -716,
+   "period": "1500 - 500 BC",
+   "source_url": "https://www.treccani.it/enciclopedia/milazzo_(Enciclopedia-dell'-Arte-Antica)/",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/6fa8cd4d/Milazzo_Stadtansicht.webp",
+   "description": "Mylae was an ancient Greek city on the north coast of Sicily, at the neck of the peninsula where Milazzo stands today [1] [2]. Settlers from Zancle, the later Messana, founded Mylae, which was a strong fortress with a good port [1] [2]. The acropolis is presumed to have been the rocky hill that now carries the medieval castle of Milazzo [2]. Thucydides tells how an Athenian fleet under Laches attacked Mylae and forced the garrison to surrender the acropolis [1] [3]. In 260 BC the Roman consul Duilius won Rome's first naval victory over the Carthaginians off the city [2] [4].",
+   "card": "Milazzo began as Greek Mylae, occupied before 648 BC, perhaps as early as 716 BC. Off the city, the consul Duilius won Rome's first naval victory over the Carthaginians in 260 BC.",
+   "ids": [
+    [
+     "wikidata_qid",
+     "Q9033098"
+    ]
+   ],
+   "names": [
+    [
+     "Milazzo",
+     "alias"
+    ],
+    [
+     "Mylae",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -1500,
+    "is": -716
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-3 (claude-opus-5-6), verdict write_better",
+    "url": "http://www.luigibernabobrea.it/luoghi/mylai.html",
+    "quote": "Nell'età della colonizzazione greca Mylai sorse non come polis autonoma, ma come fortezza dello stato di Zankle-Messana, che con essa si assicurava il possesso della ricca piana agricola e del porto. La sua fondazione è posta al 716 a.C."
+   }
+  ]
+ }
+]

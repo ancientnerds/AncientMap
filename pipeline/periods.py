@@ -383,8 +383,8 @@ _BRITAIN = ("england", "scotland", "wales", "northern ireland", "united kingdom"
             "great britain", "isle of man")  # fmt: skip
 _IRELAND = ("ireland", "republic of ireland")
 _TURKIYE = ("turkiye", "turkey")
-_LEVANT = ("syria", "syrian arab republic", "lebanon", "israel", "palestine", "state of palestine",
-           "palestinian territories", "jordan")  # fmt: skip
+_LEVANT = ("syria", "syrian arab republic", "syria golan heights", "lebanon", "israel",
+           "palestine", "state of palestine", "palestinian territories", "jordan")  # fmt: skip
 _IRAN = ("iran", "islamic republic of iran")
 _CAUCASUS = ("georgia", "armenia", "azerbaijan")
 _SCANDINAVIA = ("denmark", "sweden", "norway")
@@ -634,7 +634,7 @@ _ROMAN: dict[str, int] = {
     # Kingdom in 133 BC"
     **_each(_TURKIYE, -133),
     # `Roman Syria`: "annexed to the Roman Republic in 64 BCE by Pompey"
-    **_each(("syria", "syrian arab republic", "lebanon"), -64),
+    **_each(("syria", "syrian arab republic", "syria golan heights", "lebanon"), -64),
     # `Siege of Jerusalem (63 BC)`: Pompey "had spent the years of 64 and 63 BC in bringing Roman
     # law and order to the region"; Jerusalem fell in 63 BC
     **_each(

@@ -1,0 +1,196 @@
+[
+ {
+  "site_id": "33d852f7",
+  "change": "point and/or Wikidata link",
+  "approved_by_owner": "Der eigene Eintrag der Fundstätte (Wikidata Q38281449) liegt 1,2 km vom Punkt, auf der anderen Seite des Dorfs.; recommendation: Q38281449 verknüpfen und den Punkt dorthin setzen",
+  "value_to_write": "Q38281449 verknüpfen und den Punkt dorthin setzen",
+  "page_now": {
+   "name": "Pellana",
+   "country": "Greece",
+   "type": "City/town/settlement",
+   "start": -2500,
+   "period": "3000 - 1500 BC",
+   "lat": 37.200196526171034,
+   "lon": 22.316623781112053,
+   "source_url": "https://en.wikipedia.org/wiki/Pellana",
+   "ids": [
+    [
+     "enwiki_title",
+     "Pellana"
+    ],
+    [
+     "wikidata_qid",
+     "Q2010159"
+    ]
+   ],
+   "description": "Pellana is an archaeological site north of Sparta in Laconia, Greece, with remains spanning from the Early Bronze Age through the Byzantine period [1] [2]. Archaeologist Theodore Spyropoulos identified it as the Mycenaean capital of Laconia and proposed the site as the legendary palace of Menelaus and Helen described by Homer [1] [2]. Excavations at the Spilies cemetery uncovered a royal tomb from around 1500 BC with a dome exceeding 10 m in diameter [2] [3]. The acropolis on Paleokastro hill was fortified with walls during the 4th-3rd century BC when Sparta faced external threats [2] [3].",
+   "card": "Pellana on the Eurotas river was identified by Theodore Spyropoulos as the Mycenaean capital of Laconia, predating Sparta as the dominant centre. The identification remains debated."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "f523b5df",
+  "change": "point and/or Wikidata link",
+  "approved_by_owner": "Der Tempel liegt im Bezirk Kom el-Sultan (Q2751387), rund 1,3 km vom gespeicherten Punkt. Eine Verknüpfung fehlt.; recommendation: Q2751387 verknüpfen und den Punkt versetzen",
+  "value_to_write": "Q2751387 verknüpfen und den Punkt versetzen",
+  "page_now": {
+   "name": "Osiris Temple at Abydos",
+   "country": "Egypt",
+   "type": "Temple complex",
+   "start": -3100,
+   "period": "4500 - 3000 BC",
+   "lat": 26.1924,
+   "lon": 31.9114,
+   "source_url": "http://individual.utoronto.ca/NACZproject/index_files/Temple_of_Abydos.htm",
+   "ids": null,
+   "description": "The Osiris Temple at Abydos is a ruined temple complex within the enclosure of the ancient town of Abydos in Upper Egypt, west of the Nile [1] [2]. Evidence from the Old Kingdom points to a major temple of the funerary god Khentyimentiu here, who was later merged with Osiris [2]. Petrie uncovered a series of mudbrick and stone buildings in the enclosure, but the layers of many finds were hard to trace [2]. Whether these buildings were the main temple of Osiris-Khentyimentiu or chapels for the spirits of kings and elite individuals is disputed [2]. Middle Kingdom stelae tell of a festival at which the god's image was carried from the temple across the low desert to a structure regarded as his tomb [2].",
+   "card": "When the old temple at Abydos vanished, a smaller building behind it enclosed a wide hearth of black ashes. Whether the buildings Petrie found were the main temple or chapels is disputed."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "1db67c2f",
+  "change": "point and/or Wikidata link",
+  "approved_by_owner": "Der richtige Punkt ist etwa 53,5570 / −0,9357, 12 km südlich des gespeicherten. Wege fragt der Ablauf nicht nach einem Punkt, deshalb ist er nicht geschrieben.; recommendation: Punkt versetzen",
+  "value_to_write": "Punkt versetzen",
+  "page_now": {
+   "name": "Hatfield Neolithic Trackway",
+   "country": "England",
+   "type": "Road/avenue/trackway",
+   "start": -2900,
+   "period": "3000 - 1500 BC",
+   "lat": 53.66422774098476,
+   "lon": -0.9251381580964206,
+   "source_url": "https://en.wikipedia.org/wiki/Hatfield_neolithic_trackway",
+   "ids": [
+    [
+     "enwiki_title",
+     "Hatfield neolithic trackway"
+    ],
+    [
+     "wikidata_qid",
+     "Q22083673"
+    ]
+   ],
+   "description": "The Hatfield Neolithic Trackway (Lindholme Trackway) was discovered in 2004, and is one of the oldest known ancient timber trackways in England [1]. The trackway is the second confirmed archaeological structure from Hatfield and Thorne Moors [1]. The Lindholme Trackway dates to around 2900–2500 BC [1]. In October 2004 a number of worked wooden poles were discovered by a local man who was walking across the site [1]. The site was constructed during a period of environmental transformation, where evidence from the coleopteran analyses demonstrated the site was built at a time of increasingly wet and acidic conditions [1]. In 2017 the trackway was designated as a Scheduled Ancient Monument by Historic England [1].",
+   "card": "A local man walking across this site found worked wooden poles in 2004. The ancient timber path is one of the oldest known in its country, the second confirmed structure from its moors."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "64b2e0cd",
+  "change": "point and/or Wikidata link",
+  "approved_by_owner": "Der einzige Punkt des Hügels steht in einer PLOS-ONE-Tabelle (31,55206 / 65,57959), 17 km vom gespeicherten. Die Tabelle lässt sich nicht als Zitat prüfen.; recommendation: Punkt versetzen",
+  "value_to_write": "Punkt versetzen",
+  "page_now": {
+   "name": "Said Qala Tepe",
+   "country": "Afghanistan",
+   "type": "City/town/settlement",
+   "start": -4000,
+   "period": "4500 - 3000 BC",
+   "lat": 31.631140957845208,
+   "lon": 65.73780762488191,
+   "source_url": "https://en.wikipedia.org/wiki/Said_Qala_Tepe",
+   "ids": [
+    [
+     "enwiki_title",
+     "Said Qala Tepe"
+    ],
+    [
+     "wikidata_qid",
+     "Q86663805"
+    ]
+   ],
+   "description": "Said Qala Tepe is an archaeological site near Kandahar in Afghanistan [1]. The tell is about 8 meters high and 200 by 200 meters in area [1]. It has produced particularly strong evidence for the prehistoric period, showing an intensive settlement of the site in the fourth and third millennium BC, attributed to the Helmand culture [1]. Limited excavations were carried out at the site in the 1970s by Jim G. Shaffer [1]. During the excavation, six layers were observed [1]. One of the layers was a cemetery that dates to the Kushan–Sassanid period [1]. Four prehistoric occupations were identified at Said Qala [1]. Layers of Said Qala Tepe I-IV mostly correspond to the ceramics of the Mundigak III-IV layers, which are from 2400 to 3500 BC [1].",
+   "card": "Near Kandahar, the tell of Said Qala Tepe, about 8 meters high, held six layers, from an intensive prehistoric settlement attributed to the Helmand culture to a Kushan–Sassanid cemetery."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "251ac618",
+  "change": "point and/or Wikidata link",
+  "approved_by_owner": "Die Stadt ist nicht gefunden. Der gespeicherte Punkt liegt im Park von Sybaris/Thurii, 28 km daneben. Der antike Atlas Pleiades nennt nur einen Näherungspunkt (39,5906 / 16,7710, auf 10 km genau).; recommendation: Näherungspunkt von Pleiades nehmen",
+  "value_to_write": "Näherungspunkt von Pleiades nehmen",
+  "page_now": {
+   "name": "Sybaris on the Traeis",
+   "country": "Italy",
+   "type": "City/town/settlement",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "lat": 39.716823473968,
+   "lon": 16.493845981232198,
+   "source_url": "https://en.wikipedia.org/wiki/Sybaris_on_the_Traeis",
+   "ids": [
+    [
+     "enwiki_title",
+     "Sybaris on the Traeis"
+    ],
+    [
+     "wikidata_qid",
+     "Q7659484"
+    ]
+   ],
+   "description": "Sybaris on the Traeis was a Greek city on the river now called the Trionto in Calabria, Italy [1] [2] [3]. The city shared its name with the older Sybaris, which the Greeks of Kroton destroyed about 510 BC [2] [4]. Sybarites later joined other Greek settlers in founding Thurii, where a conflict soon broke out between the two groups [2] [5]. Diodorus Siculus writes that the Sybarites who fled this civil strife made their home on the river, which he calls the Trais [3]. The historian John Wonder dates the founding of Sybaris on the Traeis to shortly after 444 BC [2]. By the account of Diodorus, the settlers stayed for a time and were then driven out and destroyed by the Brettii (Bruttii) [2] [3]. The exact position of the city along the Trionto has not yet been found [2].",
+   "card": "Fleeing Thurii, where fellow colonists killed most of them, Sybarites founded Sybaris on the Traeis, by the river now called the Trionto. Diodorus Siculus writes the Bruttii destroyed it."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "0057a907",
+  "change": "point and/or Wikidata link",
+  "approved_by_owner": "Eine Liste von Wanderrouten setzt die Festung 1,2 km weiter südlich (50,2994 / −3,8653) als Wikipedia. Der Punkt von Wikipedia hat keine Quelle, und das Verzeichnis der Grafschaft (MDV125419) lässt unser Programm nicht zu.; recommendation: im Browser MDV125419 nachsehen und den Punkt danach setzen",
+  "value_to_write": "im Browser MDV125419 nachsehen und den Punkt danach setzen",
+  "page_now": {
+   "name": "Yarrowbury",
+   "country": "England",
+   "type": "Fort",
+   "start": -1500,
+   "period": "1500 - 500 BC",
+   "lat": 50.31009589658821,
+   "lon": -3.8620214605220657,
+   "source_url": "https://en.wikipedia.org/wiki/Yarrowbury",
+   "ids": [
+    [
+     "enwiki_title",
+     "Yarrowbury"
+    ],
+    [
+     "wikidata_qid",
+     "Q8049577"
+    ]
+   ],
+   "description": "Yarrowbury is an Iron Age hill fort situated close to Bigbury in Devon, England [1]. The fort is situated on Hilltop to the north east of the village at approximately 80 metres above sea level, overlooking the Avon Estuary [1].",
+   "card": "On a hilltop north east of Bigbury in Devon, approximately 80 metres above sea level, the Iron Age hill fort of Yarrowbury overlooks the waters of the Avon Estuary."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "1baa447b",
+  "change": "point and/or Wikidata link",
+  "approved_by_owner": "Der eigene Eintrag der Festung ist Q5016860. Wikidata hat dort den Artikel der gleichnamigen Festung bei Chapel Lawn angehängt, deshalb lehnt unsere Prüfung die Verknüpfung ab.; recommendation: den Fehler auf Wikidata beheben, dann Q5016860 verknüpfen",
+  "value_to_write": "den Fehler auf Wikidata beheben, dann Q5016860 verknüpfen",
+  "page_now": {
+   "name": "Caer Caradoc",
+   "country": "England",
+   "type": "Fort",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "lat": 52.5531178232922,
+   "lon": -2.772822189223401,
+   "source_url": "https://www.megalithic.co.uk/article.php?sid=4931",
+   "ids": [
+    [
+     "enwiki_title",
+     "Caer Caradoc"
+    ],
+    [
+     "wikidata_qid",
+     "Q5016862"
+    ]
+   ],
+   "description": "Caer Caradoc is a hillfort on a hill of the same name above the town of Church Stretton in Shropshire, England [1]. The fort dates from the Iron Age or the late Bronze Age [1]. The narrow, steep-sided hill lies on the line of the Church Stretton Fault and consists largely of Precambrian volcanic rock [1] [2]. From the top the view reaches north to the Wrekin, east to Wenlock Edge and west over the Long Mynd [1]. Local legend makes Caer Caradoc the place where Caratacus fought his last battle against the Roman legions and then hid in a cave near the summit [1]. The account of Tacitus speaks against the legend of Caratacus, because he describes a river at the battlefield and none runs near the hill [1].",
+   "card": "Ancient Britons built a fort up here, and it gave its name to the whole hill. The fort, from the Iron Age or late Bronze Age, sits on the summit, the highest point of a whaleback ridge."
+  },
+  "cited_pages": null
+ }
+]

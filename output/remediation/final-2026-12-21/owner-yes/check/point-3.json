@@ -1,0 +1,274 @@
+[
+ {
+  "site_id": "03be9fbc",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 53,1801 / −1,6101; proposal: 53,1578 / −1,7549 (auf der Straße); distance 10 km",
+  "value_to_write": "53,1578 / −1,7549 (auf der Straße)",
+  "page_now": {
+   "name": "The Street, Derbyshire",
+   "country": "England",
+   "type": "Road/avenue/trackway",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "lat": 53.18013499833858,
+   "lon": -1.6100536468567603,
+   "source_url": "https://en.wikipedia.org/wiki/The_Street_(Derbyshire)",
+   "ids": [
+    [
+     "enwiki_title",
+     "The Street (Derbyshire)"
+    ],
+    [
+     "wikidata_qid",
+     "Q1245901"
+    ]
+   ],
+   "description": "The Street is a Roman road that crossed the high limestone plateau of central Derbyshire, England, from Buxton southeast towards Derby [1] [2]. Surviving features, confirmed by archaeology, show the line between Buxton and Longcliffe, north of Brassington [1]. Beyond Brassington the road is believed to have turned east to Wirksworth, where another road led on towards Derby [1]. A. Shone and D. Smart argue instead that Wirksworth itself was the destination of the road from Buxton [3]. Roman farmsteads grew up beside the road, among them one at Roystone Grange near Minninglow [1] [2].",
+   "card": "A Roman road crossed the high limestone plateau from Buxton southeast toward modern Derby. Archaeology confirms its line as far as Longcliffe; The Street is its medieval name."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "eb13e438",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 16,9016 / −89,9001; proposal: ungefähr 17,4 / −89,3; distance 85 km",
+  "value_to_write": "ungefähr 17,4 / −89,3",
+  "page_now": {
+   "name": "Witzna",
+   "country": "Guatemala",
+   "type": "City/town/settlement",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "lat": 16.90155244719401,
+   "lon": -89.9000831137052,
+   "source_url": "https://en.wikipedia.org/wiki/Witzna",
+   "ids": [
+    [
+     "enwiki_title",
+     "Witzna"
+    ],
+    [
+     "wikidata_qid",
+     "Q8028659"
+    ]
+   ],
+   "description": "Witzna is a ruined Maya city in the Petén region of northern Guatemala [1] [2]. A stela found at the site gives the city's ancient name, Bahlam Jol [3]. The centre of Witzna holds several palaces, stepped-pyramid temples and a ballcourt [1]. A hieroglyphic inscription at Naranjo, a Maya city to the south, tells of the burning of Bahlam Jol and of victories over other rebellious former vassals [3]. David Wahl and his colleagues connect the attack, which they date to 697 AD, with evidence of a large fire across the whole city [2] [3]. Most of the major buildings bear marks of burning, and several stelae and other monuments were deliberately smashed [3]. After the fire, human activity around Witzna declined sharply [2].",
+   "card": "A large fire swept across Witzna, the Maya city of Bahlam Jol, matching an inscribed account at Naranjo of its burning in 697 CE. Several stelae were deliberately smashed."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "cde70126",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 22,7442 / 121,0114; proposal: 22,8219 / 121,1892; distance 20 km",
+  "value_to_write": "22,8219 / 121,1892",
+  "page_now": {
+   "name": "Fushan Archaeological Site",
+   "country": "Taiwan",
+   "type": "Archaeological site",
+   "start": -1750,
+   "period": "3000 - 1500 BC",
+   "lat": 22.744179407181235,
+   "lon": 121.01135049331138,
+   "source_url": "https://en.wikipedia.org/wiki/Fushan_(archaeological_site)",
+   "ids": [
+    [
+     "enwiki_title",
+     "Fushan (archaeological site)"
+    ],
+    [
+     "wikidata_qid",
+     "Q110106780"
+    ]
+   ],
+   "description": "Fushan Archaeological Site is a former settlement in Fushan Village, Beinan Township, Taitung County, Taiwan [1] [2]. The settlement stood on a marine terrace on the north side of a small stream [2]. Professor Huang Shih-chiang of National Taiwan University recorded the site in 1989 and led a small dig [2] [3]. Excavators found a single cultural layer, belonging to the Fushan Culture of the middle Neolithic [2] [3]. Pottery from the site is mainly cord-marked, plain or painted, with motifs such as bars, dots and wide bands [2] [3]. Other finds are stone axes and hoes for farming and felling trees, and a few jade ornaments [1] [2]. Fishing and hunting gear is very plentiful at Fushan, which was very probably a fishing village [2].",
+   "card": "One site became two in 1997, when a survey project divided this Neolithic place. The parts are called the First and the Second Site, and an entire culture is named after the whole."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "5137c62f",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 9,4854 / −83,5941; proposal: 9,4203 / −83,6589 (Dorf Rivas); distance 10 km",
+  "value_to_write": "9,4203 / −83,6589 (Dorf Rivas)",
+  "page_now": {
+   "name": "Rivas Site",
+   "country": "Costa Rica",
+   "type": "City/town/settlement",
+   "start": 500,
+   "period": "500 - 1000 AD",
+   "lat": 9.485396951453017,
+   "lon": -83.59413484670726,
+   "source_url": "https://www.megalithic.co.uk/article.php?sid=64327",
+   "ids": null,
+   "description": "A Chiriqui Period (AD 750-1500) archaeological site in the Perez Zeledon canton, San Jose province, Costa Rica, discovered in the 1980s by Robert Drolet [1]. Excavations began in 1992 under Jeffrey Quilter of the Peabody Museum, Harvard University [1]. Over six years, researchers identified residential areas with river cobble structures in circular patterns ranging from 10 to 30 metres in diameter with adjoining rectangular patios [1]. Paths, causeways, plazas, and stairways were recorded throughout [1]. Over 600,000 ceramic sherds were recovered, with 60% of rims decorated in the Buenos Aires Polychrome tradition, considered Chiriqui Period 'fiesta ware' [1].",
+   "card": "A Chiriqui Period site of AD 750-1500 in Rivas District, with residential areas of river cobbles laid in circles 10 to 30 metres across. Over 600,000 ceramic sherds were recovered here."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "f3ab5721",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 28,2688 / −16,6055; proposal: 28,5553 / −16,2481; distance 47 km",
+  "value_to_write": "28,5553 / −16,2481",
+  "page_now": {
+   "name": "Stone of the Guanches",
+   "country": "Spain",
+   "type": "Rock relief/carving",
+   "start": -1500,
+   "period": "1500 - 500 BC",
+   "lat": 28.268781162807798,
+   "lon": -16.605469773227735,
+   "source_url": "https://en.wikipedia.org/wiki/Stone_of_the_Guanches",
+   "ids": [
+    [
+     "enwiki_title",
+     "Stone of the Guanches"
+    ],
+    [
+     "wikidata_qid",
+     "Q24818493"
+    ]
+   ],
+   "description": "The Stone of the Guanches, also called the Stone of Taganana, is an engraved rock near Taganana on the island of Tenerife in the Canary Islands, Spain [1] [2]. The Stone of the Guanches is a free-standing block in the shape of a truncated pyramid, with one long side turned to the land and the other to the sea [2]. The landward face is covered with carvings, among them vertical rows of cup marks that work like steps to the top, and beside them cross-shaped or human-like figures [2]. Channels and cup marks are also cut into the top of the stone, together with a geometric figure that encloses a cross on a base [2]. Crosses of this kind are often assigned to historical times, but María del Carmen del Arco Aguilar and her colleagues read two of the figures as signs of the Punic goddess Tanit [1] [2]. Del Arco Aguilar and her colleagues also relate the free-standing stone to places of sacrifice and worship, as a kind of altar [2].",
+   "card": "An engraved volcanic stele on Tenerife, elevated on three smaller rocks. Some researchers see it as a kind of altar and read two of its figures as signs of the Punic goddess Tanit."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "fe4edbed",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 41,7281 / 9,4019; proposal: 41,5056 / 8,8837 (Punta di Murtoli, 600 m vom Abri); distance 50 km",
+  "value_to_write": "41,5056 / 8,8837 (Punta di Murtoli, 600 m vom Abri)",
+  "page_now": {
+   "name": "A Figa",
+   "country": "France",
+   "type": "Archaeological site",
+   "start": -4500,
+   "period": "4500 - 3000 BC",
+   "lat": 41.72811113380643,
+   "lon": 9.401872640855677,
+   "source_url": "https://co.wikipedia.org/wiki/A_Figa",
+   "ids": null,
+   "description": "A Figa, or Abri de la Figue in French, is a rock shelter in the commune of Sartène in southern Corsica, France [1] [2] [3]. The shelter lies at Punta di Murtoli, on a rocky stretch of coast occupied in the Middle Neolithic [4] [5]. An excavation notice on the shelter covers worked stone, quartz, obsidian, fish hooks, a hearth and paving [2]. Shellfish gathering may have depleted the limpets: Jean-Denis Vigne suspected over-harvesting because shells shrank, a point left to be quantified [4] [5].",
+   "card": "At this Middle Neolithic rock shelter on the rocky coast of southern Corsica, shrunken limpets hint at over-harvesting, a point left to be quantified. Finds include obsidian and fish hooks."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "afb20664",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: −14,6937 / −74,1241; proposal: −14,387 / −73,961 (ungefähr); distance 38 km",
+  "value_to_write": "−14,387 / −73,961 (ungefähr)",
+  "page_now": {
+   "name": "Nina Kiru",
+   "country": "Peru",
+   "type": "Tomb",
+   "start": 1438,
+   "period": "1000 - 1500 AD",
+   "lat": -14.69367094880227,
+   "lon": -74.12412378895188,
+   "source_url": "https://en.wikipedia.org/wiki/Nina_Kiru",
+   "ids": [
+    [
+     "enwiki_title",
+     "Nina Kiru"
+    ],
+    [
+     "wikidata_qid",
+     "Q21044285"
+    ]
+   ],
+   "description": "Nina Kiru (Quechua for \"fire tooth\") is an archaeological site featuring stone burial towers known as chullpas, located in the Carmen Salcedo District, Lucanas Province, Ayacucho Region of Peru, near Andamarca [1] [2]. The site was declared a National Cultural Heritage of Peru by Resolution RDN No. 496 on May 31, 2002 [1].",
+   "card": "Stone chullpa tomb complex in Lucanas Province, declared National Cultural Heritage in 2002. Its Quechua name, Nina Kiru, means \"fire tooth\"."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "d281428b",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 31,2819 / 36,2920; proposal: 24,4 / 44,3 (südwestlich von Dawadmi, ungefähr; der gespeicherte Punkt liegt in Jordanien); distance 1097 km",
+  "value_to_write": "24,4 / 44,3 (südwestlich von Dawadmi, ungefähr; der gespeicherte Punkt liegt in Jordanien)",
+  "page_now": {
+   "name": "Jabal al-Baidain",
+   "country": "Saudi Arabia",
+   "type": "Archaeological site",
+   "start": null,
+   "period": "Undated",
+   "lat": 31.281868698765543,
+   "lon": 36.29204724556295,
+   "source_url": "https://en.wikipedia.org/wiki/Jabal_al-Baidain",
+   "ids": [
+    [
+     "enwiki_title",
+     "Jabal al-Baidain"
+    ],
+    [
+     "wikidata_qid",
+     "Q22687045"
+    ]
+   ],
+   "description": "Jabal al-Baidain is a mountain and archaeological site southwest of Dawadmi in the Riyadh Region of central Saudi Arabia [1] [2]. Drawings of animals, among them camels and ibexes, are found on the rocks of the mountain [2]. Inscriptions in the Thamudic script of the desert were also written on the rock faces [2]. Traces of ancient settlements came to light near the foot of the mountain [1] [3]. Jabal al-Baidain belongs to the Thahlan mountains of Najd, a range known for its many valleys and ravines [2]. The newspaper Sabq retells a traditional story that the mountain is named after two large eagle eggs found there by the man who discovered it [2].",
+   "card": "Camels and other animals appear in the stone drawings on this mountain. Inscriptions in Badia-Thamudic script join them, and traces of ancient settlements were found near the mountain base."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "db85cd62",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 44,0001 / 20,9999; proposal: 45,49 / 18,98 (Teutoburgium bei Dalj, auf dem kroatischen Abschnitt); distance 230 km",
+  "value_to_write": "45,49 / 18,98 (Teutoburgium bei Dalj, auf dem kroatischen Abschnitt)",
+  "page_now": {
+   "name": "Pannonian Limes",
+   "country": "Croatia",
+   "type": "Fortification",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "lat": 44.00010030082549,
+   "lon": 20.999924894773976,
+   "source_url": "https://en.wikipedia.org/wiki/Pannonian_Limes",
+   "ids": [
+    [
+     "enwiki_title",
+     "Pannonian Limes"
+    ],
+    [
+     "wikidata_qid",
+     "Q471153"
+    ]
+   ],
+   "description": "The Pannonian Limes is a stretch of the fortified Roman frontier along the right bank of the Danube, running from Klosterneuburg in Austria to present-day Serbia [1] [2]. Forts, towers and other works stood on favourable sites within view of one another, so that signals could pass easily between them [1]. The Princeton Encyclopedia describes a military road that linked the fortifications of the former Yugoslav sector and followed the river bank, except between Ad Militare and Teutoburgium, where swampy ground took it inland [1].",
+   "card": "Migrating peoples pressed harder on this Roman frontier after Dacia was abandoned. The frontier's garrisons guarded provinces from attacks from the north, from camps and forts by a river."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "f82d4a70",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 16,9840 / −89,6501; proposal: 16,988 / −89,662 (Halbinsel am Nordufer des Salpetén-Sees, von der Karte abgelesen); distance 1,3 km",
+  "value_to_write": "16,988 / −89,662 (Halbinsel am Nordufer des Salpetén-Sees, von der Karte abgelesen)",
+  "page_now": {
+   "name": "Zacpeten",
+   "country": "Guatemala",
+   "type": "City/town/settlement",
+   "start": -1000,
+   "period": "1500 - 500 BC",
+   "lat": 16.983992723615586,
+   "lon": -89.65013285437776,
+   "source_url": "https://en.wikipedia.org/wiki/Zacpeten",
+   "ids": [
+    [
+     "enwiki_title",
+     "Zacpeten"
+    ],
+    [
+     "wikidata_qid",
+     "Q2305397"
+    ]
+   ],
+   "description": "Zacpeten is a pre-Columbian Maya archaeological site in the northern Petén Department of Guatemala [1] [2]. The site of Zacpeten occupies a peninsula on Lake Salpeten in the Petén Department of northern Guatemala [2] [3]. The site was sporadically inhabited by the Maya since its initial settlement during the Middle Preclassic (1000 – 300 BC) [4].",
+   "card": "Maya people settled this lake peninsula, then lived there off and on. The initial settlement was in 1000-300 BC, at a site from before Columbus with the lake around it."
+  },
+  "cited_pages": null
+ }
+]

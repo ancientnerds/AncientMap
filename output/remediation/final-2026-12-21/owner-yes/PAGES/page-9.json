@@ -1,0 +1,715 @@
+[
+ {
+  "site_id": "ce7db300-8777-425d-917a-2f6d9f325b58",
+  "page": {
+   "name": "Caesarea Philippi",
+   "country": "Syria (Golan Heights)",
+   "lat": 33.24648890016667,
+   "lon": 35.692840449075476,
+   "type": "City/town/settlement",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Banias",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/ce7db300/Banias_Spring_Cliff_Pan's_Cave.webp",
+   "description": "Caesarea Philippi, now known as Banias, is an ancient city site beside a spring at the foot of Mount Hermon in the Israeli-occupied Golan Heights [1] [2]. The city developed from a sanctuary of the Greek god Pan at a cave from which the spring once flowed [1] [2]. Pottery and coins attest human activity at the site in the Hellenistic period, probably linked to worship there [2] [3]. Herod received the area from Augustus and built a temple in his honour, possibly at nearby Omrit [1] [2]. Herod's son Philip made the city his capital, and the name Caesarea Philippi set it apart from other cities called Caesarea [1] [2]. In the Gospels of Matthew and Mark, Peter recognises Jesus as the Messiah at Caesarea Philippi [2].",
+   "card": "Herod's son Philip made this city at the foot of Mount Hermon his capital. It developed from a sanctuary of the Greek god Pan at a cave from which a spring once flowed.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Banias"
+    ],
+    [
+     "wikidata_qid",
+     "Q606295"
+    ]
+   ],
+   "names": [
+    [
+     "Caesarea Philippi",
+     "label"
+    ],
+    [
+     "Banias",
+     "wikidata_alias"
+    ],
+    [
+     "Baniyas",
+     "wikidata_alias"
+    ],
+    [
+     "Banjas",
+     "wikidata_alias"
+    ],
+    [
+     "Banyas",
+     "wikidata_alias"
+    ],
+    [
+     "Cesarea de Filipo",
+     "wikidata_alias"
+    ],
+    [
+     "Cæsarea Filippi",
+     "wikidata_alias"
+    ],
+    [
+     "Neronica",
+     "wikidata_alias"
+    ],
+    [
+     "Paneas",
+     "wikidata_alias"
+    ],
+    [
+     "Panias",
+     "wikidata_alias"
+    ],
+    [
+     "Баниас",
+     "wikidata_alias"
+    ],
+    [
+     "Баниас (град)",
+     "wikidata_alias"
+    ],
+    [
+     "Банијас",
+     "wikidata_alias"
+    ],
+    [
+     "Баніас",
+     "wikidata_alias"
+    ],
+    [
+     "Панеада",
+     "wikidata_alias"
+    ],
+    [
+     "Բանիաս",
+     "wikidata_alias"
+    ],
+    [
+     "בניאס",
+     "wikidata_alias"
+    ],
+    [
+     "بانياس الحولة",
+     "wikidata_alias"
+    ],
+    [
+     "بانیاس الحوله",
+     "wikidata_alias"
+    ],
+    [
+     "ബനിയാസ്, ലെവന്റ് പ്രദേശം",
+     "wikidata_alias"
+    ],
+    [
+     "バニアス",
+     "wikidata_alias"
+    ],
+    [
+     "凱撒利亞腓立比",
+     "wikidata_alias"
+    ],
+    [
+     "班尼亞斯河",
+     "wikidata_alias"
+    ],
+    [
+     "黑门山国家公园",
+     "wikidata_alias"
+    ],
+    [
+     "Baniyas (site archéologique)",
+     "wikipedia_title"
+    ],
+    [
+     "בניאס (אתר ארכאולוגי)",
+     "wikipedia_title"
+    ],
+    [
+     "بانياس الحوله",
+     "wikipedia_title"
+    ],
+    [
+     "班尼亞斯（地名）",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "country": {
+    "was": "Israel",
+    "is": "Syria (Golan Heights)"
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader names (claude-opus-5-6), verdict write",
+    "url": "https://en.wikipedia.org/wiki/Banias",
+    "quote": "is a site in the Israeli-occupied Golan Heights, Syria near a natural spring, once associated with the Greek god Pan."
+   }
+  ]
+ },
+ {
+  "site_id": "d281428b-8acc-438a-9056-7742575b7b8c",
+  "page": {
+   "name": "Jabal al-Baidain",
+   "country": "Saudi Arabia",
+   "lat": 24.4,
+   "lon": 44.3,
+   "type": "Archaeological site",
+   "start": null,
+   "period": "Undated",
+   "source_url": "https://en.wikipedia.org/wiki/Jabal_al-Baidain",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/d281428b/نقوش تاريخية في جبل البيضتين.webp",
+   "description": "Jabal al-Baidain is a mountain and archaeological site southwest of Dawadmi in the Riyadh Region of central Saudi Arabia [1] [2]. Drawings of animals, among them camels and ibexes, are found on the rocks of the mountain [2]. Inscriptions in the Thamudic script of the desert were also written on the rock faces [2]. Traces of ancient settlements came to light near the foot of the mountain [1] [3]. Jabal al-Baidain belongs to the Thahlan mountains of Najd, a range known for its many valleys and ravines [2]. The newspaper Sabq retells a traditional story that the mountain is named after two large eagle eggs found there by the man who discovered it [2].",
+   "card": "Camels and other animals appear in the stone drawings on this mountain. Inscriptions in Badia-Thamudic script join them, and traces of ancient settlements were found near the mountain base.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Jabal al-Baidain"
+    ],
+    [
+     "wikidata_qid",
+     "Q22687045"
+    ]
+   ],
+   "names": [
+    [
+     "Jabal al-Baidain",
+     "label"
+    ],
+    [
+     "Jabal al-Baidatain",
+     "wikidata_alias"
+    ],
+    [
+     "جبل البيضتين (السعودية)",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 31.281868698765543,
+    "is": 24.4
+   },
+   "lon": {
+    "was": 36.29204724556295,
+    "is": 44.3
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-3 (claude-opus-5-6), verdict write",
+    "url": "https://sabq.org/article/BSEwgm_",
+    "quote": "يقع جبل البيضتين على بعد 13كم جنوب غرب الدوادمي"
+   }
+  ]
+ },
+ {
+  "site_id": "d48e9c91-2bb0-4960-be2b-a80eeb957d62",
+  "page": {
+   "name": "Bolla Aqueduct",
+   "country": "Italy",
+   "lat": 40.85433,
+   "lon": 14.26544,
+   "type": "Reservoir/aqueduct/canal",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Bolla_Aqueduct",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/d48e9c91/Galleria_borbonica_-_Cistern_(Naples).webp",
+   "description": "The Bolla Aqueduct is an ancient underground water system beneath the city of Naples in Italy [1] [2]. Greek settlers cut its first cavities as quarries for the building stone of Neapolis and later linked them with tunnels to carry water [3]. Water for the Bolla came from the marshy plain of Volla near Mount Vesuvius [1] [3]. At Porta Capuana the line entered the city and branched into underground channels that fed private wells [1]. The modern Serino aqueduct finally replaced the Bolla as a major water source for Naples [1]. Parts of the old structure were used as air-raid shelters, and speleologists later rediscovered the whole of it [4].",
+   "card": "The Bolla Aqueduct of Naples, built by Greeks around 400 BC, ran about 10 km from a marshy plain near Mount Vesuvius. In the city, underground channels led its water to private wells.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Bolla Aqueduct"
+    ],
+    [
+     "wikidata_qid",
+     "Q50152261"
+    ]
+   ],
+   "names": [
+    [
+     "Bolla Aqueduct",
+     "label"
+    ],
+    [
+     "Akvadukt Bolla",
+     "wikidata_alias"
+    ],
+    [
+     "Bolla-aquaduct",
+     "wikidata_alias"
+    ],
+    [
+     "acquedotto della Bolla",
+     "wikidata_alias"
+    ],
+    [
+     "acquedotto greco-romano",
+     "wikidata_alias"
+    ],
+    [
+     "aqueduc gréco-romain",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 40.83350374066868,
+    "is": 40.85433
+   },
+   "lon": {
+    "was": 14.249946352451712,
+    "is": 14.26544
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-2 (claude-opus-5-6), verdict write_better",
+    "url": "https://en.wikipedia.org/wiki/Porta_Capuana",
+    "quote": "40.854330°N 14.265440°E"
+   }
+  ]
+ },
+ {
+  "site_id": "d6ea97bd-2ddb-4065-961a-1e2c8d6a2a3b",
+  "page": {
+   "name": "Kultepe-2",
+   "country": "Azerbaijan",
+   "lat": 39.2886,
+   "lon": 45.4474,
+   "type": "City/town/settlement",
+   "start": -3500,
+   "period": "4500 - 3000 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Kultepe-2",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/d6ea97bd/II_Kultepe_Boyali_qab.webp",
+   "description": "Kultepe-2 is an ancient settlement in the Babek district of Nakhchivan, Azerbaijan, where the Jagri and Nakhchivan rivers meet [1] [2]. River erosion has washed away a large part of the old settlement [1] [2]. The lowest layer belongs to the Kura-Araxes culture of the Early Bronze Age [1] [2]. The Early Bronze Age layer held round dwellings, some of them on foundations of river stones and most divided inside into living and household rooms, and rectangular houses with round additions were found as well [2]. Excavators also found a potters' quarter with kilns, painted vessels, and tools of stone, bone and bronze [1] [3].",
+   "card": "Beside the Nakhchivanchay river, Kultepe-2 rests on an Early Bronze Age layer 7–10 m thick. Remains of circular brick buildings, many painted vessels and bronze tools were found.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Kultepe-2"
+    ],
+    [
+     "wikidata_qid",
+     "Q16417549"
+    ]
+   ],
+   "names": [
+    [
+     "Kultepe-2",
+     "label"
+    ],
+    [
+     "II Kultepe",
+     "wikidata_alias"
+    ],
+    [
+     "II Kültəpə",
+     "wikidata_alias"
+    ],
+    [
+     "II Kültəpə yaşayış yeri",
+     "wikidata_alias"
+    ],
+    [
+     "II კულტეპი",
+     "wikidata_alias"
+    ],
+    [
+     "II. Kültepe",
+     "wikidata_alias"
+    ],
+    [
+     "Кюльтепе II",
+     "wikidata_alias"
+    ],
+    [
+     "II Kültəpə yaşayış yeri (Babək)",
+     "wikipedia_title"
+    ],
+    [
+     "II ქიულთეფე",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 39.27097447117145,
+    "is": 39.2886
+   },
+   "lon": {
+    "was": 45.45476511189733,
+    "is": 45.4474
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-1 (claude-opus-5-6), verdict write",
+    "url": "https://en.wikipedia.org/wiki/Cəhriçay",
+    "quote": "Mouth Naxçıvançay • coordinates 39°17′24″N 45°27′05″E / 39.2901°N 45.4515°E"
+   }
+  ]
+ },
+ {
+  "site_id": "db85cd62-288f-4142-9cad-f15532e4fe26",
+  "page": {
+   "name": "Pannonian Limes",
+   "country": "Croatia",
+   "lat": 45.5005,
+   "lon": 19.0042,
+   "type": "Fortification",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Pannonian_Limes",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/db85cd62/hero.webp",
+   "description": "The Pannonian Limes is a stretch of the fortified Roman frontier along the right bank of the Danube, running from Klosterneuburg in Austria to present-day Serbia [1] [2]. Forts, towers and other works stood on favourable sites within view of one another, so that signals could pass easily between them [1]. The Princeton Encyclopedia describes a military road that linked the fortifications of the former Yugoslav sector and followed the river bank, except between Ad Militare and Teutoburgium, where swampy ground took it inland [1].",
+   "card": "Migrating peoples pressed harder on this Roman frontier after Dacia was abandoned. The frontier's garrisons guarded provinces from attacks from the north, from camps and forts by a river.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Pannonian Limes"
+    ],
+    [
+     "wikidata_qid",
+     "Q471153"
+    ]
+   ],
+   "names": [
+    [
+     "Pannonian Limes",
+     "label"
+    ],
+    [
+     "Biên thành Pannonia",
+     "wikidata_alias"
+    ],
+    [
+     "Limes Pannonicus",
+     "wikidata_alias"
+    ],
+    [
+     "Limesi Panonik",
+     "wikidata_alias"
+    ],
+    [
+     "Pannonischer Limes",
+     "wikidata_alias"
+    ],
+    [
+     "Panonski limes",
+     "wikidata_alias"
+    ],
+    [
+     "a római limes magyarországi szakaszai",
+     "wikidata_alias"
+    ],
+    [
+     "panonský limes",
+     "wikidata_alias"
+    ],
+    [
+     "Паннонский лимес",
+     "wikidata_alias"
+    ],
+    [
+     "Паннонський лімес",
+     "wikidata_alias"
+    ],
+    [
+     "პანონიის ლიმესი",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 44.00010030082549,
+    "is": 45.5005
+   },
+   "lon": {
+    "was": 20.999924894773976,
+    "is": 19.0042
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-3 (claude-opus-5-6), verdict write_better",
+    "url": "https://de.wikipedia.org/wiki/Kastell_Teutoburgium",
+    "quote": "Koordinaten: 45° 30′ 1,6″ N, 19° 0′ 15,3″ O Höhe 87 m"
+   }
+  ]
+ },
+ {
+  "site_id": "de237c9a-268b-41d6-90ad-497adc00a19c",
+  "page": {
+   "name": "Pharaonic Tayma Inscription",
+   "country": "Saudi Arabia",
+   "lat": 28.01,
+   "lon": 38.11,
+   "type": "Inscription",
+   "start": -1192,
+   "period": "1500 - 500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Pharaonic_Tayma_inscription",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "The Pharaonic Tayma inscription is a hieroglyphic rock engraving near the oasis of Tayma in the Tabuk Region of Saudi Arabia [1]. Local archaeologists discovered the engraving northeast of the ancient Nabataean site of Madain Saleh [1]. The hieroglyphs give a pharaoh's names and titles, among them \"Lord of the Two Lands, User-Maat-Ra, beloved of Amun\" and \"Lord of Crowns, Ramesses\" [1]. Ali Ibrahim Al-Ghabban, SCTA vice president for antiquities and museums, assigns the inscription to Ramesses III, a pharaoh of the 20th Dynasty [1]. A similar double cartouche with the name of Ramesses III was found in Sinai, at the watering place of Wadi Abu Ghada on an ancient route between Egypt and Arabia [1].",
+   "card": "A hieroglyphic petroglyph found near Tayma oasis in 2010, the first confirmed hieroglyphic inscription discovered in Saudi Arabia. It lies around 400 km north of Madinah.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Pharaonic Tayma inscription"
+    ],
+    [
+     "wikidata_qid",
+     "Q7180697"
+    ]
+   ],
+   "names": [
+    [
+     "Pharaonic Tayma Inscription",
+     "label"
+    ],
+    [
+     "Inscription pharaonique de Tayma",
+     "wikidata_alias"
+    ],
+    [
+     "نقش تيماء الهيروغليفي",
+     "wikidata_alias"
+    ],
+    [
+     "نقش تيماء",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 27.983774051145332,
+    "is": 28.01
+   },
+   "lon": {
+    "was": 39.8109978161183,
+    "is": 38.11
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-4 (claude-opus-5-6), verdict write_better",
+    "url": "https://en.wikipedia.org/wiki/Tayma",
+    "quote": "commissioned by Ramesses III (r. 1186–1155 BC) located about 60 kilometers northwest of Tayma"
+   }
+  ]
+ },
+ {
+  "site_id": "dfc745b9-b361-4d9e-9f95-90bb2237c66d",
+  "page": {
+   "name": "Lynford Quarry",
+   "country": "England",
+   "lat": 52.519,
+   "lon": 0.686,
+   "type": "Archaeological site",
+   "start": -58000,
+   "period": "< 4500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Lynford_Quarry",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/dfc745b9/Lynford_Hand_axe-Cordiform.webp",
+   "description": "Lynford Quarry is an open-air archaeological site near the village of Mundford in Norfolk, England [1]. The remains date from the Middle Palaeolithic, the time of the Neanderthals, and lay in the organic sediments of a former stream channel [1] [2]. The excavation volume edited by William A Boismier, Clive Gamble and Fiona Coward reports more than 1,000 mammoth bones and more than 2,500 stone artefacts from the site [2]. Handaxes, both complete and broken, are numerous among the stone tools found in the quarry [2]. Besides the bones of woolly mammoths, the deposits held remains of other mammals, beetles, pollen and molluscs [2]. The finds from Lynford help to investigate how Neanderthals hunted, used the land and lived in the cold, open landscapes of Ice Age Europe [2].",
+   "card": "At this open-air site from circa 60,000 years ago, more than 1,000 mammoth bones and more than 2,500 stone artefacts were found. It is believed to show evidence of hunting by Neanderthals.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Lynford Quarry"
+    ],
+    [
+     "wikidata_qid",
+     "Q6708844"
+    ]
+   ],
+   "names": [
+    [
+     "Lynford Quarry",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 52.50841810333876,
+    "is": 52.519
+   },
+   "lon": {
+    "was": 0.655670895430411,
+    "is": 0.686
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-2 (claude-opus-5-6), verdict write",
+    "url": "https://eprints.oxfordarchaeology.com/2795/16/Lost%20Landscapes-chapter4%20Terrestrial%20Fluvial%20landscapes%20LR.pdf",
+    "quote": "This is the site of Lynford, in the valley of the River Wissey in Norfolk, which was discovered during active quarrying in 2002"
+   }
+  ]
+ },
+ {
+  "site_id": "eb13e438-eba3-44d7-8189-9365e245f0b8",
+  "page": {
+   "name": "Witzna",
+   "country": "Guatemala",
+   "lat": 17.4221,
+   "lon": -89.2574,
+   "type": "City/town/settlement",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Witzna",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Witzna is a ruined Maya city in the Petén region of northern Guatemala [1] [2]. A stela found at the site gives the city's ancient name, Bahlam Jol [3]. The centre of Witzna holds several palaces, stepped-pyramid temples and a ballcourt [1]. A hieroglyphic inscription at Naranjo, a Maya city to the south, tells of the burning of Bahlam Jol and of victories over other rebellious former vassals [3]. David Wahl and his colleagues connect the attack, which they date to 697 AD, with evidence of a large fire across the whole city [2] [3]. Most of the major buildings bear marks of burning, and several stelae and other monuments were deliberately smashed [3]. After the fire, human activity around Witzna declined sharply [2].",
+   "card": "A large fire swept across Witzna, the Maya city of Bahlam Jol, matching an inscribed account at Naranjo of its burning in 697 CE. Several stelae were deliberately smashed.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Witzna"
+    ],
+    [
+     "wikidata_qid",
+     "Q8028659"
+    ]
+   ],
+   "names": [
+    [
+     "Witzna",
+     "label"
+    ],
+    [
+     "Huitzna",
+     "wikidata_alias"
+    ],
+    [
+     "Віцна",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 16.90155244719401,
+    "is": 17.4221
+   },
+   "lon": {
+    "was": -89.9000831137052,
+    "is": -89.2574
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-3 (claude-opus-5-6), verdict write_better",
+    "url": "http://www.asociaciontikal.com/simposio-27-ano-2013-2/063-exploraciones-en-la-cuenca-baja-del-rio-holmul-noreste-de-peten-guatemala-chanchich-benchua-y-witznah-vilma-fialko-y-fredy-ramirez-baldizon-simposio-27-2013/",
+    "quote": "Witznah Le corresponden las coordenadas geográficas UTM 1927663 y 16Q 0260210."
+   }
+  ]
+ },
+ {
+  "site_id": "f3ab5721-49ad-4aa7-b2f2-1ac7604d8ae2",
+  "page": {
+   "name": "Stone of the Guanches",
+   "country": "Spain",
+   "lat": 28.5708,
+   "lon": -16.2544,
+   "type": "Rock relief/carving",
+   "start": 155,
+   "period": "1 - 500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Stone_of_the_Guanches",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "The Stone of the Guanches, also called the Stone of Taganana, is an engraved rock near Taganana on the island of Tenerife in the Canary Islands, Spain [1] [2]. The Stone of the Guanches is a free-standing block in the shape of a truncated pyramid, with one long side turned to the land and the other to the sea [2]. The landward face is covered with carvings, among them vertical rows of cup marks that work like steps to the top, and beside them cross-shaped or human-like figures [2]. Channels and cup marks are also cut into the top of the stone, together with a geometric figure that encloses a cross on a base [2]. Crosses of this kind are often assigned to historical times, but María del Carmen del Arco Aguilar and her colleagues read two of the figures as signs of the Punic goddess Tanit [1] [2]. Del Arco Aguilar and her colleagues also relate the free-standing stone to places of sacrifice and worship, as a kind of altar [2].",
+   "card": "An engraved volcanic stele on Tenerife, elevated on three smaller rocks. Some researchers see it as a kind of altar and read two of its figures as signs of the Punic goddess Tanit.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Stone of the Guanches"
+    ],
+    [
+     "wikidata_qid",
+     "Q24818493"
+    ]
+   ],
+   "names": [
+    [
+     "Stone of the Guanches",
+     "label"
+    ],
+    [
+     "Piedra de los Guanches",
+     "wikidata_alias"
+    ],
+    [
+     "Pierre des Guanches",
+     "wikidata_alias"
+    ],
+    [
+     "حجر الغوانش",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -1500,
+    "is": 155
+   },
+   "lat": {
+    "was": 28.268781162807798,
+    "is": 28.5708
+   },
+   "lon": {
+    "was": -16.605469773227735,
+    "is": -16.2544
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-1 (claude-opus-5-6), verdict write",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11252820/",
+    "quote": "The timeframe we have determined for the initial colonization of Tenerife lies between 155 and 385 cal CE (95% HPD), which challenges earlier suggestions that the first human presence on this island occurred either in the 10th century cal BCE (19) or the 3rd century cal BCE (76)."
+   },
+   {
+    "source": "second reader point-3 (claude-opus-5-6), verdict write_better",
+    "url": "https://www.wikidata.org/wiki/Q23979448",
+    "quote": "coordinate location 28°34'15\"N, 16°15'16\"W"
+   }
+  ]
+ }
+]

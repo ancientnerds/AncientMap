@@ -1,6 +1,6 @@
 """The write lanes of the identity package (final repair 2026-10-08): scope window, names, spoken names.
 
-Seven lane families, each a wave of at most 100 sites with a run stamp of its own (`<wave>` is a date
+Eight lane families, each a wave of at most 100 sites with a run stamp of its own (`<wave>` is a date
 label like `2026-10-12` or `2026-10-12b`; a stamp is applied once):
 
 * `scope-window-<wave>` (owner decision D20) - `scope_status` and `scope_reason` of one site in one
@@ -30,7 +30,10 @@ label like `2026-10-12` or `2026-10-12b`; a stamp is applied once):
 * `country-point-<wave>` (campaign of 2026-12-21) - `lat`, `lon`, `geom` and, where the old point lay
   in another country, `country` of the two sites whose confirmed point the wd5 country guard refused
   (`COUNTRY_POINT_SITES`, `mechanical/country_point.py` plans it), one transaction. An invariant
-  checks that each site ends at its pinned country and point, another that `geom` is that point.
+  checks that each site ends at its pinned country and point, another that `geom` is that point;
+* `owner-values-<wave>` (D170) - the values the owner approved from `OWNER_LIST_2026-12-21.md`: name,
+  country, point, start, type and scope of named sites, one transaction (`mechanical/owner_values.py`
+  plans it from a decisions file). The premise holds the description the second reader read.
 
 `mechanical.lane.resolve_lane` reaches these lazily (`lane_of`), like the other wave families.
 """
@@ -39,7 +42,7 @@ from __future__ import annotations
 
 import functools
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from mechanical.lane import (
     _CARD_COUNTRY,
@@ -51,6 +54,7 @@ from mechanical.lane import (
     D57_STAGED_PREFIX,
     D84_NO_COUNTRY_SITES,
     FIELDS_CELLS,
+    FIELDS_CELLS_WD5,
     FIELDS_INVARIANTS,
     LOCK_TIMEOUT,
     NAME_CELLS,
@@ -78,6 +82,7 @@ from mechanical.lane import (
     scope_status_counts,
     sql_literal,
 )
+from pipeline.lyra.site_key import site_key_sql
 from pipeline.normalizers.dates import LABEL_CUTOFF_REST_OF_WORLD
 from pipeline.utils.card_provenance import CARD_PROVENANCE_KEY
 from pipeline.utils.public_sites import RETIRED, not_retired
@@ -91,6 +96,7 @@ SPOKEN_LANE = re.compile(rf"^spoken-{WAVE}\Z")
 SCOPE_UNRETIRE_LANE = re.compile(rf"^scope-unretire-{WAVE}\Z")
 COUNTRY_D84_LANE = re.compile(rf"^country-d84-{WAVE}\Z")
 COUNTRY_POINT_LANE = re.compile(rf"^country-point-{WAVE}\Z")
+OWNER_VALUES_LANE = re.compile(rf"^owner-values-{WAVE}\Z")
 #: The lane families of this module, for `resolve_lane` and the read-back choice.
 LANE_PATTERNS = (
     SCOPE_WINDOW_LANE,
@@ -100,6 +106,7 @@ LANE_PATTERNS = (
     SCOPE_UNRETIRE_LANE,
     COUNTRY_D84_LANE,
     COUNTRY_POINT_LANE,
+    OWNER_VALUES_LANE,
 )
 
 SCOPE_WINDOW_ROOT = "mechanical_scope_window"
@@ -108,6 +115,10 @@ SPOKEN_ROOT = "mechanical_spoken"
 SCOPE_UNRETIRE_ROOT = "mechanical_scope_unretire"
 COUNTRY_D84_ROOT = "mechanical_country_d84"
 COUNTRY_POINT_ROOT = "mechanical_country_point"
+OWNER_VALUES_ROOT = "mechanical_owner_values"
+#: The country names D170 writes: the project's words for the two territories that had none, the name
+#: the owner approved for the Golan, and the one spelling of the United States.
+OWNER_COUNTRIES = ("Kosovo", "Palestine", "Syria (Golan Heights)", "USA")
 #: The reason prefix of a retirement for the date (`E3: period_start N is past the cutoff; <quote>`).
 DATE_RETIRED_PREFIX = "E3: period_start"
 #: The reason prefix of a retirement by the label (D58: a borderline entry whose subject is
@@ -117,6 +128,25 @@ LABEL_RETIRED_PREFIX = "D58: a medieval Old World subject"
 #: (`identity.names_triage.SPOKEN_MAX_CHARS`) is the same 40 characters, the lane allows a little
 #: more because a model may keep a long attested form the rule would have flagged.
 SPOKEN_MAX_CHARS = 60
+
+
+#: The first wave label whose text knows the country name "Syria (Golan Heights)": the owner's
+#: decision D170 put it into the label rule's country list (`dates.LABEL_BORDERLINE_COUNTRIES`).
+GOLAN_NAME_SINCE = "2026-12-25"
+
+
+def as_delivered(wave: str, text: str) -> str:
+    """The label rule's SQL as a wave of that date carries it: a wave planned before
+    `GOLAN_NAME_SINCE` keeps the country list it was applied with, because `apply.py` verifies its
+    committed statements against what the lane renders (the rollback and its rehearsal)."""
+    return text if wave >= GOLAN_NAME_SINCE else text.replace("'syria (golan heights)', ", "")
+
+
+def _undecided_as_delivered(wave: str) -> Residual:
+    return replace(
+        UNDECIDED_OUTSIDE_LABEL_WINDOW,
+        predicate=as_delivered(wave, UNDECIDED_OUTSIDE_LABEL_WINDOW.predicate),
+    )
 
 
 def scope_window_lane(wave: str) -> Lane:
@@ -132,8 +162,8 @@ def scope_window_lane(wave: str) -> Lane:
         label="D20 scope window",
         plan_table="_scope_window_plan",
         out_dir_name=f"{SCOPE_WINDOW_ROOT}/{wave}",
-        post_commit_residual=UNDECIDED_OUTSIDE_LABEL_WINDOW,
-        rehearsal_residual=UNDECIDED_OUTSIDE_LABEL_WINDOW,
+        post_commit_residual=_undecided_as_delivered(wave),
+        rehearsal_residual=_undecided_as_delivered(wave),
         premise_sql=SCOPE_REVIEW_PREMISE_SQL,
         lock_timeout=LOCK_TIMEOUT,
         statement_timeout=STATEMENT_TIMEOUT,
@@ -600,8 +630,8 @@ def scope_unretire_lane(wave: str) -> Lane:
         label="D58 D50 scope unretire",
         plan_table="_scope_unretire_plan",
         out_dir_name=f"{SCOPE_UNRETIRE_ROOT}/{wave}",
-        post_commit_residual=UNDECIDED_OUTSIDE_LABEL_WINDOW,
-        rehearsal_residual=UNDECIDED_OUTSIDE_LABEL_WINDOW,
+        post_commit_residual=_undecided_as_delivered(wave),
+        rehearsal_residual=_undecided_as_delivered(wave),
         premise_sql=SCOPE_UNRETIRE_PREMISE_SQL if d57 else _PREMISE_BEFORE_D57,
         lock_timeout=LOCK_TIMEOUT,
         statement_timeout=STATEMENT_TIMEOUT,
@@ -617,7 +647,7 @@ def scope_unretire_lane(wave: str) -> Lane:
                     if d57
                     else "planned site(s) leave retired without the reason D58 or D50 gives them"
                 ),
-                predicate=unretire_violation_sql(d57=d57),
+                predicate=as_delivered(wave, unretire_violation_sql(d57=d57)),
                 probe_column="scope_reason",
                 probe_values=(
                     "a reason that names no rule",
@@ -910,14 +940,80 @@ def country_point_readback(lane: Lane) -> str:
     )
 
 
+#: The name and its key, as a site invariant: this lane's first cell may be a point or a start, and a
+#: `write_invariant` is probed on the first cell (`apply.probe_cases`), which the point's or the
+#: band's own invariant would refuse before it.
+_OWNER_NAME_KEY = SiteInvariant(
+    says="planned site(s) hold a name_normalized that is not the key of their name",
+    predicate=f"u.name_normalized IS DISTINCT FROM {site_key_sql('u.name')}",
+    probe_column="name_normalized",
+    probe_values=("no key of this name", "no key of that name", "no key of any name"),
+)
+
+
+def owner_values_lane(wave: str) -> Lane:
+    """The approved values of one wave (`owner_values.py plan --wave <wave>`, D170). The premise holds
+    none of the written cells, because the reversal checks it too: the record's own key and the
+    description the plan read (a site that gets a new text afterwards has to lose it before the
+    wave can be undone)."""
+    if OWNER_VALUES_LANE.match(f"owner-values-{wave}") is None:
+        raise ValueError(f"{wave!r} is not a wave label like 2026-12-25 or 2026-12-25b")
+    return Lane(
+        name=f"owner-values-{wave}",
+        key_prefix=f"owner-values-{wave}",
+        run_stamp=f"{wave}_mechanical-owner-values",
+        test_id="D170/owner-values",
+        confidence="authoritative",
+        label="D170 owner values",
+        plan_table="_owner_values_plan",
+        out_dir_name=f"{OWNER_VALUES_ROOT}/{wave}",
+        post_commit_residual=_NAME_KEY_DIFFERS,
+        rehearsal_residual=_NAME_KEY_DIFFERS,
+        premise_sql="concat_ws(' | ', u.source_record_id, md5(coalesce(u.description, 'NULL')))",
+        lock_timeout=LOCK_TIMEOUT,
+        statement_timeout=STATEMENT_TIMEOUT,
+        target=UNIFIED_SITES,
+        cells=(
+            *NAME_CELLS,
+            Column(
+                "country", "character varying", max_chars=100, allowed_new_values=OWNER_COUNTRIES
+            ),
+            *(column for column in FIELDS_CELLS_WD5 if column.name != "source_url"),
+            Column("scope_status", "text", allowed_new_values=(RETIRED, IN_SCOPE), fills_null=True),
+            Column("scope_reason", "text", fills_null=True),
+        ),
+        site_invariants=(*FIELDS_INVARIANTS, D50_NOT_RETIRED, _OWNER_NAME_KEY),
+    )
+
+
+@functools.cache
+def owner_values_readback(lane: Lane) -> str:
+    """The read-only verification of an owner-values wave: keys, points, scope and countries."""
+    return journal_readback(
+        lane,
+        [
+            (_NAME_KEY_DIFFERS.metric, _CURATED_ROWS + _NAME_KEY_DIFFERS.predicate),
+            (
+                "curated rows whose geom is not their point",
+                _CURATED_ROWS + "geom IS DISTINCT FROM ST_SetSRID(ST_MakePoint(lon, lat), 4326)",
+            ),
+            _STATUS_WITHOUT_REASON,
+            *scope_status_counts(),
+            *_country_rows(OWNER_COUNTRIES),
+            _CARD_COUNTRY,
+        ],
+    )
+
+
 def lane_of(name: str) -> Lane:
     """`scope-window-2026-10-12`, `scope-unretire-...`, `country-d84-...`, `country-point-...`,
-    `name-clean-...`, `retarget-name-...` or `spoken-...` -> the lane; `KeyError` otherwise."""
+    `owner-values-...`, `name-clean-...`, `retarget-name-...` or `spoken-...` -> the lane; `KeyError` otherwise."""
     for pattern, build in (
         (SCOPE_WINDOW_LANE, scope_window_lane),
         (SCOPE_UNRETIRE_LANE, scope_unretire_lane),
         (COUNTRY_D84_LANE, country_d84_lane),
         (COUNTRY_POINT_LANE, country_point_lane),
+        (OWNER_VALUES_LANE, owner_values_lane),
         (SPOKEN_LANE, spoken_lane),
         (NAME_CLEAN_LANE, lambda wave: name_lane("name-clean", wave)),
         (RETARGET_NAME_LANE, lambda wave: name_lane("retarget-name", wave)),
@@ -938,6 +1034,8 @@ def readback(lane: Lane) -> str:
         return country_d84_readback(lane)
     if COUNTRY_POINT_LANE.match(lane.name):
         return country_point_readback(lane)
+    if OWNER_VALUES_LANE.match(lane.name):
+        return owner_values_readback(lane)
     if SPOKEN_LANE.match(lane.name):
         return spoken_readback(lane)
     if NAME_CLEAN_LANE.match(lane.name) or RETARGET_NAME_LANE.match(lane.name):

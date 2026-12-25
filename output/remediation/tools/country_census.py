@@ -59,6 +59,7 @@ ALIASES: dict[str, str] = {
     "burma": "myanmar",
     "timor leste": "east timor",
     "georgia (country)": "georgia",
+    "syria (golan heights)": "syria",  # owner decision D170: the occupied Golan Heights
     "tanzania": "united republic of tanzania",
     "drc": "democratic republic of the congo",
     "congo": "republic of the congo",

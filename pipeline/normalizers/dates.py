@@ -339,7 +339,8 @@ NON_EUROPEAN_PARTS: Mapping[str, tuple[tuple[float, float, float, float], ...]] 
 #: * Greenland: the Norse settlements of 985-1450 are the Vikings; the Thule and Dorset sites stay.
 LABEL_BORDERLINE_COUNTRIES = frozenset(
     {
-        "syria", "lebanon", "israel", "palestine", "state of palestine", "west bank", "gaza",
+        "syria", "syria (golan heights)", "lebanon", "israel", "palestine", "state of palestine",
+        "west bank", "gaza",
         "jordan", "egypt", "libya", "tunisia", "algeria", "georgia", "georgia (country)",
         "armenia", "azerbaijan",
         "greenland", "türkiye", "turkiye", "turkey",

@@ -3165,9 +3165,11 @@ CARD_EXACT_LANE = re.compile(r"^card-exact-s(\d{3})\Z")
 #: The identity package's wave lanes (`mechanical/identity_lanes.py`, owner decisions D13, D20, D23 of
 #: 2026-10-08): `scope-window-<wave>`, `name-clean-<wave>`, `retarget-name-<wave>`, `spoken-<wave>`,
 #: the un-retire `scope-unretire-<wave>` (D58, D50) and its D84 country lane `country-d84-<wave>`,
-#: and the two pinned points of 2026-12-21, `country-point-<wave>`.
+#: the two pinned points of 2026-12-21, `country-point-<wave>`, and the values the owner approved on
+#: 2026-12-25, `owner-values-<wave>` (D170).
 IDENTITY_WAVE_LANE = re.compile(
-    r"^(?:scope-window|scope-unretire|country-d84|country-point|name-clean|retarget-name|spoken)"
+    r"^(?:scope-window|scope-unretire|country-d84|country-point|owner-values|name-clean|retarget-name"
+    r"|spoken)"
     r"-\d{4}-\d{2}-\d{2}[a-z]?\Z"
 )
 

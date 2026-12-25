@@ -1,0 +1,287 @@
+[32m2026-12-25 10:40:31[0m | [1mINFO    [0m | [36mpipeline.utils.logging[0m:[36msetup_logging[0m:[36m57[0m - [1mLogging configured: level=INFO[0m
+[32m2026-12-25 10:40:32[0m | [1mINFO    [0m | [36mpipeline.utils.logging[0m:[36msetup_logging[0m:[36m57[0m - [1mLogging configured: level=INFO[0m
+INFO | api.routes.public_v1 | Public API: loaded 46 Seshat polities from ancient-nerds-map\src\data\seshat\polities.json
+WARNING | api.routes.vector_sync | [VECTOR-SYNC] Could not load persisted state (table may not exist yet): (psycopg2.OperationalError) connection to server at "localhost" (::1), port 5432 failed: Connection refused (0x0000274D/10061)
+	Is the server running on that host and accepting TCP/IP connections?
+connection to server at "localhost" (127.0.0.1), port 5432 failed: Connection refused (0x0000274D/10061)
+	Is the server running on that host and accepting TCP/IP connections?
+
+(Background on this error at: https://sqlalche.me/e/20/e3q8)
+NOTICE:  card_stats recompute: 322 of 322 planned cell(s) changed and journalled over 92 curated site(s)
+
+=== before ===
+                                                                                                  metric                                                                                                   | value 
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------
+ card_stats rows of tier 1                                                                                                                                                                                 | 376
+ card_stats rows of tier 2                                                                                                                                                                                 | 1724
+ card_stats rows of tier 3                                                                                                                                                                                 | 2546
+ card_stats rows of tier 4                                                                                                                                                                                 | 378
+ card_stats rows of tier 5                                                                                                                                                                                 | 17
+ card_stats rows whose total_power is not the sum of the five stats                                                                                                                                        | 0
+ curated rows whose card_stats civilization differs from the site country                                                                                                                                  | 9
+ curated sites                                                                                                                                                                                             | 5041
+ curated sites without a card_stats row                                                                                                                                                                    | 0
+ journal rows for the rollback stamp                                                                                                                                                                       | 0
+ journal rows for this run on non-curated rows                                                                                                                                                             | 0
+ journal rows for this run outside card_stats.(antiquity, fortification, cultural_influence, mystery, legacy, total_power, rarity_score, rarity_tier, category_group, civilization, empires, empire_count) | 0
+ journal rows for this run stamp                                                                                                                                                                           | 0
+ journal rows for this run whose row is not a card_stats row                                                                                                                                               | 0
+ journal rows for this run with a site_id_ref of another site                                                                                                                                              | 0
+ journal rows for this test id                                                                                                                                                                             | 67546
+
+
+column          rows  value
+antiquity        296  1
+antiquity        144  2
+antiquity        891  3
+antiquity        897  4
+antiquity        627  5
+antiquity        825  6
+antiquity        488  7
+antiquity        428  8
+antiquity        284  9
+category_group   469  Monuments
+category_group  1558  Settlements
+civilization      27  Israel
+civilization      71  Serbia
+civilization       4  United States
+civilization      28  USA
+cultural_influence  417  5
+cultural_influence  967  7
+empire_count    3969  0
+empire_count     991  1
+empire_count      39  2
+empire_count      11  4
+empire_count       6  5
+empire_count       2  9
+empires         3969  []
+empires           74  ["achaemenid"]
+empires            2  ["assyrian", "achaemenid", "greek", "byzantine", "sassanid", "roman", "babylonian", "macedonian", "egyptian"]
+empires            3  ["assyrian", "achaemenid", "parthian", "sassanid", "roman"]
+empires           12  ["byzantine", "roman"]
+empires            2  ["carolingian", "byzantine", "roman", "etruscan"]
+empires          132  ["greek"]
+empires           76  ["inca"]
+empires           47  ["maya"]
+empires            4  ["minoan"]
+empires            2  ["mycenaean", "greek", "byzantine", "roman"]
+empires            2  ["mycenaean", "greek", "byzantine", "roman", "minoan"]
+empires            7  ["parthian"]
+empires          477  ["roman"]
+fortification   1558  5
+fortification    469  7
+mystery          927  1
+mystery          118  10
+mystery          322  2
+mystery          277  3
+mystery          877  4
+mystery          774  5
+mystery          823  6
+mystery          451  7
+mystery          332  8
+mystery          140  9
+rarity_score     195  17
+rarity_score      60  22
+rarity_score     160  23
+rarity_score      97  24
+rarity_score     375  25
+rarity_score     220  26
+rarity_score      80  27
+rarity_score     174  28
+rarity_score     201  29
+rarity_score     159  30
+rarity_score     131  31
+rarity_score     254  32
+rarity_score     127  33
+rarity_score     338  34
+rarity_score     196  35
+rarity_score     133  36
+rarity_score     284  37
+rarity_score     157  38
+rarity_score      66  39
+rarity_score     357  40
+rarity_score      70  41
+rarity_score      38  42
+rarity_score     167  43
+rarity_score      69  44
+rarity_score      17  45
+rarity_score     139  46
+rarity_score      24  47
+rarity_score      18  48
+rarity_score      65  49
+rarity_score       5  51
+rarity_score      46  52
+rarity_score      21  55
+rarity_tier      376  1
+rarity_tier     1724  2
+rarity_tier     2546  3
+rarity_tier      378  4
+total_power       96  17
+total_power      216  18
+total_power      213  19
+total_power      243  20
+total_power      515  21
+total_power      402  22
+total_power      513  23
+total_power      382  24
+total_power      456  25
+total_power      371  26
+total_power      330  27
+total_power      360  28
+total_power      220  29
+total_power      188  30
+total_power      162  31
+total_power       98  32
+total_power       50  33
+total_power       62  34
+=== the write ===
+BEGIN
+SET
+SET
+CREATE TABLE
+INSERT 0 322
+DO
+COMMIT
+                                  metric                                  | value 
+--------------------------------------------------------------------------+-------
+ journal rows for this run stamp                                          | 322
+ curated sites                                                            | 5041
+ planned rows now holding the new value                                   | 322
+ curated rows whose card_stats civilization differs from the site country | 0
+ journal rows for this test id                                            | 67868
+(5 rows)
+
+
+=== after ===
+                                                                                                  metric                                                                                                   | value 
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------
+ card_stats rows of tier 1                                                                                                                                                                                 | 374
+ card_stats rows of tier 2                                                                                                                                                                                 | 1734
+ card_stats rows of tier 3                                                                                                                                                                                 | 2544
+ card_stats rows of tier 4                                                                                                                                                                                 | 372
+ card_stats rows of tier 5                                                                                                                                                                                 | 17
+ card_stats rows whose total_power is not the sum of the five stats                                                                                                                                        | 0
+ curated rows whose card_stats civilization differs from the site country                                                                                                                                  | 0
+ curated sites                                                                                                                                                                                             | 5041
+ curated sites without a card_stats row                                                                                                                                                                    | 0
+ journal rows for the rollback stamp                                                                                                                                                                       | 0
+ journal rows for this run on non-curated rows                                                                                                                                                             | 0
+ journal rows for this run outside card_stats.(antiquity, fortification, cultural_influence, mystery, legacy, total_power, rarity_score, rarity_tier, category_group, civilization, empires, empire_count) | 0
+ journal rows for this run stamp                                                                                                                                                                           | 322
+ journal rows for this run whose row is not a card_stats row                                                                                                                                               | 0
+ journal rows for this run with a site_id_ref of another site                                                                                                                                              | 0
+ journal rows for this test id                                                                                                                                                                             | 67868
+
+
+column          rows  value
+antiquity        297  1
+antiquity        141  2
+antiquity        897  3
+antiquity        900  4
+antiquity        623  5
+antiquity        822  6
+antiquity        491  7
+antiquity        425  8
+antiquity        284  9
+category_group   470  Monuments
+category_group  1557  Settlements
+civilization      23  Israel
+civilization       2  Kosovo
+civilization       2  Palestine
+civilization      69  Serbia
+civilization       2  Syria (Golan Heights)
+civilization       1  United States
+civilization      31  USA
+cultural_influence  418  5
+cultural_influence  966  7
+empire_count    3969  0
+empire_count     997  1
+empire_count      37  2
+empire_count      11  4
+empire_count       3  5
+empire_count       1  9
+empires         3969  []
+empires           73  ["achaemenid"]
+empires            1  ["assyrian", "achaemenid", "greek", "byzantine", "sassanid", "roman", "babylonian", "macedonian", "egyptian"]
+empires            1  ["assyrian", "achaemenid", "parthian", "sassanid", "roman"]
+empires           10  ["byzantine", "roman"]
+empires            3  ["carolingian", "byzantine", "roman", "etruscan"]
+empires          133  ["greek"]
+empires           76  ["inca"]
+empires           46  ["maya"]
+empires            5  ["minoan"]
+empires            1  ["mycenaean", "greek", "byzantine", "roman"]
+empires            1  ["mycenaean", "greek", "byzantine", "roman", "minoan"]
+empires            8  ["parthian"]
+empires          482  ["roman"]
+fortification   1557  5
+fortification    470  7
+mystery          924  1
+mystery          116  10
+mystery          321  2
+mystery          279  3
+mystery          879  4
+mystery          803  5
+mystery          792  6
+mystery          455  7
+mystery          332  8
+mystery          140  9
+rarity_score     193  17
+rarity_score      61  22
+rarity_score     161  23
+rarity_score      96  24
+rarity_score     375  25
+rarity_score     219  26
+rarity_score      85  27
+rarity_score     174  28
+rarity_score     206  29
+rarity_score     159  30
+rarity_score     132  31
+rarity_score     247  32
+rarity_score     128  33
+rarity_score     339  34
+rarity_score     202  35
+rarity_score     128  36
+rarity_score     291  37
+rarity_score     153  38
+rarity_score      63  39
+rarity_score     345  40
+rarity_score      69  41
+rarity_score      42  42
+rarity_score     174  43
+rarity_score      72  44
+rarity_score      16  45
+rarity_score     136  46
+rarity_score      23  47
+rarity_score      19  48
+rarity_score      65  49
+rarity_score       4  51
+rarity_score      47  52
+rarity_score      19  55
+rarity_tier      374  1
+rarity_tier     1734  2
+rarity_tier     2544  3
+rarity_tier      372  4
+total_power       99  17
+total_power      220  18
+total_power      216  19
+total_power      234  20
+total_power      519  21
+total_power      403  22
+total_power      507  23
+total_power      385  24
+total_power      457  25
+total_power      371  26
+total_power      330  27
+total_power      361  28
+total_power      218  29
+total_power      182  30
+total_power      163  31
+total_power       97  32
+total_power       46  33
+total_power       69  34
+  journal rows for this run stamp: 322
+  planned rows now holding the planned new value: 322
+  planned rows with no journal row for this run stamp: 0
+  journal rows for this run outside card_stats.(antiquity, fortification, cultural_influence, mystery, legacy, total_power, rarity_score, rarity_tier, category_group, civilization, empires, empire_count): 0
+APPLY OK: the read-back matches the plan, row for row

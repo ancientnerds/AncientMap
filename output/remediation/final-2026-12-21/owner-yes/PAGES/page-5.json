@@ -1,0 +1,517 @@
+[
+ {
+  "site_id": "70695bd4-a360-48f4-a684-a971cc281636",
+  "page": {
+   "name": "Akkale",
+   "country": "Türkiye",
+   "lat": 36.52921093922047,
+   "lon": 34.2230600583207,
+   "type": "Palace",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Akkale",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/70695bd4/Akkale_spiral_staircase_Mersin_Province.webp",
+   "description": "Akkale is a ruined building complex near the Mediterranean coast at Kumkuyu, in the Erdemli district of Mersin Province, Türkiye [1]. The main building, traditionally called a palace, had several storeys and a spiral main staircase [1] [2]. East of the palace lies a large cistern, partly cut into the bedrock and mostly built of carefully worked stone [2]. A free-standing building with a dome on pendentives was once thought to be a church, but an archaeological study describes it as a mausoleum [1]. The ruins are late Roman or Byzantine, but Semavi Eyice considers it possible that Akkale was the royal seat of Archelaus of Cappadocia, a client king of Rome [1] [2].",
+   "card": "Akkale's main building, traditionally called a palace, had several storeys and a spiral staircase. A domed building there, once thought a church, is described by a study as a mausoleum.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Akkale"
+    ],
+    [
+     "wikidata_qid",
+     "Q14906213"
+    ]
+   ],
+   "names": [
+    [
+     "Akkale",
+     "label"
+    ],
+    [
+     "Akkale (Kilikien)",
+     "wikidata_alias"
+    ],
+    [
+     "Akkale öreni",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "site_type": {
+    "was": "City/town/settlement",
+    "is": "Palace"
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader names (claude-opus-5-6), verdict write",
+    "url": "https://de.wikipedia.org/wiki/Akkale_(Kilikien)",
+    "quote": "Auch herrscht Einigkeit, dass es sich um einen Palast mit dazugehöriger Domäne handelt."
+   }
+  ]
+ },
+ {
+  "site_id": "70762563-db82-43f3-ad30-bce5fde9c9bd",
+  "page": {
+   "name": "Syberg",
+   "country": "Germany",
+   "lat": 51.42026439072395,
+   "lon": 7.485897670230959,
+   "type": "Fortress/citadel",
+   "start": -4501,
+   "period": "< 4500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Sigiburg",
+   "scope": "in_scope",
+   "parent": null,
+   "thumb": "/data/images/wiki/70762563/Ruine Hohensyburg, Blick vom Vincketurm.webp",
+   "description": "The Sigiburg is a hillfort on the Syberg, a hill above the meeting of the rivers Ruhr and Lenne in southern Dortmund, North Rhine-Westphalia, Germany [1] [2] [3]. Stone axes point to people on the hill in the Neolithic, while Bronze Age finds come from the Wannebach valley to the north [1] [2] [4]. Tradition calls the Sigiburg a Saxon fort, though firm proof of that origin is lacking [2]. According to the Lorsch Annals, Charlemagne's army captured the stronghold in 775 [2] [4]. The Royal Frankish Annals relate that Saxons later besieging the Sigiburg fled in fear at a sign like two flaming red shields over its church [3] [4] [5]. The archbishops of Cologne later built a stone castle on the hill, the Hohensyburg, whose ruins still stand [1] [4].",
+   "card": "Charlemagne's army captured the Sigiburg, a hillfort on the Syberg, in 775, the Lorsch Annals say. Saxons later besieging it are said to have fled at a sign like two flaming red shields.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Sigiburg"
+    ],
+    [
+     "wikidata_qid",
+     "Q25247879"
+    ]
+   ],
+   "names": [
+    [
+     "Syberg",
+     "label"
+    ],
+    [
+     "Hohensyburg",
+     "wikidata_alias"
+    ],
+    [
+     "Sigiburg",
+     "wikidata_alias"
+    ],
+    [
+     "Syburg",
+     "wikidata_alias"
+    ],
+    [
+     "Сігібург",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -700,
+    "is": -4501
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-1 (claude-opus-5-6), verdict write",
+    "url": "https://en.wikipedia.org/wiki/Syberg",
+    "quote": "The oldest relicts of human presence on the Syberg are from the Neolithic and Bronze Age."
+   }
+  ]
+ },
+ {
+  "site_id": "775deb7e-4de9-46c9-936c-9de468d21192",
+  "page": {
+   "name": "Kinđa",
+   "country": "Serbia",
+   "lat": 45.8479,
+   "lon": 20.4117,
+   "type": "Mound/tumulus",
+   "start": -4501,
+   "period": "< 4500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Kin%C4%91a",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/775deb7e/Kinđa_002.webp",
+   "description": "Kinđa is a burial mound near the town of Kikinda in Vojvodina, Serbia [1]. The mound has never been excavated, and suggestions about the builders range from Copper Age steppe peoples to Sarmatians, Scythians and Cumans [1]. The great size of the mound has led to the belief that someone very important was buried there [1]. Local legend makes Kinđa the tomb of Attila the Hun [1]. In May 2017, heavy machinery destroyed the north-eastern part of the mound [1] [2]. Heritage specialists who inspected the damage found scattered fragments of medieval pottery on the surface [2].",
+   "card": "Kinđa, a burial mound that has never been excavated, is believed from its great size to be the tomb of someone very important. Local legend makes it the tomb of Attila the Hun.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Kinđa"
+    ],
+    [
+     "wikidata_qid",
+     "Q29983709"
+    ]
+   ],
+   "names": [
+    [
+     "Kinđa",
+     "label"
+    ],
+    [
+     "Кинђа",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 45.854849002085516,
+    "is": 45.8479
+   },
+   "lon": {
+    "was": 20.39240064107481,
+    "is": 20.4117
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-5 (claude-opus-5-6), verdict write",
+    "url": "https://nominatim.openstreetmap.org/lookup?osm_ids=W1086921821&format=json",
+    "quote": "lat 45.8478734 lon 20.4117476 class historic type archaeological_site name Кинђа display_name Кинђа, Пут за Млаку, Кикинда"
+   }
+  ]
+ },
+ {
+  "site_id": "7d453e37-a8d8-4124-a619-e7cdc54f8223",
+  "page": {
+   "name": "Coffin Stone",
+   "country": "England",
+   "lat": 51.3179118821245,
+   "lon": 0.4958547548813488,
+   "type": "Megalithic stones",
+   "start": null,
+   "period": "Undated",
+   "source_url": "https://en.wikipedia.org/wiki/Coffin_Stone",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/7d453e37/Coffin_Stone,_Blue_Bell_Hill,_Kent_01.webp",
+   "description": "The Coffin Stone, also known as the Coffin and the Table Stone, is a large sarsen stone at the foot of Blue Bell Hill near Aylesford in the south-eastern English county of Kent [1]. Two smaller stones lie nearby and another large slab is now located atop it [1]. In the 1830s it was reported that local farmers found human bones near the stone [1]. An archaeological excavation of the site led by Paul Garwood took place in 2008–09; it found that the megalith was placed in its present location only in the 15th or 16th centuries [1]. The archaeologists found no evidence of a chambered long barrow at the location, and suggested that the Coffin Stone might once have stood upright in the vicinity [1]. The antiquarian William Stukeley made note of the Coffin Stone in his posthumously published 1776 work Itinerarium Curiosum [1].",
+   "card": "The Coffin Stone, a sarsen slab 4.42 metres long, lies near Aylesford. Farmers reportedly found human bones by it in the 1830s, yet it was placed here only in the 15th or 16th centuries.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Coffin Stone"
+    ],
+    [
+     "wikidata_qid",
+     "Q5141014"
+    ]
+   ],
+   "names": [
+    [
+     "Coffin Stone",
+     "label"
+    ],
+    [
+     "Pierre de cercueil",
+     "wikidata_alias"
+    ],
+    [
+     "حجر التابوت",
+     "wikidata_alias"
+    ],
+    [
+     "Piedra Coffin",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -4500,
+    "is": null
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-2 (claude-opus-5-6), verdict write",
+    "url": "https://en.wikipedia.org/wiki/Coffin_Stone",
+    "quote": "This found evidence for prehistoric activity in the vicinity of the megalith but was unable to accurately date these archaeological features. The investigators established that there was no evidence that a chambered long barrow had once stood there. They determined that the stone had been moved to its present location at some point in the post-medieval period (1450 to 1600)."
+   }
+  ]
+ },
+ {
+  "site_id": "82b9ba8e-bc9a-405a-afe2-fcb210a5d278",
+  "page": {
+   "name": "Llamachayuq",
+   "country": "Peru",
+   "lat": -13.650912997294634,
+   "lon": -73.36504291965836,
+   "type": "Petroglyphs",
+   "start": -1800,
+   "period": "3000 - 1500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Llamachayuq",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Llamachayuq (Quechua llama llama, -cha, -yuq suffixes, \"with a little llama (or llamas)\", also spelled Llamachayoq) is an archaeological complex with petroglyphs in Peru [1]. It is located in the Apurímac Region, Andahuaylas Province, San Jerónimo District [1]. The site with images of llamas, vicuñas, felines, people and the sun lies near Lliwpa Pukyu (Lliupapuquio) at a height of 3,449 metres (11,316 ft) [1].",
+   "card": "Carved felines, people and the sun share these rocks with llamas and vicuñas. The site lies 3,449 metres up, and the name of the complex means with a little llama, or llamas.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Llamachayuq"
+    ],
+    [
+     "wikidata_qid",
+     "Q21044266"
+    ]
+   ],
+   "names": [
+    [
+     "Llamachayuq",
+     "label"
+    ],
+    [
+     "Llamachayoq",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": null,
+    "is": -1800
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-1 (claude-opus-5-6), verdict write",
+    "url": "https://books.openedition.org/ifea/11679?lang=en",
+    "quote": "se presume que la mayoría de los que han sido hallados en la sierra datan de la época precerámica o el temprano periodo alfarero (Hostnig, 2003)"
+   }
+  ]
+ },
+ {
+  "site_id": "82c9fb95-c776-4450-bb5c-93a70fdcb056",
+  "page": {
+   "name": "Hoyo Negro Cenote",
+   "country": "Mexico",
+   "lat": 20.3153,
+   "lon": -87.4314,
+   "type": "Cave Structures",
+   "start": -11050,
+   "period": "< 4500 BC",
+   "source_url": "https://chei.ucsd.edu/hoyo-negro/",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Hoyo Negro (\"Black Hole\") is a submerged cenote within the Sac Actun cave system near Tulum, Quintana Roo, Mexico [1] [2] [3]. Discovered in 2007 by divers, it contained the skeleton of \"Naia,\" a 15-16-year-old Paleoamerican girl, making her one of the oldest and most complete human skeletons found in the Americas [2] [3]. The pit also preserved remains of mammals, including saber-toothed cats and gomphotheres [3] [4].",
+   "card": "In this 50-metre-deep submerged pit, divers found the almost 13,000-year-old skeleton of a teenage girl, one of the oldest in the Americas, and remains of saber-toothed cats.",
+   "ids": null,
+   "names": [
+    [
+     "Hoyo Negro Cenote",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 20.246261695955805,
+    "is": 20.3153
+   },
+   "lon": {
+    "was": -87.46402146183915,
+    "is": -87.4314
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-5 (claude-opus-5-6), verdict write",
+    "url": "https://www.megalithic.co.uk/article.php?sid=35817",
+    "quote": "Note: Location given is for the Grand Cenote, the large original surface sinkhole opening from which the Sac Actun system was explored. Its is not the surface location above Hoyo Negro."
+   }
+  ]
+ },
+ {
+  "site_id": "8590c435-e895-4d7e-9b06-d0f2027c04d7",
+  "page": {
+   "name": "Inka Murata",
+   "country": "Bolivia",
+   "lat": -18.859,
+   "lon": -68.17,
+   "type": "Archaeological site",
+   "start": null,
+   "period": "Undated",
+   "source_url": "https://en.wikipedia.org/wiki/Inka_Murata",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Inka Murata is an archaeological site in the Altiplano of Bolivia [1]. It is located in the Oruro Department, Litoral Province, Escara Municipality, in the community of Escara [1]. The site with the adjacent burial towers was declared a National Historical Monument by Law 3833 on January 23, 2008 [1].",
+   "card": "Burial towers stand beside Inka Murata, an archaeological site on the Altiplano of Bolivia in the community of Escara, together declared a National Historical Monument on January 23, 2008.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Inka Murata"
+    ],
+    [
+     "wikidata_qid",
+     "Q17073756"
+    ]
+   ],
+   "names": [
+    [
+     "Inka Murata",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": -16.00239474349539,
+    "is": -18.859
+   },
+   "lon": {
+    "was": -69.65346307140356,
+    "is": -68.17
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-2 (claude-opus-5-6), verdict write",
+    "url": "https://www.openstreetmap.org/node/3146458593",
+    "quote": "Location: -18.8589012, -68.1704967 ... Escara"
+   }
+  ]
+ },
+ {
+  "site_id": "86383b38-f1a1-4f04-9b7e-8a49c3495829",
+  "page": {
+   "name": "Casteddu di Puzzonu",
+   "country": "France",
+   "lat": 41.62183509753449,
+   "lon": 8.97425252735785,
+   "type": "Archaeological site",
+   "start": null,
+   "period": "Undated",
+   "source_url": "https://en.wikipedia.org/wiki/Casteddu_di_Puzzonu",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Casteddu di Puzzonu is an archaeological site in Corsica, France [1] [2].",
+   "card": null,
+   "ids": [
+    [
+     "enwiki_title",
+     "Casteddu di Puzzonu"
+    ],
+    [
+     "wikidata_qid",
+     "Q5049643"
+    ]
+   ],
+   "names": [
+    [
+     "Casteddu di Puzzonu",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -1500,
+    "is": null
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader retire (claude-opus-5-6), verdict write",
+    "url": "https://fr.wikipedia.org/wiki/Casteddu_di_Puzzonu",
+    "quote": "Casteddu di Puzzonu est un site archéologique en Corse. Il se trouve dans la commune de Sartène."
+   }
+  ]
+ },
+ {
+  "site_id": "88c417e9-5131-401f-8187-1da8cc344b0f",
+  "page": {
+   "name": "Krzesin, Lubusz Voivodeship",
+   "country": "Poland",
+   "lat": 52.09427872607046,
+   "lon": 14.772457081912926,
+   "type": "City/town/settlement",
+   "start": -4501,
+   "period": "< 4500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Krzesin,_Lubusz_Voivodeship",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/88c417e9/Jezioro krzesińskie.webp",
+   "description": "Krzesin is a village in the commune of Cybinka in western Poland, close to the German border [1]. The village lies on the Krzesin Canal near the river Oder, within the Krzesin Landscape Park [2]. Field surveys have recorded a fairly large number of archaeological sites at Krzesin [3]. The sites include a Neolithic settlement and cemeteries of the Stone Age, the Bronze Age and the late Middle Ages [1] [3]. Krzesin itself was founded in the Middle Ages and belonged to the Knights of St John at Słońsk until their order was secularised [3]. Laid out as a small row village, Krzesin has kept that form to this day [3]. After the Second World War the village passed from Germany back to Poland [1].",
+   "card": "In the historic Lubusz Land of western Poland, close to the German border, this village gives its name to the protected area called Krzesin Landscape Park.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Krzesin, Lubusz Voivodeship"
+    ],
+    [
+     "wikidata_qid",
+     "Q6439996"
+    ]
+   ],
+   "names": [
+    [
+     "Krzesin, Lubusz Voivodeship",
+     "label"
+    ],
+    [
+     "Krzesin",
+     "wikidata_alias"
+    ],
+    [
+     "Krzesin (Lubusz Séng)",
+     "wikidata_alias"
+    ],
+    [
+     "Kräsen",
+     "wikidata_alias"
+    ],
+    [
+     "Кшесін",
+     "wikidata_alias"
+    ],
+    [
+     "Krzesin (Lubusz)",
+     "wikipedia_title"
+    ],
+    [
+     "Krzesin (województwo lubuskie)",
+     "wikipedia_title"
+    ],
+    [
+     "Кшесин (Лебушанийн воеводалла)",
+     "wikipedia_title"
+    ],
+    [
+     "Кшесин (Любуш воеводалыгы)",
+     "wikipedia_title"
+    ],
+    [
+     "Кшесін (Любуське воєводство)",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": 500,
+    "is": -4501
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-1 (claude-opus-5-6), verdict write_better",
+    "url": "https://ziemialubuska.pl/pl/lokalnie/powiaty-i-gminy/powiat-slubicki/cybinka-gmina/krzesin",
+    "quote": "zewidencjonowano dość dużą (17) liczbę stanowisk archeologicznych. Są to: osada z neolitu, cmentarzyska epoki kamiennej i brązu, późnego średniowiecza, a także cmentarzysko ciałopalne kultury łużyckiej."
+   }
+  ]
+ }
+]

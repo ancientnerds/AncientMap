@@ -1,0 +1,419 @@
+[
+ {
+  "site_id": "3b04e370",
+  "change": "take the entry off the map, or keep it",
+  "approved_by_owner": "Name, Wikidata-Eintrag und Artikel meinen den natürlichen Granitfelsen. Text, Typ, Datierung und Quelle meinen das verlassene Dorf daneben, das mit Hundatorra (4fa6f0c5) schon einen eigenen Eintrag hat.; recommendation: Hound Tor herausnehmen",
+  "value_to_write": "Hound Tor herausnehmen",
+  "page_now": {
+   "name": "Hound Tor",
+   "country": "England",
+   "type": "City/town/settlement",
+   "start": -1700,
+   "period": "3000 - 1500 BC",
+   "lat": 50.59623366014012,
+   "lon": -3.7788459874899445,
+   "source_url": "https://en.wikipedia.org/wiki/Hundatorra",
+   "ids": [
+    [
+     "enwiki_title",
+     "Hound Tor"
+    ],
+    [
+     "wikidata_qid",
+     "Q5913229"
+    ]
+   ],
+   "description": "The deserted medieval village of Hound Tor lies on the eastern edge of Dartmoor in Devon, England, between the tor of the same name and Greator Rocks [1] [2]. Traces of circular stone huts and their fields nearby date from the Middle Bronze Age [1]. By English Heritage's count, longhouses with a small barn and a yard formed three or four main clusters in the medieval hamlet [1]. According to English Heritage, digs in the 1960s showed that farmers lived in this short-lived village in the 13th and 14th centuries [1].",
+   "card": "A deserted medieval village lies beside a heavily weathered granite outcrop. The village rose on land originally farmed in the Bronze Age, and maybe grazed in the Roman period."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "27d45d98",
+  "change": "take the entry off the map, or keep it",
+  "approved_by_owner": "Der Eintrag heißt nach einer einzelnen Zisterne von Kyaneai, Text und Karte erzählen von der Stadt. Keine Seite beschreibt die Zisterne.; recommendation: mit Kyaneai zusammenlegen oder herausnehmen",
+  "value_to_write": "mit Kyaneai zusammenlegen oder herausnehmen",
+  "page_now": {
+   "name": "Kyaneai Büyük Sarnıç",
+   "country": "Türkiye",
+   "type": "Reservoir/aqueduct/canal",
+   "start": null,
+   "period": "Undated",
+   "lat": 36.24590210081742,
+   "lon": 29.815810267565922,
+   "source_url": "https://www.antalyagezirehberi.net/kyaneai-antik-kenti.html",
+   "ids": null,
+   "description": "Kyaneai is a fortified ancient Lycian city perched on a steep hill in southwestern Turkey [1] [2]. The site features diverse tomb architecture including rock-cut tombs, chamber tombs, and monumental sarcophagi adorned with Lycian inscriptions and decorative reliefs [2] [3]. The settlement is partially enclosed by ancient defensive walls [2] [3].",
+   "card": "Lycian sarcophagi encircle this fortified city on a steep hill, and many rock-cut tombs line the crag south of its acropolis. One has a temple front with a single Ionic column."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "34d064de",
+  "change": "take the entry off the map, or keep it",
+  "approved_by_owner": "Der Punkt liegt in Fethiye, der Kartentext erzählt von einem Grab in Kaş. Keine Seite sagt, welches Grab gemeint ist.; recommendation: herausnehmen",
+  "value_to_write": "herausnehmen",
+  "page_now": {
+   "name": "Likya Anıt Mezar",
+   "country": "Türkiye",
+   "type": "Tomb",
+   "start": -400,
+   "period": "500 BC - 1 AD",
+   "lat": 36.62314585024619,
+   "lon": 29.113712509265987,
+   "source_url": null,
+   "ids": null,
+   "description": null,
+   "card": "4th-century BC Lycian sarcophagus in three sections standing in the middle of modern Kas. The Likya Anit Mezar — the King's Tomb — is a monumental funerary marker once planted in open civic space."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "78123025",
+  "change": "take the entry off the map, or keep it",
+  "approved_by_owner": "Gemeint ist eine ganze Gräberart mit vielen Gräbern in ganz Sardinien, nicht ein Ort.; recommendation: herausnehmen oder auf ein benanntes Grab festlegen",
+  "value_to_write": "herausnehmen oder auf ein benanntes Grab festlegen",
+  "page_now": {
+   "name": "Giants' Graves",
+   "country": "Italy",
+   "type": "Tomb",
+   "start": -1800,
+   "period": "3000 - 1500 BC",
+   "lat": 40.000197221586824,
+   "lon": 9.000010725425424,
+   "source_url": "https://en.wikipedia.org/wiki/Giants%27_grave",
+   "ids": [
+    [
+     "enwiki_title",
+     "Giants' grave"
+    ],
+    [
+     "wikidata_qid",
+     "Q1523627"
+    ]
+   ],
+   "description": "Giants' tombs are Sardinian megalithic gallery graves built during the Bronze Age (c. 1800-1000 BC) by the Nuragic civilization [1] [2]. These communal burial structures feature long rectangular chambers, roofed with massive stone slabs and fronted by a semicircular exedra [2] [3] [4]. From above, the tombs resemble stylized bull heads [3] [5].",
+   "card": "Collective burial tombs built by the Nuragic civilization during the Bronze Age. Over 800 of these \"Giants' Tombs\" have been found across the island."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "cecfe56c",
+  "change": "take the entry off the map, or keep it",
+  "approved_by_owner": "Die Festung entstand unter den Johannitern ab 1309. Das liegt weit hinter der Zeitgrenze 500 n. Chr.; recommendation: herausnehmen",
+  "value_to_write": "herausnehmen",
+  "page_now": {
+   "name": "Fortifications of Rhodes",
+   "country": "Greece",
+   "type": "Fortress/citadel",
+   "start": 1309,
+   "period": "1000 - 1500 AD",
+   "lat": 36.444016455440064,
+   "lon": 28.22913953874902,
+   "source_url": "https://en.wikipedia.org/wiki/Fortifications_of_Rhodes",
+   "ids": [
+    [
+     "enwiki_title",
+     "Fortifications of Rhodes"
+    ],
+    [
+     "wikidata_qid",
+     "Q3748750"
+    ]
+   ],
+   "description": "The fortifications of Rhodes are the defensive works around the medieval town on the Greek island of Rhodes [1] [2] [3]. A stone-faced embankment wall with bastions and a moat forms a crescent around the town, and a crenellated wall faces the harbour [1]. The Knights Hospitaller of Saint John first strengthened the existing Byzantine walls; the circuit was later enlarged, and the Byzantine fortifications were pulled down except for part of the old fort [1]. UNESCO places the remodelling of the walls under the Grand Masters between the 14th and 16th centuries, with artillery firing posts added last [3]. Different sections were entrusted to different langues, or tongues, of the Knights, as names such as the Bastion of Italy recall [1]. After the Ottoman conquest the walls were repaired and maintained [1].",
+   "card": "Shaped like a crescent, a massive wall cased in stone defends this medieval town. Bastions and a moat strengthen it, battlements top the harbour side, and towers and forts line the moles."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "22362770",
+  "change": "take the entry off the map, or keep it",
+  "approved_by_owner": "Die Mauer, um die es geht, beginnt 860. Eine frühere Prüfung hat den Ort behalten, weil zwei Seiten die ältesten Teile spätrömisch nennen.; recommendation: behalten oder herausnehmen, beides ist vertretbar",
+  "value_to_write": "behalten oder herausnehmen, beides ist vertretbar",
+  "page_now": {
+   "name": "Ruins of Talamanca",
+   "country": "Spain",
+   "type": "Monument",
+   "start": 860,
+   "period": "500 - 1000 AD",
+   "lat": 40.746690663699525,
+   "lon": -3.5120650880298254,
+   "source_url": "https://en.wikipedia.org/wiki/Ruins_of_Talamanca",
+   "ids": [
+    [
+     "enwiki_title",
+     "Ruins of Talamanca"
+    ],
+    [
+     "wikidata_qid",
+     "Q7378802"
+    ]
+   ],
+   "description": "The Ruins of Talamanca are an archaeological site in Talamanca de Jarama, in the Community of Madrid, Spain [1] [2]. Paloma Sobrini, the region's director general of heritage, describes a group of sites at Talamanca that includes Islamic and medieval Christian walled enclosures and a Roman bridge [2]. An excavation ahead of repairs to the boundary wall of La Cartuja brought a buried medieval wall to light [2] [3]. Paloma Sobrini speaks of a 13th-century wall with seven towers, while the newspaper Madridiario calls it an Arab wall [2] [3]. The architect Juan de Dios de la Hoz explains that lying underground kept the wall in good condition [2].",
+   "card": "From the year 860, a Muslim wall turned an old Visigothic settlement into the fortress city of Talamanca. Excavations uncovered over 100 metres of medieval wall with seven towers."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "86383b38",
+  "change": "take the entry off the map, or keep it",
+  "approved_by_owner": "Die Datierung stammt aus einem Aufsatz über einen anderen Ort (Punta di Casteddu), der Kartentext hat deshalb keinen Beleg.; recommendation: auf einen Satz kürzen und auf „Undated“ setzen, oder herausnehmen",
+  "value_to_write": "auf einen Satz kürzen und auf „Undated“ setzen, oder herausnehmen",
+  "page_now": {
+   "name": "Casteddu di Puzzonu",
+   "country": "France",
+   "type": "Archaeological site",
+   "start": -1500,
+   "period": "1500 - 500 BC",
+   "lat": 41.62183509753449,
+   "lon": 8.97425252735785,
+   "source_url": "https://en.wikipedia.org/wiki/Casteddu_di_Puzzonu",
+   "ids": [
+    [
+     "enwiki_title",
+     "Casteddu di Puzzonu"
+    ],
+    [
+     "wikidata_qid",
+     "Q5049643"
+    ]
+   ],
+   "description": "Casteddu di Puzzonu is an archaeological site in Corsica, France [1] [2].",
+   "card": null
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "e8bb0905",
+  "change": "take the entry off the map (retire)",
+  "approved_by_owner": "not one ancient site: a parish",
+  "value_to_write": "retired",
+  "page_now": {
+   "name": "Sollentuna Socken",
+   "country": "Sweden",
+   "type": null,
+   "start": null,
+   "period": "Undated",
+   "lat": 59.46675388533602,
+   "lon": 17.918354755395427,
+   "source_url": "https://en.wikipedia.org/wiki/Sollentuna_socken",
+   "ids": [
+    [
+     "enwiki_title",
+     "Sollentuna socken"
+    ],
+    [
+     "wikidata_qid",
+     "Q10673274"
+    ]
+   ],
+   "description": "Sollentuna socken is a former parish in Uppland, Sweden, to the north of Stockholm [1]. The parish covered largely, but not exactly, the area of today's Sollentuna Municipality [1]. Low-lying farmland made up most of the parish, with wooded hills around it [1]. Bronze Age burial cairns, known in Swedish as gravrösen, are scattered across the municipality [1]. Burial sites, a tumulus and Iron Age hill forts are also among the ancient remains of the area [1]. Runic inscriptions have been found in Sollentuna as well [1].",
+   "card": "Bronze Age cairns lie scattered across this former parish in Uppland, Sweden, where a dozen runic inscriptions have also been found."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "9e551c56",
+  "change": "take the entry off the map (retire)",
+  "approved_by_owner": "not one ancient site: a building type",
+  "value_to_write": "retired",
+  "page_now": {
+   "name": "Naveta",
+   "country": "Spain",
+   "type": "Tomb",
+   "start": -1130,
+   "period": "1500 - 500 BC",
+   "lat": 39.966798235802216,
+   "lon": 4.083354754259684,
+   "source_url": "https://en.wikipedia.org/wiki/Naveta",
+   "ids": [
+    [
+     "enwiki_title",
+     "Naveta"
+    ],
+    [
+     "wikidata_qid",
+     "Q1234523"
+    ]
+   ],
+   "description": "A naveta is a form of megalithic chamber tomb unique to Menorca, Spain, dating to the Bronze Age [1] [2] [3]. Navetas served as collective burial sites positioned away from settlements, with grave goods including bone buttons, pottery [1] [3]. Menorca's Talayotic sites, including navetas, were inscribed on the UNESCO World Heritage List in 2023 [1].",
+   "card": "Navetas, megalithic chamber tombs unique to Menorca, were built during the Bronze Age. These collective tombs stood away from settlements and held bone buttons, pottery and spearheads."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "36359f5c",
+  "change": "take the entry off the map (retire)",
+  "approved_by_owner": "not one ancient site: a building type",
+  "value_to_write": "retired",
+  "page_now": {
+   "name": "Naviforme",
+   "country": "Spain",
+   "type": "Residence/villa/farmhouse",
+   "start": -3000,
+   "period": "3000 - 1500 BC",
+   "lat": 39.50014070822854,
+   "lon": 3.000032183072662,
+   "source_url": "https://en.wikipedia.org/wiki/Naviforme",
+   "ids": [
+    [
+     "enwiki_title",
+     "Naviforme"
+    ],
+    [
+     "wikidata_qid",
+     "Q4885086"
+    ]
+   ],
+   "description": "A naviforme was a prehistoric boat-shaped house built on the Balearic Islands of Spain [1] [2]. These large hut-like structures featured strong walls and served dual functions for both productive activities and living spaces [1]. Examples have been excavated at Boquer, Sa Vall, and Son Mercer de Baix villages [1].",
+   "card": "Boat-shaped Bronze Age houses of the Balearic Islands had strong walls and served as both living quarters and places of work. Good examples have been excavated at Boquer and Sa Vall."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "2c1d6960",
+  "change": "take the entry off the map (retire)",
+  "approved_by_owner": "not one ancient site: a building type",
+  "value_to_write": "retired",
+  "page_now": {
+   "name": "Taula",
+   "country": "Spain",
+   "type": "Megalithic structures",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "lat": 39.966806458561734,
+   "lon": 4.083354754259684,
+   "source_url": "https://en.wikipedia.org/wiki/Taula",
+   "ids": [
+    [
+     "enwiki_title",
+     "Taula"
+    ],
+    [
+     "wikidata_qid",
+     "Q940097"
+    ]
+   ],
+   "description": "A taula is a megalithic structure on the Mediterranean island of Menorca [1] [2]. These monuments feature a vertical pillar supporting a horizontal capstone, reaching heights of up to 5 metres [1]. A U-shaped wall typically encloses the structure [1]. Their exact purpose remains unknown, though they likely served religious functions [1] [3].",
+   "card": "On Menorca, Taula is a megalithic structure: a vertical pillar supporting a horizontal capstone, reaching heights of up to 5 metres. Its exact purpose remains unknown."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "00daa905",
+  "change": "take the entry off the map (retire)",
+  "approved_by_owner": "not one ancient site: a fen landscape",
+  "value_to_write": "retired",
+  "page_now": {
+   "name": "Burnt Fen",
+   "country": "England",
+   "type": "Archaeological site",
+   "start": null,
+   "period": "Undated",
+   "lat": 52.460006509287126,
+   "lon": 0.3599785396068161,
+   "source_url": "https://en.wikipedia.org/wiki/Burnt_Fen",
+   "ids": [
+    [
+     "enwiki_title",
+     "Burnt Fen"
+    ],
+    [
+     "wikidata_qid",
+     "Q5000193"
+    ]
+   ],
+   "description": "Burnt Fen is an area of low-lying land crossed by the A1101 road between Littleport in Cambridgeshire and Mildenhall in Suffolk [1]. It is surrounded on three sides by rivers, and consists of prime agricultural land [1]. Burnt Fen is located near the eastern borders of the Isle of Ely, Cambridgeshire, although parts of it are also located in Suffolk and Norfolk [1]. The area shows a remarkable amount of archaeological findings of the Mesolithic period [1].",
+   "card": "Mesolithic finds show up in a remarkable amount across this low-lying land. Rivers hem the ground in on three sides, and a road now runs through the prime farmland."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "d7b8c0a6",
+  "change": "take the entry off the map (retire)",
+  "approved_by_owner": "not one ancient site: a whole state",
+  "value_to_write": "retired",
+  "page_now": {
+   "name": "Aboriginal Sites of New South Wales",
+   "country": "Australia",
+   "type": "Archaeological site",
+   "start": -40050,
+   "period": "< 4500 BC",
+   "lat": -31.999836199613018,
+   "lon": 146.99993562321384,
+   "source_url": "https://en.wikipedia.org/wiki/Aboriginal_sites_of_New_South_Wales",
+   "ids": [
+    [
+     "enwiki_title",
+     "Aboriginal sites of New South Wales"
+    ],
+    [
+     "wikidata_qid",
+     "Q4668382"
+    ]
+   ],
+   "description": "The Aboriginal Sites of New South Wales encompass rock shelters containing cultural deposits in the Sydney Basin, which is one of Australia's richest provinces for Aboriginal archaeological sites, with at least 1,500 rock shelters containing cultural deposits discovered in Sydney's sandstone belt [1] [2].",
+   "card": "No fewer than 1,500 rock shelters in this belt of sandstone hold human traces. The shelters lie in a basin that is one of the country's richest provinces for sites of Indigenous people."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "0a3362a9",
+  "change": "take the entry off the map (retire)",
+  "approved_by_owner": "not one ancient site: a bridge the specialist articles date to the Middle Ages (about 1150-1250)",
+  "value_to_write": "retired",
+  "page_now": {
+   "name": "Roman Bridge, Saint-Thibéry",
+   "country": "France",
+   "type": "Gate/archway/bridge",
+   "start": -27,
+   "period": "500 BC - 1 AD",
+   "lat": 43.39302730283179,
+   "lon": 3.43281453909101,
+   "source_url": "https://en.wikipedia.org/wiki/Roman_Bridge_(Saint-Thib%C3%A9ry)",
+   "ids": [
+    [
+     "enwiki_title",
+     "Roman Bridge (Saint-Thibéry)"
+    ],
+    [
+     "wikidata_qid",
+     "Q2179571"
+    ]
+   ],
+   "description": "The Roman Bridge at Saint-Thibéry is a ruined stone bridge on the river Hérault, outside the village of Saint-Thibéry in southern France [1] [2]. Four arches of the bridge still stand, without the roadway they once carried [1] [3]. The piers of the bridge have triangular cutwaters on both faces, with openings above them, and the arches are flatter than a half circle [1] [2]. Local tradition made the ruin a Roman work, and the bridge was long thought to have carried the Via Domitia across the river [4]. The architectural inventory of Hérault-Méditerranée instead places the construction in the Middle Ages, probably between 1150 and 1250 [1] [4]. In the Middle Ages the bridge lay on the pilgrim road to Santiago de Compostela, and pious bequests were made for its upkeep [1]. The ruined bridge has been listed as a French historical monument since 1862 [3] [4].",
+   "card": "Local tradition made this ruined bridge on the Hérault a Roman work, but it was probably built between 1150 and 1250. Four of its nine arches still stand, without their roadway."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "dca491e4",
+  "change": "take the entry off the map (retire)",
+  "approved_by_owner": "not one ancient site: a bridge the specialist articles date to the Middle Ages",
+  "value_to_write": "retired",
+  "page_now": {
+   "name": "Ponte de Gimonde",
+   "country": "Portugal",
+   "type": "Gate/archway/bridge",
+   "start": -218,
+   "period": "500 BC - 1 AD",
+   "lat": 41.80376302620932,
+   "lon": -6.697211474483948,
+   "source_url": "https://en.wikipedia.org/wiki/Ponte_de_Gimonde",
+   "ids": [
+    [
+     "enwiki_title",
+     "Ponte de Gimonde"
+    ],
+    [
+     "wikidata_qid",
+     "Q7228136"
+    ]
+   ],
+   "description": "Ponte de Gimonde, also called Ponte Velha, is an old stone bridge at Gimonde in the municipality of Bragança, Portugal [1] [2]. The bridge is thought to go back to Roman times, but its original structure was later altered, notably in the Middle Ages, to which the present arches belong [1]. The foundations rest on schist bedrock, and the same stone was used for the parapets and the superstructure of the bridge [1].",
+   "card": "This stone bridge is thought to be of Roman origin, as part of the road from Bracara Augusta to Asturica Augusta. It was altered in the Middle Ages, to which its six present arches belong."
+  },
+  "cited_pages": null
+ }
+]

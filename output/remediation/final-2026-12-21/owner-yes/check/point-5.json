@@ -1,0 +1,254 @@
+[
+ {
+  "site_id": "390afd0a",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 17,2307 / −90,8037; proposal: 17,2377 / −90,5688; distance 25 km",
+  "value_to_write": "17,2377 / −90,5688",
+  "page_now": {
+   "name": "La Joyanca",
+   "country": "Guatemala",
+   "type": "City/town/settlement",
+   "start": -917,
+   "period": "1500 - 500 BC",
+   "lat": 17.230744831865948,
+   "lon": -90.80370012869534,
+   "source_url": "https://en.wikipedia.org/wiki/La_Joyanca",
+   "ids": [
+    [
+     "enwiki_title",
+     "La Joyanca"
+    ],
+    [
+     "wikidata_qid",
+     "Q6463273"
+    ]
+   ],
+   "description": "La Joyanca is an ancient Maya city on uplands south of the San Pedro Mártir river in north-western Petén, Guatemala [1] [2] [3]. Large buildings ring the Main Plaza of La Joyanca, among them temples that once faced each other on pyramidal bases and a long building on a high platform [2]. As Charlotte Arnauld and her co-authors report, the one stela found there stood in an elite residential compound, Guacamaya, and bears an Early Classic inscription [2]. Charlotte Arnauld's team traces the occupation of La Joyanca from the Middle Preclassic to the Terminal Classic [3]. Vaulted residences were still being added at Guacamaya after AD 950, writes Charlotte Arnauld, but the settlement was largely abandoned by 1050 [2].",
+   "card": "La Joyanca was a Maya city occupied for well over 1000 years, its vaulted Grupo Guacamaya possibly the palace of its rulers. The one stela found there bears an Early Classic inscription."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "a2c6e1bf",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 50,8375 / −0,7813; proposal: 50,797 / −0,689; distance 8 km",
+  "value_to_write": "50,797 / −0,689",
+  "page_now": {
+   "name": "North Bersted Man",
+   "country": "England",
+   "type": "Burial",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "lat": 50.83753548167294,
+   "lon": -0.7812678163114544,
+   "source_url": "https://en.wikipedia.org/wiki/North_Bersted_Man",
+   "ids": [
+    [
+     "enwiki_title",
+     "North Bersted Man"
+    ],
+    [
+     "wikidata_qid",
+     "Q113991131"
+    ]
+   ],
+   "description": "The North Bersted Man is the modern name given to a warrior found in a burial at excavations by the Thames Valley Archaeological services made in 2008 near North Bersted [1]. The burial contained an exceptional set of objects [1]. It was found within settlement remains that date from the Iron Age to the Roman period [1]. The burial of the North Bersted Man dates to the first century BC [1]. The most remarkable object was the helmet of the warrior [1]. It was adorned with two crests that once ran across the top of the helmet and down its back [1].",
+   "card": "Two crests once ran across the top of this warrior's helmet and down its back. Dug up in 2008 from a burial of the first century BC, the helmet was the most remarkable object of the grave."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "82c9fb95",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 20,2463 / −87,4640; proposal: 20,3153 / −87,4314; distance 8 km",
+  "value_to_write": "20,3153 / −87,4314",
+  "page_now": {
+   "name": "Hoyo Negro Cenote",
+   "country": "Mexico",
+   "type": "Cave Structures",
+   "start": -11050,
+   "period": "< 4500 BC",
+   "lat": 20.246261695955805,
+   "lon": -87.46402146183915,
+   "source_url": "https://chei.ucsd.edu/hoyo-negro/",
+   "ids": null,
+   "description": "Hoyo Negro (\"Black Hole\") is a submerged cenote within the Sac Actun cave system near Tulum, Quintana Roo, Mexico [1] [2] [3]. Discovered in 2007 by divers, it contained the skeleton of \"Naia,\" a 15-16-year-old Paleoamerican girl, making her one of the oldest and most complete human skeletons found in the Americas [2] [3]. The pit also preserved remains of mammals, including saber-toothed cats and gomphotheres [3] [4].",
+   "card": "In this 50-metre-deep submerged pit, divers found the almost 13,000-year-old skeleton of a teenage girl, one of the oldest in the Americas, and remains of saber-toothed cats."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "775deb7e",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 45,8548 / 20,3924; proposal: 45,8479 / 20,4117; distance 1,7 km",
+  "value_to_write": "45,8479 / 20,4117",
+  "page_now": {
+   "name": "Kinđa",
+   "country": "Serbia",
+   "type": "Mound/tumulus",
+   "start": -4501,
+   "period": "< 4500 BC",
+   "lat": 45.854849002085516,
+   "lon": 20.39240064107481,
+   "source_url": "https://en.wikipedia.org/wiki/Kin%C4%91a",
+   "ids": [
+    [
+     "enwiki_title",
+     "Kinđa"
+    ],
+    [
+     "wikidata_qid",
+     "Q29983709"
+    ]
+   ],
+   "description": "Kinđa is a burial mound near the town of Kikinda in Vojvodina, Serbia [1]. The mound has never been excavated, and suggestions about the builders range from Copper Age steppe peoples to Sarmatians, Scythians and Cumans [1]. The great size of the mound has led to the belief that someone very important was buried there [1]. Local legend makes Kinđa the tomb of Attila the Hun [1]. In May 2017, heavy machinery destroyed the north-eastern part of the mound [1] [2]. Heritage specialists who inspected the damage found scattered fragments of medieval pottery on the surface [2].",
+   "card": "Kinđa, a burial mound that has never been excavated, is believed from its great size to be the tomb of someone very important. Local legend makes it the tomb of Attila the Hun."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "6a4cdd7d",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: −13,4799 / −72,1112; proposal: 4 km nördlich der Terrassen von Zurite, also etwa −13,42 / −72,26; distance 16 km",
+  "value_to_write": "4 km nördlich der Terrassen von Zurite, also etwa −13,42 / −72,26",
+  "page_now": {
+   "name": "Quriwayrachina, Anta",
+   "country": "Peru",
+   "type": "Archaeological site",
+   "start": null,
+   "period": "Undated",
+   "lat": -13.479937454974397,
+   "lon": -72.1112342754821,
+   "source_url": "https://en.wikipedia.org/wiki/Quriwayrachina,_Anta",
+   "ids": [
+    [
+     "enwiki_title",
+     "Quriwayrachina, Anta"
+    ],
+    [
+     "wikidata_qid",
+     "Q17086613"
+    ]
+   ],
+   "description": "Quriwayrachina is an archaeological site with farming terraces in Anta Province, in the Cusco Region of Peru [1]. Besides the terraces, remains of Inca buildings survive at Quriwayrachina [2]. The Quechua name is explained as an oven for smelting gold, from quri, gold, and wayrachina, a special oven for melting metal [1] [2]. Hiram Bingham III visited Quriwayrachina, and Paul Fejos came after him [1]. A guide to Anta takes the name Quriwayrachina as a hint of productive and ceremonial activities at the site in pre-Hispanic times [2].",
+   "card": "This archaeological site in Anta Province in Peru's Cusco Region is a terraced agricultural landscape. It lies about 4 km north of the terraces of Zurite."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "473987c8",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 37,8669 / −4,7666; proposal: 37,8848 / −4,7764; distance 2,2 km",
+  "value_to_write": "37,8848 / −4,7764",
+  "page_now": {
+   "name": "Roman Walls of Córdoba",
+   "country": "Spain",
+   "type": "Wall",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "lat": 37.86688688608024,
+   "lon": -4.766602330498061,
+   "source_url": "https://en.wikipedia.org/wiki/Roman_walls_of_C%C3%B3rdoba",
+   "ids": [
+    [
+     "enwiki_title",
+     "Roman walls of Córdoba"
+    ],
+    [
+     "wikidata_qid",
+     "Q15554384"
+    ]
+   ],
+   "description": "The Roman Walls of Córdoba are the defensive walls of ancient Corduba, today the city of Córdoba in Andalusia, Spain [1] [2]. The earliest circuit dates from the Roman Republic and enclosed the whole city [3]. Between an outer face and an inner wall of carefully cut stone, the builders packed a wide gap with stones, rubble and clay [3]. Semicircular towers stood along the walls, and a gate on the west side later became the Puerta de Gallegos [1] [3]. Under Augustus, when the city became Colonia Patricia, the southern wall was pulled down so that the city could grow towards the river [1] [3]. Imperial-era remains have come to light along the Avenida de la Ribera, by the Puerta del Puente and in the Alcázar [3].",
+   "card": "Some 2,650 m of carefully cut stone once ringed Corduba: the Roman Walls of Córdoba, built after the Romans took the city in 206 BC. Under Augustus the southern wall was pulled down."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "41552c37",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 51,5388 / −0,1376; proposal: 51,5200 / −0,1690 (auf der Edgware Road, ungefähr); distance 3,0 km",
+  "value_to_write": "51,5200 / −0,1690 (auf der Edgware Road, ungefähr)",
+  "page_now": {
+   "name": "Watling Street",
+   "country": "England",
+   "type": "Road/avenue/trackway",
+   "start": 43,
+   "period": "1 - 500 AD",
+   "lat": 51.538762539900794,
+   "lon": -0.1376286362002111,
+   "source_url": "https://en.wikipedia.org/wiki/Watling_Street",
+   "ids": [
+    [
+     "enwiki_title",
+     "Watling Street"
+    ],
+    [
+     "wikidata_qid",
+     "Q1434239"
+    ]
+   ],
+   "description": "Watling Street is a historic route in England running from Dover and London in the southeast, via St Albans to Wroxeter [1] [2] [3] [4]. The road crosses the River Thames at London and was used in Classical Antiquity, Late Antiquity, and throughout the Middle Ages [1]. It was originally used by ancient Britons before being paved as one of the main Roman roads in Britannia [1]. The line of the road was numbered among the major highways of medieval England [1].",
+   "card": "Ancient Britons used this route before it was paved as one of the main Roman roads. The line crosses the Thames at London, and in the Middle Ages it was numbered among the major highways."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "430a3857",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 14,3009 / −90,7886; proposal: 14,08 / −91,05 (südöstlich von La Gomera, ungefähr); distance 37 km",
+  "value_to_write": "14,08 / −91,05 (südöstlich von La Gomera, ungefähr)",
+  "page_now": {
+   "name": "Montana",
+   "country": "Guatemala",
+   "type": "City/town/settlement",
+   "start": 400,
+   "period": "1 - 500 AD",
+   "lat": 14.300940653116042,
+   "lon": -90.78862263547852,
+   "source_url": "https://en.wikipedia.org/wiki/Montana_(Mesoamerican_site)",
+   "ids": [
+    [
+     "enwiki_title",
+     "Montana (Mesoamerican site)"
+    ],
+    [
+     "wikidata_qid",
+     "Q6904218"
+    ]
+   ],
+   "description": "Montana is a Mesoamerican archaeological site on the Pacific coastal plain of southern Guatemala [1]. It is located in the department of Escuintla, near Balberta, and is one of the largest Mesoamerican archaeological sites on the Pacific Coast of Guatemala [1]. Around AD 400, in the Early Classic period, Montana replaced Balberta as the regional capital [1]. The investigating archaeologists consider that Montana was founded as a colony by the great metropolis of Teotihuacan in the distant Valley of Mexico in order to supply that city with locally produced products such as cacao [1]. By the Late Classic, the Montana polity had fragmented into several smaller polities, and around AD 800 it was replaced as a regional capital by Cotzumalhuapa [1]. The site core covers an area of about 1 square kilometre and contains a number of enormous earth constructions [1]. The site core had a complex drainage system that channelled runoff rainwater through sections of ceramic pipe in order to maintain the structural integrity of the architecture [1].",
+   "card": "Enormous earth constructions rise at Montana, on the Pacific coastal plain: archaeologists consider it a colony of distant Teotihuacan, founded to supply that city with goods such as cacao."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "5ae4b331",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: −15,0911 / −72,7872; proposal: −15,0553 / −72,6945 (Kartenort „Maukkallaccta“ bei Puyca); distance 11 km",
+  "value_to_write": "−15,0553 / −72,6945 (Kartenort „Maukkallaccta“ bei Puyca)",
+  "page_now": {
+   "name": "Mawk'allaqta, La Unión",
+   "country": "Peru",
+   "type": "City/town/settlement",
+   "start": 600,
+   "period": "500 - 1000 AD",
+   "lat": -15.091133032599227,
+   "lon": -72.78717066721315,
+   "source_url": "https://en.wikipedia.org/wiki/Mawk%27allaqta,_La_Uni%C3%B3n",
+   "ids": [
+    [
+     "enwiki_title",
+     "Mawk'allaqta, La Unión"
+    ],
+    [
+     "wikidata_qid",
+     "Q15950057"
+    ]
+   ],
+   "description": "Mawk'allaqta is an archaeological site near Puyca in La Unión Province, in the Arequipa Region of Peru [1]. The ruins occupy a plateau between the Huarcaya and Sumana rivers, which join downstream to form the Cotahuasi River [1]. Stone structures have been identified across the complex, with a group of tombs on its east side [1]. Mawk'allaqta is believed to have been an administrative centre of the Wari culture [1]. The Allcca occupied the place later, and after them the Inca, who ran the religious and military administration of the valley from here [1]. From this position the Inca could control trading routes between Cusco and the coast [1].",
+   "card": "The largest complex in the Cotahuasi valley is believed to have been a Wari centre. Later the Allcca held it, then the Inca, able to control trading routes between Cusco and the coast."
+  },
+  "cited_pages": null
+ }
+]

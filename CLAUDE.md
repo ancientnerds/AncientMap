@@ -5,7 +5,7 @@ the tools are named as MiniMax Code spells them, `todowrite`, `read`, `edit`, `b
 
 ## Where the 2026-09 sites remediation stands
 
-**Finished 2026-12-25 (D159 to D169, begun 2026-12-21): every visible curated site was reviewed again and repaired; open is the owner's answer to `output/remediation/OWNER_LIST_2026-12-21.md`.**
+**Finished 2026-12-25 (D159 to D170, begun 2026-12-21): every visible curated site was reviewed again and repaired, and the recommendations of `output/remediation/OWNER_LIST_2026-12-21.md` were carried out (D170); its section 1 names what still waits for the owner.**
 Rules: `output/remediation/GOAL_2026-12-21.md`; resume point: `output/remediation/GOAL_STATE_2026-12-21.md`;
 progress: `scripts/remediation/goal_status.py`. This lifted the WN pause of 13 November and the reduced
 scope of D158 (`owner_list_final.py` has no `--d158` any more). Production writes go through

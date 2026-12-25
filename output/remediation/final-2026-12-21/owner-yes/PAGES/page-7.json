@@ -1,0 +1,545 @@
+[
+ {
+  "site_id": "a7e18bef-7c15-49cd-9262-41e42bc27690",
+  "page": {
+   "name": "Kalakača Archaeological Site, Beška",
+   "country": "Serbia",
+   "lat": 45.1674,
+   "lon": 20.083,
+   "type": "City/town/settlement",
+   "start": -900,
+   "period": "1500 - 500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Be%C5%A1ka",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Kalakača is an archaeological site near Beška village in Syrmia, Serbia [1] [2].",
+   "card": "An archaeological site on the right bank of the Danube, about 4 km northeast of Beška. Its finds include early Bosut culture material of the 9th century BC with traits of the Gava culture.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Beška"
+    ],
+    [
+     "wikidata_qid",
+     "Q585973"
+    ]
+   ],
+   "names": [
+    [
+     "Kalakača Archaeological Site, Beška",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 45.13352248969759,
+    "is": 45.1674
+   },
+   "lon": {
+    "was": 20.06665596802014,
+    "is": 20.083
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-4 (claude-opus-5-6), verdict write_better",
+    "url": "https://www.openstreetmap.org/node/9352389330",
+    "quote": "\"lat\":\"45.1674443\",\"lon\":\"20.0829810\",\"class\":\"historic\",\"type\":\"archaeological_site\" ... \"name\":\"Калакача\",\"display_name\":\"Калакача, Ладног извора, Бешка, Општина Инђија\""
+   }
+  ]
+ },
+ {
+  "site_id": "a85d081b-f87c-49fe-937e-3a13ce212d48",
+  "page": {
+   "name": "Aqueduc Romain",
+   "country": "Algeria",
+   "lat": 36.35056150363588,
+   "lon": 6.617873390854367,
+   "type": "Aqueduct",
+   "start": 193,
+   "period": "1 - 500 AD",
+   "source_url": "https://harba-dz.com/annuaire-algerie/25-wilaya-de-constantine/aqueduc-romain/",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "The Roman aqueduct of Constantine is an ancient waterwork near the Boulevard de la Soummam in the city of Constantine, Algeria [1]. Arches of the aqueduct still stand in plain view in the city centre [1]. The ruin has suffered from the passage of time and from repeated vandalism [1]. Most scholars identify Constantine with ancient Cirta, the capital of the Berber kingdom of Numidia, although a minority hypothesis places Cirta Regia at Kalaat Senan in Tunisia [2]. Under Caesar and Augustus, Roman colonists were settled in Cirta [2].",
+   "card": "The Roman aqueduct of Constantine in Algeria brought the water of the Bou Merzoug to ancient Cirta, once capital of the Numidian kingdom and later a major center of Roman North Africa.",
+   "ids": null,
+   "names": [
+    [
+     "Aqueduc Romain",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -500,
+    "is": 193
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-3 (claude-opus-5-6), verdict write",
+    "url": "https://romaq.org/the-project/aqueducts/11-cirta.html",
+    "quote": "aqueduct name: Bou Merzoug country: Algeria age: Roman period: Septimius Severus length (km): 35"
+   }
+  ]
+ },
+ {
+  "site_id": "a9c5d1bf-b6d0-4486-a507-8dddfdc57a02",
+  "page": {
+   "name": "Ağbulaq Necropolis",
+   "country": "Azerbaijan",
+   "lat": 39.48353200615968,
+   "lon": 45.666688154235985,
+   "type": "Necropolis/tombs complex",
+   "start": -100,
+   "period": "500 BC - 1 AD",
+   "source_url": "https://en.wikipedia.org/wiki/A%C4%9Fbulaq_necropolis",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "The Ağbulaq necropolis is a burial ground in the Shahbuz district of Nakhchivan, Azerbaijan [1]. Farm work brought the cemetery to light, according to its researchers, and a tractor broke up a grave and scattered large pieces of the burial jar [1]. Large jars served as graves at Ağbulaq, and the first one excavated was surrounded by a row of rectangular stones [1]. At the mouth of that first jar lay a large black bowl with a single handle, while the bones inside had decayed [1]. Cleaning the first jar grave yielded agate and glass beads, broken pottery, bronze pins, rings and bells, and a piece of copper money [1].",
+   "card": "Farm work in Nakhchivan, researchers say, uncovered the Ağbulaq Necropolis, whose graves are large jars. The first jar excavated yielded agate and glass beads, bronze pins, rings and bells.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Ağbulaq necropolis"
+    ],
+    [
+     "wikidata_qid",
+     "Q16417338"
+    ]
+   ],
+   "names": [
+    [
+     "Ağbulaq Necropolis",
+     "label"
+    ],
+    [
+     "Ağbulaq Nekropole",
+     "wikidata_alias"
+    ],
+    [
+     "Ağbulaq nekropolu",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": null,
+    "is": -100
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-3 (claude-opus-5-6), verdict write_better",
+    "url": "https://frameworks.e-qanun.az/2/f_2847.html",
+    "quote": "2060.* Ağbulaq nekropolu e.ə. I—e. II əsr Ağbulaq kəndi"
+   }
+  ]
+ },
+ {
+  "site_id": "ad1ee295-b7b8-47bf-a8d6-8a14ce362d32",
+  "page": {
+   "name": "Rujum Al-Hiri",
+   "country": "Syria (Golan Heights)",
+   "lat": 32.908746901467424,
+   "lon": 35.800715540265195,
+   "type": "Megalithic structures",
+   "start": -3000,
+   "period": "3000 - 1500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Rujm_el-Hiri",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/ad1ee295/Gilgal Refa'im - Rujm el-Hiri.webp",
+   "description": "Rujm el-Hiri is a megalithic monument on a basalt plateau in the central Golan Heights, in the part of Syria occupied by Israel [1]. Concentric basalt walls, some of them incomplete, surround a stone mound and are joined by cross walls [1] [2]. Inside the mound a passage leads to a round tomb chamber, robbed in antiquity, where gold earrings and bronze arrowheads were found [1]. The first excavators thought the circles, possibly Early Bronze Age, much older than the mound, whereas Michael Freikman holds that both were built together in the Chalcolithic [1]. Anthony Aveni and Yonathan Mizrachi read the monument as an astronomical observatory, but a later study ruled out any alignment with solstices or equinoxes [1] [2].",
+   "card": "Concentric circles of basalt rocks ring a stone mound: Rujum Al-Hiri, the Wheel of Giants, on a Golan plateau covered with hundreds of dolmens. The mound holds a tomb robbed in antiquity.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Rujm el-Hiri"
+    ],
+    [
+     "wikidata_qid",
+     "Q1914227"
+    ]
+   ],
+   "names": [
+    [
+     "Rujum Al-Hiri",
+     "label"
+    ],
+    [
+     "Gilgal Refaim",
+     "wikidata_alias"
+    ],
+    [
+     "Gilgal Refajim",
+     "wikidata_alias"
+    ],
+    [
+     "Rogem Hiri",
+     "wikidata_alias"
+    ],
+    [
+     "Rudžm el-Hiri",
+     "wikidata_alias"
+    ],
+    [
+     "Rujm al Hirrī",
+     "wikidata_alias"
+    ],
+    [
+     "Rujm al-Hiri",
+     "wikidata_alias"
+    ],
+    [
+     "Rujm el-Hiri",
+     "wikidata_alias"
+    ],
+    [
+     "Колелото на душите",
+     "wikidata_alias"
+    ],
+    [
+     "Колесо духов",
+     "wikidata_alias"
+    ],
+    [
+     "Колесо духів",
+     "wikidata_alias"
+    ],
+    [
+     "גלגל רפאים",
+     "wikidata_alias"
+    ],
+    [
+     "رجم الهري",
+     "wikidata_alias"
+    ],
+    [
+     "گیلگال رفعیم",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "country": {
+    "was": "Israel",
+    "is": "Syria (Golan Heights)"
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader names (claude-opus-5-6), verdict write",
+    "url": "https://de.wikipedia.org/wiki/Rujm_el-Hiri",
+    "quote": "befindet sich im zentralen Golan, etwa 16 km östlich des See Genezareth, auf einem Basaltplateau im von Israel besetzten Teil Syriens"
+   }
+  ]
+ },
+ {
+  "site_id": "afb20664-90a8-4e20-bc76-d6c524f5ede0",
+  "page": {
+   "name": "Nina Kiru",
+   "country": "Peru",
+   "lat": -14.387,
+   "lon": -73.961,
+   "type": "Tomb",
+   "start": 1438,
+   "period": "1000 - 1500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Nina_Kiru",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Nina Kiru (Quechua for \"fire tooth\") is an archaeological site featuring stone burial towers known as chullpas, located in the Carmen Salcedo District, Lucanas Province, Ayacucho Region of Peru, near Andamarca [1] [2]. The site was declared a National Cultural Heritage of Peru by Resolution RDN No. 496 on May 31, 2002 [1].",
+   "card": "Stone chullpa tomb complex in Lucanas Province, declared National Cultural Heritage in 2002. Its Quechua name, Nina Kiru, means \"fire tooth\".",
+   "ids": [
+    [
+     "enwiki_title",
+     "Nina Kiru"
+    ],
+    [
+     "wikidata_qid",
+     "Q21044285"
+    ]
+   ],
+   "names": [
+    [
+     "Nina Kiru",
+     "label"
+    ],
+    [
+     "Ninaquero",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": -14.69367094880227,
+    "is": -14.387
+   },
+   "lon": {
+    "was": -74.12412378895188,
+    "is": -73.961
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-3 (claude-opus-5-6), verdict write",
+    "url": "https://es.wikipedia.org/wiki/Distrito_de_Carmen_Salcedo",
+    "quote": "Carmen Salcedo Distrito del Perú Coordenadas 14°23′13″S 73°57′39″O / -14.38707, -73.96074 Capital Andamarca"
+   }
+  ]
+ },
+ {
+  "site_id": "b048a095-8e3e-41af-a715-e785e3a1a51d",
+  "page": {
+   "name": "Roman Road from Silchester to Bath",
+   "country": "England",
+   "lat": 51.3576,
+   "lon": -1.088,
+   "type": "Road/avenue/trackway",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Roman_road_from_Silchester_to_Bath",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "The Roman road from Silchester to Bath is an ancient route in England that linked Calleva Atrebatum with Aquae Sulis [1] [2]. Between the two towns, the road passed Spinae at Speen, Cunetio near Marlborough and Verlucio near Sandy Lane [1] [2]. Ivan D Margary, who described the Roman roads of Britain, gave the stretch from Speen to Bath the number 53 [3]. The road carried east–west travel and served military logistics [1]. Earthworks presumed to be part of Wansdyke later followed some stretches of the road [1]. Drovers, merchants and travellers used the road in the Middle Ages [1]. Parts of the Roman road survive, while elsewhere no trace of the route can be seen [1] [2].",
+   "card": "Until a 2013 study, part of this Roman road was known only in isolated sections. Earthworks presumed to be part of Wansdyke followed parts of the route, and in places no trace is in view.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Roman road from Silchester to Bath"
+    ],
+    [
+     "wikidata_qid",
+     "Q7362329"
+    ]
+   ],
+   "names": [
+    [
+     "Roman Road from Silchester to Bath",
+     "label"
+    ],
+    [
+     "Römische Straße von Silchester nach Bath",
+     "wikidata_alias"
+    ],
+    [
+     "Silchester'dan Bath'a giden Roma yolu",
+     "wikidata_alias"
+    ],
+    [
+     "Via Calleva Atrebatum-Aquae Sulis",
+     "wikidata_alias"
+    ],
+    [
+     "strada da Silchester a Bath",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 51.359133961586274,
+    "is": 51.3576
+   },
+   "lon": {
+    "was": -1.0318751046389953,
+    "is": -1.088
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-1 (claude-opus-5-6), verdict write_better",
+    "url": "https://pleiades.stoa.org/places/79368/json",
+    "quote": "OSM location of Calleva Atrebatum, LineString: [-1.0878228, 51.3552721], [-1.0879999, 51.3575936], [-1.0880743, 51.3576776], [-1.0872143, 51.358433]"
+   }
+  ]
+ },
+ {
+  "site_id": "b0db0a0f-c2c3-4119-bf6f-43f2e040119c",
+  "page": {
+   "name": "Kutlug-Tepe",
+   "country": "Afghanistan",
+   "lat": 37.0865,
+   "lon": 66.6954,
+   "type": "Fortification",
+   "start": -1000,
+   "period": "1500 - 500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Kutlug-Tepe",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Kutlug-Tepe is an archaeological site with the remains of a fortified building in the north of Afghanistan, in ancient Bactria [1]. The remains at Kutlug-Tepe belong to a round building whose concentric outer walls are separated by corridors [1]. Openings in the walls let light into the corridors [1]. A rounded tower stood on the east side of the outer wall [1]. The walls enclose a round courtyard with a rectangular building in it [1]. An altar in the inner building may mean that the whole complex was a temple rather than a fortress [1].",
+   "card": "A round building of the Achaemenid era in ancient Bactria, with three outer walls that form two corridors lit by wall openings. An altar may mean that it was a temple rather than a fortress.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Kutlug-Tepe"
+    ],
+    [
+     "wikidata_qid",
+     "Q1794667"
+    ]
+   ],
+   "names": [
+    [
+     "Kutlug-Tepe",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 37.083333,
+    "is": 37.0865
+   },
+   "lon": {
+    "was": 66.716667,
+    "is": 66.6954
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-2 (claude-opus-5-6), verdict write",
+    "url": "https://www.openstreetmap.org/node/12594209516",
+    "quote": "Location: 37.0868995, 66.6958940 Part of 1 way Kutlug Tepe (BALL-666)"
+   }
+  ]
+ },
+ {
+  "site_id": "b3b5da82-1302-4f67-841c-28b51e578976",
+  "page": {
+   "name": "Llamuqa",
+   "country": "Peru",
+   "lat": -15.087964997786854,
+   "lon": -72.83686731770163,
+   "type": "Natural feature",
+   "start": null,
+   "period": "Undated",
+   "source_url": "https://en.wikipedia.org/wiki/Llamuqa",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Llamuqa, also spelled Llamoja, is a mountain with archaeological remains in the Huaynacotas District of Peru's Arequipa Region [1]. The people of Huaynacotas venerate the mountain as their apu [1] [2]. On the bare red summit stands a circular building with dry-stone walls and stone seats inside, known locally as Unanchakuy [2]. The summit building is presumed to have been a shrine, perhaps used for offerings to the mountains, and is believed to be of pre-Inca and Inca origin [2]. Older inhabitants of Huaynacotas say that Llamuqa was once a guardian volcano, now extinct [2].",
+   "card": "The people of Huaynacotas venerate this mountain as their apu. On its bare red summit stands a circular building with stone seats inside, presumed to have been a shrine.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Llamuqa"
+    ],
+    [
+     "wikidata_qid",
+     "Q16242532"
+    ]
+   ],
+   "names": [
+    [
+     "Llamuqa",
+     "label"
+    ],
+    [
+     "Llamoja",
+     "wikidata_alias"
+    ],
+    [
+     "利亞莫卡山",
+     "wikidata_alias"
+    ],
+    [
+     "جبل لاموكا",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -4501,
+    "is": null
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-2 (claude-opus-5-6), verdict write",
+    "url": "https://www.turismoperuano.com/cerro-apu-llamoja-arequipa",
+    "quote": "se presume que fue un lugar de sacrificio (pagos a las montañas), y/o lugar de energía, se cree que es de origen pre inca e inca"
+   }
+  ]
+ },
+ {
+  "site_id": "bb0df218-2b05-41e7-b496-73c458bae35f",
+  "page": {
+   "name": "Nether Heyford",
+   "country": "England",
+   "lat": 52.2227,
+   "lon": -1.0513,
+   "type": "Residence/villa/farmhouse",
+   "start": 101,
+   "period": "1 - 500 AD",
+   "source_url": "https://her.northamptonshire.gov.uk/Monument/MNN115506",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/bb0df218/Roman Pavement Discover'd Ann. 1699 in Horsestone Medow.webp",
+   "description": "Site of a Romano-British villa estate at Whitehall Farm in West Northamptonshire, near the Roman road Watling Street (modern A5) [1] [2]. Discovered by metal detectorists in 1996, excavations from 2000 to 2012 revealed roundhouses from the 2nd century AD and a corridor villa with bathhouses [2] [3] [4]. Notable finds include Rhineland glass vessels, a 4th-century beaker engraved with a gladiator, and over 5,000 animal bones [2]. A 7th-century Saxon cemetery was also found on the property [2]. The site featured on Time Team's 2005 Big Roman Dig [2].",
+   "card": "At this Romano-British villa estate near Watling Street, excavators found Rhineland glass vessels and a 4th-century beaker engraved with a gladiator.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Nether Heyford"
+    ],
+    [
+     "wikidata_qid",
+     "Q584511"
+    ]
+   ],
+   "names": [
+    [
+     "Nether Heyford",
+     "label"
+    ],
+    [
+     "Nether Heyford, Northamptonshire",
+     "wikidata_alias"
+    ],
+    [
+     "ندر هیفورد",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 52.22735897853887,
+    "is": 52.2227
+   },
+   "lon": {
+    "was": -1.0300432738997016,
+    "is": -1.0513
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-1 (claude-opus-5-6), verdict write",
+    "url": "https://her.northamptonshire.gov.uk/Monument/MNN115506",
+    "quote": "Monument record 9191/1 - Whitehall Roman Villa, Nether Heyford ... Approximate location of Whitehall Roman Villa supplied by M.Flitcroft following a visit to the site."
+   }
+  ]
+ }
+]

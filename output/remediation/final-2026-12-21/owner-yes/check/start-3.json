@@ -1,0 +1,223 @@
+[
+ {
+  "site_id": "bebf0066",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 5000 v. Chr.; proposal: rund 3250 v. Chr.; why it was not written before: Paraguays staatliche Nachrichtenagentur nennt 5.200 Jahre vor heute; zwei Magazine schreiben 5.000 v. Chr.",
+  "value_to_write": -3250,
+  "page_now": {
+   "name": "Itá Letra Petroglyphs",
+   "country": "Paraguay",
+   "type": "Petroglyphs",
+   "start": -5000,
+   "period": "< 4500 BC",
+   "lat": -25.830759,
+   "lon": -56.289194,
+   "source_url": "https://www.ancient-code.com/ita-letra-the-ancient-indecipherable-petroglyphs-of-south-america",
+   "ids": null,
+   "description": "Itá Letra is a rock art site with engraved stone surfaces in the Ybytyruzú hills near Villarrica, in the Guairá department of Paraguay [1] [2]. The engravings of Itá Letra are read as animal tracks, constellations and references to female fertility [2]. Paraguay's Secretaría Nacional de Cultura places the rock art between 5,200 and 350 years before present, based on radiocarbon and thermoluminescence analyses [1]. Stone projectile points, scrapers and flakes are among the material collected in the course of the dating work [1]. In 2018 the Secretaría Nacional de Cultura declared Itá Letra part of the national cultural heritage [1].",
+   "card": "Rock engravings in the Ybytyruzú hills are read as animal tracks, constellations and references to female fertility. The rock art is dated between 5,200 and 350 years before present."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "a85d081b",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 500 v. Chr.; proposal: 193 n. Chr.; why it was not written before: die Aquädukt-Datenbank nennt nur „Septimius Severus“ (Kaiser ab 193)",
+  "value_to_write": 193,
+  "page_now": {
+   "name": "Aqueduc Romain",
+   "country": "Algeria",
+   "type": "Aqueduct",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "lat": 36.35056150363588,
+   "lon": 6.617873390854367,
+   "source_url": "https://harba-dz.com/annuaire-algerie/25-wilaya-de-constantine/aqueduc-romain/",
+   "ids": null,
+   "description": "The Roman aqueduct of Constantine is an ancient waterwork near the Boulevard de la Soummam in the city of Constantine, Algeria [1]. Arches of the aqueduct still stand in plain view in the city centre [1]. The ruin has suffered from the passage of time and from repeated vandalism [1]. Most scholars identify Constantine with ancient Cirta, the capital of the Berber kingdom of Numidia, although a minority hypothesis places Cirta Regia at Kalaat Senan in Tunisia [2]. Under Caesar and Augustus, Roman colonists were settled in Cirta [2].",
+   "card": "The Roman aqueduct of Constantine in Algeria brought the water of the Bou Merzoug to ancient Cirta, once capital of the Numidian kingdom and later a major center of Roman North Africa."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "8e1838d6",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 600 n. Chr.; proposal: um 1450; why it was not written before: die Denkmalbehörde INAH nennt eine erste Besiedlung ab 600, die Purépecha-Stadt, die man sieht, entstand erst im 14. oder 15. Jahrhundert",
+  "value_to_write": 1450,
+  "page_now": {
+   "name": "Tzintzuntzan",
+   "country": "Mexico",
+   "type": "City/town/settlement",
+   "start": 600,
+   "period": "500 - 1000 AD",
+   "lat": 19.62414251777689,
+   "lon": -101.57372146185543,
+   "source_url": "https://en.wikipedia.org/wiki/Tzintzuntzan_(Mesoamerican_site)",
+   "ids": [
+    [
+     "enwiki_title",
+     "Tzintzuntzan (Mesoamerican site)"
+    ],
+    [
+     "wikidata_qid",
+     "Q14237615"
+    ]
+   ],
+   "description": "Tzintzuntzan was the ceremonial center of the pre-Columbian Purépecha capital of the same name [1]. The name comes from the Purépecha word Ts’intsuntsani, which means \"place of hummingbirds.\" The site includes at least 1,000 archaeological features in an area that is at least 1,075 hectares [1]. After being in Pátzcuaro for the first years of the Purépecha Empire, power was consolidated in Tzintzuntzan in the mid 15th century [1]. Tzintzuntzan was the capital of the Purépecha Empire when the Spanish arrived in 1522 [1]. The Tzintzuntzan archeological site is mostly what was the ceremonial center [1]. It is situated on a large artificial platform excavated into Yahuarato hill overlooking Lake Pátzcuaro from the northeast shore [1]. The ceremonial center contains a large plaza and several buildings known to house priests and nobility but the main attraction is the five yácatas or semi-circular pyramids that face out over the lake area [1].",
+   "card": "Tzintzuntzan, place of hummingbirds, was the Purépecha capital when the Spanish arrived in 1522. On its platform above Lake Pátzcuaro, five semi-circular pyramids face the lake."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "2882893b",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 700 v. Chr.; proposal: um Christi Geburt; why it was not written before: die Gemeinde nennt den Anfang des 1. Jahrhunderts n. Chr., das staatliche Register das 1. Jahrhundert v. Chr.",
+  "value_to_write": 1,
+  "page_now": {
+   "name": "Roman Villa of Freiria",
+   "country": "Portugal",
+   "type": "Residence/villa/farmhouse",
+   "start": -700,
+   "period": "1500 - 500 BC",
+   "lat": 38.72124809631499,
+   "lon": -9.32325438998024,
+   "source_url": "https://en.wikipedia.org/wiki/Roman_villa_of_Freiria",
+   "ids": [
+    [
+     "enwiki_title",
+     "Roman villa of Freiria"
+    ],
+    [
+     "wikidata_qid",
+     "Q30623119"
+    ]
+   ],
+   "description": "The Roman villa of Freiria is a Roman villa in the civil parish of São Domingos de Rana [1]. The site of Freiria and its surrounding areas have long been inhabited due to access to water [1]. A Palaeolithic site was identified 300 metres to the north of the villa and evidence of a Chalcolithic settlement was found 200 metres to the northeast [1]. Evidence suggests that the Freiria area was occupied at the end of the 1st Iron Age and continued to be occupied when the end of the 2nd Iron Age briefly co-existed with Roman occupation [1]. The site is situated in a rural area surrounded by agricultural lands [1].",
+   "card": "Water kept the land around the Roman Villa of Freiria inhabited for ages: a Palaeolithic site lies 300 metres to the north, traces of a Chalcolithic settlement 200 metres northeast."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "9085faef",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 4500 v. Chr.; proposal: Bronzezeit; why it was not written before: nur eine Bildunterschrift beim Megalithic Portal nennt den Steinkreis einen bronzezeitlichen Grabhügel; das amtliche Denkmalregister lässt unser Programm nicht zu. Für 4500 spricht keine Seite",
+  "value_to_write": -3000,
+  "page_now": {
+   "name": "Botley Stone",
+   "country": "England",
+   "type": "Cairn",
+   "start": -4500,
+   "period": "4500 - 3000 BC",
+   "lat": 52.501072,
+   "lon": -2.873522,
+   "source_url": "https://www.megalithic.co.uk/article.php?sid=10335",
+   "ids": null,
+   "description": "The Botley Stone is a ring cairn on Churchmoor Hill, near the hamlet of Hamperley in Shropshire, England [1]. The monument is classed as the remains of a Bronze Age cairn, although Ordnance Survey Explorer maps mark it as a tumulus [1]. What can be seen of the Botley Stone is a hollowed ring of grass, with many angular rocks showing beneath the turf [2]. The cairn stands on the boundary between the parishes of Lydbury North and Myndtown, and a bridleway climbs to it from Churchmoor [1]. Several other tumuli lie in the area around the Botley Stone [1].",
+   "card": "On Churchmoor Hill, near the hamlet of Hamperley, lies the Botley Stone, the remains of a Bronze Age ring cairn that is shown as a tumulus on Ordnance Survey Explorer maps."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "68e1b08b",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 4500 v. Chr.; proposal: rund 2100 v. Chr.; why it was not written before: die Quelle sagt nur „minoisch“; Gipfelheiligtümer entstanden auf Kreta nach der Fachliteratur erst ab etwa 2300 bis 1900 v. Chr.",
+  "value_to_write": -2100,
+  "page_now": {
+   "name": "Minoan Modi",
+   "country": "Greece",
+   "type": "Sanctuary",
+   "start": -4500,
+   "period": "4500 - 3000 BC",
+   "lat": 35.1865,
+   "lon": 26.2064,
+   "source_url": "https://topostext.org/place/352262SMod",
+   "ids": null,
+   "description": "Modi is a Minoan peak sanctuary in Lasithi, at the eastern end of Crete, Greece [1] [2]. The sanctuary occupied a distinctive pyramid-shaped peak south of Moni Toplou [1]. Traces of the sanctuary survive together with votive offerings, and the finds include clay figurines of people and animals [1] [3]. Most scholars agree that Minoan peak sanctuaries served for religious rites high in the Cretan mountains [3]. Material from old excavations by Costis Davaras is being prepared for a series of publications planned to include Modi, also written Modhi [4].",
+   "card": "Minoan worshippers left clay human and animal figurines as votive offerings on Modi, a distinctive pyramidal peak in eastern Crete. Peak sanctuaries like it served as elevated ritual sites."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "a9c5d1bf",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: ohne Beginn; proposal: 4. Jahrhundert v. Chr.; why it was not written before: die Quellen sagen nur „antike Zeit“",
+  "value_to_write": -400,
+  "page_now": {
+   "name": "Ağbulaq Necropolis",
+   "country": "Azerbaijan",
+   "type": "Necropolis/tombs complex",
+   "start": null,
+   "period": "Undated",
+   "lat": 39.48353200615968,
+   "lon": 45.666688154235985,
+   "source_url": "https://en.wikipedia.org/wiki/A%C4%9Fbulaq_necropolis",
+   "ids": [
+    [
+     "enwiki_title",
+     "Ağbulaq necropolis"
+    ],
+    [
+     "wikidata_qid",
+     "Q16417338"
+    ]
+   ],
+   "description": "The Ağbulaq necropolis is a burial ground in the Shahbuz district of Nakhchivan, Azerbaijan [1]. Farm work brought the cemetery to light, according to its researchers, and a tractor broke up a grave and scattered large pieces of the burial jar [1]. Large jars served as graves at Ağbulaq, and the first one excavated was surrounded by a row of rectangular stones [1]. At the mouth of that first jar lay a large black bowl with a single handle, while the bones inside had decayed [1]. Cleaning the first jar grave yielded agate and glass beads, broken pottery, bronze pins, rings and bells, and a piece of copper money [1].",
+   "card": "Farm work in Nakhchivan, researchers say, uncovered the Ağbulaq Necropolis, whose graves are large jars. The first jar excavated yielded agate and glass beads, bronze pins, rings and bells."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "6fa8cd4d",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 1500 v. Chr.; proposal: rund 4000 v. Chr.; why it was not written before: auf dem Burgfelsen lag schon in der Jungsteinzeit eine Siedlung, der italienische Artikel nennt etwa 4000 v. Chr., der archäologische Park das 5. Jahrtausend",
+  "value_to_write": -4000,
+  "page_now": {
+   "name": "Mylae",
+   "country": "Italy",
+   "type": "City/town/settlement",
+   "start": -1500,
+   "period": "1500 - 500 BC",
+   "lat": 38.2317,
+   "lon": 15.2417,
+   "source_url": "https://www.treccani.it/enciclopedia/milazzo_(Enciclopedia-dell'-Arte-Antica)/",
+   "ids": [
+    [
+     "wikidata_qid",
+     "Q9033098"
+    ]
+   ],
+   "description": "Mylae was an ancient Greek city on the north coast of Sicily, at the neck of the peninsula where Milazzo stands today [1] [2]. Settlers from Zancle, the later Messana, founded Mylae, which was a strong fortress with a good port [1] [2]. The acropolis is presumed to have been the rocky hill that now carries the medieval castle of Milazzo [2]. Thucydides tells how an Athenian fleet under Laches attacked Mylae and forced the garrison to surrender the acropolis [1] [3]. In 260 BC the Roman consul Duilius won Rome's first naval victory over the Carthaginians off the city [2] [4].",
+   "card": "Milazzo began as Greek Mylae, occupied before 648 BC, perhaps as early as 716 BC. Off the city, the consul Duilius won Rome's first naval victory over the Carthaginians in 260 BC."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "15264f9b",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 3000 v. Chr.; proposal: 1500 v. Chr. oder später; why it was not written before: die Quellen sagen „Bronzezeit oder frühe Eisenzeit“; der sichtbare Wall ist spätrömisch oder jünger",
+  "value_to_write": -1500,
+  "page_now": {
+   "name": "Bokerley Dyke",
+   "country": "England",
+   "type": "Earthwork",
+   "start": -3000,
+   "period": "3000 - 1500 BC",
+   "lat": 50.97230131038481,
+   "lon": -1.941495629795839,
+   "source_url": "https://en.wikipedia.org/wiki/Bokerley_Dyke",
+   "ids": [
+    [
+     "enwiki_title",
+     "Bokerley Dyke"
+    ],
+    [
+     "wikidata_qid",
+     "Q891218"
+    ]
+   ],
+   "description": "Bokerley Dyke, Bokerly Dyke, Bokerley Ditch, is a linear earthwork 5.75 kilometres long on Cranborne Chase in Dorset, partially running along the county's border with Hampshire between Woodyates and Martin [1]. It is part of a Scheduled Monument together with Grim's Ditch and other associated earthworks [1]. Bokerley Dyke was excavated by Augustus Pitt Rivers between 1888 and 1891 and by Philip Rahtz in advance of road widening in 1958 [1]. Bokerley Dyke may have originated in the Bronze Age or Early Iron Age and formed a political and cultural boundary [1].",
+   "card": "Bokerley Dyke, a linear earthwork, runs for 5.75 kilometres on Cranborne Chase. It may have originated in the Bronze Age or Early Iron Age and formed a political and cultural boundary."
+  },
+  "cited_pages": null
+ }
+]

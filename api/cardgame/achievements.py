@@ -1643,6 +1643,7 @@ _ASIA = [
     "South Korea",
     "Sri Lanka",
     "Syria",
+    "Syria (Golan Heights)",
     "Taiwan",
     "Tajikistan",
     "Thailand",
@@ -1725,6 +1726,7 @@ _NORTH_AMERICA = [
     "Saint Vincent and the Grenadines",
     "Trinidad and Tobago",
     "United States",
+    "USA",
 ]
 _SOUTH_AMERICA = [
     "Argentina",

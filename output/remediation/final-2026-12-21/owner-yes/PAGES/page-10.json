@@ -1,0 +1,722 @@
+[
+ {
+  "site_id": "f523b5df-b6a1-4dd9-ab12-59e22b0c7ea0",
+  "page": {
+   "name": "Osiris Temple at Abydos",
+   "country": "Egypt",
+   "lat": 26.1924,
+   "lon": 31.9114,
+   "type": "Temple complex",
+   "start": -3100,
+   "period": "4500 - 3000 BC",
+   "source_url": "http://individual.utoronto.ca/NACZproject/index_files/Temple_of_Abydos.htm",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "The Osiris Temple at Abydos is a ruined temple complex within the enclosure of the ancient town of Abydos in Upper Egypt, west of the Nile [1] [2]. Evidence from the Old Kingdom points to a major temple of the funerary god Khentyimentiu here, who was later merged with Osiris [2]. Petrie uncovered a series of mudbrick and stone buildings in the enclosure, but the layers of many finds were hard to trace [2]. Whether these buildings were the main temple of Osiris-Khentyimentiu or chapels for the spirits of kings and elite individuals is disputed [2]. Middle Kingdom stelae tell of a festival at which the god's image was carried from the temple across the low desert to a structure regarded as his tomb [2].",
+   "card": "When the old temple at Abydos vanished, a smaller building behind it enclosed a wide hearth of black ashes. Whether the buildings Petrie found were the main temple or chapels is disputed.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Kom El Sultan"
+    ],
+    [
+     "wikidata_qid",
+     "Q2751387"
+    ]
+   ],
+   "names": [
+    [
+     "Osiris Temple, Abydos.",
+     "alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "links": "Wikidata link and article link are new (Q2751387)"
+  },
+  "evidence_used": []
+ },
+ {
+  "site_id": "f82d4a70-4581-4e06-858a-d52019ecbd0f",
+  "page": {
+   "name": "Zacpeten",
+   "country": "Guatemala",
+   "lat": 16.98846,
+   "lon": -89.66114,
+   "type": "City/town/settlement",
+   "start": -1000,
+   "period": "1500 - 500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Zacpeten",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Zacpeten is a pre-Columbian Maya archaeological site in the northern Petén Department of Guatemala [1] [2]. The site of Zacpeten occupies a peninsula on Lake Salpeten in the Petén Department of northern Guatemala [2] [3]. The site was sporadically inhabited by the Maya since its initial settlement during the Middle Preclassic (1000 – 300 BC) [4].",
+   "card": "Maya people settled this lake peninsula, then lived there off and on. The initial settlement was in 1000-300 BC, at a site from before Columbus with the lake around it.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Zacpeten"
+    ],
+    [
+     "wikidata_qid",
+     "Q2305397"
+    ]
+   ],
+   "names": [
+    [
+     "Zacpeten",
+     "label"
+    ],
+    [
+     "Sakpetenas",
+     "wikidata_alias"
+    ],
+    [
+     "Сакпетен",
+     "wikidata_alias"
+    ],
+    [
+     "サクペテン",
+     "wikidata_alias"
+    ],
+    [
+     "扎克佩滕",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 16.983992723615586,
+    "is": 16.98846
+   },
+   "lon": {
+    "was": -89.65013285437776,
+    "is": -89.66114
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-3 (claude-opus-5-6), verdict write_better",
+    "url": "https://mapcarta.com/34492462",
+    "quote": "Latitude16.98846° or 16° 59′ 19″ north Longitude-89.66114° or 89° 39′ 40″ west"
+   }
+  ]
+ },
+ {
+  "site_id": "f947a367-a17a-4cb3-9d43-93965c88d3bf",
+  "page": {
+   "name": "Zempoala",
+   "country": "Mexico",
+   "lat": 19.44708333333333,
+   "lon": -96.4041111111111,
+   "type": "City/town/settlement",
+   "start": 19,
+   "period": "1 - 500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Cempoala",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/f947a367/hero.webp",
+   "description": "Cempoala or Zempoala is an important Mesoamerican archaeological site in the municipality of Úrsulo Galván in the Mexican state of Veracruz [1]. It lies on the flat coastal plain, located one kilometer from the shore of the Actopan River and six kilometres from the coast of the Gulf of Mexico [1]. At its peak, Cempoala had a population of between 25,000 and 30,000 [1]. The economy of Cempoala was largely based on marine resources and lowland agriculture [1]. Cempoala and other coastal Veracruz locations were defeated by the Aztec armies of Moctezuma I (mid-15th century) [1]. The Cempoala complex site is an assembly of impressive public spaces and fortress-like buildings surrounded by vegetation [1]. The structures were built with stones from the nearby river, joined with mortar, and covered with lime made from burning shells and snails [1].",
+   "card": "On the coastal plain of Veracruz, the stones of Zempoala came from the nearby river, covered in lime burned from shells and snails. At its peak it held between 25,000 and 30,000 people.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Cempoala"
+    ],
+    [
+     "wikidata_qid",
+     "Q1053364"
+    ]
+   ],
+   "names": [
+    [
+     "Zempoala",
+     "label"
+    ],
+    [
+     "Cempoala",
+     "wikidata_alias"
+    ],
+    [
+     "Sempoala",
+     "wikidata_alias"
+    ],
+    [
+     "Zempoala (arqueologia)",
+     "wikidata_alias"
+    ],
+    [
+     "Семпаала",
+     "wikidata_alias"
+    ],
+    [
+     "Семпоала",
+     "wikidata_alias"
+    ],
+    [
+     "Սեմպոալա",
+     "wikidata_alias"
+    ],
+    [
+     "センポアラ",
+     "wikidata_alias"
+    ],
+    [
+     "坎波拉",
+     "wikidata_alias"
+    ],
+    [
+     "澤姆波阿拉",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": 1000,
+    "is": 19
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-1 (claude-opus-5-6), verdict write",
+    "url": "https://es.wikipedia.org/wiki/Cempoala",
+    "quote": "La ciudad fue originalmente poblada, al menos, 1,500 años antes de la llegada de los españoles y existen indicios de influencia olmeca."
+   }
+  ]
+ },
+ {
+  "site_id": "fa2075b9-ae78-4ce0-b00f-673d0139f0ff",
+  "page": {
+   "name": "Saguaro National Park",
+   "country": "USA",
+   "lat": 32.17936645010744,
+   "lon": -110.73688003074845,
+   "type": "Natural feature",
+   "start": -6050,
+   "period": "< 4500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Saguaro_National_Park",
+   "scope": "in_scope",
+   "parent": null,
+   "thumb": "/data/images/wiki/fa2075b9/Saguaronationalparl17102008.webp",
+   "description": "Saguaro National Park is a national park of the United States in southeastern Arizona [1]. The 92,000-acre park consists of two separate areas—the Tucson Mountain District, about 10 miles west of Tucson, and the Rincon Mountain District, about 10 miles east of the city [1]. Petroglyphs and bits of broken pottery are among Hohokam artifacts found in the park [1]. Hohokam petroglyphs etched into large stones are easily accessible in the Tucson Mountain District [1]. The Signal Hill Trail leads to an area with dozens of examples of the 800-year-old rock art [1].",
+   "card": "The Signal Hill Trail in Saguaro National Park leads to dozens of petroglyphs, 800-year-old rock art etched into stone by the Hohokam, who were farmers, gatherers and hunters.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Saguaro National Park"
+    ],
+    [
+     "wikidata_qid",
+     "Q676206"
+    ]
+   ],
+   "names": [
+    [
+     "Saguaro National Park",
+     "label"
+    ],
+    [
+     "Nacionalni park Saguaro",
+     "wikidata_alias"
+    ],
+    [
+     "Národní park Saguaro",
+     "wikidata_alias"
+    ],
+    [
+     "Parc Nacional del Saguaro",
+     "wikidata_alias"
+    ],
+    [
+     "Parco nazionale dei Saguaro",
+     "wikidata_alias"
+    ],
+    [
+     "Park Narodowy Saguaro",
+     "wikidata_alias"
+    ],
+    [
+     "Parque Nacional Saguaro",
+     "wikidata_alias"
+    ],
+    [
+     "Parque Nacional de Saguaro",
+     "wikidata_alias"
+    ],
+    [
+     "SAGU",
+     "wikidata_alias"
+    ],
+    [
+     "Saguaro National Monument",
+     "wikidata_alias"
+    ],
+    [
+     "Saguaro Nemzeti Park",
+     "wikidata_alias"
+    ],
+    [
+     "Saguaro Parke Nazionala",
+     "wikidata_alias"
+    ],
+    [
+     "Saguaro Ulusal Parkı",
+     "wikidata_alias"
+    ],
+    [
+     "Saguaro nacionalinis parkas",
+     "wikidata_alias"
+    ],
+    [
+     "Saguaro nationalpark",
+     "wikidata_alias"
+    ],
+    [
+     "Saguaro rahvuspark",
+     "wikidata_alias"
+    ],
+    [
+     "Saguaro-Nationalpark",
+     "wikidata_alias"
+    ],
+    [
+     "Saguaron kansallispuisto",
+     "wikidata_alias"
+    ],
+    [
+     "Vườn quốc gia Saguaro",
+     "wikidata_alias"
+    ],
+    [
+     "parc national de Saguaro",
+     "wikidata_alias"
+    ],
+    [
+     "Национален парк Сагуаро",
+     "wikidata_alias"
+    ],
+    [
+     "Сагаро",
+     "wikidata_alias"
+    ],
+    [
+     "Сагуаро",
+     "wikidata_alias"
+    ],
+    [
+     "Սագուարո (ազգային պուրակ)",
+     "wikidata_alias"
+    ],
+    [
+     "הפארק הלאומי סגווארו",
+     "wikidata_alias"
+    ],
+    [
+     "منتزه ساغوارو الوطني",
+     "wikidata_alias"
+    ],
+    [
+     "پارک ملی ساگوارو",
+     "wikidata_alias"
+    ],
+    [
+     "サワロ国立公園",
+     "wikidata_alias"
+    ],
+    [
+     "巨人柱國家公園",
+     "wikidata_alias"
+    ],
+    [
+     "사와로 국립공원",
+     "wikidata_alias"
+    ],
+    [
+     "Saguaro Millî Parkı",
+     "wikipedia_title"
+    ],
+    [
+     "Saguaro nasjonalpark",
+     "wikipedia_title"
+    ],
+    [
+     "Taman Nasional Saguaro",
+     "wikipedia_title"
+    ],
+    [
+     "Сагуаро (национален парк)",
+     "wikipedia_title"
+    ],
+    [
+     "Сагуаро (национальный парк)",
+     "wikipedia_title"
+    ],
+    [
+     "سیگوارو نیشنل پارک",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -3500,
+    "is": -6050
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-2 (claude-opus-5-6), verdict write",
+    "url": "https://www.nps.gov/sagu/learn/historyculture/index.htm",
+    "quote": "The archeological sites at Saguaro National Park span more than 8,000 years of prehistoric and historic-period occupation."
+   }
+  ]
+ },
+ {
+  "site_id": "fa63f634-1804-4382-9e66-e0e38c5d301a",
+  "page": {
+   "name": "Klaraki",
+   "country": "Greece",
+   "lat": 37.0864,
+   "lon": 22.4124,
+   "type": "Fort",
+   "start": -184,
+   "period": "500 BC - 1 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Klaraki",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Klaraki is a hill with an archaeological site at Sparta, in the region of Laconia in Greece [1] [2]. The ridges of Klaraki run beside the Mousga Stream and adjoin the hill or ridges of Bambakia [1]. The British School at Athens, which excavated at Sparta, identified the walls on Klaraki as part of the ancient city wall because of the many stamped tiles found there [2]. Traces of a tower have also been found on the hill [1] [2]. On Klaraki the natural conglomerate rock was cut to form a base for the wall, whose blocks of poros stand back from the edge of the rock [2].",
+   "card": "On Klaraki, a hill at Sparta beside the ridges of Bambakia, the rock was cut to form a base for a wall. Many stamped tiles found there identified it as part of the ancient city wall.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Klaraki"
+    ],
+    [
+     "wikidata_qid",
+     "Q85774673"
+    ]
+   ],
+   "names": [
+    [
+     "Klaraki",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 36.9239865218214,
+    "is": 37.0864
+   },
+   "lon": {
+    "was": 22.66501347847959,
+    "is": 22.4124
+   },
+   "period_start": {
+    "was": null,
+    "is": -184
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-4 (claude-opus-5-6), verdict write_better",
+    "url": "https://archive.org/stream/annual-of-the-british-school-at-athens_1906-1907_13/annual-of-the-british-school-at-athens_1906-1907_13_djvu.txt",
+    "quote": "and Klaraki (H_ 7) no certain trace of the wall was found, but all along the right bank of the Mousga"
+   },
+   {
+    "source": "Annual of the British School at Athens 13 (1906-1907), p. 13, read 2026-12-25",
+    "url": "https://archive.org/stream/annual-of-the-british-school-at-athens_1906-1907_13/annual-of-the-british-school-at-athens_1906-1907_13_djvu.txt",
+    "quote": "A large number of them were made in the year of Eudamidas ; so many in fact, that we can conjecture the wall to have been built in that year, which probably fell soon after 184 B.c."
+   },
+   {
+    "source": "the same report on the tiles' latest possible date",
+    "url": "https://archive.org/stream/annual-of-the-british-school-at-athens_1906-1907_13/annual-of-the-british-school-at-athens_1906-1907_13_djvu.txt",
+    "quote": "our tiles cannot be later than the first century B.C."
+   }
+  ]
+ },
+ {
+  "site_id": "fc514046-4f2c-42b1-a3f6-ca88404d2e18",
+  "page": {
+   "name": "Kuntur Amaya",
+   "country": "Bolivia",
+   "lat": -17.35,
+   "lon": -68.136,
+   "type": "Funerary",
+   "start": 1200,
+   "period": "1000 - 1500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Kuntur_Amaya",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Kuntur Amaya, or Cóndor Amaya in Spanish, is a burial site with funerary towers on the Altiplano in the municipality of Umala, in the La Paz Department of Bolivia [1] [2]. The towers, called chullpas, are mostly four-sided and were built largely of earth and straw, though the technique varies and some also contain stone [1] [2] [3] [4]. Inside each tower is a vault where the dead were once placed in a crouched position [4]. Irene Delaveris, who headed the conservation project, places the oldest towers in the 15th century, while other accounts have the burials begin earlier [1] [3] [4]. Bolivia declared Kuntur Amaya a National Monument in December 2006 [2] [5]. With Swiss support, the culture ministry later restored 11 of the towers [3] [4].",
+   "card": "Andean necropolis with chullpas, the funerary towers of the Aymara, near Wayllani in Aroma Province of Bolivia's La Paz Department. It was declared a National Monument in 2006.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Kuntur Amaya"
+    ],
+    [
+     "wikidata_qid",
+     "Q17074933"
+    ]
+   ],
+   "names": [
+    [
+     "Kuntur Amaya",
+     "label"
+    ],
+    [
+     "Condor Amaya",
+     "wikidata_alias"
+    ],
+    [
+     "Kundur Amaya",
+     "wikidata_alias"
+    ],
+    [
+     "クントゥル・アマヤ",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": -17.324929127966044,
+    "is": -17.35
+   },
+   "lon": {
+    "was": -68.09724476261675,
+    "is": -68.136
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-2 (claude-opus-5-6), verdict write",
+    "url": "https://www.lexivox.org/norms/BO-L-3597.xhtml",
+    "quote": "los 17°20'11\" y 17°21'49\" de latitud Sur y de 68°07' 10\" y 68°09' 10\" de longitud Oeste"
+   }
+  ]
+ },
+ {
+  "site_id": "fdc3a783-3b1a-473a-bf22-8510308e0054",
+  "page": {
+   "name": "Herodion National Park",
+   "country": "Palestine",
+   "lat": 31.66577278948979,
+   "lon": 35.241733093253366,
+   "type": "Fortress/citadel",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Herodium",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/fdc3a783/Herodium from above 2.webp",
+   "description": "Herodium is a fortified palace on a hill in the Judaean Desert, south of Jerusalem and southeast of Bethlehem in the West Bank [1]. Herod the Great, king of Judaea, built the complex and raised an existing hill into the form of a truncated cone [1] [2]. Double walls and towers protected the palace on the summit, with its banquet halls, living quarters and a Roman-style bathhouse [1]. At the foot of the hill lay a lower palace with gardens, courtyards and a large pool supplied by aqueducts [1] [2]. Josephus reports that Herod was buried at Herodium, and Ehud Netzer identified a tomb on the northern slope as the king's [1]. During the First Jewish–Roman War, Jewish rebels held Herodium and turned its dining hall into a synagogue [1].",
+   "card": "At Herodion, Herod raised an existing hill by about a third into a truncated cone with a fortified palace on its summit. Josephus says he was buried here after his death in 4 BCE.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Herodium"
+    ],
+    [
+     "wikidata_qid",
+     "Q913099"
+    ]
+   ],
+   "names": [
+    [
+     "Herodion National Park",
+     "label"
+    ],
+    [
+     "Erodio",
+     "wikidata_alias"
+    ],
+    [
+     "Herodeion",
+     "wikidata_alias"
+    ],
+    [
+     "Herodeum",
+     "wikidata_alias"
+    ],
+    [
+     "Herodij",
+     "wikidata_alias"
+    ],
+    [
+     "Herodion",
+     "wikidata_alias"
+    ],
+    [
+     "Herodium",
+     "wikidata_alias"
+    ],
+    [
+     "Heródio",
+     "wikidata_alias"
+    ],
+    [
+     "Hērodions",
+     "wikidata_alias"
+    ],
+    [
+     "Palais d'Hérode",
+     "wikidata_alias"
+    ],
+    [
+     "Parco nazionale di Herodion",
+     "wikidata_alias"
+    ],
+    [
+     "Taman Nasional Herodium",
+     "wikidata_alias"
+    ],
+    [
+     "parco nazionale Herodion",
+     "wikidata_alias"
+    ],
+    [
+     "Ηρώδειο",
+     "wikidata_alias"
+    ],
+    [
+     "Ірадыён",
+     "wikidata_alias"
+    ],
+    [
+     "Іродіон",
+     "wikidata_alias"
+    ],
+    [
+     "Геродион",
+     "wikidata_alias"
+    ],
+    [
+     "Геродіон",
+     "wikidata_alias"
+    ],
+    [
+     "Иродион",
+     "wikidata_alias"
+    ],
+    [
+     "Национальный парк Иродион",
+     "wikidata_alias"
+    ],
+    [
+     "ההרודיון",
+     "wikidata_alias"
+    ],
+    [
+     "הר הורדוס",
+     "wikidata_alias"
+    ],
+    [
+     "הרודיון",
+     "wikidata_alias"
+    ],
+    [
+     "הרודיס",
+     "wikidata_alias"
+    ],
+    [
+     "جبل الفريديس",
+     "wikidata_alias"
+    ],
+    [
+     "هیرودیوم",
+     "wikidata_alias"
+    ],
+    [
+     "ہیرودیون",
+     "wikidata_alias"
+    ],
+    [
+     "ヘロデオン",
+     "wikidata_alias"
+    ],
+    [
+     "希律堡",
+     "wikidata_alias"
+    ],
+    [
+     "Іродіон (фортеця)",
+     "wikipedia_title"
+    ],
+    [
+     "Иродион (крепость)",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "country": {
+    "was": "Israel",
+    "is": "Palestine"
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader names (claude-opus-5-6), verdict write",
+    "url": "https://en.wikipedia.org/wiki/Herodium",
+    "quote": "Location West Bank, Palestine Region Bethlehem Governorate"
+   }
+  ]
+ },
+ {
+  "site_id": "fe4edbed-be84-4b80-b5de-62ab3e4c88ef",
+  "page": {
+   "name": "A Figa",
+   "country": "France",
+   "lat": 41.5056,
+   "lon": 8.8837,
+   "type": "Archaeological site",
+   "start": -4500,
+   "period": "4500 - 3000 BC",
+   "source_url": "https://co.wikipedia.org/wiki/A_Figa",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "A Figa, or Abri de la Figue in French, is a rock shelter in the commune of Sartène in southern Corsica, France [1] [2] [3]. The shelter lies at Punta di Murtoli, on a rocky stretch of coast occupied in the Middle Neolithic [4] [5]. An excavation notice on the shelter covers worked stone, quartz, obsidian, fish hooks, a hearth and paving [2]. Shellfish gathering may have depleted the limpets: Jean-Denis Vigne suspected over-harvesting because shells shrank, a point left to be quantified [4] [5].",
+   "card": "At this Middle Neolithic rock shelter on the rocky coast of southern Corsica, shrunken limpets hint at over-harvesting, a point left to be quantified. Finds include obsidian and fish hooks.",
+   "ids": null,
+   "names": [
+    [
+     "A Figa",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 41.72811113380643,
+    "is": 41.5056
+   },
+   "lon": {
+    "was": 9.401872640855677,
+    "is": 8.8837
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-3 (claude-opus-5-6), verdict write",
+    "url": "https://data.geopf.fr/geocodage/search?q=Punta%20di%20Murtoli&index=poi&limit=5",
+    "quote": "\"coordinates\":[8.883732,41.505641]},\"properties\":{\"name\":[\"Punta di Murtoli\"]"
+   }
+  ]
+ }
+]

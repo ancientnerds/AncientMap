@@ -199,8 +199,12 @@ class TestTheScopeWindowLane:
             assert metric in text, metric
         assert "LIKE 'E3: period_start%'" in text
         assert "LIKE 'D58: a medieval Old World subject%'" in text
-        assert self.lane.post_commit_residual is L.UNDECIDED_OUTSIDE_LABEL_WINDOW
-        assert self.lane.rehearsal_residual is L.UNDECIDED_OUTSIDE_LABEL_WINDOW
+        window = L.UNDECIDED_OUTSIDE_LABEL_WINDOW
+        assert self.lane.post_commit_residual == self.lane.rehearsal_residual
+        assert self.lane.post_commit_residual.metric == window.metric
+        assert self.lane.post_commit_residual.predicate == IL.as_delivered(
+            "2026-10-12", window.predicate
+        )
 
 
 class TestTheNameLanes:

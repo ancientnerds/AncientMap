@@ -2,6 +2,15 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
+## Done (2026-12-25): the owner's yes to the owner list is carried out (D170), then the final deploy
+
+- **Written 07:47 to 09:45** with 0 deviations, every undo rehearsed: fields `2026-12-25a` to `-e` (lane `owner-values`, `mechanical/owner_values.py`), links `2026-12-25a` and `-d`, old names as aliases (`-a`, `-d`),
+  texts `wn-2026-12-25-a`, `-a-r1`, `-b`, `-c`, `-c-r1`, `-d`, cards `card-repair-2026-12-25a` to `-c`, `wb-shorts-v4k`, `-v4l` (`-v4j` is not used), pictures `served-image-2026-12-25-heyford`, card data `2026-12-25a`.
+- **How**: a second reader held every proposal against its source before the write (23 values corrected, one refuted). Then ten fresh readers read all 89 changed pages and ten more tried to refute each finding
+  (workflow `changed-pages-check`); what stood is waves `-d` and `-e`, the text of Lakkos and the cards after it. Files: `final-2026-12-21/owner-yes/`, drivers `drivers/owner_yes/`.
+- **Undo**: wave `2026-12-25a` refuses its own rollback while the text of Brentoni (`wn-2026-12-25-b`) stands: undo the text first.
+- **Spot check**: none was drawn after these writes; `goal_status.py` says so ("vor dem letzten Produktionswrite gezogen"). The 89 changed pages were read in full instead.
+- **Open**: section 1 of `OWNER_LIST_2026-12-21.md` (Caer Caradoc on Wikidata, Longyou Grottoes, 125 pictures the owner linked, 13 points nobody prints).
 
 ## Done (2026-12-25 00:55 UTC): spot check 6 passed, nothing open
 

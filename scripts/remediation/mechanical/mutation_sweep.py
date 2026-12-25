@@ -9126,8 +9126,16 @@ WD5L_CASES: list[Case] = [
     Case(
         "wd5l: a Gauss-Krueger pair is read beside the UTM one",
         GRIDS,
+        "    found = british or _moroccan_lambert(text) or [*_utm(text, near), *_gauss_krueger(text)]",
+        "    found = british or _moroccan_lambert(text) or _utm(text, near)",
+        "test_a_reference_is_read",
+        WORDS_TESTS,
+    ),
+    Case(
+        "wd5l: a CL. pair is read in the Moroccan Lambert zones",
+        GRIDS,
+        "    found = british or _moroccan_lambert(text) or [*_utm(text, near), *_gauss_krueger(text)]",
         "    found = british or [*_utm(text, near), *_gauss_krueger(text)]",
-        "    found = british or _utm(text, near)",
         "test_a_reference_is_read",
         WORDS_TESTS,
     ),
@@ -14502,7 +14510,7 @@ D58_CASES: list[Case] = [
     Case(
         "d58 lane: the invariant is the violation SQL",
         IDENTITY_LANES,
-        "                predicate=unretire_violation_sql(d57=d57),\n",
+        "                predicate=as_delivered(wave, unretire_violation_sql(d57=d57)),\n",
         '                predicate="1 = 0",\n',
         "test_the_one_transition_is_a_guarded_un_retirement_and_its_rollback_retires",
         UNRETIRE_TESTS,
@@ -14517,13 +14525,29 @@ D58_CASES: list[Case] = [
         UNRETIRE_TESTS,
     ),
     Case(
+        "d170 lane: an earlier wave keeps its country list",
+        IDENTITY_LANES,
+        "    return text if wave >= GOLAN_NAME_SINCE else text.replace(\"'syria (golan heights)', \", \"\")\n",
+        "    return text\n",
+        "test_the_delivered_wave_keeps_the_text_it_was_applied_with",
+        UNRETIRE_TESTS,
+    ),
+    Case(
+        "d170 lane: a wave from D170 on knows the Golan's name",
+        IDENTITY_LANES,
+        "    return text if wave >= GOLAN_NAME_SINCE else text.replace(\"'syria (golan heights)', \", \"\")\n",
+        "    return text.replace(\"'syria (golan heights)', \", \"\")\n",
+        "test_only_a_wave_since_d170_knows_the_golan_name",
+        UNRETIRE_TESTS,
+    ),
+    Case(
         "d58 lane: the scope window reads back the label window",
         IDENTITY_LANES,
-        "        post_commit_residual=UNDECIDED_OUTSIDE_LABEL_WINDOW,\n"
-        "        rehearsal_residual=UNDECIDED_OUTSIDE_LABEL_WINDOW,\n"
+        "        post_commit_residual=_undecided_as_delivered(wave),\n"
+        "        rehearsal_residual=_undecided_as_delivered(wave),\n"
         "        premise_sql=SCOPE_REVIEW_PREMISE_SQL,\n",
         '        post_commit_residual=Residual("x", "false"),\n'
-        "        rehearsal_residual=UNDECIDED_OUTSIDE_LABEL_WINDOW,\n"
+        "        rehearsal_residual=_undecided_as_delivered(wave),\n"
         "        premise_sql=SCOPE_REVIEW_PREMISE_SQL,\n",
         "test_the_readback_counts_the_window_the_dates_and_the_statuses",
         "tests/remediation/test_identity_b_lanes.py",

@@ -1,0 +1,263 @@
+[
+ {
+  "site_id": "fa2075b9",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 3500 v. Chr.; proposal: rund 6050 v. Chr.; why it was not written before: die Parkverwaltung schreibt nur „mehr als 8.000 Jahre“",
+  "value_to_write": -6050,
+  "page_now": {
+   "name": "Saguaro National Park",
+   "country": "USA",
+   "type": "Natural feature",
+   "start": -3500,
+   "period": "4500 - 3000 BC",
+   "lat": 32.17936645010744,
+   "lon": -110.73688003074845,
+   "source_url": "https://en.wikipedia.org/wiki/Saguaro_National_Park",
+   "ids": [
+    [
+     "enwiki_title",
+     "Saguaro National Park"
+    ],
+    [
+     "wikidata_qid",
+     "Q676206"
+    ]
+   ],
+   "description": "Saguaro National Park is a national park of the United States in southeastern Arizona [1]. The 92,000-acre park consists of two separate areas—the Tucson Mountain District, about 10 miles west of Tucson, and the Rincon Mountain District, about 10 miles east of the city [1]. Petroglyphs and bits of broken pottery are among Hohokam artifacts found in the park [1]. Hohokam petroglyphs etched into large stones are easily accessible in the Tucson Mountain District [1]. The Signal Hill Trail leads to an area with dozens of examples of the 800-year-old rock art [1].",
+   "card": "The Signal Hill Trail in Saguaro National Park leads to dozens of petroglyphs, 800-year-old rock art etched into stone by the Hohokam, who were farmers, gatherers and hunters."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "379931c0",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 1000 v. Chr.; proposal: um Christi Geburt; why it was not written before: Wikipedia nennt „ungefähr das erste Jahrhundert“, die Quellen sind sich nicht einig",
+  "value_to_write": 1,
+  "page_now": {
+   "name": "Dun Ringill",
+   "country": "Scotland",
+   "type": "Fortress/citadel",
+   "start": -1000,
+   "period": "1500 - 500 BC",
+   "lat": 57.17929460732296,
+   "lon": -6.037659785231041,
+   "source_url": "https://en.wikipedia.org/wiki/Dun_Ringill",
+   "ids": [
+    [
+     "enwiki_title",
+     "Dun Ringill"
+    ],
+    [
+     "wikidata_qid",
+     "Q1265223"
+    ]
+   ],
+   "description": "Dun Ringill is an Iron Age hill fort on the Strathaird peninsula on the island of Skye, Scotland [1]. The original structure of Dun Ringill is consistent with an Iron Age broch dating to approximately the first years of the common era [1]. Dun Ringill today is a stacked stone ruin overlooking Loch Slapin [1]. The present structure is approximately 4 metres in height and 16 m on each side, with a ditch following the outer wall [1]. Its most notable feature is the central landward facing doorway approximately 1.8 m high that leads into the center of the structure [1]. The interior of the structure contained two rectangular buildings measuring 4.5 by 2.4 m [1]. The original layout was similar to that of a broch, a form of complex Atlantic roundhouse [1].",
+   "card": "Above Loch Slapin on Skye, the stacked stone ruin of Dun Ringill still keeps its landward doorway, approximately 1.8 m high, leading into the center of an Iron Age hill fort."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "20f1479a",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 6180 v. Chr.; proposal: rund 7100 v. Chr.; why it was not written before: gespeichert ist das rohe Radiokarbonalter (8130 ± 70 BP) ohne Kalibrierung, wie die Quelle es nennt; das Kalenderjahr ist gerechnet",
+  "value_to_write": -7100,
+  "page_now": {
+   "name": "Gritulu",
+   "country": "France",
+   "type": "Archaeological site",
+   "start": -6180,
+   "period": "< 4500 BC",
+   "lat": 42.883443331443985,
+   "lon": 9.466741798587115,
+   "source_url": "https://en.wikipedia.org/wiki/Gritulu",
+   "ids": [
+    [
+     "enwiki_title",
+     "Gritulu"
+    ],
+    [
+     "wikidata_qid",
+     "Q5609729"
+    ]
+   ],
+   "description": "Gritulu is a cave with archaeological deposits in the commune of Luri, in Haute-Corse on the French island of Corsica [1] [2] [3]. At the bottom of the fill, layers of clay alternate with stalagmite floors [2]. Higher layers are rich in animal fossils, among them the deer Megaloceros and many birds, probably accumulated by birds of prey and the carnivore Cynotherium [2]. Jacques Magdeleine and Jean-Denis Vigne report a possible Mesolithic occupation, followed by two important phases of use in the Early and Middle Neolithic [2]. The Neolithic levels yielded very few artefacts, as well as animal remains and charcoal [2]. Returning water and alterations to the cave in historical times have partly destroyed the upper levels [2].",
+   "card": "Layers rich in animal fossils, among them the deer Megaloceros, fill part of this cave in Corsica. People used it in the Early and Middle Neolithic, and possibly in the Mesolithic."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "7d453e37",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 4500 v. Chr.; proposal: ohne Beginn; why it was not written before: die Grabung 2008/09 fand kein Steinzeitgrab; der Stein wurde zwischen 1450 und 1600 neu gesetzt, wann er zuerst stand, weiß niemand",
+  "value_to_write": null,
+  "page_now": {
+   "name": "Coffin Stone",
+   "country": "England",
+   "type": "Megalithic stones",
+   "start": -4500,
+   "period": "4500 - 3000 BC",
+   "lat": 51.3179118821245,
+   "lon": 0.4958547548813488,
+   "source_url": "https://en.wikipedia.org/wiki/Coffin_Stone",
+   "ids": [
+    [
+     "enwiki_title",
+     "Coffin Stone"
+    ],
+    [
+     "wikidata_qid",
+     "Q5141014"
+    ]
+   ],
+   "description": "The Coffin Stone, also known as the Coffin and the Table Stone, is a large sarsen stone at the foot of Blue Bell Hill near Aylesford in the south-eastern English county of Kent [1]. Two smaller stones lie nearby and another large slab is now located atop it [1]. In the 1830s it was reported that local farmers found human bones near the stone [1]. An archaeological excavation of the site led by Paul Garwood took place in 2008–09; it found that the megalith was placed in its present location only in the 15th or 16th centuries [1]. The archaeologists found no evidence of a chambered long barrow at the location, and suggested that the Coffin Stone might once have stood upright in the vicinity [1]. The antiquarian William Stukeley made note of the Coffin Stone in his posthumously published 1776 work Itinerarium Curiosum [1].",
+   "card": "The Coffin Stone, a sarsen slab 4.42 metres long, lies near Aylesford. Farmers reportedly found human bones by it in the 1830s, yet it was placed here only in the 15th or 16th centuries."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "9a4ccc75",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 4500 v. Chr.; proposal: Bronzezeit; why it was not written before: das einzige Fachurteil über diesen Stein (Weatherhill, „wahrscheinlich Bronzezeit“) liegt nur als Zitat in einem Forum vor",
+  "value_to_write": -3000,
+  "page_now": {
+   "name": "Tolvan Holed Stone",
+   "country": "England",
+   "type": "Megalithic stones",
+   "start": -4500,
+   "period": "4500 - 3000 BC",
+   "lat": 50.10526547802499,
+   "lon": -5.209001274026521,
+   "source_url": "https://en.wikipedia.org/wiki/Tolvan_holed_stone",
+   "ids": [
+    [
+     "enwiki_title",
+     "Tolvan holed stone"
+    ],
+    [
+     "wikidata_qid",
+     "Q2439441"
+    ]
+   ],
+   "description": "The Tolvan holed stone is a large triangular-shaped standing stone [1]. It measures 2.3 m high, 2.3 m wide at the base, and is 0.3 m thick [1]. Near the base of the monument is a circular hole, approximately 43 cm in diameter [1]. The standing stone is located about 800 m north of the village of Gweek in Cornwall, England, behind the farmhouse at Tolvan Cross [1]. The Tolvan stone is the largest holed stone in Cornwall [1]. \"Tolvan\" originated from the term, toll-ven meaning holed stone in Cornish [1]. The Tolvan holed stone is mentioned in historical records in Cornwall in 1649, and is referred to as the \"Main-toll great stone\" [1].",
+   "card": "A circular hole about 43 cm across sits near the base of a triangular standing stone. The stone stands 2.3 m high, and its name comes from a Cornish term for a stone with a hole."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "b3b5da82",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 4501 v. Chr.; proposal: ohne Beginn; why it was not written before: das Tourismusregister sagt nur „vor den Inka und Inka“; für einen Beginn vor 4500 v. Chr. gibt es keine Quelle",
+  "value_to_write": null,
+  "page_now": {
+   "name": "Llamuqa",
+   "country": "Peru",
+   "type": "Natural feature",
+   "start": -4501,
+   "period": "< 4500 BC",
+   "lat": -15.087964997786854,
+   "lon": -72.83686731770163,
+   "source_url": "https://en.wikipedia.org/wiki/Llamuqa",
+   "ids": [
+    [
+     "enwiki_title",
+     "Llamuqa"
+    ],
+    [
+     "wikidata_qid",
+     "Q16242532"
+    ]
+   ],
+   "description": "Llamuqa, also spelled Llamoja, is a mountain with archaeological remains in the Huaynacotas District of Peru's Arequipa Region [1]. The people of Huaynacotas venerate the mountain as their apu [1] [2]. On the bare red summit stands a circular building with dry-stone walls and stone seats inside, known locally as Unanchakuy [2]. The summit building is presumed to have been a shrine, perhaps used for offerings to the mountains, and is believed to be of pre-Inca and Inca origin [2]. Older inhabitants of Huaynacotas say that Llamuqa was once a guardian volcano, now extinct [2].",
+   "card": "The people of Huaynacotas venerate this mountain as their apu. On its bare red summit stands a circular building with stone seats inside, presumed to have been a shrine."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "9aab078b",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: ohne Beginn; proposal: rund 50 v. Chr.; why it was not written before: drei Fachaufsätze sagen „vor etwa 2000 Jahren“, die nationale Denkmalliste nennt Song bis Qing",
+  "value_to_write": -50,
+  "page_now": {
+   "name": "Longyou Grottoes",
+   "country": "China",
+   "type": "Cave Structures",
+   "start": null,
+   "period": "Undated",
+   "lat": 29.065289331925786,
+   "lon": 119.19105606016973,
+   "source_url": "https://en.wikipedia.org/wiki/Longyou_Caves",
+   "ids": [
+    [
+     "enwiki_title",
+     "Longyou Caves"
+    ],
+    [
+     "wikidata_qid",
+     "Q16894311"
+    ]
+   ],
+   "description": "The Longyou Caves, also called the Xiaonanhai Stone Chambers, are a group of 24 artificial sandstone caverns located at Fenghuang Hill, near the village of Shiyan Beicun on the Qu River in Longyou County, Quzhou City, Zhejiang Province [1]. In June 1992, four farmers in Longyou found the caves when they drained the water of five small ponds in their village [1]. The ponds turned out to be five large manmade caverns [1]. Further investigation revealed 19 more caverns nearby [1]. The caves are very large for human-made excavations: The average floor area of each cave is over 1,000 m2, with ceiling heights of up to 30 m, and the total area covered in excess of 30,000 m2 [1].",
+   "card": "In June 1992, four farmers drained five small ponds and found them to be large manmade caverns: the Longyou Grottoes, 24 sandstone chambers with ceilings up to 30 m high."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "89dd3a0c",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 1500 v. Chr.; proposal: rund 1650 v. Chr.; why it was not written before: der deutsche Artikel datiert die ältesten Schichten auf etwa 1650 v. Chr. und nennt nebenbei kupferzeitliche Siedlungen; der Aufsatz der Ausgräber lässt unser Programm nicht zu",
+  "value_to_write": -1650,
+  "page_now": {
+   "name": "Motya",
+   "country": "Italy",
+   "type": "City/town/settlement",
+   "start": -1500,
+   "period": "1500 - 500 BC",
+   "lat": 37.86850266366435,
+   "lon": 12.468600367650918,
+   "source_url": "https://en.wikipedia.org/wiki/Motya",
+   "ids": [
+    [
+     "enwiki_title",
+     "Motya"
+    ],
+    [
+     "wikidata_qid",
+     "Q962184"
+    ]
+   ],
+   "description": "Motya was an ancient Phoenician city on the island of San Pantaleo, in the Stagnone lagoon off the west coast of Sicily, Italy [1] [2]. A causeway linked the island to the mainland in antiquity, and much of the city wall can still be seen [1]. The tophet held the cremated remains of children, possibly sacrificed to Tanit or Baal Hammon, though that is not fully proven [1]. After Dionysius I of Syracuse had taken the city, the Carthaginian general Himilcon won it back, but founded a new city at Lilybaeum and moved the few remaining inhabitants there [1]. The marble statue called the Motya Charioteer was found in an area that heaps of rubble had covered after the city's destruction [1] [2].",
+   "card": "On San Pantaleo Island in the Stagnone Lagoon, the port-city of Motya kept an artificial lake, the cothon, that long puzzled archaeologists. It is known, too, for its marble Charioteer."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "8fc0c418",
+  "change": "start of the site (negative = BC, null = Undated)",
+  "approved_by_owner": "stored: 1500 v. Chr.; proposal: 1. Jahrhundert v. Chr.; why it was not written before: ältester datierter Fund im Ort ist die Villa von Barenys; die iberische Siedlung La Cella (4. Jahrhundert v. Chr.) lag auf dem Kap daneben",
+  "value_to_write": -100,
+  "page_now": {
+   "name": "Salou",
+   "country": "Spain",
+   "type": "City/town/settlement",
+   "start": -1500,
+   "period": "1500 - 500 BC",
+   "lat": 41.07723451388888,
+   "lon": 1.1439892678074344,
+   "source_url": "https://en.wikipedia.org/wiki/Salou",
+   "ids": [
+    [
+     "enwiki_title",
+     "Salou"
+    ],
+    [
+     "wikidata_qid",
+     "Q662789"
+    ]
+   ],
+   "description": "Salou is a coastal town on the Costa Daurada near Tarragona in Catalonia, Spain [1]. Tradition identifies Salou with Salauris, a town mentioned in the Ora Maritima of Avienus, but no find confirms that Salauris existed [2]. No find has located an Iberian or Roman settlement in the urban centre of Salou either [2]. In a newer district of the town, the remains of the Roman villa of Barenys include a large pottery with a round kiln [3]. FestaCatalunya dates the Barenys remains from the late 1st century BC to the mid-2nd century AD [3]. The Barenys potters made roof tiles, loom weights and other ceramics for daily work [3]. In the Middle Ages the fleet of King James I of Aragon set out from Salou to conquer Mallorca [1] [2].",
+   "card": "A king's fleet set out from this coastal town in the Middle Ages to conquer Mallorca. Far older are the remains of a Roman villa, which include a pottery with a round kiln."
+  },
+  "cited_pages": null
+ }
+]

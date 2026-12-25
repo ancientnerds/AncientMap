@@ -1,0 +1,605 @@
+[
+ {
+  "site_id": "bdd92d68-2715-4dfe-a956-e2f3a5b77465",
+  "page": {
+   "name": "La Milpa",
+   "country": "Belize",
+   "lat": 17.8354,
+   "lon": -89.0511,
+   "type": "City/town/settlement",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "source_url": "https://en.wikipedia.org/wiki/La_Milpa",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "La Milpa is an archaeological site and an ancient Maya city within the Three River region of Northwest Belize bordering Mexico and Guatemala [1]. La Milpa is located between the sites of Rio Azul and Lamanai [1]. Following Caracol and Lamanai, La Milpa is the third largest site in Belize with the Main Plaza alone covering 18,000 square meters, making it one of the largest in the entire Maya region [1]. At La Milpa during the mid-8th century, there was a steep upward climb in the construction of monumental architecture and the dedication of stelae [1]. The site of La Milpa was occupied from the Pre-classic and Early Classic into the Late and Terminal Classic [1]. La Milpa had intensive agriculture as indicated by extensive terraces [1].",
+   "card": "Amid farming terraces in northwest Belize lies La Milpa, a Maya city whose Main Plaza alone covers 18,000 square meters. In the mid-8th century, its monuments and stelae multiplied.",
+   "ids": [
+    [
+     "enwiki_title",
+     "La Milpa"
+    ],
+    [
+     "wikidata_qid",
+     "Q6463877"
+    ]
+   ],
+   "names": [
+    [
+     "La Milpa",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 17.78352587989864,
+    "is": 17.8354
+   },
+   "lon": {
+    "was": -88.94994497774996,
+    "is": -89.0511
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-1 (claude-opus-5-6), verdict write",
+    "url": "https://www.geonames.org/search.html?q=la+milpa&country=BZ",
+    "quote": "La Milpa BZ S ANS Archaeological/prehistoric site Orange Walk District 04, Belize elev. ca. 172 m America/Belize N 17°49′16″, W 89°03′21″"
+   }
+  ]
+ },
+ {
+  "site_id": "be5e8af5-aaee-4119-9572-a66ee691f455",
+  "page": {
+   "name": "Devil's Lair",
+   "country": "Australia",
+   "lat": -34.15,
+   "lon": 115.07,
+   "type": "Cave Structures",
+   "start": -46050,
+   "period": "< 4500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Devil%27s_Lair",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Devil's Lair is a single-chamber cave with a floor area of around 200 square metres that formed in a Quaternary dune limestone of the Leeuwin–Naturaliste Ridge, 5 kilometres from the modern coastline of Western Australia [1]. Archaeological evidence for intermittent human occupation extends down about 350 centimetres to layer 30, with hearths, bone, and stone artefacts found throughout [1]. The site is named for the remains of the locally extinct Sarcophilus harrisii (Tasmanian devil), uncovered there [1]. Devil's Lair is important as one of the earliest sites of human occupation in Australia [1]. The site boasts a rich history, occupation of the site dating back to more than 40,000 years ago [1]. Excavations at Devil's Lair have yielded early human ornaments in the form of three ground bone beads dating to 19,000–12,700 years BP [1]. These beads were made from the limb-bones of macropods and were manufactured by cutting the bone shafts into short segments and grinding them smooth on abrasive stone [1].",
+   "card": "Named for the Tasmanian devil remains found inside, Devil's Lair is a limestone cave in Western Australia whose occupation dates back more than 40,000 years, with hearths and bone beads.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Devil's Lair"
+    ],
+    [
+     "wikidata_qid",
+     "Q5267180"
+    ]
+   ],
+   "names": [
+    [
+     "Devil's Lair",
+     "label"
+    ],
+    [
+     "Cau del Diable (Austràlia)",
+     "wikidata_alias"
+    ],
+    [
+     "grotte du Diable",
+     "wikidata_alias"
+    ],
+    [
+     "مغارة الشيطان",
+     "wikidata_alias"
+    ],
+    [
+     "عرين الشيطان",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": -34.06734330963242,
+    "is": -34.15
+   },
+   "lon": {
+    "was": 115.10651706747961,
+    "is": 115.07
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-4 (claude-opus-5-6), verdict write",
+    "url": "http://museum.wa.gov.au/sites/default/files/33,000%20YEAR%20OLD%20STONE%20AND%20BONE%20ARTIFACTS%20FROM%20DEVIL'S%20LAIR,%20WESTERN%20%20AUSTRALIA_0.pdf",
+    "quote": "which since 1970 have been centred on the cave of Devil's Lair (30°9' S. 115°4' E)"
+   }
+  ]
+ },
+ {
+  "site_id": "bebf0066-1786-4e65-baba-84e7b8fbf59e",
+  "page": {
+   "name": "Itá Letra Petroglyphs",
+   "country": "Paraguay",
+   "lat": -25.830759,
+   "lon": -56.289194,
+   "type": "Petroglyphs",
+   "start": -3250,
+   "period": "4500 - 3000 BC",
+   "source_url": "https://www.ancient-code.com/ita-letra-the-ancient-indecipherable-petroglyphs-of-south-america",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Itá Letra is a rock art site with engraved stone surfaces in the Ybytyruzú hills near Villarrica, in the Guairá department of Paraguay [1] [2]. The engravings of Itá Letra are read as animal tracks, constellations and references to female fertility [2]. Paraguay's Secretaría Nacional de Cultura places the rock art between 5,200 and 350 years before present, based on radiocarbon and thermoluminescence analyses [1]. Stone projectile points, scrapers and flakes are among the material collected in the course of the dating work [1]. In 2018 the Secretaría Nacional de Cultura declared Itá Letra part of the national cultural heritage [1].",
+   "card": "Rock engravings in the Ybytyruzú hills are read as animal tracks, constellations and references to female fertility. The rock art is dated between 5,200 and 350 years before present.",
+   "ids": null,
+   "names": [
+    [
+     "Itá Letra Petroglyphs",
+     "label"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -5000,
+    "is": -3250
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-3 (claude-opus-5-6), verdict write",
+    "url": "https://www.ip.gov.py/ip/2020/10/14/ante-actos-vandalicos-en-ita-letra-preven-la-puesta-en-valor-y-proteccion-del-sitio-rupestre/",
+    "quote": "Ita Letra es un sitio arqueológico que alberga uno de los más importantes registros de arte rupestre del Paraguay, datados entre 5.200 – 350 A.P. (Antes de presente)"
+   }
+  ]
+ },
+ {
+  "site_id": "c2b44932-6d84-476e-899c-02c744fcadd8",
+  "page": {
+   "name": "Giant's Grave, Cumbria",
+   "country": "England",
+   "lat": 54.21846170808956,
+   "lon": -3.326319273777375,
+   "type": "Megalithic stones",
+   "start": -3000,
+   "period": "3000 - 1500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Giant%27s_Grave,_Cumbria",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/c2b44932/hero.webp",
+   "description": "Giant's Grave is a pair of standing stones near Kirksanton, at the foot of Black Combe in Cumbria, England [1] [2]. Both stones are slim and shaped like blades, one of them taller than the other [2]. The pair at Giant's Grave probably dates from the Bronze Age [2]. Both stones bear prehistoric rock art, described either as simple cup marks or as cup and ring marks [1] [2]. According to an old report, the stones originally belonged to a burial mound that has since disappeared [2]. The Lacra stone circles lie on the lower hills to the east of Giant's Grave [2].",
+   "card": "Giant's Grave is a pair of standing stones at the foot of Black Combe in Cumbria. The stones are in a field near a road, close to a level crossing.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Giant's Grave, Cumbria"
+    ],
+    [
+     "wikidata_qid",
+     "Q15221652"
+    ]
+   ],
+   "names": [
+    [
+     "Giant's Grave, Cumbria",
+     "label"
+    ],
+    [
+     "Giant’s Grave",
+     "wikidata_alias"
+    ],
+    [
+     "Giant’s Grave (Cumbria)",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "period_start": {
+    "was": -4500,
+    "is": -3000
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader start-1 (claude-opus-5-6), verdict write",
+    "url": "http://www.stone-circles.org.uk/stone/giantsgrave.htm",
+    "quote": "These two slim blade-like stones, probably of Bronze Age date, stand in the shadow of the ominous and looming Black Combe hill to the north"
+   }
+  ]
+ },
+ {
+  "site_id": "c5b89e54-5127-4500-b6b4-e63f35efdc8d",
+  "page": {
+   "name": "Machu Pirqa",
+   "country": "Peru",
+   "lat": -6.3708,
+   "lon": -77.8838,
+   "type": "City/town/settlement",
+   "start": 1100,
+   "period": "1000 - 1500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Machu_Pirqa",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Machu Pirqa, also spelled Machupirca, is an archaeological site in the Magdalena District of Chachapoyas Province, in the Amazonas Region of Peru [1] [2]. The ruins belong to the Chachapoyas culture and stand on the left bank of the Condechaca, a river that flows into the Utcubamba [1] [2]. The masonry consists of finely dressed limestone bonded with mud mortar [2]. In Quechua, as recorded in the dictionary of Teofilo Laime Ajacopa, machu means old and pirqa means wall, so that the name can be read as 'old wall' [1] [2].",
+   "card": "On the left bank of the Condechaca, a tributary of the Utcubamba, about 1,900 metres up, lies Machu Pirqa, a Chachapoyas culture site built in finely dressed limestone and mud mortar.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Machu Pirqa"
+    ],
+    [
+     "wikidata_qid",
+     "Q17077473"
+    ]
+   ],
+   "names": [
+    [
+     "Machu Pirqa",
+     "label"
+    ],
+    [
+     "Machu pirca",
+     "wikidata_alias"
+    ],
+    [
+     "Machupirca",
+     "wikidata_alias"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": -6.33679739126575,
+    "is": -6.3708
+   },
+   "lon": {
+    "was": -77.91295708906874,
+    "is": -77.8838
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-1 (claude-opus-5-6), verdict write",
+    "url": "https://www.geonames.org/search.html?q=condechaca&country=PE",
+    "quote": "Condechaca PE L LCTY Locality Chachapoyas Province 0101, Amazonas 01, Peru elev. ca. 1933 m America/Lima S 6°21′27″, W 77°54′39″"
+   }
+  ]
+ },
+ {
+  "site_id": "c74cd952-80cb-41e0-831b-475a738d890d",
+  "page": {
+   "name": "Nettleton Shrub",
+   "country": "England",
+   "lat": 51.491214,
+   "lon": -2.257052,
+   "type": "City/town/settlement",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "source_url": "https://www.roman-britain.co.uk/places/nettleton/",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/c74cd952/WP 20140413 17 26 59 Pro.webp",
+   "description": "Nettleton Shrub is a settlement with a shrine of Apollo beside the Fosse Way, in the Cotswold hills of Wiltshire, England [1] [2]. A small circular shrine of Apollo stood on a knoll above the Broadmead Brook, and in the first half of the 3rd century an octagonal podium was built around it [1] [3]. After fire destroyed the circular shrine in the 3rd century, an octagonal shrine replaced it on the same podium [1] [3]. W. J. Wedlake places a shop and a priest's house within the shrine's precinct, and a large hostelry for pilgrims nearby [1]. In the 4th century bronze and pewter were worked in the settlement [1] [3].",
+   "card": "Fire destroyed a small round shrine of Apollo, and an octagonal one replaced it. One writer places a large pilgrims' inn nearby, and in the 4th century bronze and pewter were worked here.",
+   "ids": [
+    [
+     "wikidata_qid",
+     "Q17663217"
+    ]
+   ],
+   "names": [
+    [
+     "Nettleton, Wiltshire",
+     "alias"
+    ],
+    [
+     "Nettleton",
+     "wikidata_alias"
+    ],
+    [
+     "Nettleton (Wiltshire)",
+     "wikidata_alias"
+    ],
+    [
+     "Nettleton (distrikt)",
+     "wikidata_alias"
+    ],
+    [
+     "Nettleton Shrub",
+     "wikidata_alias"
+    ],
+    [
+     "Nettleton (distrito)",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "name": {
+    "was": "Nettleton, Wiltshire",
+    "is": "Nettleton Shrub"
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader names (claude-opus-5-6), verdict write",
+    "url": "https://en.wikipedia.org/wiki/Cunomaglus",
+    "quote": "A temple at Nettleton Shrub in Wiltshire was dedicated to Apollo Cunomaglus"
+   }
+  ]
+ },
+ {
+  "site_id": "ca8a1e9e-20ee-45a2-8e4b-e2519f94605e",
+  "page": {
+   "name": "Danube - Iller - Rhine Limes",
+   "country": "Germany",
+   "lat": 47.6982,
+   "lon": 10.0672,
+   "type": "Fortification",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "source_url": "https://en.wikipedia.org/wiki/Danube%E2%80%93Iller%E2%80%93Rhine_Limes",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/ca8a1e9e/Konstanz_RoemerTurm.webp",
+   "description": "The Danube–Iller–Rhine Limes was a defensive system of the Roman Empire along the rivers Danube, Iller and Rhine [1]. In the narrower sense the name covers only the fortifications between Lake Constance and the Danube; in the broader sense it also takes in those on the High Rhine, the Upper Rhine as far as Bingen and the Upper Danube [1]. Frontier troops withdrew behind the rivers when the older Upper Germanic-Rhaetian Limes was abandoned [1]. Many small fortresses kept watch over the border and deterred plundering, but were not meant to stop major attacks [1]. Late Roman frontier defence also relied on strikes into the tribal areas and on alliances with Germanic princes [1].",
+   "card": "Late Roman defences along the Rhine, Iller and Danube, begun circa 290 AD after Alamannic raids. Their small fortresses were to watch the border and deter raiders, not repel major attacks.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Danube–Iller–Rhine Limes"
+    ],
+    [
+     "wikidata_qid",
+     "Q1240786"
+    ]
+   ],
+   "names": [
+    [
+     "Danube - Iller - Rhine Limes",
+     "label"
+    ],
+    [
+     "Donau-Iller-Rhein-Limes",
+     "wikidata_alias"
+    ],
+    [
+     "Limes Danube-Iller-Rhin",
+     "wikidata_alias"
+    ],
+    [
+     "Rheinlimes",
+     "wikidata_alias"
+    ],
+    [
+     "Дунай-Іллер-Рейнський лімес",
+     "wikidata_alias"
+    ],
+    [
+     "Дунай-Иллер-Рейнский лимес",
+     "wikidata_alias"
+    ],
+    [
+     "Danube–Iller–Rhine Limes",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 47.68043107037653,
+    "is": 47.6982
+   },
+   "lon": {
+    "was": 8.616056063890266,
+    "is": 10.0672
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-2 (claude-opus-5-6), verdict write",
+    "url": "https://de.wikipedia.org/wiki/Kastell_Isny",
+    "quote": "47° 41′ 53,3″ N, 10° 4′ 2″ O"
+   }
+  ]
+ },
+ {
+  "site_id": "cc775c2a-7c42-4cb9-a9ac-0bc6e3fbc0ec",
+  "page": {
+   "name": "Nebi Samuel National Park",
+   "country": "Palestine",
+   "lat": 31.833021320823406,
+   "lon": 35.18161680619667,
+   "type": "Tomb",
+   "start": -1500,
+   "period": "1500 - 500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Tomb_of_Samuel",
+   "scope": null,
+   "parent": null,
+   "thumb": "/data/images/wiki/cc775c2a/NebiSamuel2.webp",
+   "description": "Nebi Samuel is a hilltop holy place and archaeological site in the West Bank, northwest of Jerusalem [1] [2]. The hill overlooks the main road from the Coastal Plain to Jerusalem and has had strategic importance since ancient times [2]. Tradition holds Nebi Samuel to be the burial place of the biblical prophet Samuel, whose purported tomb lies in an underground chamber now used as a synagogue [1]. The excavator Yitzhak Magen reports Iron Age remains and a destruction by fire at the end of the First Temple period [1] [2]. A monastery in Samuel's honour stood on the hill in Byzantine times, and excavated jar handles bear its name in Arabic [1] [2]. A fortress was built on the hill in the Crusader period, and the present building is a mosque [1].",
+   "card": "Tradition holds the hilltop of Nebi Samuel to be the burial place of the prophet Samuel. The present building is a mosque, and the underground chamber of the purported tomb is a synagogue.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Tomb of Samuel"
+    ],
+    [
+     "wikidata_qid",
+     "Q2907254"
+    ]
+   ],
+   "names": [
+    [
+     "Nebi Samuel National Park",
+     "label"
+    ],
+    [
+     "Hrobka Samuela",
+     "wikidata_alias"
+    ],
+    [
+     "Nabi Šmu'el",
+     "wikidata_alias"
+    ],
+    [
+     "Nebi Samu'el",
+     "wikidata_alias"
+    ],
+    [
+     "Národní park Nebi Samu'el",
+     "wikidata_alias"
+    ],
+    [
+     "Park Narodowy Nabi Samuil",
+     "wikidata_alias"
+    ],
+    [
+     "Samuel'in Kabri",
+     "wikidata_alias"
+    ],
+    [
+     "Tomb of Samuel",
+     "wikidata_alias"
+    ],
+    [
+     "Tomba de Samuel",
+     "wikidata_alias"
+    ],
+    [
+     "Tumba de Samuel",
+     "wikidata_alias"
+    ],
+    [
+     "א-נבי סמואל",
+     "wikidata_alias"
+    ],
+    [
+     "נבי סמואל",
+     "wikidata_alias"
+    ],
+    [
+     "נבי צמויל",
+     "wikidata_alias"
+    ],
+    [
+     "קבר שמואל",
+     "wikidata_alias"
+    ],
+    [
+     "קבר שמואל הנביא",
+     "wikidata_alias"
+    ],
+    [
+     "قبر النبي صموئيل",
+     "wikidata_alias"
+    ],
+    [
+     "مقبرہ سموئیل",
+     "wikidata_alias"
+    ],
+    [
+     "शमूएल का मक़बरा",
+     "wikidata_alias"
+    ],
+    [
+     "சாமுவேலின் கல்லறை",
+     "wikidata_alias"
+    ],
+    [
+     "قبر النبى صموئيل",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "country": {
+    "was": "Israel",
+    "is": "Palestine"
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader names (claude-opus-5-6), verdict write",
+    "url": "https://en.wikipedia.org/wiki/Nabi_Samwil",
+    "quote": "is a Palestinian village in the Quds Governorate of the State of Palestine, located in the West Bank (Area C), four kilometers north of Jerusalem. The village is built up around the Mosque of Nabi Samwil, containing the Tomb of Samuel"
+   }
+  ]
+ },
+ {
+  "site_id": "cde70126-4a96-4d67-aba4-bd453c55f78e",
+  "page": {
+   "name": "Fushan Archaeological Site",
+   "country": "Taiwan",
+   "lat": 22.8263,
+   "lon": 121.1852,
+   "type": "Archaeological site",
+   "start": -1750,
+   "period": "3000 - 1500 BC",
+   "source_url": "https://en.wikipedia.org/wiki/Fushan_(archaeological_site)",
+   "scope": null,
+   "parent": null,
+   "thumb": null,
+   "description": "Fushan Archaeological Site is a former settlement in Fushan Village, Beinan Township, Taitung County, Taiwan [1] [2]. The settlement stood on a marine terrace on the north side of a small stream [2]. Professor Huang Shih-chiang of National Taiwan University recorded the site in 1989 and led a small dig [2] [3]. Excavators found a single cultural layer, belonging to the Fushan Culture of the middle Neolithic [2] [3]. Pottery from the site is mainly cord-marked, plain or painted, with motifs such as bars, dots and wide bands [2] [3]. Other finds are stone axes and hoes for farming and felling trees, and a few jade ornaments [1] [2]. Fishing and hunting gear is very plentiful at Fushan, which was very probably a fishing village [2].",
+   "card": "One site became two in 1997, when a survey project divided this Neolithic place. The parts are called the First and the Second Site, and an entire culture is named after the whole.",
+   "ids": [
+    [
+     "enwiki_title",
+     "Fushan (archaeological site)"
+    ],
+    [
+     "wikidata_qid",
+     "Q110106780"
+    ]
+   ],
+   "names": [
+    [
+     "Fushan Archaeological Site",
+     "label"
+    ],
+    [
+     "Fushan",
+     "wikidata_alias"
+    ],
+    [
+     "富山遺址",
+     "wikidata_alias"
+    ],
+    [
+     "Fushan (archaeological site)",
+     "wikipedia_title"
+    ]
+   ],
+   "period_end": null
+  },
+  "changed": {
+   "lat": {
+    "was": 22.744179407181235,
+    "is": 22.8263
+   },
+   "lon": {
+    "was": 121.01135049331138,
+    "is": 121.1852
+   }
+  },
+  "evidence_used": [
+   {
+    "source": "second reader point-3 (claude-opus-5-6), verdict write_better",
+    "url": "https://file.moc.gov.tw/001/Upload/497/relfile/11903/220651/6fa4ec88-9f71-4aa8-8eaa-b3d7bfa794c3.pdf",
+    "quote": "P20 E269009.221m×N2525058.790m 22°49'34.61\"N; 121°11'06.71\"E 31.23m"
+   }
+  ]
+ }
+]

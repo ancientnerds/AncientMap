@@ -1,0 +1,245 @@
+[
+ {
+  "site_id": "0e627b04",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 35,2335 / 25,1667; proposal: 35,2163 / 25,1514; distance 2,4 km",
+  "value_to_write": "35,2163 / 25,1514",
+  "page_now": {
+   "name": "Lakkos",
+   "country": "Greece",
+   "type": "Archaeological site",
+   "start": null,
+   "period": "Undated",
+   "lat": 35.23352606761482,
+   "lon": 25.166731069381616,
+   "source_url": "https://es.wikipedia.org/wiki/Lakkos",
+   "ids": null,
+   "description": "Lakkos is an archaeological site south of Mount Juktas, near the village of Karnari on the Greek island of Crete [1]. A Minoan settlement stood at Lakkos, a short way south of Archanes [2]. Finds from the site include a small bronze figure of a bull and a bronze chisel [1] [2]. A chance discovery at Lakkos brought to light a stone cinerary urn holding burnt bones, along with a decorated amphora, iron swords, and spears of bronze and iron [1]. Yannis Sakellarakis later made a trial excavation at Lakkos and found fragments of more stone urns for cremated remains [1].",
+   "card": "Minoan settlement just south of Archanes on Crete. A small bronze bull and a chisel of the Late Minoan III period from this place were taken to the Heraklion museum in 1957."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "a7e18bef",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 45,1335 / 20,0667; proposal: 45,1697 / 20,0797; distance 4 km",
+  "value_to_write": "45,1697 / 20,0797",
+  "page_now": {
+   "name": "Kalakača Archaeological Site, Beška",
+   "country": "Serbia",
+   "type": "City/town/settlement",
+   "start": -900,
+   "period": "1500 - 500 BC",
+   "lat": 45.13352248969759,
+   "lon": 20.06665596802014,
+   "source_url": "https://en.wikipedia.org/wiki/Be%C5%A1ka",
+   "ids": [
+    [
+     "enwiki_title",
+     "Beška"
+    ],
+    [
+     "wikidata_qid",
+     "Q585973"
+    ]
+   ],
+   "description": "Kalakača is an archaeological site near Beška village in Syrmia, Serbia [1] [2].",
+   "card": "An archaeological site on the right bank of the Danube, about 4 km northeast of Beška. Its finds include early Bosut culture material of the 9th century BC with traits of the Gava culture."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "be5e8af5",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: −34,0673 / 115,1065; proposal: −34,15 / 115,07; distance 10 km",
+  "value_to_write": "−34,15 / 115,07",
+  "page_now": {
+   "name": "Devil's Lair",
+   "country": "Australia",
+   "type": "Cave Structures",
+   "start": -46050,
+   "period": "< 4500 BC",
+   "lat": -34.06734330963242,
+   "lon": 115.10651706747961,
+   "source_url": "https://en.wikipedia.org/wiki/Devil%27s_Lair",
+   "ids": [
+    [
+     "enwiki_title",
+     "Devil's Lair"
+    ],
+    [
+     "wikidata_qid",
+     "Q5267180"
+    ]
+   ],
+   "description": "Devil's Lair is a single-chamber cave with a floor area of around 200 square metres that formed in a Quaternary dune limestone of the Leeuwin–Naturaliste Ridge, 5 kilometres from the modern coastline of Western Australia [1]. Archaeological evidence for intermittent human occupation extends down about 350 centimetres to layer 30, with hearths, bone, and stone artefacts found throughout [1]. The site is named for the remains of the locally extinct Sarcophilus harrisii (Tasmanian devil), uncovered there [1]. Devil's Lair is important as one of the earliest sites of human occupation in Australia [1]. The site boasts a rich history, occupation of the site dating back to more than 40,000 years ago [1]. Excavations at Devil's Lair have yielded early human ornaments in the form of three ground bone beads dating to 19,000–12,700 years BP [1]. These beads were made from the limb-bones of macropods and were manufactured by cutting the bone shafts into short segments and grinding them smooth on abrasive stone [1].",
+   "card": "Named for the Tasmanian devil remains found inside, Devil's Lair is a limestone cave in Western Australia whose occupation dates back more than 40,000 years, with hearths and bone beads."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "57fdae55",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 48,3768 / 25,7503; proposal: 48,3878 / 25,7408; distance 1,4 km",
+  "value_to_write": "48,3878 / 25,7408",
+  "page_now": {
+   "name": "Shypyntsi",
+   "country": "Ukraine",
+   "type": "City/town/settlement",
+   "start": -5000,
+   "period": "< 4500 BC",
+   "lat": 48.376809199512955,
+   "lon": 25.750288525873092,
+   "source_url": "https://en.wikipedia.org/wiki/Shypyntsi",
+   "ids": [
+    [
+     "enwiki_title",
+     "Shypyntsi"
+    ],
+    [
+     "wikidata_qid",
+     "Q2090245"
+    ]
+   ],
+   "description": "Shypyntsi is a village in Chernivtsi Oblast, Ukraine, on the left bank of the Prut River, with the ruins of an ancient settlement to its north [1]. The ruins belong to the Cucuteni-Trypillia culture, whose settled farming communities lived during the Copper Age in what are now Romania, Moldova and Ukraine [1] [2]. Archaeologists who dug at the settlement, among them F. Volkov, O. Kandyba and Tatiana Passek, found houses, earthenware and pottery sherds [1]. Kandyba published pictures of the finely decorated pottery from Shypyntsi [1]. A clay figurine wearing a corded skirt, dated to the Neolithic, was also found on the village's land [3]. Museums in Chernivtsi and Vienna hold finds from the Shypyntsi ruins [1].",
+   "card": "Houses and finely decorated pottery were found at Shypyntsi, a Cucuteni-Trypillian settlement in Ukraine. The land of the village also yielded a clay figurine wearing a corded skirt."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "03fdf67f",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 48,6835 / 30,3489 (Dorf); proposal: 48,6591 / 30,3601 (Fundliste „From Ros to Prut“); distance 2,8 km",
+  "value_to_write": "48,6591 / 30,3601 (Fundliste „From Ros to Prut“)",
+  "page_now": {
+   "name": "Sushkivka",
+   "country": "Ukraine",
+   "type": "City/town/settlement",
+   "start": -4500,
+   "period": "4500 - 3000 BC",
+   "lat": 48.68346288921235,
+   "lon": 30.348878539383023,
+   "source_url": "https://uk.wikipedia.org/wiki/%D0%A1%D1%83%D1%88%D0%BA%D1%96%D0%B2%D1%81%D1%8C%D0%BA%D0%B5_%D0%BF%D0%BE%D1%81%D0%B5%D0%BB%D0%B5%D0%BD%D0%BD%D1%8F",
+   "ids": null,
+   "description": "Sushkivka is a settlement of the Trypillia culture near the village of that name in the Uman district of Cherkasy region, Ukraine [1] [2]. According to the National Museum of the History of Ukraine, Valeria Kozlovska led her first independent dig near Sushkivka in summer 1916 and examined remains of dwellings [1] [2]. The dwellings stood above ground and had clay floors, ovens and structures for cult use [1]. Clay house models from Sushkivka show the inside of a Trypillia home, though their purpose is still debated [1] [2]. Many figurines of people and animals were found, among them bulls, rams, goats and even horses [2]. The National Museum of the History of Ukraine dates exhibited finds from the site to 3600–3200 BC [2].",
+   "card": "A Cucuteni-Trypillia mega-settlement dating to approximately 3600-3200 BC. Covering about 100 hectares, it was among the largest settlements in Chalcolithic Europe."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "fa63f634",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 36,9240 / 22,6650; proposal: 37,085 / 22,420 (Hügel in Sparta, ungefähr); distance 28 km",
+  "value_to_write": "37,085 / 22,420 (Hügel in Sparta, ungefähr)",
+  "page_now": {
+   "name": "Klaraki",
+   "country": "Greece",
+   "type": "Fort",
+   "start": null,
+   "period": "Undated",
+   "lat": 36.9239865218214,
+   "lon": 22.66501347847959,
+   "source_url": "https://en.wikipedia.org/wiki/Klaraki",
+   "ids": [
+    [
+     "enwiki_title",
+     "Klaraki"
+    ],
+    [
+     "wikidata_qid",
+     "Q85774673"
+    ]
+   ],
+   "description": "Klaraki is a hill with an archaeological site at Sparta, in the region of Laconia in Greece [1] [2]. The ridges of Klaraki run beside the Mousga Stream and adjoin the hill or ridges of Bambakia [1]. The British School at Athens, which excavated at Sparta, identified the walls on Klaraki as part of the ancient city wall because of the many stamped tiles found there [2]. Traces of a tower have also been found on the hill [1] [2]. On Klaraki the natural conglomerate rock was cut to form a base for the wall, whose blocks of poros stand back from the edge of the rock [2].",
+   "card": "On Klaraki, a hill at Sparta beside the ridges of Bambakia, the rock was cut to form a base for a wall. Many stamped tiles found there identified it as part of the ancient city wall."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "46da573c",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 53,1801 / −1,6099; proposal: 52,9381 / −1,5678 (auf der Straße); distance 27 km",
+  "value_to_write": "52,9381 / −1,5678 (auf der Straße)",
+  "page_now": {
+   "name": "The Long Lane, Derbyshire",
+   "country": "England",
+   "type": "Road/avenue/trackway",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "lat": 53.18013499833858,
+   "lon": -1.6099141719904708,
+   "source_url": "https://en.wikipedia.org/wiki/The_Long_Lane_(Derbyshire)",
+   "ids": [
+    [
+     "enwiki_title",
+     "The Long Lane (Derbyshire)"
+    ],
+    [
+     "wikidata_qid",
+     "Q1241217"
+    ]
+   ],
+   "description": "The Long Lane is a Roman road in Derbyshire, England, that ran almost due west from Derby towards Staffordshire [1] [2]. The road linked the Roman settlement at Little Chester in Derby with those at Rocester and Chesterton [2] [3]. The route probably continued beyond Chesterton to Middlewich in Cheshire, which would have connected it with the legionary fortress at Chester [3]. Modern roads mark much of the Roman line, but not its first stretch from Derby as far as Langley Common [3]. At Kirk Langley, archaeologists found a buried section of the road with a metalled surface and parallel drainage ditches [2].",
+   "card": "This Roman road ran almost due west from the fort of Derventio, in the suburbs of modern Derby, to Rocester and Draycott in the Moors. The Long Lane is its medieval and modern name."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "de237c9a",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 27,9838 / 39,8110; proposal: 27,6 / 38,5 (Oase Tayma, ungefähr); distance 136 km",
+  "value_to_write": "27,6 / 38,5 (Oase Tayma, ungefähr)",
+  "page_now": {
+   "name": "Pharaonic Tayma Inscription",
+   "country": "Saudi Arabia",
+   "type": "Inscription",
+   "start": -1192,
+   "period": "1500 - 500 BC",
+   "lat": 27.983774051145332,
+   "lon": 39.8109978161183,
+   "source_url": "https://en.wikipedia.org/wiki/Pharaonic_Tayma_inscription",
+   "ids": [
+    [
+     "enwiki_title",
+     "Pharaonic Tayma inscription"
+    ],
+    [
+     "wikidata_qid",
+     "Q7180697"
+    ]
+   ],
+   "description": "The Pharaonic Tayma inscription is a hieroglyphic rock engraving near the oasis of Tayma in the Tabuk Region of Saudi Arabia [1]. Local archaeologists discovered the engraving northeast of the ancient Nabataean site of Madain Saleh [1]. The hieroglyphs give a pharaoh's names and titles, among them \"Lord of the Two Lands, User-Maat-Ra, beloved of Amun\" and \"Lord of Crowns, Ramesses\" [1]. Ali Ibrahim Al-Ghabban, SCTA vice president for antiquities and museums, assigns the inscription to Ramesses III, a pharaoh of the 20th Dynasty [1]. A similar double cartouche with the name of Ramesses III was found in Sinai, at the watering place of Wadi Abu Ghada on an ancient route between Egypt and Arabia [1].",
+   "card": "A hieroglyphic petroglyph found near Tayma oasis in 2010, the first confirmed hieroglyphic inscription discovered in Saudi Arabia. It lies around 400 km north of Madinah."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "482a2a89",
+  "change": "point (lat, lon)",
+  "approved_by_owner": "stored: 24,9187 / 67,0850; proposal: 24,9370 / 67,1190 (bei der Universität Karatschi, ungefähr); distance 4,0 km",
+  "value_to_write": "24,9370 / 67,1190 (bei der Universität Karatschi, ungefähr)",
+  "page_now": {
+   "name": "Mulri Hills",
+   "country": "Pakistan",
+   "type": "Archaeological site",
+   "start": -4501,
+   "period": "< 4500 BC",
+   "lat": 24.918676429867162,
+   "lon": 67.08501149686796,
+   "source_url": "https://en.wikipedia.org/wiki/Mulri_Hills",
+   "ids": [
+    [
+     "enwiki_title",
+     "Mulri Hills"
+    ],
+    [
+     "wikidata_qid",
+     "Q15982511"
+    ]
+   ],
+   "description": "The Mulri Hills are a group of hills with archaeological sites in Gulshan Town, in the north-eastern part of Karachi, Pakistan [1] [2]. Like the other hills of Karachi, the Mulri Hills are offshoots of the Kirthar Range and carry no vegetation, and between the heights lie wide plains, dry river beds and water channels [1]. A team from Karachi University discovered Late Palaeolithic and Mesolithic sites on the hills facing the university campus [1]. During surface surveys, flint tools were picked out at a number of different spots [1]. The last hunter-gatherers returned to the Mulri Hills again and again and left plentiful traces behind [1].",
+   "card": "The last hunter-gatherers returned again and again to the Mulri Hills in Karachi. Surface surveys picked out flint tools at some twenty different spots on these hills without vegetation."
+  },
+  "cited_pages": null
+ }
+]

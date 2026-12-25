@@ -1,0 +1,10 @@
+[
+ {
+  "site_id": "28e69878-5776-4d87-af27-f63012f95e18",
+  "reason": "One sentence is wrong: 'no human remains have been found in them and they were not used for burial'. German Wikipedia (https://de.wikipedia.org/wiki/Watson_Brake), after the excavation report of Saunders and others in American Antiquity 2005, says that no graves are known at Watson Brake, but that a few scattered human bones lay in the building material of the mounds, which the archaeologists read as older burials disturbed when the earth was dug. Say that no burials are known, and tell the scattered bones; keep the rest of the text as it is unless a page contradicts it."
+ },
+ {
+  "site_id": "6a4cdd7d-42a8-4952-a1b9-7d6bb44f090a",
+  "reason": "The sentence 'Hiram Bingham III visited Quriwayrachina, and Paul Fejos came after him' probably belongs to another place of the same name: Bingham's Ccorihuayrachina is Intipata on the Inca Trail near Machu Picchu, and Fejos dug along that trail (http://andyroscoe.com/peru/guides/IncaTrail-print.pdf). Only the English Wikipedia article puts both men at the site in Anta. Take the sentence out unless a page about the site in Zurite, Anta, states the visit. The site lies in Zurite District near the Inca terraces of Zurite (thesis of the university of Cusco: https://repositorio.unsaac.edu.pe/handle/20.500.12918/3913; guide to Anta: https://peru.viajandox.com/cusco/anta-C68); do not state '4 km north of the terraces', which stands in Wikipedia alone and does not fit the district's border."
+ }
+]

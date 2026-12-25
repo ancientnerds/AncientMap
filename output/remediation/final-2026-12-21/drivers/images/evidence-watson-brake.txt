@@ -1,0 +1,2 @@
+## 28e69878-5776-4d87-af27-f63012f95e18 Watson Brake (new site d57-Q2552689)
+reason: Complete but for a picture: the picture search of the new sites found none of Watson Brake on Wikimedia Commons (GOAL_STATE, entry of 2026-12-23 03:25 UTC). A new site is not shown without one, so it stays hidden until the owner gives a picture or lets it be shown without one.

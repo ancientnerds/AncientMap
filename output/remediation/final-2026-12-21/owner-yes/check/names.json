@@ -1,0 +1,324 @@
+[
+ {
+  "site_id": "c74cd952",
+  "change": "display name",
+  "approved_by_owner": "Name, Punkt und Text meinen die römische Siedlung mit dem Apollo-Heiligtum. Der angezeigte Name ist der des heutigen Dorfs. Die Quellen schreiben „Nettleton Shrub“ oder „Nettleton Scrubb“.; recommendation: in „Nettleton Shrub“ umbenennen",
+  "value_to_write": "in „Nettleton Shrub“ umbenennen",
+  "page_now": {
+   "name": "Nettleton, Wiltshire",
+   "country": "England",
+   "type": "City/town/settlement",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "lat": 51.491214,
+   "lon": -2.257052,
+   "source_url": "https://www.roman-britain.co.uk/places/nettleton/",
+   "ids": [
+    [
+     "wikidata_qid",
+     "Q17663217"
+    ]
+   ],
+   "description": "Nettleton Shrub is a settlement with a shrine of Apollo beside the Fosse Way, in the Cotswold hills of Wiltshire, England [1] [2]. A small circular shrine of Apollo stood on a knoll above the Broadmead Brook, and in the first half of the 3rd century an octagonal podium was built around it [1] [3]. After fire destroyed the circular shrine in the 3rd century, an octagonal shrine replaced it on the same podium [1] [3]. W. J. Wedlake places a shop and a priest's house within the shrine's precinct, and a large hostelry for pilgrims nearby [1]. In the 4th century bronze and pewter were worked in the settlement [1] [3].",
+   "card": "Fire destroyed a small round shrine of Apollo, and an octagonal one replaced it. One writer places a large pilgrims' inn nearby, and in the 4th century bronze and pewter were worked here."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "3f170e16",
+  "change": "display name",
+  "approved_by_owner": "Der Name ist falsch geschrieben: Stadt, Quelle und Text heißen „Apollonia“. Der Ablauf darf einen Namen nur nach einem englischen Fachtext ändern, und für dieses einzelne Gebäude gibt es keinen.; recommendation: in „Apollonia Temple Ruins“ umbenennen",
+  "value_to_write": "in „Apollonia Temple Ruins“ umbenennen",
+  "page_now": {
+   "name": "Appolonia Temple Ruins",
+   "country": "Türkiye",
+   "type": "Temple complex",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "lat": 36.16676530569336,
+   "lon": 29.727806621538996,
+   "source_url": "https://kulturenvanteri.com/asset/apollonia-yapi-kalintisi",
+   "ids": [
+    [
+     "wikidata_qid",
+     "Q135582527"
+    ]
+   ],
+   "description": "Apollonia Yapı Kalıntısı is a ruined ancient religious building, possibly a temple, linked to the Lycian city of Apollonia in the Kaş district of Antalya Province, Türkiye [1] [2]. Apollonia itself stands on a hill, with a walled acropolis at the top [2]. Pillar tombs in the cemetery north of the city show that the settlement was Lycian in origin [2] [3]. In the time of the Lycian League, Apollonia formed a joint community with Simena, Isinda and Aperlai, which led the group [2] [3]. Among the city's other remains are churches, a bath building, cisterns and a small Hellenistic theatre [2] [3].",
+   "card": "A ruined religious building, possibly a temple, linked to the Lycian city of Apollonia. The city stands on a hill with a walled acropolis, and pillar tombs show its Lycian origin."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "0fb3b6cd",
+  "change": "display name",
+  "approved_by_owner": "Der Name sagt „Villa“, gemeint ist aber die ganze römische Stadt Ammaia.; recommendation: in „Ammaia“ umbenennen",
+  "value_to_write": "in „Ammaia“ umbenennen",
+  "page_now": {
+   "name": "Roman Villa of Ammaia",
+   "country": "Portugal",
+   "type": "City/town/settlement",
+   "start": -100,
+   "period": "500 BC - 1 AD",
+   "lat": 39.36950474909985,
+   "lon": -7.386354288097828,
+   "source_url": "https://en.wikipedia.org/wiki/Roman_villa_of_Ammaia",
+   "ids": [
+    [
+     "enwiki_title",
+     "Roman villa of Ammaia"
+    ],
+    [
+     "wikidata_qid",
+     "Q11781"
+    ]
+   ],
+   "description": "Ammaia is a ruined Roman town in the Serra de São Mamede Nature Park, in the municipality of Marvão in Portugal [1]. Frank Vermeulen and his colleagues placed the foundation of Ammaia probably in the 1st century AD, under Claudius at the latest, while Cristina Corsi later proposed a foundation under Augustus, around the turn of the era [1] [2]. Excavations at Ammaia have uncovered stretches of the city wall with a towered southern gate, part of a public bath building and a central forum with the high podium of its temple [1]. Inside the southern gate, a main street ran through the middle of a granite-paved square with porticoes and on towards the forum [3]. Ammaia grew on the minerals and other natural resources of its surroundings and on its position at a junction of roads, one of which led to the provincial capital Emerita Augusta, today's Mérida [1] [4]. The amphitheatre identified at Ammaia is the fifth one known from the Roman province of Lusitania, after those of Mérida, Cáparra, Conímbriga and Bobadela [5] [6]. After the 5th century Ammaia fell into decay, and under Arab rule the nearby stronghold of Marvão took its place [1] [7]. Systematic digs at Ammaia began in 1994, and a museum in the Quinta do Deão on the site shows the finds [1] [7].",
+   "card": "In a mountain nature park, excavations at the Roman town of Ammaia have uncovered a towered city gate, part of a public bath building and a forum with the high podium of its temple."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "5f3d80f4",
+  "change": "display name",
+  "approved_by_owner": "Der Name ist ein türkisches Kartenetikett in Großbuchstaben. Zwei türkische Quellen nennen den Ort „Gologoç Harabeleri“, eine englische fehlt, deshalb durfte der Ablauf ihn nicht ändern.; recommendation: in „Gologoç Ruins“ umbenennen",
+  "value_to_write": "in „Gologoç Ruins“ umbenennen",
+  "page_now": {
+   "name": "GOLOGOÇ VİRANŞEHİR ŞANLIURFA TARİHİ KEMER",
+   "country": "Türkiye",
+   "type": "Gate/archway/bridge",
+   "start": 301,
+   "period": "1 - 500 AD",
+   "lat": 37.004088467508225,
+   "lon": 39.61320460989476,
+   "source_url": null,
+   "ids": null,
+   "description": "Gologoç Harabeleri is a group of ruins in the Tektek Mountains, in Şanlıurfa Province in Türkiye [1] [2]. The travel guide of the GAP administration places the ruins of Gologoç south of the remains of Çatalat Monastery [1]. The buildings of Gologoç were made of cut limestone blocks, and remains of their foundations survive [1] [2]. Among the foundations of Gologoç, part of a large arch with mouldings has been preserved [1] [2]. Monks who withdrew into seclusion in the early days of Christianity are thought to have built Gologoç [1] [2]. Mehmet Akbıyık, in a thesis at Atatürk University, dates the monks to the 4th and 5th centuries AD and calls Gologoç their supposed dwelling place, like Kızlar Sarayı [2].",
+   "card": "Part of a large arch with mouldings is left in these mountain ruins of cut limestone. Monks who withdrew into seclusion in early Christian times are thought to have built the place."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "d7f5b63f",
+  "change": "display name",
+  "approved_by_owner": "Der Eintrag heißt nach allen Menhiren Sardiniens, die Quelle beschreibt die Steinreihe von Brentoni.; recommendation: auf Brentoni festlegen und umbenennen",
+  "value_to_write": "auf Brentoni festlegen und umbenennen",
+  "page_now": {
+   "name": "Menhirs of Sardinia",
+   "country": "Italy",
+   "type": "Standing stone",
+   "start": -3300,
+   "period": "4500 - 3000 BC",
+   "lat": 39.8746858915056,
+   "lon": 8.91743432905208,
+   "source_url": "https://www.megalithic.co.uk/article.php?sid=32552",
+   "ids": null,
+   "description": null,
+   "card": "4th millennium BC. Standing stones scattered across Sardinia — difficult to date, often forming circles and horseshoe rings used for religious ceremony and sometimes concealing burial chambers."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "70695bd4",
+  "change": "site type (the project's word for it: Palace)",
+  "approved_by_owner": "Als Typ steht „Stadt/Siedlung“. Die Bauforscher sehen einen Palast mit Landgut, die Universität Mersin eher eine Unterkunft für Seeleute.; recommendation: Typ auf „Palast“ setzen",
+  "value_to_write": "Typ auf „Palast“ setzen",
+  "page_now": {
+   "name": "Akkale",
+   "country": "Türkiye",
+   "type": "City/town/settlement",
+   "start": 1,
+   "period": "1 - 500 AD",
+   "lat": 36.52921093922047,
+   "lon": 34.2230600583207,
+   "source_url": "https://en.wikipedia.org/wiki/Akkale",
+   "ids": [
+    [
+     "enwiki_title",
+     "Akkale"
+    ],
+    [
+     "wikidata_qid",
+     "Q14906213"
+    ]
+   ],
+   "description": "Akkale is a ruined building complex near the Mediterranean coast at Kumkuyu, in the Erdemli district of Mersin Province, Türkiye [1]. The main building, traditionally called a palace, had several storeys and a spiral main staircase [1] [2]. East of the palace lies a large cistern, partly cut into the bedrock and mostly built of carefully worked stone [2]. A free-standing building with a dome on pendentives was once thought to be a church, but an archaeological study describes it as a mausoleum [1]. The ruins are late Roman or Byzantine, but Semavi Eyice considers it possible that Akkale was the royal seat of Archelaus of Cappadocia, a client king of Rome [1] [2].",
+   "card": "Akkale's main building, traditionally called a palace, had several storeys and a spiral staircase. A domed building there, once thought a church, is described by a study as a mausoleum."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "fdc3a783",
+  "change": "country",
+  "approved_by_owner": "the articles place it there, not in the stored country",
+  "value_to_write": "Palestine",
+  "page_now": {
+   "name": "Herodion National Park",
+   "country": "Israel",
+   "type": "Fortress/citadel",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "lat": 31.66577278948979,
+   "lon": 35.241733093253366,
+   "source_url": "https://en.wikipedia.org/wiki/Herodium",
+   "ids": [
+    [
+     "enwiki_title",
+     "Herodium"
+    ],
+    [
+     "wikidata_qid",
+     "Q913099"
+    ]
+   ],
+   "description": "Herodium is a fortified palace on a hill in the Judaean Desert, south of Jerusalem and southeast of Bethlehem in the West Bank [1]. Herod the Great, king of Judaea, built the complex and raised an existing hill into the form of a truncated cone [1] [2]. Double walls and towers protected the palace on the summit, with its banquet halls, living quarters and a Roman-style bathhouse [1]. At the foot of the hill lay a lower palace with gardens, courtyards and a large pool supplied by aqueducts [1] [2]. Josephus reports that Herod was buried at Herodium, and Ehud Netzer identified a tomb on the northern slope as the king's [1]. During the First Jewish–Roman War, Jewish rebels held Herodium and turned its dining hall into a synagogue [1].",
+   "card": "At Herodion, Herod raised an existing hill by about a third into a truncated cone with a fortified palace on its summit. Josephus says he was buried here after his death in 4 BCE."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "cc775c2a",
+  "change": "country",
+  "approved_by_owner": "the articles place it there, not in the stored country",
+  "value_to_write": "Palestine",
+  "page_now": {
+   "name": "Nebi Samuel National Park",
+   "country": "Israel",
+   "type": "Tomb",
+   "start": -1500,
+   "period": "1500 - 500 BC",
+   "lat": 31.833021320823406,
+   "lon": 35.18161680619667,
+   "source_url": "https://en.wikipedia.org/wiki/Tomb_of_Samuel",
+   "ids": [
+    [
+     "enwiki_title",
+     "Tomb of Samuel"
+    ],
+    [
+     "wikidata_qid",
+     "Q2907254"
+    ]
+   ],
+   "description": "Nebi Samuel is a hilltop holy place and archaeological site in the West Bank, northwest of Jerusalem [1] [2]. The hill overlooks the main road from the Coastal Plain to Jerusalem and has had strategic importance since ancient times [2]. Tradition holds Nebi Samuel to be the burial place of the biblical prophet Samuel, whose purported tomb lies in an underground chamber now used as a synagogue [1]. The excavator Yitzhak Magen reports Iron Age remains and a destruction by fire at the end of the First Temple period [1] [2]. A monastery in Samuel's honour stood on the hill in Byzantine times, and excavated jar handles bear its name in Arabic [1] [2]. A fortress was built on the hill in the Crusader period, and the present building is a mosque [1].",
+   "card": "Tradition holds the hilltop of Nebi Samuel to be the burial place of the prophet Samuel. The present building is a mosque, and the underground chamber of the purported tomb is a synagogue."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "ce7db300",
+  "change": "country",
+  "approved_by_owner": "the articles place it there, not in the stored country",
+  "value_to_write": "Syria (Golan Heights)",
+  "page_now": {
+   "name": "Caesarea Philippi",
+   "country": "Israel",
+   "type": "City/town/settlement",
+   "start": -500,
+   "period": "500 BC - 1 AD",
+   "lat": 33.24648890016667,
+   "lon": 35.692840449075476,
+   "source_url": "https://en.wikipedia.org/wiki/Banias",
+   "ids": [
+    [
+     "enwiki_title",
+     "Banias"
+    ],
+    [
+     "wikidata_qid",
+     "Q606295"
+    ]
+   ],
+   "description": "Caesarea Philippi, now known as Banias, is an ancient city site beside a spring at the foot of Mount Hermon in the Israeli-occupied Golan Heights [1] [2]. The city developed from a sanctuary of the Greek god Pan at a cave from which the spring once flowed [1] [2]. Pottery and coins attest human activity at the site in the Hellenistic period, probably linked to worship there [2] [3]. Herod received the area from Augustus and built a temple in his honour, possibly at nearby Omrit [1] [2]. Herod's son Philip made the city his capital, and the name Caesarea Philippi set it apart from other cities called Caesarea [1] [2]. In the Gospels of Matthew and Mark, Peter recognises Jesus as the Messiah at Caesarea Philippi [2].",
+   "card": "Herod's son Philip made this city at the foot of Mount Hermon his capital. It developed from a sanctuary of the Greek god Pan at a cave from which a spring once flowed."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "ad1ee295",
+  "change": "country",
+  "approved_by_owner": "the articles place it there, not in the stored country",
+  "value_to_write": "Syria (Golan Heights)",
+  "page_now": {
+   "name": "Rujum Al-Hiri",
+   "country": "Israel",
+   "type": "Megalithic structures",
+   "start": -3000,
+   "period": "3000 - 1500 BC",
+   "lat": 32.908746901467424,
+   "lon": 35.800715540265195,
+   "source_url": "https://en.wikipedia.org/wiki/Rujm_el-Hiri",
+   "ids": [
+    [
+     "enwiki_title",
+     "Rujm el-Hiri"
+    ],
+    [
+     "wikidata_qid",
+     "Q1914227"
+    ]
+   ],
+   "description": "Rujm el-Hiri is a megalithic monument on a basalt plateau in the central Golan Heights, in the part of Syria occupied by Israel [1]. Concentric basalt walls, some of them incomplete, surround a stone mound and are joined by cross walls [1] [2]. Inside the mound a passage leads to a round tomb chamber, robbed in antiquity, where gold earrings and bronze arrowheads were found [1]. The first excavators thought the circles, possibly Early Bronze Age, much older than the mound, whereas Michael Freikman holds that both were built together in the Chalcolithic [1]. Anthony Aveni and Yonathan Mizrachi read the monument as an astronomical observatory, but a later study ruled out any alignment with solstices or equinoxes [1] [2].",
+   "card": "Concentric circles of basalt rocks ring a stone mound: Rujum Al-Hiri, the Wheel of Giants, on a Golan plateau covered with hundreds of dolmens. The mound holds a tomb robbed in antiquity."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "1e02642d",
+  "change": "country",
+  "approved_by_owner": "the articles place it there, not in the stored country",
+  "value_to_write": "Kosovo",
+  "page_now": {
+   "name": "Kaljaja, Balovac",
+   "country": "Serbia",
+   "type": "Fortification",
+   "start": null,
+   "period": "Undated",
+   "lat": 42.910670046780034,
+   "lon": 21.191186940916783,
+   "source_url": "https://en.wikipedia.org/wiki/Kaljaja_(Balovac)",
+   "ids": [
+    [
+     "enwiki_title",
+     "Kaljaja (Balovac)"
+    ],
+    [
+     "wikidata_qid",
+     "Q12752676"
+    ]
+   ],
+   "description": "Late antique fortification southeast of the village of Balovac in the municipality of Podujevo, Kosovo [1] [2] [3] [4]. The irregular trapezoid-shaped fortress was built of cut stone and brick with lime mortar bonding [1]. Walls are preserved up to 4 metres in places, with towers at the east, south, and west ends, and a gate flanked by two towers on the north wall [1] [5]. The remains follow the terrain configuration [1]. Designated a cultural heritage site on 1 March 1986, under the protection of the Republic of Serbia [1].",
+   "card": "Roman-era trapezoid fortress near Podujevo with towers at each wall end. Cut stone and brick bonded with lime mortar survive up to 4 metres high, the outline of the fortification still legible."
+  },
+  "cited_pages": null
+ },
+ {
+  "site_id": "a6d480fd",
+  "change": "country",
+  "approved_by_owner": "the articles place it there, not in the stored country",
+  "value_to_write": "Kosovo",
+  "page_now": {
+   "name": "Kaljaja, Teneš Do",
+   "country": "Serbia",
+   "type": "Fortress/citadel",
+   "start": null,
+   "period": "Undated",
+   "lat": 42.66354628548327,
+   "lon": 21.162232925560378,
+   "source_url": "https://en.wikipedia.org/wiki/Kaljaja_(Tene%C5%A1_Do)",
+   "ids": [
+    [
+     "enwiki_title",
+     "Kaljaja (Teneš Do)"
+    ],
+    [
+     "wikidata_qid",
+     "Q12752677"
+    ]
+   ],
+   "description": "Archaeological site on the hill Kaljaja in Tenes Do, municipality of Pristina, Kosovo [1]. Remains of fortress walls, buildings, and bricks were uncovered at the site [1]. A slag heap indicates that ore was processed here, and ceramic fragments were also discovered [1]. Traces on the hillside suggest the settlement was destroyed by fire [1]. Designated a cultural heritage site on 1 March 1986, under the protection of the Republic of Serbia [1].",
+   "card": "Fortress walls and buildings were uncovered on a hill in Kosovo. A slag heap indicates that ore was processed here, and traces on the hillside suggest the village was burnt."
+  },
+  "cited_pages": null
+ }
+]
