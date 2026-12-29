@@ -7,16 +7,16 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from api.cardgame.constants import LYRA_TIERS, PACK_PRICES
+from api.cardgame.battle import MIN_BATTLE_CARDS
+from api.cardgame.constants import LYRA_TIERS
 from api.cardgame.models import (
     CardCollection,
     CardDeck,
-    CardPlayerStats,
     CardStats,
     LyraBattle,
     card_site_in_scope,
 )
-from api.cardgame.synergies import describe_synergies
+from api.cardgame.rewards import award_xp
 from pipeline.database import CreditGrant, DiscordUser
 
 
@@ -44,7 +44,7 @@ def _build_lyra_deck(session: Session, tier: int) -> list[CardStats]:
     )
 
     # If fewer than 5 cards exist in range, fall back to any cards
-    if len(cards) < 5:
+    if len(cards) < MIN_BATTLE_CARDS:
         cards = (
             session.query(CardStats)
             .filter(
@@ -168,12 +168,14 @@ def resolve_lyra_duel(
 
     # Get player's deck
     player_cards, deck_row = _get_player_deck(session, user)
-    if len(player_cards) < 5:
-        raise ValueError("You need at least 5 cards in your active deck to challenge Lyra.")
+    if len(player_cards) < MIN_BATTLE_CARDS:
+        raise ValueError(
+            f"You need at least {MIN_BATTLE_CARDS} cards in your active deck to challenge Lyra."
+        )
 
     # Build Lyra's deck
     lyra_deck = _build_lyra_deck(session, tier)
-    if len(lyra_deck) < 5:
+    if len(lyra_deck) < MIN_BATTLE_CARDS:
         raise ValueError(
             f"Lyra's deck is not ready yet (only {len(lyra_deck)} cards available). Try again later."
         )
@@ -231,27 +233,14 @@ def resolve_lyra_duel(
     )
 
     # XP
-    ps = session.get(CardPlayerStats, user.id)
-    if not ps:
-        ps = CardPlayerStats(user_id=user.id)
-        session.add(ps)
-    ps.xp += xp_earned
+    award_xp(session, user.id, xp_earned)
 
     # Pack reward (win at tier 3+)
     pack_cards = None
     if pack_reward:
-        from api.cardgame.packs import open_pack
+        from api.cardgame.packs import award_pack
 
-        pack_cost = PACK_PRICES[pack_reward]["cost"]
-        user.credits += pack_cost
-        session.add(
-            CreditGrant(
-                user_id=user.id,
-                amount=pack_cost,
-                reason=f"lyra_duel_tier_{tier}_pack_reward",
-            )
-        )
-        pack_cards = open_pack(session, user, pack_reward)
+        pack_cards = award_pack(session, user, pack_reward, f"lyra_duel_tier_{tier}_pack_reward")
 
     return {
         "tier": tier,

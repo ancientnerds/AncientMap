@@ -35,6 +35,7 @@ from pipeline.utils.boot_ddl import (
     relation_exists,
     set_varchar_length,
 )
+from pipeline.utils.credit_grants import GRANT_PERIOD_CONSTRAINT, GRANT_PERIOD_LENGTH
 
 logger = logging.getLogger(__name__)
 
@@ -247,9 +248,21 @@ def _load_step_state() -> dict[str, float]:
     """{step: last attempt, epoch seconds}; empty when the file is missing or unreadable."""
     try:
         data = json.loads(STEP_STATE_FILE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        if not isinstance(data, dict):
+            raise ValueError("Expected an object of step timestamps")
+    except FileNotFoundError:
         return {}
-    return {k: float(v) for k, v in data.items() if isinstance(v, int | float)}
+    except (OSError, ValueError) as exc:
+        logger.warning("Cannot read step state from %s: %s", STEP_STATE_FILE, exc)
+        return {}
+    state = {}
+    for step, value in data.items():
+        # A non-finite last attempt can suppress the step forever.
+        if type(value) in (int, float) and -sys.float_info.max <= value <= sys.float_info.max:
+            state[step] = float(value)
+        else:
+            logger.warning("Ignoring invalid last attempt for step %s", step)
+    return state
 
 
 def _save_step_state(state: dict[str, float]) -> None:
@@ -533,13 +546,6 @@ def _run_migrations(engine) -> None:
                 AND speculative_tag IS NULL
                 AND post_text IS NOT NULL
             )
-        """)
-        )
-        # Backfill any items that have post_text but no significance (e.g. from errors or old code)
-        conn.execute(
-            text("""
-            UPDATE news_items SET significance = 3, news_category = 'general'
-            WHERE post_text IS NOT NULL AND significance IS NULL
         """)
         )
         # Create unified_site_names table if it doesn't exist (for alt-name matching)
@@ -1531,70 +1537,20 @@ def _run_migrations(engine) -> None:
 
         # Role-based credit system: monthly grants with accumulation
         ensure(conn, add_column("discord_users", "grant_anchor_date", "TIMESTAMP"))
-        ensure(conn, add_column("credit_grants", "grant_period", "VARCHAR(7)"))
+        ensure(conn, add_column("credit_grants", "grant_period", f"VARCHAR({GRANT_PERIOD_LENGTH})"))
         ensure(
             conn,
             add_constraint(
                 "credit_grants",
-                "uq_credit_grants_user_reason_period",
+                GRANT_PERIOD_CONSTRAINT,
                 "UNIQUE (user_id, reason, grant_period)",
                 duplicate=("duplicate_table",),
             ),
         )
 
-        # The UNIQUE(user_id, reason, grant_period) constraint does NOT prevent
-        # duplicate one-time grants because NULL != NULL in PostgreSQL.
-        # Add a partial unique index covering the grant_period IS NULL case.
-
-        # Deduplicate one-time grants before adding the unique index.
-        # Keep the oldest row (smallest created_at) per (user_id, reason).
-        conn.execute(
-            text("""
-            DELETE FROM credit_grants a
-            USING credit_grants b
-            WHERE a.user_id = b.user_id
-              AND a.reason = b.reason
-              AND a.grant_period IS NULL
-              AND b.grant_period IS NULL
-              AND a.created_at > b.created_at
-        """)
-        )
-
-        ensure(
-            conn,
-            create_index(
-                "uq_credit_grants_one_time",
-                "credit_grants",
-                "(user_id, reason) WHERE grant_period IS NULL",
-                unique=True,
-            ),
-        )
-
-        # Migrate one-time grants from NULL to "one_time" sentinel so the
-        # regular unique constraint (user_id, reason, grant_period) can prevent
-        # duplicates. Previously NULL was used, but NULL != NULL in PostgreSQL.
-        #
-        # First, delete any NULL rows that would conflict with an existing
-        # 'one_time' row for the same (user_id, reason). Without this, the
-        # UPDATE below raises UniqueViolation when a previous migration partially
-        # ran and converted some — but not all — of a user's NULLs.
-        conn.execute(
-            text("""
-            DELETE FROM credit_grants ng
-            USING credit_grants ot
-            WHERE ng.grant_period IS NULL
-              AND ot.grant_period = 'one_time'
-              AND ng.user_id = ot.user_id
-              AND ng.reason = ot.reason
-        """)
-        )
-        conn.execute(
-            text("""
-            UPDATE credit_grants
-            SET grant_period = 'one_time'
-            WHERE grant_period IS NULL
-        """)
-        )
+        # Never rewrite NULL periods. Multiple purchases and rewards per player
+        # are valid, and the role grant writer handles legacy one-time records.
+        # Migration 0033 removes the old partial index from existing installations.
 
         # Card descriptions column for Forgotten Worlds card game.
         # Guarded (audit 2026-08-05): card_stats is created by the API
@@ -1872,8 +1828,8 @@ def _fix_youtube_published_dates(engine) -> None:
     to run INSIDE the single migration transaction, holding every earlier
     ALTER TABLE's ACCESS EXCLUSIVE lock across network I/O.
 
-    Sentinel semantics preserved: stamped only on a keyed run, so a deploy
-    without a YouTube API key retries on the next startup. Done with
+    Stamp only after all batches succeed. A missing key or incomplete
+    answer leaves the repair due on the next startup. Done with
     engine.connect() rather than get_session (shorter statement timeout
     there).
     """
@@ -1898,36 +1854,19 @@ def _fix_youtube_published_dates(engine) -> None:
         )
         return
 
-    from datetime import datetime as _dt
-
-    from pipeline.utils.http import fetch_with_retry as _fetch
+    from pipeline.lyra.transcript_fetcher import fetch_video_dates
 
     with engine.connect() as conn:
         all_ids = [r[0] for r in conn.execute(text("SELECT id FROM news_videos")).fetchall()]
-        fixed = 0
-        for i in range(0, len(all_ids), 50):
-            batch = all_ids[i : i + 50]
-            try:
-                resp = _fetch(
-                    "https://www.googleapis.com/youtube/v3/videos",
-                    params={"id": ",".join(batch), "part": "snippet", "key": api_key},
-                )
-                data = resp.json()
-            except Exception as e:
-                logger.warning(f"YouTube API date fix batch failed: {e}")
-                continue
-            for item in data.get("items", []):
-                pub = item.get("snippet", {}).get("publishedAt", "")
-                try:
-                    real = _dt.fromisoformat(pub.replace("Z", "+00:00"))
-                except (ValueError, AttributeError):
-                    continue
-                conn.execute(
-                    text("UPDATE news_videos SET published_at = :d WHERE id = :id"),
-                    {"d": real, "id": item["id"]},
-                )
-                fixed += 1
-        logger.info(f"Fixed published_at for {fixed} videos")
+        dates = fetch_video_dates(all_ids, api_key)
+        if dates is None:
+            logger.warning("Incomplete published_at date repair, will retry on next startup")
+            return
+        for video_id, published in dates.items():
+            conn.execute(
+                text("UPDATE news_videos SET published_at = :d WHERE id = :id"),
+                {"d": published, "id": video_id},
+            )
         # Stamp sentinel so this doesn't run again. Kept INSIDE the api-key
         # guard (audit 2026-08-05): stamping without a key marked the fix
         # "done" while permanently skipping it.
@@ -1938,6 +1877,7 @@ def _fix_youtube_published_dates(engine) -> None:
         """)
         )
         conn.commit()
+        logger.info("Fixed published_at for %d videos", len(dates))
 
 
 def main() -> None:

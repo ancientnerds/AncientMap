@@ -5,7 +5,7 @@ import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from api.cardgame.constants import (
     QUIZ_CREDITS_PER_CORRECT,
@@ -14,7 +14,9 @@ from api.cardgame.constants import (
     QUIZ_QUESTIONS_PER_SESSION,
     QUIZ_XP_PER_CORRECT,
 )
-from api.cardgame.models import CardPlayerStats, CardStats, QuizSession, card_site_in_scope
+from api.cardgame.models import CardStats, QuizSession, card_site_in_scope
+from api.cardgame.rewards import award_xp, owned_site_ids
+from api.cardgame.synergies import STAT_NAMES
 from pipeline.database import CreditGrant, DiscordUser, UnifiedSite
 
 
@@ -24,6 +26,10 @@ class QuizLimitReachedError(Exception):
 
 class QuizAlreadySubmittedError(Exception):
     pass
+
+
+class QuizUnavailableError(RuntimeError):
+    """The draw pool could not supply a full quiz."""
 
 
 # ---------------------------------------------------------------------------
@@ -57,6 +63,22 @@ def _generate_age_comparison(session: Session, rng: random.Random) -> dict | Non
     }
 
 
+def _wrong_answers(
+    session: Session, column: InstrumentedAttribute[str | None], correct: str
+) -> list[str]:
+    # PostgreSQL requires ORDER BY expressions in a SELECT DISTINCT projection.
+    # Grouping first keeps the choices unique, then samples from those groups.
+    rows = (
+        session.query(column)
+        .filter(column.isnot(None), column != correct)
+        .group_by(column)
+        .order_by(func.random())
+        .limit(3)
+        .all()
+    )
+    return [value for (value,) in rows if value is not None]
+
+
 def _generate_country_question(session: Session, rng: random.Random) -> dict | None:
     """What country is X in?"""
     row = (
@@ -70,17 +92,10 @@ def _generate_country_question(session: Session, rng: random.Random) -> dict | N
         return None
     card, site = row
 
-    wrong = (
-        session.query(UnifiedSite.country)
-        .filter(UnifiedSite.country.isnot(None), UnifiedSite.country != site.country)
-        .distinct()
-        .order_by(func.random())
-        .limit(3)
-        .all()
-    )
+    wrong = _wrong_answers(session, UnifiedSite.country, site.country)
     if len(wrong) < 3:
         return None
-    choices = [site.country] + [r[0] for r in wrong]
+    choices = [site.country] + wrong
     rng.shuffle(choices)
 
     return {
@@ -102,7 +117,7 @@ def _generate_category_question(session: Session, rng: random.Random) -> dict | 
     all_groups = [
         r[0]
         for r in session.query(CardStats.category_group)
-        .filter(CardStats.category_group != card.category_group)
+        .filter(CardStats.category_group != card.category_group, card_site_in_scope())
         .distinct()
         .all()
     ]
@@ -123,7 +138,7 @@ def _generate_category_question(session: Session, rng: random.Random) -> dict | 
 
 def _generate_stat_question(session: Session, rng: random.Random) -> dict | None:
     """Which site has higher [stat]: A or B?"""
-    stat = rng.choice(["mystery", "antiquity", "fortification", "cultural_influence", "legacy"])
+    stat = rng.choice(STAT_NAMES)
     stat_display = stat.replace("_", " ").title()
 
     cards = (
@@ -166,20 +181,10 @@ def _generate_period_question(session: Session, rng: random.Random) -> dict | No
         return None
     card, site = row
 
-    wrong = (
-        session.query(UnifiedSite.period_name)
-        .filter(
-            UnifiedSite.period_name.isnot(None),
-            UnifiedSite.period_name != site.period_name,
-        )
-        .distinct()
-        .order_by(func.random())
-        .limit(3)
-        .all()
-    )
+    wrong = _wrong_answers(session, UnifiedSite.period_name, site.period_name)
     if len(wrong) < 3:
         return None
-    choices = [site.period_name] + [r[0] for r in wrong]
+    choices = [site.period_name] + wrong
     rng.shuffle(choices)
 
     return {
@@ -247,13 +252,16 @@ def generate_quiz(session: Session, user_id) -> dict:
             questions.append(q)
         attempts += 1
 
+    if len(questions) < QUIZ_QUESTIONS_PER_SESSION:
+        raise QuizUnavailableError("Couldn't generate enough quiz questions. Try again later.")
+
     quiz = QuizSession(
         user_id=user_id,
         questions=[
             {k: v for k, v in q.items() if k not in ("correct", "explanation")} for q in questions
         ],
         answers_key=[q["correct"] for q in questions],
-        explanations=[q.get("explanation", "") for q in questions],
+        explanations=[q["explanation"] for q in questions],
     )
     session.add(quiz)
     session.flush()
@@ -342,25 +350,15 @@ def submit_quiz_answers(
             )
         )
 
-    ps = session.get(CardPlayerStats, user.id)
-    if not ps:
-        ps = CardPlayerStats(user_id=user.id)
-        session.add(ps)
-    ps.xp += xp_earned
+    ps = award_xp(session, user.id, xp_earned)
 
     # Perfect score bonus: 1 Common card
     bonus_card = None
     if correct == total and total > 0:
         from api.cardgame.models import CardCollection
-        from api.cardgame.packs import _card_to_dict, _pick_card
+        from api.cardgame.packs import _card_to_dict, pick_unowned_card
 
-        owned = {
-            r[0]
-            for r in session.query(CardCollection.site_id)
-            .filter(CardCollection.user_id == user.id)
-            .all()
-        }
-        card = _pick_card(session, QUIZ_PERFECT_BONUS_TIER, owned)
+        card = pick_unowned_card(session, QUIZ_PERFECT_BONUS_TIER, owned_site_ids(session, user.id))
         if card:
             session.add(
                 CardCollection(

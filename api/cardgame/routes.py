@@ -5,6 +5,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 from api.cardgame.constants import (
     EMPIRE_DESCRIPTIONS,
@@ -17,12 +18,12 @@ from api.cardgame.constants import (
 )
 from api.cardgame.leaderboard_service import fetch_collection_page, get_leaderboard_entries
 from api.cardgame.models import (
-    CardCollection,
     CardDeck,
     CardPlayerStats,
     CardStats,
     card_site_in_scope,
 )
+from api.cardgame.rewards import owned_site_ids
 from api.services.jwt_auth import get_current_user, get_optional_user
 from api.services.rate_limiter import RateLimiter, get_client_ip
 from pipeline.database import DiscordUser, UnifiedSite, get_session
@@ -93,7 +94,7 @@ def _card_stats_to_dict(card: CardStats, site: UnifiedSite | None = None) -> dic
         "legacy": card.legacy,
         "total_power": card.total_power,
         "rarity_tier": card.rarity_tier,
-        "rarity_name": RARITY_NAMES.get(card.rarity_tier, "Common"),
+        "rarity_name": RARITY_NAMES[card.rarity_tier],
         "category_group": card.category_group,
         "civilization": card.civilization,
         "card_description": card.card_description,
@@ -182,6 +183,8 @@ def get_card_stats(site_id: str):
         if site is not None and site.scope_status == RETIRED:
             # Same answer as /api/sites/{id} for a retired site (E4).
             raise HTTPException(status_code=410, detail="This site has been withdrawn.")
+        if card.rarity_tier not in RARITY_NAMES:
+            raise HTTPException(status_code=404, detail="Card not found")
         return _card_stats_to_dict(card, site)
 
 
@@ -308,16 +311,22 @@ def get_decks(user: DiscordUser = Depends(get_current_user)):
         }
 
 
+def _owned_deck_cards(session: Session, user_id: uuid.UUID, card_ids: list[str]) -> list[str]:
+    """Keep the saved order and apply the same ownership rule on create and update."""
+    unique_ids = list(dict.fromkeys(card_ids))
+    owned = {str(site_id) for site_id in owned_site_ids(session, user_id)}
+    for cid in unique_ids:
+        if cid not in owned:
+            raise HTTPException(status_code=400, detail=f"You don't own card {cid}")
+    return unique_ids
+
+
 @router.post("/decks")
 def create_or_update_deck(
     body: DeckCreateRequest,
     user: DiscordUser = Depends(get_current_user),
 ):
     """Create or update a deck (max 3 per user, max 10 cards)."""
-    card_ids = list(dict.fromkeys(body.card_ids))  # deduplicate preserving order
-    if len(card_ids) > 10:
-        raise HTTPException(status_code=400, detail="Deck can have at most 10 cards")
-
     with get_session() as session:
         # Lock the user row so concurrent creates serialize — the deck-count
         # check below races with the insert otherwise; populate_existing()
@@ -330,16 +339,7 @@ def create_or_update_deck(
             .first()
         )
 
-        # Verify all cards are owned by user
-        owned = {
-            str(r[0])
-            for r in session.query(CardCollection.site_id)
-            .filter(CardCollection.user_id == user.id)
-            .all()
-        }
-        for cid in card_ids:
-            if cid not in owned:
-                raise HTTPException(status_code=400, detail=f"You don't own card {cid}")
+        card_ids = _owned_deck_cards(session, user.id, body.card_ids)
 
         # Check deck count
         deck_count = session.query(CardDeck).filter(CardDeck.user_id == user.id).count()
@@ -368,10 +368,6 @@ def update_deck(
     user: DiscordUser = Depends(get_current_user),
 ):
     """Update an existing deck's name and cards."""
-    card_ids = list(dict.fromkeys(body.card_ids))  # deduplicate preserving order
-    if len(card_ids) > 10:
-        raise HTTPException(status_code=400, detail="Deck can have at most 10 cards")
-
     try:
         did = uuid.UUID(deck_id)
     except ValueError as e:
@@ -382,16 +378,7 @@ def update_deck(
         if not deck or deck.user_id != user.id:
             raise HTTPException(status_code=404, detail="Deck not found")
 
-        # Verify all cards are owned by user
-        owned = {
-            str(r[0])
-            for r in session.query(CardCollection.site_id)
-            .filter(CardCollection.user_id == user.id)
-            .all()
-        }
-        for cid in card_ids:
-            if cid not in owned:
-                raise HTTPException(status_code=400, detail=f"You don't own card {cid}")
+        card_ids = _owned_deck_cards(session, user.id, body.card_ids)
 
         deck.name = body.name
         deck.card_ids = card_ids
@@ -605,7 +592,7 @@ def start_quiz(
     if not _quiz_limiter.check(_get_client_ip(request)):
         raise HTTPException(status_code=429, detail="Too many quiz requests, slow down")
 
-    from api.cardgame.quiz import QuizLimitReachedError, generate_quiz
+    from api.cardgame.quiz import QuizLimitReachedError, QuizUnavailableError, generate_quiz
 
     with get_session() as session:
         db_user = session.query(DiscordUser).filter(DiscordUser.id == user.id).first()
@@ -616,6 +603,8 @@ def start_quiz(
             quiz_data = generate_quiz(session, db_user.id)
         except QuizLimitReachedError as e:
             raise HTTPException(status_code=429, detail=str(e)) from None
+        except QuizUnavailableError as e:
+            raise HTTPException(status_code=503, detail=str(e)) from None
 
         return quiz_data
 

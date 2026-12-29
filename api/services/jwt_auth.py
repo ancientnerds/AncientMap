@@ -7,11 +7,11 @@ Uses PyJWT with HS256 signing via API_SECRET_KEY.
 import logging
 import os
 from datetime import UTC, datetime, timedelta
+from typing import TypeGuard
 
 import jwt
 from fastapi import Depends, HTTPException, Request
 
-from api.services.theo_config import THEO_RESEARCHER_ROLE_ID
 from pipeline.database import DiscordUser, get_session
 
 logger = logging.getLogger(__name__)
@@ -20,6 +20,11 @@ SECRET_KEY = os.getenv("API_SECRET_KEY", "")
 ALGORITHM = "HS256"
 TOKEN_EXPIRY_DAYS = 7
 FOUNDER_ROLE_ID = "933105341292486707"
+
+
+def valid_discord_roles(value: object) -> TypeGuard[list[str]]:
+    """Discord reports an empty list for a member without assigned roles."""
+    return isinstance(value, list) and all(isinstance(role, str) and role for role in value)
 
 
 def verify_secret_key() -> None:
@@ -56,6 +61,14 @@ def decode_token(token: str) -> dict:
         raise HTTPException(status_code=401, detail="Invalid token") from err
 
 
+def decode_login_token(token: str) -> dict:
+    """Require a user login. The longer-lived stats session has its own scope."""
+    payload = decode_token(token)
+    if "scope" in payload or not payload.get("sub"):
+        raise HTTPException(status_code=401, detail="Invalid token payload")
+    return payload
+
+
 def _extract_bearer(request: Request) -> str | None:
     """Extract Bearer token from Authorization header."""
     auth = request.headers.get("Authorization")
@@ -70,10 +83,7 @@ def get_current_user(request: Request) -> DiscordUser:
     if not token:
         raise HTTPException(status_code=401, detail="Authentication required")
 
-    payload = decode_token(token)
-    discord_id = payload.get("sub")
-    if not discord_id:
-        raise HTTPException(status_code=401, detail="Invalid token payload")
+    discord_id = decode_login_token(token)["sub"]
 
     with get_session() as session:
         user = session.query(DiscordUser).filter(DiscordUser.discord_id == discord_id).first()
@@ -91,12 +101,8 @@ def get_optional_user(request: Request) -> DiscordUser | None:
         return None
 
     try:
-        payload = decode_token(token)
+        discord_id = decode_login_token(token)["sub"]
     except HTTPException:
-        return None
-
-    discord_id = payload.get("sub")
-    if not discord_id:
         return None
 
     with get_session() as session:
@@ -110,11 +116,4 @@ async def require_founder(user: DiscordUser = Depends(get_current_user)) -> Disc
     """Dependency that requires the user to have the Founder role."""
     if FOUNDER_ROLE_ID not in (user.roles or []):
         raise HTTPException(status_code=403, detail="Founders only")
-    return user
-
-
-async def require_researcher(user: DiscordUser = Depends(get_current_user)) -> DiscordUser:
-    """Dependency that requires the user to have the Theo Researcher role."""
-    if not THEO_RESEARCHER_ROLE_ID or THEO_RESEARCHER_ROLE_ID not in (user.roles or []):
-        raise HTTPException(status_code=403, detail="Researcher role required")
     return user

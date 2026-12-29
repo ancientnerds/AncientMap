@@ -13,7 +13,7 @@ single byte on the stats host (`auth_request`). The flow:
    120 s handoff cookie ``an_auth_token`` (auth.py, discord_callback).
 3. GET /api/auth/stats-handoff reads that cookie, looks the user up, requires
    the Founder role (jwt_auth.FOUNDER_ROLE_ID) and mints ``an_stats``: a
-   signed HS256 token with scope "stats", twelve hours, for
+   signed HS256 token with scope "stats" for SESSION_DAYS on
    Domain=.ancientnerds.com, HttpOnly, Secure, SameSite=Lax. Then it
    redirects to https://stats.ancientnerds.com/. No Founder role → 403 page.
 4. With the cookie set, the handoff also signs the founder into Umami:
@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import logging
 import os
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from html import escape
 from urllib.parse import quote
@@ -81,17 +82,23 @@ def mint_stats_token(discord_id: str, username: str, now: datetime | None = None
     return jwt.encode(payload, jwt_auth.SECRET_KEY, algorithm=jwt_auth.ALGORITHM)
 
 
-def stats_session(request: Request) -> dict | None:
-    """Payload of a valid ``an_stats`` cookie, else None (missing, expired,
-    wrong signature, or a token of another scope)."""
-    token = request.cookies.get(COOKIE_NAME)
+def _cookie_payload(token: str | None, decode: Callable[[str], dict]) -> dict | None:
+    """Only missing or invalid credentials call for another Discord login."""
     if not token:
         return None
     try:
-        payload = jwt_auth.decode_token(token)
-    except Exception:
+        return decode(token)
+    except HTTPException as exc:
+        if exc.status_code != 401:
+            raise
         return None
-    return payload if payload.get("scope") == "stats" else None
+
+
+def stats_session(request: Request) -> dict | None:
+    """Payload of a valid ``an_stats`` cookie, else None (missing, expired,
+    wrong signature, or a token of another scope)."""
+    payload = _cookie_payload(request.cookies.get(COOKIE_NAME), jwt_auth.decode_token)
+    return payload if payload and payload.get("scope") == "stats" else None
 
 
 def require_stats_session(request: Request) -> dict:
@@ -122,9 +129,14 @@ def umami_login_token() -> str | None:
         logger.warning("Umami SSO login unreachable at %s: %s", UMAMI_URL, exc)
         return None
     if resp.status_code != 200:
-        logger.warning("Umami SSO login rejected: HTTP %s %s", resp.status_code, resp.text[:120])
+        logger.warning("Umami SSO login rejected: HTTP %s", resp.status_code)
         return None
-    token = resp.json().get("token")
+    try:
+        body = resp.json()
+    except ValueError:
+        logger.warning("Umami SSO login returned invalid JSON")
+        return None
+    token = body.get("token") if isinstance(body, dict) else None
     if not isinstance(token, str) or not token:
         logger.warning("Umami SSO login answered without a token")
         return None
@@ -149,16 +161,10 @@ async def stats_login(request: Request) -> HTMLResponse:
 @router.get("/stats-handoff")
 async def stats_handoff(request: Request) -> Response:
     """After the Discord login: turn the 120 s handoff cookie into the stats session."""
-    token = request.cookies.get("an_auth_token")
-    if not token:
+    payload = _cookie_payload(request.cookies.get("an_auth_token"), jwt_auth.decode_login_token)
+    if payload is None:
         return RedirectResponse(url=f"/api/auth/discord?return_to={quote(HANDOFF_PATH, safe='')}")
-    try:
-        payload = jwt_auth.decode_token(token)
-    except Exception:
-        return RedirectResponse(url=f"/api/auth/discord?return_to={quote(HANDOFF_PATH, safe='')}")
-    discord_id = payload.get("sub")
-    if not discord_id:
-        return RedirectResponse(url=f"/api/auth/discord?return_to={quote(HANDOFF_PATH, safe='')}")
+    discord_id = payload["sub"]
 
     with get_session() as session:
         user = session.query(DiscordUser).filter(DiscordUser.discord_id == discord_id).first()

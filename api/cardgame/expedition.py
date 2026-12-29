@@ -1,27 +1,25 @@
 """PvE Expedition mode — themed single-player campaigns against NPC decks."""
 
-import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy import func, true
 from sqlalchemy.orm import Session
 
+from api.cardgame.battle import MIN_BATTLE_CARDS, load_active_deck
 from api.cardgame.constants import (
     EXPEDITION_COMPLETE_PACK,
     EXPEDITION_COOLDOWN_SECONDS,
     EXPEDITION_EMPIRE_REWARDS,
     EXPEDITION_STAGES,
     EXPEDITION_WIN_CREDITS,
-    PACK_PRICES,
 )
 from api.cardgame.models import (
-    CardDeck,
-    CardPlayerStats,
     CardStats,
     EmpireCollection,
     ExpeditionProgress,
     card_site_in_scope,
 )
+from api.cardgame.rewards import award_xp
 from pipeline.database import CreditGrant, DiscordUser
 
 # ---------------------------------------------------------------------------
@@ -216,7 +214,7 @@ def _build_npc_deck(
         .all()
     )
 
-    if len(regional_cards) < 5:
+    if len(regional_cards) < MIN_BATTLE_CARDS:
         existing_ids = {c.site_id for c in regional_cards}
         fill = (
             session.query(CardStats)
@@ -329,23 +327,12 @@ def play_expedition_stage(
     if stage > EXPEDITION_STAGES:
         raise ValueError("Expedition already completed")
 
-    # Load player's active deck
-    deck_row = (
-        session.query(CardDeck).filter(CardDeck.user_id == user.id, CardDeck.is_active).first()
-    )
-    if not deck_row or len(deck_row.card_ids) < 5:
-        raise ValueError("You need an active deck with at least 5 cards")
-
-    deck_cards = [session.get(CardStats, uuid.UUID(cid)) for cid in deck_row.card_ids]
-    player_cards = [c for c in deck_cards if c is not None]
-
+    player_cards, player_commander = load_active_deck(session, user.id)
     npc_deck = _build_npc_deck(session, exp["countries"], stage)
 
     from api.cardgame.battle import resolve_battle
 
     battle_seed = f"expedition_{expedition_id}_{user.id}_{stage}_{datetime.now(UTC).isoformat()}"
-    # Pass player's commander if they have one on their active deck
-    player_commander = deck_row.commander_empire_id if deck_row else None
     result = resolve_battle(
         player_cards,
         npc_deck,
@@ -378,12 +365,9 @@ def play_expedition_stage(
             )
         )
 
-        rewards["xp"] = 15
-        ps = session.get(CardPlayerStats, user.id)
-        if not ps:
-            ps = CardPlayerStats(user_id=user.id)
-            session.add(ps)
-        ps.xp += 15
+        xp_earned = 15
+        rewards["xp"] = xp_earned
+        award_xp(session, user.id, xp_earned)
 
         if stage >= EXPEDITION_STAGES:
             progress.completed = True
@@ -392,24 +376,15 @@ def play_expedition_stage(
 
             # Award completion pack inside a savepoint so credit grant rolls back
             # if open_pack() fails, preventing phantom credits
-            from api.cardgame.packs import open_pack
+            from api.cardgame.packs import award_pack
 
-            nested = session.begin_nested()
-            try:
-                pack_cost = PACK_PRICES[EXPEDITION_COMPLETE_PACK]["cost"]
-                user.credits += pack_cost
-                session.add(
-                    CreditGrant(
-                        user_id=user.id,
-                        amount=pack_cost,
-                        reason=f"expedition_{expedition_id}_completion_pack",
-                    )
+            with session.begin_nested():
+                rewards["pack_cards"] = award_pack(
+                    session,
+                    user,
+                    EXPEDITION_COMPLETE_PACK,
+                    f"expedition_{expedition_id}_completion_pack",
                 )
-                rewards["pack_cards"] = open_pack(session, user, EXPEDITION_COMPLETE_PACK)
-                nested.commit()
-            except Exception:
-                nested.rollback()
-                raise
 
             # Award empire card if this expedition has one
             empire_id = EXPEDITION_EMPIRE_REWARDS.get(expedition_id)

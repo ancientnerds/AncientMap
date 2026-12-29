@@ -14,6 +14,8 @@ from api.cardgame.models import (
     CardStats,
     card_site_in_scope,
 )
+from api.cardgame.rewards import owned_site_ids
+from api.services.chat_credits import available_credits
 from pipeline.database import CreditGrant, DiscordUser
 
 
@@ -33,22 +35,23 @@ def _weighted_rarity_roll(min_tier: int) -> int:
     return random.choices(tiers, weights=weights, k=1)[0]  # noqa: S311 — game logic
 
 
-def _pick_card(session: Session, tier: int, owned_site_ids: set[uuid.UUID]) -> CardStats | None:
-    """Pick a random card of the given rarity tier, preferring unowned cards.
-
-    Tries unowned first, falls back to any card of the tier (for evolution).
-    """
-    # Try to find an unowned card
-    unowned = (
+def pick_unowned_card(session: Session, tier: int, owned: set[uuid.UUID]) -> CardStats | None:
+    """A reward inserted into card_collections must be new to the player."""
+    return (
         session.query(CardStats)
         .filter(
             CardStats.rarity_tier == tier,
             card_site_in_scope(),
-            CardStats.site_id.notin_(owned_site_ids) if owned_site_ids else true(),
+            CardStats.site_id.notin_(owned) if owned else true(),
         )
         .order_by(func.random())
         .first()
     )
+
+
+def _pick_card(session: Session, tier: int, owned_site_ids: set[uuid.UUID]) -> CardStats | None:
+    """Only packs can use a duplicate for evolution when the tier is exhausted."""
+    unowned = pick_unowned_card(session, tier, owned_site_ids)
     if unowned:
         return unowned
 
@@ -61,18 +64,15 @@ def _pick_card(session: Session, tier: int, owned_site_ids: set[uuid.UUID]) -> C
     )
 
 
-def _evolve_card(session: Session, user_id: uuid.UUID, site_id: uuid.UUID) -> dict | None:
-    """Add 1 XP to an existing card, check for star upgrade.
-
-    Returns evolution info dict or None.
-    """
+def _evolve_card(session: Session, user_id: uuid.UUID, site_id: uuid.UUID) -> dict:
+    """Add 1 XP to an existing card, including a card drawn earlier in this pack."""
+    # SessionLocal disables autoflush. A duplicate may refer to a pending INSERT.
+    session.flush()
     coll = (
         session.query(CardCollection)
         .filter(CardCollection.user_id == user_id, CardCollection.site_id == site_id)
-        .first()
+        .one()
     )
-    if not coll:
-        return None
 
     coll.card_xp += 1
     old_star = coll.star_level
@@ -89,6 +89,17 @@ def _evolve_card(session: Session, user_id: uuid.UUID, site_id: uuid.UUID) -> di
         "evolved": coll.star_level > old_star,
         "new_star": coll.star_level if coll.star_level > old_star else None,
     }
+
+
+def award_pack(session: Session, user: DiscordUser, pack_type: str, reason: str) -> list[dict]:
+    """Fund a free pack for an already locked player, then use the normal draw and debit."""
+    cost = PACK_PRICES[pack_type]["cost"]
+    user.credits += cost
+    session.add(CreditGrant(user_id=user.id, amount=cost, reason=reason))
+    # open_pack refreshes the balance under lock. Flush this grant and any
+    # preceding rewards first, so that refresh cannot erase uncommitted changes.
+    session.flush()
+    return open_pack(session, user, pack_type)
 
 
 def open_pack(
@@ -115,9 +126,10 @@ def open_pack(
     )
 
     cost = pack["cost"]
-    if user.credits < cost:
+    available = available_credits(user)
+    if available < cost:
         raise InsufficientCreditsError(
-            f"Need {cost} credits for {pack_type} pack, have {user.credits}"
+            f"Need {cost} credits for {pack_type} pack, have {available}"
         )
 
     # Deduct credits
@@ -133,12 +145,7 @@ def open_pack(
     )
 
     # Get user's existing collection
-    owned_ids = {
-        row[0]
-        for row in session.query(CardCollection.site_id)
-        .filter(CardCollection.user_id == user.id)
-        .all()
-    }
+    owned_ids = owned_site_ids(session, user.id)
 
     # Roll cards
     guarantees = pack["guarantees"]
@@ -156,11 +163,10 @@ def open_pack(
         if card.site_id in owned_ids:
             # Duplicate → evolution XP instead of wasted
             evo = _evolve_card(session, user.id, card.site_id)
-            if evo:
-                card_dict["duplicate"] = True
-                card_dict["star_level"] = evo["star_level"]
-                card_dict["card_xp"] = evo["card_xp"]
-                card_dict["evolved"] = evo["evolved"]
+            card_dict["duplicate"] = True
+            card_dict["star_level"] = evo["star_level"]
+            card_dict["card_xp"] = evo["card_xp"]
+            card_dict["evolved"] = evo["evolved"]
         else:
             # New card
             owned_ids.add(card.site_id)
@@ -189,7 +195,7 @@ def open_pack(
     )
 
     # Update player stats (only count genuinely new cards)
-    new_card_count = sum(1 for c in cards_out if not c.get("duplicate"))
+    new_card_count = sum(1 for c in cards_out if not c["duplicate"])
     player_stats = session.get(CardPlayerStats, user.id)
     if player_stats:
         player_stats.total_cards += new_card_count
@@ -232,7 +238,7 @@ def _card_to_dict(session: Session, card: CardStats, user_id: uuid.UUID | None =
         "legacy": card.legacy,
         "total_power": card.total_power,
         "rarity_tier": card.rarity_tier,
-        "rarity_name": RARITY_NAMES.get(card.rarity_tier, "Common"),
+        "rarity_name": RARITY_NAMES[card.rarity_tier],
         "category_group": card.category_group,
     }
 

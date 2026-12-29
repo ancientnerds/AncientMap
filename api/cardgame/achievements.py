@@ -7,6 +7,7 @@ Provides:
 - claim_achievement_reward(): grant credits/xp/cards for a claimed achievement
 """
 
+import json
 import uuid
 from datetime import UTC, datetime
 
@@ -24,6 +25,7 @@ from api.cardgame.models import (
     QuizSession,
     UserAchievement,
 )
+from api.cardgame.rewards import award_xp, owned_site_ids
 from pipeline.database import (
     CreditGrant,
     DiscordUser,
@@ -1363,6 +1365,9 @@ def seed_achievements(session: Session) -> int:
 # Event → achievement mapping — which achievements to check per event
 # ---------------------------------------------------------------------------
 
+_RESEARCH_COUNTS = {"scholar_first_research": 1, "scholar_ten_researches": 10}
+_PUBLICATION_COUNTS = {"scholar_first_publication": 1, "scholar_five_publications": 5}
+
 _EVENT_ACHIEVEMENTS: dict[str, list[str]] = {
     "login": [
         "patron_first_login",
@@ -1491,14 +1496,8 @@ _EVENT_ACHIEVEMENTS: dict[str, list[str]] = {
         "scholar_deep_diver",
         "scholar_cartographer",
     ],
-    "research_submit": [
-        "scholar_first_research",
-        "scholar_ten_researches",
-    ],
-    "research_publish": [
-        "scholar_first_publication",
-        "scholar_five_publications",
-    ],
+    "research_submit": list(_RESEARCH_COUNTS),
+    "research_publish": list(_PUBLICATION_COUNTS),
     "research_citation": [
         "scholar_citation_starter",
     ],
@@ -2246,47 +2245,32 @@ def _check_single(
         return len(seen) >= 50
 
     # --- SCHOLAR RESEARCH ---
-    if aid in ("scholar_first_research", "scholar_ten_researches"):
-        count = session.execute(
-            text("""
-                SELECT COUNT(*) FROM research_requests WHERE user_id = :uid
-            """),
-            {"uid": str(user_id)},
-        ).scalar()
-        thresholds = {"scholar_first_research": 1, "scholar_ten_researches": 10}
-        return (count or 0) >= thresholds[aid]
+    if aid in _RESEARCH_COUNTS or aid in _PUBLICATION_COUNTS or aid == "scholar_citation_starter":
+        # Theo stores the Discord ID. Achievements use discord_users.id, a UUID.
+        requests = (
+            session.query(ResearchRequest)
+            .join(DiscordUser, ResearchRequest.user_id == DiscordUser.discord_id)
+            .filter(DiscordUser.id == user_id)
+        )
+        if aid in _RESEARCH_COUNTS:
+            return requests.count() >= _RESEARCH_COUNTS[aid]
+        completed = requests.filter(ResearchRequest.status == "completed")
+        if aid in _PUBLICATION_COUNTS:
+            public = completed.filter(ResearchRequest.is_public.is_(True))
+            return public.count() >= _PUBLICATION_COUNTS[aid]
 
-    if aid in ("scholar_first_publication", "scholar_five_publications"):
-        count = session.execute(
-            text("""
-                SELECT COUNT(*) FROM research_requests
-                WHERE user_id = :uid AND is_public = TRUE
-            """),
-            {"uid": str(user_id)},
-        ).scalar()
-        thresholds = {"scholar_first_publication": 1, "scholar_five_publications": 5}
-        return (count or 0) >= thresholds[aid]
-
-    if aid == "scholar_citation_starter":
-        # Check if any completed research request has citations in its result
-        row = session.execute(
-            text("""
-                SELECT result_json FROM research_requests
-                WHERE user_id = :uid AND result_json IS NOT NULL
-                ORDER BY created_at DESC LIMIT 1
-            """),
-            {"uid": str(user_id)},
-        ).scalar()
-        if not row:
-            return False
-        try:
-            import json as _json
-
-            result = _json.loads(row) if isinstance(row, str) else row
-            citations = result.get("citations", [])
-            return len(citations) > 0
-        except Exception:
-            return False
+        # An edit records the number of citation markers under audit. Older
+        # results can carry a citation list. A newer request cannot hide either.
+        papers = (
+            completed.with_entities(ResearchRequest.result_json)
+            .filter(ResearchRequest.result_json.isnot(None))
+            .yield_per(1)
+        )
+        for (raw,) in papers:
+            result = json.loads(raw)
+            if result.get("citations") or result.get("audit", {}).get("total_citations", 0) > 0:
+                return True
+        return False
 
     # --- HISTORIAN ---
     if aid in (
@@ -2521,6 +2505,9 @@ def check_achievements(
     if not achievement_ids:
         return []
 
+    # SessionLocal disables autoflush. Counts must include the event that
+    # triggered this check, such as a new bookmark or a just-graded quiz.
+    session.flush()
     newly_unlocked = []
     for aid in achievement_ids:
         if aid not in ACHIEVEMENTS:
@@ -2617,45 +2604,30 @@ def claim_achievement_reward(
             )
         )
 
-    # Grant XP
-    if a_def["reward_xp"] > 0:
-        ps = session.get(CardPlayerStats, user.id)
-        if not ps:
-            ps = CardPlayerStats(user_id=user.id)
-            session.add(ps)
-        ps.xp += a_def["reward_xp"]
+    # A new row is still pending until flush. Reuse it for any card rewards.
+    ps = award_xp(session, user.id, a_def["reward_xp"])
 
     # Grant cards
     card_info = None
     if a_def["reward_card_tier"] and a_def["reward_card_count"] > 0:
-        from api.cardgame.packs import _card_to_dict, _pick_card
+        from api.cardgame.packs import _card_to_dict, pick_unowned_card
 
-        owned = {
-            r[0]
-            for r in session.query(CardCollection.site_id)
-            .filter(CardCollection.user_id == user.id)
-            .all()
-        }
+        owned = owned_site_ids(session, user.id)
         cards = []
-        ps = session.get(CardPlayerStats, user.id)
-        if not ps:
-            ps = CardPlayerStats(user_id=user.id)
-            session.add(ps)
-
         for _ in range(a_def["reward_card_count"]):
-            card = _pick_card(session, a_def["reward_card_tier"], owned)
-            if card:
-                if card.site_id not in owned:
-                    session.add(
-                        CardCollection(
-                            user_id=user.id,
-                            site_id=card.site_id,
-                            acquired_via=f"achievement_{achievement_id}",
-                        )
-                    )
-                    owned.add(card.site_id)
-                    ps.total_cards += 1
-                    cards.append(_card_to_dict(session, card))
+            card = pick_unowned_card(session, a_def["reward_card_tier"], owned)
+            if not card:
+                break
+            session.add(
+                CardCollection(
+                    user_id=user.id,
+                    site_id=card.site_id,
+                    acquired_via=f"achievement_{achievement_id}",
+                )
+            )
+            owned.add(card.site_id)
+            ps.total_cards += 1
+            cards.append(_card_to_dict(session, card))
 
         if cards:
             card_info = cards

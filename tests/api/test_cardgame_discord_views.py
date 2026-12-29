@@ -27,7 +27,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, Mock
 
 import discord
 import pytest
@@ -257,12 +257,8 @@ def test_declining_a_duel_greys_out_accept_and_decline_in_the_edited_message(mon
 
 
 def test_a_snap_both_players_continue_closes_the_clicked_message(monkeypatch):
-    applied: list[int] = []
-    monkeypatch.setattr(
-        dc.SnapView,
-        "_apply_and_stop",
-        lambda self, snap_multiplier: applied.append(snap_multiplier),
-    )
+    settle = Mock(return_value=True)
+    monkeypatch.setattr(dc.SnapView, "_settle_preview", settle)
     monkeypatch.setattr(dc, "_build_result_embed", lambda *a, **k: "result-embed")
     message = _message()
 
@@ -277,19 +273,15 @@ def test_a_snap_both_players_continue_closes_the_clicked_message(monkeypatch):
     view, first, second = asyncio.run(run())
 
     first.response.send_message.assert_awaited_once_with("Waiting for opponent...", ephemeral=True)
-    assert applied == [1]
+    settle.assert_called_once_with()
     assert all(b.disabled for b in _buttons(view))
     message.edit.assert_awaited_once_with(view=view)
     second.followup.send.assert_awaited_once_with(embed="result-embed")
 
 
 def test_a_snap_view_that_times_out_applies_the_result_and_closes_its_message(monkeypatch):
-    applied: list[int] = []
-    monkeypatch.setattr(
-        dc.SnapView,
-        "_apply_and_stop",
-        lambda self, snap_multiplier: applied.append(snap_multiplier),
-    )
+    settle = Mock(return_value=True)
+    monkeypatch.setattr(dc.SnapView, "_settle_preview", settle)
     monkeypatch.setattr(dc, "_build_result_embed", lambda *a, **k: "result-embed")
     message = _message()
 
@@ -301,7 +293,7 @@ def test_a_snap_view_that_times_out_applies_the_result_and_closes_its_message(mo
 
     view = asyncio.run(run())
 
-    assert applied == [1]
+    settle.assert_called_once_with()
     assert all(b.disabled for b in _buttons(view))
     message.edit.assert_awaited_once_with(view=view)
     message.reply.assert_awaited_once_with(embed="result-embed")

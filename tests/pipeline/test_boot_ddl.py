@@ -374,7 +374,7 @@ def _api_bare() -> Catalog:
     """What create_all leaves in the API boot, none of what the API steps ensure; one CASCADE FK
     outside the exemptions.
 
-    grant_period exists as Lyra first adds it (VARCHAR(7)): the API only widens it. The site-owned
+    grant_period exists as legacy Lyra added it (VARCHAR(7)): the API only widens it. The site-owned
     tables carry their CASCADE FKs, as on production (read-only, 2026-09-23: exactly those five
     tables have one), so a query that forgets its exemptions finds work where there is none.
     """
@@ -603,14 +603,26 @@ def test_the_fake_reads_the_fk_query_it_is_sent_and_refuses_one_it_cannot():
 
 def test_lyra_boot_on_an_up_to_date_schema_issues_no_ddl():
     first = _boot_lyra(_lyra_bare())
-    # every schema statement of the batch ran on the bare catalog (75 plain statements, the
+    # every schema statement of the batch ran on the bare catalog (74 plain statements, the
     # card_stats block as its three parts) - and each was a real change
-    assert len(first.ddl()) == 78
-    assert len(first.created) == 78
+    assert len(first.ddl()) == 77
+    assert len(first.created) == 77
 
     second = _boot_lyra(first.catalog)
 
     assert second.ddl() == []
+
+
+def test_lyra_never_rewrites_repeatable_credit_events_at_boot():
+    first = _boot_lyra(_lyra_bare())
+    assert first.catalog.columns["credit_grants", "grant_period"] == "character varying(10)"
+    assert ("credit_grants", "uq_credit_grants_user_reason_period") in first.catalog.constraints
+    for boot in (first, _boot_lyra(first.catalog)):
+        for event in boot.events:
+            if event[0] == "sql":
+                sql = " ".join(event[1].lower().split())
+                assert "uq_credit_grants_one_time" not in sql
+                assert not re.search(r"(?:delete from|update) credit_grants\b", sql)
 
 
 def test_lyra_boot_adds_exactly_a_missing_column():
@@ -628,7 +640,7 @@ def test_lyra_boot_recreates_exactly_each_missing_object():
     """Take any one object away and the boot emits the statement(s) that create it - only those."""
     first = _boot_lyra(_lyra_bare())
     cases = _single_removals(first)
-    assert len(cases) == 78
+    assert len(cases) == 77
     # a table taken away brings its indexes and its constraint back with it
     usn = next(
         expected for kind, key, expected in cases if (kind, key) == ("table", "unified_site_names")
@@ -653,7 +665,7 @@ def test_lyra_leaves_card_stats_alone_when_the_table_does_not_exist():
     db = _boot_lyra(bare)
 
     assert [s for s in db.ddl() if "card_stats" in s] == []
-    assert len(db.ddl()) == 75
+    assert len(db.ddl()) == 74
 
 
 def test_lyra_sets_card_description_to_varchar_200_only_while_it_is_not():

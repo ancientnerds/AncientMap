@@ -25,7 +25,8 @@ import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, field_validator
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import or_
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from api.services import jwt_auth
@@ -146,18 +147,25 @@ CREDIT_ROLES[ANCIENT_NERDS_ROLE_ID] = {
 }
 
 
+def _highest_monthly_role(roles: list[str] | None) -> str | None:
+    """Use one effective subscription for tier display, cycle changes and grants."""
+    if not roles:
+        return None
+    return max(
+        (rid for rid in roles if rid in CREDIT_ROLES and CREDIT_ROLES[rid]["type"] == "monthly"),
+        key=lambda rid: CREDIT_ROLES[rid]["amount"],
+        default=None,
+    )
+
+
 def get_user_tier(roles: list[str]) -> str:
     """Return the highest tier name for a user's roles.
 
     Priority: MEE6 Monetize tiers first, then Discord-only tiers.
     """
-    # MEE6 Monetize tiers (highest first)
-    if MEE6_SCHOLAR_ROLE_ID in roles:
-        return "scholar"
-    if MEE6_PATHFINDER_ROLE_ID in roles:
-        return "pathfinder"
-    if MEE6_EXPLORER_ROLE_ID in roles:
-        return "explorer"
+    monthly_role = _highest_monthly_role(roles)
+    if monthly_role is not None:
+        return CREDIT_ROLES[monthly_role]["name"].lower()
     # Discord-only tiers
     if FOUNDER_ROLE_ID in roles:
         return "founder"
@@ -383,24 +391,65 @@ def resolve_monthly_grant_period(
     return f"{period}.{len(existing_created_at)}"
 
 
+def lock_or_register_user(
+    session: Session, discord_id: str, username: str, avatar_hash: str | None, roles: list[str]
+) -> tuple[DiscordUser, bool]:
+    """Lock the account for login or the first chat debit, including a concurrent signup."""
+    account = (
+        session.query(DiscordUser).filter(DiscordUser.discord_id == discord_id).with_for_update()
+    )
+    user = account.first()
+    if user is not None:
+        return user, False
+
+    # A missing row cannot be locked. If another login created it, wait for
+    # that transaction and read its committed balance under the same lock.
+    inserted = session.scalar(
+        pg_insert(DiscordUser)
+        .values(discord_id=discord_id, username=username, avatar_hash=avatar_hash, roles=roles)
+        .on_conflict_do_nothing(index_elements=[DiscordUser.discord_id])
+        .returning(DiscordUser.id)
+    )
+    return account.one(), inserted is not None
+
+
+def _record_role_grant(
+    session: Session, user: DiscordUser, reason: str, period: str, amount: int
+) -> None:
+    """Change the locked balance only if this exact grant was inserted."""
+    inserted = session.scalar(
+        pg_insert(CreditGrant)
+        .values(
+            user_id=user.id,
+            reason=reason,
+            grant_period=period,
+            amount=amount,
+            # PostgreSQL now() is the transaction start and can predate the
+            # Python anchor, making a fresh grant look like a prior cycle.
+            created_at=datetime.now(UTC),
+        )
+        .on_conflict_do_nothing(
+            index_elements=[CreditGrant.user_id, CreditGrant.reason, CreditGrant.grant_period]
+        )
+        .returning(CreditGrant.id)
+    )
+    if inserted is not None:
+        user.credits += amount
+        logger.info(
+            "Granted %s credits to %s (%s, period=%s)", amount, user.username, reason, period
+        )
+
+
 def process_credit_grants(session: Session, user: DiscordUser) -> None:
     """Evaluate and apply credit grants for all roles the user has.
 
-    Handles one-time, monthly (with cap), and unlimited role types.
+    Handles one-time and capped monthly roles. Unlimited is a separate admin flag.
     Safe to call repeatedly — idempotent via app-level check + row lock on DiscordUser.
     """
     roles = user.roles or []
     now = datetime.now(UTC)
 
-    # Find the highest monthly tier the user holds (skip lower ones to prevent double grants)
-    monthly_roles_present = [
-        (rid, cfg) for rid, cfg in CREDIT_ROLES.items() if rid in roles and cfg["type"] == "monthly"
-    ]
-    highest_monthly_role = (
-        max(monthly_roles_present, key=lambda x: x[1]["amount"])[0]
-        if monthly_roles_present
-        else None
-    )
+    highest_monthly_role = _highest_monthly_role(roles)
 
     for role_id, config in CREDIT_ROLES.items():
         if role_id not in roles:
@@ -410,38 +459,19 @@ def process_credit_grants(session: Session, user: DiscordUser) -> None:
         reason = config["reason"]
 
         if role_type == "one_time":
-            # Use sentinel "one_time" instead of NULL so the DB unique constraint
-            # (user_id, reason, grant_period) can prevent duplicate grants.
-            # PostgreSQL treats NULL != NULL in unique constraints.
+            # Only these role reasons used NULL for a legacy one-time grant.
+            # New rows use the explicit marker so the DB enforces uniqueness.
             existing = (
                 session.query(CreditGrant)
                 .filter(
                     CreditGrant.user_id == user.id,
                     CreditGrant.reason == reason,
-                    CreditGrant.grant_period == "one_time",
+                    or_(CreditGrant.grant_period == role_type, CreditGrant.grant_period.is_(None)),
                 )
                 .first()
             )
             if not existing:
-                amount = config["amount"]
-                user.credits += amount
-                try:
-                    nested = session.begin_nested()
-                    session.add(
-                        CreditGrant(
-                            user_id=user.id,
-                            amount=amount,
-                            reason=reason,
-                            grant_period="one_time",
-                        )
-                    )
-                    session.flush()
-                    nested.commit()
-                except IntegrityError:
-                    logger.info(f"Grant already exists for {user.username} ({reason})")
-                    user.credits -= amount  # revert in-memory change
-                    continue
-                logger.info(f"Granted {amount} credits to {user.username} ({reason})")
+                _record_role_grant(session, user, reason, role_type, config["amount"])
 
         elif role_type == "monthly":
             if role_id != highest_monthly_role:
@@ -451,7 +481,7 @@ def process_credit_grants(session: Session, user: DiscordUser) -> None:
                 user.grant_anchor_date = now
 
             monthly_amount = config["amount"]
-            cap_multiplier = config.get("cap_multiplier", 3)
+            cap_multiplier = config["cap_multiplier"]
             max_balance = monthly_amount * cap_multiplier
 
             for period in get_eligible_periods(user.grant_anchor_date, now):
@@ -476,30 +506,7 @@ def process_credit_grants(session: Session, user: DiscordUser) -> None:
                 if effective <= 0:
                     continue
 
-                user.credits += effective
-                try:
-                    nested = session.begin_nested()
-                    session.add(
-                        CreditGrant(
-                            user_id=user.id,
-                            amount=effective,
-                            reason=reason,
-                            grant_period=grant_period,
-                        )
-                    )
-                    session.flush()
-                    nested.commit()
-                except IntegrityError:
-                    logger.info(
-                        f"Monthly grant already exists for {user.username} "
-                        f"({reason}, period={grant_period})"
-                    )
-                    user.credits -= effective  # revert in-memory change
-                    continue
-                logger.info(
-                    f"Granted {effective} monthly credits to {user.username} "
-                    f"({reason}, period={grant_period})"
-                )
+                _record_role_grant(session, user, reason, grant_period, effective)
 
 
 @router.get("/discord")
@@ -584,9 +591,7 @@ async def discord_oauth_callback(
             headers={"Content-Type": "application/x-www-form-urlencoded"},
         )
         if token_resp.status_code != 200:
-            logger.error(
-                f"Discord token exchange failed: {token_resp.status_code} {token_resp.text}"
-            )
+            logger.error("Discord token exchange failed: %s", token_resp.status_code)
             return RedirectResponse(url="/account.html?error=token_exchange_failed")
 
         token_data = token_resp.json()
@@ -603,20 +608,22 @@ async def discord_oauth_callback(
             return RedirectResponse(url="/account.html?error=user_fetch_failed")
 
         user_data = user_resp.json()
-        discord_id = user_data["id"]
-        username = user_data.get("global_name") or user_data.get("username", "Unknown")
+        discord_id = user_data.get("id")
+        username = user_data.get("global_name") or user_data.get("username")
+        if (
+            not isinstance(discord_id, str)
+            or not discord_id
+            or not isinstance(username, str)
+            or not username
+        ):
+            logger.error("Discord profile lacks an id or username")
+            return RedirectResponse(url="/account.html?error=user_fetch_failed")
         avatar_hash = user_data.get("avatar")
 
         # Fetch guild member info for roles
-        roles: list[str] = []
-        member_resp = await client.get(
-            f"https://discord.com/api/v10/users/@me/guilds/{DISCORD_GUILD_ID}/member",
-            headers=auth_headers,
-        )
-        if member_resp.status_code == 200:
-            member_data = member_resp.json()
-            roles = member_data.get("roles", [])
-        else:
+        member_url = f"https://discord.com/api/v10/users/@me/guilds/{DISCORD_GUILD_ID}/member"
+        member_resp = await client.get(member_url, headers=auth_headers)
+        if member_resp.status_code != 200:
             # Not in guild — attempt auto-join via bot token
             if DISCORD_BOT_TOKEN:
                 join_resp = await client.put(
@@ -626,67 +633,38 @@ async def discord_oauth_callback(
                 )
                 if join_resp.status_code in (201, 204):
                     logger.info(f"Auto-joined user {username} ({discord_id}) to guild")
-                    # Re-fetch member info to get roles
-                    member_resp2 = await client.get(
-                        f"https://discord.com/api/v10/users/@me/guilds/{DISCORD_GUILD_ID}/member",
-                        headers=auth_headers,
-                    )
-                    if member_resp2.status_code == 200:
-                        roles = member_resp2.json().get("roles", [])
+                    member_resp = await client.get(member_url, headers=auth_headers)
                 else:
                     logger.warning(f"Auto-join failed for {discord_id}: {join_resp.status_code}")
 
             # If still not in guild after auto-join attempt, gate login
-            if not roles:
-                re_check = await client.get(
-                    f"https://discord.com/api/v10/users/@me/guilds/{DISCORD_GUILD_ID}/member",
-                    headers=auth_headers,
-                )
-                if re_check.status_code != 200:
+            if member_resp.status_code != 200:
+                member_resp = await client.get(member_url, headers=auth_headers)
+                if member_resp.status_code != 200:
                     return RedirectResponse(url="/account.html?error=not_in_guild")
-                # Membership confirmed — take the roles from THIS response.
-                # Until 2026-08-06 roles stayed [] here, wiping the stored
-                # tier roles; the next login then saw them as "newly gained"
-                # and reset grant_anchor_date (audit finding M4 side effect).
-                roles = re_check.json().get("roles", [])
+
+        # An empty list confirms a member with no roles. A missing list
+        # cannot establish cancellation or reset the next paid cycle.
+        roles = member_resp.json().get("roles")
+        if not jwt_auth.valid_discord_roles(roles):
+            logger.error("Discord member response lacks a valid role list")
+            return RedirectResponse(url="/account.html?error=user_fetch_failed")
 
     # Upsert user in database
     try:
         with get_session() as session:
-            user = (
-                session.query(DiscordUser)
-                .filter(DiscordUser.discord_id == discord_id)
-                .with_for_update()
-                .first()
-            )
-            if user:
-                # Detect newly gained tier roles → reset anchor so no backdated credits
-                old_roles = set(user.roles or [])
-                new_roles = set(roles)
-                tier_role_ids = {
-                    MEE6_EXPLORER_ROLE_ID,
-                    MEE6_PATHFINDER_ROLE_ID,
-                    MEE6_SCHOLAR_ROLE_ID,
-                }
-                newly_gained_tier = (new_roles & tier_role_ids) - (old_roles & tier_role_ids)
-                if newly_gained_tier:
+            user, created = lock_or_register_user(session, discord_id, username, avatar_hash, roles)
+            if not created:
+                # Only a change of effective subscription starts a paid cycle.
+                # Discord can keep lower roles during upgrades and downgrades.
+                monthly_role = _highest_monthly_role(roles)
+                if monthly_role is not None and monthly_role != _highest_monthly_role(user.roles):
                     user.grant_anchor_date = datetime.now(UTC)
 
                 user.username = username
                 user.avatar_hash = avatar_hash
                 user.roles = roles
                 user.last_login = datetime.now(UTC)
-            else:
-                user = DiscordUser(
-                    discord_id=discord_id,
-                    username=username,
-                    avatar_hash=avatar_hash,
-                    roles=roles,
-                    credits=0,
-                )
-                session.add(user)
-                session.flush()  # Get the user ID
-
             # Evaluate and apply credit grants for all roles
             process_credit_grants(session, user)
 
@@ -716,35 +694,38 @@ async def discord_oauth_callback(
     return response
 
 
+def _read_credit_account(session: Session, user_id: uuid.UUID) -> DiscordUser:
+    """Recheck the account while reading its balance, as it may have been deleted."""
+    user = session.query(DiscordUser).filter(DiscordUser.id == user_id).first()
+    if user is None:
+        raise HTTPException(status_code=401, detail="User not found")
+    return user
+
+
 @router.get("/me")
 async def get_me(user: DiscordUser = Depends(get_current_user)):
     """Get current authenticated user profile."""
     try:
-        # Read credits from DB (grants are applied at login + webhook, not here).
+        # Role grants are applied at login or bot registration.
         # Capture everything needed while the session is open — attribute access
         # after the with-block raises DetachedInstanceError.
         with get_session() as session:
-            db_user = session.query(DiscordUser).filter(DiscordUser.id == user.id).first()
-            if db_user:
-                credits = db_user.credits
-                is_unlimited = db_user.is_unlimited
-                grant_anchor_date = db_user.grant_anchor_date
-            else:
-                credits = user.credits
-                is_unlimited = False
-                grant_anchor_date = None
+            db_user = _read_credit_account(session, user.id)
+            credits = db_user.credits
+            is_unlimited = db_user.is_unlimited
+            grant_anchor_date = db_user.grant_anchor_date
+            roles = db_user.roles or []
 
         avatar_url = None
         if user.avatar_hash:
             avatar_url = f"https://cdn.discordapp.com/avatars/{user.discord_id}/{user.avatar_hash}.png?size=128"
 
-        roles = user.roles or []
         is_founder = FOUNDER_ROLE_ID in roles
         tier = get_user_tier(roles)
 
         # Next grant date for monthly tiers
         next_grant_date = None
-        if tier in ("explorer", "pathfinder", "scholar") and grant_anchor_date:
+        if _highest_monthly_role(roles) is not None and grant_anchor_date:
             anchor = grant_anchor_date
             now = datetime.now(UTC)
             # Find next anniversary of anchor day
@@ -786,9 +767,9 @@ async def get_credits(user: DiscordUser = Depends(get_current_user)):
     """Get credits balance and recent usage history."""
     with get_session() as session:
         # Refresh credits from DB (in case it was deducted by another request)
-        db_user = session.query(DiscordUser).filter(DiscordUser.id == user.id).first()
-        credits = db_user.credits if db_user else user.credits
-        is_unlimited = db_user.is_unlimited if db_user else False
+        db_user = _read_credit_account(session, user.id)
+        credits = db_user.credits
+        is_unlimited = db_user.is_unlimited
 
         # Recent usage (last 20)
         usage = (
@@ -848,25 +829,37 @@ async def logout():
 # --- Founder Admin ---
 
 
-class CreditAdjustRequest(BaseModel):
+class _CreditRequest(BaseModel):
+    amount: int
+
+    @field_validator("amount")
+    @classmethod
+    def cap_amount(cls, v: int) -> int:
+        return min(v, 10_000_000)
+
+
+class CreditAdjustRequest(_CreditRequest):
     user_id: str
-    action: str  # "set", "add", or "remove"
-    amount: int
-
-    @field_validator("amount")
-    @classmethod
-    def cap_amount(cls, v: int) -> int:
-        return min(v, 10_000_000)
+    action: str
 
 
-class BulkCreditRequest(BaseModel):
+class BulkCreditRequest(_CreditRequest):
     role_id: str
-    amount: int
 
-    @field_validator("amount")
-    @classmethod
-    def cap_amount(cls, v: int) -> int:
-        return min(v, 10_000_000)
+
+def _record_founder_adjustment(
+    session: Session, user: DiscordUser, reason: str, old_credits: int
+) -> None:
+    # Founder actions are repeatable, even within one second. Only role
+    # grants need a period key. History shows the signed change in balance.
+    session.add(
+        CreditGrant(
+            user_id=user.id,
+            amount=user.credits - old_credits,
+            reason=reason,
+            grant_period=None,
+        )
+    )
 
 
 @router.get("/admin/users")
@@ -925,7 +918,7 @@ async def admin_adjust_credits(
         raise HTTPException(
             status_code=400, detail="action must be 'set', 'add', 'remove', or 'set_unlimited'"
         )
-    if body.action in ("set", "add", "remove") and body.amount < 0:
+    if body.action != "set_unlimited" and body.amount < 0:
         raise HTTPException(status_code=400, detail="amount must be non-negative")
 
     try:
@@ -945,52 +938,19 @@ async def admin_adjust_credits(
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
 
+        old_credits = user.credits
+        reason = "founder_grant"
         if body.action == "set_unlimited":
             user.is_unlimited = body.amount != 0
-            session.add(
-                CreditGrant(
-                    user_id=user.id,
-                    amount=0,
-                    reason="unlimited_set" if user.is_unlimited else "unlimited_removed",
-                    grant_period=str(int(datetime.now(UTC).timestamp())),
-                )
-            )
+            reason = "unlimited_set" if user.is_unlimited else "unlimited_removed"
         elif body.action == "set":
             user.credits = body.amount
-            session.add(
-                CreditGrant(
-                    user_id=user.id,
-                    amount=body.amount,
-                    reason="founder_grant",
-                    grant_period=str(int(datetime.now(UTC).timestamp())),
-                )
-            )
         elif body.action == "add":
             user.credits += body.amount
-            session.add(
-                CreditGrant(
-                    user_id=user.id,
-                    amount=body.amount,
-                    reason="founder_grant",
-                    grant_period=str(int(datetime.now(UTC).timestamp())),
-                )
-            )
         elif body.action == "remove":
-            # Ledger the ACTUAL delta, not the requested amount — the clamp
-            # to 0 means removing 500 from a 300-credit balance deducts only
-            # 300, and the ledger must reconcile with the balance
-            # (audit 2026-08-05).
-            old_credits = user.credits
             user.credits = max(0, user.credits - body.amount)
-            session.add(
-                CreditGrant(
-                    user_id=user.id,
-                    amount=user.credits - old_credits,
-                    reason="founder_grant",
-                    grant_period=str(int(datetime.now(UTC).timestamp())),
-                )
-            )
 
+        _record_founder_adjustment(session, user, reason, old_credits)
         session.flush()
         new_credits = user.credits
         is_unlimited = user.is_unlimited
@@ -1035,15 +995,9 @@ async def admin_bulk_credits(
         )
 
         for u in users:
+            old_credits = u.credits
             u.credits += body.amount
-            session.add(
-                CreditGrant(
-                    user_id=u.id,
-                    amount=body.amount,
-                    reason="bulk_role_grant",
-                    grant_period=str(int(datetime.now(UTC).timestamp())),
-                )
-            )
+            _record_founder_adjustment(session, u, "bulk_role_grant", old_credits)
 
         session.flush()
         affected = len(users)

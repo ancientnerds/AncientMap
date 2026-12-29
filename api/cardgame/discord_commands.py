@@ -103,14 +103,14 @@ def register_commands(bot: "LyraBot") -> None:
                     return
 
                 card = session.get(CardStats, site.id)
-                if not card:
+                if not card or card.rarity_tier not in RARITY_NAMES:
                     await interaction.followup.send(
                         f"'{site.name}' doesn't have card stats yet.", ephemeral=True
                     )
                     return
 
-                color = RARITY_COLORS.get(card.rarity_tier, 0x9E9E9E)
-                rarity_name = RARITY_NAMES.get(card.rarity_tier, "Common")
+                color = RARITY_COLORS[card.rarity_tier]
+                rarity_name = RARITY_NAMES[card.rarity_tier]
 
                 embed = discord.Embed(
                     title=site.name,
@@ -246,7 +246,7 @@ def register_commands(bot: "LyraBot") -> None:
     # /pack <type> — Open a card pack
     # -------------------------------------------------------------------
     @bot.tree.command(name="pack", description="Open a card pack")
-    @app_commands.describe(pack_type="Pack type: bronze, silver, gold, legendary")
+    @app_commands.describe(pack_type="Pack type: " + ", ".join(PACK_PRICES))
     @app_commands.choices(
         pack_type=[
             app_commands.Choice(
@@ -369,7 +369,11 @@ def register_commands(bot: "LyraBot") -> None:
                 lines.append(f"Streak: {result['daily_streak']} days")
                 if result.get("streak_reward"):
                     sr = result["streak_reward"]
-                    lines.append(f"Streak bonus: **{sr['value'].title()} Pack!**")
+                    bonus = {
+                        "credits": f"{sr['value']} credits",
+                        "pack": f"{sr['value'].title()} Pack",
+                    }[sr["type"]]
+                    lines.append(f"Streak bonus: **{bonus}!**")
                 embed.description = "\n".join(lines)
                 embed.set_footer(text="ancientnerds.com")
 
@@ -552,7 +556,8 @@ def register_commands(bot: "LyraBot") -> None:
 
         await interaction.response.defer()
         try:
-            from api.cardgame.models import CardBattle, CardDeck, CardStats
+            from api.cardgame.battle import DeckUnavailableError, load_active_deck
+            from api.cardgame.models import CardBattle
             from pipeline.database import DiscordUser, get_session
 
             with get_session() as session:
@@ -577,34 +582,12 @@ def register_commands(bot: "LyraBot") -> None:
                     )
                     return
 
-                # Check active decks
-                c_deck = (
-                    session.query(CardDeck)
-                    .filter(
-                        CardDeck.user_id == challenger.id,
-                        CardDeck.is_active,
-                    )
-                    .first()
-                )
-                d_deck = (
-                    session.query(CardDeck)
-                    .filter(
-                        CardDeck.user_id == defender.id,
-                        CardDeck.is_active,
-                    )
-                    .first()
-                )
-
-                if not c_deck or len(c_deck.card_ids) < 5:
-                    await interaction.followup.send(
-                        "You need an active deck with at least 5 cards to duel.",
-                    )
-                    return
-                if not d_deck or len(d_deck.card_ids) < 5:
-                    await interaction.followup.send(
-                        f"{opponent.display_name} doesn't have an active deck with enough cards.",
-                    )
-                    return
+                for player, name in ((challenger, "Challenger"), (defender, opponent.display_name)):
+                    try:
+                        load_active_deck(session, player.id)
+                    except DeckUnavailableError as exc:
+                        await interaction.followup.send(f"{name}: {exc}")
+                        return
 
                 # Credit check removed — the accept handler's with_for_update()
                 # check is the authoritative guard against insufficient funds.
@@ -729,7 +712,7 @@ def register_commands(bot: "LyraBot") -> None:
                 )
                 return
 
-            from api.cardgame.quiz import QuizLimitReachedError, generate_quiz
+            from api.cardgame.quiz import QuizLimitReachedError, QuizUnavailableError, generate_quiz
             from pipeline.database import get_session
 
             with get_session() as session:
@@ -742,9 +725,9 @@ def register_commands(bot: "LyraBot") -> None:
                     )
                     return
 
-            if not quiz_data["questions"]:
-                await interaction.followup.send("Couldn't generate quiz questions.", ephemeral=True)
-                return
+                except QuizUnavailableError as exc:
+                    await interaction.followup.send(str(exc), ephemeral=True)
+                    return
 
             q = quiz_data["questions"][0]
             embed = discord.Embed(
@@ -930,12 +913,15 @@ def register_commands(bot: "LyraBot") -> None:
             from pipeline.database import get_session
 
             with get_session() as session:
-                owned = (
-                    session.query(EmpireCollection)
+                owned = [
+                    (row.empire_id, row.acquired_via)
+                    for row in session.query(
+                        EmpireCollection.empire_id, EmpireCollection.acquired_via
+                    )
                     .filter(EmpireCollection.user_id == user.id)
                     .order_by(EmpireCollection.acquired_at)
                     .all()
-                )
+                ]
 
             if not owned:
                 await interaction.followup.send(
@@ -949,14 +935,12 @@ def register_commands(bot: "LyraBot") -> None:
                 color=0xFFC107,
             )
             lines = []
-            for ec in owned:
-                name = EMPIRE_DISPLAY_NAMES.get(ec.empire_id, ec.empire_id)
-                stat = EMPIRE_THEMATIC_STATS.get(ec.empire_id, "?")
-                lines.append(
-                    f"**{name}** — {stat.replace('_', ' ').title()} | via {ec.acquired_via}"
-                )
+            for empire_id, acquired_via in owned:
+                name = EMPIRE_DISPLAY_NAMES.get(empire_id, empire_id)
+                stat = EMPIRE_THEMATIC_STATS.get(empire_id, "?")
+                lines.append(f"**{name}** — {stat.replace('_', ' ').title()} | via {acquired_via}")
             embed.description = "\n".join(lines)
-            embed.set_footer(text="Use /deck set-commander to equip one | ancientnerds.com")
+            embed.set_footer(text="Use /set-commander to equip one | ancientnerds.com")
 
             await interaction.followup.send(embed=embed, ephemeral=True)
 
@@ -1442,6 +1426,51 @@ class DuelView(discord.ui.View):
         self.challenger_id = challenger_id
         self.defender_id = defender_id
 
+    def _accept(self) -> tuple[dict, int] | str:
+        """Finish the transaction before waiting for a Discord response."""
+        from api.cardgame.battle import (
+            DeckUnavailableError,
+            apply_battle_result,
+            escrow_stakes,
+            load_active_deck,
+            lock_players,
+            resolve_battle,
+        )
+        from api.cardgame.models import CardBattle
+        from pipeline.database import get_session
+
+        with get_session() as session:
+            battle = session.get(CardBattle, uuid.UUID(self.battle_id), with_for_update=True)
+            if not battle or battle.status != "pending":
+                return "This duel is no longer available."
+
+            challenger, defender = lock_players(session, battle)
+            try:
+                c_cards, c_commander = load_active_deck(session, challenger.id)
+                d_cards, d_commander = load_active_deck(session, defender.id)
+            except DeckUnavailableError as exc:
+                battle.status = "cancelled"
+                return f"{exc} Duel cancelled."
+
+            stake = battle.stake_credits
+            if stake > 0 and not escrow_stakes(
+                session, challenger, defender, stake, "card_battle_stake_escrow"
+            ):
+                battle.status = "cancelled"
+                return "Not enough credits for the stake. Duel cancelled."
+
+            battle.status = "active"
+            result = resolve_battle(
+                c_cards,
+                d_cards,
+                self.battle_id,
+                challenger_commander=c_commander,
+                defender_commander=d_commander,
+            )
+            if stake == 0:
+                apply_battle_result(session, battle, result, challenger, defender)
+            return result, stake
+
     @discord.ui.button(label="Accept", style=discord.ButtonStyle.green, emoji="\u2694\ufe0f")
     async def accept_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         if str(interaction.user.id) != self.defender_id:
@@ -1452,105 +1481,12 @@ class DuelView(discord.ui.View):
 
         await interaction.response.defer()
         try:
-            from api.cardgame.battle import resolve_battle
-            from api.cardgame.models import CardBattle, CardDeck, CardStats
-            from pipeline.database import CreditGrant, DiscordUser, get_session
-
-            with get_session() as session:
-                battle = session.get(CardBattle, uuid.UUID(self.battle_id))
-                if not battle or battle.status != "pending":
-                    await interaction.followup.send("This duel is no longer available.")
-                    self.stop()
-                    return
-
-                challenger = (
-                    session.query(DiscordUser)
-                    .filter(
-                        DiscordUser.id == battle.challenger_id,
-                    )
-                    .with_for_update()
-                    .first()
-                )
-                defender = (
-                    session.query(DiscordUser)
-                    .filter(
-                        DiscordUser.id == battle.defender_id,
-                    )
-                    .with_for_update()
-                    .first()
-                )
-
-                # Escrow stakes
-                if battle.stake_credits > 0:
-                    if (
-                        challenger.credits < battle.stake_credits
-                        or defender.credits < battle.stake_credits
-                    ):
-                        battle.status = "cancelled"
-                        await interaction.followup.send(
-                            "Not enough credits for the stake. Duel cancelled."
-                        )
-                        self.stop()
-                        return
-                    challenger.credits -= battle.stake_credits
-                    defender.credits -= battle.stake_credits
-                    session.add(
-                        CreditGrant(
-                            user_id=challenger.id,
-                            amount=-battle.stake_credits,
-                            reason="card_battle_stake_escrow",
-                        )
-                    )
-                    session.add(
-                        CreditGrant(
-                            user_id=defender.id,
-                            amount=-battle.stake_credits,
-                            reason="card_battle_stake_escrow",
-                        )
-                    )
-
-                battle.status = "active"
-
-                # Load decks
-                c_deck_row = (
-                    session.query(CardDeck)
-                    .filter(
-                        CardDeck.user_id == battle.challenger_id,
-                        CardDeck.is_active,
-                    )
-                    .first()
-                )
-                d_deck_row = (
-                    session.query(CardDeck)
-                    .filter(
-                        CardDeck.user_id == battle.defender_id,
-                        CardDeck.is_active,
-                    )
-                    .first()
-                )
-
-                c_cards = [session.get(CardStats, uuid.UUID(cid)) for cid in c_deck_row.card_ids]
-                d_cards = [session.get(CardStats, uuid.UUID(cid)) for cid in d_deck_row.card_ids]
-                c_cards = [c for c in c_cards if c is not None]
-                d_cards = [c for c in d_cards if c is not None]
-
-                # Resolve battle (deterministic, instant)
-                c_commander = c_deck_row.commander_empire_id if c_deck_row else None
-                d_commander = d_deck_row.commander_empire_id if d_deck_row else None
-                result = resolve_battle(
-                    c_cards,
-                    d_cards,
-                    self.battle_id,
-                    challenger_commander=c_commander,
-                    defender_commander=d_commander,
-                )
-
-                # No stake → apply results in the same transaction
-                stake_credits = battle.stake_credits
-                if stake_credits == 0:
-                    from api.cardgame.battle import apply_battle_result
-
-                    apply_battle_result(session, battle, result, challenger, defender)
+            outcome = self._accept()
+            if isinstance(outcome, str):
+                self.stop()
+                await interaction.followup.send(outcome)
+                return
+            result, stake_credits = outcome
 
             # Disable accept/decline buttons
             _disable_buttons(self)
@@ -1634,7 +1570,7 @@ class DuelView(discord.ui.View):
         from pipeline.database import get_session
 
         with get_session() as session:
-            battle = session.get(CardBattle, uuid.UUID(self.battle_id))
+            battle = session.get(CardBattle, uuid.UUID(self.battle_id), with_for_update=True)
             if battle and battle.status == "pending":
                 battle.status = "expired"
 
@@ -1676,10 +1612,16 @@ class SnapView(discord.ui.View):
         from pipeline.database import get_session
 
         with get_session() as session:
-            battle = session.get(CardBattle, uuid.UUID(self.battle_id))
-            if battle:
+            battle = session.get(CardBattle, uuid.UUID(self.battle_id), with_for_update=True)
+            can_snap = False
+            if battle and battle.status == "active" and not battle.snapped_by:
+                can_snap = True
                 battle.snapped_by = [user_id]
                 battle.snap_multiplier = 2
+
+        if not can_snap:
+            await interaction.followup.send("This preview is no longer available.", ephemeral=True)
+            return
 
         opponent_id = self.defender_id if user_id == self.challenger_id else self.challenger_id
 
@@ -1727,7 +1669,8 @@ class SnapView(discord.ui.View):
 
     async def on_timeout(self):
         """No snap — apply results and send the outcome via the stored message."""
-        self._apply_and_stop(snap_multiplier=1)
+        if not self._settle_preview():
+            return
         embed = _build_result_embed(self.result, self.challenger_id, self.defender_id)
         if self.message:
             _disable_buttons(self)
@@ -1736,7 +1679,9 @@ class SnapView(discord.ui.View):
 
     async def _finalize(self, interaction: discord.Interaction):
         """Both continued or timed out — show full results at original stakes."""
-        self._apply_and_stop(snap_multiplier=1)
+        if not self._settle_preview():
+            await interaction.followup.send("This preview is no longer available.", ephemeral=True)
+            return
 
         embed = _build_result_embed(self.result, self.challenger_id, self.defender_id)
         _disable_buttons(self)
@@ -1744,38 +1689,18 @@ class SnapView(discord.ui.View):
         await interaction.followup.send(embed=embed)
         self.stop()
 
-    def _apply_and_stop(self, snap_multiplier: int):
-        """Apply battle result to DB."""
-        from api.cardgame.battle import apply_battle_result
+    def _settle_preview(self) -> bool:
+        """The preview expires once either player asks to double the stake."""
+        from api.cardgame.battle import apply_battle_result, lock_players
         from api.cardgame.models import CardBattle
-        from pipeline.database import DiscordUser, get_session
+        from pipeline.database import get_session
 
         with get_session() as session:
-            battle = (
-                session.query(CardBattle)
-                .filter(CardBattle.id == uuid.UUID(self.battle_id), CardBattle.status == "active")
-                .with_for_update()
-                .first()
-            )
-            if battle:
-                battle.snap_multiplier = snap_multiplier
-                challenger = (
-                    session.query(DiscordUser)
-                    .filter(
-                        DiscordUser.id == battle.challenger_id,
-                    )
-                    .with_for_update()
-                    .first()
-                )
-                defender = (
-                    session.query(DiscordUser)
-                    .filter(
-                        DiscordUser.id == battle.defender_id,
-                    )
-                    .with_for_update()
-                    .first()
-                )
-                apply_battle_result(session, battle, self.result, challenger, defender)
+            battle = session.get(CardBattle, uuid.UUID(self.battle_id), with_for_update=True)
+            if not battle or battle.status != "active" or battle.snapped_by:
+                return False
+            apply_battle_result(session, battle, self.result, *lock_players(session, battle))
+            return True
 
 
 class SnapResponseView(discord.ui.View):
@@ -1800,6 +1725,32 @@ class SnapResponseView(discord.ui.View):
         self.opponent_id = opponent_id
         self.new_stake = new_stake
 
+    def _settle_snap(self, *, retreat: bool) -> int | None:
+        """Only the live offer can settle, whether by reply or timeout."""
+        from api.cardgame.battle import apply_battle_result, escrow_stakes, lock_players
+        from api.cardgame.models import CardBattle
+        from pipeline.database import get_session
+
+        with get_session() as session:
+            battle = session.get(CardBattle, uuid.UUID(self.battle_id), with_for_update=True)
+            if not battle or battle.status != "active" or battle.snapped_by != [self.snapper_id]:
+                return None
+
+            challenger, defender = lock_players(session, battle)
+            result = self.result
+            if retreat:
+                battle.snap_multiplier = 1
+                winner = "challenger" if self.snapper_id == self.challenger_id else "defender"
+                result = {**result, "winner": winner}
+            elif not escrow_stakes(
+                session, challenger, defender, battle.stake_credits, "card_battle_snap_escrow"
+            ):
+                # An unaffordable raise leaves the original stakes in play.
+                battle.snap_multiplier = 1
+
+            apply_battle_result(session, battle, result, challenger, defender)
+            return battle.snap_multiplier
+
     @discord.ui.button(label="Accept (2x stakes)", style=discord.ButtonStyle.green)
     async def accept_snap(self, interaction: discord.Interaction, button: discord.ui.Button):
         if str(interaction.user.id) != self.opponent_id:
@@ -1810,61 +1761,10 @@ class SnapResponseView(discord.ui.View):
 
         await interaction.response.defer()
 
-        from api.cardgame.battle import apply_battle_result
-        from api.cardgame.models import CardBattle
-        from pipeline.database import CreditGrant, DiscordUser, get_session
-
-        with get_session() as session:
-            battle = (
-                session.query(CardBattle)
-                .filter(CardBattle.id == uuid.UUID(self.battle_id), CardBattle.status == "active")
-                .with_for_update()
-                .first()
-            )
-            if battle:
-                battle.snap_multiplier = 2
-                # Escrow additional stake from both players
-                challenger = (
-                    session.query(DiscordUser)
-                    .filter(
-                        DiscordUser.id == battle.challenger_id,
-                    )
-                    .with_for_update()
-                    .first()
-                )
-                defender = (
-                    session.query(DiscordUser)
-                    .filter(
-                        DiscordUser.id == battle.defender_id,
-                    )
-                    .with_for_update()
-                    .first()
-                )
-
-                additional = battle.stake_credits  # double means pay original again
-                if challenger.credits >= additional and defender.credits >= additional:
-                    challenger.credits -= additional
-                    defender.credits -= additional
-                    session.add(
-                        CreditGrant(
-                            user_id=challenger.id,
-                            amount=-additional,
-                            reason="card_battle_snap_escrow",
-                        )
-                    )
-                    session.add(
-                        CreditGrant(
-                            user_id=defender.id,
-                            amount=-additional,
-                            reason="card_battle_snap_escrow",
-                        )
-                    )
-                else:
-                    battle.snap_multiplier = 1  # revert — can't afford snap
-                apply_battle_result(session, battle, self.result, challenger, defender)
-                snap_mult = battle.snap_multiplier
-            else:
-                snap_mult = 1
+        snap_mult = self._settle_snap(retreat=False)
+        if snap_mult is None:
+            await interaction.followup.send("This snap is no longer available.", ephemeral=True)
+            return
         embed = _build_result_embed(
             self.result,
             self.challenger_id,
@@ -1886,46 +1786,9 @@ class SnapResponseView(discord.ui.View):
 
         await interaction.response.defer()
 
-        from api.cardgame.battle import apply_battle_result
-        from api.cardgame.models import CardBattle
-        from pipeline.database import DiscordUser, get_session
-
-        # Retreat = forfeit at original stakes. Snapper wins by default.
-        with get_session() as session:
-            battle = (
-                session.query(CardBattle)
-                .filter(CardBattle.id == uuid.UUID(self.battle_id), CardBattle.status == "active")
-                .with_for_update()
-                .first()
-            )
-            if battle:
-                battle.snap_multiplier = 1
-                challenger = (
-                    session.query(DiscordUser)
-                    .filter(
-                        DiscordUser.id == battle.challenger_id,
-                    )
-                    .with_for_update()
-                    .first()
-                )
-                defender = (
-                    session.query(DiscordUser)
-                    .filter(
-                        DiscordUser.id == battle.defender_id,
-                    )
-                    .with_for_update()
-                    .first()
-                )
-
-                # Override result: snapper wins by retreat
-                retreat_result = dict(self.result)
-                if self.snapper_id == self.challenger_id:
-                    retreat_result["winner"] = "challenger"
-                else:
-                    retreat_result["winner"] = "defender"
-
-                apply_battle_result(session, battle, retreat_result, challenger, defender)
-
+        if self._settle_snap(retreat=True) is None:
+            await interaction.followup.send("This snap is no longer available.", ephemeral=True)
+            return
         embed = _build_result_embed(
             self.result,
             self.challenger_id,
@@ -1939,42 +1802,7 @@ class SnapResponseView(discord.ui.View):
 
     async def on_timeout(self):
         """No response = retreat by default."""
-        from api.cardgame.battle import apply_battle_result
-        from api.cardgame.models import CardBattle
-        from pipeline.database import DiscordUser, get_session
-
-        with get_session() as session:
-            battle = (
-                session.query(CardBattle)
-                .filter(CardBattle.id == uuid.UUID(self.battle_id), CardBattle.status == "active")
-                .with_for_update()
-                .first()
-            )
-            if battle:
-                battle.snap_multiplier = 1
-                challenger = (
-                    session.query(DiscordUser)
-                    .filter(
-                        DiscordUser.id == battle.challenger_id,
-                    )
-                    .with_for_update()
-                    .first()
-                )
-                defender = (
-                    session.query(DiscordUser)
-                    .filter(
-                        DiscordUser.id == battle.defender_id,
-                    )
-                    .with_for_update()
-                    .first()
-                )
-
-                retreat_result = dict(self.result)
-                if self.snapper_id == self.challenger_id:
-                    retreat_result["winner"] = "challenger"
-                else:
-                    retreat_result["winner"] = "defender"
-                apply_battle_result(session, battle, retreat_result, challenger, defender)
+        self._settle_snap(retreat=True)
 
 
 # ---------------------------------------------------------------------------

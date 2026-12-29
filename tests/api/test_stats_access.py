@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import httpx
 import jwt
 import pytest
 from starlette.requests import Request
@@ -77,7 +78,7 @@ def test_gate_rejects_missing_expired_foreign_and_login_tokens():
         "42", "martin", now=datetime.now(UTC) - timedelta(days=sa.SESSION_DAYS, hours=1)
     )
     assert asyncio.run(sa.stats_gate(_request({sa.COOKIE_NAME: expired}))).status_code == 401
-    foreign = jwt.encode({"sub": "42", "scope": "stats"}, "another-key", algorithm="HS256")
+    foreign = jwt.encode({"sub": "42", "scope": "stats"}, KEY[::-1], algorithm="HS256")
     assert asyncio.run(sa.stats_gate(_request({sa.COOKIE_NAME: foreign}))).status_code == 401
     # A normal user login token has no stats scope: it must not open the dashboard.
     login = jwt_auth.create_token("1", "42")
@@ -125,6 +126,26 @@ def test_handoff_without_login_cookie_starts_the_discord_flow():
     resp = asyncio.run(sa.stats_handoff(_request()))
     assert resp.status_code == 307 or resp.status_code == 302
     assert resp.headers["location"] == "/api/auth/discord?return_to=%2Fapi%2Fauth%2Fstats-handoff"
+
+
+def test_stats_session_cannot_renew_itself_as_a_discord_login(monkeypatch):
+    monkeypatch.setattr(
+        sa, "get_session", _fake_session(SimpleNamespace(roles=[FOUNDER], username="martin"))
+    )
+    monkeypatch.setattr(sa, "umami_login_token", lambda: None)
+    stats_token = sa.mint_stats_token("42", "martin")
+    response = asyncio.run(sa.stats_handoff(_request({"an_auth_token": stats_token})))
+    login = asyncio.run(sa.stats_handoff(_request()))
+    assert response.headers["location"] == login.headers["location"]
+    assert "set-cookie" not in response.headers
+
+
+@pytest.mark.parametrize("route", [sa.stats_gate, sa.stats_handoff])
+def test_auth_service_failure_does_not_prompt_another_login(monkeypatch, route):
+    monkeypatch.setattr(jwt_auth, "SECRET_KEY", "")
+    with pytest.raises(sa.HTTPException) as error:
+        asyncio.run(route(_request({sa.COOKIE_NAME: "cookie", "an_auth_token": "cookie"})))
+    assert error.value.status_code == 503
 
 
 def test_handoff_path_is_an_allowed_return_target():
@@ -213,3 +234,16 @@ def test_sso_page_stores_the_token_like_umami_does():
     assert "localStorage.setItem('umami.auth', JSON.stringify(token))" in html
     assert "location.hash" in html and "location.replace('/')" in html
     assert resp.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [(200, "not json"), (200, "[]"), (401, "private response text")],
+)
+def test_umami_login_failure_is_logged_without_the_response_body(monkeypatch, caplog, status, body):
+    monkeypatch.setenv("UMAMI_SSO_USERNAME", "founders")
+    monkeypatch.setenv("UMAMI_SSO_PASSWORD", "test")
+    monkeypatch.setattr(sa.httpx, "post", lambda *a, **k: httpx.Response(status, text=body))
+    assert sa.umami_login_token() is None
+    assert "Umami SSO login" in caplog.text
+    assert body not in caplog.text

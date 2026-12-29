@@ -1,6 +1,7 @@
 """Battle resolution engine — pure function, deterministic given seed."""
 
 import random
+import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
@@ -12,11 +13,36 @@ from api.cardgame.constants import (
     TYPE_ADVANTAGE,
     TYPE_ADVANTAGE_BONUS,
 )
-from api.cardgame.models import CardBattle, CardPlayerStats, CardStats
-from api.cardgame.synergies import compute_synergies, describe_synergies
+from api.cardgame.models import CardBattle, CardDeck, CardPlayerStats, CardStats
+from api.cardgame.synergies import STAT_NAMES, compute_synergies, describe_synergies
+from api.services.chat_credits import available_credits
 from pipeline.database import CreditGrant, DiscordUser, UnifiedSite
 
-STAT_NAMES = ["antiquity", "fortification", "cultural_influence", "mystery", "legacy"]
+MIN_BATTLE_CARDS = len(STAT_NAMES)  # One card per round before antiquity removals.
+
+
+class DeckUnavailableError(ValueError):
+    """A player's saved deck cannot enter a battle."""
+
+
+def load_active_deck(session: Session, user_id: uuid.UUID) -> tuple[list[CardStats], str | None]:
+    """Resolve the current deck in saved order, including owned cards of retired sites."""
+    deck = session.query(CardDeck).filter(CardDeck.user_id == user_id, CardDeck.is_active).first()
+    if not deck or len(deck.card_ids) < MIN_BATTLE_CARDS:
+        raise DeckUnavailableError(
+            f"An active deck with at least {MIN_BATTLE_CARDS} cards is required."
+        )
+
+    # Deck IDs live in JSON. Removing a site can leave an ID without its CardStats row.
+    try:
+        ids = [uuid.UUID(cid) for cid in deck.card_ids]
+    except ValueError as exc:
+        raise DeckUnavailableError("The active deck contains an invalid card ID.") from exc
+    cards = session.query(CardStats).filter(CardStats.site_id.in_(ids)).all()
+    by_id = {card.site_id: card for card in cards}
+    if len(by_id) != len(ids):
+        raise DeckUnavailableError("The active deck contains unavailable cards.")
+    return [by_id[cid] for cid in ids], deck.commander_empire_id
 
 
 def _get_stat(card: CardStats, stat_name: str) -> int:
@@ -151,6 +177,32 @@ def resolve_battle(
     }
 
 
+def lock_players(session: Session, battle: CardBattle) -> tuple[DiscordUser, DiscordUser]:
+    """Lock in UUID order even when two players challenge each other in reverse."""
+    players = {
+        uid: session.query(DiscordUser).filter(DiscordUser.id == uid).with_for_update().one()
+        for uid in sorted((battle.challenger_id, battle.defender_id))
+    }
+    return players[battle.challenger_id], players[battle.defender_id]
+
+
+def escrow_stakes(
+    session: Session,
+    challenger: DiscordUser,
+    defender: DiscordUser,
+    amount: int,
+    reason: str,
+) -> bool:
+    """Take a stake from both locked players or neither, preserving reserved credits."""
+    players = (challenger, defender)
+    if any(available_credits(player) < amount for player in players):
+        return False
+    for player in players:
+        player.credits -= amount
+        session.add(CreditGrant(user_id=player.id, amount=-amount, reason=reason))
+    return True
+
+
 def apply_battle_result(
     session: Session,
     battle: CardBattle,
@@ -158,11 +210,7 @@ def apply_battle_result(
     challenger: DiscordUser,
     defender: DiscordUser,
 ) -> None:
-    """Update battle record, player stats, and distribute rewards."""
-    # Lock both user rows in consistent order (lower ID first) to prevent deadlocks
-    first_id, second_id = sorted([challenger.id, defender.id])
-    session.query(DiscordUser).filter(DiscordUser.id == first_id).with_for_update().first()
-    session.query(DiscordUser).filter(DiscordUser.id == second_id).with_for_update().first()
+    """Settle a locked battle and distribute rewards to the already locked players."""
 
     now = datetime.now(UTC)
 
@@ -220,6 +268,7 @@ def apply_battle_result(
         if not ps:
             ps = CardPlayerStats(user_id=user.id)
             session.add(ps)
+            session.flush()  # INSERT initializes the counters before their first increment.
 
         if result["winner"] == "draw":
             ps.draws += 1
@@ -249,15 +298,10 @@ def apply_battle_result(
         rng = random.Random(str(battle.id) + "drop")  # noqa: S311 — game logic
         if rng.random() < BATTLE_CARD_DROP_CHANCE:
             from api.cardgame.models import CardCollection
-            from api.cardgame.packs import _pick_card
+            from api.cardgame.packs import pick_unowned_card
+            from api.cardgame.rewards import owned_site_ids
 
-            owned = {
-                r[0]
-                for r in session.query(CardCollection.site_id)
-                .filter(CardCollection.user_id == winner_user.id)
-                .all()
-            }
-            card = _pick_card(session, 1, owned)
+            card = pick_unowned_card(session, 1, owned_site_ids(session, winner_user.id))
             if card:
                 session.add(
                     CardCollection(

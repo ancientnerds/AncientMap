@@ -1,5 +1,6 @@
 """Daily rewards, streak tracking, and contribution reward stubs."""
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func
@@ -28,18 +29,30 @@ class AlreadyHasStarterError(Exception):
     pass
 
 
-def owned_site_ids(session: Session, user_id) -> set:
-    """Site ids the user already holds.
+def owned_site_ids(session: Session, user_id: uuid.UUID) -> set[uuid.UUID]:
+    """IDs of sites the user holds, excluding orphaned collection records.
 
-    card_collections has UNIQUE (user_id, site_id), so handing out a card the
-    user already owns is an IntegrityError, not a silent no-op.
+    ON DELETE SET NULL preserves acquisition history. A NULL in the NOT IN
+    clause used for draws would exclude every site, including unowned ones.
     """
     return {
-        r[0]
-        for r in session.query(CardCollection.site_id)
+        site_id
+        for (site_id,) in session.query(CardCollection.site_id)
         .filter(CardCollection.user_id == user_id)
         .all()
+        if site_id is not None
     }
+
+
+def award_xp(session: Session, user_id: uuid.UUID, amount: int) -> CardPlayerStats:
+    """Apply XP to an existing player or start their counters before the first INSERT."""
+    stats = session.get(CardPlayerStats, user_id)
+    if stats is None:
+        stats = CardPlayerStats(user_id=user_id, xp=amount, total_cards=0)
+        session.add(stats)
+    else:
+        stats.xp += amount
+    return stats
 
 
 def has_claimed_starter(session: Session, user_id) -> bool:
@@ -117,9 +130,9 @@ def claim_daily(session: Session, user: DiscordUser) -> dict:
 
     # Give 1 Common card
     owned = owned_site_ids(session, user.id)
-    from api.cardgame.packs import _pick_card
+    from api.cardgame.packs import pick_unowned_card
 
-    card = _pick_card(session, 1, owned)
+    card = pick_unowned_card(session, 1, owned)
     card_info = None
     if card:
         session.add(
@@ -156,15 +169,11 @@ def claim_daily(session: Session, user: DiscordUser) -> dict:
                     )
                 )
             elif reward_type == "pack":
-                from api.cardgame.constants import PACK_PRICES
-                from api.cardgame.packs import open_pack
+                from api.cardgame.packs import award_pack
 
-                # Grant credits to cover the pack cost so the user isn't charged
-                pack_cost = PACK_PRICES.get(reward_value, {}).get("cost", 0)
-                if pack_cost > 0:
-                    user.credits += pack_cost
-                pack_cards = open_pack(session, user, reward_value)
-                streak_reward["cards"] = pack_cards
+                streak_reward["cards"] = award_pack(
+                    session, user, reward_value, f"streak_bonus_{day_threshold}d"
+                )
             break
 
     return {
@@ -254,10 +263,10 @@ def claim_starter_deck(session: Session, user: DiscordUser) -> list[dict]:
 
 def reward_site_submission(session: Session, user: DiscordUser) -> dict | None:
     """Award 1 Uncommon+ card for an approved site submission."""
-    from api.cardgame.packs import _card_to_dict, _pick_card
+    from api.cardgame.packs import _card_to_dict, pick_unowned_card
 
     owned = owned_site_ids(session, user.id)
-    card = _pick_card(session, 2, owned)  # min Uncommon
+    card = pick_unowned_card(session, 2, owned)  # min Uncommon
     if card:
         session.add(
             CardCollection(
@@ -275,10 +284,10 @@ def reward_site_submission(session: Session, user: DiscordUser) -> dict | None:
 
 def reward_image_upload(session: Session, user: DiscordUser) -> dict | None:
     """Award 1 Common card for an approved image upload."""
-    from api.cardgame.packs import _card_to_dict, _pick_card
+    from api.cardgame.packs import _card_to_dict, pick_unowned_card
 
     owned = owned_site_ids(session, user.id)
-    card = _pick_card(session, 1, owned)
+    card = pick_unowned_card(session, 1, owned)
     if card:
         session.add(
             CardCollection(

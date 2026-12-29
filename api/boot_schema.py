@@ -33,6 +33,7 @@ from pipeline.utils.boot_ddl import (
     is_contention_error,
     set_varchar_length,
 )
+from pipeline.utils.credit_grants import GRANT_PERIOD_LENGTH
 
 logger = logging.getLogger(__name__)
 
@@ -117,7 +118,7 @@ API_BOOT_SCHEMA: tuple[BootDDL, ...] = (
     # Ensure db_snapshots has source_id column (added after initial table creation)
     add_column("db_snapshots", "source_id", "VARCHAR(50)"),
     # Widen grant_period from varchar(7) to varchar(10) — "one_time" sentinel is 8 chars
-    set_varchar_length("credit_grants", "grant_period", 10),
+    set_varchar_length("credit_grants", "grant_period", GRANT_PERIOD_LENGTH),
     # Ensure site_content_links unique constraint exists (needed for ON CONFLICT upsert).
     # duplicate_table: ADD CONSTRAINT UNIQUE raises 42P07 for the backing
     # index when the constraint already exists, not duplicate_object

@@ -42,7 +42,7 @@ async def verify_turnstile(token: str, ip: str) -> bool:
 
             if response.status_code == 200:
                 result = response.json()
-                if result.get("success", False):
+                if result.get("success") is True:
                     return True
                 error_codes = result.get("error-codes", [])
                 logger.warning(f"Turnstile verification failed for {ip}: {error_codes}")

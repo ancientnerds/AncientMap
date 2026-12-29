@@ -23,6 +23,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, aliased, mapped_column, relationship
 from sqlalchemy.sql import func
 
+from api.cardgame.constants import RARITY_NAMES
 from pipeline.database import Base, UnifiedSite
 from pipeline.utils.public_sites import RETIRED
 
@@ -69,7 +70,7 @@ class CardStats(Base):
 
 
 def card_site_in_scope():
-    """ORM criterion for every card draw: the card's site is not retired (E4).
+    """Draw only computed cards of sites that are not retired (E4).
 
     One spelling for packs, the daily card, the starter deck, expedition and Lyra decks,
     the quiz and the public card lists. A correlated NOT EXISTS, so it works in any query
@@ -80,7 +81,9 @@ def card_site_in_scope():
     "returned no FROM clauses due to auto-correlation" on every such draw.
     """
     site = aliased(UnifiedSite)
-    return ~exists().where(site.id == CardStats.site_id, site.scope_status == RETIRED)
+    return CardStats.rarity_tier.in_(list(RARITY_NAMES)) & ~exists().where(
+        site.id == CardStats.site_id, site.scope_status == RETIRED
+    )
 
 
 class CardCollection(Base):

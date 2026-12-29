@@ -5,15 +5,22 @@ Provides slash commands (/ask, /credits, /link) and DM support.
 Started as an asyncio task within the FastAPI lifespan.
 """
 
+import asyncio
 import logging
 import os
 import re
 import time
-from math import ceil
 
 import discord
 from discord import app_commands
 
+from api.services.chat_credits import (
+    available_credits,
+    charge_chat,
+    limit_chat_history,
+    refund_chat_deposit,
+    take_chat_deposit,
+)
 from api.services.rate_limiter import RateLimiter
 from pipeline.sites_html_renderer import encode_path, site_path
 from pipeline.utils.notify import split_message as _split_response
@@ -29,10 +36,6 @@ _link_limiter = RateLimiter(max_requests=1, window_seconds=60, namespace="bot_li
 # Minimum Discord account age (7 days) — derived from snowflake
 _MIN_ACCOUNT_AGE_SECONDS = 7 * 24 * 3600
 _DISCORD_EPOCH = 1420070400000  # ms
-
-# Anti-exploit: same low-credit cap as web
-LOW_CREDIT_THRESHOLD = 20
-LOW_CREDIT_MAX_HISTORY = 5
 
 
 def _account_age_seconds(discord_id: str) -> float:
@@ -152,7 +155,8 @@ async def _handle_ask(
 
     Returns (response_text, sites). Raises ValueError with user-facing message on error.
     """
-    from pipeline.database import DiscordUser, TokenUsageLog, get_session
+    from api.routes.auth import lock_or_register_user, process_credit_grants
+    from pipeline.database import get_session
 
     # Rate limit check
     if not _credits_limiter.check(discord_id):
@@ -162,137 +166,60 @@ async def _handle_ask(
     if _account_age_seconds(discord_id) < _MIN_ACCOUNT_AGE_SECONDS:
         raise ValueError("Your Discord account must be at least 7 days old to use Lyra.")
 
-    # Look up user (with row lock for credit deduction)
+    # Auto-register a new member with their role grants. Outside the guild,
+    # a new user can register without roles and receives no credits.
+    roles = [str(r.id) for r in member.roles if not r.is_default()] if member else []
+    username = member.name if member else discord_id
+    avatar = member.avatar.key if member and member.avatar else None
+
+    # Keep registration, grants and the first debit in a single transaction.
     with get_session() as session:
-        user = (
-            session.query(DiscordUser)
-            .filter(
-                DiscordUser.discord_id == discord_id,
-            )
-            .with_for_update()
-            .first()
-        )
-        if not user:
-            # Auto-register: being able to message in the server = valid user.
-            # Use role-based credit grants if member is available, otherwise 0 credits.
-            from api.routes.auth import process_credit_grants
-
-            if member is not None:
-                roles = [str(r.id) for r in member.roles if not r.is_default()]
-                username = member.name
-                avatar = member.avatar.key if member.avatar else None
-            else:
-                roles = []
-                username = str(discord_id)
-                avatar = None
-
-            user = DiscordUser(
-                discord_id=discord_id,
-                username=username,
-                avatar_hash=avatar,
-                roles=roles,
-                credits=0,
-            )
-            session.add(user)
-            session.flush()
+        user, created = lock_or_register_user(session, discord_id, username, avatar, roles)
+        if created:
             process_credit_grants(session, user)
-            session.commit()
-        else:
-            print(f"[LYRA_AUTH] {discord_id} found in DB, credits={user.credits}", flush=True)
 
         is_unlimited = user.is_unlimited
         user_id = user.id
-        deposit_remaining = user.credits
+        can_ask = is_unlimited or take_chat_deposit(user)
+        deposit_remaining = available_credits(user)
 
-        if not is_unlimited and user.credits <= 0:
-            raise ValueError("No credits remaining. Visit ancientnerds.com to check your balance.")
+    # Keep a zero-balance registration even when this question cannot run.
+    if not can_ask:
+        raise ValueError("No credits remaining. Visit ancientnerds.com to check your balance.")
 
-        # Pre-deduct 1 credit deposit (non-unlimited users)
-        if not is_unlimited:
-            user.credits -= 1
-            deposit_remaining = user.credits
-            session.commit()
-
-    # Anti-exploit: limit history length for low-credit users
-    if (
-        history
-        and deposit_remaining < LOW_CREDIT_THRESHOLD
-        and len(history) > LOW_CREDIT_MAX_HISTORY
-    ):
-        history = history[-LOW_CREDIT_MAX_HISTORY:]
-
-    # Run the agent (non-streaming, collect full response)
-    from api.services.lyra_agent import run_agent_stream
-
-    full_text = ""
-    metadata = {}
-    all_sites: list[dict] = []
     try:
+        from api.services.lyra_agent import run_agent_stream
+
+        full_text = ""
+        tokens = None
         async for chunk in run_agent_stream(
             message=question,
             images=None,
-            history=history,
+            history=limit_chat_history(history, deposit_remaining),
             context_type="global",
             context_id=None,
             context_year=None,
         ):
             event_type = chunk.get("type", "")
             if event_type == "diffusion":
-                full_text = chunk.get("content", "")
-            elif event_type == "sites":
-                all_sites.extend(chunk.get("sites", []))
+                full_text = chunk["content"]
             elif event_type == "done":
-                metadata = chunk.get("metadata", {})
-    except Exception:
-        # Refund deposit on error
-        if not is_unlimited:
-            with get_session() as session:
-                from sqlalchemy import update
+                tokens = chunk["metadata"]["tokens"]
 
-                session.execute(
-                    update(DiscordUser)
-                    .where(DiscordUser.id == user_id)
-                    .values(credits=DiscordUser.credits + 1)
-                )
-                session.commit()
+        if not full_text:
+            raise ValueError("I wasn't able to generate a response. Please try again.")
+        response_text = _clean_for_discord(full_text)
+        if not is_unlimited:
+            if tokens is None:
+                raise RuntimeError("Discord chat stream ended with missing usage")
+            with get_session() as session:
+                charge_chat(session, user_id, tokens)
+    except (Exception, asyncio.CancelledError):
+        if not is_unlimited:
+            refund_chat_deposit(user_id)
         raise
 
-    # Reconcile credits
-    if not is_unlimited:
-        tokens = metadata.get("tokens", {})
-        input_tokens = tokens.get("input", 0)
-        output_tokens = tokens.get("output", 0)
-        voyage_tokens = tokens.get("voyage", 0)
-        credits_used = max(1, ceil((input_tokens + output_tokens) / 100))
-        additional = credits_used - 1  # 1 already deducted as deposit
-
-        with get_session() as session:
-            from sqlalchemy import update
-
-            if additional > 0:
-                from sqlalchemy import func
-
-                session.execute(
-                    update(DiscordUser)
-                    .where(DiscordUser.id == user_id)
-                    .values(credits=func.greatest(0, DiscordUser.credits - additional))
-                )
-            session.add(
-                TokenUsageLog(
-                    user_id=user_id,
-                    input_tokens=input_tokens,
-                    output_tokens=output_tokens,
-                    voyage_tokens=voyage_tokens,
-                    credits_used=credits_used,
-                )
-            )
-            session.commit()
-
-    response_text = (
-        _clean_for_discord(full_text)
-        if full_text
-        else "I wasn't able to generate a response. Please try again."
-    )
+    # Site links are already inline in the text.
     return response_text, []
 
 
@@ -346,8 +273,6 @@ class LyraBot(discord.Client):
 
     async def on_ready(self):
         print(f"[DISCORD] Bot ready as {self.user} (ID: {self.own_id})", flush=True)
-        import asyncio
-
         asyncio.create_task(self._purge_all_signin_errors())
 
     async def _purge_all_signin_errors(self) -> None:
