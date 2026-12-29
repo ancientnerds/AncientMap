@@ -17,9 +17,15 @@ from pathlib import Path
 
 from loguru import logger
 
+from pipeline.ingesters._hazel import fetch_hazel_records
 from pipeline.ingesters._numbers import parse_integer_measurement, parse_measurement
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
-from pipeline.utils.http import fetch_with_retry
+from pipeline.ingesters.base import (
+    BaseIngester,
+    ParsedSite,
+    atomic_write_json,
+    record_identifier,
+    required_records,
+)
 
 
 class NCEITsunamiObservationsIngester(BaseIngester):
@@ -49,47 +55,15 @@ class NCEITsunamiObservationsIngester(BaseIngester):
         self.report_progress(0, None, "starting...")
 
         all_observations = []
-
-        headers = {
-            "Accept": "application/json",
-            "User-Agent": "AncientNerds/1.0 (Research Platform; archaeological research)",
-        }
-
-        try:
-            # Fetch all observations
-            logger.info(f"Querying: {self.API_URL}")
-            response = fetch_with_retry(
-                self.API_URL,
-                headers=headers,
-                timeout=180,  # Longer timeout for large dataset
-            )
-
-            if response.status_code == 200:
-                data = response.json()
-
-                if isinstance(data, list):
-                    observations = data
-                else:
-                    for field in ("items", "runups", "observations"):
-                        if field in data:
-                            observations = required_records(data, field)
-                            break
-                    else:
-                        raise ValueError("Missing NCEI tsunami observations")
-
-                logger.info(f"Received {len(observations)} observations from API")
-
-                for obs in observations:
-                    parsed = self._parse_observation(obs)
-                    if parsed:
-                        all_observations.append(parsed)
-
-            else:
-                raise ValueError(f"API returned status {response.status_code}")
-
-        except Exception as e:
-            logger.error(f"Failed to fetch NCEI tsunami observations: {e}")
-            raise
+        for obs in fetch_hazel_records(
+            self.API_URL,
+            self._record_id,
+            timeout=180,  # Longer timeout for large dataset
+            report_progress=self.report_progress,
+        ):
+            parsed = self._parse_observation(obs)
+            if parsed:
+                all_observations.append(parsed)
 
         logger.info(f"Total observations: {len(all_observations):,}")
         self.report_progress(
@@ -116,6 +90,10 @@ class NCEITsunamiObservationsIngester(BaseIngester):
         logger.info(f"Saved {len(all_observations):,} observations to {dest_path}")
         return dest_path
 
+    @staticmethod
+    def _record_id(obs: dict) -> str | None:
+        return record_identifier(obs.get("id"), obs.get("runupId"))
+
     def _parse_observation(self, obs: dict) -> dict | None:
         """Parse a single tsunami observation record from the API."""
         # Extract coordinates (observation location)
@@ -128,15 +106,14 @@ class NCEITsunamiObservationsIngester(BaseIngester):
         if not (-90 <= lat <= 90) or not (-180 <= lon <= 180):
             return None
 
+        obs_id = self._record_id(obs)
+        if obs_id is None:
+            return None
+
         # Extract date from associated event
         year = self._parse_int(obs.get("year"))
         month = self._parse_int(obs.get("month"))
         day = self._parse_int(obs.get("day"))
-
-        # Generate unique ID
-        obs_id = obs.get("id", obs.get("runupId"))
-        if not obs_id:
-            obs_id = f"ncei_obs_{year}_{lat}_{lon}"
 
         # Extract location info
         location_name = obs.get("locationName", "")
@@ -156,14 +133,14 @@ class NCEITsunamiObservationsIngester(BaseIngester):
         injuries = self._parse_int(obs.get("injuries"))
         damage_millions = self._parse_float(obs.get("damageMillionsDollars"))
 
-        # Type flags
-        doubtful = obs.get("doubtful", False)
+        # Type flags ("y" or "n")
+        doubtful = obs.get("doubtful")
 
         # Link to parent tsunami event
         tsunami_event_id = obs.get("tsunamiEventId")
 
         return {
-            "id": str(obs_id),
+            "id": obs_id,
             "year": year,
             "month": month,
             "day": day,
@@ -254,7 +231,7 @@ class NCEITsunamiObservationsIngester(BaseIngester):
             desc_parts.append(f"Deaths: {obs['deaths']:,}")
         if obs.get("injuries"):
             desc_parts.append(f"Injuries: {obs['injuries']:,}")
-        if obs.get("doubtful"):
+        if obs.get("doubtful") == "y":
             desc_parts.append("(Doubtful observation)")
 
         description = "; ".join(desc_parts) if desc_parts else None

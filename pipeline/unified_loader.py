@@ -880,8 +880,6 @@ class UnifiedLoader:
 
     def _parse_csv(self, path: Path, source_id: str, config: dict) -> Iterator[dict]:
         """Parse CSV format with auto-detected column mapping."""
-        PERIOD_CUTOFF = 1500
-
         LAT_COLS = ["reprLat", "latitude", "lat", "y"]
         LON_COLS = ["reprLong", "longitude", "lon", "lng", "x"]
         NAME_COLS = ["title", "name", "site_name", "sitename", "label"]
@@ -920,13 +918,9 @@ class UnifiedLoader:
                         :12
                     ]
 
-                # Filter by period: only include sites ending <= 1500 AD
-                max_date = parse_year(
+                period_end = parse_year(
                     row.get("maxDate", row.get("period_end", row.get("date_end")))
                 )
-                if max_date is not None and max_date > PERIOD_CUTOFF:
-                    continue
-
                 period_start = parse_year(
                     row.get("minDate", row.get("period_start", row.get("date_start")))
                 )
@@ -947,7 +941,7 @@ class UnifiedLoader:
                         row.get("featureTypes", row.get("site_type", row.get("type", "")))
                     ),
                     "period_start": period_start,
-                    "period_end": max_date,
+                    "period_end": period_end,
                     "period_name": (
                         row.get("timePeriods", row.get("period_name", ""))[:100] or None
                     ),
@@ -1468,19 +1462,6 @@ class UnifiedLoader:
             if not name:
                 continue
 
-            # Period filtering for sources with date data (cutoff: 1500 AD for ancient + pre-Columbian)
-            PERIOD_CUTOFF = 1500
-
-            if source_id == "shipwrecks_oxrep":
-                date_end = parse_year(site.get("date_sunk_end"))
-                if date_end is not None and date_end > PERIOD_CUTOFF:
-                    continue  # Skip post-ancient shipwrecks
-
-            if source_id == "volcanic_holvol":
-                year = parse_year(site.get("year"))
-                if year is not None and year > PERIOD_CUTOFF:
-                    continue  # Skip modern eruptions
-
             record_id = (
                 site.get("id")
                 or site.get("_id")
@@ -1514,7 +1495,10 @@ class UnifiedLoader:
                 "site_type": site_type,
                 "period_start": self._derive_period_start(source_id, site),
                 "period_end": parse_year(
-                    site.get("date_end", site.get("period_end", site.get("year_end")))
+                    site.get(
+                        "date_end",
+                        site.get("period_end", site.get("year_end", site.get("date_sunk_end"))),
+                    )
                 ),
                 "country": site.get("country", site.get("region", ""))[:100]
                 if site.get("country") or site.get("region")
@@ -2126,7 +2110,11 @@ class UnifiedLoader:
         # First try standard date fields
         period = parse_year(
             site.get(
-                "date_start", site.get("period_start", site.get("year_start", site.get("year")))
+                "date_start",
+                site.get(
+                    "period_start",
+                    site.get("year_start", site.get("year", site.get("date_sunk_start"))),
+                ),
             )
         )
         if period is not None:

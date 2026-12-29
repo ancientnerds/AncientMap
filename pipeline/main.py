@@ -106,6 +106,28 @@ INGESTERS = {
 }
 
 
+def _selected_sources(source: str) -> list[str]:
+    """One named source, or for 'all' every source that is switched on. The others are named."""
+    if source != "all":
+        return [source]
+    selected = []
+    for name, ingester_class in INGESTERS.items():
+        if ingester_class.available:
+            selected.append(name)
+        else:
+            reason = ingester_class.unavailable_reason
+            console.print(f"[yellow]Switched off: {name}[/yellow] ({reason})\n")
+    return selected
+
+
+def _run_label(result: IngesterResult) -> str:
+    if not result.success:
+        return "[red]FAILED[/red]"
+    if result.records_saved == 0:
+        return "[yellow]EMPTY[/yellow]"
+    return "[green]OK[/green]"
+
+
 @click.group()
 @click.option("--debug", is_flag=True, help="Enable debug logging")
 def cli(debug):
@@ -128,17 +150,15 @@ def ingest(source: str, skip_fetch: bool, batch_size: int, verify_first: bool, w
     """
     Ingest data from a source.
 
-    SOURCE can be a specific source name (e.g., 'pleiades') or 'all' to run all ingesters.
+    SOURCE can be a specific source name (e.g., 'pleiades') or 'all' to run every ingester that
+    is switched on.
     """
     console.print("\n[bold blue]ANCIENT NERDS - Data Ingestion[/bold blue]")
     console.print(f"Source: {source}")
     console.print(f"Skip fetch: {skip_fetch}")
     console.print(f"Batch size: {batch_size}\n")
 
-    if source == "all":
-        sources = list(INGESTERS.keys())
-    else:
-        sources = [source]
+    sources = _selected_sources(source)
 
     # Pre-flight verification
     if verify_first:
@@ -175,10 +195,7 @@ def ingest(source: str, skip_fetch: bool, batch_size: int, verify_first: bool, w
             error = None
             try:
                 with ingester_class() as ingester:
-                    if not ingester.available:
-                        error = ingester.unavailable_reason or "unavailable"
-                    else:
-                        ingester.fetch()
+                    ingester.fetch()
             except Exception as e:
                 logger.exception(f"Error fetching {src}")
                 error = str(e)
@@ -283,17 +300,11 @@ def ingest(source: str, skip_fetch: bool, batch_size: int, verify_first: bool, w
     problem_sources = []
 
     for result in results:
-        if not result.success:
-            status = "[red]FAILED[/red]"
-        elif result.records_saved == 0:
-            status = "[yellow]EMPTY[/yellow]"
-        else:
-            status = "[green]OK[/green]"
         duration = f"{result.duration_seconds:.1f}s" if result.duration_seconds else "-"
 
         table.add_row(
             result.source_id,
-            status,
+            _run_label(result),
             str(result.records_fetched),
             str(result.records_parsed),
             str(result.records_saved),
@@ -310,8 +321,7 @@ def ingest(source: str, skip_fetch: bool, batch_size: int, verify_first: bool, w
     if problem_sources:
         console.print(f"\n[bold red]{len(problem_sources)} source(s) need attention:[/bold red]")
         for result in problem_sources:
-            label = "[red]FAILED[/red]" if not result.success else "[yellow]EMPTY[/yellow]"
-            console.print(f"\n  {label} [bold]{result.source_id}[/bold]")
+            console.print(f"\n  {_run_label(result)} [bold]{result.source_id}[/bold]")
             if result.errors:
                 for err in result.errors[:5]:
                     console.print(f"    - {err}")
@@ -598,7 +608,7 @@ def verify(source: str, sample_size: int, skip_fetch: bool, workers: int):
     console.print(f"Source: {source}")
     console.print(f"Sample size: {sample_size}\n")
 
-    sources = list(INGESTERS.keys()) if source == "all" else [source]
+    sources = _selected_sources(source)
     results = _run_verify(sources, sample_size, skip_fetch, workers=workers)
 
     failed = sum(1 for vr in results if not vr.success)
@@ -614,13 +624,17 @@ def preview(source: str, limit: int):
     if source not in INGESTERS:
         console.print(f"[red]Unknown source: {source}[/red]")
         console.print(f"Available: {', '.join(INGESTERS.keys())}")
-        return
+        raise SystemExit(1)
 
     console.print(f"\n[bold blue]Preview: {source}[/bold blue]\n")
 
     ingester_class = INGESTERS[source]
 
     with ingester_class() as ingester:
+        if not ingester.available:
+            console.print(f"[red]{source} is unavailable: {ingester.unavailable_reason}[/red]")
+            raise SystemExit(1)
+
         # Fetch data
         console.print("Fetching data...")
         raw_path = ingester.fetch()

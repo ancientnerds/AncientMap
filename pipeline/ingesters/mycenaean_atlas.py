@@ -266,6 +266,7 @@ class MycenaeanAtlasIngester(BaseIngester):
 
         all_rows = []
         seen_keys = set()
+        empty_regions = []
 
         for i, region in enumerate(REGIONS):
             logger.info(f"Fetching region {i + 1}/{len(REGIONS)}: {region}")
@@ -287,12 +288,19 @@ class MycenaeanAtlasIngester(BaseIngester):
                     new_count += 1
 
             logger.info(f"  {region}: {len(rows)} rows, {new_count} new (deduped)")
+            if not rows:
+                empty_regions.append(region)
 
             # Be polite: small delay between requests
             if i < len(REGIONS) - 1:
                 time.sleep(0.5)
 
         logger.info(f"Total unique sites: {len(all_rows)}")
+        if not all_rows:
+            raise ValueError("No region page of helladic.info contained a site")
+        if empty_regions:
+            # Some regions have no sites. The page does not say whether that is the reason.
+            logger.warning(f"Regions without sites: {', '.join(empty_regions)}")
 
         # Write combined CSV
         buf = io.StringIO()

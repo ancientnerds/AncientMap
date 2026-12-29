@@ -117,7 +117,10 @@ class OpenContextIngester(BaseIngester):
             # Extract features from GeoJSON
             features = required_records(data, "features")
             if not features:
-                logger.info("No more features, stopping pagination")
+                if total_count:
+                    raise ValueError(
+                        f"Open Context sent no records at {start:,} of {total_count:,}"
+                    )
                 break
 
             all_features.extend(features)

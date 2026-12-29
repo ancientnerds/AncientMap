@@ -19,7 +19,8 @@ from pathlib import Path
 from loguru import logger
 
 from pipeline.ingesters._numbers import parse_float
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
+from pipeline.normalizers.dates import parse_iso_date
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -171,47 +172,43 @@ LIMIT 5000
             logger.info(f"Running SPARQL query: {query_name}")
             self.report_progress(i, len(self.SPARQL_QUERIES), query_name)
 
-            try:
-                # URL encode the query
-                params = {
-                    "query": query,
-                    "format": "json",
-                }
+            # URL encode the query
+            params = {
+                "query": query,
+                "format": "json",
+            }
 
-                response = fetch_with_retry(
-                    self.SPARQL_URL,
-                    params=params,
-                    headers=headers,
-                    timeout=300,  # SPARQL queries can take a while
-                )
+            response = fetch_with_retry(
+                self.SPARQL_URL,
+                params=params,
+                headers=headers,
+                timeout=300,  # SPARQL queries can take a while
+            )
 
-                data = response.json()
-                results = data.get("results", {}).get("bindings", [])
+            data = response.json()
+            results = required_records(data["results"], "bindings")
 
-                # Parse results based on query type
-                parsed = []
-                for result in results:
-                    if query_name == "mints":
-                        parsed_item = self._parse_mint(result)
-                    elif query_name == "hoards":
-                        parsed_item = self._parse_hoard(result)
-                    elif query_name == "finds":
-                        parsed_item = self._parse_find(result)
-                    elif query_name == "rulers":
-                        parsed_item = self._parse_ruler(result)
-                    else:
-                        parsed_item = None
+            # Parse results based on query type
+            parsed = []
+            for result in results:
+                if query_name == "mints":
+                    parsed_item = self._parse_mint(result)
+                elif query_name == "hoards":
+                    parsed_item = self._parse_hoard(result)
+                elif query_name == "finds":
+                    parsed_item = self._parse_find(result)
+                elif query_name == "rulers":
+                    parsed_item = self._parse_ruler(result)
+                else:
+                    parsed_item = None
 
-                    if parsed_item:
-                        parsed.append(parsed_item)
+                if parsed_item:
+                    parsed.append(parsed_item)
 
-                all_data[query_name] = parsed
-                logger.info(f"  {query_name}: {len(parsed):,} records")
+            all_data[query_name] = parsed
+            logger.info(f"  {query_name}: {len(parsed):,} records")
 
-                time.sleep(self.REQUEST_DELAY)
-
-            except Exception as e:
-                logger.warning(f"Error running {query_name} query: {e}")
+            time.sleep(self.REQUEST_DELAY)
 
         # Count totals
         total = sum(len(v) for v in all_data.values())
@@ -260,8 +257,8 @@ LIMIT 5000
             "lon": lon,
             "definition": result.get("definition", {}).get("value", ""),
             "broader": result.get("broader", {}).get("value", ""),
-            "start_date": self._parse_date(result.get("startDate", {}).get("value")),
-            "end_date": self._parse_date(result.get("endDate", {}).get("value")),
+            "start_date": parse_iso_date(result.get("startDate", {}).get("value", "")),
+            "end_date": parse_iso_date(result.get("endDate", {}).get("value", "")),
             "type": "mint",
         }
 
@@ -282,7 +279,7 @@ LIMIT 5000
             "name": result.get("label", {}).get("value", hoard_id),
             "lat": lat,
             "lon": lon,
-            "closing_date": self._parse_date(result.get("closingDate", {}).get("value")),
+            "closing_date": parse_iso_date(result.get("closingDate", {}).get("value", "")),
             "discovery_date": result.get("discoveryDate", {}).get("value", ""),
             "contents": result.get("contents", {}).get("value", ""),
             "findspot_uri": result.get("findspot", {}).get("value", ""),
@@ -313,8 +310,8 @@ LIMIT 5000
             "material_uri": result.get("material", {}).get("value", ""),
             "authority_uri": result.get("authority", {}).get("value", ""),
             "mint_uri": result.get("mint", {}).get("value", ""),
-            "start_date": self._parse_date(result.get("startDate", {}).get("value")),
-            "end_date": self._parse_date(result.get("endDate", {}).get("value")),
+            "start_date": parse_iso_date(result.get("startDate", {}).get("value", "")),
+            "end_date": parse_iso_date(result.get("endDate", {}).get("value", "")),
             "type": "find",
         }
 
@@ -331,33 +328,15 @@ LIMIT 5000
             "uri": uri,
             "name": result.get("label", {}).get("value", ruler_id),
             "definition": result.get("definition", {}).get("value", ""),
-            "birth_date": self._parse_date(result.get("birthDate", {}).get("value")),
-            "death_date": self._parse_date(result.get("deathDate", {}).get("value")),
-            "reign_start": self._parse_date(result.get("reignStart", {}).get("value")),
-            "reign_end": self._parse_date(result.get("reignEnd", {}).get("value")),
+            "birth_date": parse_iso_date(result.get("birthDate", {}).get("value", "")),
+            "death_date": parse_iso_date(result.get("deathDate", {}).get("value", "")),
+            "reign_start": parse_iso_date(result.get("reignStart", {}).get("value", "")),
+            "reign_end": parse_iso_date(result.get("reignEnd", {}).get("value", "")),
             "type": "ruler",
         }
 
     def _parse_coord(self, value: str | None) -> float | None:
         return parse_float(value)
-
-    def _parse_date(self, value: str | None) -> int | None:
-        """Parse a date string to year integer."""
-        if not value:
-            return None
-
-        # Try parsing ISO date
-        try:
-            # Handle negative dates for BCE
-            if value.startswith("-"):
-                # Format: -0044 for 44 BCE
-                return -int(value[1:5])
-            elif len(value) >= 4:
-                return int(value[:4])
-        except (ValueError, IndexError):
-            pass
-
-        return None
 
     def parse(self, raw_data_path: Path) -> Iterator[ParsedSite]:
         """Parse Nomisma data into ParsedSite objects."""
@@ -369,7 +348,7 @@ LIMIT 5000
         seen_ids = set()
 
         # Parse mints as sites
-        mints = data.get("mints", [])
+        mints = required_records(data, "mints")
         logger.info(f"Processing {len(mints)} mints")
         for mint in mints:
             site = self._mint_to_site(mint)
@@ -378,7 +357,7 @@ LIMIT 5000
                 yield site
 
         # Parse hoards as sites
-        hoards = data.get("hoards", [])
+        hoards = required_records(data, "hoards")
         logger.info(f"Processing {len(hoards)} hoards")
         for hoard in hoards:
             site = self._hoard_to_site(hoard)
@@ -387,7 +366,7 @@ LIMIT 5000
                 yield site
 
         # Parse finds as sites
-        finds = data.get("finds", [])
+        finds = required_records(data, "finds")
         logger.info(f"Processing {len(finds)} finds")
         for find in finds:
             site = self._find_to_site(find)

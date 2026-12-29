@@ -20,7 +20,13 @@ import httpx
 from loguru import logger
 
 from pipeline.config import get_ai_thread_limit
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import (
+    BaseIngester,
+    ParsedSite,
+    atomic_write_json,
+    reject_failed_fetch,
+    required_records,
+)
 
 
 class EuropeanaIngester(BaseIngester):
@@ -117,6 +123,7 @@ class EuropeanaIngester(BaseIngester):
 
         all_items = []
         seen_ids = set()
+        failures = []
 
         total_queries = len(self.SEARCH_QUERIES)
         self.report_progress(0, total_queries, "searching...")
@@ -126,7 +133,7 @@ class EuropeanaIngester(BaseIngester):
                 break
 
             logger.info(f"Searching: '{query}'...")
-            items = self._search_query(query, seen_ids)
+            items = self._search_query(query, seen_ids, failures)
             all_items.extend(items)
 
             self.report_progress(i + 1, total_queries, f"{len(all_items):,} items")
@@ -136,7 +143,9 @@ class EuropeanaIngester(BaseIngester):
 
         logger.info("=" * 60)
         logger.info(f"COMPLETED: {len(all_items):,} items with location data")
+        logger.info(f"Failed queries: {len(failures)}")
         logger.info("=" * 60)
+        reject_failed_fetch(all_items, failures)
 
         # Save results
         output = {
@@ -147,6 +156,7 @@ class EuropeanaIngester(BaseIngester):
                 "api_url": "https://pro.europeana.eu/page/search",
                 "fetched_at": datetime.now(UTC).isoformat(),
                 "total_items": len(all_items),
+                "failed_queries": len(failures),
                 "queries": self.SEARCH_QUERIES,
                 "license": "Varies by item",
             },
@@ -157,8 +167,8 @@ class EuropeanaIngester(BaseIngester):
 
         return dest_path
 
-    def _search_query(self, query: str, seen_ids: set) -> list[dict]:
-        """Search for items matching a query."""
+    def _search_query(self, query: str, seen_ids: set, failures: list[str]) -> list[dict]:
+        """Search for items matching a query, recording why it ended early."""
         items = []
         cursor = "*"
 
@@ -185,15 +195,14 @@ class EuropeanaIngester(BaseIngester):
                         continue
 
                     if response.status_code != 200:
-                        logger.warning(f"Search failed: {response.status_code}")
-                        break
+                        raise RuntimeError(f"HTTP {response.status_code}")
 
                     data = response.json()
 
                 if not data.get("success"):
-                    break
+                    raise RuntimeError(f"Europeana refused the search: {data.get('error')}")
 
-                results = data.get("items", [])
+                results = required_records(data, "items")
                 if not results:
                     break
 
@@ -214,6 +223,7 @@ class EuropeanaIngester(BaseIngester):
 
             except Exception as e:
                 logger.warning(f"Search error: {e}")
+                failures.append(f"{query}: {e}")
                 break
 
         return items
@@ -238,7 +248,7 @@ class EuropeanaIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        items = data.get("items", [])
+        items = required_records(data, "items")
         logger.info(f"Processing {len(items):,} items")
 
         for item in items:

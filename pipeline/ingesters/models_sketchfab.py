@@ -17,7 +17,13 @@ from pathlib import Path
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import (
+    BaseIngester,
+    ParsedSite,
+    atomic_write_json,
+    reject_failed_fetch,
+    required_records,
+)
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -102,6 +108,7 @@ class SketchfabIngester(BaseIngester):
 
         all_models = []
         seen_ids = set()
+        failures = []
 
         headers = {
             "Accept": "application/json",
@@ -139,10 +146,10 @@ class SketchfabIngester(BaseIngester):
                     )
 
                     if response.status_code != 200:
-                        break
+                        raise RuntimeError(f"HTTP {response.status_code}")
 
                     data = response.json()
-                    results = data.get("results", [])
+                    results = required_records(data, "results")
 
                     if not results:
                         break
@@ -162,7 +169,8 @@ class SketchfabIngester(BaseIngester):
                     time.sleep(self.REQUEST_DELAY)
 
                 except Exception as e:
-                    logger.debug(f"Search error for '{query}': {e}")
+                    logger.warning(f"Search error for '{query}': {e}")
+                    failures.append(f"{query}: {e}")
                     break
 
             if query_count > 0:
@@ -185,27 +193,28 @@ class SketchfabIngester(BaseIngester):
                     timeout=30,
                 )
 
-                if response.status_code == 200:
-                    data = response.json()
-                    results = data.get("results", [])
+                if response.status_code != 200:
+                    raise RuntimeError(f"HTTP {response.status_code}")
 
-                    collection_count = 0
-                    for item in results:
-                        model = self._parse_model(item)
-                        if model and model["id"] not in seen_ids:
-                            seen_ids.add(model["id"])
-                            all_models.append(model)
-                            collection_count += 1
+                collection_count = 0
+                for item in required_records(response.json(), "results"):
+                    model = self._parse_model(item)
+                    if model and model["id"] not in seen_ids:
+                        seen_ids.add(model["id"])
+                        all_models.append(model)
+                        collection_count += 1
 
-                    if collection_count > 0:
-                        logger.info(f"  Collection '{username}': {collection_count} models")
+                if collection_count > 0:
+                    logger.info(f"  Collection '{username}': {collection_count} models")
 
                 time.sleep(self.REQUEST_DELAY)
 
             except Exception as e:
-                logger.debug(f"Collection fetch error for '{username}': {e}")
+                logger.warning(f"Collection fetch error for '{username}': {e}")
+                failures.append(f"{username}: {e}")
 
-        logger.info(f"Total 3D models: {len(all_models):,}")
+        logger.info(f"Total 3D models: {len(all_models):,}, failed requests: {len(failures)}")
+        reject_failed_fetch(all_models, failures)
         self.report_progress(len(all_models), len(all_models), f"{len(all_models):,} models")
 
         # Save to file
@@ -217,6 +226,7 @@ class SketchfabIngester(BaseIngester):
                 "api_docs": "https://docs.sketchfab.com/data-api/v3/",
                 "fetched_at": datetime.now(UTC).isoformat(),
                 "total_models": len(all_models),
+                "failed_queries": len(failures),
                 "data_type": "3d_models",
                 "license": "Varies per model",
                 "note": "Models require Sketchfab embed or download for viewing",

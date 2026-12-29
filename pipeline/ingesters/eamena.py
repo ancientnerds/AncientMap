@@ -18,7 +18,13 @@ from typing import Any
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import (
+    BaseIngester,
+    ParsedSite,
+    atomic_write_json,
+    reject_failed_fetch,
+    required_records,
+)
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -110,6 +116,7 @@ class EAMENAIngester(BaseIngester):
         dest_path = self.raw_data_dir / "eamena.json"
 
         all_results = []
+        failures = []
 
         logger.info("Fetching EAMENA heritage places via LDP API...")
 
@@ -129,7 +136,7 @@ class EAMENAIngester(BaseIngester):
         except Exception as e:
             raise RuntimeError(f"EAMENA API unreachable: {e}") from e
 
-        resource_uris = data.get("ldp:contains", [])
+        resource_uris = required_records(data, "ldp:contains")
         logger.info(f"Found {len(resource_uris):,} resource URIs")
 
         # Limit to MAX_RESOURCES
@@ -165,12 +172,17 @@ class EAMENAIngester(BaseIngester):
                 self.report_progress(i + 1, len(resource_uris), f"{i + 1:,}/{len(resource_uris):,}")
 
             except Exception as e:
-                logger.debug(f"Error fetching {uri}: {e}")
+                logger.warning(f"Error fetching {uri}: {e}")
+                failures.append(f"{uri}: {e}")
                 continue
 
             time.sleep(self.REQUEST_DELAY)
 
-        logger.info(f"Total EAMENA records with geometry: {len(all_results):,}")
+        logger.info(
+            f"Total EAMENA records with geometry: {len(all_results):,}, "
+            f"failed requests: {len(failures)}"
+        )
+        reject_failed_fetch(all_results, failures)
 
         # Save to file
         output = {
@@ -179,6 +191,7 @@ class EAMENAIngester(BaseIngester):
                 "source": "EAMENA",
                 "fetched_at": datetime.now(UTC).isoformat(),
                 "total_fetched": len(all_results),
+                "failed_queries": len(failures),
             },
         }
 
@@ -199,7 +212,7 @@ class EAMENAIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        results = data.get("results", [])
+        results = required_records(data, "results")
         logger.info(f"Processing {len(results):,} results")
 
         for result in results:

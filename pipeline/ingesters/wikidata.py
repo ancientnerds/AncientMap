@@ -20,6 +20,7 @@ from typing import Any
 from loguru import logger
 
 from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
+from pipeline.normalizers.dates import parse_iso_date
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -307,8 +308,8 @@ class WikidataIngester(BaseIngester):
         site_type = self._map_type(instance_type)
 
         # Parse dates
-        period_start = self._parse_wikidata_date(result.get("inception", {}).get("value"))
-        period_end = self._parse_wikidata_date(result.get("dissolution", {}).get("value"))
+        period_start = parse_iso_date(result.get("inception", {}).get("value", ""))
+        period_end = parse_iso_date(result.get("dissolution", {}).get("value", ""))
 
         # Source URL
         source_url = f"https://www.wikidata.org/wiki/{item_id}"
@@ -400,32 +401,6 @@ class WikidataIngester(BaseIngester):
             time.sleep(self.REQUEST_DELAY)
 
         return results
-
-    def _parse_wikidata_date(self, date_str: str | None) -> int | None:
-        """
-        Parse Wikidata date string to year.
-
-        Wikidata dates can be:
-        - ISO format: "2023-01-15T00:00:00Z"
-        - Year only: "1500-01-01T00:00:00Z"
-        - BCE dates: "-0500-01-01T00:00:00Z"
-
-        Returns:
-            Year as integer (negative for BCE) or None
-        """
-        if not date_str:
-            return None
-
-        try:
-            # Handle BCE dates
-            if date_str.startswith("-"):
-                year_str = date_str[1:5]
-                return -int(year_str)
-            else:
-                year_str = date_str[:4]
-                return int(year_str)
-        except (ValueError, IndexError):
-            return None
 
 
 def ingest_wikidata(session=None, skip_fetch: bool = False) -> dict:

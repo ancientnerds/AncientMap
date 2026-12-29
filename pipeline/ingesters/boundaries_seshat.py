@@ -20,6 +20,7 @@ from pathlib import Path
 
 from loguru import logger
 
+from pipeline.ingesters._numbers import parse_float, parse_integer_measurement
 from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
 from pipeline.utils.http import fetch_with_retry
 
@@ -566,22 +567,14 @@ class SeshatIngester(BaseIngester):
         ]
 
     def _parse_float(self, value) -> float | None:
-        """Parse a float value."""
-        if not value or value in ["", "?"]:
+        """Parse a CSV number. Seshat writes "?" for unknown and commas between thousands."""
+        if not value or value == "?":
             return None
-        try:
-            return float(str(value).replace(",", ""))
-        except (ValueError, TypeError):
-            return None
+        return parse_float(str(value).replace(",", ""))
 
     def _parse_int(self, value) -> int | None:
         """Parse an integer value."""
-        if not value or value in ["", "?"]:
-            return None
-        try:
-            return int(float(str(value).replace(",", "")))
-        except (ValueError, TypeError):
-            return None
+        return parse_integer_measurement(self._parse_float(value))
 
     _parse_year = _parse_int
 

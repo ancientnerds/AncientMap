@@ -231,28 +231,12 @@ class RestProtocol(HttpProtocol):
                 limit_param: limit,
             }
 
-            try:
-                response = await self.get(path, page_params)
+            response = await self.get(path, page_params)
+            results = response if isinstance(response, list) else response[results_key]
+            all_results.extend(results)
 
-                # Extract results
-                if results_key in response:
-                    results = response[results_key]
-                elif isinstance(response, list):
-                    results = response
-                else:
-                    results = []
-
-                if not results:
-                    break
-
-                all_results.extend(results)
-
-                # Check if we've got all results
-                if len(results) < limit:
-                    break
-
-            except Exception as e:
-                logger.warning(f"Pagination error on page {page}: {e}")
+            # A short page is the last one
+            if len(results) < limit:
                 break
 
         return all_results
@@ -295,34 +279,17 @@ class RestProtocol(HttpProtocol):
                 limit_param: limit,
             }
 
-            try:
-                response = await self.get(path, page_params)
+            response = await self.get(path, page_params)
+            results = response if isinstance(response, list) else response[results_key]
+            all_results.extend(results)
+            offset += len(results)
 
-                # Extract results
-                if results_key in response:
-                    results = response[results_key]
-                elif isinstance(response, list):
-                    results = response
-                else:
-                    results = []
+            # Check if we've got all results
+            if total_key and total_key in response and offset >= response[total_key]:
+                break
 
-                if not results:
-                    break
-
-                all_results.extend(results)
-                offset += len(results)
-
-                # Check if we've got all results
-                if total_key and total_key in response:
-                    total = response[total_key]
-                    if offset >= total:
-                        break
-
-                if len(results) < limit:
-                    break
-
-            except Exception as e:
-                logger.warning(f"Pagination error at offset {offset}: {e}")
+            # A short page is the last one
+            if len(results) < limit:
                 break
 
         return all_results

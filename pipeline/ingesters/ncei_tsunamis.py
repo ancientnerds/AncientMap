@@ -16,6 +16,7 @@ from pathlib import Path
 
 from loguru import logger
 
+from pipeline.ingesters._numbers import parse_float
 from pipeline.ingesters.base import (
     BaseIngester,
     ParsedSite,
@@ -130,16 +131,10 @@ class NCEITsunamisIngester(BaseIngester):
         """Parse a single tsunami feature from the ArcGIS response."""
         attrs = feature.get("attributes", {})
 
-        lat = attrs.get("LATITUDE")
-        lon = attrs.get("LONGITUDE")
+        lat = parse_float(attrs.get("LATITUDE"))
+        lon = parse_float(attrs.get("LONGITUDE"))
 
         if lat is None or lon is None:
-            return None
-
-        try:
-            lat = float(lat)
-            lon = float(lon)
-        except (ValueError, TypeError):
             return None
 
         if not (-90 <= lat <= 90) or not (-180 <= lon <= 180):

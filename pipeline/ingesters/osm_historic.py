@@ -9,6 +9,7 @@ License: ODbL (Open Database License)
 """
 
 import json
+import re
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
@@ -18,7 +19,18 @@ from typing import Any
 import httpx
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import (
+    BaseIngester,
+    ParsedSite,
+    atomic_write_json,
+    reject_failed_fetch,
+    required_records,
+)
+from pipeline.normalizers.dates import _BC_AD_RE, parse_year
+
+#: A bare year, or a year of at least three digits before the hyphen of an ISO date or a range.
+#: A word after the range can name an era that is not read here ("250-40 v.Chr.").
+_STARTS_WITH_YEAR = re.compile(r"-?\d+$|-?\d{3,}\s*-(?!\s*\d+\s*[^\W\d_])")
 
 
 class OSMHistoricIngester(BaseIngester):
@@ -140,7 +152,7 @@ class OSMHistoricIngester(BaseIngester):
         all_elements = []
         seen_ids = set()
         completed = 0
-        failed = 0
+        failures = []
 
         self.report_progress(0, total_queries, "starting parallel download...")
 
@@ -176,7 +188,7 @@ class OSMHistoricIngester(BaseIngester):
                         )
 
                 except Exception as e:
-                    failed += 1
+                    failures.append(f"{tag}/{region_name}: {e}")
                     logger.warning(
                         f"[{completed}/{total_queries}] {tag}/{region_name}: FAILED - {e}"
                     )
@@ -187,8 +199,9 @@ class OSMHistoricIngester(BaseIngester):
         # Final save
         logger.info("=" * 60)
         logger.info(f"COMPLETED: {len(all_elements):,} total sites")
-        logger.info(f"Failed queries: {failed}")
+        logger.info(f"Failed queries: {len(failures)}")
         logger.info("=" * 60)
+        reject_failed_fetch(all_elements, failures)
 
         output = {
             "elements": all_elements,
@@ -200,7 +213,7 @@ class OSMHistoricIngester(BaseIngester):
                 "license": "ODbL (Open Database License)",
                 "tags_queried": self.HISTORIC_TAGS,
                 "regions_queried": list(self.REGIONS.keys()),
-                "failed_queries": failed,
+                "failed_queries": len(failures),
             },
         }
 
@@ -232,17 +245,18 @@ out center;"""
                         headers={"User-Agent": "AncientNerds/1.0 (Research Platform)"},
                     )
 
-                if response.status_code == 200:
-                    data = response.json()
-                    if "elements" in data:
-                        return data["elements"]
-                    elif "remark" in data and "error" in data["remark"].lower():
-                        continue  # Try next endpoint
+                response.raise_for_status()
+                data = response.json()
+                # Overpass answers 200 with a partial list when a query hits its limits
+                if "error" in data.get("remark", "").lower():
+                    raise RuntimeError(data["remark"])
+                return required_records(data, "elements")
 
-            except Exception:
-                continue  # Try next endpoint
+            except Exception as e:
+                logger.warning(f"{endpoint} failed: {e}")
+                error = e  # Try next endpoint
 
-        return []
+        raise RuntimeError(f"No Overpass endpoint answered: {error}")
 
     def parse(self, raw_data_path: Path) -> Iterator[ParsedSite]:
         """Parse OSM historic sites data."""
@@ -251,7 +265,7 @@ out center;"""
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        elements = data.get("elements", [])
+        elements = required_records(data, "elements")
         logger.info(f"Processing {len(elements):,} elements")
 
         for element in elements:
@@ -340,20 +354,13 @@ out center;"""
         )
 
     def _parse_date(self, date_str: str) -> int | None:
-        """Parse OSM date string to year."""
-        if not date_str:
-            return None
+        """Parse the free text of an OSM start_date to a year.
 
-        try:
-            if date_str.startswith("-"):
-                return int(date_str)
-            if date_str.isdigit():
-                return int(date_str)
-            if "-" in date_str:
-                return int(date_str.split("-")[0])
-        except (ValueError, IndexError):
-            pass
-
+        Missing unless the text starts with a year: "01-01-1783" starts with a day, "7.2019"
+        with a month and "12-13th Century" with a century.
+        """
+        if _BC_AD_RE.match(date_str) or _STARTS_WITH_YEAR.match(date_str):
+            return parse_year(date_str)
         return None
 
 

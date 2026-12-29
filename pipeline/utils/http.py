@@ -21,6 +21,7 @@ from tenacity import (
 )
 
 from pipeline.config import settings
+from pipeline.utils.files import atomic_write_bytes
 
 # Default headers for requests
 DEFAULT_HEADERS = {
@@ -173,9 +174,6 @@ def download_file(
         logger.info(f"File already exists: {dest_path}")
         return dest_path
 
-    # Ensure parent directory exists
-    dest_path.parent.mkdir(parents=True, exist_ok=True)
-
     logger.info(f"Downloading {url} to {dest_path}")
 
     response = fetch_with_retry(url)
@@ -191,7 +189,7 @@ def download_file(
         if dest_path.suffix == ".gz":
             dest_path = dest_path.with_suffix("")
 
-    dest_path.write_bytes(content)
+    atomic_write_bytes(dest_path, content)
 
     # Calculate hash for verification
     file_hash = hashlib.md5(content).hexdigest()

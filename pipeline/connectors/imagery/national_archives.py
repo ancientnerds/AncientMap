@@ -73,7 +73,13 @@ class NationalArchivesConnector(BaseConnector):
             )
 
     @staticmethod
-    def _parse_record(record: dict) -> ContentItem:
+    def _record_type(record: dict) -> ContentType:
+        materials = record.get("generalRecordsTypes") or []
+        is_photo = _MATERIAL_FILTERS[ContentType.PHOTO] in materials
+        return ContentType.PHOTO if is_photo else ContentType.DOCUMENT
+
+    @staticmethod
+    def _parse_record(record: dict, content_type: ContentType) -> ContentItem:
         na_id = record.get("naId", "")
         digital_objects = record.get("digitalObjects") or []
         first_obj = digital_objects[0] if digital_objects else {}
@@ -84,7 +90,7 @@ class NationalArchivesConnector(BaseConnector):
         return ContentItem(
             id=f"nara:{na_id}",
             source=NationalArchivesConnector.connector_id,
-            content_type=ContentType.DOCUMENT,
+            content_type=content_type,
             title=record.get("title", "Unknown"),
             description=record.get("scopeAndContentNote"),
             url=f"https://catalog.archives.gov/id/{na_id}",
@@ -126,7 +132,10 @@ class NationalArchivesConnector(BaseConnector):
         items = []
         for hit in hits:
             try:
-                items.append(self._parse_record(hit.get("_source", {}).get("record", {})))
+                record = hit.get("_source", {}).get("record", {})
+                # With a filter the archive has already selected this type.
+                kind = content_type if content_type and material else self._record_type(record)
+                items.append(self._parse_record(record, kind))
             except Exception as e:
                 logger.debug(f"Failed to parse NARA item: {e}")
         return items
@@ -142,4 +151,5 @@ class NationalArchivesConnector(BaseConnector):
         hits = (((response or {}).get("body") or {}).get("hits") or {}).get("hits") or []
         if not hits:
             return None
-        return self._parse_record(hits[0].get("_source", {}).get("record", {}))
+        record = hits[0].get("_source", {}).get("record", {})
+        return self._parse_record(record, self._record_type(record))

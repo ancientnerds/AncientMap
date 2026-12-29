@@ -42,23 +42,40 @@ _SKIP_DOMAINS = {"youtube.com", "youtu.be", "m.youtube.com"}
 # Rows per multi-row upsert in _flush_to_db (14,241 library sources on 2026-09-22).
 _FLUSH_CHUNK = 500
 
-# Drops the parent refs that point at a retired site (E4) from stored rows. The scan
-# skips retired sites, and the upsert replaces parent_refs only for the sources it saw
-# this run - a source cited by nothing but a now-retired site would keep linking a page
-# that answers 410. The row itself stays (the aggregator never deletes).
+# A parent ref to a site that is retired (E4): its page answers 410.
+_RETIRED_SITE = "e.ref->>'type' = 'site' AND e.ref->>'id' IN (SELECT id FROM retired)"
+
+# The link of a parent ref to a paper without a public page: unpublished, superseded or deleted.
+_DEAD_PAPER_LINK = f"""e.ref->>'type' = 'research' AND e.ref->>'path' IS NOT NULL
+            AND NOT EXISTS (
+                SELECT 1 FROM research_requests r
+                WHERE r.id::text = e.ref->>'id' AND {PUBLIC_PAPER_WHERE}
+            )"""
+
+# Keeps stored rows from linking a page that is gone. The scan skips retired sites and
+# withdrawn papers, and the upsert replaces parent_refs only for the sources it saw this
+# run - a source cited by nothing else would keep the old link. The ref to a retired site
+# goes. The ref to a withdrawn paper stays without its path, like the ref to a withdrawn
+# story. The row itself stays (the aggregator never deletes).
 _STRIP_RETIRED_REFS = text(
     "WITH retired AS (SELECT id::text AS id FROM unified_sites WHERE "
     + is_retired()
-    + """)
+    + f""")
     UPDATE library_sources ls
     SET parent_refs = (
-        SELECT COALESCE(jsonb_agg(e.ref ORDER BY e.ord), '[]'::jsonb)
+        SELECT COALESCE(
+            jsonb_agg(
+                CASE WHEN {_DEAD_PAPER_LINK} THEN e.ref || '{{"path": null}}' ELSE e.ref END
+                ORDER BY e.ord
+            ),
+            '[]'::jsonb
+        )
         FROM jsonb_array_elements(ls.parent_refs) WITH ORDINALITY AS e(ref, ord)
-        WHERE NOT (e.ref->>'type' = 'site' AND e.ref->>'id' IN (SELECT id FROM retired))
+        WHERE NOT ({_RETIRED_SITE})
     )
     WHERE EXISTS (
-        SELECT 1 FROM jsonb_array_elements(ls.parent_refs) AS r(ref)
-        WHERE r.ref->>'type' = 'site' AND r.ref->>'id' IN (SELECT id FROM retired)
+        SELECT 1 FROM jsonb_array_elements(ls.parent_refs) AS e(ref)
+        WHERE ({_RETIRED_SITE}) OR ({_DEAD_PAPER_LINK})
     )
     """
 )
@@ -381,10 +398,10 @@ class LibraryAggregator:
         return total
 
     def _strip_retired_refs(self, session) -> int:
-        """Drop parent refs to retired sites from the stored rows; returns rows changed."""
+        """Drop refs to retired sites and links to withdrawn papers; returns rows changed."""
         stripped = session.execute(_STRIP_RETIRED_REFS).rowcount
         if stripped:
-            logger.info(f"  Dropped retired-site refs from {stripped} stored sources")
+            logger.info(f"  Dropped retired-site refs or paper links from {stripped} sources")
         return stripped
 
     def aggregate_all(self) -> int:

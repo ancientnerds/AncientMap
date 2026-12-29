@@ -13,13 +13,14 @@ API Key: Not required
 import json
 import re
 from collections.abc import Iterator
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
 from loguru import logger
 
-from pipeline.ingesters._numbers import parse_float
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters._numbers import parse_float, parse_integer_measurement
+from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
 from pipeline.utils.http import download_file
 
 
@@ -55,7 +56,6 @@ class OXREPShipwrecksIngester(BaseIngester):
         Tries in order:
         1. Check for manually placed Excel file in raw_data_dir
         2. Download Excel from OXREP file server
-        3. Fall back to placeholder if download fails
 
         Returns:
             Path to JSON file with shipwreck data
@@ -65,8 +65,6 @@ class OXREPShipwrecksIngester(BaseIngester):
 
         logger.info("Fetching OXREP Shipwrecks data...")
         self.report_progress(0, 3, "checking for local files...")
-
-        all_wrecks = []
 
         # Step 1: Check for manually placed files
         for manual_file in self.MANUAL_FILES:
@@ -85,27 +83,17 @@ class OXREPShipwrecksIngester(BaseIngester):
                 download_file(self.EXCEL_URL, excel_path, force=True, decompress_gzip=False)
                 logger.info(f"Downloaded to {excel_path}")
             except Exception as e:
-                logger.warning(f"Failed to download Excel: {e}")
+                raise RuntimeError(
+                    f"OXREP download failed. Download it manually from {self.EXCEL_URL} "
+                    f"and place it in {self.raw_data_dir}"
+                ) from e
 
         # Step 3: Parse Excel file
-        if excel_path.exists():
-            self.report_progress(2, 3, "parsing Excel file...")
-            all_wrecks = self._parse_excel(excel_path)
-
-        # Create output
-        if all_wrecks:
-            logger.info(f"Parsed {len(all_wrecks):,} shipwrecks from Excel")
-        else:
-            logger.warning("Could not parse OXREP data. Creating placeholder.")
-            all_wrecks = [
-                {
-                    "id": "oxrep_placeholder",
-                    "name": "OXREP Database",
-                    "note": f"Download manually from {self.EXCEL_URL} and place in {self.raw_data_dir}",
-                    "estimated_records": 2000,
-                    "needs_manual_fetch": True,
-                }
-            ]
+        self.report_progress(2, 3, "parsing Excel file...")
+        all_wrecks = self._parse_excel(excel_path)
+        if not all_wrecks:
+            raise ValueError(f"No shipwrecks in {excel_path}")
+        logger.info(f"Parsed {len(all_wrecks):,} shipwrecks from Excel")
 
         self.report_progress(3, 3, f"{len(all_wrecks):,} wrecks")
 
@@ -131,17 +119,11 @@ class OXREPShipwrecksIngester(BaseIngester):
 
     def _parse_excel(self, excel_path: Path) -> list[dict]:
         """Parse the OXREP Excel file."""
-        try:
-            import openpyxl
-        except ImportError:
-            logger.warning("openpyxl not installed. Run: pip install openpyxl")
-            return []
+        import openpyxl
 
         all_wrecks = []
 
-        try:
-            wb = openpyxl.load_workbook(excel_path, read_only=True, data_only=True)
-
+        with closing(openpyxl.load_workbook(excel_path, read_only=True, data_only=True)) as wb:
             # Find the main data sheet
             sheet = None
             for sheet_name in wb.sheetnames:
@@ -245,14 +227,6 @@ class OXREPShipwrecksIngester(BaseIngester):
                 }
 
                 all_wrecks.append(wreck)
-
-            wb.close()
-
-        except Exception as e:
-            logger.error(f"Error parsing Excel file: {e}")
-            import traceback
-
-            traceback.print_exc()
 
         return all_wrecks
 
@@ -378,13 +352,7 @@ class OXREPShipwrecksIngester(BaseIngester):
 
     def _parse_year(self, value) -> int | None:
         """Parse a year value."""
-        if value is None:
-            return None
-
-        try:
-            return int(float(value))
-        except (ValueError, TypeError):
-            return None
+        return parse_integer_measurement(value)
 
     def _parse_float(self, value) -> float | None:
         return parse_float(value)
@@ -422,13 +390,10 @@ class OXREPShipwrecksIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        wrecks = data.get("shipwrecks", [])
+        wrecks = required_records(data, "shipwrecks")
         logger.info(f"Processing {len(wrecks)} shipwrecks")
 
         for wreck in wrecks:
-            if wreck.get("needs_manual_fetch"):
-                continue
-
             site = self._wreck_to_site(wreck)
             if site:
                 yield site

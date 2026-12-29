@@ -234,7 +234,7 @@ def run_wikidata(session: Session, limit: int = None) -> int:
         wikidata_only=True,
         stats_only=False,
     )
-    return stats.get("with_image", 0) if stats else 0
+    return stats["with_image"]
 
 
 def run_commons_search(session: Session, limit: int = None) -> int:
@@ -247,7 +247,7 @@ def run_commons_search(session: Session, limit: int = None) -> int:
         commons_only=True,
         stats_only=False,
     )
-    return stats.get("with_image", 0) if stats else 0
+    return stats["with_image"]
 
 
 def run_megalithic(session: Session, limit: int = None) -> int:
@@ -255,12 +255,8 @@ def run_megalithic(session: Session, limit: int = None) -> int:
     from pipeline.site_images.megalithic_images import run_megalithic_images
 
     logger.info("Running Megalithic Portal image fetch...")
-    try:
-        stats = run_megalithic_images(limit=limit, stats_only=False)
-        return stats.get("with_image", 0) if stats else 0
-    except Exception as e:
-        logger.warning(f"Megalithic Portal failed: {e}")
-        return 0
+    stats = run_megalithic_images(limit=limit, stats_only=False)
+    return stats["with_image"]
 
 
 # =============================================================================
@@ -278,6 +274,8 @@ def run_all_sources(
     Args:
         sources: List of source IDs to run (or None for all)
         limit: Maximum sites to process per source
+
+    Every source gets its turn. Raises a RuntimeError at the end when one failed.
     """
     source_methods = {
         "wikidata": run_wikidata,
@@ -295,7 +293,8 @@ def run_all_sources(
         stats = get_comprehensive_stats(session)
         print_stats(stats)
 
-        results = {}
+        results: dict[str, str] = {}
+        failed = []
         for source_id in sources:
             if source_id not in source_methods:
                 logger.warning(f"Unknown source: {source_id}")
@@ -307,11 +306,11 @@ def run_all_sources(
             logger.info(f"{'=' * 60}")
 
             try:
-                result = method(session, limit)
-                results[source_id] = result
+                results[source_id] = f"{method(session, limit):,} sites with an image"
             except Exception as e:
                 logger.error(f"Error running {source_id}: {e}")
-                results[source_id] = 0
+                results[source_id] = f"FAILED: {e}"
+                failed.append(source_id)
 
         # Print final stats
         stats = get_comprehensive_stats(session)
@@ -319,11 +318,14 @@ def run_all_sources(
 
         # Summary
         print("\n" + "=" * 60)
-        print("BATCH UPDATE COMPLETE")
+        print("BATCH UPDATE WITH FAILED SOURCES" if failed else "BATCH UPDATE COMPLETE")
         print("=" * 60)
         for source_id, result in results.items():
             print(f"  {source_id}: {result}")
         print("=" * 60 + "\n")
+
+    if failed:
+        raise RuntimeError(f"Failed image sources: {', '.join(failed)}")
 
 
 # =============================================================================

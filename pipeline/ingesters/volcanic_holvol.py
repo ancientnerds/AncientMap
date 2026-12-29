@@ -20,7 +20,7 @@ from pathlib import Path
 from loguru import logger
 
 from pipeline.ingesters._numbers import parse_integer_measurement, parse_measurement
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -83,7 +83,7 @@ class HolVolIngester(BaseIngester):
                     break
 
             except Exception as e:
-                logger.debug(f"Failed to fetch {url}: {e}")
+                logger.warning(f"Failed to fetch {url}: {e}")
 
         # Try PANGAEA API
         if not csv_content:
@@ -99,7 +99,7 @@ class HolVolIngester(BaseIngester):
                     csv_content = response.text
 
             except Exception as e:
-                logger.debug(f"PANGAEA API failed: {e}")
+                logger.warning(f"PANGAEA API failed: {e}")
 
         # Parse CSV content
         if csv_content:
@@ -115,16 +115,12 @@ class HolVolIngester(BaseIngester):
                     seen_ids.add(eruption["id"])
                     all_eruptions.append(eruption)
 
-        # If all API sources failed, mark unavailable rather than using hardcoded data
+        if not all_eruptions:
+            raise RuntimeError(
+                "Both PANGAEA and Smithsonian GVP APIs returned no data. Check endpoint availability."
+            )
         if len(all_eruptions) < 50:
-            if len(all_eruptions) == 0:
-                self.available = False
-                self.unavailable_reason = (
-                    "Both PANGAEA and Smithsonian GVP APIs returned no data. "
-                    "Check endpoint availability."
-                )
-            else:
-                logger.warning(f"Only {len(all_eruptions)} eruptions fetched (below 50 threshold)")
+            logger.warning(f"Only {len(all_eruptions)} eruptions fetched (below 50 threshold)")
 
         logger.info(f"Total eruptions: {len(all_eruptions):,}")
         self.report_progress(
@@ -267,7 +263,7 @@ class HolVolIngester(BaseIngester):
 
             if response.status_code == 200:
                 data = response.json()
-                features = data.get("features", [])
+                features = required_records(data, "features")
 
                 for feature in features:
                     eruption = self._parse_gvp_feature(feature)
@@ -275,7 +271,7 @@ class HolVolIngester(BaseIngester):
                         eruptions.append(eruption)
 
         except Exception as e:
-            logger.debug(f"GVP WFS query failed: {e}")
+            logger.warning(f"GVP WFS query failed: {e}")
 
         return eruptions
 
@@ -327,7 +323,7 @@ class HolVolIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        eruptions = data.get("eruptions", [])
+        eruptions = required_records(data, "eruptions")
         logger.info(f"Processing {len(eruptions)} eruptions")
 
         for eruption in eruptions:

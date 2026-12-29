@@ -181,12 +181,14 @@ class ConnectorRegistry:
         types = (
             {content_types} if isinstance(content_types, ContentType) else set(content_types or [])
         )
-        # Individual connectors take only one type. Filter mixed results before counting them.
-        single_type = next(iter(types)) if len(types) == 1 else None
 
         async def run(connector: BaseConnector) -> list[ContentItem] | None:
+            # A connector takes only one type: name it when no other requested type can match.
+            # Filter mixed results before counting them.
+            possible = types.intersection(connector.content_types) or types
+            kind = next(iter(possible)) if len(possible) == 1 else None
             try:
-                items = await query(connector, single_type)
+                items = await query(connector, kind)
                 return [item for item in items if not types or item.content_type in types]
             except Exception as exc:
                 # Request URLs in exception messages can contain credentials.
@@ -702,19 +704,13 @@ class ConnectorRegistry:
         if hasattr(connector, "available") and not connector.available:
             return {}
 
+        # Not `async with connector`: visitors' searches use the same object at the same time,
+        # and leaving its context would close the client under them.
         results: dict[str, QueryTestResult] = {}
-
-        try:
-            async with connector:
-                for query_id, query_name in cls.TEST_QUERIES:
-                    result = await cls._run_single_test(connector, query_id, query_name, timeout)
-                    results[query_id] = result
-                    # Rate limit between queries
-                    await asyncio.sleep(0.3)
-        except Exception as e:
-            logger.warning(f"Error running tests for {connector_id}: {e}")
-            # Return partial results if we have any
-            pass
+        for query_id, query_name in cls.TEST_QUERIES:
+            results[query_id] = await cls._run_single_test(connector, query_id, query_name, timeout)
+            # Rate limit between queries
+            await asyncio.sleep(0.3)
 
         return results
 

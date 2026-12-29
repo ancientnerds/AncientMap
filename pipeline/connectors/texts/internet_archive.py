@@ -51,12 +51,11 @@ class InternetArchiveConnector(BaseConnector):
     ) -> list[ContentItem]:
         """Search Internet Archive."""
         try:
-            # Build mediatype filter
-            mediatype = "texts"
-            if content_type == ContentType.PHOTO:
-                mediatype = "image"
-            elif content_type == ContentType.BOOK:
-                mediatype = "texts"
+            mediatype = "image" if content_type == ContentType.PHOTO else "texts"
+            # The archive files books and documents alike under "texts".
+            text_type = (
+                ContentType.DOCUMENT if content_type == ContentType.DOCUMENT else ContentType.BOOK
+            )
 
             params = {
                 "q": f"{query} AND mediatype:{mediatype}",
@@ -75,16 +74,12 @@ class InternetArchiveConnector(BaseConnector):
                 try:
                     identifier = doc.get("identifier", "")
 
-                    # Determine content type from mediatype
-                    doc_mediatype = doc.get("mediatype", "texts")
-                    ct = ContentType.BOOK
-                    if doc_mediatype == "image":
-                        ct = ContentType.PHOTO
+                    is_image = doc.get("mediatype", "texts") == "image"
 
                     item = ContentItem(
                         id=f"internet_archive:{identifier}",
                         source=self.connector_id,
-                        content_type=ct,
+                        content_type=ContentType.PHOTO if is_image else text_type,
                         title=doc.get("title", "Unknown"),
                         description=doc.get("description"),
                         url=f"https://archive.org/details/{identifier}",

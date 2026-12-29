@@ -23,6 +23,7 @@ from sqlalchemy import text, update
 from sqlalchemy.orm import Session
 
 from pipeline.database import UnifiedSite, get_session
+from pipeline.site_images.failures import REQUEST_ERRORS, RequestFailures
 from pipeline.utils.http import RateLimitError, fetch_with_retry
 from pipeline.utils.limits import DEFAULT_IMAGE_SITE_LIMIT, row_limit
 
@@ -35,6 +36,7 @@ GEORSS_API_URL = "http://www.megalithic.co.uk/georss.php"
 
 # Rate limiting
 REQUEST_DELAY = 1.0  # Be respectful to their server
+RATE_LIMIT_DELAY = 60.0  # After a 429
 
 # Search radius (in arbitrary units used by the API, ~10 is good)
 SEARCH_RADIUS = 5
@@ -47,16 +49,16 @@ DB_UPDATE_BATCH_SIZE = 100
 # =============================================================================
 
 
-def fetch_georss(lat: float, lon: float) -> str | None:
+def fetch_georss(lat: float, lon: float) -> str:
     """
-    Fetch GeoRSS feed for a location.
+    Fetch GeoRSS feed for a location. A failed request raises.
 
     Args:
         lat: Latitude
         lon: Longitude
 
     Returns:
-        XML content or None
+        XML content
     """
     params = {
         "lat": f"{lat:.6f}",
@@ -68,27 +70,13 @@ def fetch_georss(lat: float, lon: float) -> str | None:
         "User-Agent": "AncientNerds/1.0 (Archaeological Research Platform)",
     }
 
-    try:
-        response = fetch_with_retry(
-            GEORSS_API_URL,
-            params=params,
-            headers=headers,
-            timeout=30,
-        )
-
-        if response.status_code == 200:
-            return response.text
-        else:
-            logger.debug(f"GeoRSS fetch failed: {response.status_code}")
-            return None
-
-    except RateLimitError:
-        logger.warning("Rate limited, waiting 60s...")
-        time.sleep(60)
-        return None
-    except Exception as e:
-        logger.debug(f"GeoRSS fetch error: {e}")
-        return None
+    response = fetch_with_retry(
+        GEORSS_API_URL,
+        params=params,
+        headers=headers,
+        timeout=30,
+    )
+    return response.text
 
 
 def _has_coordinates(site: dict) -> bool:
@@ -97,7 +85,7 @@ def _has_coordinates(site: dict) -> bool:
 
 def parse_georss(xml_content: str) -> list[dict]:
     """
-    Parse GeoRSS XML and extract site info including images.
+    Parse GeoRSS XML and extract site info including images. Broken XML raises.
 
     Args:
         xml_content: Raw XML string
@@ -107,82 +95,78 @@ def parse_georss(xml_content: str) -> list[dict]:
     """
     sites = []
 
-    try:
-        root = ET.fromstring(xml_content)
+    root = ET.fromstring(xml_content)
 
-        # GeoRSS/RSS namespaces
-        namespaces = {
-            "georss": "http://www.georss.org/georss",
-            "media": "http://search.yahoo.com/mrss/",
-        }
+    # GeoRSS/RSS namespaces
+    namespaces = {
+        "georss": "http://www.georss.org/georss",
+        "media": "http://search.yahoo.com/mrss/",
+    }
 
-        # Find all items
-        for item in root.findall(".//item"):
-            site = {}
+    # Find all items
+    for item in root.findall(".//item"):
+        site = {}
 
-            # Get title
-            title_elem = item.find("title")
-            if title_elem is not None:
-                site["name"] = title_elem.text
+        # Get title
+        title_elem = item.find("title")
+        if title_elem is not None:
+            site["name"] = title_elem.text
 
-            # Get link (to extract site ID)
-            link_elem = item.find("link")
-            if link_elem is not None:
-                site["link"] = link_elem.text
-                # Extract site ID from URL
-                match = re.search(r"sid=(\d+)", link_elem.text or "")
-                if match:
-                    site["id"] = match.group(1)
+        # Get link (to extract site ID)
+        link_elem = item.find("link")
+        if link_elem is not None:
+            site["link"] = link_elem.text
+            # Extract site ID from URL
+            match = re.search(r"sid=(\d+)", link_elem.text or "")
+            if match:
+                site["id"] = match.group(1)
 
-            # Get coordinates
-            point_elem = item.find(".//georss:point", namespaces)
-            if point_elem is None:
-                # Try without namespace
-                for child in item.iter():
-                    if child.tag.endswith("point"):
-                        point_elem = child
-                        break
+        # Get coordinates
+        point_elem = item.find(".//georss:point", namespaces)
+        if point_elem is None:
+            # Try without namespace
+            for child in item.iter():
+                if child.tag.endswith("point"):
+                    point_elem = child
+                    break
 
-            if point_elem is not None and point_elem.text:
-                try:
-                    lat, lon = point_elem.text.strip().split()
-                    site["lat"] = float(lat)
-                    site["lon"] = float(lon)
-                except (ValueError, IndexError):
-                    pass
+        if point_elem is not None and point_elem.text:
+            try:
+                lat, lon = point_elem.text.strip().split()
+                site["lat"] = float(lat)
+                site["lon"] = float(lon)
+            except (ValueError, IndexError):
+                pass
 
-            # Get image/thumbnail from various sources
-            # Try media:thumbnail
-            thumb_elem = item.find(".//media:thumbnail", namespaces)
-            if thumb_elem is not None:
-                site["thumbnail"] = thumb_elem.get("url")
+        # Get image/thumbnail from various sources
+        # Try media:thumbnail
+        thumb_elem = item.find(".//media:thumbnail", namespaces)
+        if thumb_elem is not None:
+            site["thumbnail"] = thumb_elem.get("url")
 
-            # Try media:content
-            if "thumbnail" not in site:
-                media_elem = item.find(".//media:content", namespaces)
-                if media_elem is not None:
-                    site["thumbnail"] = media_elem.get("url")
+        # Try media:content
+        if "thumbnail" not in site:
+            media_elem = item.find(".//media:content", namespaces)
+            if media_elem is not None:
+                site["thumbnail"] = media_elem.get("url")
 
-            # Try enclosure (common RSS image element)
-            if "thumbnail" not in site:
-                enclosure = item.find("enclosure")
-                if enclosure is not None and enclosure.get("type", "").startswith("image"):
-                    site["thumbnail"] = enclosure.get("url")
+        # Try enclosure (common RSS image element)
+        if "thumbnail" not in site:
+            enclosure = item.find("enclosure")
+            if enclosure is not None and enclosure.get("type", "").startswith("image"):
+                site["thumbnail"] = enclosure.get("url")
 
-            # Try description for image URLs
-            if "thumbnail" not in site:
-                desc_elem = item.find("description")
-                if desc_elem is not None and desc_elem.text:
-                    # Look for img src in HTML description
-                    img_match = re.search(r'<img[^>]+src="([^"]+)"', desc_elem.text)
-                    if img_match:
-                        site["thumbnail"] = img_match.group(1)
+        # Try description for image URLs
+        if "thumbnail" not in site:
+            desc_elem = item.find("description")
+            if desc_elem is not None and desc_elem.text:
+                # Look for img src in HTML description
+                img_match = re.search(r'<img[^>]+src="([^"]+)"', desc_elem.text)
+                if img_match:
+                    site["thumbnail"] = img_match.group(1)
 
-            if site.get("id") or _has_coordinates(site):
-                sites.append(site)
-
-    except ET.ParseError as e:
-        logger.debug(f"XML parse error: {e}")
+        if site.get("id") or _has_coordinates(site):
+            sites.append(site)
 
     return sites
 
@@ -207,16 +191,11 @@ def get_megalithic_sites_without_images(session: Session, limit: int = None) -> 
     return list(result.fetchall())
 
 
-def update_site_thumbnail(session: Session, site_id: str, thumbnail_url: str) -> bool:
+def update_site_thumbnail(session: Session, site_id: str, thumbnail_url: str) -> None:
     """Update thumbnail_url for a site."""
-    try:
-        session.execute(
-            update(UnifiedSite).where(UnifiedSite.id == site_id).values(thumbnail_url=thumbnail_url)
-        )
-        return True
-    except Exception as e:
-        logger.debug(f"Update error: {e}")
-        return False
+    session.execute(
+        update(UnifiedSite).where(UnifiedSite.id == site_id).values(thumbnail_url=thumbnail_url)
+    )
 
 
 # =============================================================================
@@ -237,6 +216,8 @@ def fetch_images_for_megalithic_sites(
 
     Returns:
         Number of sites updated
+
+    Raises a RuntimeError at the end when a request failed. The images found stay stored.
     """
     sites = get_megalithic_sites_without_images(session, limit)
     logger.info(f"Found {len(sites)} Megalithic Portal sites without images")
@@ -245,21 +226,19 @@ def fetch_images_for_megalithic_sites(
         return 0
 
     updated = 0
-    failed = 0
+    failures = RequestFailures()
 
-    for i, (site_id, source_record_id, _name, lat, lon) in enumerate(sites):
+    for i, (site_id, source_record_id, name, lat, lon) in enumerate(sites):
         if i % 50 == 0:
             logger.info(f"Progress: {i}/{len(sites)} ({updated} images found)")
 
-        # Fetch GeoRSS for this location
-        xml_content = fetch_georss(lat, lon)
-        if not xml_content:
-            failed += 1
-            time.sleep(REQUEST_DELAY)
+        # Fetch and parse the GeoRSS feed for this location
+        try:
+            georss_sites = parse_georss(fetch_georss(lat, lon))
+        except (*REQUEST_ERRORS, ET.ParseError) as e:
+            failures.add(f"GeoRSS feed for {name!r}", e)
+            time.sleep(RATE_LIMIT_DELAY if isinstance(e, RateLimitError) else REQUEST_DELAY)
             continue
-
-        # Parse and find matching site
-        georss_sites = parse_georss(xml_content)
 
         # Find best match by ID or coordinates
         best_match = None
@@ -279,17 +258,18 @@ def fetch_images_for_megalithic_sites(
 
         # Update if we found an image
         if best_match and best_match.get("thumbnail"):
-            if update_site_thumbnail(session, str(site_id), best_match["thumbnail"]):
-                updated += 1
+            update_site_thumbnail(session, str(site_id), best_match["thumbnail"])
+            updated += 1
 
-                if updated % DB_UPDATE_BATCH_SIZE == 0:
-                    session.commit()
-                    logger.info(f"  Committed {updated} updates")
+            if updated % DB_UPDATE_BATCH_SIZE == 0:
+                session.commit()
+                logger.info(f"  Committed {updated} updates")
 
         time.sleep(REQUEST_DELAY)
 
     session.commit()
-    logger.info(f"Updated {updated} sites with images ({failed} API failures)")
+    logger.info(f"Updated {updated} sites with images")
+    failures.raise_if_any()
     return updated
 
 

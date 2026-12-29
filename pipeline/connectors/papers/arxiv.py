@@ -23,7 +23,6 @@ import re
 from datetime import datetime
 from xml.etree import ElementTree as ET
 
-import httpx
 from loguru import logger
 
 from pipeline.connectors.base import BaseConnector
@@ -79,24 +78,14 @@ class ArXivConnector(BaseConnector):
             base_url=self.oai_url,
             rate_limit=self.rate_limit,
         )
-        self._http_client: httpx.AsyncClient | None = None
 
     async def __aenter__(self):
         await self.oai.__aenter__()
-        self._http_client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
-        return self
+        return await super().__aenter__()
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         await self.oai.__aexit__(exc_type, exc_val, exc_tb)
-        if self._http_client:
-            await self._http_client.aclose()
-            self._http_client = None
-
-    @property
-    def client(self) -> httpx.AsyncClient:
-        if self._http_client is None:
-            self._http_client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
-        return self._http_client
+        await super().__aexit__(exc_type, exc_val, exc_tb)
 
     async def search(
         self,
@@ -135,7 +124,8 @@ class ArXivConnector(BaseConnector):
             }
 
             # Make request to Atom API
-            response = await self.client.get(
+            await self._rate_limit()
+            response = await self.http_client.get(
                 self.search_url,
                 params=params,
                 headers={"User-Agent": "AncientNerdsMap/1.0"},
@@ -178,7 +168,8 @@ class ArXivConnector(BaseConnector):
             # Use Atom API for single item lookup
             params = {"id_list": item_id}
 
-            response = await self.client.get(
+            await self._rate_limit()
+            response = await self.http_client.get(
                 self.search_url,
                 params=params,
                 headers={"User-Agent": "AncientNerdsMap/1.0"},

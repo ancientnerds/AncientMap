@@ -29,6 +29,7 @@ from pipeline.ingesters import (
     WikidataIngester,
 )
 from pipeline.ingesters.base import ParsedSite, atomic_write_bytes, atomic_write_json
+from pipeline.utils import http
 
 
 @pytest.fixture(autouse=True)
@@ -123,6 +124,25 @@ def test_failed_replacement_preserves_old_file(monkeypatch, tmp_path, write, con
         write(target, content)
     assert list(tmp_path.iterdir()) == [target]
     assert target.read_bytes() == b"old"
+
+
+def test_interrupted_download_preserves_the_previous_file(monkeypatch, tmp_path):
+    target = tmp_path / "geonames.zip"
+    target.write_bytes(b"previous")
+    monkeypatch.setattr(
+        http, "fetch_with_retry", lambda url: httpx.Response(200, content=b"new content")
+    )
+    write_bytes = Path.write_bytes
+
+    def disk_full(self, content):
+        write_bytes(self, content[:3])
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "write_bytes", disk_full)
+    with pytest.raises(OSError, match="disk full"):
+        http.download_file("https://example.org/geonames.zip", target, force=True)
+    assert list(tmp_path.iterdir()) == [target]
+    assert target.read_bytes() == b"previous"
 
 
 @pytest.mark.parametrize("operation", ["verify", "run"])

@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from pipeline.api_config import get_sketchfab_api_key
 from pipeline.database import get_session
+from pipeline.site_images.failures import REQUEST_ERRORS, RequestFailures
 from pipeline.utils.http import fetch_with_retry
 from pipeline.utils.limits import row_limit
 
@@ -197,125 +198,62 @@ def calculate_match_score(model: dict, site_name: str, site_alt_names: list[str]
 # =============================================================================
 
 
+def _search_models(
+    filters: dict, api_key: str | None, failures: RequestFailures, max_results: int | None = None
+) -> list[dict]:
+    """Page through a model search. A failed page ends it and is added to failures."""
+    models = []
+
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": "AncientMap/1.0 (Archaeological Research Platform)",
+    }
+
+    if api_key:
+        headers["Authorization"] = f"Token {api_key}"
+
+    params = {"type": "models", **filters, "sort_by": "-likeCount"}
+
+    while max_results is None or len(models) < max_results:
+        try:
+            data = fetch_with_retry(SEARCH_URL, params=params, headers=headers, timeout=30).json()
+        except REQUEST_ERRORS as e:
+            failures.add(f"Sketchfab search {filters} after {len(models)} models", e)
+            break
+
+        results = data["results"]
+
+        if not results:
+            break
+
+        for item in results:
+            model = parse_model(item)
+            if model:
+                models.append(model)
+
+        cursor = data.get("cursors", {}).get("next")
+        if not cursor:
+            break
+
+        params = {**params, "cursor": cursor}
+        time.sleep(REQUEST_DELAY)
+
+    return models
+
+
 def fetch_models_for_query(
-    query: str, api_key: str = None, max_results: int = MAX_RESULTS_PER_QUERY
+    query: str,
+    api_key: str | None,
+    failures: RequestFailures,
+    max_results: int = MAX_RESULTS_PER_QUERY,
 ) -> list[dict]:
     """Fetch 3D models matching a search query."""
-    models = []
-
-    headers = {
-        "Accept": "application/json",
-        "User-Agent": "AncientMap/1.0 (Archaeological Research Platform)",
-    }
-
-    if api_key:
-        headers["Authorization"] = f"Token {api_key}"
-
-    cursor = None
-
-    while len(models) < max_results:
-        try:
-            params = {
-                "type": "models",
-                "q": query,
-                "downloadable": "false",
-                "sort_by": "-likeCount",
-            }
-
-            if cursor:
-                params["cursor"] = cursor
-
-            response = fetch_with_retry(
-                SEARCH_URL,
-                params=params,
-                headers=headers,
-                timeout=30,
-            )
-
-            if response.status_code != 200:
-                break
-
-            data = response.json()
-            results = data.get("results", [])
-
-            if not results:
-                break
-
-            for item in results:
-                model = parse_model(item)
-                if model:
-                    models.append(model)
-
-            cursor = data.get("cursors", {}).get("next")
-            if not cursor:
-                break
-
-            time.sleep(REQUEST_DELAY)
-
-        except Exception as e:
-            logger.debug(f"Error fetching '{query}': {e}")
-            break
-
-    return models
+    return _search_models({"q": query, "downloadable": "false"}, api_key, failures, max_results)
 
 
-def fetch_user_models(username: str, api_key: str = None) -> list[dict]:
+def fetch_user_models(username: str, api_key: str | None, failures: RequestFailures) -> list[dict]:
     """Fetch all models from a specific user."""
-    models = []
-
-    headers = {
-        "Accept": "application/json",
-        "User-Agent": "AncientMap/1.0 (Archaeological Research Platform)",
-    }
-
-    if api_key:
-        headers["Authorization"] = f"Token {api_key}"
-
-    cursor = None
-
-    while True:
-        try:
-            params = {
-                "type": "models",
-                "user": username,
-                "sort_by": "-likeCount",
-            }
-
-            if cursor:
-                params["cursor"] = cursor
-
-            response = fetch_with_retry(
-                SEARCH_URL,
-                params=params,
-                headers=headers,
-                timeout=30,
-            )
-
-            if response.status_code != 200:
-                break
-
-            data = response.json()
-            results = data.get("results", [])
-
-            if not results:
-                break
-
-            for item in results:
-                model = parse_model(item)
-                if model:
-                    models.append(model)
-
-            cursor = data.get("cursors", {}).get("next")
-            if not cursor:
-                break
-
-            time.sleep(REQUEST_DELAY)
-
-        except Exception as e:
-            logger.debug(f"Error fetching user '{username}': {e}")
-            break
-
-    return models
+    return _search_models({"user": username}, api_key, failures)
 
 
 def parse_model(item: dict) -> dict | None:
@@ -396,28 +334,22 @@ def get_sites_without_images(session: Session, limit: int = None) -> list[dict]:
 
 def update_site_thumbnail(
     session: Session, site_id: str, thumbnail_url: str, sketchfab_uid: str
-) -> bool:
+) -> None:
     """Update a site's thumbnail URL."""
-    try:
-        session.execute(
-            text("""
-            UPDATE unified_sites
-            SET thumbnail_url = :url,
-                raw_data = COALESCE(raw_data, '{}'::jsonb) || jsonb_build_object('sketchfab_model', :uid)
-            WHERE id = :site_id
-        """),
-            {
-                "url": thumbnail_url,
-                "site_id": site_id,
-                "uid": sketchfab_uid,
-            },
-        )
-        session.commit()
-        return True
-    except Exception as e:
-        logger.error(f"Error updating site {site_id}: {e}")
-        session.rollback()
-        return False
+    session.execute(
+        text("""
+        UPDATE unified_sites
+        SET thumbnail_url = :url,
+            raw_data = COALESCE(raw_data, '{}'::jsonb) || jsonb_build_object('sketchfab_model', :uid)
+        WHERE id = :site_id
+    """),
+        {
+            "url": thumbnail_url,
+            "site_id": site_id,
+            "uid": sketchfab_uid,
+        },
+    )
+    session.commit()
 
 
 def get_stats(session: Session) -> dict:
@@ -448,8 +380,10 @@ def match_sketchfab_to_sites(limit: int = 10000, min_score: float = 50.0) -> dic
     """
     Fetch Sketchfab models and match them to database sites.
 
-    Returns statistics about the matching process.
+    Returns statistics about the matching process. Raises a RuntimeError at the end
+    when a search failed. The images found stay stored.
     """
+    failures = RequestFailures()
     api_key = get_sketchfab_api_key()
     if api_key:
         logger.info("Using Sketchfab API key")
@@ -468,7 +402,7 @@ def match_sketchfab_to_sites(limit: int = 10000, min_score: float = 50.0) -> dic
     logger.info(f"Searching {len(queries)} queries...")
     for i, query in enumerate(queries):
         logger.info(f"  [{i + 1}/{len(queries)}] '{query}'...")
-        models = fetch_models_for_query(query, api_key)
+        models = fetch_models_for_query(query, api_key, failures)
         for m in models:
             all_models[m["uid"]] = m
         logger.info(f"    Found {len(models)} (total unique: {len(all_models)})")
@@ -477,7 +411,7 @@ def match_sketchfab_to_sites(limit: int = 10000, min_score: float = 50.0) -> dic
     logger.info(f"Fetching from {len(users)} heritage accounts...")
     for username in users:
         logger.info(f"  Fetching @{username}...")
-        models = fetch_user_models(username, api_key)
+        models = fetch_user_models(username, api_key, failures)
         for m in models:
             all_models[m["uid"]] = m
         logger.info(f"    Found {len(models)} (total unique: {len(all_models)})")
@@ -518,16 +452,14 @@ def match_sketchfab_to_sites(limit: int = 10000, min_score: float = 50.0) -> dic
 
             # Only accept good matches
             if best_model and best_score >= min_score and best_model.get("thumbnail_url"):
-                success = update_site_thumbnail(
+                update_site_thumbnail(
                     session, site["id"], best_model["thumbnail_url"], best_model["uid"]
                 )
-
-                if success:
-                    matched += 1
-                    if matched <= 10:
-                        logger.info(
-                            f"  Matched: {site['name']} -> {best_model['name']} (score: {best_score:.0f})"
-                        )
+                matched += 1
+                if matched <= 10:
+                    logger.info(
+                        f"  Matched: {site['name']} -> {best_model['name']} (score: {best_score:.0f})"
+                    )
 
         stats = get_stats(session)
 
@@ -537,6 +469,7 @@ def match_sketchfab_to_sites(limit: int = 10000, min_score: float = 50.0) -> dic
     logger.info(f"  Matched: {matched:,}")
     logger.info(f"  Total Sketchfab images: {stats['sketchfab_images']:,}")
     logger.info("=" * 60)
+    failures.raise_if_any()
 
     return {
         "models_fetched": len(all_models),

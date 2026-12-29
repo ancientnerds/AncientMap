@@ -125,7 +125,7 @@ class EarthImpactsIngester(BaseIngester):
             period_start=period_start,
             period_end=period_start,
             period_name=self._get_period_name(period_start),
-            precision_meters=int((diameter_km or 1) * 500),  # Precision based on crater size
+            precision_meters=int(diameter_km * 500) if diameter_km else None,  # The crater's radius
             precision_reason="crater_size",
             source_url=props.get("url", "http://www.passc.net/EarthImpactDatabase/"),
             raw_data=props,

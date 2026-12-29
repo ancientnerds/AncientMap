@@ -136,9 +136,9 @@ class CanmoreScotlandIngester(BaseIngester):
             timeout=60,
         )
         all_ids = required_records(ids_response.json(), "objectIds")
+        if len(all_ids) != total_count:
+            raise ValueError(f"Canmore reported {total_count} features but {len(all_ids)} IDs")
         if not all_ids:
-            if total_count:
-                raise ValueError(f"Canmore reported {total_count} features but returned no IDs")
             atomic_write_json(dest_path, {"type": "FeatureCollection", "features": []})
             return dest_path
 
@@ -178,6 +178,10 @@ class CanmoreScotlandIngester(BaseIngester):
             fid_start = fid_end
 
         logger.info(f"Total features fetched: {len(all_features):,}")
+        if len(all_features) != total_count:
+            raise ValueError(
+                f"Canmore reported {total_count} features but sent {len(all_features)}"
+            )
 
         output = {
             "type": "FeatureCollection",

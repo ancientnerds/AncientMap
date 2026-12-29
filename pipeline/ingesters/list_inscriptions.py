@@ -16,7 +16,13 @@ from pathlib import Path
 import httpx
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite
+from pipeline.ingesters.base import (
+    BaseIngester,
+    ParsedSite,
+    pending_file,
+    record_identifier,
+    required_records,
+)
 from pipeline.utils.http import DEFAULT_HEADERS
 
 
@@ -57,7 +63,7 @@ class LISTInscriptionsIngester(BaseIngester):
                 resp.raise_for_status()
                 total = int(resp.headers.get("content-length", 0))
                 downloaded = 0
-                with open(dest_path, "wb") as f:
+                with pending_file(dest_path) as temp_path, temp_path.open("wb") as f:
                     for chunk in resp.iter_bytes(chunk_size=8 * 1024 * 1024):
                         f.write(chunk)
                         downloaded += len(chunk)
@@ -84,21 +90,20 @@ class LISTInscriptionsIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        features = data.get("features", [])
+        features = required_records(data, "features")
         logger.info(f"Processing {len(features):,} inscription features")
 
-        for idx, feature in enumerate(features):
-            site = self._parse_feature(feature, idx)
+        for feature in features:
+            site = self._parse_feature(feature)
             if site:
                 yield site
 
-    def _parse_feature(self, feature: dict, idx: int) -> ParsedSite | None:
+    def _parse_feature(self, feature: dict) -> ParsedSite | None:
         """
         Parse a single GeoJSON feature into a ParsedSite.
 
         Args:
             feature: GeoJSON feature dict
-            idx: Index in the feature list (fallback ID)
 
         Returns:
             ParsedSite or None if invalid/filtered out.
@@ -123,7 +128,9 @@ class LISTInscriptionsIngester(BaseIngester):
             return None
 
         # Source ID: v1-2 uses "LIST-ID" (integer), with separate "EDH-ID" and "EDCS-ID"
-        list_id = str(properties.get("LIST-ID", "")) or str(idx)
+        list_id = record_identifier(properties.get("LIST-ID"))
+        if list_id is None:
+            return None
 
         # Name: prefer ancient findspot, then modern, then fallback
         # v1-2 uses "NULL" string instead of null for missing values

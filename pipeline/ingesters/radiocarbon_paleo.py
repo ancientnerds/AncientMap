@@ -19,7 +19,8 @@ from urllib.parse import quote
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters._numbers import parse_float
+from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -75,7 +76,7 @@ class RadiocarbonPaleoIngester(BaseIngester):
         if not data.get("success"):
             raise RuntimeError(f"ROCEEH ROAD API returned success=false: {data}")
 
-        localities = data.get("localities", [])
+        localities = required_records(data, "localities")
         record_count = len(localities)
 
         logger.info(f"Fetched {record_count:,} locality records from ROCEEH ROAD")
@@ -107,10 +108,7 @@ class RadiocarbonPaleoIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             wrapper = json.load(f)
 
-        localities = wrapper.get("data", [])
-        if not isinstance(localities, list):
-            localities = []
-
+        localities = required_records(wrapper, "data")
         logger.info(f"Processing {len(localities):,} localities")
 
         for locality in localities:
@@ -131,8 +129,8 @@ class RadiocarbonPaleoIngester(BaseIngester):
         Returns:
             ParsedSite or None if record lacks valid coordinates
         """
-        lat = _to_float(record.get("localityY"))
-        lon = _to_float(record.get("localityX"))
+        lat = parse_float(record.get("localityY"))
+        lon = parse_float(record.get("localityX"))
 
         if lat is None or lon is None:
             return None
@@ -176,23 +174,6 @@ class RadiocarbonPaleoIngester(BaseIngester):
             source_url=source_url,
             raw_data=record,
         )
-
-
-def _to_float(value: Any) -> float | None:
-    """Convert a value to float, returning None if not possible."""
-    if value is None:
-        return None
-    if isinstance(value, (int, float)):
-        return float(value)
-    if isinstance(value, str):
-        value = value.strip()
-        if not value:
-            return None
-        try:
-            return float(value)
-        except ValueError:
-            return None
-    return None
 
 
 def ingest_radiocarbon_paleo(session=None, skip_fetch: bool = False) -> dict:

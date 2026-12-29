@@ -11,12 +11,14 @@ API Key: Not required
 
 import json
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
 from loguru import logger
 
+from pipeline.ingesters._hazel import fetch_hazel_json, fetch_hazel_records
+from pipeline.ingesters._numbers import parse_float
 from pipeline.ingesters.base import (
     BaseIngester,
     ParsedSite,
@@ -24,7 +26,6 @@ from pipeline.ingesters.base import (
     record_identifier,
     required_records,
 )
-from pipeline.utils.http import fetch_with_retry
 
 
 class NCEIVolcanoesIngester(BaseIngester):
@@ -42,9 +43,6 @@ class NCEIVolcanoesIngester(BaseIngester):
     LIST_API_URL = "https://www.ngdc.noaa.gov/hazel/hazard-service/api/v1/volcanoes"
     DETAIL_API_URL = "https://www.ngdc.noaa.gov/hazel/hazard-service/api/v1/volcanoes/{id}"
 
-    # Page size (API default is 200)
-    PAGE_SIZE = 200
-
     def fetch(self) -> Path:
         """
         Fetch all significant volcanic eruptions from NCEI Hazel API.
@@ -57,77 +55,22 @@ class NCEIVolcanoesIngester(BaseIngester):
         logger.info("Fetching NCEI Significant Volcanic Eruptions data...")
         self.report_progress(0, None, "starting...")
 
-        headers = {
-            "Accept": "application/json",
-            "User-Agent": "AncientNerds/1.0 (Research Platform; archaeological research)",
-        }
-
-        # First, get all eruptions from list endpoint (paginated)
-        all_eruptions = []
-        page = 1
-        total_pages = None
-
-        while True:
-            url = f"{self.LIST_API_URL}?page={page}"
-            logger.info(f"Fetching page {page}...")
-
-            try:
-                response = fetch_with_retry(url, headers=headers, timeout=60)
-
-                if response.status_code != 200:
-                    raise ValueError(f"API returned status {response.status_code}")
-
-                data = response.json()
-                items = required_records(data, "items")
-                total_pages = data["totalPages"]
-                total_items = data.get("totalItems")
-
-                if not items:
-                    break
-
-                all_eruptions.extend(items)
-                logger.info(
-                    f"Fetched {len(items)} eruptions (total: {len(all_eruptions)}/{total_items})"
-                )
-                self.report_progress(
-                    len(all_eruptions), total_items, f"{len(all_eruptions):,} eruptions"
-                )
-
-                if page >= total_pages:
-                    break
-
-                page += 1
-
-            except Exception as e:
-                logger.error(f"Failed to fetch page {page}: {e}")
-                raise
-
+        # The list lacks the comments, each eruption's own page has them
+        all_eruptions = fetch_hazel_records(
+            self.LIST_API_URL,
+            self._record_id,
+            timeout=60,
+            report_progress=self.report_progress,
+        )
         logger.info(f"Fetched {len(all_eruptions)} eruptions from list. Fetching details...")
-
-        # Now fetch details for each eruption to get the comments field
-        def fetch_detail(eruption):
-            eruption_id = eruption.get("id")
-            if not eruption_id:
-                return eruption
-
-            try:
-                url = self.DETAIL_API_URL.format(id=eruption_id)
-                response = fetch_with_retry(url, headers=headers, timeout=30)
-                if response.status_code == 200:
-                    detail = response.json()
-                    # Merge detail data into eruption
-                    eruption["comments"] = detail.get("comments")
-                    return eruption
-            except Exception as e:
-                logger.debug(f"Failed to fetch detail for {eruption_id}: {e}")
-            return eruption
 
         # Fetch details in parallel (limit concurrency to be respectful)
         with ThreadPoolExecutor(max_workers=10) as executor:
-            futures = {executor.submit(fetch_detail, e): e for e in all_eruptions}
-            completed = 0
-            for _future in as_completed(futures):
-                completed += 1
+            comments = executor.map(self._fetch_comments, all_eruptions)
+            for completed, (eruption, comment) in enumerate(
+                zip(all_eruptions, comments, strict=True), 1
+            ):
+                eruption["comments"] = comment
                 if completed % 100 == 0:
                     logger.info(f"Fetched details for {completed}/{len(all_eruptions)} eruptions")
                     self.report_progress(
@@ -165,24 +108,30 @@ class NCEIVolcanoesIngester(BaseIngester):
         logger.info(f"Saved {len(parsed_eruptions):,} eruptions to {dest_path}")
         return dest_path
 
+    @staticmethod
+    def _record_id(eruption: dict) -> str | None:
+        return record_identifier(eruption.get("id"))
+
+    def _fetch_comments(self, eruption: dict) -> str | None:
+        """An eruption may have no comments. A failed request must not look the same."""
+        eruption_id = eruption["id"]
+        detail = fetch_hazel_json(self.DETAIL_API_URL.format(id=eruption_id), timeout=30)
+        if self._record_id(detail) != self._record_id(eruption):
+            raise ValueError(f"Expected details for NCEI eruption {eruption_id}")
+        return detail.get("comments")
+
     def _parse_eruption(self, eruption: dict) -> dict | None:
         """Parse a single eruption from the API response."""
-        lat = eruption.get("latitude")
-        lon = eruption.get("longitude")
+        lat = parse_float(eruption.get("latitude"))
+        lon = parse_float(eruption.get("longitude"))
 
         if lat is None or lon is None:
-            return None
-
-        try:
-            lat = float(lat)
-            lon = float(lon)
-        except (ValueError, TypeError):
             return None
 
         if not (-90 <= lat <= 90) or not (-180 <= lon <= 180):
             return None
 
-        record_id = record_identifier(eruption.get("id"))
+        record_id = self._record_id(eruption)
         if record_id is None:
             return None
 

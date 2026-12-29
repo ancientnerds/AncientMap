@@ -24,9 +24,11 @@ from loguru import logger
 from sqlalchemy import text, update
 from sqlalchemy.orm import Session
 
+from pipeline.connectors.protocols.mediawiki import mediawiki_payload
 from pipeline.database import UnifiedSite, get_session
-from pipeline.utils import parse_wkt_point as _parse_wkt_point
-from pipeline.utils.http import RateLimitError, fetch_with_retry
+from pipeline.site_images.failures import REQUEST_ERRORS, RequestFailures
+from pipeline.utils import parse_wkt_point
+from pipeline.utils.http import fetch_with_retry
 from pipeline.utils.limits import DEFAULT_IMAGE_SITE_LIMIT, row_limit
 
 # =============================================================================
@@ -165,50 +167,30 @@ LIMIT {limit}
 # =============================================================================
 
 
-def parse_wkt_point(wkt: str) -> tuple[float, float]:
-    """Parse WKT Point to (lat, lon). Uses shared utility."""
-    lon, lat = _parse_wkt_point(wkt)
-    if lon is not None and lat is not None:
-        return lat, lon
-    return 0.0, 0.0
-
-
 def query_wikidata_sparql(query: str) -> list[dict]:
-    """Execute Wikidata SPARQL query."""
+    """Execute a Wikidata SPARQL query. An empty list means no rows, a failed request raises."""
     headers = {
         "Accept": "application/sparql-results+json",
         "User-Agent": "AncientNerds/1.0 (Archaeological Research Platform; contact@ancientnerds.com)",
     }
 
-    try:
-        response = fetch_with_retry(
-            WIKIDATA_SPARQL_URL,
-            params={"query": query, "format": "json"},
-            headers=headers,
-            timeout=120,
-        )
-
-        if response.status_code == 200:
-            data = response.json()
-            return data.get("results", {}).get("bindings", [])
-        else:
-            logger.warning(f"Wikidata query failed: {response.status_code}")
-            return []
-
-    except RateLimitError:
-        logger.warning("Wikidata rate limited, waiting 60s...")
-        time.sleep(60)
-        return []
-    except Exception as e:
-        logger.error(f"Wikidata query error: {e}")
-        return []
+    response = fetch_with_retry(
+        WIKIDATA_SPARQL_URL,
+        params={"query": query, "format": "json"},
+        headers=headers,
+        timeout=120,
+    )
+    return response.json()["results"]["bindings"]
 
 
-def fetch_wikidata_images(limit: int = 50000) -> Iterator[WikidataResult]:
+def fetch_wikidata_images(
+    failures: RequestFailures, limit: int = 50000
+) -> Iterator[WikidataResult]:
     """
     Fetch archaeological site images from Wikidata.
 
-    Yields WikidataResult for each site with an image.
+    Yields WikidataResult for each site with an image and coordinates on Earth.
+    A failed query ends the fetch and is added to failures.
     """
     logger.info(f"Fetching Wikidata images (limit={limit})...")
 
@@ -220,40 +202,38 @@ def fetch_wikidata_images(limit: int = 50000) -> Iterator[WikidataResult]:
         query = WIKIDATA_ARCHAEOLOGY_QUERY.format(limit=batch_limit, offset=offset)
 
         logger.info(f"  Querying offset={offset}, limit={batch_limit}...")
-        results = query_wikidata_sparql(query)
+        try:
+            results = query_wikidata_sparql(query)
+        except REQUEST_ERRORS as e:
+            failures.add(f"Wikidata query at offset {offset}", e)
+            break
 
         if not results:
             logger.info("  No more results")
             break
 
         for item in results:
-            try:
-                qid = item.get("item", {}).get("value", "").split("/")[-1]
-                name = item.get("itemLabel", {}).get("value", "")
-                coord_wkt = item.get("coord", {}).get("value", "")
-                image_url = item.get("image", {}).get("value", "")
+            qid = item.get("item", {}).get("value", "").split("/")[-1]
+            name = item.get("itemLabel", {}).get("value", "")
+            image_url = item.get("image", {}).get("value", "")
+            # A point on the Moon carries its globe before the "Point(...)" and does not parse.
+            lon, lat = parse_wkt_point(item.get("coord", {}).get("value", ""))
 
-                if not all([qid, name, coord_wkt, image_url]):
-                    continue
-
-                lat, lon = parse_wkt_point(coord_wkt)
-
-                # Extract filename from Commons URL
-                filename = urllib.parse.unquote(image_url.split("/")[-1])
-
-                yield WikidataResult(
-                    qid=qid,
-                    name=name,
-                    lat=lat,
-                    lon=lon,
-                    image_filename=filename,
-                    image_url=image_url,
-                )
-                total_fetched += 1
-
-            except Exception as e:
-                logger.debug(f"Parse error: {e}")
+            if not all([qid, name, image_url]) or lat is None or lon is None:
                 continue
+
+            # Extract filename from Commons URL
+            filename = urllib.parse.unquote(image_url.split("/")[-1])
+
+            yield WikidataResult(
+                qid=qid,
+                name=name,
+                lat=lat,
+                lon=lon,
+                image_filename=filename,
+                image_url=image_url,
+            )
+            total_fetched += 1
 
         offset += batch_limit
         time.sleep(WIKIDATA_DELAY)
@@ -293,6 +273,7 @@ def search_commons_images(query: str, limit: int = 5) -> list[dict]:
     Search Wikimedia Commons for images matching a query.
 
     Returns list of image info dicts with url, filename, etc.
+    An empty list means no hits, a failed request raises.
     """
     params = {
         "action": "query",
@@ -310,58 +291,50 @@ def search_commons_images(query: str, limit: int = 5) -> list[dict]:
         "User-Agent": "AncientNerds/1.0 (Archaeological Research Platform)",
     }
 
-    try:
-        response = fetch_with_retry(
-            COMMONS_API_URL,
-            params=params,
-            headers=headers,
-            timeout=30,
+    response = fetch_with_retry(
+        COMMONS_API_URL,
+        params=params,
+        headers=headers,
+        timeout=30,
+    )
+    # The API leaves out "query" when the search has no hits.
+    pages = mediawiki_payload(response).get("query", {}).get("pages", {})
+
+    results = []
+    for page_id, page in pages.items():
+        if page_id == "-1":
+            continue
+
+        imageinfo = page.get("imageinfo", [{}])[0]
+        if not imageinfo:
+            continue
+
+        # Prefer thumbnail URL, fall back to full URL
+        thumb_url = imageinfo.get("thumburl", imageinfo.get("url", ""))
+
+        # Filter to only images (not PDFs, etc)
+        mime = imageinfo.get("mime", "")
+        if not mime.startswith("image/"):
+            continue
+
+        results.append(
+            {
+                "title": page.get("title", "").replace("File:", ""),
+                "url": thumb_url,
+                "width": imageinfo.get("thumbwidth", imageinfo.get("width", 0)),
+                "height": imageinfo.get("thumbheight", imageinfo.get("height", 0)),
+            }
         )
 
-        if response.status_code != 200:
-            return []
-
-        data = response.json()
-        pages = data.get("query", {}).get("pages", {})
-
-        results = []
-        for page_id, page in pages.items():
-            if page_id == "-1":
-                continue
-
-            imageinfo = page.get("imageinfo", [{}])[0]
-            if not imageinfo:
-                continue
-
-            # Prefer thumbnail URL, fall back to full URL
-            thumb_url = imageinfo.get("thumburl", imageinfo.get("url", ""))
-
-            # Filter to only images (not PDFs, etc)
-            mime = imageinfo.get("mime", "")
-            if not mime.startswith("image/"):
-                continue
-
-            results.append(
-                {
-                    "title": page.get("title", "").replace("File:", ""),
-                    "url": thumb_url,
-                    "width": imageinfo.get("thumbwidth", imageinfo.get("width", 0)),
-                    "height": imageinfo.get("thumbheight", imageinfo.get("height", 0)),
-                }
-            )
-
-        return results
-
-    except Exception as e:
-        logger.debug(f"Commons search error for '{query}': {e}")
-        return []
+    return results
 
 
 def search_commons_for_site(site_name: str) -> str | None:
     """
     Search Commons for an image of a specific site.
 
-    Tries multiple search strategies.
+    Tries multiple search strategies. A failed search raises instead of
+    settling for the match of a looser one.
     """
     # Clean up site name
     clean_name = site_name.strip()
@@ -404,15 +377,9 @@ def wikipedia_opensearch(site_name: str) -> str | None:
     headers = {
         "User-Agent": "AncientNerds/1.0 (Archaeological Research Platform; contact@ancientnerds.com)",
     }
-    try:
-        response = fetch_with_retry(WIKIPEDIA_API_URL, params=params, headers=headers, timeout=15)
-        if response.status_code == 200:
-            data = response.json()
-            titles = data[1] if len(data) > 1 else []
-            return titles[0] if titles else None
-    except Exception as e:
-        logger.debug(f"Wikipedia opensearch error for '{site_name}': {e}")
-    return None
+    response = fetch_with_retry(WIKIPEDIA_API_URL, params=params, headers=headers, timeout=15)
+    titles = mediawiki_payload(response)[1]
+    return titles[0] if titles else None
 
 
 def wikipedia_batch_pageimages(titles: list[str], width: int = 500) -> dict[str, str]:
@@ -429,25 +396,19 @@ def wikipedia_batch_pageimages(titles: list[str], width: int = 500) -> dict[str,
     headers = {
         "User-Agent": "AncientNerds/1.0 (Archaeological Research Platform; contact@ancientnerds.com)",
     }
-    try:
-        response = fetch_with_retry(WIKIPEDIA_API_URL, params=params, headers=headers, timeout=30)
-        if response.status_code != 200:
-            return {}
-        data = response.json()
-        result = {}
-        for page in data.get("query", {}).get("pages", {}).values():
-            title = page.get("title", "")
-            thumb = page.get("thumbnail", {}).get("source")
-            if thumb and title:
-                result[title] = thumb
-        return result
-    except Exception as e:
-        logger.debug(f"Wikipedia batch pageimages error: {e}")
-        return {}
+    response = fetch_with_retry(WIKIPEDIA_API_URL, params=params, headers=headers, timeout=30)
+    result = {}
+    for page in mediawiki_payload(response)["query"]["pages"].values():
+        title = page.get("title", "")
+        thumb = page.get("thumbnail", {}).get("source")
+        if thumb and title:
+            result[title] = thumb
+    return result
 
 
 def search_wikipedia_thumbnails(
     session: Session,
+    failures: RequestFailures,
     limit: int = None,
     source_id: str = None,
 ) -> int:
@@ -474,7 +435,11 @@ def search_wikipedia_thumbnails(
         if i % 50 == 0 and i > 0:
             logger.info(f"  Opensearch progress: {i}/{len(sites)} ({len(resolved)} resolved)")
 
-        title = wikipedia_opensearch(site_name)
+        try:
+            title = wikipedia_opensearch(site_name)
+        except REQUEST_ERRORS as e:
+            failures.add(f"Wikipedia search for {site_name!r}", e)
+            title = None
         if title:
             sid = str(site_id)
             resolved[sid] = title
@@ -493,8 +458,10 @@ def search_wikipedia_thumbnails(
 
     for i in range(0, len(unique_titles), WIKIPEDIA_PAGEIMAGES_BATCH):
         batch = unique_titles[i : i + WIKIPEDIA_PAGEIMAGES_BATCH]
-        batch_result = wikipedia_batch_pageimages(batch)
-        title_to_thumb.update(batch_result)
+        try:
+            title_to_thumb.update(wikipedia_batch_pageimages(batch))
+        except REQUEST_ERRORS as e:
+            failures.add(f"Wikipedia thumbnails of {len(batch)} articles", e)
         time.sleep(0.5)
 
     logger.info(
@@ -508,13 +475,10 @@ def search_wikipedia_thumbnails(
     updated = 0
     for title, thumb_url in title_to_thumb.items():
         for sid in site_id_by_title.get(title, []):
-            try:
-                session.execute(
-                    update(UnifiedSite).where(UnifiedSite.id == sid).values(thumbnail_url=thumb_url)
-                )
-                updated += 1
-            except Exception as e:
-                logger.debug(f"Update error for {sid}: {e}")
+            session.execute(
+                update(UnifiedSite).where(UnifiedSite.id == sid).values(thumbnail_url=thumb_url)
+            )
+            updated += 1
 
         if updated % 100 == 0 and updated > 0:
             session.commit()
@@ -617,15 +581,12 @@ def update_site_thumbnails(session: Session, matches: list[SiteMatch]) -> int:
         batch = matches[i : i + DB_UPDATE_BATCH_SIZE]
 
         for match in batch:
-            try:
-                session.execute(
-                    update(UnifiedSite)
-                    .where(UnifiedSite.id == match.site_id)
-                    .values(thumbnail_url=match.image_url)
-                )
-                updated += 1
-            except Exception as e:
-                logger.debug(f"Update error for {match.site_id}: {e}")
+            session.execute(
+                update(UnifiedSite)
+                .where(UnifiedSite.id == match.site_id)
+                .values(thumbnail_url=match.image_url)
+            )
+            updated += 1
 
         session.commit()
         logger.info(f"  Updated {updated}/{len(matches)} sites")
@@ -640,6 +601,7 @@ def update_site_thumbnails(session: Session, matches: list[SiteMatch]) -> int:
 
 def search_commons_fallback(
     session: Session,
+    failures: RequestFailures,
     limit: int = MAX_COMMONS_SEARCHES,
     source_id: str | None = None,
 ) -> int:
@@ -657,22 +619,20 @@ def search_commons_fallback(
         if i % 100 == 0:
             logger.info(f"  Progress: {i}/{len(sites)} ({updated} found)")
 
-        image_url = search_commons_for_site(site_name)
+        try:
+            image_url = search_commons_for_site(site_name)
+        except REQUEST_ERRORS as e:
+            failures.add(f"Commons search for {site_name!r}", e)
+            image_url = None
 
         if image_url:
-            try:
-                session.execute(
-                    update(UnifiedSite)
-                    .where(UnifiedSite.id == site_id)
-                    .values(thumbnail_url=image_url)
-                )
-                updated += 1
+            session.execute(
+                update(UnifiedSite).where(UnifiedSite.id == site_id).values(thumbnail_url=image_url)
+            )
+            updated += 1
 
-                if updated % 50 == 0:
-                    session.commit()
-
-            except Exception as e:
-                logger.debug(f"Update error: {e}")
+            if updated % 50 == 0:
+                session.commit()
 
         time.sleep(COMMONS_DELAY)
 
@@ -769,7 +729,10 @@ def run_wikimedia_fallback(
         wikipedia_only: Only use Wikipedia opensearch + pageimages
         stats_only: Just print statistics
         source_id: Filter to sites from this source only (e.g. 'ancient_nerds')
+
+    Raises a RuntimeError at the end when a request failed. The images found stay stored.
     """
+    failures = RequestFailures()
     with get_session() as session:
         # Print initial stats
         stats = get_image_stats(session)
@@ -787,18 +750,16 @@ def run_wikimedia_fallback(
         # Phase 1: Wikipedia opensearch + batch pageimages (best for named sites)
         if wikipedia_only or not (wikidata_only or commons_only):
             logger.info("Phase 1: Wikipedia opensearch + pageimages...")
-            updated = search_wikipedia_thumbnails(session, limit=limit, source_id=source_id)
-            total_updated += updated
-            if wikipedia_only:
-                stats = get_image_stats(session)
-                print_stats(stats)
-                logger.info(f"Total images added: {total_updated}")
-                return stats
+            total_updated += search_wikipedia_thumbnails(
+                session, failures, limit=limit, source_id=source_id
+            )
 
         # Phase 2: Wikidata SPARQL matching
         if not (commons_only or wikipedia_only) and remaining() != 0:
             logger.info("Phase 2: Wikidata SPARQL matching...")
-            wikidata_results = list(fetch_wikidata_images(limit=row_limit(limit, 100_000)))
+            wikidata_results = list(
+                fetch_wikidata_images(failures, limit=row_limit(limit, 100_000))
+            )
 
             if wikidata_results:
                 matches = match_wikidata_to_sites(
@@ -816,15 +777,18 @@ def run_wikimedia_fallback(
             commons_limit = (
                 MAX_COMMONS_SEARCHES if budget is None else min(budget, MAX_COMMONS_SEARCHES)
             )
-            updated = search_commons_fallback(session, limit=commons_limit, source_id=source_id)
-            total_updated += updated
+            total_updated += search_commons_fallback(
+                session, failures, limit=commons_limit, source_id=source_id
+            )
 
         # Print final stats
         stats = get_image_stats(session)
         print_stats(stats)
 
         logger.info(f"Total images added: {total_updated}")
-        return stats
+
+    failures.raise_if_any()
+    return stats
 
 
 def main():

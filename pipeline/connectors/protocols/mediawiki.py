@@ -90,16 +90,6 @@ class MediaWikiProtocol(HttpProtocol):
         """
         self.api_url = api_url
         super().__init__(timeout, rate_limit, http_client)
-        self._ref_count = 0
-
-    async def __aenter__(self):
-        self._ref_count += 1
-        return await super().__aenter__()
-
-    async def __aexit__(self, exc_type, exc_val, exc_tb):
-        self._ref_count -= 1
-        if self._ref_count <= 0:
-            await super().__aexit__(exc_type, exc_val, exc_tb)
 
     async def _request(
         self,

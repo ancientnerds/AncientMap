@@ -17,17 +17,21 @@ class HttpContext:
         self._owns_client = http_client is None
         self._last_request_time: float | None = None
         self._request_lock = asyncio.Lock()
+        self._open_contexts = 0
 
     async def __aenter__(self):
+        self._open_contexts += 1
         if self._owns_client:
             self._get_http_client()
         return self
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):
-        """Async context manager exit."""
-        if self._owns_client and self._http_client:
-            await self._http_client.aclose()
+        """Close the client with the last of the overlapping searches that share it."""
+        self._open_contexts = max(0, self._open_contexts - 1)
+        client = self._http_client
+        if self._open_contexts == 0 and self._owns_client and client:
             self._http_client = None
+            await client.aclose()
 
     def _get_http_client(self) -> httpx.AsyncClient:
         """Get or create HTTP client."""

@@ -17,6 +17,18 @@ from pipeline.connectors.protocols.rest import RestProtocol
 from pipeline.connectors.registry import ConnectorRegistry
 from pipeline.connectors.types import AuthType, ContentItem, ContentType, ProtocolType
 
+#: Europeana's `type` of a record. The search filter and the label both come from here, so a
+#: filtered search returns what was asked for. Europeana has no type for artifacts, artworks or
+#: maps: a request for a map would only find photographs.
+_RECORD_TYPES = {
+    "IMAGE": ContentType.PHOTO,
+    "TEXT": ContentType.MANUSCRIPT,
+    "3D": ContentType.MODEL_3D,
+    "VIDEO": ContentType.VIDEO,
+    "SOUND": ContentType.AUDIO,
+}
+_TYPE_FILTERS = {kind: record_type for record_type, kind in _RECORD_TYPES.items()}
+
 
 @ConnectorRegistry.register
 class EuropeanaConnector(BaseConnector):
@@ -26,13 +38,7 @@ class EuropeanaConnector(BaseConnector):
     connector_name = "Europeana"
     description = "European cultural heritage from 3,000+ institutions"
 
-    content_types = [
-        ContentType.ARTIFACT,
-        ContentType.ARTWORK,
-        ContentType.PHOTO,
-        ContentType.MANUSCRIPT,
-        ContentType.MAP,
-    ]
+    content_types = [ContentType.PHOTO, ContentType.MANUSCRIPT]
 
     base_url = "https://api.europeana.eu/record/v2"
     website_url = "https://www.europeana.eu"
@@ -82,16 +88,9 @@ class EuropeanaConnector(BaseConnector):
                 "profile": "rich",
             }
 
-            # Add content type filter
-            if content_type:
-                type_mapping = {
-                    ContentType.PHOTO: "IMAGE",
-                    ContentType.ARTIFACT: "3D",
-                    ContentType.MANUSCRIPT: "TEXT",
-                    ContentType.MAP: "IMAGE",
-                }
-                if content_type in type_mapping:
-                    params["qf"] = f"TYPE:{type_mapping[content_type]}"
+            record_type = _TYPE_FILTERS.get(content_type) if content_type else None
+            if record_type:
+                params["qf"] = f"TYPE:{record_type}"
 
             response = await self.rest.get("/search.json", params=params)
 
@@ -118,16 +117,6 @@ class EuropeanaConnector(BaseConnector):
         item_id = item.get("id", "")
         title = item.get("title", ["Untitled"])[0] if item.get("title") else "Untitled"
 
-        # Determine content type from Europeana type
-        europeana_type = item.get("type", "IMAGE")
-        content_type = ContentType.ARTIFACT
-        if europeana_type == "IMAGE":
-            content_type = ContentType.PHOTO
-        elif europeana_type == "TEXT":
-            content_type = ContentType.MANUSCRIPT
-        elif europeana_type == "3D":
-            content_type = ContentType.MODEL_3D
-
         # Get thumbnail
         thumbnail = None
         if item.get("edmPreview"):
@@ -139,7 +128,7 @@ class EuropeanaConnector(BaseConnector):
         return ContentItem(
             id=f"europeana:{item_id}",
             source=self.connector_id,
-            content_type=content_type,
+            content_type=_RECORD_TYPES[item.get("type", "IMAGE")],
             title=title,
             description=item.get("dcDescription", [""])[0] if item.get("dcDescription") else None,
             url=url,

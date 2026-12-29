@@ -11,6 +11,8 @@ from pathlib import Path
 
 from loguru import logger
 
+from pipeline.utils.files import atomic_write_bytes
+
 # Try to import shapely for precise polygon lookups
 try:
     from shapely.geometry import Point, shape
@@ -40,78 +42,51 @@ class CountryLookup:
         self._countries: list[dict] = []
         self._spatial_index = None
         self._geometries = []
-        self._loaded = False
 
     def _load_data(self):
-        """Load country boundaries data lazily."""
-        if self._loaded:
+        """Load the country boundaries at the first lookup.
+
+        A missing, unreadable or incomplete file raises, and the next lookup tries again.
+        Without its polygon a country would answer like the open sea.
+        """
+        if self._countries:
             return
 
         if not COUNTRIES_FILE.exists():
-            logger.warning(f"Country boundaries file not found: {COUNTRIES_FILE}")
-            logger.info("Run 'python -m pipeline.utils.country_lookup --download' to fetch data")
-            self._loaded = True
-            return
+            raise FileNotFoundError(
+                f"Country boundaries file not found: {COUNTRIES_FILE}. "
+                "Run 'python -m pipeline.utils.country_lookup --download' to fetch it."
+            )
 
-        try:
-            with open(COUNTRIES_FILE, encoding="utf-8") as f:
-                data = json.load(f)
+        with open(COUNTRIES_FILE, encoding="utf-8") as f:
+            features = json.load(f)["features"]
+        if not features:
+            raise ValueError(f"No countries in {COUNTRIES_FILE}")
+        logger.info(f"Loading {len(features)} country boundaries...")
 
-            features = data.get("features", [])
-            logger.info(f"Loading {len(features)} country boundaries...")
-
+        countries: list[dict] = []
+        geometries = []
+        for position, feature in enumerate(features):
+            props = feature["properties"]
+            country = {"name": props.get("ADMIN") or props.get("name") or props.get("NAME")}
+            geom = feature["geometry"]
             if SHAPELY_AVAILABLE:
-                # Build spatial index for fast lookups
-                for feature in features:
-                    props = feature.get("properties", {})
-                    geom = feature.get("geometry")
-
-                    if geom:
-                        try:
-                            shapely_geom = shape(geom)
-                            self._geometries.append(shapely_geom)
-                            self._countries.append(
-                                {
-                                    "name": props.get("ADMIN")
-                                    or props.get("name")
-                                    or props.get("NAME"),
-                                    "iso_a2": props.get("ISO_A2") or props.get("iso_a2"),
-                                    "iso_a3": props.get("ISO_A3") or props.get("iso_a3"),
-                                }
-                            )
-                        except Exception as e:
-                            logger.debug(f"Failed to parse geometry: {e}")
-
-                if self._geometries:
-                    self._spatial_index = STRtree(self._geometries)
-                    logger.info(f"Built spatial index with {len(self._geometries)} countries")
+                polygon = shape(geom) if geom else None
+                has_shape = polygon is not None and not polygon.is_empty
+                geometries.append(polygon)
             else:
-                # Fallback: store bounding boxes
-                for feature in features:
-                    props = feature.get("properties", {})
-                    geom = feature.get("geometry")
+                country["geometry"] = geom
+                country["bbox"] = self._compute_bbox(geom) if geom else None
+                has_shape = country["bbox"] is not None
+            if not country["name"] or not has_shape:
+                raise ValueError(f"Country {position} in {COUNTRIES_FILE} lacks a name or a shape")
+            countries.append(country)
 
-                    if geom:
-                        bbox = self._compute_bbox(geom)
-                        if bbox:
-                            self._countries.append(
-                                {
-                                    "name": props.get("ADMIN")
-                                    or props.get("name")
-                                    or props.get("NAME"),
-                                    "iso_a2": props.get("ISO_A2") or props.get("iso_a2"),
-                                    "iso_a3": props.get("ISO_A3") or props.get("iso_a3"),
-                                    "bbox": bbox,
-                                    "geometry": geom,
-                                }
-                            )
-
-                logger.info(f"Loaded {len(self._countries)} country bounding boxes")
-
-        except Exception as e:
-            logger.error(f"Failed to load country boundaries: {e}")
-
-        self._loaded = True
+        if SHAPELY_AVAILABLE:
+            # Build spatial index for fast lookups
+            self._geometries = geometries
+            self._spatial_index = STRtree(geometries)
+        self._countries = countries
 
     def _compute_bbox(self, geometry: dict) -> tuple[float, float, float, float] | None:
         """Compute bounding box from GeoJSON geometry."""
@@ -209,10 +184,7 @@ class CountryLookup:
         """
         self._load_data()
 
-        if not self._countries:
-            return None
-
-        if SHAPELY_AVAILABLE and self._spatial_index:
+        if self._spatial_index is not None:
             point = Point(lon, lat)
 
             # Query spatial index for candidates
@@ -224,42 +196,12 @@ class CountryLookup:
                 if self._geometries[idx].contains(point):
                     return self._countries[idx]["name"]
         else:
-            # Bounding box fallback
+            # Bounding box first, then the polygon
             for country in self._countries:
-                bbox = country.get("bbox")
-                if bbox:
-                    min_lon, min_lat, max_lon, max_lat = bbox
-                    if min_lon <= lon <= max_lon and min_lat <= lat <= max_lat:
-                        # Further check with polygon
-                        if self._point_in_polygon(lon, lat, country.get("geometry", {})):
-                            return country["name"]
-
-        return None
-
-    def get_country_iso(self, lat: float, lon: float) -> str | None:
-        """Get ISO country code for given coordinates."""
-        self._load_data()
-
-        if not self._countries:
-            return None
-
-        if SHAPELY_AVAILABLE and self._spatial_index:
-            point = Point(lon, lat)
-            candidates = self._spatial_index.query(point)
-
-            for idx in candidates:
-                if hasattr(idx, "__index__"):
-                    idx = idx.__index__()
-                if self._geometries[idx].contains(point):
-                    return self._countries[idx].get("iso_a2")
-        else:
-            for country in self._countries:
-                bbox = country.get("bbox")
-                if bbox:
-                    min_lon, min_lat, max_lon, max_lat = bbox
-                    if min_lon <= lon <= max_lon and min_lat <= lat <= max_lat:
-                        if self._point_in_polygon(lon, lat, country.get("geometry", {})):
-                            return country.get("iso_a2")
+                min_lon, min_lat, max_lon, max_lat = country["bbox"]
+                if min_lon <= lon <= max_lon and min_lat <= lat <= max_lat:
+                    if self._point_in_polygon(lon, lat, country["geometry"]):
+                        return country["name"]
 
         return None
 
@@ -898,67 +840,29 @@ MODERN_NATIONALITY_DEMONYMS: frozenset[str] = frozenset(
 
 
 def download_country_boundaries():
-    """Download Natural Earth country boundaries."""
-    import io
+    """Download the country boundaries, keeping the previous file unless the new one is complete."""
     import urllib.request
-    import zipfile
 
-    # Natural Earth 110m cultural vectors (countries)
-    # Small file (~800KB) good enough for most lookups
-    url = "https://naciscdn.org/naturalearth/110m/cultural/ne_110m_admin_0_countries.zip"
+    url = "https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson"
 
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-
-    logger.info("Downloading country boundaries from Natural Earth...")
-    logger.info(f"URL: {url}")
+    logger.info(f"Downloading country boundaries: {url}")
 
     try:
-        with urllib.request.urlopen(url, timeout=60) as response:
-            data = response.read()
-
-        logger.info(f"Downloaded {len(data) / 1024:.1f} KB")
-
-        # Extract GeoJSON from shapefile in zip
-        with zipfile.ZipFile(io.BytesIO(data)) as zf:
-            # Look for the .shp file and convert to GeoJSON
-            shp_name = None
-            for name in zf.namelist():
-                if name.endswith(".shp"):
-                    shp_name = name
-                    break
-
-            if shp_name:
-                # We need to use a different approach - download GeoJSON directly
-                pass
-
-    except Exception as e:
-        logger.warning(f"Failed to download shapefile: {e}")
-
-    # Try GeoJSON endpoint instead
-    geojson_url = (
-        "https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson"
-    )
-
-    logger.info(f"Trying GeoJSON endpoint: {geojson_url}")
-
-    try:
-        with urllib.request.urlopen(geojson_url, timeout=120) as response:
+        with urllib.request.urlopen(url, timeout=120) as response:
             data = response.read()
 
         logger.info(f"Downloaded {len(data) / 1024 / 1024:.1f} MB")
 
-        # Validate JSON
-        json.loads(data)
+        if not json.loads(data)["features"]:
+            raise ValueError("no countries in the answer")
 
-        # Save to file
-        with open(COUNTRIES_FILE, "wb") as f:
-            f.write(data)
+        atomic_write_bytes(COUNTRIES_FILE, data)
 
         logger.info(f"Saved to {COUNTRIES_FILE}")
         return True
 
     except Exception as e:
-        logger.error(f"Failed to download GeoJSON: {e}")
+        logger.error(f"Failed to download the country boundaries: {type(e).__name__}: {e}")
         return False
 
 
@@ -1001,10 +905,14 @@ def main():
         ]
 
         print("Testing country lookup...")
+        failed = False
         for lat, lon, expected in test_cases:
             result = lookup_country(lat, lon)
-            status = "OK" if result and expected.lower() in result.lower() else "FAIL"
-            print(f"  ({lat}, {lon}): {result} [{status}]")
+            matches = result is not None and expected.lower() in result.lower()
+            failed |= not matches
+            print(f"  ({lat}, {lon}): {result} [{'OK' if matches else 'FAIL'}]")
+        if failed:
+            exit(1)
     else:
         parser.print_help()
 

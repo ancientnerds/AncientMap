@@ -12,6 +12,7 @@ API: https://pleiades.stoa.org/
 
 from loguru import logger
 
+from pipeline.connectors._pleiades import RDF, RSS, search_places
 from pipeline.connectors.base import BaseConnector
 from pipeline.connectors.protocols.rest import RestProtocol
 from pipeline.connectors.registry import ConnectorRegistry
@@ -51,73 +52,25 @@ class PleiadesConnector(BaseConnector):
     ) -> list[ContentItem]:
         """Search Pleiades places."""
         try:
-            # Use RSS endpoint which returns XML
-            params = {
-                "SearchableText": query,
-                "portal_type": "Place",
-                "review_state": "published",
-                "b_size": limit,
-                "b_start": offset,
-            }
-
-            # Use get_raw() since RSS returns XML, not JSON
-            response = await self.rest.get_raw("/search_rss", params=params)
-            rss_content = response.text
-
-            # Parse the RSS/XML response
-            return self._parse_rss(rss_content, limit)
-
+            places = await search_places(self.rest, query, limit, offset)
         except Exception as e:
             logger.error(f"Pleiades search failed: {e}")
             raise
 
-    def _parse_rss(self, rss_content: str, limit: int) -> list[ContentItem]:
-        """Parse RDF/RSS 1.0 response from Pleiades search.
-
-        Pleiades returns RDF 1.0 format where items are at top level,
-        not nested inside channel.
-        """
-        import xml.etree.ElementTree as ET
-
-        items = []
-        try:
-            root = ET.fromstring(rss_content)
-
-            # RDF 1.0 namespace
-
-            # In RDF 1.0, items are direct children of rdf:RDF, not inside channel
-            # Find all <item> elements (in default namespace)
-            for item in root.findall("{http://purl.org/rss/1.0/}item")[:limit]:
-                # Get link from rdf:about attribute
-                link = item.get("{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about", "")
-
-                title = item.findtext("{http://purl.org/rss/1.0/}title", "Unknown Place")
-                description = item.findtext("{http://purl.org/rss/1.0/}description", "")
-
-                # Extract place ID from link
-                place_id = ""
-                if "/places/" in link:
-                    place_id = link.split("/places/")[-1].rstrip("/")
-
-                if place_id:
-                    content_item = ContentItem(
-                        id=f"pleiades:{place_id}",
-                        source=self.connector_id,
-                        content_type=ContentType.DOCUMENT,
-                        title=title,
-                        description=description,
-                        url=link,
-                        license=self.license,
-                        attribution=self.attribution,
-                    )
-                    items.append(content_item)
-
-            logger.info(f"Pleiades: found {len(items)} places")
-            return items
-
-        except ET.ParseError as e:
-            logger.error(f"Failed to parse Pleiades RSS: {e}")
-            return []
+        logger.info(f"Pleiades: found {len(places)} places")
+        return [
+            ContentItem(
+                id=f"pleiades:{place_id}",
+                source=self.connector_id,
+                content_type=ContentType.DOCUMENT,
+                title=item.findtext(f"{RSS}title", "Unknown Place"),
+                description=item.findtext(f"{RSS}description", ""),
+                url=item.get(f"{RDF}about", ""),
+                license=self.license,
+                attribution=self.attribution,
+            )
+            for place_id, item in places
+        ]
 
     def _parse_json_response(self, response: dict, limit: int) -> list[ContentItem]:
         """Parse JSON response if available."""

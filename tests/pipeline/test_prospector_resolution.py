@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from pipeline.database import UserContribution
-from pipeline.lyra import site_identifier
+from pipeline.lyra import site_identifier, wikidata_api
 from pipeline.lyra.prospector import resolve, wiki
 
 
@@ -27,7 +27,7 @@ def test_incomplete_title_batch_is_not_a_set_of_missing_articles(monkeypatch, re
 
 def _entity_response(monkeypatch, entities):
     monkeypatch.setattr(
-        site_identifier,
+        wikidata_api,
         "fetch_with_retry",
         lambda *a, **k: SimpleNamespace(json=lambda: {"entities": entities}),
     )

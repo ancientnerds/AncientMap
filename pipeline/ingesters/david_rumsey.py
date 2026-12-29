@@ -16,7 +16,13 @@ from pathlib import Path
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import (
+    BaseIngester,
+    ParsedSite,
+    atomic_write_json,
+    reject_failed_fetch,
+    required_records,
+)
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -92,6 +98,7 @@ class DavidRumseyIngester(BaseIngester):
 
         all_maps = []
         seen_ids = set()
+        failures = []
 
         headers = {
             "Accept": "application/json",
@@ -125,7 +132,7 @@ class DavidRumseyIngester(BaseIngester):
                     )
 
                     data = response.json()
-                    results = data.get("results", [])
+                    results = required_records(data, "results")
 
                     if not results:
                         break
@@ -182,11 +189,13 @@ class DavidRumseyIngester(BaseIngester):
 
                 except Exception as e:
                     logger.warning(f"Error searching '{query}' at offset {offset}: {e}")
+                    failures.append(f"{query}: {e}")
                     break
 
             logger.info(f"  '{query}': {search_results:,} maps (total unique: {len(all_maps):,})")
 
-        logger.info(f"Total maps fetched: {len(all_maps):,}")
+        logger.info(f"Total maps fetched: {len(all_maps):,}, failed searches: {len(failures)}")
+        reject_failed_fetch(all_maps, failures)
         self.report_progress(len(self.SEARCHES), len(self.SEARCHES), f"{len(all_maps):,} maps")
 
         # Save to file
@@ -197,6 +206,7 @@ class DavidRumseyIngester(BaseIngester):
                 "source_url": "https://www.davidrumsey.com/",
                 "fetched_at": datetime.now(UTC).isoformat(),
                 "total_maps": len(all_maps),
+                "failed_queries": len(failures),
                 "data_type": "historical_maps",
                 "license": "CC-BY-NC",
             },

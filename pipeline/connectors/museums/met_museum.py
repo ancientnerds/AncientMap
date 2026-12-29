@@ -99,31 +99,12 @@ class MetMuseumConnector(BaseConnector):
                 # First, get object IDs
                 response = await self.rest.get("search", params)
 
-            object_ids = response.get("objectIDs", [])
-
-            if not object_ids:
-                return []
-
+            object_ids = self._object_ids(response)
             logger.debug(f"Met: Found {len(object_ids)} objects for '{query}'")
 
             # Limit the IDs we'll fetch details for
             object_ids = object_ids[offset : offset + limit * 2]
-
-            # Fetch object details
-            items = []
-            async with self.rest:
-                for obj_id in object_ids:
-                    if len(items) >= limit:
-                        break
-
-                    try:
-                        obj = await self.rest.get(f"objects/{obj_id}")
-                        item = self._parse_object(obj)
-                        if item:
-                            items.append(item)
-                    except Exception as e:
-                        logger.debug(f"Met: Failed to fetch object {obj_id}: {e}")
-                        continue
+            items = await self._fetch_objects(object_ids, limit, content_type)
 
             logger.info(f"Met: Returning {len(items)} items for '{query}'")
             return items
@@ -218,27 +199,38 @@ class MetMuseumConnector(BaseConnector):
             async with self.rest:
                 response = await self.rest.get("objects", {"departmentIds": department_id})
 
-            object_ids = response.get("objectIDs", [])[: limit * 2]
-
-            items = []
-            async with self.rest:
-                for obj_id in object_ids:
-                    if len(items) >= limit:
-                        break
-
-                    try:
-                        obj = await self.rest.get(f"objects/{obj_id}")
-                        item = self._parse_object(obj)
-                        if item:
-                            items.append(item)
-                    except Exception:
-                        continue
-
-            return items
+            return await self._fetch_objects(self._object_ids(response)[: limit * 2], limit)
 
         except Exception as e:
             logger.error(f"Met department error: {e}")
-            return []
+            raise
+
+    @staticmethod
+    def _object_ids(response: dict) -> list[int]:
+        """The Met sends null when nothing matches. An answer without the field is unreadable."""
+        return response["objectIDs"] or []
+
+    async def _fetch_objects(
+        self, object_ids: list[int], limit: int, content_type: ContentType | None = None
+    ) -> list[ContentItem]:
+        """Read objects until enough match, surfacing a failed request when none does."""
+        items: list[ContentItem] = []
+        failure = None
+        async with self.rest:
+            for object_id in object_ids:
+                if len(items) >= limit:
+                    break
+                try:
+                    item = self._parse_object(await self.rest.get(f"objects/{object_id}"))
+                except Exception as e:
+                    logger.warning(f"Met: Failed to fetch object {object_id}: {e}")
+                    failure = e
+                    continue
+                if item and content_type in (None, item.content_type):
+                    items.append(item)
+        if failure is not None and not items:
+            raise failure
+        return items
 
     def _parse_object(self, obj: dict) -> ContentItem | None:
         """Parse Met API object into ContentItem."""

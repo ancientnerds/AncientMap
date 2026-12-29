@@ -138,30 +138,26 @@ class SketchfabConnector(BaseConnector):
             async with self.rest:
                 response = await self.rest.get("search", params)
 
-            # Handle None or non-dict response
-            if not response or not isinstance(response, dict):
-                logger.warning(f"Sketchfab: Invalid API response for '{search_term}'")
-                return []
-
-            results = response.get("results", [])
-            if not results:
-                return []
+            results = response["results"]
+            if not isinstance(results, list):
+                raise ValueError("Expected a list of Sketchfab results")
 
             logger.debug(f"Sketchfab: Found {len(results)} models for '{search_term}'")
 
             # Score and filter models
             items = []
+            failure = None
             for result in results:
                 try:
                     item = self._parse_result(result, query, primary_name, country)
-                    if item:
-                        logger.debug(
-                            f"Sketchfab: Model '{item.title}' scored {item.relevance_score}"
-                        )
-                        if item.relevance_score >= MIN_RELEVANCE_SCORE:
-                            items.append(item)
+                    logger.debug(f"Sketchfab: Model '{item.title}' scored {item.relevance_score}")
+                    if item.relevance_score >= MIN_RELEVANCE_SCORE:
+                        items.append(item)
                 except Exception as parse_err:
-                    logger.warning(f"Sketchfab: Failed to parse model: {parse_err}")
+                    logger.warning(f"Sketchfab: Failed to parse model: {parse_err!r}")
+                    failure = parse_err
+            if failure is not None and not items:
+                raise failure
 
             # Sort by relevance and limit
             items.sort(key=lambda x: x.relevance_score, reverse=True)
@@ -210,16 +206,10 @@ class SketchfabConnector(BaseConnector):
         original_query: str,
         primary_name: str,
         country: str,
-    ) -> ContentItem | None:
-        """Parse Sketchfab API result into ContentItem."""
-        if not result or not isinstance(result, dict):
-            return None
-
-        uid = result.get("uid")
+    ) -> ContentItem:
+        """Parse Sketchfab API result into ContentItem. A model without a UID is unreadable."""
+        uid = result["uid"]
         name = result.get("name", "Untitled")
-
-        if not uid:
-            return None
 
         # Safe nested access - handle None values from API
         thumbnails_obj = result.get("thumbnails") or {}
@@ -263,8 +253,8 @@ class SketchfabConnector(BaseConnector):
             embed_url=f"https://sketchfab.com/models/{uid}/embed?autostart=1&ui_controls=1&ui_infos=0&ui_watermark=0",
             creator=creator,
             creator_url=creator_url,
-            view_count=result.get("viewCount", 0),
-            like_count=result.get("likeCount", 0),
+            view_count=result.get("viewCount"),
+            like_count=result.get("likeCount"),
             relevance_score=score,
             license=license_label,
             raw_data=result,

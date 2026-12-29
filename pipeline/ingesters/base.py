@@ -6,54 +6,24 @@ the required abstract methods.
 """
 
 import itertools
-import json
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 from loguru import logger
 
 from pipeline.config import DATA_SOURCES, settings
 from pipeline.database import SessionLocal, SourceDatabase, SourceRecord
-
-_PENDING_SUFFIX = ".tmp"
-
-
-@contextmanager
-def _pending_file(dest_path: Path) -> Iterator[Path]:
-    """Publish a complete file in one replacement, preserving the old one on failure."""
-    dest_path.parent.mkdir(parents=True, exist_ok=True)
-    temp_path = dest_path.with_name(f".{dest_path.name}.{uuid4().hex}{_PENDING_SUFFIX}")
-    try:
-        yield temp_path
-        temp_path.replace(dest_path)
-    finally:
-        temp_path.unlink(missing_ok=True)
-
-
-def atomic_write_bytes(dest_path: Path, content: bytes) -> Path:
-    """Write bytes to file atomically."""
-    dest_path = Path(dest_path)
-    with _pending_file(dest_path) as temp_path:
-        temp_path.write_bytes(content)
-    return dest_path
-
-
-def atomic_write_json(dest_path: Path, data: Any, indent: int | None = None) -> Path:
-    """Validate the saved JSON before replacing the previous file."""
-    dest_path = Path(dest_path)
-    with _pending_file(dest_path) as temp_path:
-        with temp_path.open("w", encoding="utf-8") as f:
-            json.dump(data, f, default=str, ensure_ascii=False, indent=indent)
-        with temp_path.open(encoding="utf-8") as f:
-            json.load(f)
-    return dest_path
+from pipeline.utils.files import (
+    PENDING_SUFFIX,
+    atomic_write_bytes,
+    atomic_write_json,
+    pending_file,
+)
 
 
 def record_identifier(*candidates: object) -> str | None:
@@ -70,6 +40,12 @@ def required_records(data: dict, field: str) -> list:
     if not isinstance(records, list):
         raise ValueError(f"Expected a list in {field}")
     return records
+
+
+def reject_failed_fetch(records: list, failures: list[str]) -> None:
+    """Without a single record, failed requests cannot be told apart from an empty source."""
+    if failures and not records:
+        raise RuntimeError(f"No records, {len(failures)} requests failed, first: {failures[0]}")
 
 
 @dataclass
@@ -260,7 +236,7 @@ class BaseIngester(ABC):
         files = (
             path
             for path in self.raw_data_dir.iterdir()
-            if path.is_file() and path.suffix != _PENDING_SUFFIX
+            if path.is_file() and path.suffix != PENDING_SUFFIX
         )
         return max(files, key=lambda path: path.stat().st_mtime, default=None)
 
