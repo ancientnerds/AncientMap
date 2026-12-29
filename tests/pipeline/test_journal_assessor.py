@@ -392,6 +392,17 @@ class TestD4Screenshots:
 class TestD6SpellingMechanical:
     """Test dictionary-only spelling check."""
 
+    @pytest.fixture(autouse=True)
+    def offline_model(self, monkeypatch):
+        from pipeline.lyra import journal_assessor
+        from pipeline.lyra.config import NormalizedResponse, TextBlock
+
+        monkeypatch.setattr(
+            journal_assessor,
+            "call_api",
+            lambda **kwargs: NormalizedResponse(content=[TextBlock(text='{"corrections": []}')]),
+        )
+
     def test_known_misspelling_detected(self):
         body = "The dolman was erected in the Bronze Age."
         result = _check_d6_spelling(body)

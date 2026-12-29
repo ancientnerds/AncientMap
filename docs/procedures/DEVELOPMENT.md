@@ -28,6 +28,10 @@ erase another's environment.
   database engine reads `POSTGRES_*` settings independently of `DATABASE_URL`. Pointing
   the latter at SQLite does not isolate a test. Use the session fakes in `tests/fake_sql.py`
   and substitute every network client or job launcher in unit tests.
+  The local command directs the default PostgreSQL and Redis settings to loopback port 1.
+  Its pytest plugin `tests.local_only` blocks external Python socket lookups and connects
+  and fails the run even when the caller swallowed the exception. Native drivers, subprocesses
+  and the Node test suites have separate transports. Review those mocks independently.
   Keep `STUDIO_ASSETS` and test fixtures isolated before importing modules that resolve paths.
 
 ## What the command covers

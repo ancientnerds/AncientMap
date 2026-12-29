@@ -48,6 +48,10 @@ def resolved(name: str, qid: str, enrich: dict[str, Any]) -> Resolution:
     with (
         patch.object(resolve, "_enrich_from_wikidata", return_value=enrich),
         patch.object(resolve, "_fetch_wikipedia_summary", return_value={}),
+        patch(
+            "pipeline.lyra.site_identifier._fetch_qid_labels",
+            return_value={"Q839954": "archaeological site"},
+        ),
     ):
         resolve._confirm_and_enrich(res)
     assert res.verdict == "resolved"
