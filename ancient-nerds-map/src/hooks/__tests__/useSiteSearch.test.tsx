@@ -325,6 +325,166 @@ describe('useSiteSearch with "All sources"', () => {
   })
 })
 
+describe('useSiteSearch request lifecycle', () => {
+  const globe = baseOptions([TEMPLE], { searchAllSources: true })
+  const page = baseOptions([TEMPLE], { quickLocalSearch: true, widenToAllSources: true })
+  const athens = { id: 'outside', n: 'Athens', s: 'other', la: 38, lo: 23, c: 'Greece', t: 'Temple', p: -400 }
+  const requests: { signal: AbortSignal; resolve: (response: Response) => void; reject: (error: Error) => void }[] = []
+
+  beforeEach(() => {
+    requests.length = 0
+    // Let even a cancelled request complete, so each assertion controls the response order.
+    vi.stubGlobal('fetch', vi.fn((_url: string, { signal }: { signal: AbortSignal }) =>
+      new Promise<Response>((resolve, reject) => requests.push({ signal, resolve, reject }))))
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+
+  const answer = (index: number, sites: unknown[]) =>
+    act(async () => requests[index].resolve(Response.json({ sites })))
+  const fail = (index: number) => act(async () => requests[index].resolve(new Response('', { status: 502 })))
+
+  it('drops the previous API rows when the globe starts another search', async () => {
+    render(globe)
+    type('athens')
+    await answer(0, [athens])
+    type('rome')
+    expect(latest!.apiSearchResults).toEqual([])
+    expect(latest!.isSearching).toBe(true)
+  })
+
+  it.each(['pending', 'failed'])('waits for a fresh answer on A → B (%s) → A', async middle => {
+    render(globe)
+    type('athens')
+    await answer(0, [athens])
+    type('rome')
+    if (middle === 'failed') await fail(1)
+    type('athens')
+    expect(latest!.isSearching).toBe(true)
+    expect(latest!.searchError).toBeNull()
+    expect(latest!.searchResults).toEqual([])
+    act(() => { vi.advanceTimersByTime(1200) })
+    expect(track).not.toHaveBeenCalled()
+    await answer(2, [{ ...athens, id: 'fresh' }])
+    if (middle === 'pending') await answer(1, [])
+    expect(latest!.isSearching).toBe(false)
+    expect(latest!.searchResults.map(site => site.id)).toEqual(['fresh'])
+  })
+
+  it('cancels a globe request as soon as the field is cleared, even before debounce', async () => {
+    render(globe)
+    type('athens')
+    act(() => latest!.setSearchQuery(''))
+    await answer(0, [athens])
+    expect(requests[0].signal.aborted).toBe(true)
+    expect(latest!.isSearching).toBe(false)
+    expect(latest!.apiSearchResults).toEqual([])
+    expect(latest!.searchResults).toEqual([])
+  })
+
+  it('cancels a pending globe analytics event at the next keystroke', async () => {
+    render(globe)
+    type('athens')
+    await answer(0, [])
+    act(() => { vi.advanceTimersByTime(1100) })
+    act(() => latest!.setSearchQuery('athens greece'))
+    act(() => { vi.advanceTimersByTime(100) })
+    expect(track).not.toHaveBeenCalled()
+  })
+
+  it('hides the old globe failure as soon as the user edits the term', async () => {
+    render(globe)
+    type('athens')
+    await fail(0)
+    expect(latest!.searchError).toContain('HTTP 502')
+    act(() => latest!.setSearchQuery('rome'))
+    expect(latest!.searchError).toBeNull()
+    expect(latest!.isSearching).toBe(true)
+  })
+
+  it('keeps an early API answer hidden until globe details are ready', async () => {
+    render({ ...globe, detailsReady: false })
+    type('athens')
+    await answer(0, [athens])
+    expect(latest!.isSearching).toBe(true)
+    expect(latest!.searchResults).toEqual([])
+    render(globe)
+    expect(latest!.isSearching).toBe(false)
+    expect(latest!.searchResults.map(site => site.id)).toEqual([athens.id])
+    expect(requests).toHaveLength(1)
+  })
+
+  it('debounces a second run even when backspace restores the previous term', () => {
+    render(page)
+    type('athens')
+    act(() => latest!.setSearchQuery('athens!'))
+    act(() => { vi.advanceTimersByTime(75) })
+    act(() => latest!.setSearchQuery('athens'))
+    act(() => { vi.advanceTimersByTime(199) })
+    expect(requests).toHaveLength(1)
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(requests).toHaveLength(2)
+  })
+
+  it('honours switching off All sources for the term in the field during preview', () => {
+    render({ ...page, searchAllSources: true })
+    act(() => latest!.setSearchQuery('athens'))
+    act(() => { vi.advanceTimersByTime(75) })
+    // SearchPage.toggleAllSources updates the option and dismisses automatic widening.
+    act(() => {
+      root!.render(<Harness options={page} />)
+      latest!.dismissAutoAllSources()
+    })
+    act(() => { vi.advanceTimersByTime(125) })
+    expect(latest!.allSourcesActive).toBe(false)
+    expect(requests).toHaveLength(0)
+    type('rome')
+    expect(latest!.autoAllSources).toBe(true)
+    expect(requests).toHaveLength(1)
+  })
+
+  it.each(['pending', 'failed', 'answered'])('ends automatic widening when a selected source loads (%s)', async status => {
+    const options = { ...page, selectedSources: ['ancient_nerds', 'new'] }
+    render(options)
+    type('athens')
+    if (status === 'failed') await fail(0)
+    if (status === 'answered') await answer(0, [athens])
+    render({ ...options, sites: [TEMPLE, { ...TEMPLE, id: 'local', sourceId: 'new', title: 'Athens' }] })
+    if (status === 'pending') await answer(0, [athens])
+    expect(latest!.autoAllSources).toBe(false)
+    expect(latest!.allSourcesActive).toBe(false)
+    expect(latest!.searchError).toBeNull()
+    expect(latest!.searchResults.map(site => site.id)).toEqual(['local'])
+  })
+
+  it('reports an interrupted response unless this hook cancelled the request', async () => {
+    render(globe)
+    type('athens')
+    await act(async () => requests[0].reject(new DOMException('Response interrupted', 'AbortError')))
+    expect(latest!.isSearching).toBe(false)
+    expect(latest!.searchError).toContain('Response interrupted')
+    act(() => { vi.advanceTimersByTime(1200) })
+    expect(track).not.toHaveBeenCalled()
+  })
+
+  it('retries the same failed term using the globe checkbox and ignores a retired rejection', async () => {
+    render(globe)
+    type('athens')
+    await fail(0)
+    const off = { ...globe, searchAllSources: false }
+    render(off)
+    expect(latest!.searchError).toBeNull()
+    render(globe)
+    expect(latest!.isSearching).toBe(true)
+    render(off)
+    render(globe)
+    await answer(2, [athens])
+    await act(async () => requests[1].reject(new Error('late error')))
+    expect(latest!.searchResults.map(site => site.id)).toEqual([athens.id])
+    expect(latest!.isSearching).toBe(false)
+    expect(latest!.searchError).toBeNull()
+  })
+})
+
 describe('useSiteSearch word by word', () => {
   const site = (id: string, title: string, location: string): SiteData => ({ ...TEMPLE, id, title, location })
   const VALLEY = site('valley', 'Valley of the Kings', 'Egypt')

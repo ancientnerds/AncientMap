@@ -19,7 +19,7 @@
 // The API sets the OAuth handoff cookie under this name (api/routes/auth.py)
 // and the components that still read the storage directly use the same
 // literal — the key is not ours to rename.
-const KEY = 'an_auth_token'
+export const AUTH_TOKEN_KEY = 'an_auth_token'
 
 type Listener = (token: string | null) => void
 
@@ -41,7 +41,7 @@ export function getAuthToken(): string | null {
   const store = storage()
   if (!store) return null
   try {
-    return store.getItem(KEY)
+    return store.getItem(AUTH_TOKEN_KEY)
   } catch {
     return null
   }
@@ -52,8 +52,10 @@ export function storeAuthToken(token: string | null): void {
   const store = storage()
   if (store) {
     try {
-      if (token) store.setItem(KEY, token)
-      else store.removeItem(KEY)
+      // Retire the previous account before replacing it. A quota refusal
+      // must not bring that account back on the next page or on sign-out.
+      if (!token || getAuthToken() !== token) store.removeItem(AUTH_TOKEN_KEY)
+      if (token) store.setItem(AUTH_TOKEN_KEY, token)
     } catch {
       // A storage that refuses writes (quota, private mode): the readers below
       // still hear the value, and the page keeps working for this visit. A
@@ -64,6 +66,34 @@ export function storeAuthToken(token: string | null): void {
     }
   }
   for (const listener of [...listeners]) listener(token)
+}
+
+/** Only explicit refusals invalidate a login. A deploy may answer 503. */
+export function isAuthRejection(status: number): boolean {
+  return status === 401 || status === 403
+}
+
+export function getHandoffToken(): string | null {
+  const match = document.cookie.match(new RegExp(`(?:^|; )${AUTH_TOKEN_KEY}=([^;]*)`))
+  if (!match) return null
+  try {
+    return decodeURIComponent(match[1])
+  } catch {
+    // A broken percent escape is not a usable handoff.
+    return null
+  }
+}
+
+/** End this login only. Another tab may already have completed a new OAuth
+ *  round trip while a request for the previous token was in flight. */
+export function clearAuthToken(expected: string): void {
+  if (getHandoffToken() === expected) {
+    // Otherwise the next page would sign the visitor back in for up to 120 s.
+    document.cookie = `${AUTH_TOKEN_KEY}=; Max-Age=0; Path=/; SameSite=Lax; Secure`
+  }
+  const stored = getAuthToken()
+  // With blocked storage, mounted readers still need the announcement.
+  if (stored === expected || stored === null) storeAuthToken(null)
 }
 
 /** Hear about token changes in this tab; the browser fires 'storage' in the

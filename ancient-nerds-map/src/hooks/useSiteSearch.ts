@@ -115,6 +115,61 @@ export interface UseSiteSearchReturn {
 export const MIN_LOCAL_PREVIEW = 2
 export const MIN_API_QUERY = 3
 
+// Each edit has its own identity, even when backspace restores the same text.
+interface SearchInput {
+  query: string
+}
+
+type ApiAnswer =
+  | { input: SearchInput; status: 'answered'; sites: SiteData[] }
+  | { input: SearchInput; status: 'failed'; reason: string }
+
+const NO_SITES: SiteData[] = []
+
+function useApiSearch(input: SearchInput | null): ApiAnswer | null {
+  const [answer, setAnswer] = useState<ApiAnswer | null>(null)
+
+  useEffect(() => {
+    if (!input) {
+      setAnswer(null)
+      return
+    }
+
+    const controller = new AbortController()
+    const encoded = encodeURIComponent(input.query.trim())
+    fetch(`${config.api.baseUrl}/sites/search?q=${encoded}&limit=50`, { signal: controller.signal })
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.json()
+      })
+      .then(data => {
+        if (controller.signal.aborted) return
+        const parsed: SiteData[] = data.sites.map((s: { id: string; n: string; la: number; lo: number; s: string; t?: string; p?: number; pn?: string; d?: string; cd?: string; c?: string; u?: string }) => ({
+          id: s.id,
+          title: s.n,
+          coordinates: [s.lo, s.la] as [number, number],
+          category: s.t || 'Unknown',
+          period: resolvePeriod(s.pn, s.p),
+          periodStart: s.p ?? null,
+          location: s.c || '',
+          description: s.d || '',
+          cardDescription: s.cd,
+          sourceId: s.s,
+          sourceUrl: s.u,
+        }))
+        setAnswer({ input, status: 'answered', sites: parsed })
+      })
+      .catch(err => {
+        if (controller.signal.aborted) return
+        console.warn('API search failed:', err)
+        setAnswer({ input, status: 'failed', reason: err.message })
+      })
+    return () => controller.abort()
+  }, [input])
+
+  return answer?.input === input ? answer : null
+}
+
 /** Prepared only when a local search reaches the site. DataStore assigns
  *  details onto existing objects, so keep the inputs alongside the results. */
 interface SiteWords {
@@ -233,102 +288,35 @@ export function useSiteSearch(options: UseSiteSearchOptions): UseSiteSearchRetur
   const widenToAllSources = options.widenToAllSources ?? false
   const quickLocalSearch = options.quickLocalSearch ?? false
 
-  const [searchQuery, setSearchQuery] = useState('')
-  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [input, setInput] = useState<SearchInput>({ query: '' })
+  const setSearchQuery = useCallback((query: string) => {
+    setInput(previous => previous.query === query ? previous : { query })
+  }, [])
+  const [debouncedInput, setDebouncedInput] = useState(input)
   const [previewQuery, setPreviewQuery] = useState('')
-  const [apiSearchResults, setApiSearchResults] = useState<SiteData[]>([])
-  // The query the API last answered (with or without sites); pending while it differs.
-  const [apiAnsweredQuery, setApiAnsweredQuery] = useState<string | null>(null)
-  // The query whose API search failed (HTTP error, network, no sites list): no answer, not pending.
-  const [apiFailure, setApiFailure] = useState<{ query: string; reason: string } | null>(null)
-  const apiSearchAbortRef = useRef<AbortController | null>(null)
-  // The whole database was searched because the visitor's own sources held no
-  // match; the button says so (`allSourcesActive`).
-  const [autoAllSources, setAutoAllSources] = useState(false)
-  // Which query the automatic widening belongs to, and whether the visitor
-  // turned it off. A ref, not state: it only gates the effect below, and
-  // `autoAllSources` is what the page reads.
-  const autoForRef = useRef<{ query: string | null; dismissed: boolean }>({ query: null, dismissed: false })
+  const searchQuery = input.query
+  const debouncedQuery = debouncedInput.query
+  const query = searchQuery.trim()
 
   // Fast local feedback must not increase the rate of remote requests.
   useEffect(() => {
-    const settled = setTimeout(() => setDebouncedQuery(searchQuery), 200)
-    const preview = quickLocalSearch ? setTimeout(() => setPreviewQuery(searchQuery), 40) : undefined
+    const settled = setTimeout(() => setDebouncedInput(input), 200)
+    const preview = quickLocalSearch ? setTimeout(() => setPreviewQuery(input.query), 40) : undefined
     return () => {
       clearTimeout(settled)
       clearTimeout(preview)
     }
-  }, [searchQuery, quickLocalSearch])
+  }, [input, quickLocalSearch])
 
+  const settled = input === debouncedInput
   const localQuery = quickLocalSearch
-    ? (searchQuery.trim().length >= MIN_LOCAL_PREVIEW ? previewQuery.trim() : '')
-    : debouncedQuery
-  // Backspacing can restore the debounced query while the preview still
-  // describes a different search. Only widen against matching results.
-  const settled = !quickLocalSearch || (searchQuery === debouncedQuery && previewQuery === searchQuery)
+    ? (query.length >= MIN_LOCAL_PREVIEW ? previewQuery.trim() : '')
+    : (settled ? debouncedQuery : '')
 
-  // What the search can answer, and from where: the visitor's own sources, or
-  // the whole database because they chose it or because nothing matched.
-  const detailsPending = !detailsReady && debouncedQuery.trim().length > 0
+  const detailsPending = !detailsReady && query.length > 0 && debouncedQuery.trim().length > 0
   useEffect(() => {
     if (detailsPending) requestDetails?.()
   }, [detailsPending, requestDetails])
-
-  const autoActive = autoAllSources && settled
-  const allSourcesActive = searchAllSources || autoActive
-  const apiFailureReason = settled && allSourcesActive && apiFailure?.query === debouncedQuery.trim() ? apiFailure.reason : null
-  const apiFailed = apiFailureReason !== null
-
-  // API search: fetch from backend when the answer comes from every source and
-  // the query is long enough
-  useEffect(() => {
-    if (!settled || !allSourcesActive || debouncedQuery.trim().length < MIN_API_QUERY) {
-      setApiSearchResults(prev => prev.length ? [] : prev)
-      setApiAnsweredQuery(null)
-      setApiFailure(null)
-      return
-    }
-
-    apiSearchAbortRef.current?.abort()
-    const controller = new AbortController()
-    apiSearchAbortRef.current = controller
-
-    const query = debouncedQuery.trim()
-    const encoded = encodeURIComponent(query)
-    setApiFailure(null)
-    fetch(`${config.api.baseUrl}/sites/search?q=${encoded}&limit=50`, { signal: controller.signal })
-      .then(res => {
-        // A 429 from the search limiter or a 5xx carries no sites: no answer
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        return res.json()
-      })
-      .then(data => {
-        if (controller.signal.aborted) return
-        const parsed: SiteData[] = data.sites.map((s: { id: string; n: string; la: number; lo: number; s: string; t?: string; p?: number; pn?: string; d?: string; cd?: string; c?: string; u?: string }) => ({
-          id: s.id,
-          title: s.n,
-          coordinates: [s.lo, s.la] as [number, number],
-          category: s.t || 'Unknown',
-          period: resolvePeriod(s.pn, s.p),
-          periodStart: s.p ?? null,
-          location: s.c || '',
-          description: s.d || '',
-          cardDescription: s.cd,
-          sourceId: s.s,
-          sourceUrl: s.u,
-        }))
-        setApiSearchResults(parsed)
-        setApiAnsweredQuery(query)
-      })
-      .catch(err => {
-        if (controller.signal.aborted || err.name === 'AbortError') return
-        console.warn('API search failed:', err)
-        setApiSearchResults([])
-        setApiFailure({ query, reason: err.message })
-      })
-
-    return () => controller.abort()
-  }, [allSourcesActive, debouncedQuery, settled])
 
   // The matches of the loaded sites, in one pass and in one order: the ones of
   // the visitor's own sources, and all of them (the preview while the API is
@@ -337,9 +325,6 @@ export function useSiteSearch(options: UseSiteSearchOptions): UseSiteSearchRetur
   const matches = useMemo((): { selected: SiteData[]; all: SiteData[] } => {
     if (!localQuery.trim() || (quickLocalSearch && localQuery.length < MIN_LOCAL_PREVIEW)) return { selected: [], all: [] }
     if (detailsPending) return { selected: [], all: [] }
-    // The local preview is no answer to an all-sources query the API failed on
-    if (apiFailed) return { selected: [], all: [] }
-
     let sitesToSearch = sites
 
     // Apply filters to search results only if "Apply filters" is checked
@@ -462,40 +447,30 @@ export function useSiteSearch(options: UseSiteSearchOptions): UseSiteSearchRetur
       selected: matchingSites.filter(site => selectedSources.includes(site.sourceId)),
       all: matchingSites,
     }
-  }, [localQuery, quickLocalSearch, detailsPending, apiFailed, sites, selectedSources, applyFiltersToSearch, ageRange, selectedCategories, allCategories, selectedCountries, allCountries, spatialFilter, empireFilter])
+  }, [localQuery, quickLocalSearch, detailsPending, sites, selectedSources, applyFiltersToSearch, ageRange, selectedCategories, allCategories, selectedCountries, allCountries, spatialFilter, empireFilter])
 
-  // Nothing in the visitor's own sources: answer from the whole database
-  // instead of showing an empty page, and say so on the button. The decision
-  // belongs to one query and is forgotten with the next one, so a new search
-  // widens again; a dismissal holds for the query it was made for.
+  // The chip acts on the term in the field, including during local preview.
+  // Only a different settled query forgets a dismissal.
+  const [dismissedQuery, setDismissedQuery] = useState<string | null>(null)
+  const dismissAutoAllSources = useCallback(() => setDismissedQuery(query), [query])
   useEffect(() => {
-    if (!settled) {
-      setAutoAllSources(false)
-      return
-    }
-    const q = debouncedQuery.trim()
-    if (autoForRef.current.query !== q) {
-      autoForRef.current = { query: q, dismissed: false }
-      setAutoAllSources(false)
-    }
-    if (!widenToAllSources || searchAllSources || autoForRef.current.dismissed) return
-    if (q.length < MIN_API_QUERY || detailsPending || apiFailed) return
-    // The visitor's own sources have the match: there is nothing to widen
-    if (matches.selected.length > 0) return
-    setAutoAllSources(true)
-  }, [debouncedQuery, settled, widenToAllSources, searchAllSources, detailsPending, apiFailed, matches.selected])
+    if (settled && dismissedQuery !== query) setDismissedQuery(null)
+  }, [settled, dismissedQuery, query])
 
-  const dismissAutoAllSources = useCallback(() => {
-    autoForRef.current = { ...autoForRef.current, dismissed: true }
-    setAutoAllSources(false)
-  }, [])
+  // Newly loaded sources can answer a previously widened query.
+  const longEnough = query.length >= MIN_API_QUERY
+  const shouldWiden = widenToAllSources && !searchAllSources && dismissedQuery !== query
+    && longEnough && !detailsPending && matches.selected.length === 0
+  const autoActive = settled && shouldWiden
+  const allSourcesActive = searchAllSources || autoActive
+  const request = settled && allSourcesActive && longEnough ? input : null
+  const answer = useApiSearch(request)
+  const apiFailed = answer?.status === 'failed'
+  const apiSearchResults = !detailsPending && answer?.status === 'answered' ? answer.sites : NO_SITES
 
-  // What the visitor reads: the API's answer when the whole database was
-  // searched and it has one, else the matches of the loaded sites — of the
-  // visitor's own sources, or of all of them while the API is still answering.
-  const resultSites = allSourcesActive && settled && apiAnsweredQuery === debouncedQuery.trim() && apiSearchResults.length > 0
-    ? apiSearchResults
-    : (allSourcesActive ? matches.all : matches.selected)
+  // A local preview is never a final answer to a failed all-sources query.
+  const localSites = allSourcesActive ? matches.all : matches.selected
+  const resultSites = apiFailed ? NO_SITES : (apiSearchResults.length ? apiSearchResults : localSites)
   const searchResults = useMemo(() => (
     resultSites.slice(0, 100).map(site => toSearchResult(site, sourceNameMap))
   ), [resultSites, sourceNameMap])
@@ -524,11 +499,12 @@ export function useSiteSearch(options: UseSiteSearchOptions): UseSiteSearchRetur
     }
   }
 
-  const apiPending = allSourcesActive && debouncedQuery.trim().length >= MIN_API_QUERY && apiAnsweredQuery !== debouncedQuery.trim() && !apiFailed
-  const previewPending = !settled && (localQuery !== searchQuery.trim() ||
-    (localQuery.length >= MIN_API_QUERY && (searchAllSources || (widenToAllSources && !matches.selected.length))))
-  const isSearching = detailsPending || (settled && apiPending) || previewPending
-  const searchError = apiFailed ? `All-sources search failed (${apiFailureReason}). Try again.` : null
+  const apiPending = request !== null && answer === null
+  const previewPending = !settled && (quickLocalSearch
+    ? query.length >= MIN_LOCAL_PREVIEW && (localQuery !== query || (longEnough && searchAllSources) || shouldWiden)
+    : query.length > 0)
+  const isSearching = detailsPending || apiPending || previewPending
+  const searchError = apiFailed ? `All-sources search failed (${answer.reason}). Try again.` : null
 
   // One `search` event per query the user actually settled on (1.2 s without
   // further typing), with the result count; `search_empty` on top when

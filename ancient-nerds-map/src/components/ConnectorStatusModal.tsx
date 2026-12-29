@@ -56,16 +56,17 @@ const CATEGORY_LABELS: Record<string, string> = {
 }
 
 function ConnectorStatusModal({ isOpen, onClose }: ConnectorStatusModalProps) {
-  const { user } = useAuth()
+  const { user, token } = useAuth()
   const isFounder = user?.is_founder ?? false
-  const { data, summary, loading, error, refresh, runAllTests, runSingleTest, testingConnectorId } = useConnectorStatus()
+  const {
+    data, summary, loading, error, refresh, runAllTests, runSingleTest, testingConnectorIds, runningTests,
+  } = useConnectorStatus(undefined, isFounder ? token : null)
   const [sortKey, setSortKey] = useState<SortKey>('name')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [tabFilter, setTabFilter] = useState<TabFilter>('all')
-  const [refreshing, setRefreshing] = useState(false)
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set())
-  const [runningTests, setRunningTests] = useState(false)
+  const tableBusy = loading || testingConnectorIds.length > 0
 
   // Get unique tabs from all connectors
   const availableTabs = useMemo(() => {
@@ -85,23 +86,6 @@ function ConnectorStatusModal({ isOpen, onClose }: ConnectorStatusModalProps) {
       setSortDir('asc')
     }
   }
-
-  const handleRefreshClick = useCallback(async () => {
-    setRefreshing(true)
-    await refresh(true)
-    setRefreshing(false)
-  }, [refresh])
-
-  const handleRunAllTests = useCallback(async () => {
-    setRunningTests(true)
-    await runAllTests()
-    setRunningTests(false)
-  }, [runAllTests])
-
-  const handleRunSingleTest = useCallback(async (connectorId: string) => {
-    await runSingleTest(connectorId)
-  }, [runSingleTest])
-
 
   // Toggle row expansion
   const toggleRowExpansion = useCallback((connectorId: string) => {
@@ -218,7 +202,7 @@ function ConnectorStatusModal({ isOpen, onClose }: ConnectorStatusModalProps) {
                   {summary.unavailable} Unavailable
                 </button>
               )}
-              {summary.unknown > 0 && (
+              {(summary.unknown > 0 || statusFilter === 'unknown') && (
                 <button
                   className={`summary-item unknown ${statusFilter === 'unknown' ? 'active' : ''}`}
                   onClick={() => setStatusFilter(statusFilter === 'unknown' ? 'all' : 'unknown')}
@@ -252,8 +236,8 @@ function ConnectorStatusModal({ isOpen, onClose }: ConnectorStatusModalProps) {
               {isFounder && (
                 <button
                   className="run-tests-btn"
-                  onClick={handleRunAllTests}
-                  disabled={runningTests || loading}
+                  onClick={runAllTests}
+                  disabled={tableBusy}
                   title="Run test queries against all connectors"
                 >
                   {runningTests ? (
@@ -273,11 +257,11 @@ function ConnectorStatusModal({ isOpen, onClose }: ConnectorStatusModalProps) {
               )}
               <button
                 className="refresh-btn"
-                onClick={handleRefreshClick}
-                disabled={refreshing || loading}
+                onClick={() => refresh(isFounder)}
+                disabled={tableBusy}
                 title="Refresh connector statuses"
               >
-                {refreshing || loading ? (
+                {loading ? (
                   <>
                     <span className="spinner" />
                     Checking...
@@ -345,8 +329,9 @@ function ConnectorStatusModal({ isOpen, onClose }: ConnectorStatusModalProps) {
                       showTests={isFounder}
                       isExpanded={expandedRows.has(connector.connector_id)}
                       onToggleExpand={() => toggleRowExpansion(connector.connector_id)}
-                      onRunTest={() => handleRunSingleTest(connector.connector_id)}
-                      isTesting={testingConnectorId === connector.connector_id}
+                      onRunTest={() => runSingleTest(connector.connector_id)}
+                      isTesting={testingConnectorIds.includes(connector.connector_id)}
+                      loading={loading}
                     />
                   ))
                 )}
@@ -374,6 +359,7 @@ interface ConnectorRowProps {
   onToggleExpand: () => void
   onRunTest: () => void
   isTesting: boolean
+  loading: boolean
 }
 
 /**
@@ -398,7 +384,7 @@ function getTestIndicator(testResults: Record<string, QueryTestResult> | undefin
   }
 }
 
-const ConnectorRow = memo(({ connector, showTests, isExpanded, onToggleExpand, onRunTest, isTesting }: ConnectorRowProps) => {
+const ConnectorRow = memo(({ connector, showTests, isExpanded, onToggleExpand, onRunTest, isTesting, loading }: ConnectorRowProps) => {
   const status = connector.status as ConnectorStatusType
   const tabs = connector.tabs ?? []
   const [faviconError, setFaviconError] = useState(false)
@@ -414,14 +400,14 @@ const ConnectorRow = memo(({ connector, showTests, isExpanded, onToggleExpand, o
   }
 
   const faviconUrl = connector.base_url ? getFaviconUrl(connector.base_url) : null
-  const hasTestResults = connector.test_results && Object.keys(connector.test_results).length > 0
-  const hasSampleItems = hasTestResults && Object.values(connector.test_results!).some(r => r.sample_items.length > 0)
+  const canExpand = showTests && connector.test_results && Object.values(connector.test_results).some(r => r.sample_items.length > 0)
+  const expanded = canExpand && isExpanded
 
   return (
     <>
-      <tr className={`status-${status} ${isExpanded ? 'expanded' : ''}`}>
+      <tr className={`status-${status} ${expanded ? 'expanded' : ''}`}>
         <td className="connector-name">
-          {showTests && hasSampleItems && (
+          {canExpand && (
             <button
               className="expand-btn"
               onClick={onToggleExpand}
@@ -496,7 +482,7 @@ const ConnectorRow = memo(({ connector, showTests, isExpanded, onToggleExpand, o
               <button
                 className="run-test-btn"
                 onClick={onRunTest}
-                disabled={isTesting || !connector.available}
+                disabled={loading || isTesting || !connector.available}
                 title={connector.available ? 'Run tests for this connector' : 'Connector unavailable'}
               >
                 {isTesting ? (
@@ -519,7 +505,7 @@ const ConnectorRow = memo(({ connector, showTests, isExpanded, onToggleExpand, o
         )}
       </tr>
       {/* Expanded row with sample items */}
-      {showTests && isExpanded && hasTestResults && (
+      {expanded && (
         <tr className="expanded-row">
           <td colSpan={14}>
             <div className="sample-items-grid">
