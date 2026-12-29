@@ -363,7 +363,12 @@ export interface ArticleRoute {
 export interface JournalQualityReport {
   assessment_score: number
   assessment_iterations: number
-  assessment_dimensions: Record<string, boolean>
+  /**
+   * What each check found (pipeline/lyra/journal_assessor.py, Outcome): true for no defect,
+   * false for a defect, null for "not checked": the model gave no verdict, so the dimension
+   * earned no point. Reports stored before there was a third outcome hold booleans only.
+   */
+  assessment_dimensions: Record<string, boolean | null>
   fixes_applied: Array<Record<string, unknown>>
   research_clusters: Record<
     string,

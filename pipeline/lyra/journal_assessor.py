@@ -1,13 +1,14 @@
 """Journal quality assessor — 10-dimension convergence loop.
 
 Runs after journal assembly, before polish/headline. Checks 10 quality
-dimensions and applies targeted fixes (mostly LLM-powered) until 10/10.
+dimensions and applies targeted fixes (mostly LLM-powered) until no check finds
+a defect. That is 10/10 unless a check got no answer from the model.
 
 Usage:
     from pipeline.lyra.journal_assessor import assess_and_fix
 
     fixed_body, result = assess_and_fix(body, sources, week_start, settings)
-    # result.score == 10 and result.passed == True
+    # result.dimensions names what was not checked
 """
 
 from __future__ import annotations
@@ -68,13 +69,19 @@ def _llm_call(system: str, user: str, settings: LyraSettings, max_tokens: int = 
 # ---------------------------------------------------------------------------
 
 
+#: What the check of one dimension found: True for no defect, False for a defect, None for
+#: "not checked". D1, D6 and D9 are not checked when their model part gives no verdict and
+#: their mechanical part finds nothing. That earns no point and leaves nothing to repair.
+Outcome = bool | None
+
+
 @dataclass
 class AssessmentResult:
     """Result of a journal quality assessment."""
 
     score: int  # 0-10
     passed: bool  # score == 10
-    dimensions: dict[str, bool] = field(default_factory=dict)
+    dimensions: dict[str, Outcome] = field(default_factory=dict)
     fixes_applied: list[dict] = field(default_factory=list)
     iteration: int = 0
 
@@ -89,15 +96,16 @@ def _parse_json(text: str) -> dict | list:
     return parse_fenced_json(text, default={}, log_label="journal_assessor")
 
 
-def _usable_corrections(entries: object, visible: str, label: str) -> list[dict[str, str]]:
+def _usable_corrections(entries: object, visible: str, label: str) -> list[dict[str, str]] | None:
     """The find/replace pairs of a model answer that can change the visible prose.
 
+    None when the answer holds no list at all: the model then gave no verdict.
     A malformed entry, or one whose text the prose does not hold, is logged and left out:
     no repair could ever clear it, so it is not a finding either.
     """
     if not isinstance(entries, list):
         logger.warning("[assessor] %s: the answer holds no list of corrections", label)
-        return []
+        return None
     usable: list[dict[str, str]] = []
     for entry in entries:
         find, replace = (
@@ -574,7 +582,7 @@ def _fix_d3_academic_citations(
     )
 
     raw = _llm_call(system, user, settings)
-    for fix in _usable_corrections(_parse_json(raw), body, "D3"):
+    for fix in _usable_corrections(_parse_json(raw), body, "D3") or []:
         if fix["find"] in body:  # an earlier correction may have replaced it
             body = body.replace(fix["find"], fix["replace"], 1)
             logger.info("[assessor] D3: replaced academic citation: %s", fix["find"][:50])
@@ -920,6 +928,7 @@ def _check_d1_proper_nouns(body: str, sources: list[dict], settings: LyraSetting
 
     # Layer 2: LLM check against source titles/URLs
     llm_issues: list[dict] = []
+    passed: Outcome = None  # until the model has answered
     try:
         source_block = _format_sources_for_prompt(sources)
         response = call_api(
@@ -950,17 +959,20 @@ def _check_d1_proper_nouns(body: str, sources: list[dict], settings: LyraSetting
         )
         parsed = _parse_json(response.text or "")
         entries = parsed.get("corrections") if isinstance(parsed, dict) else None
-        for c in _usable_corrections(entries, visible, "D1"):
+        usable = _usable_corrections(entries, visible, "D1")
+        for c in usable or []:
             find, replace = c["find"], c["replace"]
             already_found = any(m["find"] == find for m in dict_corrections)
             if not already_found and _validate_d1_correction(find, replace, sources):
                 llm_issues.append(c)
                 logger.info("[assessor] D1 LLM: %s -> %s", find, replace)
+        if usable is not None:
+            passed = True
     except Exception as e:
         logger.warning("[assessor] D1 LLM layer failed, dictionary check only: %s", e)
 
     issues = dict_corrections + llm_issues
-    return {"passed": len(issues) == 0, "issues": issues}
+    return {"passed": False if issues else passed, "issues": issues}
 
 
 # ---------------------------------------------------------------------------
@@ -1061,6 +1073,7 @@ def _check_d6_spelling(body: str, sources: list[dict] | None = None) -> dict:
 
     # Layer 2: LLM for unknown misspellings
     llm_issues: list[dict] = []
+    passed: Outcome = None  # until the model has answered
     try:
         response = call_api(
             system=(
@@ -1081,15 +1094,18 @@ def _check_d6_spelling(body: str, sources: list[dict] | None = None) -> dict:
         parsed = _parse_json(response.text or "")
         entries = parsed.get("corrections") if isinstance(parsed, dict) else None
         dict_finds = {i["find"] for i in dict_issues}
-        for c in _usable_corrections(entries, visible, "D6"):
+        usable = _usable_corrections(entries, visible, "D6")
+        for c in usable or []:
             if c["find"] not in dict_finds:
                 llm_issues.append(c)
                 logger.info("[assessor] D6 LLM layer: %s → %s", c["find"], c["replace"])
+        if usable is not None:
+            passed = True
     except Exception as e:
         logger.warning("[assessor] D6 LLM layer failed, dictionary check only: %s", e)
 
     issues = dict_issues + llm_issues
-    return {"passed": len(issues) == 0, "issues": issues}
+    return {"passed": False if issues else passed, "issues": issues}
 
 
 # ---------------------------------------------------------------------------
@@ -1162,7 +1178,6 @@ def _check_d9_summary(body: str, sources: list[dict] | None = None) -> dict:
             # No close match at all — summary noun not grounded in body
             mismatches.append({"find": s_noun, "replace": ""})
 
-    mechanical_accurate = len(mismatches) == 0
     issue_strs = [
         f"Summary noun '{m['find']}' not in body"
         + (f" (closest: '{m['replace']}')" if m["replace"] else "")
@@ -1170,7 +1185,7 @@ def _check_d9_summary(body: str, sources: list[dict] | None = None) -> dict:
     ]
 
     # Layer 2: LLM semantic check — do summary claims match the body?
-    llm_accurate = True
+    llm_accurate: Outcome = None  # until the model has answered
     llm_corrected = ""
     if summary:
         try:
@@ -1216,7 +1231,7 @@ def _check_d9_summary(body: str, sources: list[dict] | None = None) -> dict:
         except Exception as e:
             logger.warning("[assessor] D9 LLM layer failed, proper noun check only: %s", e)
 
-    accurate = mechanical_accurate and llm_accurate
+    accurate = False if mismatches else llm_accurate
 
     return {
         "passed": accurate,
@@ -1224,7 +1239,7 @@ def _check_d9_summary(body: str, sources: list[dict] | None = None) -> dict:
         "d9_data": {
             "accurate": accurate,
             "mismatches": mismatches,
-            "corrected_summary": llm_corrected if not llm_accurate else "",
+            "corrected_summary": llm_corrected if llm_accurate is False else "",
         },
     }
 
@@ -1351,7 +1366,7 @@ def _fix_d1_d4_d6_d9(body: str, check_result: dict) -> tuple[str, list[dict]]:
 
     # D9: Summary accuracy fix — replace mismatched proper nouns in summary
     d9_data = check_result.get("d9_data", {})
-    if isinstance(d9_data, dict) and not d9_data.get("accurate", True):
+    if isinstance(d9_data, dict) and d9_data.get("accurate") is False:
         mismatches = d9_data.get("mismatches", [])
         # Extract summary region to apply fixes only there
         summary_end = body.find("\n---")
@@ -1387,7 +1402,8 @@ def assess_and_fix(
 
     The repairs of every pass stay in the text, so the result is that of the last pass and
     never that of an earlier text with a better score. A dimension says what its check found
-    before that pass repaired it. fixes_applied lists the repairs of all passes.
+    before that pass repaired it. fixes_applied lists the repairs of all passes. The loop ends
+    when no check finds a defect: a dimension that was not checked asks for no further pass.
     """
     if settings is None:
         settings = _get_settings()
@@ -1418,7 +1434,7 @@ def assess_and_fix(
 
     for iteration in range(1, max_iterations + 1):
         logger.info("[assessor] === Iteration %d/%d ===", iteration, max_iterations)
-        dims: dict[str, bool] = {}
+        dims: dict[str, Outcome] = {}
 
         # --- Mechanical checks first ---
 
@@ -1487,7 +1503,7 @@ def assess_and_fix(
         # --- Mechanical checks (D1, D4, D6, D9) ---
         d1 = _check_d1_proper_nouns(best_body, sources, settings)
         dims["D1_proper_nouns"] = d1["passed"]
-        if not d1["passed"]:
+        if d1["passed"] is False:
             logger.info("[assessor] D1: found %d proper noun issues", len(d1["issues"]))
 
         d4 = _check_d4_screenshots(best_body)
@@ -1497,7 +1513,7 @@ def assess_and_fix(
 
         d6 = _check_d6_spelling(best_body)
         dims["D6_spelling"] = d6["passed"]
-        if not d6["passed"]:
+        if d6["passed"] is False:
             logger.info("[assessor] D6: found %d spelling issues", len(d6["issues"]))
 
         # Apply D1/D4/D6 fixes first (before D9 checks the summary)
@@ -1507,7 +1523,7 @@ def assess_and_fix(
             "d6_issues": d6.get("issues", []),
             "d9_data": {},
         }
-        if not all([d1["passed"], d4["passed"], d6["passed"]]):
+        if False in (d1["passed"], d4["passed"], d6["passed"]):
             best_body, pre_fixes = _fix_d1_d4_d6_d9(best_body, combined_pre)
             all_fixes.extend(pre_fixes)
 
@@ -1518,7 +1534,7 @@ def assess_and_fix(
         # D9: Summary accuracy (runs AFTER other fixes so it checks corrected body)
         d9 = _check_d9_summary(best_body)
         dims["D9_summary_accuracy"] = d9["passed"]
-        if not d9["passed"]:
+        if d9["passed"] is False:
             logger.info("[assessor] D9: summary inaccurate — regenerating from corrected body")
             regenerated = _regenerate_summary(best_body, settings)
             # Like every other repair the replacement must pass the next check.
@@ -1557,14 +1573,17 @@ def assess_and_fix(
             iteration=iteration,
         )
 
+        failed = [k for k, v in dims.items() if v is False]
+        unchecked = [k for k, v in dims.items() if v is None]
+        named = [("FAIL", failed), ("not checked", unchecked)]
         logger.info(
             "[assessor] Iteration %d: %d/10 (%s)",
             iteration,
             score,
-            "PASS" if passed else "FAIL: " + ", ".join(k for k, v in dims.items() if not v),
+            "; ".join(f"{label}: {', '.join(keys)}" for label, keys in named if keys) or "PASS",
         )
 
-        if passed:
+        if not failed:
             break
 
     return best_body, result

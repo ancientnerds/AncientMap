@@ -97,8 +97,8 @@ def main():
             scores[article.id] = after_score
 
             # Show dimension details
-            for dim, passed in sorted(result.dimensions.items()):
-                status = "PASS" if passed else "FAIL"
+            for dim, outcome in sorted(result.dimensions.items()):
+                status = {True: "PASS", False: "FAIL", None: "NOT CHECKED"}[outcome]
                 logger.info(f"  {dim}: {status}")
 
             if args.dry_run:

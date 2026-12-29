@@ -197,7 +197,7 @@ SUMMARY = "*Work at Karnak Temple.*\n\n---\n\n## Egypt\n\nThe Karnak Temple was 
 )
 def test_a_summary_check_without_a_boolean_is_no_verdict(answers, caplog, answer):
     answers["SummaryCheck"] = answer
-    assert assessor._check_d9_summary(SUMMARY)["passed"] is True
+    assert assessor._check_d9_summary(SUMMARY)["passed"] is None
     assert any(r.levelname == "WARNING" for r in caplog.records)
 
 

@@ -451,6 +451,18 @@ describe('article-Seite (Task 13): der SSR-Body trägt den Python-Fragment-Inhal
     expect(text).toContain('Viking silver hoard on Gotland')
     expect(text).toContain('Source quality: a blog → an excavation report')
   })
+
+  it('a dimension without a verdict is named on the served page and earns no mark', () => {
+    const report = FIXTURES.article.quality_report!
+    const page = renderRoute({
+      ...FIXTURES.article,
+      quality_report: { ...report, assessment_dimensions: { D6_spelling: null } },
+    })
+    const dimensions = page.replace(/<!-- -->/g, '').split('Quality Dimensions</h4>')[1]
+    expect(dimensions.split('</div>')[0]).toBe(
+      '<span class="articles-quality-dim">spelling: not checked</span>',
+    )
+  })
 })
 
 describe('articleIndex (Task 13): der crawlbare Journal-Hub aus dem Payload', () => {

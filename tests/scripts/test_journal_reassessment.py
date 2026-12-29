@@ -90,3 +90,15 @@ def test_an_unrelated_backend_setting_cannot_enable_the_job(report):
     with pytest.raises(SystemExit) as exc:
         report([], None, backend="anthropic")
     assert exc.value.code == 1
+
+
+def test_a_check_without_a_verdict_is_not_reported_as_failed(report):
+    article = SimpleNamespace(
+        id=38, title="Example", content="Original body", week_start=None, week_end=None
+    )
+    result = journal_assessor.AssessmentResult(
+        score=9, passed=False, dimensions={"D6_spelling": None, "D8_date": True}, iteration=1
+    )
+    messages = report([article], result)
+    assert "  D6_spelling: NOT CHECKED" in messages
+    assert "  D8_date: PASS" in messages

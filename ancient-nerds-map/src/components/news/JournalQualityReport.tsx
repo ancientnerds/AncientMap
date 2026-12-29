@@ -14,6 +14,17 @@
 
 import type { JournalQualityReport } from '../../types/anRoute'
 
+/** One dimension: a mark for a verdict, the words "not checked" for none (null). */
+function DimensionChip({ dim, passed }: { dim: string; passed: boolean | null }) {
+  const name = dim.replace(/_/g, ' ').replace(/^D\d+\s*/, '')
+  if (passed === null) return <span className="articles-quality-dim">{name}: not checked</span>
+  return (
+    <span className={`articles-quality-dim ${passed ? 'pass' : 'fail'}`}>
+      {passed ? '✓' : '✗'} {name}
+    </span>
+  )
+}
+
 /** D-Nummer auf den Namen der Prüfregel, wie im Panel seit 2026-08. */
 const DIMENSION_NAMES: Record<string, string> = {
   D1: 'Proper noun',
@@ -54,9 +65,7 @@ export default function JournalQualityReportPanel({
         <div className="articles-quality-dimensions">
           <h4>Quality Dimensions</h4>
           {Object.entries(report.assessment_dimensions ?? {}).map(([dim, passed]) => (
-            <span key={dim} className={`articles-quality-dim ${passed ? 'pass' : 'fail'}`}>
-              {passed ? '✓' : '✗'} {dim.replace(/_/g, ' ').replace(/^D\d+\s*/, '')}
-            </span>
+            <DimensionChip key={dim} dim={dim} passed={passed} />
           ))}
         </div>
 
