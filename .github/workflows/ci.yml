@@ -445,6 +445,9 @@ jobs:
             # dockerd would create a missing mount source as root and the
             # download step at the end could never write into it.
             mkdir -p asn
+            # Lyra writes finished paper narrations here as appuser, nginx serves them.
+            mkdir -p public/data/audio
+            chmod a+w public/data/audio
             cp -r /tmp/snapshots_backup/* public/data/snapshots/ 2>/dev/null || true
             rm -rf /tmp/snapshots_backup
             AFTER=$(git rev-parse HEAD)

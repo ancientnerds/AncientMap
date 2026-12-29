@@ -1,218 +1,519 @@
-"""The narration queue must not publish incomplete work or guess the budget."""
+"""The narration queue must not publish incomplete work, drain the shared plan or pay twice."""
 
 import json
-from contextlib import contextmanager, nullcontext
+from datetime import datetime, timedelta
+from functools import partial
 from types import SimpleNamespace
-from unittest.mock import MagicMock, Mock
+from unittest.mock import Mock
 from uuid import uuid4
 
+import httpx
 import pytest
-from sqlalchemy.orm import Session, make_transient_to_detached
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
-from pipeline.database import ResearchRequest, TtsRequest
+from pipeline import database
+from pipeline.database import ResearchRequest, TtsPart, TtsRequest
+from pipeline.lyra import config, minimax_shared
 from pipeline.lyra import tts_generator as tts
-
-
-@pytest.fixture
-def client(monkeypatch):
-    client = MagicMock()
-    client.__enter__.return_value = client
-    monkeypatch.setattr(tts.httpx, "Client", Mock(return_value=client))
-    monkeypatch.setenv("LYRA_MINIMAX_API_KEY", "test")
-    return client
-
-
-@pytest.mark.parametrize(
-    "usage", [{}, {"current_interval_usage_count": 1}, {"current_interval_total_count": 100}]
-)
-def test_missing_speech_measurements_do_not_invent_available_characters(client, usage):
-    response = client.get.return_value
-    response.status_code = 200
-    response.json.return_value = {"model_remains": [{"model_name": "speech-hd", **usage}]}
-    assert tts.check_speech_quota() == -1
-
-
-def test_zero_usage_is_valid(client):
-    response = client.get.return_value
-    response.status_code = 200
-    response.json.return_value = {
-        "model_remains": [
-            {
-                "model_name": "speech-hd",
-                "current_interval_usage_count": 0,
-                "current_interval_total_count": 1234,
-            }
-        ]
-    }
-    assert tts.check_speech_quota() == 1234
-
-
-@pytest.mark.parametrize("data", [{}, {"audio": ""}, {"audio": " "}])
-def test_success_without_audio_fails_before_tagging(client, data):
-    client.post.return_value.json.return_value = {"base_resp": {"status_code": 0}, "data": data}
-    with pytest.raises(RuntimeError, match="audio"):
-        tts.call_minimax_tts("test")
-
-
-def test_queue_reads_the_request_id_before_its_session_expires(monkeypatch):
-    request_id = uuid4()
-    item = TtsRequest(
-        id=request_id, paper_id=uuid4(), status="pending", requested_at=None, user_id="test"
-    )
-    make_transient_to_detached(item)
-
-    @contextmanager
-    def fake_session():
-        # An unbound identity map exercises expire_on_commit without a database.
-        with Session() as identity_map:
-            identity_map.add(item)
-            session = MagicMock()
-            queue = session.query.return_value.filter.return_value.order_by.return_value
-            queue.first.return_value = item
-            queue.all.return_value = [item]
-            yield session
-            identity_map.commit()
-
-    generate = Mock(return_value=("/test.mp3", 123))
-    monkeypatch.setattr(tts, "get_session", fake_session)
-    monkeypatch.setattr(tts, "generate_paper_audio", generate)
-    assert tts.process_pending_tts(None) == 1
-    generate.assert_called_once_with(str(request_id), None)
-
+from pipeline.utils.job_locks import InstanceLock
 
 PARAGRAPH = "A paragraph about the excavation. " * 4
 
 
-@pytest.fixture
-def enqueue(monkeypatch, tmp_path):
-    """Add a request for a paper of `paragraphs` paragraphs to the end of the queue."""
-    rows, papers = [], {}
+def refusal(code, message):
+    """MiniMax refuses inside an HTTP 200."""
+    return httpx.Response(200, json={"base_resp": {"status_code": code, "status_msg": message}})
 
-    def add(name, paragraphs):
-        row = SimpleNamespace(
-            id=name,
-            paper_id=name,
-            status="pending",
-            user_id="test",
-            requested_at=None,
-            audio_url=None,
-            error_message="Quota exhausted",
-        )
-        report = "\n\n".join([PARAGRAPH] * paragraphs)
-        rows.append(row)
-        papers[name] = SimpleNamespace(
-            id=name, slug=name, result_json=json.dumps({"report": report})
-        )
-        return row
 
-    def select(entity, criterion):
-        wanted = criterion.right.value
-        if isinstance(wanted, list):  # the waiting requests: status IN (...)
-            waiting = [row for row in rows if row.status in wanted]
-            ordered = SimpleNamespace(all=lambda: waiting, first=lambda: next(iter(waiting), None))
-            return SimpleNamespace(order_by=lambda *_: ordered)
-        found = (
-            papers[wanted]
-            if entity is ResearchRequest
-            else next(row for row in rows if row.id == wanted)
-        )
-        return SimpleNamespace(first=lambda: found)
+class MiniMax:
+    """The provider behind httpx: one plan window that every call draws from. Nothing is sent."""
 
-    session = SimpleNamespace(
-        query=lambda entity: SimpleNamespace(filter=lambda criterion: select(entity, criterion)),
-        commit=lambda: None,
-    )
-    monkeypatch.setattr(tts, "get_session", lambda: nullcontext(session))
-    monkeypatch.setattr(tts, "check_speech_quota", Mock(return_value=9000))
-    monkeypatch.setattr(tts, "AUDIO_DIR", tmp_path)
+    def __init__(self):
+        self.percent = {"interval": 90, "weekly": 77}
+        self.room = 1000  # calls until the window has only the reserve of the other jobs left
+        self.probe_status = 200
+        self.fails_on = None  # number of the call that gets `failure` instead of audio
+        self.fails_for = None  # words of the text that always get it
+        self.failure = refusal(2013, "invalid parameters")
+        self.after_a_call = lambda: None
+        self.calls = 0
+        self.sent = []  # the texts that came back as audio
+
+    def __call__(self, request):
+        if request.method == "GET":
+            return httpx.Response(self.probe_status, json=self.plan())
+        assert request.url.path == tts.MINIMAX_TTS_PATH
+        text = json.loads(request.content)["text"]
+        self.calls += 1
+        if self.fails_on == len(self.sent) or (self.fails_for and self.fails_for in text):
+            if isinstance(self.failure, Exception):
+                raise self.failure
+            return self.failure
+        self.sent.append(text)
+        self.room -= 1
+        self.after_a_call()
+        audio = f"<{text.removesuffix(tts.PARAGRAPH_PAUSE)}>".encode().hex()
+        return httpx.Response(200, json={"base_resp": {"status_code": 0}, "data": {"audio": audio}})
+
+    def plan(self):
+        """The answer recorded for this key on 2026-10-03: percentages of one shared pool."""
+        interval = self.percent["interval"] if self.room > 0 else 0
+        general = {
+            "model_name": "general",
+            "current_interval_remaining_percent": interval,
+            "current_weekly_remaining_percent": self.percent["weekly"],
+        }
+        video = {"model_name": "video", "current_weekly_remaining_percent": 100}
+        return {"model_remains": [video, general], "base_resp": {"status_code": 0}}
+
+    def a_window_for(self, paragraphs):
+        """A new window with room for exactly this many paragraphs."""
+        self.room = paragraphs
+
+
+def connect(minimax, monkeypatch):
+    """Put the fake behind the real HTTP client, the real quota probe and the real speech call."""
+    client = partial(httpx.Client, transport=httpx.MockTransport(minimax))
+    monkeypatch.setattr(httpx, "Client", client)
+    monkeypatch.setenv("LYRA_MINIMAX_API_KEY", "test")
+    settings = SimpleNamespace(minimax_api_key="test", minimax_base_url=tts.MINIMAX_BASE_URL)
+    monkeypatch.setattr(config, "_get_settings", lambda: settings)
+    monkeypatch.setattr(minimax_shared, "_QUOTA_CACHE_TTL_SECONDS", 0)
     monkeypatch.setattr(tts, "tag_mp3_ai_generated", Mock())
-    monkeypatch.setattr(tts, "call_minimax_tts", Mock(return_value=b"test"))
     monkeypatch.setattr(tts.time, "sleep", Mock())
+    return minimax
+
+
+@pytest.fixture
+def speech(monkeypatch):
+    return connect(MiniMax(), monkeypatch)
+
+
+@pytest.fixture
+def db(monkeypatch):
+    """The real session handling on SQLite. PostgreSQL: tests/postgres/test_tts_parts.py."""
+    engine = create_engine("sqlite://")
+    columns = ", ".join(column.name for column in ResearchRequest.__table__.columns)
+    with engine.begin() as conn:  # its JSONB columns have no SQLite type
+        conn.exec_driver_sql(f"CREATE TABLE research_requests ({columns})")
+    TtsRequest.__table__.create(engine)
+    TtsPart.__table__.create(engine)
+    monkeypatch.setattr(
+        database, "SessionLocal", sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    )
+    monkeypatch.setattr(InstanceLock, "try_acquire", Mock(return_value=True))
+    monkeypatch.setattr(InstanceLock, "release", Mock())
+    yield engine
+    engine.dispose()
+
+
+class Queued:
+    """One audio request, read back from the database at every look."""
+
+    def __init__(self, request_id, paper_id):
+        self.id, self.paper_id = request_id, paper_id
+
+    def _row(self):
+        with database.get_session() as session:
+            row = session.get(TtsRequest, self.id)
+            session.expunge(row)
+            return row
+
+    status = property(lambda self: self._row().status)
+    audio_url = property(lambda self: self._row().audio_url)
+    error_message = property(lambda self: self._row().error_message)
+    chars_generated = property(lambda self: self._row().chars_generated)
+
+    def set(self, **values):
+        with database.get_session() as session:
+            session.query(TtsRequest).filter(TtsRequest.id == self.id).update(values)
+
+    def publish(self, report):
+        """Give the paper a new public text."""
+        with database.get_session() as session:
+            session.query(ResearchRequest).filter(ResearchRequest.id == self.paper_id).update(
+                {"result_json": json.dumps({"published_report": report})}
+            )
+
+    def kept(self):
+        with database.get_session() as session:
+            query = session.query(TtsPart.audio).filter(TtsPart.paper_id == self.paper_id)
+            return [row.audio for row in query.order_by(TtsPart.position)]
+
+
+def _texts(paragraphs, paper=0):
+    return [f"Paper {paper}, part {n}. {PARAGRAPH}".strip() for n in range(paragraphs)]
+
+
+@pytest.fixture
+def enqueue(db, speech, monkeypatch, tmp_path):
+    """Add a request to the end of the queue, for a new paper or for one that is queued already."""
+    monkeypatch.setattr(tts, "AUDIO_DIR", tmp_path)
+    queued = []
+
+    def add(paragraphs=None, *, same_paper_as=None):
+        request = Queued(uuid4(), same_paper_as.paper_id if same_paper_as else uuid4())
+        with database.get_session() as session:
+            if same_paper_as is None:
+                session.add(
+                    ResearchRequest(id=request.paper_id, user_id="test", question="", effort="")
+                )
+            session.add(
+                TtsRequest(
+                    id=request.id,
+                    paper_id=request.paper_id,
+                    user_id="test",
+                    requested_at=datetime(2026, 3, 23) + timedelta(minutes=len(queued)),
+                    status="pending",
+                    error_message="Quota exhausted",
+                )
+            )
+        if same_paper_as is None:
+            request.publish("\n\n".join(_texts(paragraphs, paper=len(queued))))
+        queued.append(request)
+        return request
+
     return add
 
 
 @pytest.fixture
 def narration(enqueue):
-    return enqueue("one", paragraphs=2)
+    return enqueue(paragraphs=2)
+
+
+def _audio(request):
+    return (tts.AUDIO_DIR / request.audio_url.rsplit("/", 1)[1]).read_bytes()
+
+
+def _narrated(*paragraphs):
+    return "".join(f"<{paragraph.strip()}>" for paragraph in paragraphs).encode()
+
+
+# --- the plan ---------------------------------------------------------------
+
+
+def test_the_plan_answer_of_this_key_has_room_for_a_paper(narration, speech):
+    assert tts.process_pending_tts(None) == 1
+    assert narration.status == "done"
+    assert len(speech.sent) == 2
+
+
+@pytest.mark.parametrize("window, percent", [("interval", 20), ("weekly", 25), ("weekly", 0)])
+def test_no_paragraph_is_sent_into_the_reserve_of_the_other_jobs(
+    narration, speech, window, percent
+):
+    speech.percent[window] = percent
+    assert tts.process_pending_tts(None) == 0
+    assert narration.status == "no_quota"
+    assert f"{percent}%" in narration.error_message
+    assert speech.sent == []
+
+
+@pytest.mark.parametrize("window, percent", [("interval", 21), ("weekly", 26)])
+def test_the_plan_is_open_right_above_the_reserve(narration, speech, window, percent):
+    speech.percent[window] = percent
+    assert tts.process_pending_tts(None) == 1
+
+
+def test_a_failed_quota_probe_sends_nothing_and_keeps_the_finished_paragraphs(enqueue, speech):
+    paper = enqueue(paragraphs=3)
+    speech.a_window_for(paragraphs=2)
+    tts.process_pending_tts(None)
+    speech.a_window_for(paragraphs=1)
+    speech.probe_status = 500
+    assert tts.process_pending_tts(None) == 0
+    assert (paper.status, paper.audio_url) == ("no_quota", None)
+    assert "2 of 3 paragraphs narrated" in paper.error_message
+    assert "unknown" in paper.error_message
+    assert len(speech.sent) == len(paper.kept()) == 2
+    speech.probe_status = 200
+    assert tts.process_pending_tts(None) == 1
+    assert len(speech.sent) == 3
+
+
+def test_a_quota_probe_that_fails_midway_keeps_the_paragraph_before_it(narration, speech):
+    speech.after_a_call = lambda: setattr(speech, "probe_status", 500)
+    assert tts.process_pending_tts(None) == 0
+    assert narration.status == "no_quota"
+    assert len(speech.sent) == len(narration.kept()) == 1
+
+
+# --- several windows --------------------------------------------------------
+
+
+def test_a_paper_over_the_allowance_is_narrated_over_several_days(enqueue, speech):
+    paper, texts = enqueue(paragraphs=5), _texts(5)
+    for day in (1, 2):
+        speech.a_window_for(paragraphs=2)
+        # A day has 24 cycles. The later ones find the window used up and send nothing.
+        assert [tts.process_pending_tts(None) for _ in range(3)] == [0, 0, 0]
+        assert (paper.status, paper.audio_url) == ("no_quota", None)
+        assert paper.error_message.startswith(f"{2 * day} of 5 paragraphs narrated")
+        assert paper.kept() == [_narrated(text) for text in texts[: 2 * day]]
+        tts.tag_mp3_ai_generated.assert_not_called()
+        assert list(tts.AUDIO_DIR.iterdir()) == []
+    speech.a_window_for(paragraphs=2)
+    assert tts.process_pending_tts(None) == 1
+    assert (paper.status, paper.error_message) == ("done", None)
+    assert paper.chars_generated == sum(len(text) for text in speech.sent)
+    assert _audio(paper) == _narrated(*texts)
+    assert speech.sent == [text + tts.PARAGRAPH_PAUSE for text in texts]
+    assert paper.kept() == []
+
+
+def test_a_text_changed_between_two_days_starts_over(enqueue, speech):
+    paper = enqueue(paragraphs=3)
+    speech.a_window_for(paragraphs=2)
+    tts.process_pending_tts(None)
+    corrected = [PARAGRAPH, PARAGRAPH, PARAGRAPH.replace("excavation", "settlement")]
+    paper.publish("\n\n".join(corrected))
+    speech.a_window_for(paragraphs=1)
+    tts.process_pending_tts(None)
+    assert paper.kept() == [_narrated(PARAGRAPH)]
+    speech.a_window_for(paragraphs=2)
+    assert tts.process_pending_tts(None) == 1
+    assert _audio(paper) == _narrated(*corrected)
+    assert len(speech.sent) == 2 + 3
+
+
+def test_a_changed_voice_does_not_join_the_paragraphs_of_the_old_one(enqueue, speech, monkeypatch):
+    paper = enqueue(paragraphs=3)
+    speech.a_window_for(paragraphs=2)
+    tts.process_pending_tts(None)
+    monkeypatch.setattr(tts, "VOICE_ID", "another_voice")
+    speech.a_window_for(paragraphs=3)
+    assert tts.process_pending_tts(None) == 1
+    assert paper.status == "done"
+    assert len(speech.sent) == 2 + 3
+
+
+def test_a_narration_cut_off_by_a_restart_continues(enqueue, speech):
+    paper = enqueue(paragraphs=3)
+    speech.a_window_for(paragraphs=2)
+    tts.process_pending_tts(None)
+    paper.set(status="generating")  # what a killed container leaves behind
+    speech.a_window_for(paragraphs=1)
+    assert tts.process_pending_tts(None) == 1
+    assert paper.status == "done"
+    assert len(speech.sent) == 3
+
+
+# --- errors -----------------------------------------------------------------
 
 
 @pytest.mark.parametrize("failure_index", [0, 1])
-def test_synthesis_error_is_neither_success_nor_quota_exhaustion(narration, failure_index):
-    tts.call_minimax_tts.side_effect = [b"test"] * failure_index + [RuntimeError("bad response")]
+def test_a_refused_text_is_neither_success_nor_quota_exhaustion(narration, speech, failure_index):
+    speech.fails_on = failure_index
+    speech.failure = refusal(1026, "input content flagged as sensitive")
     assert tts.process_pending_tts(None) == 0
     assert narration.status == "failed"
+    assert "flagged as sensitive" in narration.error_message
     assert narration.audio_url is None
     tts.tag_mp3_ai_generated.assert_not_called()
 
 
-def test_quota_interrupt_does_not_publish_a_partial_narration(narration):
-    tts.check_speech_quota.side_effect = [9000, 0]
-    assert tts.process_pending_tts(None) == 1
-    assert narration.status == "no_quota"
-    assert narration.audio_url is None
-    tts.tag_mp3_ai_generated.assert_not_called()
-
-
-def test_insufficient_budget_for_the_full_paper_spends_no_partial_request(narration):
-    tts.check_speech_quota.return_value = tts.BUDGET_SAFETY_BUFFER + 180
-    assert tts.process_pending_tts(None) == 1
-    assert narration.status == "no_quota"
-    tts.call_minimax_tts.assert_not_called()
-
-
-def test_a_paper_over_the_daily_allowance_does_not_block_the_queue(enqueue):
-    long = enqueue("long", paragraphs=100)
-    short = enqueue("short", paragraphs=2)
-    assert len(PARAGRAPH) * 100 > tts.check_speech_quota.return_value
+@pytest.mark.parametrize(
+    "failure, status",
+    [
+        (httpx.ReadTimeout("The read operation timed out"), "pending"),
+        (httpx.ConnectError("Name or service not known"), "pending"),
+        (httpx.Response(503), "pending"),
+        (httpx.Response(429), "pending"),
+        (refusal(1002, "rate limit"), "pending"),
+        (refusal(1033, "system error"), "pending"),
+        (refusal(2062, "Token Plan rate limit reached"), "pending"),
+        (refusal(2056, "usage limit exceeded"), "no_quota"),
+        (httpx.Response(429, text="Token Plan usage limit reached (2056)"), "no_quota"),
+    ],
+)
+def test_the_next_cycle_continues_after_a_temporary_error(enqueue, speech, failure, status):
+    paper = enqueue(paragraphs=6)
+    speech.a_window_for(paragraphs=2)
     tts.process_pending_tts(None)
-    assert (short.status, short.audio_url) == ("done", "/data/audio/short.mp3")
-    assert (long.status, long.audio_url) == ("no_quota", None)
-    assert tts.call_minimax_tts.call_count == 2  # nothing spent on the paper that cannot fit
+    speech.a_window_for(paragraphs=6)
+    speech.fails_on, speech.failure = 2, failure
+    assert tts.process_pending_tts(None) == 0
+    assert (paper.status, paper.audio_url) == (status, None)
+    assert paper.error_message.startswith("2 of 6 paragraphs narrated")
+    assert len(paper.kept()) == 2
+    speech.fails_on = None
+    assert tts.process_pending_tts(None) == 1
+    assert paper.status == "done"
+    assert len(speech.sent) == 6
 
 
-def test_one_cycle_narrates_only_the_oldest_paper_that_fits(enqueue):
-    first = enqueue("first", paragraphs=2)
-    second = enqueue("second", paragraphs=2)
+@pytest.mark.parametrize("failure", [httpx.Response(401), refusal(1004, "not authorized")])
+def test_an_error_that_stays_is_not_retried_for_ever(narration, speech, failure):
+    speech.fails_on, speech.failure = 0, failure
+    assert tts.process_pending_tts(None) == 0
+    assert narration.status == "failed"
+
+
+def test_a_paper_that_keeps_timing_out_does_not_hold_up_the_others(enqueue, speech):
+    first, second = enqueue(paragraphs=2), enqueue(paragraphs=2)
+    again = enqueue(same_paper_as=first)
+    speech.fails_for, speech.failure = "Paper 0", httpx.ReadTimeout("timed out")
+    assert tts.process_pending_tts(None) == 1
+    assert (first.status, again.status, second.status) == ("pending", "pending", "done")
+    assert speech.calls == 1 + 2  # one lost call for the paper, not one for each of its listeners
+
+
+def test_a_failed_narration_ends_the_cycle(enqueue, speech):
+    first = enqueue(paragraphs=2)
+    second = enqueue(paragraphs=2)
+    speech.fails_on = 0
+    assert tts.process_pending_tts(None) == 0
+    assert (first.status, second.status) == ("failed", "pending")
+    InstanceLock.release.assert_called_once()
+
+
+def test_a_new_request_after_a_failure_pays_only_for_the_missing_paragraphs(enqueue, speech):
+    failed = enqueue(paragraphs=3)
+    speech.fails_on = 2
+    tts.process_pending_tts(None)
+    speech.fails_on = None
+    again = enqueue(same_paper_as=failed)
+    assert tts.process_pending_tts(None) == 1
+    assert (failed.status, again.status) == ("failed", "done")
+    assert len(speech.sent) == 3
+
+
+def test_a_paper_without_a_text_fails_alone(enqueue, speech):
+    empty, other = enqueue(paragraphs=1), enqueue(paragraphs=1)
+    empty.publish("")
+    assert tts.process_pending_tts(None) == 1
+    assert (empty.status, other.status) == ("failed", "done")
+
+
+@pytest.mark.parametrize("data", [{}, {"audio": ""}, {"audio": " "}])
+def test_success_without_audio_fails_before_tagging(speech, data):
+    speech.fails_on = 0
+    speech.failure = httpx.Response(200, json={"base_resp": {"status_code": 0}, "data": data})
+    with pytest.raises(RuntimeError, match="audio"):
+        tts.call_minimax_tts("test")
+
+
+# --- an audio is paid for once ----------------------------------------------
+
+
+def test_a_second_listener_gets_the_finished_audio_without_a_call(enqueue, speech):
+    first = enqueue(paragraphs=5)
+    for _ in range(2):
+        speech.a_window_for(paragraphs=3)
+        tts.process_pending_tts(None)
+    second = enqueue(same_paper_as=first)
+    waiting = enqueue(paragraphs=1)
+    speech.a_window_for(paragraphs=1)
+    assert tts.process_pending_tts(None) == 1
+    assert (second.status, second.audio_url) == ("done", first.audio_url)
+    assert (second.chars_generated, second.error_message) == (first.chars_generated, None)
+    assert waiting.status == "done"  # the answer took no turn from the next paper
+    assert len(speech.sent) == 5 + 1
+
+
+def test_a_finished_audio_answers_a_listener_while_the_window_is_used_up(enqueue, speech):
+    first = enqueue(paragraphs=2)
+    tts.process_pending_tts(None)
+    second = enqueue(same_paper_as=first)
+    speech.a_window_for(paragraphs=0)
+    assert tts.process_pending_tts(None) == 0
+    assert (second.status, second.audio_url) == ("done", first.audio_url)
+
+
+def test_a_stuck_request_of_a_narrated_paper_does_not_narrate_it_again(enqueue, speech):
+    stuck = enqueue(paragraphs=5)
+    enqueue(same_paper_as=stuck)
+    waiting = enqueue(paragraphs=4)
+    tts.process_pending_tts(None)
+    stuck.set(status="generating", audio_url=None)
+    assert tts.process_pending_tts(None) == 1
+    assert (stuck.status, waiting.status) == ("done", "done")
+    assert len(speech.sent) == 5 + 4
+
+
+def test_a_corrected_paper_gets_a_new_audio_under_a_new_url(enqueue, speech):
+    first = enqueue(paragraphs=2)
+    tts.process_pending_tts(None)
+    first.publish("\n\n".join([PARAGRAPH, PARAGRAPH.replace("excavation", "settlement")]))
+    second = enqueue(same_paper_as=first)
+    assert tts.process_pending_tts(None) == 1
+    assert second.audio_url != first.audio_url
+    assert b"settlement" in _audio(second)
+    assert len(speech.sent) == 2 + 2
+
+
+def test_an_audio_whose_file_is_gone_is_made_again(enqueue, speech):
+    first = enqueue(paragraphs=2)
+    tts.process_pending_tts(None)
+    [path] = tts.AUDIO_DIR.iterdir()
+    path.unlink()
+    second = enqueue(same_paper_as=first)
+    assert tts.process_pending_tts(None) == 1
+    assert _audio(second)
+    assert len(speech.sent) == 2 + 2
+
+
+def test_a_file_that_was_not_finished_is_no_audio(narration, speech):
+    """The run dies while it marks the MP3. The next one uses the stored paragraphs."""
+    tts.tag_mp3_ai_generated.side_effect = KeyboardInterrupt
+    with pytest.raises(KeyboardInterrupt):
+        tts.process_pending_tts(None)
+    assert (narration.status, len(narration.kept())) == ("generating", 2)
+    tts.tag_mp3_ai_generated.side_effect = None
+    assert tts.process_pending_tts(None) == 1
+    assert narration.status == "done"
+    assert tts.tag_mp3_ai_generated.call_count == 2
+    assert len(speech.sent) == 2
+
+
+def test_a_paper_queued_twice_is_narrated_once(enqueue, speech):
+    first = enqueue(paragraphs=3)
+    second = enqueue(same_paper_as=first)
+    other = enqueue(paragraphs=1)
+    assert tts.process_pending_tts(None) == 1
+    assert (first.status, second.status, other.status) == ("done", "done", "pending")
+    assert first.audio_url == second.audio_url
+    assert len(speech.sent) == 3
+
+
+# --- the order --------------------------------------------------------------
+
+
+def test_one_cycle_narrates_only_the_oldest_paper(enqueue):
+    first = enqueue(paragraphs=3)
+    second = enqueue(paragraphs=2)
     assert tts.process_pending_tts(None) == 1
     assert (first.status, second.status) == ("done", "pending")
 
 
-def test_a_failed_narration_ends_the_cycle(enqueue):
-    first = enqueue("first", paragraphs=2)
-    second = enqueue("second", paragraphs=2)
-    tts.call_minimax_tts.side_effect = RuntimeError("bad response")
+def test_a_shorter_paper_passes_the_one_the_window_closed_on(enqueue, speech):
+    long, short = enqueue(paragraphs=9), enqueue(paragraphs=2)
+    speech.a_window_for(paragraphs=3)
     assert tts.process_pending_tts(None) == 0
-    assert (first.status, second.status) == ("failed", "pending")
-
-
-def test_successful_retry_clears_the_previous_quota_error(narration):
+    assert (len(long.kept()), short.status) == (3, "pending")
+    speech.a_window_for(paragraphs=3)
     assert tts.process_pending_tts(None) == 1
-    assert narration.status == "done"
-    assert narration.error_message is None
-    assert tts.call_minimax_tts.call_count == 2
+    assert (long.status, short.status) == ("no_quota", "done")
+    assert tts.process_pending_tts(None) == 0
+    assert len(long.kept()) == 4  # the rest of the window goes to the long paper
 
 
-def test_audio_job_copies_attributes_before_marking_the_request_generating(monkeypatch, tmp_path):
-    request_id, paper_id = uuid4(), uuid4()
-    request = TtsRequest(id=request_id, paper_id=paper_id, status="pending", user_id="test")
-    paper = ResearchRequest(
-        id=paper_id, slug="slug", result_json=json.dumps({"report": "text" * 50})
-    )
-    make_transient_to_detached(request)
-    make_transient_to_detached(paper)
+def test_a_longer_paper_does_not_pass_the_one_the_window_closed_on(enqueue, speech):
+    first, second = enqueue(paragraphs=5), enqueue(paragraphs=4)
+    speech.a_window_for(paragraphs=3)
+    tts.process_pending_tts(None)
+    speech.a_window_for(paragraphs=3)
+    assert tts.process_pending_tts(None) == 1
+    assert (first.status, second.status) == ("done", "pending")
 
-    @contextmanager
-    def fake_session():
-        with Session() as identity_map:
-            identity_map.add_all([request, paper])
-            session = MagicMock()
-            session.query.return_value.filter.return_value.first.side_effect = [request, paper]
-            session.commit.side_effect = identity_map.expire_all
-            yield session
 
-    monkeypatch.setattr(tts, "AUDIO_DIR", tmp_path)
-    monkeypatch.setattr(tts, "get_session", fake_session)
-    monkeypatch.setattr(tts, "check_speech_quota", Mock(return_value=0))
-    monkeypatch.setattr(tts, "call_minimax_tts", Mock())
-    assert tts.generate_paper_audio(str(request_id), None) == ("", 0)
-    tts.call_minimax_tts.assert_not_called()
+def test_a_second_run_leaves_the_queue_to_the_one_that_narrates(narration, speech):
+    InstanceLock.try_acquire.return_value = False
+    assert tts.process_pending_tts(None) == 0
+    assert narration.status == "pending"
+    assert speech.sent == []
+
+
+def test_an_empty_queue_is_no_work(db, speech):
+    assert tts.process_pending_tts(None) == 0

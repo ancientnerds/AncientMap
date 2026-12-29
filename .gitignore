@@ -200,6 +200,8 @@ public/data/research-images/
 # `git clean -fd public/data/` deleted it and /data/library answered 404 until the refresh
 # ran again - after the failed deploy of 2026-09-22, for the whole night.
 public/data/library/
+# Paper narrations made by Lyra. Untracked and not ignored, a deploy would delete them.
+public/data/audio/
 # Portal poster screenshots — captured by .github/workflows/previews.yml, uploaded to the VPS
 public/data/previews/
 

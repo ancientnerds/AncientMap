@@ -273,6 +273,8 @@ services:
       REDIS_URL: redis://redis:6379/0
     volumes:
       - ./public/data/news:/app/public/data/news
+      # nginx serves the finished paper narrations from the host folder.
+      - ./public/data/audio:/app/public/data/audio
       - ./logs:/app/logs
     depends_on:
       db:

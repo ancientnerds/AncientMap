@@ -287,3 +287,15 @@ def test_interrupted_release_does_not_publish_an_unverified_target(tmp_path, rel
         assert b"v1.4.11" in result.stdout + result.stderr
     assert len((tmp_path / "attempts").read_text().splitlines()) == 1
     assert git("tag", "--list", "v1.4.12") == ""
+
+
+def test_finished_paper_audio_reaches_nginx_and_survives_a_deploy():
+    # Lyra writes the MP3 in its container, nginx serves the host folder, and the deploy
+    # cleans public/data/ of everything that is neither tracked nor ignored.
+    compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    lyra = compose[compose.index("\n  lyra:") : compose.index("\n  webcam-proxy:")]
+    assert "- ./public/data/audio:/app/public/data/audio" in lyra
+    ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "public/data/audio/" in ignored
+    created, opened = _first("mkdir -p public/data/audio"), _first("chmod a+w public/data/audio")
+    assert created < opened < _first("docker compose up")
