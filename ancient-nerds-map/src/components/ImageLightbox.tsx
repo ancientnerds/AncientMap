@@ -62,6 +62,8 @@ interface ImageLightboxProps {
   onRemoveImage?: (image: LightboxImage) => Promise<boolean>
 }
 
+type ImageAction = 'idle' | 'setting' | 'success' | 'hero-failed' | 'removing' | 'remove-failed'
+
 export default function ImageLightbox({
   images,
   currentIndex,
@@ -79,8 +81,10 @@ export default function ImageLightbox({
   const [isPanning, setIsPanning] = useState(false)
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 })
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 })
-  const [heroState, setHeroState] = useState<'idle' | 'setting' | 'success' | 'failed'>('idle')
-  const [removeState, setRemoveState] = useState<'idle' | 'removing' | 'done' | 'failed'>('idle')
+  const [action, setAction] = useState<ImageAction>('idle')
+  const actionId = useRef(0)
+  const reset = useRef<ReturnType<typeof setTimeout>>()
+  const pending = action === 'setting' || action === 'removing'
 
   const containerRef = useRef<HTMLDivElement>(null)
   const imageRef = useRef<HTMLImageElement>(null)
@@ -95,9 +99,12 @@ export default function ImageLightbox({
   useEffect(() => {
     setZoom(1)
     setPosition({ x: 0, y: 0 })
-    setHeroState('idle')
-    setRemoveState('idle')
-  }, [currentIndex])
+    setAction('idle')
+    return () => {
+      actionId.current++
+      clearTimeout(reset.current)
+    }
+  }, [currentIndex, current?.src])
 
   // Get container size on mount and resize
   useEffect(() => {
@@ -240,34 +247,22 @@ export default function ImageLightbox({
     setPosition({ x: 0, y: 0 })
   }
 
-  // Set hero handler
-  const handleSetHero = async () => {
-    if (!onSetHero || heroState === 'setting') return
-    setHeroState('setting')
-    const ok = await onSetHero(current)
-    setHeroState(ok ? 'success' : 'failed')
-    setTimeout(() => setHeroState('idle'), 2000)
-  }
-
-  // Remove image handler
-  const handleRemoveImage = async () => {
-    if (!onRemoveImage || removeState === 'removing') return
-    if (!confirm('Remove this image from the gallery?')) return
-    setRemoveState('removing')
-    const ok = await onRemoveImage(current)
-    if (ok) {
-      setRemoveState('done')
-      // Navigate away from removed image
-      if (hasMultiple) {
-        const newIndex = currentIndex > 0 ? currentIndex - 1 : 0
-        onNavigate(newIndex)
-      } else {
-        onClose()
-      }
-    } else {
-      setRemoveState('failed')
-      setTimeout(() => setRemoveState('idle'), 2000)
+  const changeImage = async (operation: 'setting' | 'removing') => {
+    const change = operation === 'setting' ? onSetHero : onRemoveImage
+    if (!change || pending) return
+    if (operation === 'removing' && !confirm('Remove this image from the gallery?')) return
+    clearTimeout(reset.current)
+    const id = ++actionId.current
+    setAction(operation)
+    const ok = await change(current).catch(() => false)
+    if (id !== actionId.current) return
+    if (ok && operation === 'removing') {
+      if (hasMultiple) onNavigate(Math.max(0, currentIndex - 1))
+      else onClose()
+      return
     }
+    setAction(ok ? 'success' : operation === 'setting' ? 'hero-failed' : 'remove-failed')
+    reset.current = setTimeout(() => setAction('idle'), 2000)
   }
 
   // Keyboard navigation
@@ -282,10 +277,10 @@ export default function ImageLightbox({
           }
           break
         case 'ArrowLeft':
-          if (hasMultiple && zoom === 1) handlePrev()
+          if (hasMultiple && zoom === 1 && action !== 'removing') handlePrev()
           break
         case 'ArrowRight':
-          if (hasMultiple && zoom === 1) handleNext()
+          if (hasMultiple && zoom === 1 && action !== 'removing') handleNext()
           break
         case '+':
         case '=':
@@ -302,7 +297,7 @@ export default function ImageLightbox({
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose, handlePrev, handleNext, hasMultiple, zoom])
+  }, [onClose, handlePrev, handleNext, hasMultiple, zoom, action])
 
   // Prevent body scroll when lightbox is open
   useEffect(() => {
@@ -340,7 +335,7 @@ export default function ImageLightbox({
         </button>
 
         {/* Navigation buttons */}
-        {hasMultiple && zoom === 1 && (
+        {hasMultiple && zoom === 1 && action !== 'removing' && (
           <>
             <button className="lightbox-nav lightbox-prev" onClick={handlePrev} title="Previous">
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -498,22 +493,22 @@ export default function ImageLightbox({
             {onSetHero && (
               <button
                 className="lightbox-set-hero"
-                onClick={handleSetHero}
-                disabled={heroState === 'setting'}
+                onClick={() => changeImage('setting')}
+                disabled={pending}
               >
-                {heroState === 'setting' ? (
+                {action === 'setting' ? (
                   <>
                     <div className="map-loading-spinner" style={{ width: 12, height: 12 }} />
                     Setting...
                   </>
-                ) : heroState === 'success' ? (
+                ) : action === 'success' ? (
                   <>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                     Done
                   </>
-                ) : heroState === 'failed' ? (
+                ) : action === 'hero-failed' ? (
                   <>Failed</>
                 ) : (
                   <>
@@ -528,15 +523,15 @@ export default function ImageLightbox({
             {onRemoveImage && (
               <button
                 className="lightbox-remove-image"
-                onClick={handleRemoveImage}
-                disabled={removeState === 'removing'}
+                onClick={() => changeImage('removing')}
+                disabled={pending}
               >
-                {removeState === 'removing' ? (
+                {action === 'removing' ? (
                   <>
                     <div className="map-loading-spinner" style={{ width: 12, height: 12 }} />
                     Removing...
                   </>
-                ) : removeState === 'failed' ? (
+                ) : action === 'remove-failed' ? (
                   <>Failed</>
                 ) : (
                   <>

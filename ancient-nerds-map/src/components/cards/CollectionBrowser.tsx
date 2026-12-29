@@ -2,6 +2,13 @@ import { useEffect, useState } from 'react'
 import type { CardData } from '../../types/cards'
 import { apiFetch } from '../../utils/cardApi'
 import { CardTile, CardDetail } from './CardTile'
+import { RARITY_TIERS } from '../../constants/rarity'
+
+interface CollectionPage {
+  cards: CardData[]
+  total: number
+  pages: number
+}
 
 interface CollectionBrowserProps {
   token: string | null
@@ -14,35 +21,27 @@ interface CollectionBrowserProps {
 }
 
 export default function CollectionBrowser({ token, mode = 'browse', excludeIds, onPick }: CollectionBrowserProps) {
-  const [cards, setCards] = useState<CardData[]>([])
-  const [total, setTotal] = useState(0)
+  const [result, setResult] = useState<CollectionPage | 'loading' | 'failed'>('loading')
   const [page, setPage] = useState(1)
-  const [pages, setPages] = useState(1)
-  const [loading, setLoading] = useState(false)
   const [selected, setSelected] = useState<CardData | null>(null)
   const [rarity, setRarity] = useState<number | null>(null)
   const [search, setSearch] = useState('')
 
-  const [failed, setFailed] = useState(false)
   useEffect(() => {
     if (!token) return
     const controller = new AbortController()
-    setLoading(true)
-    setFailed(false)
+    setResult('loading')
     const params = new URLSearchParams({ page: String(page), per_page: '50' })
     if (rarity != null) params.set('rarity', String(rarity))
     if (search.trim()) params.set('q', search.trim())
-    apiFetch<{ cards: CardData[]; total: number; pages: number }>(
+    apiFetch<CollectionPage>(
       `/cards/collection?${params}`, token, { signal: controller.signal },
     ).then(data => {
       if (controller.signal.aborted) return
-      setCards(data.cards)
-      setTotal(data.total)
-      setPages(data.pages)
+      setResult(Array.isArray(data.cards) && Number.isInteger(data.total) && Number.isInteger(data.pages)
+        ? data : 'failed')
     }).catch(() => {
-      if (!controller.signal.aborted) setFailed(true)
-    }).finally(() => {
-      if (!controller.signal.aborted) setLoading(false)
+      if (!controller.signal.aborted) setResult('failed')
     })
     return () => controller.abort()
   }, [token, page, rarity, search])
@@ -50,7 +49,7 @@ export default function CollectionBrowser({ token, mode = 'browse', excludeIds, 
   return (
     <div className="cards-section">
       <div className="cards-toolbar">
-        <span className="cards-count">{total} cards</span>
+        <span className="cards-count">{typeof result === 'object' && `${result.total} cards`}</span>
         <input
           type="text"
           className="collection-search"
@@ -62,25 +61,21 @@ export default function CollectionBrowser({ token, mode = 'browse', excludeIds, 
         />
         <select value={rarity ?? ''} onChange={e => { setRarity(e.target.value ? Number(e.target.value) : null); setPage(1) }}>
           <option value="">All rarities</option>
-          <option value="1">Common</option>
-          <option value="2">Uncommon</option>
-          <option value="3">Rare</option>
-          <option value="4">Epic</option>
-          <option value="5">Legendary</option>
+          {Object.entries(RARITY_TIERS).map(([id, tier]) => <option key={id} value={id}>{tier.name}</option>)}
         </select>
       </div>
-      {loading ? (
+      {result === 'loading' ? (
         <div className="cards-loading">Loading...</div>
-      ) : failed ? (
+      ) : result === 'failed' ? (
         <div role="alert">Could not load your collection. Please try again.</div>
-      ) : cards.length === 0 ? (
+      ) : result.cards.length === 0 ? (
         <div className="cards-empty">
-          {!search.trim() && rarity === null && total === 0 ? 'No cards yet. Open packs or claim your starter deck!' : 'No matching cards.'}
+          {!search.trim() && rarity === null && result.total === 0 ? 'No cards yet. Open packs or claim your starter deck!' : 'No matching cards.'}
         </div>
       ) : (
         <>
           <div className="cards-grid">
-            {cards.map(c => {
+            {result.cards.map(c => {
               const inDeck = excludeIds?.has(c.site_id)
               return (
                 <div key={c.site_id} className={inDeck ? 'card-tile-dimmed' : ''}>
@@ -101,11 +96,11 @@ export default function CollectionBrowser({ token, mode = 'browse', excludeIds, 
               )
             })}
           </div>
-          {pages > 1 && (
+          {result.pages > 1 && (
             <div className="cards-pagination">
               <button disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Prev</button>
-              <span>Page {page} / {pages}</span>
-              <button disabled={page >= pages} onClick={() => setPage(p => p + 1)}>Next</button>
+              <span>Page {page} / {result.pages}</span>
+              <button disabled={page >= result.pages} onClick={() => setPage(p => p + 1)}>Next</button>
             </div>
           )}
         </>

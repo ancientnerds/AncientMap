@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { track } from '../../../analytics'
+import { PROXIMITY_RADIUS_KM } from '../../../data/webcams'
 import type { UnifiedGalleryItem } from '../types'
 import { WebcamCard } from './WebcamCard'
 import { WebcamStreamOverlay } from './WebcamStreamOverlay'
@@ -47,7 +48,7 @@ export function WebcamGallery({ items, isLoading, isOffline }: WebcamGalleryProp
             <circle cx="12" cy="13" r="4"></circle>
           </svg>
           <span>No nearby webcams</span>
-          <span className="gallery-subtext">No cameras found within 50 km</span>
+          <span className="gallery-subtext">No cameras found within {PROXIMITY_RADIUS_KM} km</span>
         </div>
       </div>
     )

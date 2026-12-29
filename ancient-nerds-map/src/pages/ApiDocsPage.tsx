@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import PageHeader from '../components/layout/PageHeader'
+import { copyText } from '../utils/copyText'
 import '../styles/api-docs.css'
 import { escapeHtml } from '../utils/escapeHtml'
 
@@ -277,12 +278,12 @@ function EndpointCard({ ep, facets }: { ep: ParsedEndpoint; facets: FacetsData |
   }
 
   const copyResponse = () => {
-    if (response) navigator.clipboard.writeText(response.body)
+    if (response) void copyText(response.body)
   }
 
   const copyCurl = () => {
     const url = `${window.location.origin}${buildUrl()}`
-    navigator.clipboard.writeText(`curl "${url}"`)
+    void copyText(`curl "${url}"`)
   }
 
   return (
@@ -394,6 +395,7 @@ function EndpointCard({ ep, facets }: { ep: ParsedEndpoint; facets: FacetsData |
 export default function ApiDocsPage() {
   const [endpoints, setEndpoints] = useState<ParsedEndpoint[]>([])
   const [facets, setFacets] = useState<FacetsData | null>(null)
+  const [facetError, setFacetError] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
@@ -401,12 +403,17 @@ export default function ApiDocsPage() {
   const baseUrl = `${window.location.origin}/api/v1`
 
   useEffect(() => {
+    const fetchJson = async (path: string) => {
+      const response = await fetch('/api/v1/' + path)
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      return response.json()
+    }
     Promise.all([
-      fetch('/api/v1/openapi.json').then(r => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`)
-        return r.json()
+      fetchJson('openapi.json'),
+      fetchJson('facets').catch(err => {
+        setFacetError(`Failed to load facets: ${err.message}`)
+        return null
       }),
-      fetch('/api/v1/facets').then(r => r.ok ? r.json() : null).catch(() => null),
     ]).then(([spec, facetsData]: [OpenAPISpec, FacetsData | null]) => {
       setEndpoints(parseSpec(spec))
       setFacets(facetsData)
@@ -417,8 +424,9 @@ export default function ApiDocsPage() {
     })
   }, [])
 
-  const copyBaseUrl = () => {
-    navigator.clipboard.writeText(baseUrl)
+  const copyBaseUrl = async () => {
+    setCopied(false)
+    if (!await copyText(baseUrl)) return
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
@@ -481,6 +489,7 @@ export default function ApiDocsPage() {
           All responses are JSON. Rate limit headers included in every response.
         </p>
 
+        {facetError && <div role="alert" className="api-status api-status-error">{facetError}</div>}
         {facets && <QuickReference facets={facets} />}
 
         {sortedTags.map(tag => (

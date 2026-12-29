@@ -8,8 +8,12 @@
  */
 
 import * as THREE from 'three'
+import { GEO, GLOBE } from '../../../config/globeConstants'
+import { latLngTo3DArray } from './segmentBuilder'
 import { SiteData, SOURCE_COLORS, getCategoryColor } from '../../../data/sites'
 import { hexToRgb } from '../../../utils/geoUtils'
+import { validCoordinatePair } from '../../../utils/coordinateParser'
+import { DEFAULT_AGE_RANGE, extractCountry, siteYear } from '../../../utils/searchUtils'
 import {
   createFrontDotMaterial,
   createBackDotMaterial,
@@ -52,23 +56,43 @@ export interface SitesRendererResult {
 // Helper Functions
 // ============================================================================
 
-/**
- * Convert period string to approximate year
- */
-function periodToYear(period: string): number | null {
-  switch (period) {
-    case '< 4500 BC': return -5000
-    case '4500 - 3000 BC': return -3750
-    case '3000 - 1500 BC': return -2250
-    case '1500 - 500 BC': return -1000
-    case '500 BC - 1 AD': return -250
-    case '1 - 500 AD': return 250
-    case '500 - 1000 AD': return 750
-    case '1000 - 1500 AD': return 1250
-    case '1500+ AD': return 1750
-    case '': return null
-    default: return null
+const FALLBACK_COLOR = '#9ca3af'
+const SITE_RADIUS = GLOBE.LAYER_RADIUS
+const OUTSIDE_PROXIMITY_BRIGHTNESS = 0.65
+
+/** Recolor existing dots while previewing or clearing a proximity circle. */
+export function applyProximityColors(
+  centerLng: number | null, centerLat: number | null, radius: number,
+  positions: Float32Array, baseColors: Float32Array, colors: Float32Array, backColors?: Float32Array,
+): void {
+  if (centerLng === null || centerLat === null) {
+    colors.set(baseColors)
+  } else {
+    // Measure both ends of the chord on the sphere the dots are drawn on.
+    // Using a unit sphere for the center alone adds about 13 km of radial error.
+    const [cx, cy, cz] = latLngTo3DArray(centerLat, centerLng, SITE_RADIUS)
+    const angularDist = radius / GEO.EARTH_RADIUS_KM
+    const thresholdSq = (2 * SITE_RADIUS * Math.sin(angularDist / 2)) ** 2
+    for (let i = 0; i < positions.length; i += 3) {
+      const dx = positions[i] - cx
+      const dy = positions[i + 1] - cy
+      const dz = positions[i + 2] - cz
+      const distSq = dx * dx + dy * dy + dz * dz
+      const factor = distSq <= thresholdSq ? 1 : OUTSIDE_PROXIMITY_BRIGHTNESS
+      colors[i] = baseColors[i] * factor
+      colors[i + 1] = baseColors[i + 1] * factor
+      colors[i + 2] = baseColors[i + 2] * factor
+    }
   }
+  if (backColors && backColors !== colors) backColors.set(colors)
+}
+
+/** Both renderers must accept the same coordinates and proximity filter. */
+export function isRenderableSite(site: SiteData & { isInsideProximity?: boolean }, withinProximity?: boolean): boolean {
+  if (withinProximity && site.isInsideProximity === false) return false
+  if (!Array.isArray(site.coordinates)) return false
+  const [lng, lat] = site.coordinates
+  return Number.isFinite(lng) && Number.isFinite(lat) && validCoordinatePair(lat, lng)
 }
 
 /**
@@ -82,10 +106,9 @@ function rgbToHex(r: number, g: number, b: number): string {
  * Get color for age based on actual year
  */
 function getAgeColor(year: number | null | undefined): string {
-  if (year === null || year === undefined) return '#9ca3af'
+  if (year === null || year === undefined) return FALLBACK_COLOR
 
-  const minYear = -5000
-  const maxYear = 1500
+  const [minYear, maxYear] = DEFAULT_AGE_RANGE
   const clampedYear = Math.max(minYear, Math.min(maxYear, year))
   const t = (clampedYear - minYear) / (maxYear - minYear)
 
@@ -116,24 +139,14 @@ function getAgeColor(year: number | null | undefined): string {
 }
 
 /**
- * Extract country from location string
- */
-function extractCountry(location: string | undefined): string {
-  if (!location) return 'Unknown'
-  const parts = location.split(',')
-  return parts[parts.length - 1].trim() || 'Unknown'
-}
-
-/**
  * Get color for a site based on filter mode
  */
-function getSiteColor(
+export function getSiteColor(
   site: SiteData,
   filterMode: string,
-  sourceColors: Record<string, string>,
-  countryColors: Record<string, string>
+  sourceColors?: Record<string, string>,
+  countryColors?: Record<string, string>
 ): string {
-  const FALLBACK_COLOR = '#9ca3af'
   let color: string | undefined
 
   switch (filterMode) {
@@ -149,8 +162,7 @@ function getSiteColor(
       break
     case 'age':
     default:
-      const year = site.periodStart ?? periodToYear(site.period)
-      color = getAgeColor(year)
+      color = getAgeColor(siteYear(site))
       break
   }
 
@@ -190,14 +202,7 @@ export function createSitePoints(options: SitesRendererOptions): SitesRendererRe
   const effectiveDotSize = dotSize * (window.innerHeight / 1080) * dpr
 
   // Filter valid sites
-  const validSites = sites.filter(site => {
-    const coords = site.coordinates
-    if (!coords || !Array.isArray(coords) || coords.length < 2) return false
-    const [lng, lat] = coords
-    if (typeof lng !== 'number' || typeof lat !== 'number' || isNaN(lng) || isNaN(lat)) return false
-    if (searchWithinProximity && (site as any).isInsideProximity === false) return false
-    return true
-  })
+  const validSites = sites.filter(site => isRenderableSite(site, searchWithinProximity))
 
   if (!validSites.length) {
     return null
@@ -211,7 +216,7 @@ export function createSitePoints(options: SitesRendererOptions): SitesRendererRe
   const fadeDelays = new Float32Array(validSites.length)
 
   // Pre-fill with fallback color
-  const fallbackRgb = hexToRgb('#9ca3af')
+  const fallbackRgb = hexToRgb(FALLBACK_COLOR)
   for (let i = 0; i < validSites.length; i++) {
     baseColors[i * 3] = fallbackRgb[0]
     baseColors[i * 3 + 1] = fallbackRgb[1]
@@ -227,7 +232,8 @@ export function createSitePoints(options: SitesRendererOptions): SitesRendererRe
   const ages: number[] = []
   for (let i = 0; i < validSites.length; i++) {
     const site = validSites[i]
-    const year = site.periodStart ?? periodToYear(site.period) ?? 0
+    // Undated dots keep their existing animation slot. They have no date for display or filtering.
+    const year = siteYear(site) ?? 0
     ages[i] = year
     if (year < minAge) minAge = year
     if (year > maxAge) maxAge = year
@@ -240,7 +246,7 @@ export function createSitePoints(options: SitesRendererOptions): SitesRendererRe
     const [lng, lat] = site.coordinates
     const phi = (90 - lat) * Math.PI / 180
     const theta = (lng + 180) * Math.PI / 180
-    const r = 1.002
+    const r = SITE_RADIUS
 
     positions[i * 3] = -r * Math.sin(phi) * Math.cos(theta)
     positions[i * 3 + 1] = r * Math.cos(phi)
@@ -253,7 +259,7 @@ export function createSitePoints(options: SitesRendererOptions): SitesRendererRe
     baseColors[i * 3 + 2] = cb
 
     const isOutsideProximity = proximityCenter && (site as any).isInsideProximity === false
-    const fadeFactor = isOutsideProximity ? 0.65 : 1.0
+    const fadeFactor = isOutsideProximity ? OUTSIDE_PROXIMITY_BRIGHTNESS : 1.0
 
     colors[i * 3] = cr * fadeFactor
     colors[i * 3 + 1] = cg * fadeFactor

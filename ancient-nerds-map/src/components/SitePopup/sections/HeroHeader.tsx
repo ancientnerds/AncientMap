@@ -27,6 +27,7 @@ export function HeroHeader({
   onTitleBarMouseDown,
   onTitleBarDoubleClick,
   isStandalone = false,
+  fullPage = false,
   windowState = 'normal',
   isEmpireMode = false,
   alternateSources,
@@ -202,14 +203,10 @@ export function HeroHeader({
       <div className="popup-hero-vignette" />
       <div className="popup-hero-content">
         <div className="popup-title-row">
-          {/* Auf /sites/{country}/{slug} IST dieses Popup die Seite, also
-              gehört ihm die h1. Der SSR-Record bringt eine mit, aber auf
-              mount ersetzt das Popup ihn — gemessen 2026-08-21: danach hatte
-              die Seite null h1, und Googlebot rendert JS. Auf dem Globus
-              (isStandalone=false) bleibt es eine h2: dort ist das Popup ein
-              Fenster über der Karte, nicht die Seite. */}
+          {/* Only /sites/{country}/{slug} replaces the SSR page heading.
+              Search and other overlays are standalone too. */}
           {(() => {
-            const Heading = isStandalone ? 'h1' : 'h2'
+            const Heading = fullPage ? 'h1' : 'h2'
             return (
               <Heading
                 className="popup-title-overlay"

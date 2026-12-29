@@ -4,20 +4,24 @@
  */
 
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
-import { SiteData, getCategoryColor, getPeriodColor, getSourceColor, resolvePeriod } from '../data/sites'
+import { SiteData, getCategoryColor, getPeriodColor, getSourceColor } from '../data/sites'
+import { parseApiSites } from '../data/apiSites'
 import {
   normalizeForSearch,
-  periodToYear,
+  filterSitesByAge,
+  filterSitesByEmpires,
+  isSelectionFiltered,
   extractCountry,
   searchWords,
   startsAWord,
   trigramSimilarity,
   trigrams,
+  MAX_DISPLAYED_RESULTS,
   TYPO_MIN_LENGTH,
   TYPO_SIMILARITY,
 } from '../utils/searchUtils'
 import { haversineDistance } from '../utils/geoMath'
-import { EmpirePolygonData, isSiteInEmpirePolygons } from '../utils/geometry'
+import type { EmpirePolygonData } from '../utils/geometry'
 import { config } from '../config'
 import { apiDetailToSiteData } from '../utils/siteApi'
 import { pageType, searchTerm, track } from '../analytics'
@@ -40,6 +44,8 @@ export interface SearchResult {
   image?: string
   coordinates?: [number, number]
 }
+
+type ResolvedSearchResult = SearchResult & SiteData
 
 export interface SourceInfo {
   id: string
@@ -98,7 +104,7 @@ export interface UseSiteSearchReturn {
   searchQuery: string
   setSearchQuery: (q: string) => void
   debouncedQuery: string
-  searchResults: SearchResult[]
+  searchResults: ResolvedSearchResult[]
   apiSearchResults: SiteData[]
   isSearching: boolean
   /** The "All sources" API search for the current query failed (no answer): what to show instead of a count. */
@@ -144,20 +150,7 @@ function useApiSearch(input: SearchInput | null): ApiAnswer | null {
       })
       .then(data => {
         if (controller.signal.aborted) return
-        const parsed: SiteData[] = data.sites.map((s: { id: string; n: string; la: number; lo: number; s: string; t?: string; p?: number; pn?: string; d?: string; cd?: string; c?: string; u?: string }) => ({
-          id: s.id,
-          title: s.n,
-          coordinates: [s.lo, s.la] as [number, number],
-          category: s.t || 'Unknown',
-          period: resolvePeriod(s.pn, s.p),
-          periodStart: s.p ?? null,
-          location: s.c || '',
-          description: s.d || '',
-          cardDescription: s.cd,
-          sourceId: s.s,
-          sourceUrl: s.u,
-        }))
-        setAnswer({ input, status: 'answered', sites: parsed })
+        setAnswer({ input, status: 'answered', sites: parseApiSites(data) })
       })
       .catch(err => {
         if (controller.signal.aborted) return
@@ -245,7 +238,7 @@ function hasText(site: SiteData): boolean {
 
 /** The card's fields, resolved once per site: the colours and the source name
  *  are the same for every query, so the match pass does not build them. */
-function toSearchResult(site: SiteData, sourceNameMap: Record<string, string>): SearchResult {
+function toSearchResult(site: SiteData, sourceNameMap: Record<string, string>): ResolvedSearchResult {
   const category = site.category || 'Unknown'
   const period = site.period || 'Unknown'
   return {
@@ -318,34 +311,16 @@ export function useSiteSearch(options: UseSiteSearchOptions): UseSiteSearchRetur
     if (detailsPending) requestDetails?.()
   }, [detailsPending, requestDetails])
 
-  // The matches of the loaded sites, in one pass and in one order: the ones of
-  // the visitor's own sources, and all of them (the preview while the API is
-  // still answering). Split after the match, not before: the source filter is
-  // one more predicate on the same site, so a second pass would only cost time.
-  const matches = useMemo((): { selected: SiteData[]; all: SiteData[] } => {
-    if (!localQuery.trim() || (quickLocalSearch && localQuery.length < MIN_LOCAL_PREVIEW)) return { selected: [], all: [] }
-    if (detailsPending) return { selected: [], all: [] }
-    let sitesToSearch = sites
-
-    // Apply filters to search results only if "Apply filters" is checked
+  // Both the local preview and the API answer obey the current controls.
+  const filterSites = useCallback((records: SiteData[]) => {
+    let sitesToSearch = records
     if (applyFiltersToSearch) {
-      // Apply age range filter
-      if (ageRange[0] > -5000 || ageRange[1] < 1500) {
-        sitesToSearch = sitesToSearch.filter(site => {
-          const year = site.periodStart ?? periodToYear(site.period)
-          return year >= ageRange[0] && year <= ageRange[1]
-        })
-      }
-      // Apply category filter
-      if (selectedCategories.length < allCategories.length && selectedCategories.length > 0) {
+      sitesToSearch = filterSitesByAge(sitesToSearch, ageRange)
+      if (isSelectionFiltered(selectedCategories, allCategories)) {
         sitesToSearch = sitesToSearch.filter(site => selectedCategories.includes(site.category))
       }
-      // Apply country filter
-      if (selectedCountries.length > 0 && selectedCountries.length < allCountries.length) {
-        sitesToSearch = sitesToSearch.filter(site => {
-          const country = extractCountry(site.location)
-          return selectedCountries.includes(country)
-        })
+      if (isSelectionFiltered(selectedCountries, allCountries)) {
+        sitesToSearch = sitesToSearch.filter(site => selectedCountries.includes(extractCountry(site.location)))
       }
     }
 
@@ -359,35 +334,18 @@ export function useSiteSearch(options: UseSiteSearchOptions): UseSiteSearchRetur
       })
     }
 
-    // Apply empire filter (globe-only)
-    if (empireFilter && empireFilter.visibleEmpireIds.size > 0) {
-      const activeEmpirePolygons: EmpirePolygonData[] = []
-      for (const empireId of empireFilter.visibleEmpireIds) {
-        const currentYear = empireFilter.empireSliderYears[empireId]
-        if (currentYear !== undefined) {
-          const polygonData = empireFilter.empirePolygons.get(`${empireId}:${currentYear}`)
-          if (polygonData) {
-            activeEmpirePolygons.push(polygonData)
-          }
-        }
-      }
-
-      if (activeEmpirePolygons.length > 0) {
-        sitesToSearch = sitesToSearch.filter(site => {
-          const siteYear = site.periodStart ?? periodToYear(site.period)
-          for (const empireData of activeEmpirePolygons) {
-            if (siteYear > empireData.year) {
-              continue
-            }
-            if (isSiteInEmpirePolygons(site.coordinates, [empireData])) {
-              return true
-            }
-          }
-          return false
-        })
-      }
+    if (empireFilter) {
+      const { visibleEmpireIds, empireSliderYears, empirePolygons } = empireFilter
+      sitesToSearch = filterSitesByEmpires(sitesToSearch, visibleEmpireIds, empireSliderYears, empirePolygons)
     }
+    return sitesToSearch
+  }, [applyFiltersToSearch, ageRange, selectedCategories, allCategories, selectedCountries, allCountries, spatialFilter, empireFilter])
 
+  // Rank the loaded sites once, then split the selected sources from the full preview.
+  const matches = useMemo((): { selected: SiteData[]; all: SiteData[] } => {
+    if (!localQuery.trim() || (quickLocalSearch && localQuery.length < MIN_LOCAL_PREVIEW)) return { selected: [], all: [] }
+    if (detailsPending) return { selected: [], all: [] }
+    const sitesToSearch = filterSites(sites)
     const query = normalizeForSearch(localQuery)
     // Spaceless variants for matching "göbekli tepe" → "gobeklitepe"
     const querySpaceless = query.replace(/ /g, '')
@@ -447,7 +405,7 @@ export function useSiteSearch(options: UseSiteSearchOptions): UseSiteSearchRetur
       selected: matchingSites.filter(site => selectedSources.includes(site.sourceId)),
       all: matchingSites,
     }
-  }, [localQuery, quickLocalSearch, detailsPending, sites, selectedSources, applyFiltersToSearch, ageRange, selectedCategories, allCategories, selectedCountries, allCountries, spatialFilter, empireFilter])
+  }, [localQuery, quickLocalSearch, detailsPending, sites, selectedSources, filterSites])
 
   // The chip acts on the term in the field, including during local preview.
   // Only a different settled query forgets a dismissal.
@@ -466,13 +424,15 @@ export function useSiteSearch(options: UseSiteSearchOptions): UseSiteSearchRetur
   const request = settled && allSourcesActive && longEnough ? input : null
   const answer = useApiSearch(request)
   const apiFailed = answer?.status === 'failed'
-  const apiSearchResults = !detailsPending && answer?.status === 'answered' ? answer.sites : NO_SITES
+  const apiSearchResults = useMemo(() => (
+    !detailsPending && answer?.status === 'answered' ? filterSites(answer.sites) : NO_SITES
+  ), [detailsPending, answer, filterSites])
 
   // A local preview is never a final answer to a failed all-sources query.
   const localSites = allSourcesActive ? matches.all : matches.selected
   const resultSites = apiFailed ? NO_SITES : (apiSearchResults.length ? apiSearchResults : localSites)
   const searchResults = useMemo(() => (
-    resultSites.slice(0, 100).map(site => toSearchResult(site, sourceNameMap))
+    resultSites.slice(0, MAX_DISPLAYED_RESULTS).map(site => toSearchResult(site, sourceNameMap))
   ), [resultSites, sourceNameMap])
 
   // Handle search result selection — resolves site data and calls the provided click handler

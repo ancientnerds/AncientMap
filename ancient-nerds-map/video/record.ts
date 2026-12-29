@@ -12,8 +12,9 @@
 import { spawn, execSync, type ChildProcess } from 'child_process'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { mkdirSync, readFileSync, unlinkSync } from 'fs'
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'fs'
 import puppeteer, { type Browser, type Page } from 'puppeteer'
+import { nvidiaProblem } from '../../video/src/gpu.js'
 import type { CameraState, DemoAPI } from '../src/utils/demoApi'
 import type { ScreenPoint } from '../src/utils/screenPoint'
 
@@ -30,8 +31,10 @@ import { brollScene } from './scenes/b-roll.js'
 import { siteShortScenes } from './scenes/site-short.js'
 import { studioGlobeScenes } from './scenes/studio-globe.js'
 import { studioMapboxScenes } from './scenes/studio-mapbox.js'
+import { pageRenderer } from './scenes/studio-frames.js'
 import { encodeScene } from './utils/encode.js'
 import { bindRecorderFunctions, injectTimeControl, StreamRecorder } from './utils/capture.js'
+import { DEFAULT_FPS } from './utils/helpers.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -85,23 +88,37 @@ const ALL_SCENES: SceneDefinition[] = [
  *   --input <path>    site.json for the site-short scenes (exposed as SITE_SHORT_INPUT) or the
  *                     studio scene input of pipeline/studio/capture/globe.py (STUDIO_SCENE_INPUT)
  *   --out <dir>       where the MP4s go (default: public/landing/video)
- *   --batch <path>    JSON [{input, out}, ...]: record many sites in ONE browser
+ *   --batch <path>    JSON [{input, out, completed?}, ...]: record many sites in ONE browser
  *                     session (saves the Vite start, the Chrome launch and the
  *                     first globe load per site, ~1 min each)
  *   --fps <n>         capture/encode rate (default 24; shorts use 60)
  */
-interface RecordTarget { input: string; out: string }
+interface RecordTarget {
+  input: string
+  out: string
+  /** Fresh path for the input name once all scenes succeeded (pipeline/video/orchestrator.py). */
+  completed?: string
+}
 
-function parseArgs(argv: string[]): { scene?: string; portrait: boolean; input?: string; out?: string; batch?: string; fps: number } {
-  const result: { scene?: string; portrait: boolean; input?: string; out?: string; batch?: string; fps: number } = { portrait: false, fps: 24 }
+type RecordArgs = { scene?: string; portrait: boolean; input?: string; out?: string; batch?: string; fps: number }
+
+function parseArgs(argv: string[]): RecordArgs {
+  const result: RecordArgs = { portrait: false, fps: DEFAULT_FPS }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
+    const readValue = () => {
+      const value = argv[++i]
+      if (!value?.trim() || value.startsWith('--')) throw new Error(`${a} needs a value`)
+      return value
+    }
     if (a === '--portrait') result.portrait = true
-    else if (a === '--input') result.input = argv[++i]
-    else if (a === '--out') result.out = argv[++i]
-    else if (a === '--batch') result.batch = argv[++i]
-    else if (a === '--fps') result.fps = Number(argv[++i])
-    else if (!a.startsWith('--')) result.scene = a
+    else if (a === '--input') result.input = readValue()
+    else if (a === '--out') result.out = readValue()
+    else if (a === '--batch') result.batch = readValue()
+    else if (a === '--fps') {
+      result.fps = Number(readValue())
+      if (!Number.isFinite(result.fps) || result.fps <= 0) throw new Error('--fps must be positive and finite')
+    } else if (!a.startsWith('--')) result.scene = a
   }
   return result
 }
@@ -176,7 +193,6 @@ async function launchBrowser(portrait: boolean): Promise<{ browser: Browser; pag
       '--disable-frame-rate-limit',
       '--disable-backgrounding-occluded-windows',
       '--disable-renderer-backgrounding',
-      // Enable MediaRecorder VP9 support:
       '--enable-features=WebRTCPipeWireCapturer',
     ],
     defaultViewport: {
@@ -297,14 +313,17 @@ function createDemoProxy(page: Page): DemoAPI {
 async function main() {
   const args = parseArgs(process.argv.slice(2))
   const requestedScene = args.scene
-  if (args.input) {
-    process.env.SITE_SHORT_INPUT = args.input
-    process.env.STUDIO_SCENE_INPUT = args.input
-  }
 
   const baseDir = __dirname
   const outputDir = args.out ?? join(baseDir, '..', 'public', 'landing', 'video')
   const webmDir = join(baseDir, 'output')
+
+  // One target per site: --batch records many sites without restarting Vite
+  // or Chrome, which costs about a minute per site.
+  const targets: RecordTarget[] = args.batch
+    ? JSON.parse(readFileSync(args.batch, 'utf-8'))
+    : [{ input: args.input ?? '', out: outputDir }]
+  if (!Array.isArray(targets) || !targets.length) throw new Error('--batch must contain at least one recording target')
 
   // Ensure output dirs exist
   mkdirSync(webmDir, { recursive: true })
@@ -347,84 +366,99 @@ async function main() {
     console.log('\nInjecting synthetic time control...')
     await injectTimeControl(page, fps)
 
-    // One target per site: --batch records many sites without restarting Vite
-    // or Chrome, which costs about a minute per site.
-    const targets: RecordTarget[] = args.batch
-      ? (JSON.parse(readFileSync(args.batch, 'utf-8')) as RecordTarget[])
-      : [{ input: args.input ?? '', out: outputDir }]
     const failed: string[] = []
 
     for (let t = 0; t < targets.length; t++) {
       const target = targets[t]
-      if (target.input) {
-        process.env.SITE_SHORT_INPUT = target.input
-        process.env.STUDIO_SCENE_INPUT = target.input
-      }
-      mkdirSync(target.out, { recursive: true })
-      if (targets.length > 1) {
-        console.log(`\n${'#'.repeat(60)}`)
-        console.log(`# Site ${t + 1}/${targets.length}: ${target.input}`)
-        console.log('#'.repeat(60))
-      }
+      const site = target?.input || `batch item ${t + 1}`
       try {
-      // Record each scene
-      for (let i = 0; i < scenes.length; i++) {
-        const scene = scenes[i]
+        if (args.batch && (typeof target?.input !== 'string' || !target.input.trim())) {
+          throw new Error(`--batch item ${t + 1}: missing input`)
+        }
+        if (target.input) {
+          process.env.SITE_SHORT_INPUT = target.input
+          process.env.STUDIO_SCENE_INPUT = target.input
+        }
+        mkdirSync(target.out, { recursive: true })
+        if (targets.length > 1) {
+          console.log(`\n${'#'.repeat(60)}`)
+          console.log(`# Site ${t + 1}/${targets.length}: ${target.input}`)
+          console.log('#'.repeat(60))
+        }
+        // Record each scene
+        for (let i = 0; i < scenes.length; i++) {
+          const scene = scenes[i]
 
-        // Reload the globe before every scene but the very first of the run.
-        // Without this, Chrome tab throttling + accumulated state from
-        // earlier scenes causes later clips to capture static frames.
+          // Reload the globe before every scene but the very first of the run.
+          // Without this, Chrome tab throttling + accumulated state from
+          // earlier scenes causes later clips to capture static frames.
           if (i > 0 || t > 0) {
-          console.log('\nReloading globe for clean state...')
-          await loadGlobe(page)
-          await demo.hideAllUI()
-          // Re-inject time control after page reload
-          await injectTimeControl(page, fps)
+            console.log('\nReloading globe for clean state...')
+            await loadGlobe(page)
+            await demo.hideAllUI()
+            // Re-inject time control after page reload
+            await injectTimeControl(page, fps)
+          }
+
+          // Studio takes report their renderer to globe.py. Streams have no Python GPU check.
+          if (!scene.grabsFrames) {
+            const problem = nvidiaProblem(await pageRenderer(page))
+            if (problem) throw new Error(problem)
+          }
+          const duration = typeof scene.duration === 'function' ? scene.duration() : scene.duration
+          console.log(`\n${'='.repeat(50)}`)
+          console.log(`Recording scene: ${scene.name} (${duration}s)`)
+          console.log('='.repeat(50))
+
+          // Fresh StreamRecorder per scene; it starts on the scene's first capture()
+          // so the setup phase (tiles, poses) never leaks into frame 0.
+          const recorder = new StreamRecorder({ fps, canvasSelector: scene.canvasSelector, frameYieldMs: scene.frameYieldMs, waitForTiles: scene.waitForTiles })
+
+          // A camera move must run alongside the capture. Observe rejections immediately
+          // and finish every command before the scene can count as a successful take.
+          const commands: Promise<unknown>[] = []
+          const failures: unknown[] = []
+          const ctx: SceneContext = {
+            page,
+            demo,
+            fire: (code) => { commands.push(page.evaluate(code).catch(err => failures.push(err))) },
+            recorder,
+            fps,
+          }
+
+          // Run the scene choreography + capture
+          await scene.run(ctx)
+          await Promise.all(commands)
+          if (failures.length) throw failures[0]
+          if (scene.grabsFrames) continue
+
+          // Stop recorder and save WebM
+          const webmPath = join(webmDir, `${scene.name}.webm`)
+          await recorder.stop(page, webmPath)
+
+          // Encode WebM to MP4
+          console.log(`\nEncoding ${scene.name}...`)
+          const result = encodeScene(scene.name, webmPath, target.out, duration, fps)
+          console.log(`  MP4: ${result.mp4}`)
+          console.log(`  Fast: ${result.fast}`)
+
+          // Clean up intermediate WebM
+          try {
+            unlinkSync(webmPath)
+          } catch (err) {
+            console.warn(`Could not remove intermediate ${webmPath}`, err)
+          }
         }
-
-        const duration = typeof scene.duration === 'function' ? scene.duration() : scene.duration
-        console.log(`\n${'='.repeat(50)}`)
-        console.log(`Recording scene: ${scene.name} (${duration}s)`)
-        console.log('='.repeat(50))
-
-        // Fresh StreamRecorder per scene; it starts on the scene's first capture()
-        // so the setup phase (tiles, poses) never leaks into frame 0.
-        const recorder = new StreamRecorder({ fps, canvasSelector: scene.canvasSelector, frameYieldMs: scene.frameYieldMs, waitForTiles: scene.waitForTiles })
-
-        const ctx: SceneContext = {
-          page,
-          demo,
-          fire: (code: string) => { page.evaluate(code).catch(() => {}) },
-          recorder,
-          fps,
-        }
-
-        // Run the scene choreography + capture
-        await scene.run(ctx)
-        if (scene.grabsFrames) continue
-
-        // Stop recorder and save WebM
-        const webmPath = join(webmDir, `${scene.name}.webm`)
-        await recorder.stop(page, webmPath)
-
-        // Encode WebM to MP4
-        console.log(`\nEncoding ${scene.name}...`)
-        const result = encodeScene(scene.name, webmPath, target.out, duration, fps)
-        console.log(`  MP4: ${result.mp4}`)
-        console.log(`  Fast: ${result.fast}`)
-
-        // Clean up intermediate WebM
-        try { unlinkSync(webmPath) } catch {}
-      }
+        if (target.completed !== undefined) writeFileSync(target.completed, target.input, { flag: 'wx' })
       } catch (err) {
         // One bad site must not cost the whole session; the caller sees which failed.
         if (targets.length === 1) throw err
-        failed.push(target.input)
-        console.error(`\nSite failed: ${target.input}\n${String(err).slice(0, 400)}`)
+        failed.push(site)
+        console.error(`\nSite failed: ${site}\n${String(err).slice(0, 400)}`)
       }
     }
 
-    console.log('\n\nAll scenes recorded and encoded!')
+    if (!failed.length) console.log('\n\nAll scenes recorded and encoded!')
     console.log(`Output: ${targets.length > 1 ? targets.length + ' sites' : outputDir}`)
     if (failed.length) {
       console.error(`Failed sites (${failed.length}): ${failed.join(', ')}`)

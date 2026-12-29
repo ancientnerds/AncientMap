@@ -2,6 +2,17 @@
  * Shared search utilities used by both the globe (App.tsx) and standalone search page.
  */
 
+import type { SiteData } from '../data/sites'
+import type { SourceLoads } from '../services/SourceLoader'
+import { isSiteInEmpirePolygons, type EmpirePolygonData } from './geometry'
+
+export const MAX_DISPLAYED_RESULTS = 100
+
+/** Reviewed Radar publications are managed by watchRadar, outside the bulk source queue. */
+export function needsGlobeSourceLoad(id: string, loads: SourceLoads): boolean {
+  return id !== 'lyra' && loads[id] !== 'loaded' && loads[id] !== 'loading'
+}
+
 /** Normalize string for search: lowercase + remove diacritics */
 export const normalizeForSearch = (str: string): string =>
   str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -56,8 +67,10 @@ export const TYPO_SIMILARITY = 0.4
 /** A shorter word has too few trigrams to tell a typo from another word. */
 export const TYPO_MIN_LENGTH = 4
 
-/** Get approximate year from period string for filtering */
-export function periodToYear(period: string): number {
+export const DEFAULT_AGE_RANGE: [number, number] = [-5000, 1500]
+
+/** Approximate year for a known band. An unknown period has no date. */
+export function periodToYear(period: string): number | null {
   switch (period) {
     case '< 4500 BC': return -5000
     case '4500 - 3000 BC': return -3750
@@ -68,8 +81,61 @@ export function periodToYear(period: string): number {
     case '500 - 1000 AD': return 750
     case '1000 - 1500 AD': return 1250
     case '1500+ AD': return 1750
-    default: return 0
+    default: return null
   }
+}
+
+export function siteYear(site: Pick<SiteData, 'periodStart' | 'period'>): number | null {
+  return site.periodStart ?? periodToYear(site.period)
+}
+
+export function filterSitesByAge(sites: SiteData[], [min, max]: [number, number]): SiteData[] {
+  if (min <= DEFAULT_AGE_RANGE[0] && max >= DEFAULT_AGE_RANGE[1]) return sites
+  return sites.filter(site => {
+    const year = siteYear(site)
+    return year !== null && year >= min && year <= max
+  })
+}
+
+/** Keep the loaded boundary while the global timeline temporarily hides an empire. */
+export function retainSelectedEmpires(
+  polygons: Map<string, EmpirePolygonData>, selected: Set<string>,
+): Map<string, EmpirePolygonData> {
+  let retained = polygons
+  for (const [key, polygon] of polygons) {
+    if (selected.has(polygon.empireId)) continue
+    if (retained === polygons) retained = new Map(polygons)
+    retained.delete(key)
+  }
+  return retained
+}
+
+/** A site must have existed by the displayed year of an empire containing it. */
+export function filterSitesByEmpires(
+  sites: SiteData[],
+  visibleEmpireIds: Set<string>,
+  empireSliderYears: Record<string, number>,
+  empirePolygons: Map<string, EmpirePolygonData>,
+): SiteData[] {
+  const active: EmpirePolygonData[] = []
+  for (const id of visibleEmpireIds) {
+    const year = empireSliderYears[id]
+    if (year === undefined) continue
+    const polygon = empirePolygons.get(`${id}:${year}`)
+    if (polygon) active.push(polygon)
+  }
+  if (!active.length) return sites
+  return sites.filter(site => {
+    const year = siteYear(site)
+    return year !== null && active.some(empire =>
+      year <= empire.year && isSiteInEmpirePolygons(site.coordinates, [empire]))
+  })
+}
+
+/** A disabled source may leave its choices in the selection. Compare the visible options by name. */
+export function isSelectionFiltered(selected: string[], choices: string[]): boolean {
+  const enabled = new Set(selected)
+  return choices.some(choice => !enabled.has(choice))
 }
 
 /** Extract country from location string (last part after comma, or whole string) */

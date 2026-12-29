@@ -14,7 +14,7 @@ import PageStatsBar from './layout/PageStatsBar'
 import { config } from '../config'
 import { formatCoord } from '../utils/formatters'
 import { SiteBadges, CountryFlag, CopyButton } from './metadata'
-import { ApproveModal, MergeModal } from './RadarReviewModals'
+import { ApproveModal, MergeModal, type NearbyAnSite } from './RadarReviewModals'
 import type { SiteData } from '../data/sites'
 
 interface Evidence {
@@ -128,10 +128,10 @@ function locationLabel(p: Proposal): string {
   return 'no coordinates — you place the pin'
 }
 
-function nearestTraceHit(p: Proposal): { site_id: string; name: string; distance_km: number } | null {
+function nearestTraceHit(p: Proposal): NearbyAnSite | null {
   if (!p.an_site_id) return null
   const hit = p.dedup_trace.find(t => t.site_id === p.an_site_id)
-  return { site_id: p.an_site_id, name: hit?.site ?? 'curated site', distance_km: hit?.distance_m != null ? Math.round(hit.distance_m / 100) / 10 : 0 }
+  return { site_id: p.an_site_id, name: hit?.site ?? 'curated site', distance_km: hit?.distance_m != null ? Math.round(hit.distance_m / 100) / 10 : null }
 }
 
 function toSiteData(p: Proposal): SiteData {
@@ -234,7 +234,7 @@ function ProposalCard({ p, all, canReview, onViewSite, onApprove, onMerge, onSam
       {p.status === 'needs_decision' && nearest && (
         <div className="lyra-discovery-nearby-an">
           Possible duplicate of <strong>{nearest.name}</strong>
-          {nearest.distance_km > 0 && <> ({nearest.distance_km} km away)</>} — decide below.
+          {nearest.distance_km != null && <> ({nearest.distance_km} km away)</>} — decide below.
         </div>
       )}
       {p.status === 'have_it' && nearest && (
@@ -353,10 +353,10 @@ function ProposalCard({ p, all, canReview, onViewSite, onApprove, onMerge, onSam
       {showApprove && (
         <ApproveModal
           item={{
-            display_name: p.name, lat: p.lat, lon: p.lon, country: p.country, site_type: p.site_type,
-            period_start: p.period_start, period_end: p.period_end, description: p.description,
+            id: p.id, display_name: p.name, lat: p.lat, lon: p.lon, country: p.country, site_type: p.site_type,
+            period_name: p.period_name, period_start: p.period_start, period_end: p.period_end, description: p.description,
             nearby_an_site: nearest,
-          } as never}
+          }}
           onSubmit={(overrides) => onApprove(p.id, overrides)}
           onClose={() => setShowApprove(false)}
         />
@@ -380,7 +380,7 @@ export default function ProposalsReview({ token, isFounder, onViewSite, onNaviga
   columnCount: number
 }) {
   const [status, setStatus] = useState<ProposalStatus>('review')
-  const [cases, setCases] = useState<ReviewCase[]>([])
+  const [cases, setCases] = useState<ReviewCase[] | null>(null)
   const [selected, select] = useState('')
   const [search, setSearch] = useState('')
   const [limit, setLimit] = useState(50)
@@ -389,21 +389,28 @@ export default function ProposalsReview({ token, isFounder, onViewSite, onNaviga
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const headers = useCallback(() => ({ Authorization: 'Bearer ' + token }), [token])
-  const matches = useMemo(() => filterReviews(cases, status, search), [cases, status, search])
-  const lookup = useMemo(() => new Map(cases.map(c => [c.id, c])), [cases])
+  const matches = useMemo(() => cases ? filterReviews(cases, status, search) : [], [cases, status, search])
+  const lookup = useMemo(() => new Map(cases?.map(c => [c.id, c])), [cases])
   const active = lookup.get(selected)
 
   useEffect(() => {
     if (!token || !isFounder) return
     const request = new AbortController()
     setLoading(true)
+    if (selected) setDetail(undefined)
+    else setCases(null)
     const path = selected ? '/proposals/' + selected : '/radar/review-index'
     fetch(config.api.baseUrl + path, { headers: headers(), signal: request.signal, cache: 'no-store' })
       .then(r => { if (!r.ok) throw new Error('Review unavailable (' + r.status + ')'); return r.json() })
       .then(d => {
         if (request.signal.aborted) return
-        if (selected) setDetail(d)
-        else setCases(d.items)
+        if (selected) {
+          if (d?.id !== selected) throw new Error('Review case unavailable')
+          setDetail(d)
+        } else {
+          if (!Array.isArray(d?.items)) throw new Error('Review queue unavailable')
+          setCases(d.items)
+        }
       })
       .catch(e => { if (!request.signal.aborted) setError(e.message) })
       .finally(() => { if (!request.signal.aborted) setLoading(false) })
@@ -443,7 +450,7 @@ export default function ProposalsReview({ token, isFounder, onViewSite, onNaviga
     <div className="proposals-review">
       {error && <div role="alert" className="news-page-error">{error}</div>}
       {loading && <div role="status" className="news-page-loading">Loading…</div>}
-      {active ? <>
+      {active && cases ? <>
         <button className="news-page-chip" onClick={() => { select(''); setError('') }}>← Queue</button>
         {active.conflict && <p role="status">Location disputed. Verify the country and coordinates before approval.</p>}
         {active.related.length > 0 && <div className="lyra-discoveries-filter-chips">
@@ -457,7 +464,7 @@ export default function ProposalsReview({ token, isFounder, onViewSite, onNaviga
           onMerge={(id, site) => post(id + '/merge/' + site)}
           onSameAs={(id, other) => post(id + '/same-as/' + other, undefined, other)}
           onReject={async id => { await post(id + '/reject') }} />}
-      </> : <>
+      </> : cases && <>
         <div className="lyra-discoveries-filter-chips">
           {STATUS_CHIPS.map(([val, title]) => (
             <button key={val} className={'news-page-chip' + (status === val ? ' active' : '')}

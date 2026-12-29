@@ -7,46 +7,68 @@ import { SearchFilters } from '../components/SearchFilters'
 import { SitePopupOverlay } from '../components/SitePopupOverlay'
 import FeedbackPrompt from '../components/FeedbackPrompt'
 import { MIN_API_QUERY, MIN_LOCAL_PREVIEW, useSiteSearch, type SourceInfo } from '../hooks/useSiteSearch'
-import { extractCountry } from '../utils/searchUtils'
-import { SiteData, fetchSites, getCurrentSites, addSourceSites, getSourceColor, getDefaultEnabledSourceIds, resolvePeriod } from '../data/sites'
-import { DataStore } from '../data/DataStore'
-import { SourceLoader } from '../services/SourceLoader'
+import { DEFAULT_AGE_RANGE, extractCountry, isSelectionFiltered } from '../utils/searchUtils'
+import { SiteData, fetchSites, getCurrentSites, addSourceSites, getSourceColor, getDefaultEnabledSourceIds } from '../data/sites'
+import { parseApiSites } from '../data/apiSites'
+import { DataStore, DEFAULT_SOURCE_PRIORITY } from '../data/DataStore'
+import { SourceLoader, type SourceLoads } from '../services/SourceLoader'
 import { config } from '../config'
 import { apiDetailToSiteData } from '../utils/siteApi'
 import type { SourceMeta } from '../types/data'
 import '../styles/search-page.css'
 
+const RANDOM_PAGE_SIZE = 50
+type Failure = { error: string }
+type RandomDraw = 'idle' | 'loading' | Failure | { pool: SiteData[]; visible: number }
+
+function reason(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+// A new source adds choices by default. Keep the visitor's exclusions.
+function useSelection(choices: string[]) {
+  const [excluded, setExcluded] = useState<Set<string>>(() => new Set())
+  const selected = useMemo(() => choices.filter(choice => !excluded.has(choice)), [choices, excluded])
+  const change = (next: string[]) => {
+    const enabled = new Set(next)
+    setExcluded(new Set(choices.filter(choice => !enabled.has(choice))))
+  }
+  return [selected, change] as const
+}
+
 export default function SearchPage() {
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [sites, setSites] = useState<SiteData[]>([])
-  const [categories, setCategories] = useState<string[]>([])
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([])
-  const [countries, setCountries] = useState<string[]>([])
-  const [selectedCountries, setSelectedCountries] = useState<string[]>([])
+  const categories = useMemo(() => [...new Set(sites.map(s => s.category).filter(Boolean))].sort(), [sites])
+  const countries = useMemo(() => [...new Set(sites.map(s => extractCountry(s.location)).filter(c => c !== 'Unknown'))].sort(), [sites])
+  const [selectedCategories, setSelectedCategories] = useSelection(categories)
+  const [selectedCountries, setSelectedCountries] = useSelection(countries)
   const [selectedSources, setSelectedSources] = useState<string[]>([])
-  const [ageRange, setAgeRange] = useState<[number, number]>([-5000, 1500])
+  const [ageRange, setAgeRange] = useState<[number, number]>(DEFAULT_AGE_RANGE)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [selectedSite, setSelectedSite] = useState<SiteData | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
+  const [detailError, setDetailError] = useState<string | null>(null)
+  const [startup, setStartup] = useState<'loading' | 'ready' | Failure>('loading')
+  const isLoading = startup !== 'ready'
   const [loadingProgress, setLoadingProgress] = useState(5)
 
   const [sourcesMeta, setSourcesMeta] = useState<Record<string, SourceMeta>>({})
-  const [loadedSourceIds, setLoadedSourceIds] = useState<Set<string>>(new Set())
-  const [loadingSources, setLoadingSources] = useState<Set<string>>(new Set())
+  const [sourceLoads, setSourceLoads] = useState<SourceLoads>({})
   const [searchAllSources, setSearchAllSources] = useState(false)
-  const [randomSites, setRandomSites] = useState<SiteData[]>([])
-  const randomPoolRef = useRef<SiteData[]>([])
-  const [randomVisible, setRandomVisible] = useState(0)
-  const [randomLoading, setRandomLoading] = useState(false)
+  const [draw, setDraw] = useState<RandomDraw>('idle')
+  const randomSites = typeof draw === 'object' && 'pool' in draw ? draw.pool.slice(0, draw.visible) : []
+  // Typing, clearing or picking another card/draw supersedes the pending request.
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => request.current?.abort(), [])
 
-  // Crawl progress while fetching (5 → 70 while isLoading)
+  // Crawl progress while fetching (5 → 70).
   useEffect(() => {
-    if (!isLoading) return
+    if (startup !== 'loading') return
     const interval = setInterval(() => {
       setLoadingProgress(p => Math.min(p + 1, 70))
     }, 120)
     return () => clearInterval(interval)
-  }, [isLoading])
+  }, [startup])
 
   // The field is disabled while the sites load, so autoFocus on the input lands
   // on a disabled element and does nothing - the page opened with the caret
@@ -57,8 +79,10 @@ export default function SearchPage() {
 
   // Load default source on mount
   useEffect(() => {
+    let active = true
     async function loadData() {
       const data = await fetchSites()
+      if (!active) return
       setLoadingProgress(85)
       setSites(data)
 
@@ -67,21 +91,16 @@ export default function SearchPage() {
       for (const source of sources) metaMap[source.id] = source
       setSourcesMeta(metaMap)
 
-      const cats = [...new Set(data.map(s => s.category).filter(Boolean))].sort()
-      setCategories(cats)
-      setSelectedCategories(cats)
-
-      const ctry = [...new Set(data.map(s => extractCountry(s.location)).filter(c => c !== 'Unknown'))].sort()
-      setCountries(ctry)
-      setSelectedCountries(ctry)
-
       const defaultIds = getDefaultEnabledSourceIds()
       setSelectedSources(defaultIds)
-      setLoadedSourceIds(new Set(defaultIds))
+      setSourceLoads(Object.fromEntries(defaultIds.map(id => [id, 'loaded' as const])))
       setLoadingProgress(100)
-      setIsLoading(false)
+      setStartup('ready')
     }
-    loadData()
+    loadData().catch(error => {
+      if (active) setStartup({ error: reason(error) })
+    })
+    return () => { active = false }
   }, [])
 
   const sources: SourceInfo[] = useMemo(() => {
@@ -93,7 +112,7 @@ export default function SearchPage() {
         color: meta?.color || getSourceColor(sourceId),
         count: meta.recordCount || 0,
         primary: meta?.isPrimary,
-        priority: meta?.priority ?? 999,
+        priority: meta?.priority ?? DEFAULT_SOURCE_PRIORITY,
       })
     }
     return result.sort((a, b) => {
@@ -108,44 +127,26 @@ export default function SearchPage() {
     return map
   }, [sources])
 
-  const handleLoadSources = useCallback((sourceIdsToLoad: string[]) => {
-    const toLoad = sourceIdsToLoad.filter(id => !loadedSourceIds.has(id) && !loadingSources.has(id))
+  const handleSourceChange = useCallback((newSources: string[]) => {
+    setSelectedSources(newSources)
+    const toLoad = newSources.filter(id => sourceLoads[id] !== 'loaded' && sourceLoads[id] !== 'loading')
     if (toLoad.length === 0) return
-    setLoadingSources(prev => { const next = new Set(prev); toLoad.forEach(id => next.add(id)); return next })
+    setSourceLoads(prev => ({ ...prev, ...Object.fromEntries(toLoad.map(id => [id, 'loading' as const])) }))
     SourceLoader.loadSources(toLoad, {
       onSourceLoaded: (sourceId, loadedSites) => {
         addSourceSites(sourceId, loadedSites)
-        setLoadedSourceIds(prev => new Set([...prev, sourceId]))
-        setLoadingSources(prev => { const next = new Set(prev); next.delete(sourceId); return next })
-        const allSites = getCurrentSites()
-        setSites(allSites)
-        const newCats = [...new Set(allSites.map(s => s.category).filter(Boolean))].sort()
-        setCategories(newCats)
-        setSelectedCategories(prev => { const missing = newCats.filter(c => !prev.includes(c)); return missing.length > 0 ? [...prev, ...missing] : prev })
-        const newCtry = [...new Set(allSites.map(s => extractCountry(s.location)).filter(c => c !== 'Unknown'))].sort()
-        setCountries(newCtry)
-        setSelectedCountries(prev => { const missing = newCtry.filter(c => !prev.includes(c)); return missing.length > 0 ? [...prev, ...missing] : prev })
+        setSourceLoads(prev => ({ ...prev, [sourceId]: 'loaded' }))
+        setSites(getCurrentSites())
       },
-      onSourceError: (sourceId) => {
-        setLoadingSources(prev => { const next = new Set(prev); next.delete(sourceId); return next })
+      onSourceError: (sourceId, error) => {
+        setSourceLoads(prev => ({ ...prev, [sourceId]: { error } }))
       },
     })
-  }, [loadedSourceIds, loadingSources])
-
-  const handleSourceChange = useCallback((newSources: string[]) => {
-    setSelectedSources(newSources)
-    const unloaded = newSources.filter(id => !loadedSourceIds.has(id) && !loadingSources.has(id))
-    if (unloaded.length > 0) handleLoadSources(unloaded)
-  }, [loadedSourceIds, loadingSources, handleLoadSources])
-
-  const categoriesFromActiveSources = useMemo(() => {
-    const activeSites = sites.filter(s => selectedSources.includes(s.sourceId))
-    return [...new Set(activeSites.map(s => s.category).filter(Boolean))].sort()
-  }, [sites, selectedSources])
+  }, [sourceLoads])
 
   const search = useSiteSearch({
     sites, sourceNameMap, selectedSources, selectedCategories,
-    allCategories: categoriesFromActiveSources, selectedCountries,
+    allCategories: categories, selectedCountries,
     allCountries: countries, ageRange, searchAllSources, applyFiltersToSearch: true,
     detailsReady: true, // fetchSites() loads the full payload
     quickLocalSearch: true,
@@ -171,39 +172,40 @@ export default function SearchPage() {
     if (!next) search.dismissAutoAllSources()
   }, [allSourcesActive, search.dismissAutoAllSources])
 
-  // Card click — show popup overlay
+  const resetResults = useCallback(() => {
+    request.current?.abort()
+    setDetailError(null)
+    setDraw('idle')
+  }, [])
+
+  // A downloaded site can still be opened offline. A withdrawal (410) must
+  // never reopen an outdated record from the bulk payload.
   const handleCardClick = useCallback(async (result: { id: string }) => {
-    let site = sitesById.get(result.id)
-    if (site) {
-      try {
-        const res = await fetch(`${config.api.baseUrl}/sites/${result.id}`)
-        if (res.ok) {
-          const detail = await res.json()
-          const apiData = apiDetailToSiteData(detail)
-          site = { ...site, ...apiData, title: site.title || apiData.title }
-        }
-      } catch { /* use existing */ }
-      setSelectedSite(site)
-      return
-    }
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
+    setDetailError(null)
+    const site = sitesById.get(result.id)
     try {
-      const res = await fetch(`${config.api.baseUrl}/sites/${result.id}`)
-      if (res.ok) {
-        const detail = await res.json()
-        setSelectedSite(apiDetailToSiteData(detail))
+      const res = await fetch(`${config.api.baseUrl}/sites/${result.id}`, { signal: controller.signal })
+      if (controller.signal.aborted) return
+      if (!res.ok) {
+        setDetailError(`Could not load site details (HTTP ${res.status}).`)
+        if (site && res.status !== 404 && res.status !== 410) setSelectedSite(site)
+        return
       }
-    } catch { /* ignore */ }
+      const detail = apiDetailToSiteData(await res.json())
+      if (!controller.signal.aborted) setSelectedSite(site ? { ...site, ...detail, title: site.title || detail.title } : detail)
+    } catch (error) {
+      if (controller.signal.aborted) return
+      setDetailError(`Could not load site details (${reason(error)}).`)
+      if (site) setSelectedSite(site)
+    }
   }, [sitesById])
 
   // Keep the current cards mounted while the next keystroke is debouncing.
   const resultCards = useMemo(() => search.searchResults.map(result => {
-    const site: SiteData = sitesById.get(result.id) || {
-      id: result.id, title: result.title, location: result.location || '',
-      category: result.category || 'Unknown', period: result.period || 'Unknown',
-      periodStart: result.periodStart, description: result.description || '',
-      cardDescription: result.cardDescription,
-      image: result.image, sourceId: result.sourceId || '', coordinates: result.coordinates || [0, 0],
-    }
+    const site = sitesById.get(result.id) || result
     return (
       <SiteCard
         key={result.id}
@@ -220,40 +222,27 @@ export default function SearchPage() {
   const doShuffle = useCallback((allSites: SiteData[]) => {
     const pool = allSites.filter(s => selectedSources.includes(s.sourceId))
     const shuffled = [...pool].sort(() => Math.random() - 0.5)
-    randomPoolRef.current = shuffled
-    setRandomSites(shuffled.slice(0, 50))
-    setRandomVisible(50)
+    setDraw({ pool: shuffled, visible: RANDOM_PAGE_SIZE })
   }, [selectedSources])
 
   const fetchApiRandom = useCallback(async () => {
-    setRandomLoading(true)
+    const controller = new AbortController()
+    request.current = controller
+    setDraw('loading')
     try {
-      const res = await fetch(`${config.api.baseUrl}/sites/random?limit=200`)
-      if (!res.ok) return
-      const data = await res.json()
-      const parsed: SiteData[] = (data.sites || []).map((s: { id: string; n: string; la: number; lo: number; s: string; t?: string; p?: number; pn?: string; d?: string; cd?: string; c?: string; u?: string }) => ({
-        id: s.id,
-        title: s.n,
-        coordinates: [s.lo, s.la] as [number, number],
-        category: s.t || 'Unknown',
-        period: resolvePeriod(s.pn, s.p),
-        periodStart: s.p ?? null,
-        location: s.c || '',
-        description: s.d || '',
-        cardDescription: s.cd,
-        sourceId: s.s,
-        sourceUrl: s.u,
-      }))
-      randomPoolRef.current = parsed
-      setRandomSites(parsed.slice(0, 50))
-      setRandomVisible(50)
-    } catch { /* ignore */ }
-    setRandomLoading(false)
+      const res = await fetch(`${config.api.baseUrl}/sites/random?limit=200`, { signal: controller.signal })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const pool = parseApiSites(await res.json())
+      if (!controller.signal.aborted) setDraw({ pool, visible: RANDOM_PAGE_SIZE })
+    } catch (error) {
+      if (!controller.signal.aborted) setDraw({ error: reason(error) })
+    }
   }, [])
 
   const handleRandom = useCallback(() => {
     if (isLoading) return
     search.setSearchQuery('')
+    resetResults()
 
     if (allSourcesActive) {
       fetchApiRandom()
@@ -261,7 +250,7 @@ export default function SearchPage() {
     }
 
     doShuffle(sites)
-  }, [sites, search, allSourcesActive, isLoading, doShuffle, fetchApiRandom])
+  }, [sites, search, allSourcesActive, isLoading, doShuffle, fetchApiRandom, resetResults])
 
   // /search.html?random — the homepage portal (LandingLive.tsx) opens the page
   // on a random draw, because an empty search bar is a view of nothing. The
@@ -273,16 +262,10 @@ export default function SearchPage() {
     doShuffle(sites)
   }, [isLoading, sites, doShuffle])
 
-  const handleLoadMoreRandom = useCallback(() => {
-    const next = randomVisible + 50
-    setRandomSites(randomPoolRef.current.slice(0, next))
-    setRandomVisible(next)
-  }, [randomVisible])
-
   const hasActiveFilters = selectedSources.length !== sources.length ||
-    selectedCategories.length !== categories.length ||
-    selectedCountries.length !== countries.length ||
-    ageRange[0] !== -5000 || ageRange[1] !== 1500
+    isSelectionFiltered(selectedCategories, categories) ||
+    isSelectionFiltered(selectedCountries, countries) ||
+    ageRange[0] !== DEFAULT_AGE_RANGE[0] || ageRange[1] !== DEFAULT_AGE_RANGE[1]
 
   return (
     <div className="search-page">
@@ -301,15 +284,15 @@ export default function SearchPage() {
               type="text"
               className="search-bar-input"
               aria-label="Search archaeological sites"
-              placeholder={isLoading ? 'Loading sites...' : 'Search archaeological sites...'}
+              placeholder={typeof startup === 'object' ? 'Search unavailable' : isLoading ? 'Loading sites...' : 'Search archaeological sites...'}
               value={search.searchQuery}
-              onChange={e => { search.setSearchQuery(e.target.value); if (randomSites.length) { setRandomSites([]); randomPoolRef.current = []; setRandomVisible(0) } }}
+              onChange={e => { search.setSearchQuery(e.target.value); resetResults() }}
               disabled={isLoading}
             />
-            {(search.searchQuery || randomSites.length > 0) && (
+            {(search.searchQuery || draw !== 'idle') && (
               <button
                 className="search-bar-clear"
-                onClick={() => { search.setSearchQuery(''); setRandomSites([]); randomPoolRef.current = []; setRandomVisible(0); searchInputRef.current?.focus() }}
+                onClick={() => { search.setSearchQuery(''); resetResults(); searchInputRef.current?.focus() }}
                 title="Clear search"
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -351,7 +334,7 @@ export default function SearchPage() {
       </div>
 
       <div className="search-page-content">
-        {!search.searchQuery.trim() && randomSites.length === 0 && <LocalBookmarks />}
+        {!search.searchQuery.trim() && draw === 'idle' && <LocalBookmarks />}
         {filtersOpen && (
           <div className="search-filters-panel">
             <SearchFilters
@@ -359,9 +342,24 @@ export default function SearchPage() {
               categories={categories} selectedCategories={selectedCategories} onCategoryChange={setSelectedCategories}
               countries={countries} selectedCountries={selectedCountries} onCountryChange={setSelectedCountries}
               ageRange={ageRange} onAgeRangeChange={setAgeRange}
-              loadedSourceIds={loadedSourceIds} loadingSources={loadingSources}
+              loadedSourceIds={new Set(Object.keys(sourceLoads).filter(id => sourceLoads[id] === 'loaded'))}
+              loadingSources={new Set(Object.keys(sourceLoads).filter(id => sourceLoads[id] === 'loading'))}
             />
           </div>
+        )}
+
+        {typeof startup === 'object' && (
+          <div className="search-results-count" role="alert">Search unavailable ({startup.error}). Reload the page.</div>
+        )}
+        {selectedSources.map(id => {
+          const load = sourceLoads[id]
+          return typeof load === 'object' && (
+            <div className="search-results-count" role="alert" key={id}>Could not load {sourceNameMap[id] || id} ({load.error}).</div>
+          )
+        })}
+        {detailError && <div className="search-results-count" role="alert">{detailError}</div>}
+        {typeof draw === 'object' && 'error' in draw && (
+          <div className="search-results-count" role="alert">Could not load random sites ({draw.error}). Try again.</div>
         )}
 
         {showResults && (
@@ -372,7 +370,7 @@ export default function SearchPage() {
           </div>
         )}
 
-        {!showResults && !isLoading && randomSites.length === 0 && (
+        {!showResults && !isLoading && draw === 'idle' && (
           <div className="search-prompt">
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" opacity="0.3">
               <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -381,13 +379,13 @@ export default function SearchPage() {
           </div>
         )}
 
-        {isLoading && (
+        {startup === 'loading' && (
           <div className="search-loading-wrap">
             <NervLoadingBar label="LOADING" sublabel="FETCHING ARCHAEOLOGICAL SITES" progress={loadingProgress} />
           </div>
         )}
 
-        {randomLoading && (
+        {draw === 'loading' && (
           <div className="search-loading-wrap">
             <NervLoadingBar label="RANDOM" sublabel="FETCHING SITES" />
           </div>
@@ -397,7 +395,7 @@ export default function SearchPage() {
           <div className="search-card-grid">{resultCards}</div>
         )}
 
-        {!showResults && randomSites.length > 0 && (
+        {!showResults && typeof draw === 'object' && 'pool' in draw && (
           <>
             <div className="search-results-count">
               <span>{randomSites.length} random sites</span>
@@ -415,10 +413,10 @@ export default function SearchPage() {
                 />
               ))}
             </div>
-            {randomVisible < randomPoolRef.current.length && (
+            {draw.visible < draw.pool.length && (
               <div className="search-load-more">
-                <button className="news-page-chip" onClick={handleLoadMoreRandom}>
-                  Load 50 more
+                <button className="news-page-chip" onClick={() => setDraw({ ...draw, visible: draw.visible + RANDOM_PAGE_SIZE })}>
+                  Load {RANDOM_PAGE_SIZE} more
                 </button>
               </div>
             )}

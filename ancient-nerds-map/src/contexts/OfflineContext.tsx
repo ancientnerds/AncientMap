@@ -11,6 +11,7 @@ import { OfflineFetch } from '../services/OfflineFetch'
 import { OfflineStorage, type QueuedContribution } from '../services/OfflineStorage'
 import { VectorLayerCache } from '../services/VectorLayerCache'
 import { BasemapCache } from '../services/BasemapCache'
+import { EmpireCache } from '../services/EmpireCache'
 
 interface OfflineContextValue {
   isOffline: boolean
@@ -61,10 +62,11 @@ export function OfflineProvider({ children }: OfflineProviderProps) {
   const refreshCacheState = useCallback(async () => {
     try {
       const state = await OfflineStorage.getDownloadState()
-      // Basemap items (satellite) and layers: only downloads whose every file is in the cache
-      const [basemapItems, layerIds] = await Promise.all([
+      // Older download records can outlive the cached files.
+      const [basemapItems, layerIds, empireIds] = await Promise.all([
         BasemapCache.getCachedItems(state),
         VectorLayerCache.getCachedLayers(state),
+        EmpireCache.getCachedEmpires(state),
       ])
 
       // Extract cached source IDs
@@ -75,8 +77,7 @@ export function OfflineProvider({ children }: OfflineProviderProps) {
       )
       setCachedSourceIds(sourceIds)
 
-      // Extract cached empire IDs
-      setCachedEmpireIds(new Set(state.empires || []))
+      setCachedEmpireIds(new Set(empireIds))
 
       // Extract cached basemap qualities
       setCachedBasemapQualities(new Set(state.basemapQualities || []))

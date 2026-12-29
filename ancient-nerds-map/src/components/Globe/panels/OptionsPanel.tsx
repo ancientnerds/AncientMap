@@ -5,6 +5,7 @@
 
 import { forwardRef } from 'react'
 import { FpsDisplay } from './FpsDisplay'
+import { getConnectorsLedClass } from '../../../hooks/useConnectorStatus'
 import type { StatusSummary } from '../../../types/connectors'
 
 interface OptionsPanelProps {
@@ -91,15 +92,6 @@ export const OptionsPanel = forwardRef<HTMLDivElement, OptionsPanelProps>(({
   connectorsStatus,
   onConnectorsClick
 }, fpsRef) => {
-  // Determine LED class for connectors
-  const getConnectorsLedClass = () => {
-    if (!connectorsStatus || connectorsStatus.total === 0) return 'unknown'
-    if (connectorsStatus.error === connectorsStatus.total) return 'error'
-    if (connectorsStatus.ok === connectorsStatus.total) return 'connected'
-    if (connectorsStatus.error > 0 || connectorsStatus.warning > 0) return 'warning'
-    if (connectorsStatus.unknown === connectorsStatus.total) return 'unknown'
-    return 'connected'
-  }
   return (
     <div className="info-panel-top-right">
       <FpsDisplay
@@ -265,7 +257,7 @@ export const OptionsPanel = forwardRef<HTMLDivElement, OptionsPanelProps>(({
             onClick={onConnectorsClick}
             title={`Connectors: ${connectorsStatus.ok}/${connectorsStatus.total} online. Click for details.`}
           >
-            <span className={`connectors-led ${getConnectorsLedClass()}`} />
+            <span className={`connectors-led ${getConnectorsLedClass(connectorsStatus)}`} />
             <span>Connectors</span>
           </div>
         )}

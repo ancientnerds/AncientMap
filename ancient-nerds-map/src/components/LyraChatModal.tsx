@@ -2,7 +2,7 @@
  * LyraChatModal — Chat with Lyra Whiskerbyte.
  *
  * Features:
- * - Admin auth gate (Bearer key + Turnstile)
+ * - Discord sign-in gate
  * - Text input with streaming responses
  * - SSE streaming with token-by-token display
  * - Conversation history (client-side)
@@ -16,7 +16,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react'
 import { pageType, track } from '../analytics'
 import { lyraLoginClick } from '../analytics/loginFunnel'
-import { getAuthToken, storeAuthToken, subscribeAuthToken } from '../contexts/authToken'
+import { clearAuthToken, getAuthToken, isAuthRejection, subscribeAuthToken } from '../contexts/authToken'
 import { discordSignInUrl } from '../utils/discordSignIn'
 import { createPortal } from 'react-dom'
 import ReactMarkdown from 'react-markdown'
@@ -29,8 +29,10 @@ import { formatRelativeDate } from '../utils/formatters'
 import PageHeader from './layout/PageHeader'
 import SiteResultItem from './SiteResultItem'
 import { SitePopupOverlay } from './SitePopupOverlay'
-import { apiDetailToSiteData } from '../utils/siteApi'
-import { resolvePeriod } from '../data/sites'
+import { MIN_API_QUERY } from '../hooks/useSiteSearch'
+import { fetchSiteDetail, useSiteLookup } from './lyra/useSiteLookup'
+import { readPreference, savePreference } from './lyra/preferences'
+import { copyText } from '../utils/copyText'
 import type { SiteData } from '../data/sites'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import SiteChip from './lyra/SiteChip'
@@ -46,6 +48,9 @@ import { notifyAchievements } from './AchievementToast'
 import NewsCard, { newsHighlightToCardProps } from './news/NewsCard'
 
 const LyraProfileModal = lazy(() => import('./LyraProfileModal'))
+
+// api/routes/lyra.py limits the current message and every history entry in code points.
+const MESSAGE_LIMIT = 4000
 
 interface Props {
   isOpen: boolean
@@ -73,6 +78,13 @@ function getToolIcon(s: string): string {
 
 /* ---- Conversation persistence ---- */
 const STORAGE_KEY = 'lyra_conversations'
+const PIPELINE_KEY = 'lyra_pipeline_open'
+
+async function copyWithFeedback(button: HTMLButtonElement, value: string) {
+  if (!await copyText(value)) return
+  button.classList.add('copied')
+  setTimeout(() => button.classList.remove('copied'), 2000)
+}
 
 interface StoredConversation {
   id: string
@@ -81,8 +93,10 @@ interface StoredConversation {
   messages: (Omit<LyraMessage, 'timestamp'> & { timestamp: string })[]
 }
 
-function saveConversation(id: string, title: string, messages: LyraMessage[]) {
+function saveConversation(id: string, messages: LyraMessage[]): boolean {
   const all = loadAllStored()
+  if (!all) return false
+  const title = messages.find(m => m.role === 'user')?.content.slice(0, 50) || 'New conversation'
   const serialized: StoredConversation = {
     id,
     title,
@@ -100,8 +114,8 @@ function saveConversation(id: string, title: string, messages: LyraMessage[]) {
     })),
   }
   const idx = all.findIndex(c => c.id === id)
-  if (idx >= 0) all[idx] = serialized
-  else all.unshift(serialized)
+  if (idx >= 0) all.splice(idx, 1)
+  all.unshift(serialized)
   // Keep max 50 conversations
   if (all.length > 50) all.length = 50
   try {
@@ -109,34 +123,43 @@ function saveConversation(id: string, title: string, messages: LyraMessage[]) {
   } catch {
     // Quota exceeded — drop oldest conversations and retry
     all.length = Math.min(all.length, 25)
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(all)) } catch { /* give up */ }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(all)) } catch { return false }
   }
+  return true
 }
 
-function loadConversation(id: string): LyraMessage[] {
-  const all = loadAllStored()
-  const conv = all.find(c => c.id === id)
-  if (!conv) return []
+function loadConversation(id: string): LyraMessage[] | null {
+  const conv = loadAllStored()?.find(c => c.id === id)
+  if (!conv) return null
   return conv.messages.map(m => ({ ...m, timestamp: new Date(m.timestamp) }))
 }
 
-function listConversations(): ConversationSummary[] {
-  return loadAllStored()
-    .sort((a, b) => b.updatedAt - a.updatedAt)
+function listConversations(): ConversationSummary[] | null {
+  const all = loadAllStored()
+  return all && all.sort((a, b) => b.updatedAt - a.updatedAt)
     .map(c => ({ id: c.id, title: c.title, updatedAt: c.updatedAt }))
 }
 
-function deleteConversation(id: string) {
-  const all = loadAllStored().filter(c => c.id !== id)
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(all)) } catch { /* quota */ }
+function deleteConversation(id: string): boolean {
+  const all = loadAllStored()
+  if (!all) return false
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(all.filter(c => c.id !== id)))
+    return true
+  } catch {
+    return false
+  }
 }
 
-function loadAllStored(): StoredConversation[] {
+// An unreadable history must never be replaced with a new empty list.
+function loadAllStored(): StoredConversation[] | null {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
-  } catch {
-    return []
-  }
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw === null) return []
+    const all = JSON.parse(raw)
+    if (Array.isArray(all) && all.every(c => typeof c?.id === 'string' && Array.isArray(c.messages))) return all
+  } catch { /* Storage is blocked or unreadable. */ }
+  return null
 }
 
 /* ---- Custom URL sanitizer — allow Lyra's custom protocols ---- */
@@ -301,13 +324,26 @@ export default function LyraChatModal({
   const [selectedSite, setSelectedSite] = useState<SiteData | null>(null)
   const [showDossier, setShowDossier] = useState(false)
   const [conversationId, setConversationId] = useState<string>(() => crypto.randomUUID())
-  const [conversations, setConversations] = useState<ConversationSummary[]>(() => listConversations())
+  const [conversations, setConversations] = useState(listConversations)
+  const [historyError, setHistoryError] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [panel, setPanel] = useState<'pipeline' | 'search' | null>(() =>
+    readPreference(PIPELINE_KEY, true) ? 'pipeline' : null)
+  const searchOpen = panel === 'search'
+  const pipelineOpen = panel === 'pipeline'
   const [searchQuery, setSearchQuery] = useState('')
-  const [searchResults, setSearchResults] = useState<SiteData[]>([])
-  const [searchLoading, setSearchLoading] = useState(false)
-  const [pipelineOpen, setPipelineOpen] = useState(() => localStorage.getItem('lyra_pipeline_open') !== 'false')
+  const search = useSiteLookup(searchQuery, MIN_API_QUERY, 30)
+  const [detailError, setDetailError] = useState(false)
+  const detailRequest = useRef<AbortController | null>(null)
+  useEffect(() => {
+    setDetailError(false)
+    return () => detailRequest.current?.abort()
+  }, [searchQuery])
+  const openPanel = useCallback((next: typeof panel) => {
+    setPanel(next)
+    if (next !== 'search') setSearchQuery('')
+    savePreference(PIPELINE_KEY, next === 'pipeline')
+  }, [])
   const [viewingPipelineFor, setViewingPipelineFor] = useState<string | null>(null)
 
   // Auth state — Discord OAuth token from localStorage.
@@ -320,6 +356,7 @@ export default function LyraChatModal({
   // state is read once and never re-read.
   const [authToken, setAuthToken] = useState<string | null>(() => getAuthToken())
   const [userCredits, setUserCredits] = useState<number | null>(null)
+  const creditsUpdated = useRef(false)
   const [isUnlimited, setIsUnlimited] = useState(false)
   const [totalDiscoveries, setTotalDiscoveries] = useState(() => getDiscoveryCount())
   const [chatStreak, setChatStreak] = useState<number>(0)
@@ -343,8 +380,6 @@ export default function LyraChatModal({
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const abortRef = useRef<AbortController | null>(null)
-  const searchAbortRef = useRef<AbortController | null>(null)
-  const searchDebounceRef = useRef<ReturnType<typeof setTimeout>>(undefined)
   const lastUserMsgRef = useRef<string>('')
   // U1: Batch thinking token updates — accumulate in ref, flush every 100ms
   // (prevents 50-100 re-renders/sec during Ollama streaming)
@@ -354,12 +389,9 @@ export default function LyraChatModal({
   const userScrolledUpRef = useRef(false)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
 
-  // Abort in-flight SSE stream + search on unmount
+  // Cancel pending thinking updates on unmount.
   useEffect(() => {
     return () => {
-      abortRef.current?.abort()
-      searchAbortRef.current?.abort()
-      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
       if (thinkingBufferRef.current.timer) clearTimeout(thinkingBufferRef.current.timer)
     }
   }, [])
@@ -431,12 +463,7 @@ export default function LyraChatModal({
             <button
               className="lyra-inline-coord-copy"
               title="Copy coordinates"
-              onClick={(e) => {
-                const btn = e.currentTarget
-                navigator.clipboard.writeText(`${lat}, ${lon}`).catch(() => {})
-                btn.classList.add('copied')
-                setTimeout(() => btn.classList.remove('copied'), 2000)
-              }}
+              onClick={e => copyWithFeedback(e.currentTarget, `${lat}, ${lon}`)}
             >
               <svg className="lyra-inline-coord-copy-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
@@ -548,91 +575,48 @@ export default function LyraChatModal({
 
   // Fetch credits when using Discord auth
   useEffect(() => {
+    creditsUpdated.current = false
+    setUserCredits(null)
+    setIsUnlimited(false)
+    setChatStreak(0)
     if (!authToken) return
+    const controller = new AbortController()
     fetch(`${config.api.baseUrl}/auth/me`, {
       headers: { 'Authorization': `Bearer ${authToken}` },
+      signal: controller.signal,
     })
       .then(r => {
+        if (controller.signal.aborted) return
         if (r.ok) return r.json()
         // Only 401/403 are a verdict on the token. A 5xx (deploy, missing key)
         // or an offline moment says nothing: keep the token and let the next
         // visit check again — dropping it here logged the visitor out of Lyra
         // on every deploy.
-        if (r.status === 401 || r.status === 403) {
-          storeAuthToken(null)
-          setAuthToken(null)
-        }
+        if (isAuthRejection(r.status)) clearAuthToken(authToken)
         return null
       })
       .then(data => {
-        if (data) { setUserCredits(data.credits); setIsUnlimited(!!data.is_unlimited) }
+        if (data && !controller.signal.aborted) {
+          if (!creditsUpdated.current) setUserCredits(data.credits)
+          setIsUnlimited(!!data.is_unlimited)
+        }
       })
-      .catch(() => {})
+      .catch(() => { /* An unavailable balance stays unknown. */ })
+    return () => {
+      controller.abort()
+      // The chat request also carries this token. Its reply belongs to this login.
+      abortRef.current?.abort()
+    }
   }, [authToken])
 
-
-  // Debounced site search
-  useEffect(() => {
-    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
-
-    if (searchQuery.trim().length < 3) {
-      setSearchResults([])
-      setSearchLoading(false)
-      return
-    }
-
-    setSearchLoading(true)
-    searchDebounceRef.current = setTimeout(() => {
-      searchAbortRef.current?.abort()
-      const controller = new AbortController()
-      searchAbortRef.current = controller
-
-      const encoded = encodeURIComponent(searchQuery.trim())
-      fetch(`${config.api.baseUrl}/sites/search?q=${encoded}&limit=30`, { signal: controller.signal })
-        .then(res => res.json())
-        .then(data => {
-          if (controller.signal.aborted) return
-          const parsed: SiteData[] = (data.sites || []).map((s: { id: string; n: string; la: number; lo: number; s: string; t?: string; p?: number; pn?: string; d?: string; cd?: string; c?: string; u?: string }) => ({
-            id: s.id,
-            title: s.n,
-            coordinates: [s.lo, s.la] as [number, number],
-            category: s.t || 'Unknown',
-            period: resolvePeriod(s.pn, s.p),
-            periodStart: s.p ?? null,
-            location: s.c || '',
-            description: s.d || '',
-            cardDescription: s.cd,
-            sourceId: s.s,
-            sourceUrl: s.u,
-          }))
-          setSearchResults(parsed)
-          setSearchLoading(false)
-        })
-        .catch(err => {
-          if (err.name !== 'AbortError') {
-            setSearchResults([])
-            setSearchLoading(false)
-          }
-        })
-    }, 300)
-
-    return () => {
-      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current)
-    }
-  }, [searchQuery])
 
   // Close on Escape: pipeline panel → search panel → stop streaming → close modal
   useEffect(() => {
     if (!isOpen) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (pipelineOpen) {
-          setPipelineOpen(false)
-          localStorage.setItem('lyra_pipeline_open', 'false')
-        } else if (searchOpen) {
-          setSearchOpen(false)
-          setSearchQuery('')
-          setSearchResults([])
+        if (panel) {
+          openPanel(null)
         } else if (isStreaming) {
           abortRef.current?.abort()
         } else if (mode === 'modal') {
@@ -642,46 +626,44 @@ export default function LyraChatModal({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [isOpen, isStreaming, searchOpen, pipelineOpen, onClose, mode])
+  }, [isOpen, isStreaming, panel, openPanel, onClose, mode])
 
-  const clearAuth = useCallback(() => {
-    storeAuthToken(null)
-    setAuthToken(null)
-    setUserCredits(null)
-    setIsUnlimited(false)
-    setMessages([])
+  const persistChat = useCallback((id: string, chat: LyraMessage[]) => {
+    if (!chat.length) return
+    const saved = saveConversation(id, chat)
+    setHistoryError(!saved)
+    if (saved) setConversations(listConversations())
   }, [])
 
   const startNewChat = useCallback(() => {
-    // Save current conversation if non-empty
-    if (messages.length > 0) {
-      const title = messages.find(m => m.role === 'user')?.content.slice(0, 50) || 'New conversation'
-      saveConversation(conversationId, title, messages)
-    }
+    persistChat(conversationId, messages)
     setConversationId(crypto.randomUUID())
     setMessages([])
     setSidebarNews([])
     setError(null)
     setShowHistory(false)
-    setConversations(listConversations())
-  }, [messages, conversationId])
+  }, [messages, conversationId, persistChat])
 
   const loadChat = useCallback((id: string) => {
-    // Save current conversation first if non-empty
-    if (messages.length > 0) {
-      const title = messages.find(m => m.role === 'user')?.content.slice(0, 50) || 'New conversation'
-      saveConversation(conversationId, title, messages)
-    }
+    persistChat(conversationId, messages)
     const loaded = loadConversation(id)
+    if (!loaded) {
+      setHistoryError(true)
+      return
+    }
     setConversationId(id)
     setMessages(loaded)
     setSidebarNews([])
     setError(null)
     setShowHistory(false)
-  }, [messages, conversationId])
+  }, [messages, conversationId, persistChat])
 
   const handleDeleteConversation = useCallback((id: string) => {
-    deleteConversation(id)
+    if (!deleteConversation(id)) {
+      setHistoryError(true)
+      return
+    }
+    setHistoryError(false)
     setConversations(listConversations())
     // If we deleted the current conversation, start fresh
     if (id === conversationId) {
@@ -695,6 +677,11 @@ export default function LyraChatModal({
     const messageText = text || input.trim()
     if (!messageText || isStreaming) return
     if (!authToken) return
+    if (Array.from(messageText).length > MESSAGE_LIMIT) {
+      lastUserMsgRef.current = ''
+      setError(`Please shorten your question to ${MESSAGE_LIMIT} characters or fewer.`)
+      return
+    }
 
     // Check credits (unlimited users bypass)
     if (!isUnlimited && userCredits !== null && userCredits <= 0) {
@@ -731,18 +718,14 @@ export default function LyraChatModal({
     setIsStreaming(true)
     setLyraStatus(null)
 
-    // Auto-open pipeline panel on new query (respects user preference)
-    if (localStorage.getItem('lyra_pipeline_open') !== 'false') {
-      setPipelineOpen(true)
-      setSearchOpen(false)
-    }
+    // The panel choice is already reflected in state, including in private browsing.
     setViewingPipelineFor(null) // Switch to latest trace
 
     // Build request
     const history = messages
       .filter(m => !m.isStreaming)
       .slice(-10) // Q4: Match server-side cap (agent takes history[-10:])
-      .map(m => ({ role: m.role, content: m.content }))
+      .map(m => ({ role: m.role, content: Array.from(m.content).slice(0, MESSAGE_LIMIT).join('') }))
 
     const body = {
       message: messageText,
@@ -768,10 +751,12 @@ export default function LyraChatModal({
         signal: controller.signal,
       })
 
+      controller.signal.throwIfAborted()
       if (!response.ok) {
         // Handle auth errors — reset auth state
-        if (response.status === 401 || response.status === 403) {
-          clearAuth()
+        if (isAuthRejection(response.status)) {
+          clearAuthToken(authToken)
+          setMessages([])
           throw new Error('Session expired. Please re-authenticate.')
         }
         const err = await response.json().catch(() => ({ detail: 'Request failed' }))
@@ -794,6 +779,7 @@ export default function LyraChatModal({
 
       while (true) {
         const { done, value } = await reader.read()
+        controller.signal.throwIfAborted()
         if (done) break
 
         buffer += decoder.decode(value, { stream: true })
@@ -847,10 +833,10 @@ export default function LyraChatModal({
               } else if (type === 'sites' && data.sites) {
                 collectedSites = data.sites
                 const disc = addDiscoveries(data.sites.map((s: { id: string }) => s.id))
-                if (disc.newCount > 0) setTotalDiscoveries(disc.total)
+                setTotalDiscoveries(disc?.total ?? null)
                 setMessages(prev => prev.map(m =>
                   m.id === assistantId
-                    ? { ...m, sites: data.sites, discoveries: disc.newCount > 0 ? disc : undefined }
+                    ? { ...m, sites: data.sites, discoveries: disc && disc.newCount > 0 ? disc : undefined }
                     : m
                 ))
               } else if (type === 'news' && data.news) {
@@ -887,12 +873,16 @@ export default function LyraChatModal({
                 const structuredOutput = data.metadata?.structured_output ?? undefined
                 // Update credits from done event (Discord auth only)
                 if (data.metadata?.credits_remaining !== undefined) {
+                  creditsUpdated.current = true
                   setUserCredits(data.metadata.credits_remaining)
                 }
                 if (data.metadata?.chat_streak) {
                   setChatStreak(data.metadata.chat_streak)
                 }
                 setMessages(prev => {
+                  // New chat, loading history or deleting this thread can replace
+                  // the conversation before its final stream event arrives.
+                  if (!prev.some(m => m.id === assistantId)) return prev
                   const updated = prev.map(m =>
                     m.id === assistantId
                       ? {
@@ -906,10 +896,7 @@ export default function LyraChatModal({
                         }
                       : m
                   )
-                  // Auto-save conversation
-                  const title = updated.find(m => m.role === 'user')?.content.slice(0, 50) || 'New conversation'
-                  saveConversation(conversationId, title, updated)
-                  setConversations(listConversations())
+                  persistChat(conversationId, updated)
                   return updated
                 })
               } else if (type === 'achievements' && data.achievements) {
@@ -927,7 +914,7 @@ export default function LyraChatModal({
                 throw new Error(data.error || 'Stream error')
               }
             } catch (e) {
-              if (e instanceof SyntaxError) continue
+              if (e instanceof SyntaxError) throw new Error('Invalid chat response. Try again.')
               throw e
             }
           }
@@ -976,7 +963,7 @@ export default function LyraChatModal({
       setLyraStatus(null)
       setTimeout(() => inputRef.current?.focus(), 50)
     }
-  }, [input, isStreaming, authToken, userCredits, isUnlimited, messages, contextType, contextId, contextYear, onHighlightSites, clearAuth, conversationId])
+  }, [input, isStreaming, authToken, userCredits, isUnlimited, messages, contextType, contextId, contextYear, onHighlightSites, webSearchEnabled, conversationId, persistChat])
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -1010,7 +997,7 @@ export default function LyraChatModal({
               {'\uD83D\uDD25'} {chatStreak}
             </span>
           )}
-          {totalDiscoveries > 0 && (
+          {totalDiscoveries !== null && totalDiscoveries > 0 && (
             <span className="lyra-gamify-chip" title={`${totalDiscoveries} sites discovered with Lyra`}>
               {'\uD83E\uDDED'} {totalDiscoveries}
             </span>
@@ -1027,14 +1014,14 @@ export default function LyraChatModal({
               <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
             </svg>
           </button>
-          <button className={`lyra-chat-icon-btn lp-header-btn${pipelineOpen ? ' active' : ''}${messages.some(m => m.pipelineTrace) ? ' has-trace' : ''}`} onClick={() => { const next = !pipelineOpen; setPipelineOpen(next); localStorage.setItem('lyra_pipeline_open', String(next)); if (next) { setSearchOpen(false); setSearchQuery(''); setSearchResults([]) } }} title="Pipeline trace">
+          <button className={`lyra-chat-icon-btn lp-header-btn${pipelineOpen ? ' active' : ''}${messages.some(m => m.pipelineTrace) ? ' has-trace' : ''}`} onClick={() => openPanel(pipelineOpen ? null : 'pipeline')} title="Pipeline trace">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="6" r="2.5" />
               <circle cx="12" cy="18" r="2.5" />
               <line x1="6" y1="8.5" x2="12" y2="15.5" /><line x1="18" y1="8.5" x2="12" y2="15.5" />
             </svg>
           </button>
-          <button className={`lyra-chat-icon-btn${searchOpen ? ' active' : ''}`} onClick={() => { const next = !searchOpen; setSearchOpen(next); if (next) { setPipelineOpen(false); localStorage.setItem('lyra_pipeline_open', 'false') } else { setSearchQuery(''); setSearchResults([]) } }} title="Search sites">
+          <button className={`lyra-chat-icon-btn${searchOpen ? ' active' : ''}`} onClick={() => openPanel(searchOpen ? null : 'search')} title="Search sites">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
@@ -1080,7 +1067,7 @@ export default function LyraChatModal({
             {'\uD83D\uDD25'} {chatStreak}
           </span>
         )}
-        {totalDiscoveries > 0 && (
+        {totalDiscoveries !== null && totalDiscoveries > 0 && (
           <span className="lyra-gamify-chip" title={`${totalDiscoveries} sites discovered with Lyra`}>
             {'\uD83E\uDDED'} {totalDiscoveries}
           </span>
@@ -1097,14 +1084,14 @@ export default function LyraChatModal({
             <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
           </svg>
         </button>
-        <button className={`lyra-chat-icon-btn lp-header-btn${pipelineOpen ? ' active' : ''}${messages.some(m => m.pipelineTrace) ? ' has-trace' : ''}`} onClick={() => { const next = !pipelineOpen; setPipelineOpen(next); localStorage.setItem('lyra_pipeline_open', String(next)); if (next) { setSearchOpen(false); setSearchQuery(''); setSearchResults([]) } }} title="Pipeline trace">
+        <button className={`lyra-chat-icon-btn lp-header-btn${pipelineOpen ? ' active' : ''}${messages.some(m => m.pipelineTrace) ? ' has-trace' : ''}`} onClick={() => openPanel(pipelineOpen ? null : 'pipeline')} title="Pipeline trace">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="6" r="2.5" />
             <circle cx="12" cy="18" r="2.5" />
             <line x1="6" y1="8.5" x2="12" y2="15.5" /><line x1="18" y1="8.5" x2="12" y2="15.5" />
           </svg>
         </button>
-        <button className={`lyra-chat-icon-btn${searchOpen ? ' active' : ''}`} onClick={() => { const next = !searchOpen; setSearchOpen(next); if (next) { setPipelineOpen(false); localStorage.setItem('lyra_pipeline_open', 'false') } else { setSearchQuery(''); setSearchResults([]) } }} title="Search sites">
+        <button className={`lyra-chat-icon-btn${searchOpen ? ' active' : ''}`} onClick={() => openPanel(searchOpen ? null : 'search')} title="Search sites">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
@@ -1140,7 +1127,9 @@ export default function LyraChatModal({
           </button>
         </div>
         <div className="lyra-chat-history-list">
-          {conversations.length === 0 ? (
+          {conversations === null ? (
+            <div className="lyra-chat-history-empty" role="alert">Chat history unavailable.</div>
+          ) : conversations.length === 0 ? (
             <div className="lyra-chat-history-empty">No conversations yet</div>
           ) : (
             conversations.map(c => (
@@ -1300,12 +1289,7 @@ export default function LyraChatModal({
                                 <button
                                   className="lyra-chat-copy-btn"
                                   title="Copy message"
-                                  onClick={(e) => {
-                                    navigator.clipboard.writeText(msg.content).catch(() => {})
-                                    const btn = e.currentTarget
-                                    btn.classList.add('copied')
-                                    setTimeout(() => btn.classList.remove('copied'), 2000)
-                                  }}
+                                  onClick={e => copyWithFeedback(e.currentTarget, msg.content)}
                                 >
                                   <svg className="lyra-copy-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                     <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
@@ -1445,7 +1429,7 @@ export default function LyraChatModal({
                                       <button
                                         className="lp-msg-badge"
                                         title="View pipeline trace"
-                                        onClick={() => { setViewingPipelineFor(msg.id); setPipelineOpen(true); localStorage.setItem('lyra_pipeline_open', 'true'); setSearchOpen(false) }}
+                                        onClick={() => { setViewingPipelineFor(msg.id); openPanel('pipeline') }}
                                       >
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                           <circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="6" r="2.5" />
@@ -1520,23 +1504,27 @@ export default function LyraChatModal({
                       onChange={e => setSearchQuery(e.target.value)}
                       autoFocus
                     />
-                    <button className="lyra-chat-close-btn" onClick={() => { setSearchOpen(false); setSearchQuery(''); setSearchResults([]) }}>
+                    <button className="lyra-chat-close-btn" onClick={() => openPanel(null)}>
                       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5">
                         <line x1="2" y1="2" x2="10" y2="10" /><line x1="10" y1="2" x2="2" y2="10" />
                       </svg>
                     </button>
                   </div>
                   <div className="lyra-chat-search-results">
-                    {searchLoading && (
+                    {detailError && <div className="lyra-chat-search-status" role="alert">Could not load this site. Try again.</div>}
+                    {search.state === 'loading' && (
                       <div className="lyra-chat-search-status">Searching...</div>
                     )}
-                    {!searchLoading && searchQuery.trim().length >= 3 && searchResults.length === 0 && (
+                    {search.state === 'failed' && (
+                      <div className="lyra-chat-search-status" role="alert">Site search failed. Try again.</div>
+                    )}
+                    {search.state === 'ready' && !search.sites.length && (
                       <div className="lyra-chat-search-status">No sites found</div>
                     )}
-                    {!searchLoading && searchQuery.trim().length < 3 && searchQuery.trim().length > 0 && (
-                      <div className="lyra-chat-search-status">Type at least 3 characters</div>
+                    {search.state === 'idle' && searchQuery.trim().length > 0 && (
+                      <div className="lyra-chat-search-status">Type at least {MIN_API_QUERY} characters</div>
                     )}
-                    {searchResults.map(site => (
+                    {search.state === 'ready' && search.sites.map(site => (
                       <SiteResultItem
                         key={site.id}
                         id={site.id}
@@ -1548,20 +1536,21 @@ export default function LyraChatModal({
                         periodColor={getPeriodColor(site.period)}
                         showInfoBtn={false}
                         onMainClick={async () => {
+                          detailRequest.current?.abort()
+                          const controller = new AbortController()
+                          detailRequest.current = controller
+                          setDetailError(false)
                           try {
                             if (onFlyToSite && site.coordinates) {
                               onHighlightSites?.([site.id])
                               onFlyToSite(site.coordinates)
                             }
-                            const res = await fetch(`${config.api.baseUrl}/sites/${site.id}`)
-                            if (res.ok) {
-                              const detail = await res.json()
-                              const sd = apiDetailToSiteData(detail)
-                              if (onOpenSitePopup) { onOpenSitePopup(sd); onClose() }
-                              else setSelectedSite(sd)
-                            }
-                          } catch (err) {
-                            console.error('Failed to fetch site detail:', err)
+                            const sd = await fetchSiteDetail(site.id, controller.signal)
+                            if (controller.signal.aborted) return
+                            if (onOpenSitePopup) { onOpenSitePopup(sd); onClose() }
+                            else setSelectedSite(sd)
+                          } catch {
+                            if (!controller.signal.aborted) setDetailError(true)
                           }
                         }}
                       />
@@ -1579,11 +1568,18 @@ export default function LyraChatModal({
                   <PipelinePanel
                     trace={activePipelineMsg?.pipelineTrace ?? null}
                     isLive={isStreaming && viewingPipelineFor === null}
-                    onClose={() => { setPipelineOpen(false); localStorage.setItem('lyra_pipeline_open', 'false') }}
+                    onClose={() => openPanel(null)}
                   />
                 )
               })()}
             </div>
+
+            {historyError && (
+              <div className="lyra-chat-error" role="alert">
+                Chat history unavailable. Changes could not be saved.
+                <button onClick={() => setHistoryError(false)}>Dismiss</button>
+              </div>
+            )}
 
             {/* Error */}
             {error && (

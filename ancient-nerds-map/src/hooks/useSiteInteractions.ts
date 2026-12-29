@@ -7,13 +7,19 @@ import { discordSignInUrl } from '../utils/discordSignIn'
 import { setLocalBookmark, useBrowserAuthToken, useLocalBookmarks, type LocalBookmark } from './useLocalBookmarks'
 import { track } from '../analytics'
 
-const EMPTY = { likeCount: 0, liked: false, bookmarked: false }
+const EMPTY = { likeCount: 0, liked: false, bookmarked: false, unavailable: false }
+const STATUS_ERROR = { error: true, message: 'Could not load your likes and bookmarks. Reopen this site to try again.' }
+
+function hasLikeStatus(data: { liked?: unknown; like_count?: unknown } | null) {
+  return typeof data?.liked === 'boolean' && Number.isFinite(data.like_count)
+}
 
 export function useSiteInteractions(siteId: string | undefined, site?: Omit<LocalBookmark, 'id'>) {
   const token = useBrowserAuthToken()
   const saved = useLocalBookmarks()
   const [status, setStatus] = useState(EMPTY)
-  const [busy, setBusy] = useState(false)
+  const [posting, setPosting] = useState(false)
+  const busy = posting || status.unavailable
   const [notice, setNotice] = useState<{ error: boolean; message: string }>()
   const session = useRef<{ like: boolean; bookmark: boolean; posting: boolean }>()
   const endpoint = `${config.api.baseUrl}/interactions/sites/${siteId}`
@@ -24,24 +30,37 @@ export function useSiteInteractions(siteId: string | undefined, site?: Omit<Loca
   useEffect(() => {
     setStatus(EMPTY)
     setNotice(undefined)
-    setBusy(false)
+    setPosting(false)
     if (!siteId) return
     const current = { like: false, bookmark: false, posting: false }
     session.current = current
     const headers: Record<string, string> = {}
     if (token) headers.Authorization = `Bearer ${token}`
     fetch(`${endpoint}/status`, { headers, cache: 'no-store' })
-      .then(response => response.ok ? response.json() : null)
+      .then(response => {
+        if (!response.ok) throw new Error(`Interaction status: HTTP ${response.status}`)
+        return response.json()
+      })
       .then(data => {
-        if (data && current === session.current && token === getAuthToken()) {
+        if (!hasLikeStatus(data) || typeof data.bookmarked !== 'boolean') {
+          throw new Error('Missing interaction status')
+        }
+        if (current === session.current && token === getAuthToken()) {
           setStatus(previous => ({
+            unavailable: false,
             likeCount: current.like ? previous.likeCount : data.like_count,
             liked: current.like ? previous.liked : !!token && data.liked,
             bookmarked: current.bookmark ? previous.bookmarked : !!token && data.bookmarked,
           }))
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        // A server toggle could remove an existing bookmark or like.
+        // Device bookmarks never depend on the public like count.
+        if (token && current === session.current && token === getAuthToken()) {
+          setStatus(previous => ({ ...previous, unavailable: true }))
+        }
+      })
     return () => { session.current = undefined }
   }, [siteId, endpoint, token])
 
@@ -67,7 +86,7 @@ export function useSiteInteractions(siteId: string | undefined, site?: Omit<Loca
     const current = session.current
     if (!current || current.posting) return
     current.posting = true
-    setBusy(true)
+    setPosting(true)
     setNotice(undefined)
     try {
       const response = await fetch(`${endpoint}/${action}`, {
@@ -77,7 +96,7 @@ export function useSiteInteractions(siteId: string | undefined, site?: Omit<Loca
       if (!response.ok) throw new Error('Interaction rejected')
       const data = await response.json()
       if (current !== session.current || token !== getAuthToken()) return
-      if (action === 'like' && typeof data.liked === 'boolean' && Number.isFinite(data.like_count)) {
+      if (action === 'like' && hasLikeStatus(data)) {
         current.like = true
         setStatus(previous => ({ ...previous, liked: data.liked, likeCount: data.like_count }))
       } else if (action === 'bookmark' && typeof data.bookmarked === 'boolean') {
@@ -91,12 +110,13 @@ export function useSiteInteractions(siteId: string | undefined, site?: Omit<Loca
       }
     } finally {
       current.posting = false
-      if (current === session.current) setBusy(false)
+      if (current === session.current) setPosting(false)
     }
   }
 
   return {
-    ...status, bookmarked, busy, notice, local: !token,
+    likeCount: status.likeCount, liked: status.liked, bookmarked, busy, local: !token,
+    notice: notice ?? (status.unavailable ? STATUS_ERROR : undefined),
     toggleLike: () => toggle('like'),
     toggleBookmark: () => toggle('bookmark'),
   }

@@ -10,7 +10,8 @@ import remarkGfm from 'remark-gfm'
 import { config } from '../../config'
 import type { PipelineEvent, PipelineNodeInstance } from '../../types/pipeline'
 import { applyPipelineEvent, PIPELINE_STAGES } from '../../types/pipeline'
-import { formatDurationMs, formatTokenCount } from '../../utils/formatters'
+import { apiDate, formatDurationMs, formatTokenCount } from '../../utils/formatters'
+import { useAuth } from '../../contexts/AuthContext'
 import { NervLoadingBar } from '../NervLoadingBar'
 
 // ---------------------------------------------------------------------------
@@ -166,17 +167,19 @@ export default function TheoResearchLive({ requestId, question, startedAt, onClo
   const [displayThinking, setDisplayThinking] = useState('')
   const [statusMsg, setStatusMsg] = useState('')
   const [elapsedMs, setElapsedMs] = useState(0)
-  const [done, setDone] = useState(false)
+  const { token } = useAuth()
+  const [end, setEnd] = useState<{ status: string | null } | { error: string } | null>(null)
+  const done = end !== null
+  const streamError = end && 'error' in end ? end.error : null
+  const doneStatus = end && 'status' in end ? end.status : null
   const [showThinking, setShowThinking] = useState(true)
   const [showTrace, setShowTrace] = useState(true)
-  const [hasError, setHasError] = useState(false)
   const [llmCalls, setLlmCalls] = useState(0)
   const [sourcesFound, setSourcesFound] = useState(0)
   const [totalTokens, setTotalTokens] = useState(0)
   const [toolsUsed, setToolsUsed] = useState(0)
   const [specialistInfo, setSpecialistInfo] = useState('')
   const [debateRound, setDebateRound] = useState('')
-  const [doneStatus, setDoneStatus] = useState<string | null>(null)
   const [subtaskProgress, setSubtaskProgress] = useState<{ done: number; total: number }>({ done: 0, total: 1 })
 
   // V2 angle tracking
@@ -197,11 +200,9 @@ export default function TheoResearchLive({ requestId, question, startedAt, onClo
   const thinkingRef = useRef('')
   const bodyRef = useRef<HTMLDivElement>(null)
 
-  // Elapsed timer — uses the actual request creation time so it persists across open/close
-  const startIso = startedAt && !startedAt.endsWith('Z') ? startedAt + 'Z' : startedAt
-  const startEpoch = startIso ? new Date(startIso).getTime() : Date.now()
+  const startEpoch = startedAt ? apiDate(startedAt).getTime() : NaN
   useEffect(() => {
-    if (done) return
+    if (done || !Number.isFinite(startEpoch)) return
     const iv = setInterval(() => {
       setElapsedMs(Date.now() - startEpoch)
     }, 500)
@@ -232,76 +233,6 @@ export default function TheoResearchLive({ requestId, question, startedAt, onClo
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)
   }, [onClose])
-
-  // SSE connection with reconnection on unexpected close
-  useEffect(() => {
-    const controller = new AbortController()
-    const token = localStorage.getItem('an_auth_token')
-    const MAX_RETRIES = 5
-    const BASE_DELAY = 2000
-
-    async function connectWithRetry() {
-      let retries = 0
-
-      while (true) {
-        try {
-          const headers: Record<string, string> = { Accept: 'text/event-stream' }
-          if (token) headers.Authorization = `Bearer ${token}`
-
-          const resp = await fetch(
-            `${config.api.baseUrl}/theo/research/${requestId}/stream`,
-            { headers, signal: controller.signal }
-          )
-
-          if (!resp.ok || !resp.body) break
-
-          const reader = resp.body.getReader()
-          const decoder = new TextDecoder()
-          let buffer = ''
-
-          while (true) {
-            const { done: readerDone, value } = await reader.read()
-            if (readerDone) break
-
-            buffer += decoder.decode(value, { stream: true })
-            const lines = buffer.split('\n')
-            buffer = lines.pop() || ''
-
-            let currentEventType = ''
-            for (const line of lines) {
-              if (line === '') {
-                currentEventType = ''
-              } else if (line.startsWith('event: ')) {
-                currentEventType = line.slice(7).trim()
-              } else if (line.startsWith('data: ')) {
-                try {
-                  const data = JSON.parse(line.slice(6))
-                  handleEvent(currentEventType || data.type, data)
-                } catch {
-                  // ignore parse errors
-                }
-              }
-            }
-          }
-        } catch {
-          // abort or network error
-        }
-
-        // Check if we should stop reconnecting
-        // eslint-disable-next-line react-hooks/exhaustive-props
-        if (controller.signal.aborted) break
-
-        retries++
-        if (retries > MAX_RETRIES) break
-
-        const delay = BASE_DELAY * Math.pow(2, retries - 1)
-        await new Promise(r => setTimeout(r, delay))
-      }
-    }
-
-    connectWithRetry()
-    return () => controller.abort()
-  }, [requestId])
 
   const handleEvent = useCallback((eventType: string, data: Record<string, unknown>) => {
     switch (eventType) {
@@ -478,22 +409,78 @@ export default function TheoResearchLive({ requestId, question, startedAt, onClo
         break
       case 'sites':
         break
-      case 'done':
-        // Final sync to ensure complete text
-        setDisplayText(reportTextRef.current)
-        setDisplayThinking(thinkingRef.current)
-        setDoneStatus(typeof data.status === 'string' ? data.status : null)
-        setDone(true)
-        break
-      case 'error':
-      case 'timeout':
-        setDisplayText(reportTextRef.current)
-        setDisplayThinking(thinkingRef.current)
-        setHasError(true)
-        setDone(true)
-        break
     }
   }, [])
+
+  useEffect(() => {
+    if (!token) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const MAX_RETRIES = 5
+    const BASE_DELAY = 2000
+    let retryTimer: ReturnType<typeof setTimeout> | undefined
+    let processed = 0
+
+    function finish(result: NonNullable<typeof end>) {
+      if (signal.aborted) return
+      setDisplayText(reportTextRef.current)
+      setDisplayThinking(thinkingRef.current)
+      setEnd(result)
+      controller.abort()
+    }
+
+    async function connect(retries: number) {
+      if (signal.aborted) return
+      try {
+        const resp = await fetch(`${config.api.baseUrl}/theo/research/${requestId}/stream`, {
+          headers: { Accept: 'text/event-stream', Authorization: `Bearer ${token}` }, signal,
+        })
+        if (!resp.ok || !resp.body) return finish({ error: `Live updates unavailable (HTTP ${resp.status}).` })
+
+        const reader = resp.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ''
+        let eventType = ''
+        let index = 0
+        while (!signal.aborted) {
+          const { done: readerDone, value } = await reader.read()
+          if (readerDone || signal.aborted) break
+          buffer += decoder.decode(value, { stream: true })
+          const lines = buffer.split(/\r?\n/)
+          buffer = lines.pop() || ''
+          for (const line of lines) {
+            if (!line) eventType = ''
+            else if (line.startsWith('event: ')) eventType = line.slice(7).trim()
+            else if (line.startsWith('data: ')) {
+              const data = JSON.parse(line.slice(6))
+              const type = eventType || data?.type
+              if (!type) return finish({ error: 'Invalid live update.' })
+              // A finished request returns only its terminal event. A running
+              // one always replays the full event list from index zero.
+              if (type === 'done') return finish({ status: typeof data.status === 'string' ? data.status : null })
+              if (type === 'error') return finish({ error: 'Research reported an error.' })
+              if (type === 'timeout') return finish({ error: 'Live updates timed out. Check your research for the current status.' })
+              if (index++ < processed) continue
+              handleEvent(type, data)
+              processed++
+            }
+          }
+        }
+      } catch (error) {
+        if (error instanceof SyntaxError) return finish({ error: 'Invalid live update.' })
+        // Reconnect on network errors just as on unexpected EOF.
+      }
+      if (signal.aborted) return
+      if (retries >= MAX_RETRIES) return finish({ error: 'Live updates disconnected. Check your research for the current status.' })
+      retryTimer = setTimeout(() => connect(retries + 1), BASE_DELAY * 2 ** retries)
+    }
+
+    connect(0)
+    return () => {
+      controller.abort()
+      clearTimeout(retryTimer)
+    }
+  }, [requestId, token, handleEvent])
 
   const mdComponents = useMemo(() => ({
     a: ({ href, children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => {
@@ -538,7 +525,7 @@ export default function TheoResearchLive({ requestId, question, startedAt, onClo
 
   const doneNodes = nodes.filter(n => n.status === 'done')
   // An error or timeout event, or a terminal 'done' of a run that produced no dossier.
-  const halted = hasError || (done && endedWithoutDossier(doneStatus))
+  const halted = !!streamError || (done && endedWithoutDossier(doneStatus))
   const activeNode = nodes.find(n => n.status === 'active')
 
   // Progress computation
@@ -573,7 +560,7 @@ export default function TheoResearchLive({ requestId, question, startedAt, onClo
                     />
                   ))}
                 </span>
-                {formatDurationMs(elapsedMs)}
+                {Number.isFinite(startEpoch) ? formatDurationMs(elapsedMs) : '—'}
               </span>
               {llmCalls > 0 && (
                 <span className="theo-live-counter theo-live-counter--nerv">{llmCalls} LLM calls</span>
@@ -659,7 +646,7 @@ export default function TheoResearchLive({ requestId, question, startedAt, onClo
         {/* NERV Progress Bar */}
         <div className="theo-live-progress">
           {done ? (
-            <NervLoadingBar label={doneLabel(doneStatus, hasError)} sublabel={doneSublabel(doneStatus)} progress={100} counter={`${doneNodes.length || Object.keys(angles).length} stages`} ledsDone={totalCount || Object.keys(angles).length} ledsTotal={totalCount || Object.keys(angles).length} />
+            <NervLoadingBar label={doneLabel(doneStatus, !!streamError)} sublabel={streamError ? 'LIVE UPDATES STOPPED' : doneSublabel(doneStatus)} progress={100} counter={`${doneNodes.length || Object.keys(angles).length} stages`} ledsDone={totalCount || Object.keys(angles).length} ledsTotal={totalCount || Object.keys(angles).length} />
           ) : Object.keys(angles).length > 0 ? (() => {
             const angleList = Object.values(angles)
             const saturatedCount = angleList.filter(a => a.saturated).length
@@ -741,10 +728,13 @@ export default function TheoResearchLive({ requestId, question, startedAt, onClo
 
         {/* Body — scrollable markdown area */}
         <div className="theo-live-body theo-md-body" ref={bodyRef}>
+          {streamError && <div className="theo-live-status" role="alert">{streamError}</div>}
           {displayText ? (
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents} urlTransform={urlTransform}>
               {displayText}
             </ReactMarkdown>
+          ) : done ? (
+            !streamError && <div className="theo-live-status">{doneSublabel(doneStatus)}</div>
           ) : statusMsg ? (
             <div className="theo-live-status">{statusMsg}</div>
           ) : activeNode ? (

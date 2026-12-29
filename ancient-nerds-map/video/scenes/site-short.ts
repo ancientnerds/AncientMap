@@ -25,7 +25,7 @@ import { readFileSync } from 'fs'
 import type { SceneDefinition, SceneContext } from '../record'
 import type { MapboxKeyframe } from '../../src/utils/demoApi'
 import { getCountryCode } from '../../src/utils/countryFlags'
-import { settle } from '../utils/helpers.js'
+import { MAPBOX_CANVAS, settle } from '../utils/helpers.js'
 
 export interface SiteInput {
   name: string
@@ -219,8 +219,6 @@ async function runReturn(ctx: SceneContext): Promise<void> {
   await prepareMapbox(ctx, site)
   await recordPath(ctx, returnPath(site), returnSeconds(site))
 }
-
-const MAPBOX_CANVAS = '.mapbox-globe-container canvas'
 
 export const siteShortScenes: SceneDefinition[] = [
   { name: 'short-opening', duration: OPENING_TAKE_S, resolution: 'short', canvasSelector: MAPBOX_CANVAS, frameYieldMs: FRAME_YIELD_MS, waitForTiles: true, run: runOpening },

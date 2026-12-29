@@ -1,6 +1,6 @@
 import { type ReactNode, useState, lazy, Suspense } from 'react'
 import { BRAND_NAME, BRAND_ASSETS } from '../../constants/brand'
-import { usePipelineStatus } from '../nerv/usePipelineStatus'
+import { pipelineStatusLabel, usePipelineStatus } from '../nerv/usePipelineStatus'
 import HamburgerNav from './HamburgerNav'
 import './page-header.css'
 
@@ -16,12 +16,12 @@ interface PageHeaderProps {
 }
 
 function LiveIndicator({ onClick }: { onClick?: () => void }) {
-  const { data } = usePipelineStatus('news')
-  const online = data?.status === 'online'
+  const { data, error } = usePipelineStatus('news')
+  const label = pipelineStatusLabel(data, error)
 
   return (
     <div
-      className={`page-header-live${online ? '' : ' offline'}`}
+      className={`page-header-live${label === 'LIVE' ? '' : ' offline'}`}
       title="Click to view pipeline status"
       onClick={onClick}
       role="button"
@@ -29,7 +29,7 @@ function LiveIndicator({ onClick }: { onClick?: () => void }) {
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onClick?.() }}
     >
       <span className="page-header-live-dot" />
-      <span className="page-header-live-text">{online ? 'LIVE' : 'OFFLINE'}</span>
+      <span className="page-header-live-text">{label}</span>
     </div>
   )
 }

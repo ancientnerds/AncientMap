@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { NewsItemData } from '../../types/news'
-import { storyHrefFor } from './NewsCard'
+import { newsHighlightToCardProps, newsItemToCardProps, storyHrefFor } from './NewsCard'
 
 /**
  * storyHrefFor spiegelt story_page_query() im Backend. Weicht es ab, verlinken
@@ -48,6 +48,19 @@ function item(overrides: Partial<NewsItemData> = {}): NewsItemData {
     ...overrides,
   }
 }
+
+describe('card adapters', () => {
+  it('distinguishes an explicit start time of zero from a missing timestamp', () => {
+    const news = { video_id: 'video', headline: 'Discovery', channel: 'Channel' }
+    expect(newsHighlightToCardProps({ ...news, timestamp_seconds: 0 }).deepLink).toContain('?t=0')
+    expect(newsHighlightToCardProps(news).deepLink).not.toContain('?t=')
+  })
+
+  it('applies the same http(s) rule to journal cards as to the feed', () => {
+    const props = newsItemToCardProps(item({ youtube_url: 'ftp://example.org' }))
+    expect(props.deepLink).not.toContain('ftp:')
+  })
+})
 
 describe('storyHrefFor', () => {
   it('links a scored story with a body', () => {

@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three'
+import { GEO } from '../config/globeConstants'
 
 /**
  * Calculate the great-circle distance between two points using the Haversine formula
@@ -16,13 +17,17 @@ import * as THREE from 'three'
  * @returns Distance in kilometers
  */
 export function haversineDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 6371 // Earth radius in km
+  return GEO.EARTH_RADIUS_KM * greatCircleAngle(lat1, lng1, lat2, lng2)
+}
+
+/** Central angle in radians. At antipodes the haversine may round just above one. */
+export function greatCircleAngle(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const dLat = (lat2 - lat1) * Math.PI / 180
   const dLng = (lng2 - lng1) * Math.PI / 180
   const a = Math.sin(dLat / 2) ** 2 +
     Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
     Math.sin(dLng / 2) ** 2
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+  return 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)))
 }
 
 /**

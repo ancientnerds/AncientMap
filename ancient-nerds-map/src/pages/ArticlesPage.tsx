@@ -15,7 +15,7 @@
  * Share URLs use the canonical SEO path: /articles/{slug}
  */
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useIsFounder } from '../hooks/useIsFounder'
 import Breadcrumbs from '../components/layout/Breadcrumbs'
 import ThumbsFeedback from '../components/feedback/ThumbsFeedback'
@@ -31,7 +31,8 @@ import JournalQualityReportPanel from '../components/news/JournalQualityReport'
 import '../components/news/news-cards.css'
 import '../styles/story-page.css'
 import { slugify } from '../seo/meta'
-import { shareOrCopy } from '../utils/share'
+import { copyText } from '../utils/copyText'
+import { sharePublication } from '../components/news/sharePublication'
 
 // Share/copy/Medium need only the title; both payload views carry it.
 function articlePath(article: { title: string }): string {
@@ -125,15 +126,30 @@ function TableOfContents({ headings, activeSlug }: {
 }
 
 
-function ShareButton({ article }: { article: { title: string } }) {
+function useCopyConfirmation(write: () => Promise<boolean>) {
   const [copied, setCopied] = useState(false)
+  const timer = useRef<number>()
+  const attempt = useRef(0)
+  useEffect(() => () => {
+    attempt.current++
+    window.clearTimeout(timer.current)
+  }, [])
 
-  const handleShare = async () => {
-    const result = await shareOrCopy(article.title, shareUrl(article))
-    if (result !== 'copied') return
+  async function run() {
+    const current = ++attempt.current
+    window.clearTimeout(timer.current)
+    setCopied(false)
+    if (!await write() || attempt.current !== current) return
     setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
+    timer.current = window.setTimeout(() => setCopied(false), 1500)
   }
+
+  return { copied, run }
+}
+
+function ShareButton({ article }: { article: { title: string } }) {
+  const { copied, run: handleShare } = useCopyConfirmation(async () =>
+    await sharePublication(article.title, shareUrl(article)) === 'copied')
 
   return (
     <button className="articles-share-btn" onClick={handleShare} title="Share journal">
@@ -165,13 +181,7 @@ function MediumButton({ article }: { article: { title: string } }) {
 }
 
 function CopyLinkButton({ article }: { article: { title: string } }) {
-  const [copied, setCopied] = useState(false)
-
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(shareUrl(article))
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
-  }
+  const { copied, run: handleCopy } = useCopyConfirmation(() => copyText(shareUrl(article)))
 
   return (
     <button className="articles-share-btn" onClick={handleCopy} title="Copy link">

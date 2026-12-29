@@ -4,6 +4,7 @@
  */
 
 import { openDB, DBSchema, IDBPDatabase } from 'idb'
+import type { ApiSite } from '../data/compactSites'
 
 // Types for stored data
 export interface StoredSiteData {
@@ -14,17 +15,7 @@ export interface StoredSiteData {
   checksum?: string
 }
 
-export interface CompactSite {
-  id: string
-  n: string      // name
-  la: number     // latitude
-  lo: number     // longitude
-  s: string      // sourceId
-  t?: string     // type
-  p?: number     // periodStart
-  i?: string     // image
-  c?: string     // country
-}
+export type CompactSite = ApiSite
 
 export interface QueuedContribution {
   id: string

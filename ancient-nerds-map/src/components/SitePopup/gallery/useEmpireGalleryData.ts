@@ -1,10 +1,11 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { useState, useMemo, useCallback } from 'react'
 import type { GalleryTab, UnifiedGalleryItem } from '../types'
 import { contentService, type ContentTier } from '../../../services/connectors'
-import { fetchSiteImages, type ImageResult } from '../../../services/imageService'
+import { fetchSiteImages } from '../../../services/imageService'
 import { useTieredFetch } from './useTieredFetch'
-import { dedupePhotos, selectCurrentItems } from './galleryUtils'
-import type { GalleryHookReturn, HeroImage, SketchfabModelCompat } from './galleryTypes'
+import { useGalleryRequest } from './useGalleryRequest'
+import { dedupePhotos, selectCurrentItems, toSketchfabModel } from './galleryUtils'
+import type { GalleryHookReturn, HeroImage } from './galleryTypes'
 
 interface UseEmpireGalleryDataOptions {
   empireId?: string
@@ -24,40 +25,13 @@ export function useEmpireGalleryData({
   const [activeGalleryTab, setActiveGalleryTab] = useState<GalleryTab>('photos')
   const [isGalleryExpanded, setIsGalleryExpanded] = useState(false)
 
-  // Wikipedia article images (fetched via fast REST API)
-  const [wikiImages, setWikiImages] = useState<ImageResult[]>([])
-  const [wikiLoading, setWikiLoading] = useState(false)
-  const wikiFetchedRef = useRef<string | null>(null)
-
-  // Wikipedia images - fetch immediately via REST API (~400ms)
-  useEffect(() => {
-    if (!empireName || isOffline) { setWikiImages([]); return }
-
-    const wikiKey = empireName
-    if (wikiFetchedRef.current === wikiKey) return
-    wikiFetchedRef.current = wikiKey
-    setWikiLoading(true)
-
-    fetchSiteImages(empireName)
-      .then(result => {
-        if (result.wikipedia.length > 0) {
-          setWikiImages(result.wikipedia)
-          return null
-        }
-        if (periodName && periodName !== empireName) {
-          return fetchSiteImages(periodName)
-        }
-        return null
-      })
-      .then(fallback => {
-        if (fallback?.wikipedia?.length) setWikiImages(fallback.wikipedia)
-      })
-      .catch(() => setWikiImages([]))
-      .finally(() => setWikiLoading(false))
-  }, [empireName, periodName, isOffline])
-
-  // Backend connectors - all tiers in parallel via shared hook
-  const searchKey = `${empireId}-${periodName || empireName}`
+  const loadImages = useCallback(async (signal: AbortSignal) => {
+    const { wikipedia } = await fetchSiteImages(empireName)
+    if (wikipedia.length || !periodName || periodName === empireName || signal.aborted) return wikipedia
+    return (await fetchSiteImages(periodName)).wikipedia
+  }, [empireName, periodName])
+  const wiki = useGalleryRequest(empireName && !isOffline ? loadImages : null)
+  const wikiImages = wiki.data ?? []
 
   const fetchFn = useCallback(
     (tier: ContentTier) => contentService.getContentForEmpireTier({
@@ -66,7 +40,7 @@ export function useEmpireGalleryData({
     [empireId, empireName, periodName]
   )
 
-  const tiered = useTieredFetch(fetchFn, searchKey, !!empireId && !!empireName && !isOffline)
+  const tiered = useTieredFetch(fetchFn, !!empireId && !!empireName && !isOffline, wiki.status)
 
   // Wikipedia images as UnifiedGalleryItems
   const wikiGallery: UnifiedGalleryItem[] = useMemo(() =>
@@ -98,8 +72,6 @@ export function useEmpireGalleryData({
     [activeGalleryTab, photoItems, videoItems, mapItems, sketchfabItems, artifactItems, bookItems, paperItems]
   )
 
-  const isLoading = wikiLoading || tiered.isLoading
-
   // Hero: wikiImages → wikiThumbnail → connector photo
   const heroImage: HeroImage | null = useMemo(() => {
     if (wikiImages.length > 0) {
@@ -126,19 +98,7 @@ export function useEmpireGalleryData({
 
   const heroImageSrc = heroImage?.full
 
-  // ModelViewer compat (empires rarely have 3D models but keep the interface consistent)
-  const sketchfabModels: SketchfabModelCompat[] = useMemo(() =>
-    sketchfabItems.map(item => {
-      const orig = item.original as Record<string, unknown>
-      return {
-        uid: item.id,
-        name: item.title || '',
-        thumbnail: item.thumb,
-        embedUrl: (orig?.embed_url as string) || (orig?.embedUrl as string) || `https://sketchfab.com/models/${item.id}/embed`
-      }
-    }),
-    [sketchfabItems]
-  )
+  const sketchfabModels = useMemo(() => sketchfabItems.map(toSketchfabModel), [sketchfabItems])
 
   return {
     activeGalleryTab, setActiveGalleryTab,
@@ -150,23 +110,12 @@ export function useEmpireGalleryData({
     storiesItems: [],
 
     currentItems,
-    isLoadingImages: wikiLoading || tiered.tier1Loading,
-    isLoadingVideos: tiered.tier1Loading,
-    isLoadingMaps: tiered.tier3Loading,
-    isLoadingModels: tiered.tier2Loading,
-    isLoadingArtifacts: tiered.tier3Loading,
-    isLoadingBooks: tiered.tier4Loading,
-    isLoadingPapers: tiered.tier4Loading,
+    ...tiered,
     isLoadingWebcams: false,
     isLoadingReferences: false,
     isLoadingStories: false,
-    isLoading,
     heroImage, heroImageSrc,
     setHeroImageSrc: undefined,
     sketchfabModels,
-    sourcesSearched: tiered.sourcesSearched,
-    sourcesFailed: tiered.sourcesFailed,
-    itemsBySource: tiered.itemsBySource,
-    searchTimeMs: tiered.searchTimeMs,
   }
 }

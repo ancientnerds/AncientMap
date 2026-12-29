@@ -114,7 +114,7 @@ function siteDetailsOf(site: Site): SiteDetails {
   }
 }
 
-function toSiteData(site: Site): SiteData {
+export function toSiteData(site: Site): SiteData {
   return {
     id: site.id,
     title: site.name,

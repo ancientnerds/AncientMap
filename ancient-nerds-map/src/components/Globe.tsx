@@ -19,14 +19,18 @@ import { ZoomControls, SocialLinks, OptionsPanel, MapLayersPanel, HistoricalLaye
 import { ScreenshotControls } from './Globe/controls'
 import { useUIState, useLabelVisibility, usePaleoshoreline, useGeologicalLayers, useEmpireBorders, useHistoricalRoutes, useMapboxSync, useGlobeRefs, useGlobeZoom, useSiteTooltips, useHighlightedSites, useFlyToAnimation, useSatelliteMode, useContributePicker, useScreenshot, useRotationControl, useFullscreen, useCursorMode, useStarsVisibility, useTextureLoading, useLayersReady, useTooltipHandlers } from '../hooks/globe'
 import { useConnectorStatus } from '../hooks/useConnectorStatus'
+import { loadEmpireTimeline, type TimelineMetadata } from '../hooks/globe/globeData'
+import { notifyVisibleEmpires, type VisibleEmpireChange } from '../hooks/globe/useEmpireBorders'
 import ConnectorStatusModal from './ConnectorStatusModal'
 import { isDemoMode, registerGlobeDemoApi } from '../utils/demoApi'
 import { globeScreenPoint, viewportPoint } from '../utils/screenPoint'
+import { DEFAULT_AGE_RANGE } from '../utils/searchUtils'
 import { parseVideoMode } from '../utils/videoMode'
 import { createFrontLineMaterial } from '../shaders/globe'
 import { calculateSiteTooltipPosition } from './Globe/rendering/highlightedSitesRenderer'
 import {
   loadEmpireBorders as loadEmpireBordersImpl,
+  timelineBoundaryYear,
   removeEmpireFromGlobe as removeEmpireFromGlobeImpl,
   loadEmpireBordersForYear as loadEmpireBordersForYearImpl,
   updateEmpireLabelText as updateEmpireLabelTextImpl,
@@ -102,6 +106,7 @@ import {
 } from './Globe/rendering/measurementRenderer'
 import {
   createSitePoints,
+  applyProximityColors,
   cleanupPoints,
   type SitesRendererOptions,
 } from './Globe/rendering/sitesRenderer'
@@ -178,7 +183,7 @@ interface GlobeProps {
   // Historical borders age sync
   onAgeRangeSync?: (range: [number, number]) => void  // Callback to sync age slider with empire periods
   // Empire filter callbacks (for "Within empires" feature)
-  onVisibleEmpiresChange?: (empireIds: Set<string>) => void
+  onVisibleEmpiresChange?: VisibleEmpireChange
   onEmpireYearsChange?: (years: Record<string, number>) => void
   onEmpirePolygonsLoaded?: (empireId: string, year: number, features: any[]) => void
   // External empire year control (from popup)
@@ -272,7 +277,7 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
     empireBorderLinesRef, empireLabelsRef, regionLabelsRef, ancientCitiesRef,
     empireFillMeshesRef, hoveredEmpireRef,
     regionDataRef, ancientCitiesDataRef, empirePolygonFeaturesRef, empireGeoJSONRef,
-    empireLoadAbortRef, empireYearDebounceRef,
+    empireLoadAbortRef, pendingBordersRef, empireYearDebounceRef,
     empireLoadedYearsRef
   } = empires
 
@@ -463,20 +468,15 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
   }, [sites])
 
   // Empire metadata from pipeline-generated metadata.json (source of truth for date ranges)
-  const [empireMetadata, setEmpireMetadata] = useState<Map<string, { startYear: number; endYear: number; defaultYear: number }>>(new Map())
+  const [empireMetadata, setEmpireMetadata] = useState<TimelineMetadata>(new Map())
   useEffect(() => {
-    fetch('/data/historical/metadata.json')
-      .then(r => r.json())
-      .then((data: { empires: Record<string, Array<{ id: string; startYear: number; endYear: number; defaultYear: number }>> }) => {
-        const map = new Map<string, { startYear: number; endYear: number; defaultYear: number }>()
-        for (const empires of Object.values(data.empires)) {
-          for (const e of empires) {
-            map.set(e.id, { startYear: e.startYear, endYear: e.endYear, defaultYear: e.defaultYear })
-          }
-        }
-        setEmpireMetadata(map)
-      })
-      .catch(() => { /* metadata loads when available */ })
+    const controller = new AbortController()
+    loadEmpireTimeline(controller.signal).then(map => {
+      if (!controller.signal.aborted) setEmpireMetadata(map)
+    }).catch(error => {
+      if (!controller.signal.aborted) console.warn('Failed to load empire timeline:', error)
+    })
+    return () => controller.abort()
   }, [])
 
   // Calculate dynamic range for global timeline from enabled empires (using metadata)
@@ -622,52 +622,7 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
     const backColorAttr = backGeometry?.getAttribute('color') as THREE.BufferAttribute | undefined
     const backColors = backColorAttr?.array as Float32Array | undefined
 
-    if (centerLng === null || centerLat === null) {
-      // No center - restore all to full brightness
-      for (let i = 0; i < colors.length; i++) {
-        colors[i] = baseColors[i]
-        if (backColors) backColors[i] = baseColors[i]
-      }
-    } else {
-      // Convert center to 3D position
-      const phi = (90 - centerLat) * Math.PI / 180
-      const theta = (centerLng + 180) * Math.PI / 180
-      const cx = -Math.sin(phi) * Math.cos(theta)
-      const cy = Math.cos(phi)
-      const cz = Math.sin(phi) * Math.sin(theta)
-
-      // Convert radius (km) to angular distance threshold
-      // Earth radius ≈ 6371 km, so angle = radius / 6371 radians
-      // For 3D distance on unit sphere: d = 2 * sin(angle/2)
-      const angularDist = radius / 6371
-      const threshold3D = 2 * Math.sin(angularDist / 2)
-      const thresholdSq = threshold3D * threshold3D
-
-      const numSites = positions.length / 3
-      for (let i = 0; i < numSites; i++) {
-        const px = positions[i * 3]
-        const py = positions[i * 3 + 1]
-        const pz = positions[i * 3 + 2]
-
-        // Squared 3D distance (avoid sqrt for performance)
-        const dx = px - cx
-        const dy = py - cy
-        const dz = pz - cz
-        const distSq = dx * dx + dy * dy + dz * dz
-
-        // Dimming for dots outside proximity (0.65 = 65% brightness)
-        const fadeFactor = distSq <= thresholdSq ? 1.0 : 0.65
-
-        colors[i * 3] = baseColors[i * 3] * fadeFactor
-        colors[i * 3 + 1] = baseColors[i * 3 + 1] * fadeFactor
-        colors[i * 3 + 2] = baseColors[i * 3 + 2] * fadeFactor
-        if (backColors) {
-          backColors[i * 3] = baseColors[i * 3] * fadeFactor
-          backColors[i * 3 + 1] = baseColors[i * 3 + 1] * fadeFactor
-          backColors[i * 3 + 2] = baseColors[i * 3 + 2] * fadeFactor
-        }
-      }
-    }
+    applyProximityColors(centerLng, centerLat, radius, positions, baseColors, colors, backColors)
 
     colorAttr.needsUpdate = true
     if (backColorAttr) backColorAttr.needsUpdate = true
@@ -1301,18 +1256,7 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
   // Sync visible empires to parent for "Within empires" filtering
   // When global timeline is enabled, only include empires that exist at the current year
   useEffect(() => {
-    if (globalTimelineEnabled) {
-      const effectivelyVisible = new Set<string>()
-      visibleEmpires.forEach(empireId => {
-        const meta = empireMetadata.get(empireId)
-        if (meta && globalTimelineYear >= meta.startYear && globalTimelineYear <= meta.endYear) {
-          effectivelyVisible.add(empireId)
-        }
-      })
-      onVisibleEmpiresChange?.(effectivelyVisible)
-    } else {
-      onVisibleEmpiresChange?.(visibleEmpires)
-    }
+    notifyVisibleEmpires(visibleEmpires, globalTimelineEnabled ? globalTimelineYear : undefined, empireMetadata, onVisibleEmpiresChange)
   }, [visibleEmpires, globalTimelineEnabled, globalTimelineYear, onVisibleEmpiresChange, empireMetadata])
 
   // Sync empire years to parent for "Within empires" filtering
@@ -1649,7 +1593,9 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
     empireLoadAbortRef,
     visibleEmpiresRef,
     satelliteModeRef,
+    pendingBordersRef,
     empireYearsRef,
+    empireLoadedYearsRef,
     onEmpireYearsChangeRef,
     updateGeoLabelsRef,
     empireLabelPositionDebounceRef,
@@ -1678,10 +1624,7 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
   const loadEmpireBorders = useCallback(async (empireId: string, targetYear?: number) => {
     const ctx = buildEmpireRenderContext()
     const loadedYear = await loadEmpireBordersImpl(empireId, ctx, targetYear)
-    // Track which year's GeoJSON was actually loaded
-    if (loadedYear !== undefined) {
-      empireLoadedYearsRef.current[empireId] = loadedYear
-    }
+    if (loadedYear === undefined) return
     // After async load, apply timeline visibility if a targetYear was requested.
     // Without this, newly loaded empires appear visible even if they shouldn't exist
     // at the current timeline year (e.g. clicking "All" at 520 BC would show Carolingian).
@@ -1792,7 +1735,6 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
   // (StrictMode double-invokes them). Set updates stay functional so batched
   // calls from the select all/none/invert handlers accumulate correctly.
   const toggleEmpire = (id: string) => {
-    const empire = EMPIRES.find(e => e.id === id)
     const hiding = visibleEmpires.has(id)
 
     if (hiding) {
@@ -1802,16 +1744,18 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
         : empiresWithAgeSync.size
       // Reset age slider when no empires are synced
       if (nextAgeSyncSize === 0 && onAgeRangeSync) {
-        onAgeRangeSync([-5000, 1500])
+        onAgeRangeSync(DEFAULT_AGE_RANGE)
       }
       setEmpiresWithAgeSync(p => {
         const n = new Set(p)
         n.delete(id)
         return n
       })
-      // Clear all empire geometry
+      clearTimeout(empireYearDebounceRef.current[id])
+      delete empireYearDebounceRef.current[id]
+      clearTimeout(empireLabelPositionDebounceRef.current[id])
+      delete empireLabelPositionDebounceRef.current[id]
       removeEmpireFromGlobe(id)
-      delete empireLoadedYearsRef.current[id]
       setLoadedEmpires(prev => {
         const next = new Set(prev)
         next.delete(id)
@@ -1830,12 +1774,6 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
       // Load at global timeline year if enabled, otherwise default (peak extent)
       const timelineYear = globalTimelineEnabled ? globalTimelineYear : undefined
       loadEmpireBorders(id, timelineYear)  // Load if not already loaded (will add geometry to scene)
-      // Load cities and region labels for current year
-      const currentYear = empireYears[id]
-      if (currentYear !== undefined && empire) {
-        loadAncientCities(id, currentYear)
-        loadRegionLabels(id, currentYear)
-      }
       // Fade in empire label
       const label = empireLabelsRef.current[id]
       if (label && showEmpireLabels) {
@@ -1861,16 +1799,7 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
     const empire = EMPIRES.find(e => e.id === empireId)
     if (!empire) return
 
-    setEmpireYears(prev => {
-      const next = { ...prev, [empireId]: year }
-      // Sync to App.tsx so popup and empire borders window stay in sync
-      onEmpireYearsChange?.(next)
-      return next
-    })
-
-    // Load boundaries for the new year
-    await loadEmpireBordersForYear(empireId, year, empire.color, false)
-    empireLoadedYearsRef.current[empireId] = year
+    if (!await loadEmpireBordersForYear(empireId, year, empire.color, false)) return
 
     // Update label text immediately (without changing position)
     updateEmpireLabelText(empireId, empire.name, undefined, undefined, year)
@@ -1893,7 +1822,7 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
 
     // Update region labels for the new year
     loadRegionLabels(empireId, year)
-  }, [empireCentroids, loadEmpireBordersForYear, updateEmpireLabelText, animateEmpireLabelPosition, loadAncientCities, loadRegionLabels, onEmpireYearsChange])
+  }, [empireCentroids, loadEmpireBordersForYear, updateEmpireLabelText, animateEmpireLabelPosition, loadAncientCities, loadRegionLabels])
 
   // Selection button handlers for Empire Borders window
   const handleSelectAllEmpires = () => {
@@ -2132,13 +2061,7 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
     if (existsAtYear) {
       const options = empireYearOptions[empireId] || []
       if (options.length > 0) {
-        // Prefer past years (show historical borders, not future territory)
-        const pastYears = options.filter(y => y <= year)
-        const closestYear = pastYears.length > 0
-          ? Math.max(...pastYears)
-          : options.reduce((prev, curr) =>
-              Math.abs(curr - year) < Math.abs(prev - year) ? curr : prev
-            , options[0])
+        const closestYear = timelineBoundaryYear(options, year)
         // Update display state only (no data load)
         setEmpireYears(prev => ({ ...prev, [empireId]: closestYear }))
         // Update label text to reflect new year
@@ -2178,30 +2101,33 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
 
       const options = empireYearOptions[empireId] || []
       if (options.length > 0) {
-        // Prefer past years (show historical borders, not future territory)
-        const pastYears = options.filter(y => y <= year)
-        const closestYear = pastYears.length > 0
-          ? Math.max(...pastYears)
-          : options.reduce((prev, curr) =>
-              Math.abs(curr - year) < Math.abs(prev - year) ? curr : prev
-            , options[0])
+        const closestYear = timelineBoundaryYear(options, year)
+        const pending = pendingBordersRef.current[empireId]
+        if (pending?.year === closestYear) return
         // Compare against actually loaded GeoJSON year, not display year
         // (visibility handler already updates empireYears, so that comparison always fails)
-        if (closestYear !== undefined && closestYear !== empireLoadedYearsRef.current[empireId]) {
+        if (closestYear !== empireLoadedYearsRef.current[empireId]) {
           changeEmpireYear(empireId, closestYear)
-          empireLoadedYearsRef.current[empireId] = closestYear
+        } else {
+          // The slider returned to the loaded year before the previous request finished.
+          pending?.controller.abort()
         }
       }
     })
-  }, [visibleEmpires, empireYearOptions, changeEmpireYear])
+  }, [visibleEmpires, empireMetadata, empireYearOptions, changeEmpireYear])
 
   // Keep data load ref current so debounced callback always calls latest version
   handleGlobalTimelineDataLoadRef.current = handleGlobalTimelineDataLoad
 
-  // Cleanup debounce timer on unmount
+  // Stop pending loads and slider callbacks on unmount.
   useEffect(() => {
     return () => {
       if (globalTimelineDebounceRef.current) clearTimeout(globalTimelineDebounceRef.current)
+      Object.values(empireYearDebounceRef.current).forEach(clearTimeout)
+      Object.values(empireLabelPositionDebounceRef.current).forEach(clearTimeout)
+      Object.values(empireLoadAbortRef.current).forEach(controller => controller.abort())
+      Object.values(pendingBordersRef.current).forEach(request => request.controller.abort())
+      pendingBordersRef.current = {}
     }
   }, [])
 
@@ -2222,17 +2148,18 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
 
       // Always sync the year back to App.tsx for the popup slider
       // Even if globe already has this year, the popup might not know about it yet
-      if (empireYears[empireId] !== targetYear) {
+      if (empireLoadedYearsRef.current[empireId] !== targetYear) {
         // Year is different - update globe and sync back
         changeEmpireYear(empireId, targetYear)
       } else {
         // Year is the same but still sync back to ensure popup slider updates
-        onEmpireYearsChange?.({ ...empireYears, [empireId]: targetYear })
+        pendingBordersRef.current[empireId]?.controller.abort()
+        onEmpireYearsChange?.({ [empireId]: targetYear })
       }
       // Clear the request after handling to prevent re-triggering
       onExternalEmpireYearRequestHandled?.()
     }
-  }, [externalEmpireYearRequest, empireYears, empireYearOptions, changeEmpireYear, onExternalEmpireYearRequestHandled, onEmpireYearsChange])
+  }, [externalEmpireYearRequest, empireYearOptions, changeEmpireYear, onExternalEmpireYearRequestHandled, onEmpireYearsChange])
 
   // Track previous values to detect actual changes
   const prevSeaLevel = refs.prevSeaLevel

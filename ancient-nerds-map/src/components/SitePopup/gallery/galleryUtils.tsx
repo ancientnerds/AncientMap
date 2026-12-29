@@ -1,6 +1,17 @@
 import { useState } from 'react'
 import type { GalleryTab, UnifiedGalleryItem } from '../types'
 import type { GroupedGalleryItems } from '../../../services/connectors'
+import type { SketchfabModelCompat } from './galleryTypes'
+
+export function toSketchfabModel(item: UnifiedGalleryItem): SketchfabModelCompat {
+  const original = item.original as { embed_url?: string; embedUrl?: string }
+  return {
+    uid: item.id,
+    name: item.title || '',
+    thumbnail: item.thumb,
+    embedUrl: original?.embed_url || original?.embedUrl || `https://sketchfab.com/models/${item.id}/embed`,
+  }
+}
 
 /**
  * Deduplicate photos: priority items first, then connector items (excluding matches).

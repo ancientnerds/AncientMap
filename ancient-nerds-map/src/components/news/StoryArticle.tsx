@@ -26,6 +26,7 @@ import AiFootnote from './AiFootnote'
 import ThumbsFeedback from '../feedback/ThumbsFeedback'
 import InlineVideo from './InlineVideo'
 import { splitPostText } from './postText'
+import { isWebUrl } from './storyLinks'
 import {
   getNewsCategoryLabel,
   getTopicColor,
@@ -82,8 +83,7 @@ function storySources(raw: StoryRoute['web_sources']) {
   return (raw || [])
     .slice(0, 8)
     .filter((s): s is { url: string; title?: string | null } => {
-      const url = s?.url
-      return typeof url === 'string' && (url.startsWith('http://') || url.startsWith('https://'))
+      return isWebUrl(s?.url)
     })
     .map(s => ({
       url: s.url,

@@ -13,15 +13,15 @@
 
 import { useState, memo } from 'react'
 import { pageType, track } from '../../analytics'
-import { config } from '../../config'
 import { absoluteUrl, storyPath } from '../../seo/meta'
-import { apiDetailToSiteData } from '../../utils/siteApi'
+import { fetchSiteDetail } from '../lyra/useSiteLookup'
 import { formatDuration, formatRelativeDate } from '../../utils/formatters'
 import { SiteBadges, CountryFlag } from '../metadata'
 import LazyImage from '../LazyImage'
 import ShareButton from '../ShareButton'
 import InlineVideo from './InlineVideo'
 import { splitPostText } from './postText'
+import { isWebUrl, storyVideoUrl } from './storyLinks'
 import {
   getSignificanceColor,
   getSignificanceLabel,
@@ -116,7 +116,8 @@ function NewsCard({
   headlinesOnly,
 }: NewsCardProps) {
   const [expanded, setExpanded] = useState(false)
-  const [loading, setLoading] = useState(false)
+  const [siteState, setSiteState] = useState<'idle' | 'loading' | 'failed'>('idle')
+  const loading = siteState === 'loading'
 
   const playSize = PLAY_SIZE[size]
   const pinSize = PIN_SIZE[size]
@@ -127,13 +128,16 @@ function NewsCard({
 
   const handleSiteClick = async () => {
     if (loading || !siteIdentifier || !onSiteLoaded) return
-    setLoading(true)
-    const res = await fetch(`${config.api.baseUrl}/sites/${encodeURIComponent(siteIdentifier)}`)
-    if (res.ok) {
-      const detail = await res.json()
-      onSiteLoaded(apiDetailToSiteData(detail))
+    setSiteState('loading')
+    let site: SiteData
+    try {
+      site = await fetchSiteDetail(siteIdentifier)
+    } catch {
+      setSiteState('failed')
+      return
     }
-    setLoading(false)
+    setSiteState('idle')
+    onSiteLoaded(site)
   }
 
   return (
@@ -228,6 +232,7 @@ function NewsCard({
               </span>
             )}
           </div>
+          {siteState === 'failed' && <span role="alert">Could not load this site. Try again.</span>}
           <SiteBadges category={siteType} period={sitePeriodName} periodStart={sitePeriodStart} size="sm" />
         </div>
       )}
@@ -276,7 +281,7 @@ function NewsCard({
         const thumb = (play?: () => void) => (
           <a
             className="news-card-thumb"
-            href={videoId ? undefined : deepLink}
+            href={videoId || !deepLink ? undefined : deepLink}
             target={videoId ? undefined : '_blank'}
             rel={videoId ? undefined : 'noopener noreferrer'}
             onClick={e => { e.stopPropagation(); if (play) { e.preventDefault(); play() } }}
@@ -396,7 +401,7 @@ export function newsItemToCardProps(item: NewsItemData): NewsCardProps {
   // served by nginx in prod and servePublicData in dev; legacy /api/... rows
   // keep working through the retained mount until the DB backfill runs.
   const screenshotUrl = item.screenshot_url || item.video.thumbnail_url
-  const deepLink = item.youtube_deep_url || item.youtube_url || '#'
+  const deepLink = storyVideoUrl(item) ?? ''
   return {
     headline: item.headline,
     postText: item.post_text,
@@ -419,7 +424,7 @@ export function newsItemToCardProps(item: NewsItemData): NewsCardProps {
     sitePeriodName: item.site_period_name,
     sitePeriodStart: item.site_period_start,
     facts: item.facts,
-    webSources: item.web_sources,
+    webSources: item.web_sources?.filter(source => isWebUrl(source?.url)),
     verified: item.verified,
     storyHref: storyHrefFor(item),
   }
@@ -429,7 +434,7 @@ export function newsItemToCardProps(item: NewsItemData): NewsCardProps {
  * Adapter: convert NewsHighlight (from Lyra chat SSE) → NewsCardProps.
  */
 export function newsHighlightToCardProps(news: NewsHighlight): NewsCardProps {
-  const deepLink = news.timestamp_seconds
+  const deepLink = news.timestamp_seconds != null
     ? `https://youtu.be/${news.video_id}?t=${news.timestamp_seconds}`
     : `https://youtu.be/${news.video_id}`
   const screenshotUrl =

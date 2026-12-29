@@ -72,6 +72,42 @@ async function flush() {
   await new Promise(r => setTimeout(r, 0))
 }
 
+it.each(['setSites', 'updateSiteColors'] as const)('%s creates the site layer once and then updates in place', async method => {
+  const service = new MapboxGlobeService()
+  const site = { id: 'one', longitude: 30, latitude: 0, color: '#dddddd' }
+  const init = service.initialize({} as HTMLDivElement, 'dark')
+  const setData = vi.fn()
+  const addSource = vi.fn()
+  const addLayer = vi.fn()
+  const map = Object.assign(fake.maps[0], {
+    addSource, addLayer,
+    getSource: () => addSource.mock.calls.length ? { setData } : undefined,
+    project: ([x, y]: [number, number]) => ({ x, y }),
+  })
+  service[method]([site])
+  expect(addSource).not.toHaveBeenCalled()
+  map.fire('load')
+  await init
+  service[method]([])
+  expect(addLayer).not.toHaveBeenCalled()
+  service[method]([site])
+  expect(addSource).toHaveBeenCalledWith('sites', expect.objectContaining({ type: 'geojson' }))
+  expect(addLayer.mock.calls.map(([layer]) => layer.id)).toEqual(['sites-shadow', 'sites-circles'])
+  service[method]([{ ...site, color: '#aa0000', longitude: 45 }])
+  expect(addSource).toHaveBeenCalledOnce()
+  expect(addLayer).toHaveBeenCalledTimes(2)
+  expect(setData).toHaveBeenCalledExactlyOnceWith({
+    type: 'FeatureCollection', features: [{
+      type: 'Feature', properties: { id: 'one', color: '#aa0000' },
+      geometry: { type: 'Point', coordinates: [45, 0] },
+    }],
+  })
+  expect(service.findSnapTarget(45, 0, 1, [])).toEqual([45, 0])
+  service[method]([])
+  expect(setData).toHaveBeenLastCalledWith({ type: 'FeatureCollection', features: [] })
+  expect(service.findSnapTarget(45, 0, 1, [])).toBeNull()
+})
+
 describe('MapboxGlobeService.initialize', () => {
   it("resolves on 'load' and reports itself initialised", async () => {
     const service = new MapboxGlobeService()

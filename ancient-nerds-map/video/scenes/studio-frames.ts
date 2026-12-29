@@ -29,15 +29,11 @@ import { join } from 'path'
 import type { Page } from 'puppeteer'
 import type { ScreenPoint } from '../../src/utils/screenPoint'
 import type { SceneContext } from '../record'
+import { TWO_FRAMES, WAIT_FOR_TILES } from '../utils/helpers.js'
 
-export const GLOBE_CANVAS = '.globe-container canvas'
-export const MAPBOX_CANVAS = '.mapbox-globe-container canvas'
+export { GLOBE_CANVAS, MAPBOX_CANVAS, NO_FRAME_MS, settle as nextFrames } from '../utils/helpers.js'
 export const JPEG_QUALITY = 0.92
-/** Longest wait for an animation frame before the take fails (the page is not drawing). */
-export const NO_FRAME_MS = 30_000
 const JPEG_PREFIX = 'data:image/jpeg;base64,'
-/** Tile polls per frame before the grab gives up (25 ms each: 10 s). */
-const MAX_TILE_POLLS = 400
 
 /** Name of frame `index` (0-based); ffmpeg reads the sequence as f%06d.jpg. */
 export function frameName(index: number): string {
@@ -51,19 +47,6 @@ export function frameCount(seconds: number, fps: number): number {
   return Math.round(seconds * fps)
 }
 
-/** Page-side: resolves after two animation frames, rejects after NO_FRAME_MS without one. */
-const TWO_FRAMES = `new Promise(function(resolve, reject) {
-  var timer = setTimeout(function() {
-    reject(new Error('no animation frame for ${NO_FRAME_MS / 1000} s: the page is not drawing'));
-  }, ${NO_FRAME_MS});
-  requestAnimationFrame(function() { requestAnimationFrame(function() { clearTimeout(timer); resolve(); }); });
-})`
-
-/** Let the page draw twice (bounded): the studio scenes' settle after a state change. */
-export async function nextFrames(page: Page): Promise<void> {
-  await page.evaluate(TWO_FRAMES)
-}
-
 /** Page-side: the WebGL renderer string (UNMASKED_RENDERER_WEBGL) of a fresh context. */
 const RENDERER = `(function() {
   var canvas = document.createElement('canvas');
@@ -73,11 +56,16 @@ const RENDERER = `(function() {
   return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
 })()`
 
+export async function pageRenderer(page: Page): Promise<string> {
+  const renderer = (await page.evaluate(RENDERER)) as string
+  console.log(`  gpu: ${renderer}`)
+  return renderer
+}
+
 /** Write {"renderer": ...} for globe.py, which refuses anything but the NVIDIA (spec 4.11). */
 export async function writeRenderer(page: Page, path: string): Promise<void> {
-  const renderer = (await page.evaluate(RENDERER)) as string
+  const renderer = await pageRenderer(page)
   writeFileSync(path, JSON.stringify({ renderer }))
-  console.log(`  gpu: ${renderer}`)
 }
 
 /** Page-side code of one frame: advance the synthetic clock, wait for the draw (and tiles), read the canvas. */
@@ -87,14 +75,7 @@ function grabSource(canvasSelector: string, waitForTiles: boolean): string {
     if (!canvas) throw new Error('no canvas matches ' + ${JSON.stringify(canvasSelector)});
     window.__tickFrame();
     await ${TWO_FRAMES};
-    if (${waitForTiles}) {
-      var polls = 0;
-      while (!window.__DEMO.mapboxTilesLoaded()) {
-        if (++polls > ${MAX_TILE_POLLS}) throw new Error('Mapbox tiles did not load within 10 s for this frame');
-        await new Promise(function(r) { setTimeout(r, 25); });
-      }
-      if (polls > 0) await ${TWO_FRAMES};
-    }
+    if (${waitForTiles}) await ${WAIT_FOR_TILES};
     return canvas.toDataURL('image/jpeg', ${JPEG_QUALITY});
   })()`
 }

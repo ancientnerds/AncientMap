@@ -19,10 +19,10 @@ export const SW_INSTALL =
 // arriving from Google only updates an already installed worker instead of
 // downloading the whole precache (over 6 MB), which a first visit has
 // no business doing on a phone (owner, 2026-09-10: "The landing page must
-// load super fast — and mobile first!"). getRegistration() needs the catch
-// for the same reason register() does.
+// load super fast — and mobile first!"). Return update() so the same catch
+// also handles a refusal after getRegistration() succeeded.
 export const SW_UPDATE_ONLY =
-  'if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.getRegistration().then(function(r){if(r)r.update()}).catch(function(){})})'
+  'if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.getRegistration().then(function(r){if(r)return r.update()}).catch(function(){})})'
 
 const SW_UPDATE_ONLY_PAGES = ['index.html', 'site.html', 'story.html', 'research.html', 'articles.html']
 

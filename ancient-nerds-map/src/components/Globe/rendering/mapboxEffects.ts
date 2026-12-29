@@ -5,7 +5,10 @@
 
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { SiteData, SOURCE_COLORS, getCategoryColor } from '../../../data/sites'
+import type { SiteData } from '../../../data/sites'
+import { getSiteColor, isRenderableSite } from './sitesRenderer'
+import { formatMeasurementDistance } from '../../../utils/measurementHelpers'
+import type { TimelineMetadata } from '../../../hooks/globe/globeData'
 import { FilterMode } from '../../../App'
 import { getThreeJsView, viewToMapbox, latLngToCartesian, latLngAtScreen } from '../../../utils/geoMath'
 import type { MapboxGlobeService, MapboxMarkerData } from '../../../services/MapboxGlobeService'
@@ -155,7 +158,7 @@ export interface EmpireBordersSyncEffectDeps {
   globalTimelineYear: number
   empireGeoJSONRef: React.MutableRefObject<Record<string, any>>
   mapboxServiceRef: React.MutableRefObject<MapboxGlobeService | null>
-  empireMetadata: Map<string, { startYear: number; endYear: number; defaultYear: number }>
+  empireMetadata: TimelineMetadata
 }
 
 // =============================================================================
@@ -586,108 +589,15 @@ export function createSitesSyncEffect(
   const mapboxService = deps.mapboxServiceRef.current
   if (!mapboxService?.getIsInitialized() || !deps.showMapbox) return
 
-  // Helper functions for color calculation (same as Three.js dots)
-  const periodToYear = (period: string): number | null => {
-    switch (period) {
-      case '< 4500 BC': return -5000
-      case '4500 - 3000 BC': return -3750
-      case '3000 - 1500 BC': return -2250
-      case '1500 - 500 BC': return -1000
-      case '500 BC - 1 AD': return -250
-      case '1 - 500 AD': return 250
-      case '500 - 1000 AD': return 750
-      case '1000 - 1500 AD': return 1250
-      case '1500+ AD': return 1750
-      default: return null
-    }
-  }
-
-  const rgbToHex = (r: number, g: number, b: number): string => {
-    return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('')
-  }
-
-  const getAgeColor = (year: number | null | undefined): string => {
-    if (year === null || year === undefined) return '#9ca3af'
-    const minYear = -5000
-    const maxYear = 1500
-    const clampedYear = Math.max(minYear, Math.min(maxYear, year))
-    const t = (clampedYear - minYear) / (maxYear - minYear)
-    // Bright red to yellow gradient (matching 3D globe)
-    const colors = [
-      { pos: 0, r: 255, g: 0, b: 0 },       // #ff0000 - bright red (oldest)
-      { pos: 0.2, r: 255, g: 68, b: 0 },    // #ff4400 - orange-red
-      { pos: 0.4, r: 255, g: 102, b: 0 },   // #ff6600 - orange
-      { pos: 0.6, r: 255, g: 153, b: 0 },   // #ff9900 - orange
-      { pos: 0.8, r: 255, g: 204, b: 0 },   // #ffcc00 - yellow-orange
-      { pos: 1, r: 255, g: 255, b: 0 },     // #ffff00 - bright yellow (newest)
-    ]
-    let c1 = colors[0], c2 = colors[1]
-    for (let i = 0; i < colors.length - 1; i++) {
-      if (t >= colors[i].pos && t <= colors[i + 1].pos) {
-        c1 = colors[i]
-        c2 = colors[i + 1]
-        break
-      }
-    }
-    const localT = (t - c1.pos) / (c2.pos - c1.pos)
-    const r = Math.round(c1.r + (c2.r - c1.r) * localT)
-    const g = Math.round(c1.g + (c2.g - c1.g) * localT)
-    const b = Math.round(c1.b + (c2.b - c1.b) * localT)
-    return rgbToHex(r, g, b)
-  }
-
-  const extractCountry = (location: string | undefined): string => {
-    if (!location) return 'Unknown'
-    const parts = location.split(',')
-    return parts[parts.length - 1].trim() || 'Unknown'
-  }
-
-  // Returns a validated hex color, falling back to gray if invalid
-  const getColor = (site: SiteData): string => {
-    const FALLBACK_COLOR = '#9ca3af'  // Safe gray fallback
-    let color: string | undefined
-
-    switch (deps.filterMode) {
-      case 'source':
-        color = deps.sourceColors?.[site.sourceId] || SOURCE_COLORS[site.sourceId] || SOURCE_COLORS.default || FALLBACK_COLOR
-        break
-      case 'category':
-        color = getCategoryColor(site.category)
-        break
-      case 'country':
-        const country = extractCountry(site.location)
-        color = deps.countryColors?.[country] || '#a855f7'
-        break
-      case 'age':
-      default:
-        const year = site.periodStart ?? periodToYear(site.period)
-        color = getAgeColor(year)
-        break
-    }
-
-    // Validate hex format - return fallback if invalid to prevent black dots
-    if (!color || !/^#[0-9A-Fa-f]{6}$/.test(color)) {
-      return FALLBACK_COLOR
-    }
-    return color
-  }
-
   // Convert sites to Mapbox format with proper colors
   // Also filter by proximity when searchWithinProximity is enabled
   const mapboxSites: MapboxMarkerData[] = deps.sites
-    .filter(site => {
-      const coords = site.coordinates
-      if (!coords || !Array.isArray(coords) || coords.length < 2) return false
-      if (typeof coords[0] !== 'number' || typeof coords[1] !== 'number') return false
-      // Filter out sites outside proximity when "Within proximity" is checked
-      if (deps.searchWithinProximity && site.isInsideProximity === false) return false
-      return true
-    })
+    .filter(site => isRenderableSite(site, deps.searchWithinProximity))
     .map(site => ({
       id: site.id,
       longitude: site.coordinates[0],
       latitude: site.coordinates[1],
-      color: getColor(site)
+      color: getSiteColor(site, deps.filterMode, deps.sourceColors, deps.countryColors)
     }))
 
   mapboxService.setSites(mapboxSites)
@@ -712,25 +622,6 @@ export function createMeasurementsSyncEffect(
     return
   }
 
-  // Haversine distance calculation for labels
-  const calcDistance = (lng1: number, lat1: number, lng2: number, lat2: number): number => {
-    const R = 6371 // Earth radius in km
-    const dLat = (lat2 - lat1) * Math.PI / 180
-    const dLng = (lng2 - lng1) * Math.PI / 180
-    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-              Math.sin(dLng/2) * Math.sin(dLng/2)
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))
-  }
-
-  // Format distance label
-  const formatDistance = (km: number): string => {
-    if (deps.measureUnit === 'miles') {
-      return `${(km * 0.621371).toFixed(1)} mi`
-    }
-    return `${km.toFixed(1)} km`
-  }
-
   // Combine completed measurements with current measurement in progress
   const allMeasurements: Array<{
     id: string
@@ -745,13 +636,12 @@ export function createMeasurementsSyncEffect(
   // Add completed measurements with labels and snapped info
   if (deps.measurements && deps.measurements.length > 0) {
     deps.measurements.forEach((m) => {
-      const dist = calcDistance(m.points[0][0], m.points[0][1], m.points[1][0], m.points[1][1])
       allMeasurements.push({
         id: m.id,
         start: [m.points[0][0], m.points[0][1]],
         end: [m.points[1][0], m.points[1][1]],
         color: m.color,
-        label: formatDistance(dist),
+        label: formatMeasurementDistance(m.points[0], m.points[1], deps.measureUnit),
         startSnapped: m.snapped?.[0] ?? false,
         endSnapped: m.snapped?.[1] ?? false
       })
@@ -760,16 +650,13 @@ export function createMeasurementsSyncEffect(
 
   // Add current measurement in progress (if 2 points)
   if (deps.currentMeasurePoints && deps.currentMeasurePoints.length === 2) {
-    const dist = calcDistance(
-      deps.currentMeasurePoints[0].coords[0], deps.currentMeasurePoints[0].coords[1],
-      deps.currentMeasurePoints[1].coords[0], deps.currentMeasurePoints[1].coords[1]
-    )
+    const [start, end] = deps.currentMeasurePoints
     allMeasurements.push({
       id: 'current',
       start: [deps.currentMeasurePoints[0].coords[0], deps.currentMeasurePoints[0].coords[1]],
       end: [deps.currentMeasurePoints[1].coords[0], deps.currentMeasurePoints[1].coords[1]],
       color: '#f59e0b',  // Amber/yellow for current measurement
-      label: formatDistance(dist),
+      label: formatMeasurementDistance(start.coords, end.coords, deps.measureUnit),
       startSnapped: deps.currentMeasurePoints[0].snapped ?? false,
       endSnapped: deps.currentMeasurePoints[1].snapped ?? false
     })

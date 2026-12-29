@@ -24,7 +24,7 @@ import PageHeader from '../components/layout/PageHeader'
 import { useIsFounder } from '../hooks/useIsFounder'
 import { PageOpen } from '../components/analytics/PageOpen'
 import { useRoute } from '../seo/RouteContext'
-import { shareOrCopy } from '../utils/share'
+import { sharePublication } from '../components/news/sharePublication'
 import '../styles/theo.css'
 import '../styles/story-page.css'
 
@@ -41,7 +41,7 @@ export default function ResearchPaperPage() {
   const [isPlaying, setIsPlaying] = useState(false)
   const [audioProgress, setAudioProgress] = useState(0)
   const audioRef = useRef<HTMLAudioElement | null>(null)
-  const progressRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const playAttempt = useRef(0)
 
   // #ev-NN deep links from video descriptions land after the images settle.
   useEvidenceHashScroll()
@@ -63,67 +63,72 @@ export default function ResearchPaperPage() {
       .catch(() => setTtsStatus(null))
   }, [slug])
 
-  // Set up Media Session when audio is ready
+  const playNarration = useCallback(async () => {
+    if (!ttsStatus?.has_audio || !ttsStatus.audio_url) return
+    const attempt = ++playAttempt.current
+    try {
+      if (!audioRef.current) {
+        // Create the element only in response to a play action.
+        const url = ttsStatus.audio_url.startsWith('http')
+          ? ttsStatus.audio_url
+          : `${window.location.origin}${ttsStatus.audio_url}`
+        const audio = new Audio(url)
+        audioRef.current = audio
+        const stopped = () => {
+          if (audio !== audioRef.current) return
+          playAttempt.current++
+          setIsPlaying(false)
+        }
+        audio.addEventListener('pause', stopped)
+        audio.addEventListener('ended', () => {
+          stopped()
+          if (audio === audioRef.current) setAudioProgress(0)
+        })
+        audio.addEventListener('timeupdate', () => {
+          if (audio === audioRef.current && audio.duration > 0) {
+            setAudioProgress((audio.currentTime / audio.duration) * 100)
+          }
+        })
+      }
+
+      await audioRef.current.play()
+      if (attempt === playAttempt.current) setIsPlaying(true)
+    } catch (error) {
+      if (attempt !== playAttempt.current) return
+      setIsPlaying(false)
+      alert(`Narration failed: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }, [ttsStatus])
+
+  useEffect(() => () => {
+    playAttempt.current++
+    const audio = audioRef.current
+    audioRef.current = null
+    audio?.pause()
+  }, [slug])
+
+  // Media controls and the page button must follow the same playback state.
   useEffect(() => {
     if (!ttsStatus?.has_audio || !ttsStatus.audio_url || !title) return
-
     if (!('mediaSession' in navigator)) return
-    navigator.mediaSession!.metadata = new MediaMetadata({
+    const session = navigator.mediaSession!
+    session.metadata = new MediaMetadata({
       title,
       artist: 'Ancient Nerds / English Expressive Narrator',
     })
-    navigator.mediaSession!.playbackState = isPlaying ? 'playing' : 'none'
-
-    navigator.mediaSession!.setActionHandler('play', () => {
-      audioRef.current?.play()
-    })
-    navigator.mediaSession!.setActionHandler('pause', () => {
-      audioRef.current?.pause()
-    })
-  }, [ttsStatus, title, isPlaying])
+    session.playbackState = isPlaying ? 'playing' : 'none'
+    session.setActionHandler('play', playNarration)
+    session.setActionHandler('pause', () => audioRef.current?.pause())
+    return () => {
+      session.setActionHandler('play', null)
+      session.setActionHandler('pause', null)
+      session.playbackState = 'none'
+    }
+  }, [ttsStatus, title, isPlaying, playNarration])
 
   const handleShare = useCallback(() => {
-    void shareOrCopy(title || 'Research Paper', window.location.href)
+    void sharePublication(title || 'Research Paper', window.location.href)
   }, [title])
-
-  const handlePlayPause = useCallback(() => {
-    if (!ttsStatus?.has_audio || !ttsStatus.audio_url) return
-
-    const audioUrl = ttsStatus.audio_url.startsWith('http')
-      ? ttsStatus.audio_url
-      : `${window.location.origin}${ttsStatus.audio_url}`
-
-    if (!audioRef.current) {
-      // Create audio element on first play (required for browser autoplay policy)
-      audioRef.current = new Audio(audioUrl)
-      audioRef.current.addEventListener('ended', () => {
-        setIsPlaying(false)
-        setAudioProgress(0)
-        if (progressRef.current) clearInterval(progressRef.current)
-        if ('mediaSession' in navigator) navigator.mediaSession!.playbackState = 'none'
-      })
-      audioRef.current.addEventListener('timeupdate', () => {
-        if (audioRef.current) {
-          setAudioProgress((audioRef.current.currentTime / audioRef.current.duration) * 100)
-        }
-      })
-    }
-
-    if (isPlaying) {
-      audioRef.current.pause()
-      setIsPlaying(false)
-      if (progressRef.current) clearInterval(progressRef.current)
-    } else {
-      audioRef.current.play()
-      setIsPlaying(true)
-      // Poll progress every 500ms
-      progressRef.current = setInterval(() => {
-        if (audioRef.current) {
-          setAudioProgress((audioRef.current.currentTime / audioRef.current.duration) * 100)
-        }
-      }, 500)
-    }
-  }, [ttsStatus, isPlaying])
 
   if (!paper) return null
 
@@ -173,7 +178,7 @@ export default function ResearchPaperPage() {
                 <div className="tts-audio-player">
                   <button
                     className="theo-report-share"
-                    onClick={handlePlayPause}
+                    onClick={isPlaying ? () => audioRef.current?.pause() : playNarration}
                     title={isPlaying ? 'Pause narration' : 'Play narration'}
                     aria-label={isPlaying ? 'Pause narration' : 'Play narration'}
                     style={{ color: isPlaying ? 'var(--brand-primary)' : undefined }}

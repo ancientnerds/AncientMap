@@ -329,6 +329,14 @@ describe('useSiteSearch request lifecycle', () => {
   const globe = baseOptions([TEMPLE], { searchAllSources: true })
   const page = baseOptions([TEMPLE], { quickLocalSearch: true, widenToAllSources: true })
   const athens = { id: 'outside', n: 'Athens', s: 'other', la: 38, lo: 23, c: 'Greece', t: 'Temple', p: -400 }
+  const empireFilter: UseSiteSearchOptions['empireFilter'] = {
+    visibleEmpireIds: new Set(['test']),
+    empireSliderYears: { test: 100 },
+    empirePolygons: new Map([['test:100', {
+      empireId: 'test', year: 100, bbox: [21, 37, 25, 40],
+      features: [{ geometry: { type: 'Polygon', coordinates: [[[21, 37], [25, 37], [25, 40], [21, 40], [21, 37]]] } }],
+    }]]),
+  }
   const requests: { signal: AbortSignal; resolve: (response: Response) => void; reject: (error: Error) => void }[] = []
 
   beforeEach(() => {
@@ -342,6 +350,74 @@ describe('useSiteSearch request lifecycle', () => {
   const answer = (index: number, sites: unknown[]) =>
     act(async () => requests[index].resolve(Response.json({ sites })))
   const fail = (index: number) => act(async () => requests[index].resolve(new Response('', { status: 502 })))
+
+  it('keeps a local description match when a successful name search finds no sites', async () => {
+    render({ ...globe, sites: [{ ...TEMPLE, description: 'A burial ground' }] })
+    type('burial')
+    expect(latest!.isSearching).toBe(true)
+    expect(latest!.searchResults.map(site => site.id)).toEqual([TEMPLE.id])
+    await answer(0, [])
+    expect(latest!.isSearching).toBe(false)
+    expect(latest!.searchError).toBeNull()
+    expect(latest!.searchResults.map(site => site.id)).toEqual([TEMPLE.id])
+  })
+
+  it('resolves both kinds of displayed globe result without a detail lookup', async () => {
+    const onSiteClick = vi.fn()
+    render(globe)
+    type('alpha')
+    await latest!.handleSearchResultSelect(latest!.searchResults[0].id, false, onSiteClick)
+    expect(onSiteClick).not.toHaveBeenCalled()
+    await latest!.handleSearchResultSelect(latest!.searchResults[0].id, true, onSiteClick)
+    expect(onSiteClick).toHaveBeenLastCalledWith(TEMPLE)
+    await answer(0, [{ ...athens, n: 'Alpha Hill' }])
+    await latest!.handleSearchResultSelect(latest!.searchResults[0].id, true, onSiteClick)
+    expect(onSiteClick).toHaveBeenLastCalledWith(expect.objectContaining({ id: athens.id }))
+    expect(requests).toHaveLength(1)
+  })
+
+  it.each<[string, Partial<UseSiteSearchOptions>]>([
+    ['categories', { allCategories: ['Temple'], selectedCategories: [] }],
+    ['countries', { allCountries: ['Greece'], selectedCountries: [] }],
+  ])('honours None for %s whenever the filter has choices', (_name, filters) => {
+    const options = baseOptions([TEMPLE], filters)
+    render(options)
+    type('alpha')
+    expect(latest!.searchResults).toEqual([])
+    render({ ...options, applyFiltersToSearch: false })
+    expect(latest!.searchResults).toHaveLength(1)
+  })
+
+  it.each<[string, Partial<UseSiteSearchOptions>, Partial<typeof athens>]>([
+    ['age', { ageRange: [-500, -300] }, { p: 100 }],
+    ['country', { selectedCountries: ['Greece'], allCountries: ['Greece', 'France'] }, { c: 'France' }],
+    ['category', { selectedCategories: ['Temple'], allCategories: ['Temple', 'Fort'] }, { t: 'Fort' }],
+    ['proximity', { applyFiltersToSearch: false, spatialFilter: { center: [23, 38], radius: 5 } }, { lo: 25 }],
+    ['empire boundary', { applyFiltersToSearch: false, empireFilter }, { lo: 19 }],
+    ['empire year', { applyFiltersToSearch: false, empireFilter }, { p: 200 }],
+  ])('keeps the active %s filter when the API answers and reuses the answer if removed', async (_name, filters, outside) => {
+    render(globe)
+    type('athens')
+    render({ ...globe, ...filters })
+    await answer(0, [athens, { ...athens, ...outside, id: 'excluded' }])
+    expect(latest!.searchResults.map(site => site.id)).toEqual([athens.id])
+    render(globe)
+    expect(latest!.searchResults.map(site => site.id)).toEqual([athens.id, 'excluded'])
+    expect(requests).toHaveLength(1)
+  })
+
+  it.each<[string, Partial<UseSiteSearchOptions>]>([
+    ['age interval', { ageRange: [-500, 500] }],
+    ['empire date', { empireFilter }],
+  ])('does not place undated local sites in year zero for an active %s', (_name, filters) => {
+    const undated: SiteData = { ...TEMPLE, periodStart: null, period: 'Unknown', coordinates: [23, 38] }
+    const options = baseOptions([undated])
+    render(options)
+    type('alpha')
+    expect(latest!.searchResults).toHaveLength(1)
+    render({ ...options, ...filters })
+    expect(latest!.searchResults).toEqual([])
+  })
 
   it('drops the previous API rows when the globe starts another search', async () => {
     render(globe)

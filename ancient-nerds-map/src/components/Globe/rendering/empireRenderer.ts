@@ -8,8 +8,9 @@
 
 import * as THREE from 'three'
 import { EMPIRES } from '../../../config/empireData'
+import { hasBoundaryYears } from '../../../data/empireBoundaries'
 import { LAYER_CONFIG } from '../../../config/vectorLayers'
-import { offlineFetch } from '../../../services/OfflineFetch'
+import { fetchGlobeJson } from '../../../hooks/globe/globeData'
 import { pointInGeoJSONGeometry, pointInPolygon } from '../../../utils/geometry'
 import { formatYear, formatYearPeriod } from '../../../utils/geoUtils'
 import { FadeManager } from '../../../utils/FadeManager'
@@ -81,15 +82,15 @@ export interface GlobeRenderContext {
 
   // Abort controllers for cancellation of pending loads
   empireLoadAbortRef: React.MutableRefObject<Record<string, AbortController>>
+  pendingBordersRef: React.MutableRefObject<Record<string, PendingBorders>>
+  empireYearsRef: React.MutableRefObject<Record<string, number>>
+  empireLoadedYearsRef: React.MutableRefObject<Record<string, number>>
 
   // Visible empires ref (synced from state)
   visibleEmpiresRef: React.MutableRefObject<Set<string>>
 
   // Satellite mode ref (for back-line visibility)
   satelliteModeRef: React.MutableRefObject<boolean>
-
-  // Empire years ref (synced from state, for onEmpireYearsChange callback)
-  empireYearsRef: React.MutableRefObject<Record<string, number>>
 
   // Callback ref for syncing empire years to parent (called after polygon data loads)
   onEmpireYearsChangeRef: React.MutableRefObject<((years: Record<string, number>) => void) | undefined>
@@ -240,6 +241,36 @@ export function getPolygonFillPositions(
 // EMPIRE BORDER FUNCTIONS
 // =============================================================================
 
+export interface PendingBorders {
+  controller: AbortController
+  year?: number
+}
+
+function beginBorders(empireId: string, ctx: GlobeRenderContext): PendingBorders {
+  const pending = ctx.pendingBordersRef.current
+  pending[empireId]?.controller.abort()
+  const request = { controller: new AbortController() }
+  pending[empireId] = request
+  ctx.setLoadingEmpires(prev => new Set(prev).add(empireId))
+  return request
+}
+
+function finishBorders(empireId: string, ctx: GlobeRenderContext, request: PendingBorders) {
+  if (ctx.pendingBordersRef.current[empireId] !== request) return
+  delete ctx.pendingBordersRef.current[empireId]
+  ctx.setLoadingEmpires(prev => {
+    const next = new Set(prev)
+    next.delete(empireId)
+    return next
+  })
+}
+
+/** Use the latest available past boundary or the earliest one if the timeline precedes it. */
+export function timelineBoundaryYear(years: number[], target: number): number {
+  const past = years.filter(year => year <= target)
+  return past.length > 0 ? Math.max(...past) : Math.min(...years)
+}
+
 /**
  * loadEmpireBorders - Load empire metadata and default year borders.
  * Fetches metadata.json, then loads default year boundaries, cities, and region labels.
@@ -253,41 +284,34 @@ export async function loadEmpireBorders(
   const empire = EMPIRES.find(e => e.id === empireId)
   if (!empire || ctx.loadedEmpires.has(empireId)) return undefined
 
-  ctx.setLoadingEmpires(prev => new Set(prev).add(empireId))
+  const request = beginBorders(empireId, ctx)
+  const { signal } = request.controller
 
   try {
     // First load metadata to get available years
     const metadataUrl = `/data/historical/${empire.file}/metadata.json`
-    const metadataResponse = await offlineFetch(metadataUrl)
-    if (!metadataResponse.ok) {
-      console.warn(`Empire metadata not found for ${empire.name}`)
-      return
-    }
-    const metadata = await metadataResponse.json()
+    const metadata = await fetchGlobeJson<{ centroids: Record<string, [number, number]> }>(metadataUrl, signal)
+    if (signal.aborted || !ctx.sceneRef.current) return
 
     // Store year options, centroids, and default year
-    const years = metadata.years as number[]
+    const centroids = metadata?.centroids
+    if (!hasBoundaryYears(metadata)) {
+      throw new Error('Empire metadata has no valid default boundary year')
+    }
+    const { years, defaultYear } = metadata
     ctx.setEmpireYearOptions(prev => ({ ...prev, [empireId]: years }))
-    ctx.setEmpireCentroids(prev => ({ ...prev, [empireId]: metadata.centroids }))
-    const defaultYear = metadata.defaultYear
+    ctx.setEmpireCentroids(prev => ({ ...prev, [empireId]: centroids }))
     ctx.setEmpireDefaultYears(prev => ({ ...prev, [empireId]: defaultYear }))
 
     // If a targetYear is provided (e.g. from global timeline), find the closest available year
     // Otherwise use the default (peak extent) year
-    let loadYear = defaultYear
-    if (targetYear !== undefined && years.length > 0) {
-      // Prefer past years (show historical borders, not future territory)
-      const pastYears = years.filter((y: number) => y <= targetYear)
-      loadYear = pastYears.length > 0
-        ? Math.max(...pastYears)
-        : years.reduce((prev: number, curr: number) =>
-            Math.abs(curr - targetYear) < Math.abs(prev - targetYear) ? curr : prev
-          , years[0])
-    }
-    ctx.setEmpireYears(prev => ({ ...prev, [empireId]: loadYear }))
+    const loadYear = targetYear !== undefined
+      ? timelineBoundaryYear(years, targetYear)
+      : defaultYear
 
     // Load the year's boundaries (pass years directly since state hasn't updated yet)
-    await loadEmpireBordersForYear(empireId, loadYear, empire.color, true, ctx, years)
+    const loaded = await loadEmpireBordersForYear(empireId, loadYear, empire.color, true, ctx, years, request)
+    if (!loaded || signal.aborted) return
 
     // Load ancient cities for this year
     loadAncientCities(empireId, loadYear, ctx)
@@ -295,18 +319,13 @@ export async function loadEmpireBorders(
     // Load region labels for this year
     loadRegionLabels(empireId, loadYear, ctx)
 
-    ctx.setLoadedEmpires(prev => new Set(prev).add(empireId))
     return loadYear
 
   } catch (error) {
-    console.warn(`Failed to load ${empire?.name}:`, error)
+    if (!signal.aborted) console.warn(`Failed to load ${empire.name}:`, error)
     return undefined
   } finally {
-    ctx.setLoadingEmpires(prev => {
-      const next = new Set(prev)
-      next.delete(empireId)
-      return next
-    })
+    finishBorders(empireId, ctx, request)
   }
 }
 
@@ -318,6 +337,17 @@ export function removeEmpireFromGlobe(
   empireId: string,
   ctx: GlobeRenderContext
 ): void {
+  ctx.pendingBordersRef.current[empireId]?.controller.abort()
+  delete ctx.empireLoadedYearsRef.current[empireId]
+  ctx.setEmpireYears(prev => {
+    const next = { ...prev }
+    delete next[empireId]
+    return next
+  })
+  clearBorderGeometry(empireId, ctx)
+}
+
+function clearBorderGeometry(empireId: string, ctx: GlobeRenderContext): void {
   const globe = ctx.sceneRef.current?.globe
   if (!globe) return
 
@@ -329,21 +359,24 @@ export function removeEmpireFromGlobe(
     }
   })
 
-  // Remove and dispose each one
+  // The stencil and fill meshes share geometry. Border segments share materials.
+  const geometries = new Set<THREE.BufferGeometry>()
+  const materials = new Set<THREE.Material>()
   toRemove.forEach(obj => {
     globe.remove(obj)
     if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
-      obj.geometry.dispose()
+      geometries.add(obj.geometry)
       if (obj.material instanceof THREE.Material) {
-        obj.material.dispose()
+        materials.add(obj.material)
       }
     }
   })
-
-  // Clear fill meshes ref for this empire
+  ctx.shaderMaterialsRef.current = ctx.shaderMaterialsRef.current.filter(mat => !materials.has(mat))
+  for (const geometry of geometries) geometry.dispose()
+  for (const material of materials) material.dispose()
+  delete ctx.empireBorderLinesRef.current[empireId]
   delete ctx.empireFillMeshesRef.current[empireId]
-
-  // Clear cached GeoJSON for this empire
+  delete ctx.empirePolygonFeaturesRef.current[empireId]
   delete ctx.empireGeoJSONRef.current[empireId]
 }
 
@@ -358,35 +391,27 @@ export async function loadEmpireBordersForYear(
   color: number,
   createLabel: boolean = false,
   ctx: GlobeRenderContext,
-  yearOptions?: number[]  // Pass year options for initial label creation (before state updates)
-): Promise<void> {
-  if (!ctx.sceneRef.current) return
+  yearOptions?: number[],  // Pass year options for initial label creation (before state updates)
+  initialRequest?: PendingBorders
+): Promise<boolean> {
+  if (!ctx.sceneRef.current) return false
 
   const empire = EMPIRES.find(e => e.id === empireId)
-  if (!empire) return
+  if (!empire) return false
+  const request = initialRequest ?? beginBorders(empireId, ctx)
+  request.year = year
+  const { signal } = request.controller
 
   // STEP 1: Fetch the new year's data FIRST (before removing old)
   try {
-    const response = await offlineFetch(`/data/historical/${empire.file}/${year}.geojson`)
-    if (!response.ok) return
-    const data = await response.json()
-
-    // Notify parent about loaded polygon data for "Within empires" filtering
-    if (ctx.onEmpirePolygonsLoaded && data.features) {
-      ctx.onEmpirePolygonsLoaded(empireId, year, data.features)
+    const data = await fetchGlobeJson<{
+      features: GlobeRenderContext['empirePolygonFeaturesRef']['current'][string]
+      properties?: { centroid?: [number, number] }
+    }>(`/data/historical/${empire.file}/${year}.geojson`, signal)
+    if (signal.aborted || !ctx.sceneRef.current) return false
+    if (!Array.isArray(data.features) || !data.features.length) {
+      throw new Error('Empire boundaries have no features')
     }
-
-    // Sync empire years to parent AFTER polygon data loads (prevents flash of all dots)
-    // Only sync if the year hasn't been changed by the user during loading (avoids race condition)
-    const currentYearInHook = ctx.empireYearsRef.current[empireId]
-    if (currentYearInHook === undefined || currentYearInHook === year) {
-      ctx.onEmpireYearsChangeRef.current?.({ ...ctx.empireYearsRef.current, [empireId]: year })
-    }
-
-    // Store polygon features for spatial label filtering
-    ctx.empirePolygonFeaturesRef.current[empireId] = data.features.map((f: any) => ({
-      geometry: f.geometry
-    }))
 
     const { globe } = ctx.sceneRef.current
     // Front material for borders (visible on front side)
@@ -406,12 +431,6 @@ export async function loadEmpireBordersForYear(
       stencilMaterial_.uniforms.uCameraPos.value.copy(ctx.sceneRef.current.camera.position)
       fillMaterial.uniforms.uCameraPos.value.copy(ctx.sceneRef.current.camera.position)
     }
-
-    // Register materials for camera position updates in animation loop
-    ctx.shaderMaterialsRef.current.push(material)
-    ctx.shaderMaterialsRef.current.push(backMaterial)
-    ctx.shaderMaterialsRef.current.push(stencilMaterial_)
-    ctx.shaderMaterialsRef.current.push(fillMaterial)
 
     const lines: THREE.Line[] = []
     const radius = LAYER_CONFIG.countryBorders.radius
@@ -433,11 +452,13 @@ export async function loadEmpireBordersForYear(
     // Within a single polygon, XOR correctly handles holes (inner rings).
     // Deduplicate polygon parts across features (some GeoJSON files repeat them).
     const perPolygonFillPositions: number[][] = []
+    const borderPaths: number[][][] = []
     const seenPolygons = new Set<string>()
 
     uniqueFeatures.forEach((feature: any) => {
       const geomType = feature.geometry?.type
-      if (!geomType) return
+      const coords = feature.geometry?.coordinates
+      if (!Array.isArray(coords) || !coords.length) throw new Error('Missing border geometry')
 
       const processPolygon = (coords: number[][][]) => {
         // Deduplicate polygon parts across features
@@ -452,19 +473,31 @@ export async function loadEmpireBordersForYear(
       }
 
       if (geomType === 'Polygon') {
-        processPolygon(feature.geometry.coordinates)
+        processPolygon(coords)
+        borderPaths.push(...coords)
       } else if (geomType === 'MultiPolygon') {
-        feature.geometry.coordinates.forEach((polygon: number[][][]) => {
+        coords.forEach((polygon: number[][][]) => {
           processPolygon(polygon)
+          borderPaths.push(...polygon)
         })
+      } else if (geomType === 'LineString') {
+        borderPaths.push(coords)
+      } else if (geomType === 'MultiLineString') {
+        borderPaths.push(...coords)
+      } else {
+        throw new Error(`Unsupported empire boundary type: ${geomType}`)
       }
     })
+    if (!borderPaths.length || borderPaths.some(path => !Array.isArray(path) || path.length < 2)) {
+      throw new Error('Empire boundaries have no usable border path')
+    }
 
     // STEP 4: Remove old geometry AFTER new data is ready (prevents flickering)
-    removeEmpireFromGlobe(empireId, ctx)
+    clearBorderGeometry(empireId, ctx)
 
     // Cache raw GeoJSON for Mapbox sync (after remove, which deletes old cache)
     ctx.empireGeoJSONRef.current[empireId] = data
+    ctx.empirePolygonFeaturesRef.current[empireId] = data.features.map((f: any) => ({ geometry: f.geometry }))
 
     // STEP 5: Create stencil-based fill using two-pass rendering PER POLYGON
     // Each polygon gets its own stencil+fill pair to prevent cross-polygon XOR artifacts
@@ -505,48 +538,34 @@ export async function loadEmpireBordersForYear(
     }
 
     // STEP 6: Create border lines (use unique features to avoid duplicate borders)
-    uniqueFeatures.forEach((feature: any) => {
-      const geomType = feature.geometry?.type
-      if (!geomType) return
+    borderPaths.forEach(coords => {
+      const points = coords.map((c: number[]) => ctx.latLngTo3D(c[1], c[0], radius))
 
-      // Create border lines
-      let coordSets: number[][][] = []
-      if (geomType === 'LineString') {
-        coordSets = [feature.geometry.coordinates]
-      } else if (geomType === 'MultiLineString' || geomType === 'Polygon') {
-        coordSets = feature.geometry.coordinates
-      } else if (geomType === 'MultiPolygon') {
-        coordSets = feature.geometry.coordinates.flat()
-      }
+      // Front-facing border line
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(points),
+        material
+      )
+      line.userData.empireId = empireId
+      line.renderOrder = 10
+      globe.add(line)
+      lines.push(line)
 
-      coordSets.forEach((coords: number[][]) => {
-        if (!Array.isArray(coords) || coords.length < 2) return
-        const points = coords.map((c: number[]) => ctx.latLngTo3D(c[1], c[0], radius))
-
-        // Front-facing border line
-        const line = new THREE.Line(
-          new THREE.BufferGeometry().setFromPoints(points),
-          material
-        )
-        line.userData.empireId = empireId
-        line.renderOrder = 10
-        globe.add(line)
-        lines.push(line)
-
-        // Back-facing border line (10% opacity like coastlines)
-        // renderOrder < 0 ensures it's hidden in satellite mode (see satellite toggle effect)
-        const backLine = new THREE.Line(
-          new THREE.BufferGeometry().setFromPoints(points),
-          backMaterial
-        )
-        backLine.userData.empireId = empireId
-        backLine.renderOrder = -5  // Negative = hidden in satellite mode
-        backLine.visible = !ctx.satelliteModeRef.current  // Hide immediately if satellite mode active
-        globe.add(backLine)
-      })
+      // Back-facing border line (10% opacity like coastlines)
+      // renderOrder < 0 ensures it's hidden in satellite mode (see satellite toggle effect)
+      const backLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(points),
+        backMaterial
+      )
+      backLine.userData.empireId = empireId
+      backLine.renderOrder = -5  // Negative = hidden in satellite mode
+      backLine.visible = !ctx.satelliteModeRef.current  // Hide immediately if satellite mode active
+      globe.add(backLine)
     })
 
     ctx.empireBorderLinesRef.current[empireId] = lines
+    if (lines.length) ctx.shaderMaterialsRef.current.push(material, backMaterial)
+    if (perPolygonFillPositions.length) ctx.shaderMaterialsRef.current.push(stencilMaterial_, fillMaterial)
 
     // Create label (pass yearOptions for initial load before state updates)
     if (createLabel && data.properties?.centroid) {
@@ -556,8 +575,32 @@ export async function loadEmpireBordersForYear(
       setTimeout(() => ctx.updateGeoLabelsRef.current?.(), 0)
     }
 
+    // Publish only the geometry that actually reached the globe, never another
+    // empire's pending slider position. The parent merges this per-empire update.
+    ctx.onEmpirePolygonsLoaded?.(empireId, year, data.features)
+    ctx.empireLoadedYearsRef.current[empireId] = year
+    ctx.onEmpireYearsChangeRef.current?.({ [empireId]: year })
+    ctx.setEmpireYears(prev => ({ ...prev, [empireId]: year }))
+    ctx.setLoadedEmpires(prev => prev.has(empireId) ? prev : new Set(prev).add(empireId))
+    return true
   } catch (error) {
-    console.warn(`Failed to load ${empire?.name} year ${year}:`, error)
+    if (signal.aborted) return false
+    console.warn(`Failed to load ${empire.name} year ${year}:`, error)
+    // Revert a failed preview without touching a newer slider position.
+    if (ctx.empireYearsRef.current[empireId] === year) {
+      const loaded = ctx.empireLoadedYearsRef.current[empireId]
+      ctx.setEmpireYears(prev => {
+        if (prev[empireId] !== year) return prev
+        const next = { ...prev }
+        if (loaded === undefined) delete next[empireId]
+        else next[empireId] = loaded
+        return next
+      })
+      if (loaded !== undefined) updateEmpireLabelText(empireId, empire.name, undefined, undefined, loaded, ctx)
+    }
+    return false
+  } finally {
+    if (!initialRequest) finishBorders(empireId, ctx, request)
   }
 }
 
@@ -893,16 +936,15 @@ export async function loadRegionLabels(
   // Load region data if not cached
   if (!ctx.regionDataRef.current) {
     try {
-      const response = await offlineFetch('/data/historical/regions.json')
-      if (response.ok) {
-        ctx.regionDataRef.current = await response.json()
-      }
+      ctx.regionDataRef.current = await fetchGlobeJson<GlobeRenderContext['regionDataRef']['current']>('/data/historical/regions.json')
     } catch (error) {
       console.warn('Failed to load region data:', error)
       return
     }
   }
 
+  // The download can complete after the user hid this empire or chose another year.
+  if (!ctx.sceneRef.current || ctx.empireLoadedYearsRef.current[empireId] !== year) return
   const regions = ctx.regionDataRef.current?.[empireId]
   if (!regions) return
 
@@ -1083,9 +1125,7 @@ export async function loadAncientCities(
   // Load cities data if not cached
   if (!ctx.ancientCitiesDataRef.current[empireId]) {
     try {
-      const response = await offlineFetch('/data/historical/capitals.json', { signal })
-      if (!shouldContinue()) return
-      const allCities = await response.json()
+      const allCities = await fetchGlobeJson<typeof ctx.ancientCitiesDataRef.current>('/data/historical/capitals.json', signal)
       if (!shouldContinue()) return
       // Cache all cities data
       Object.keys(allCities).forEach(id => {

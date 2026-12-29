@@ -60,6 +60,7 @@ export function ServerLoad({ state }: { state: Loaded<ServerData> }) {
     <Panel question="Is the server keeping up?" wide>
       <Status state={state} />
       {d && !r && <p className="dash-status">{d.log_reason}</p>}
+      {r && !now && <p className="dash-status">No server load samples yet.</p>}
       {r && now && (
         <>
           <div className="dash-tiles">

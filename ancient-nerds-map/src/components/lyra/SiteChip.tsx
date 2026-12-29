@@ -1,7 +1,6 @@
 import { useState, useRef, useCallback } from 'react'
 import { SiteCard } from '../SiteCard'
-import { config } from '../../config'
-import { apiDetailToSiteData } from '../../utils/siteApi'
+import { fetchSiteDetail } from './useSiteLookup'
 import type { SiteData } from '../../data/sites'
 
 interface SiteChipProps {
@@ -17,6 +16,7 @@ const siteCache = new Map<string, SiteData>()
 export default function SiteChip({ siteId, children, onOpenPopup, onFlyTo, onHighlight }: SiteChipProps) {
   const [preview, setPreview] = useState<SiteData | null>(null)
   const [showPreview, setShowPreview] = useState(false)
+  const [detailError, setDetailError] = useState(false)
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const chipRef = useRef<HTMLSpanElement>(null)
@@ -25,10 +25,7 @@ export default function SiteChip({ siteId, children, onOpenPopup, onFlyTo, onHig
     const cached = siteCache.get(siteId)
     if (cached) return cached
     try {
-      const res = await fetch(`${config.api.baseUrl}/sites/${siteId}`)
-      if (!res.ok) return null
-      const detail = await res.json()
-      const site = apiDetailToSiteData(detail)
+      const site = await fetchSiteDetail(siteId)
       siteCache.set(siteId, site)
       return site
     } catch {
@@ -58,8 +55,12 @@ export default function SiteChip({ siteId, children, onOpenPopup, onFlyTo, onHig
   }, [])
 
   const handleClick = useCallback(async () => {
+    setDetailError(false)
     const site = await fetchSite()
-    if (!site) return
+    if (!site) {
+      setDetailError(true)
+      return
+    }
     onOpenPopup(site)
     if (onFlyTo && site.coordinates) {
       onHighlight?.([siteId])
@@ -78,6 +79,7 @@ export default function SiteChip({ siteId, children, onOpenPopup, onFlyTo, onHig
         <span className="lyra-site-chip-dot" />
         {children}
       </button>
+      {detailError && <span role="alert">Could not load this site. Try again.</span>}
       {showPreview && preview && (
         <div
           className="lyra-site-preview"

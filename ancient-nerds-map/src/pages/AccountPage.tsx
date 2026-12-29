@@ -2,15 +2,16 @@
  * AccountPage — User hub with Discord profile, card collection, deck builder.
  * Accessed via /account.html (separate Vite entry point).
  *
- * On first load after OAuth, reads ?token= from URL and stores it.
+ * AuthProvider handles the OAuth handoff cookie and validates the session.
  */
 
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useState, useReducer, useRef } from 'react'
 import { config } from '../config'
 import { useAuth } from '../contexts/AuthContext'
 import { getCountryFlatFlagUrl } from '../utils/countryFlags'
 import { apiFetch } from '../utils/cardApi'
-import type { PlayerStats, CardData, AchievementData } from '../types/cards'
+import type { PlayerStats, CardData, AchievementData, EmpireCardData } from '../types/cards'
+import { RARITY_TIERS } from '../constants/rarity'
 import AchievementToast, { handleAchievementResponse } from '../components/AchievementToast'
 import { EmpireCard } from '../components/cards/GameCard'
 import CollectionBrowser from '../components/cards/CollectionBrowser'
@@ -35,6 +36,50 @@ interface GrantEntry {
   grant_period: string | null
   created_at: string
 }
+
+interface CreditHistory {
+  credits: number
+  is_unlimited: boolean
+  usage: UsageEntry[]
+  grants: GrantEntry[]
+}
+
+type Load<T> = { status: 'loading' | 'failed'; data?: never } | { status: 'ready'; data: T }
+
+/** A new query or refresh supersedes the previous read, including a late JSON body. */
+function useAccountData<T>(path: string, token: string | null, valid: (data: T) => boolean, delay = 0) {
+  const [state, setState] = useState<Load<T>>({ status: 'loading' })
+  const [revision, refresh] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => {
+    if (!token) return
+    const controller = new AbortController()
+    const { signal } = controller
+    setState({ status: 'loading' })
+    const load = () => {
+      apiFetch<T>(path, token, { signal }).then(data => {
+        if (signal.aborted) return
+        setState(valid(data) ? { status: 'ready', data } : { status: 'failed' })
+      }).catch(() => {
+        if (!signal.aborted) setState({ status: 'failed' })
+      })
+    }
+    const timer = delay ? setTimeout(load, delay) : undefined
+    if (!delay) load()
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [path, token, valid, delay, revision])
+  return { ...state, refresh, setState }
+}
+
+const validBalance = (credits: number, unlimited: boolean) => Number.isSafeInteger(credits) && typeof unlimited === 'boolean'
+const validCredits = (data: CreditHistory) => validBalance(data.credits, data.is_unlimited)
+  && Array.isArray(data.usage) && Array.isArray(data.grants)
+const validStats = (data: PlayerStats) => Number.isInteger(data.total_cards)
+  && typeof data.has_claimed_starter === 'boolean'
+const validEmpires = (data: { empires: EmpireCardData[] }) => Array.isArray(data.empires)
+const validAchievements = (data: { achievements: AchievementData[] }) => Array.isArray(data.achievements)
 
 interface AdminUser {
   id: string
@@ -61,6 +106,19 @@ interface InteractionSite {
 }
 
 type CreditAction = 'add' | 'set' | 'remove' | 'set_unlimited'
+
+type BulkPreview = { status: 'idle' | 'loading' | 'failed' }
+  | { status: 'ready' | 'applying'; role: string; amount: number; count: number }
+
+const DEFAULT_CREDIT_AMOUNT = '100'
+const validCount = (n: number) => Number.isSafeInteger(n) && n >= 0
+
+function readCreditAmount(raw: string): number | null {
+  const amount = Number(raw)
+  return raw !== '' && validCount(amount) ? amount : null
+}
+
+const validUsers = (data: { users: AdminUser[] }) => Array.isArray(data.users)
 
 interface ActionOption {
   value: CreditAction
@@ -204,30 +262,11 @@ function getTabFromHash(): AccountTab {
 // ---------------------------------------------------------------------------
 // Empire Collection Tab
 // ---------------------------------------------------------------------------
-interface EmpireEntry {
-  empire_id: string
-  name: string
-  region: string
-  thematic_stat: string
-  description: string
-  acquired_via: string | null
-  acquired_at: string | null
-}
-
 function EmpireCollectionTab({ token }: { token: string | null }) {
-  const [empires, setEmpires] = useState<EmpireEntry[]>([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    if (!token) return
-    setLoading(true)
-    apiFetch<{ empires: EmpireEntry[] }>('/cards/empires', token)
-      .then(data => setEmpires(data.empires))
-      .catch(() => setEmpires([]))
-      .finally(() => setLoading(false))
-  }, [token])
-
-  if (loading) return <div className="cards-loading">Loading empire cards...</div>
+  const result = useAccountData('/cards/empires', token, validEmpires)
+  if (result.status === 'failed') return <div role="alert">Could not load your empire cards.</div>
+  if (!result.data) return <div className="cards-loading">Loading empire cards...</div>
+  const { empires } = result.data
   if (empires.length === 0) {
     return (
       <div className="deck-empty">
@@ -281,19 +320,14 @@ const TIER_BADGE: Record<string, { label: string; color: string }> = {
   platinum: { label: 'Platinum', color: '#e5e4e2' },
 }
 
-const RARITY_NAMES: Record<number, string> = {
-  1: 'Common', 2: 'Uncommon', 3: 'Rare', 4: 'Epic', 5: 'Legendary',
-}
-
 function AchievementsTab({
-  achievements, filter, setFilter, onClaim, claimingId, loaded,
+  achievements, filter, setFilter, onClaim, claimingId,
 }: {
   achievements: AchievementData[]
   filter: string
   setFilter: (f: string) => void
   onClaim: (id: string) => void
   claimingId: string | null
-  loaded: boolean
 }) {
   const filtered = filter === 'all'
     ? achievements
@@ -301,10 +335,6 @@ function AchievementsTab({
 
   const totalUnlocked = achievements.filter(a => a.unlocked).length
   const totalUnclaimed = achievements.filter(a => a.unlocked && !a.claimed).length
-
-  if (!loaded) {
-    return <div className="account-loading">Loading achievements...</div>
-  }
 
   return (
     <div className="achievements-tab">
@@ -377,7 +407,7 @@ function AchievementsTab({
                 )}
                 {a.reward_card_tier && a.reward_card_count > 0 && (
                   <span className="achievement-reward-tag">
-                    {a.reward_card_count}x {RARITY_NAMES[a.reward_card_tier] || 'Card'}
+                    {a.reward_card_count}x {RARITY_TIERS[a.reward_card_tier]?.name ?? 'Card'}
                   </span>
                 )}
               </div>
@@ -403,48 +433,64 @@ function AchievementsTab({
 
 
 export default function AccountPage() {
-  const { user, token, isLoggedIn, isLoading, logout } = useAuth()
-  const [tab, setTab] = useState<AccountTab>(getTabFromHash)
-  const [usage, setUsage] = useState<UsageEntry[]>([])
-  const [grants, setGrants] = useState<GrantEntry[]>([])
+  const auth = useAuth()
+  const { user, isLoggedIn, isLoading, logout } = auth
+  const token = isLoggedIn ? auth.token : null
+  const [requestedTab, setTab] = useState<AccountTab>(getTabFromHash)
+  const visibleTabs = (Object.keys(TAB_LABELS) as AccountTab[]).filter(t => t !== 'admin' || user?.is_founder)
+  const tab = visibleTabs.includes(requestedTab) ? requestedTab : 'profile'
+  const credits = useAccountData('/auth/credits', token, validCredits)
+  const usage = credits.data?.usage
+  const grants = credits.data?.grants
   const [error, setError] = useState<string | null>(null)
   const [grantsExpanded, setGrantsExpanded] = useState(false)
   const [usageExpanded, setUsageExpanded] = useState(false)
 
   // Player stats (card game). actionResult is shared by both claim buttons —
   // a starter claim that fails must say so, not vanish into the console.
-  const [playerStats, setPlayerStats] = useState<PlayerStats | null>(null)
+  const stats = useAccountData('/cards/player-stats', token, validStats)
+  const playerStats = stats.data
   const [claimingDaily, setClaimingDaily] = useState(false)
   const [actionResult, setActionResult] = useState<string | null>(null)
   const [claimingStarter, setClaimingStarter] = useState(false)
 
-  // Liked & bookmarked sites
-  const [likedSites, setLikedSites] = useState<InteractionSite[]>([])
-  const [bookmarkedSites, setBookmarkedSites] = useState<InteractionSite[]>([])
+  const likes = useAccountData<InteractionSite[]>('/interactions/me/likes', token, Array.isArray)
+  const bookmarks = useAccountData<InteractionSite[]>('/interactions/me/bookmarks', token, Array.isArray)
+  const sites = tab === 'likes' ? likes : bookmarks
 
-  // Achievements state
-  const [achievements, setAchievements] = useState<AchievementData[]>([])
-  const [achievementsLoaded, setAchievementsLoaded] = useState(false)
+  const [openedAchievements, setOpenedAchievements] = useState(tab === 'achievements')
+  const achievementToken = openedAchievements ? token : null
+  const achievements = useAccountData('/cards/achievements', achievementToken, validAchievements)
+  const { refresh: refreshAchievements } = achievements
+  const unclaimed = achievements.data?.achievements.filter(a => a.unlocked && !a.claimed).length
   const [achievementFilter, setAchievementFilter] = useState<string>('all')
+  const [checkFailed, setCheckFailed] = useState(false)
+  const [claimError, setClaimError] = useState<string | null>(null)
   const [claimingAchievement, setClaimingAchievement] = useState<string | null>(null)
 
-  // Admin state
-  const [adminUsers, setAdminUsers] = useState<AdminUser[]>([])
-  const [adminSearch, setAdminSearch] = useState('')
-  const [adminLoading, setAdminLoading] = useState(false)
-  const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null)
+  // A selection always refers to the current query's row. A late credit
+  // response for Alice must never replace Bob's balance or unlimited flag.
+  const [filters, setFilters] = useState({ query: '', roles: new Set<string>(), delay: 0 })
+  const params = new URLSearchParams()
+  if (filters.query) params.set('q', filters.query)
+  if (filters.roles.size) params.set('role', [...filters.roles].join(','))
+  const usersPath = '/auth/admin/users' + (params.size ? '?' + params : '')
+  const admin = useAccountData(usersPath, user?.is_founder ? token : null, validUsers, filters.delay)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const selectedUser = admin.data?.users.find(u => u.id === selectedId)
   const [creditAction, setCreditAction] = useState<CreditAction>('add')
-  const [creditAmount, setCreditAmount] = useState(100)
-  const [creditAdjustLoading, setCreditAdjustLoading] = useState(false)
-  const [adminError, setAdminError] = useState<string | null>(null)
-  const [adminSuccess, setAdminSuccess] = useState<string | null>(null)
-  const searchTimer = useRef<ReturnType<typeof setTimeout>>()
-  const [selectedRoles, setSelectedRoles] = useState<Set<string>>(new Set())
+  const [creditInput, setCreditInput] = useState(DEFAULT_CREDIT_AMOUNT)
+  const creditAmount = readCreditAmount(creditInput)
+  const [adjusting, setAdjusting] = useState(false)
+  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [bulkExpanded, setBulkExpanded] = useState(false)
   const [bulkRole, setBulkRole] = useState('')
-  const [bulkAmount, setBulkAmount] = useState(100)
-  const [bulkPreview, setBulkPreview] = useState<{ count: number } | null>(null)
-  const [bulkLoading, setBulkLoading] = useState(false)
+  const [bulkInput, setBulkInput] = useState(DEFAULT_CREDIT_AMOUNT)
+  const bulkAmount = readCreditAmount(bulkInput)
+  const [bulk, setBulk] = useState<BulkPreview>({ status: 'idle' })
+  const applying = bulk.status === 'applying'
+  const writing = adjusting || applying
+  const canPreview = bulkRole !== '' && bulkAmount !== null && bulkAmount > 0
 
   // Hash-based tab routing
   const changeTab = (t: AccountTab) => {
@@ -456,11 +502,6 @@ export default function AccountPage() {
     const onHash = () => setTab(getTabFromHash())
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
-  }, [])
-
-  // Cleanup admin search debounce timer on unmount
-  useEffect(() => {
-    return () => clearTimeout(searchTimer.current)
   }, [])
 
   // Handle OAuth error callback
@@ -482,92 +523,39 @@ export default function AccountPage() {
     }
   }, [])
 
-  // Fetch credits + usage when logged in
-  const fetchCredits = useCallback(async () => {
-    if (!token) return
-    try {
-      const resp = await fetch(`${config.api.baseUrl}/auth/credits`, {
-        headers: { 'Authorization': `Bearer ${token}` },
-      })
-      if (resp.ok) {
-        const data = await resp.json()
-        setUsage(data.usage || [])
-        setGrants(data.grants || [])
-      }
-    } catch {
-      // Non-critical
-    }
-  }, [token])
-
   useEffect(() => {
-    if (isLoggedIn) fetchCredits()
-  }, [isLoggedIn, fetchCredits])
+    if (tab === 'achievements') setOpenedAchievements(true)
+  }, [tab])
 
-  // Fetch player stats
-  const loadPlayerStats = useCallback(async () => {
-    if (!token) return
-    try {
-      const data = await apiFetch<PlayerStats>('/cards/player-stats', token)
-      setPlayerStats(data)
-    } catch {
-      // Non-critical — card game may not be set up
-    }
-  }, [token])
-
+  // The retroactive check is a separate POST. Only a new unlock needs
+  // another list read, which supersedes a still-pending initial response.
   useEffect(() => {
-    if (isLoggedIn) loadPlayerStats()
-  }, [isLoggedIn, loadPlayerStats])
-
-  // Fetch liked & bookmarked sites
-  useEffect(() => {
-    if (!isLoggedIn || !token) return
-    const headers = { 'Authorization': `Bearer ${token}` }
-    fetch(`${config.api.baseUrl}/interactions/me/likes`, { headers })
-      .then(r => r.ok ? r.json() : [])
-      .then(setLikedSites)
-      .catch(() => {})
-    fetch(`${config.api.baseUrl}/interactions/me/bookmarks`, { headers })
-      .then(r => r.ok ? r.json() : [])
-      .then(setBookmarkedSites)
-      .catch(() => {})
-  }, [isLoggedIn, token])
-
-  // Fetch achievements when tab is opened
-  useEffect(() => {
-    if (tab !== 'achievements' || !token || achievementsLoaded) return
-    apiFetch<{ achievements: AchievementData[] }>('/cards/achievements', token)
-      .then(data => {
-        setAchievements(data.achievements)
-        setAchievementsLoaded(true)
-      })
-      .catch(() => {})
-    // The retroactive full check moved off the GET (backend perf) — run it
-    // once here and refresh the list if it unlocked anything
-    apiFetch<{ achievements_unlocked: unknown[] }>('/cards/achievements/check', token, { method: 'POST' })
-      .then(res => {
-        if (res.achievements_unlocked.length === 0) return
-        return apiFetch<{ achievements: AchievementData[] }>('/cards/achievements', token)
-          .then(data => setAchievements(data.achievements))
-      })
-      .catch(() => {})
-  }, [tab, token, achievementsLoaded])
+    if (!achievementToken) return
+    const controller = new AbortController()
+    const { signal } = controller
+    apiFetch<{ achievements_unlocked: unknown[] }>(
+      '/cards/achievements/check', achievementToken, { method: 'POST', signal },
+    ).then(res => {
+      if (!signal.aborted && res.achievements_unlocked.length > 0) refreshAchievements()
+    }).catch(() => {
+      if (!signal.aborted) setCheckFailed(true)
+    })
+    return () => controller.abort()
+  }, [achievementToken, refreshAchievements])
 
   const claimAchievement = async (achievementId: string) => {
     if (!token || claimingAchievement) return
     setClaimingAchievement(achievementId)
+    setClaimError(null)
     try {
       await apiFetch<{ credits: number; xp: number; cards: CardData[] | null; credits_remaining: number }>(
         `/cards/achievements/${achievementId}/claim`, token, { method: 'POST' }
       )
-      // Update the achievement in local state
-      setAchievements(prev => prev.map(a =>
-        a.id === achievementId ? { ...a, claimed: true, claimed_at: new Date().toISOString() } : a
-      ))
-      // Refresh player stats and credits
-      loadPlayerStats()
-      fetchCredits()
-    } catch {
-      // Silently handle — button will un-disable
+      refreshAchievements()
+      stats.refresh()
+      credits.refresh()
+    } catch (e) {
+      setClaimError(e instanceof Error ? `Could not claim achievement: ${e.message}` : 'Could not claim achievement.')
     } finally {
       setClaimingAchievement(null)
     }
@@ -598,7 +586,9 @@ export default function AccountPage() {
       // optional `achievements_unlocked` field and stays silent without it. No
       // cast needed — an inline object type is assignable to Record<string, unknown>.
       handleAchievementResponse(data)
-      loadPlayerStats()
+      stats.refresh()
+      credits.refresh()
+      if (openedAchievements) refreshAchievements()
     } catch (e) {
       setActionResult(e instanceof Error ? e.message : 'Failed')
     } finally {
@@ -619,7 +609,8 @@ export default function AccountPage() {
       // optional `achievements_unlocked` field and stays silent without it. No
       // cast needed — an inline object type is assignable to Record<string, unknown>.
       handleAchievementResponse(starterData)
-      loadPlayerStats()
+      stats.refresh()
+      if (openedAchievements) refreshAchievements()
       if (starterData.count === 0) {
         // An empty deck means no card has computed stats yet. Switching to a
         // blank Collection tab would read as "the button does nothing".
@@ -635,158 +626,92 @@ export default function AccountPage() {
     }
   }
 
-  // Admin: fetch users
-  const fetchAdminUsers = useCallback(async (q = '', roles?: Set<string>) => {
-    if (!token) return
-    setAdminLoading(true)
-    setAdminError(null)
-    try {
-      const searchParams = new URLSearchParams()
-      if (q) searchParams.set('q', q)
-      const roleSet = roles ?? selectedRoles
-      if (roleSet.size > 0) searchParams.set('role', [...roleSet].join(','))
-      const qs = searchParams.toString()
-      const resp = await fetch(`${config.api.baseUrl}/auth/admin/users${qs ? `?${qs}` : ''}`, {
-        headers: { 'Authorization': `Bearer ${token}` },
-      })
-      if (resp.ok) {
-        const data = await resp.json()
-        setAdminUsers(data.users)
-      } else {
-        setAdminError('Failed to load users')
-      }
-    } catch {
-      setAdminError('Failed to load users')
-    } finally {
-      setAdminLoading(false)
-    }
-  }, [token, selectedRoles])
-
-  // Fetch admin users on mount if founder
-  useEffect(() => {
-    if (isLoggedIn && user?.is_founder) fetchAdminUsers()
-  }, [isLoggedIn, user?.is_founder, fetchAdminUsers])
-
-  // Debounced search
-  const handleAdminSearch = (value: string) => {
-    setAdminSearch(value)
-    clearTimeout(searchTimer.current)
-    searchTimer.current = setTimeout(() => fetchAdminUsers(value), 300)
-  }
-
-  // Toggle a role filter chip
   const toggleRoleFilter = (roleId: string) => {
-    setSelectedRoles(prev => {
-      const next = new Set(prev)
-      if (next.has(roleId)) next.delete(roleId)
-      else next.add(roleId)
-      clearTimeout(searchTimer.current)
-      searchTimer.current = setTimeout(() => fetchAdminUsers(adminSearch, next), 150)
-      return next
-    })
+    const roles = new Set(filters.roles)
+    if (roles.has(roleId)) roles.delete(roleId)
+    else roles.add(roleId)
+    setFilters({ ...filters, roles, delay: 150 })
   }
 
-  // Bulk: fetch preview count
   const fetchBulkPreview = async () => {
-    if (!token || !bulkRole) return
-    setBulkLoading(true)
-    setBulkPreview(null)
+    if (!token || !canPreview || writing || bulk.status === 'loading') return
+    const pending = { status: 'loading' } as const
+    setBulk(pending)
+    setNotice(null)
     try {
-      const resp = await fetch(
-        `${config.api.baseUrl}/auth/admin/users/count-by-role?role_id=${encodeURIComponent(bulkRole)}`,
-        { headers: { 'Authorization': `Bearer ${token}` } },
+      const { count } = await apiFetch<{ count: number }>(
+        `/auth/admin/users/count-by-role?role_id=${encodeURIComponent(bulkRole)}`, token,
       )
-      if (resp.ok) {
-        const data = await resp.json()
-        setBulkPreview({ count: data.count })
-      }
-    } catch { /* ignore */ }
-    finally { setBulkLoading(false) }
-  }
-
-  // Bulk: apply grant
-  const applyBulkGrant = async () => {
-    if (!token || !bulkRole || !bulkPreview) return
-    setBulkLoading(true)
-    setAdminError(null)
-    setAdminSuccess(null)
-    try {
-      const resp = await fetch(`${config.api.baseUrl}/auth/admin/credits/bulk`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role_id: bulkRole, amount: bulkAmount }),
-      })
-      if (resp.ok) {
-        const data = await resp.json()
-        const roleName = ROLE_DISPLAY[bulkRole]?.name || bulkRole
-        setAdminSuccess(`Bulk grant: +${bulkAmount} credits to ${data.affected} ${roleName} users`)
-        setBulkPreview(null)
-        fetchAdminUsers(adminSearch)
-      } else {
-        const data = await resp.json().catch(() => null)
-        setAdminError(data?.detail || 'Bulk grant failed')
-      }
+      if (!validCount(count)) throw new Error('Invalid recipient count')
+      // Editing either input discards this request, even if the user later
+      // changes back to the original values and requests a new preview.
+      setBulk(current => current === pending
+        ? { status: 'ready', role: bulkRole, amount: bulkAmount, count }
+        : current)
     } catch {
-      setAdminError('Bulk grant failed')
-    } finally {
-      setBulkLoading(false)
+      setBulk(current => current === pending ? { status: 'failed' } : current)
     }
   }
 
-  // Admin: adjust credits
-  const handleCreditAdjust = async (action: CreditAction, amount: number) => {
-    if (!token || !selectedUser || creditAdjustLoading) return
-    setCreditAdjustLoading(true)
-    setAdminError(null)
-    setAdminSuccess(null)
+  const applyBulkGrant = async () => {
+    if (!token || writing || bulk.status !== 'ready' || bulk.count === 0) return
+    setBulk({ ...bulk, status: 'applying' })
+    setNotice(null)
     try {
-      const resp = await fetch(`${config.api.baseUrl}/auth/admin/credits`, {
+      const { affected } = await apiFetch<{ affected: number }>('/auth/admin/credits/bulk', token, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ user_id: selectedUser.id, action, amount }),
+        body: JSON.stringify({ role_id: bulk.role, amount: bulk.amount }),
       })
-      if (resp.ok) {
-        const data = await resp.json()
-        const newCredits = data.new_credits as number
-        const newUnlimited = data.is_unlimited as boolean | undefined
-        const actionLabel = action === 'set_unlimited'
-          ? (amount !== 0 ? 'set to unlimited' : 'removed unlimited')
-          : action === 'set' ? 'set to' : action === 'add' ? 'increased by' : 'decreased by'
-        const creditsDisplay = newUnlimited ? '\u221E' : newCredits.toLocaleString()
-        setAdminSuccess(
-          `${selectedUser.username}: credits ${actionLabel} ${action === 'set_unlimited' ? '' : amount} \u2192 now ${creditsDisplay}`
-        )
-        // Update local list
-        setAdminUsers(prev => prev.map(u =>
-          u.id === selectedUser.id
-            ? { ...u, credits: newCredits, is_unlimited: newUnlimited ?? u.is_unlimited }
-            : u
-        ))
-        setSelectedUser(prev => prev
-          ? { ...prev, credits: newCredits, is_unlimited: newUnlimited ?? prev.is_unlimited }
-          : null
-        )
-      } else {
-        const data = await resp.json().catch(() => null)
-        setAdminError(data?.detail || 'Failed to adjust credits')
-      }
-    } catch {
-      setAdminError('Failed to adjust credits')
+      admin.refresh()
+      if (user?.roles.includes(bulk.role)) credits.refresh()
+      if (!validCount(affected)) throw new Error('Could not confirm the bulk grant. Check balances before retrying.')
+      const roleName = ROLE_DISPLAY[bulk.role].name
+      setNotice({ kind: 'success', text: `Bulk grant completed for ${affected} ${roleName} users` })
+    } catch (e) {
+      setNotice({ kind: 'error', text: e instanceof Error ? e.message : 'Bulk grant failed' })
     } finally {
-      setCreditAdjustLoading(false)
+      setBulk({ status: 'idle' })
+    }
+  }
+
+  const handleCreditAdjust = async (action: CreditAction, amount: number | null) => {
+    if (!token || !selectedUser || writing || amount === null) return
+    setAdjusting(true)
+    setNotice(null)
+    try {
+      const { new_credits, is_unlimited } = await apiFetch<{ new_credits: number; is_unlimited: boolean }>(
+        '/auth/admin/credits', token, {
+          method: 'POST',
+          body: JSON.stringify({ user_id: selectedUser.id, action, amount }),
+        },
+      )
+      if (selectedUser.id === user?.id) credits.refresh()
+      if (!validBalance(new_credits, is_unlimited)) {
+        admin.refresh()
+        throw new Error('Could not confirm the credit adjustment. Check the balance before retrying.')
+      }
+      // The server can cap a grant or limit a removal to the available balance.
+      const creditsDisplay = is_unlimited ? '\u221E' : new_credits.toLocaleString()
+      setNotice({
+        kind: 'success',
+        text: `${selectedUser.username}: credits updated \u2192 now ${creditsDisplay}`,
+      })
+      admin.setState(current => current.data ? {
+        status: 'ready',
+        data: { users: current.data.users.map(u =>
+          u.id === selectedUser.id ? { ...u, credits: new_credits, is_unlimited } : u,
+        ) },
+      } : current)
+    } catch (e) {
+      setNotice({ kind: 'error', text: e instanceof Error ? e.message : 'Failed to adjust credits' })
+    } finally {
+      setAdjusting(false)
     }
   }
 
   const handleSignIn = () => {
     window.location.href = `${config.api.baseUrl}/auth/discord?return_to=${encodeURIComponent('/account.html')}`
   }
-
-  // Determine which tabs to show
-  const visibleTabs: AccountTab[] = ['profile', 'likes', 'bookmarks', 'achievements', 'collection', 'deckbuilder']
-  if (user?.is_founder) visibleTabs.push('admin')
 
   // Wide tabs need more horizontal space
   const isWideTab = tab === 'collection' || tab === 'deckbuilder' || tab === 'achievements'
@@ -847,15 +772,15 @@ export default function AccountPage() {
                   onClick={() => changeTab(t)}
                 >
                   {TAB_LABELS[t]}
-                  {t === 'likes' && likedSites.length > 0 && (
-                    <span className="account-tab-count">{likedSites.length}</span>
+                  {t === 'likes' && !!likes.data?.length && (
+                    <span className="account-tab-count">{likes.data.length}</span>
                   )}
-                  {t === 'bookmarks' && bookmarkedSites.length > 0 && (
-                    <span className="account-tab-count">{bookmarkedSites.length}</span>
+                  {t === 'bookmarks' && !!bookmarks.data?.length && (
+                    <span className="account-tab-count">{bookmarks.data.length}</span>
                   )}
-                  {t === 'achievements' && achievements.filter(a => a.unlocked && !a.claimed).length > 0 && (
+                  {t === 'achievements' && !!unclaimed && (
                     <span className="account-tab-count account-tab-count-alert">
-                      {achievements.filter(a => a.unlocked && !a.claimed).length}
+                      {unclaimed}
                     </span>
                   )}
                 </button>
@@ -900,10 +825,10 @@ export default function AccountPage() {
                     <div className="account-stat-block">
                       <div className="account-credits-label">Lyra Credits</div>
                       <div className="account-credits-value">
-                        {user?.is_unlimited ? '\u221E' : (user?.credits?.toLocaleString() ?? 0)}
+                        {credits.data?.is_unlimited ? '\u221E' : (credits.data?.credits.toLocaleString() ?? '—')}
                       </div>
                       <div className="account-credits-note">
-                        {user?.is_unlimited
+                        {credits.data?.is_unlimited
                           ? `Unlimited access${user?.is_founder ? ' \u2014 thank you, Founder!' : ''}`
                           : '1 credit = 100 tokens'}
                       </div>
@@ -912,7 +837,7 @@ export default function AccountPage() {
                           Next grant: {new Date(user.next_grant_date).toLocaleDateString()}
                         </div>
                       )}
-                      {user && !user.is_unlimited && user.tier === 'free' && (
+                      {credits.data && !credits.data.is_unlimited && user?.tier === 'free' && (
                         <a
                           href={MEE6_URL}
                           target="_blank"
@@ -958,6 +883,9 @@ export default function AccountPage() {
                     )}
                   </div>
 
+                  {credits.status === 'failed' && <div role="alert">Could not load credits and history.</div>}
+                  {stats.status === 'failed' && <div role="alert">Could not load card game stats.</div>}
+
                   {/* Daily reward + Starter buttons */}
                   <div className="account-card-actions">
                     <button
@@ -985,7 +913,7 @@ export default function AccountPage() {
                 </div>
 
                 {/* Credit grants */}
-                {grants.length > 0 && (() => {
+                {grants && grants.length > 0 && (() => {
                   const sorted = [...grants].sort((a, b) =>
                     new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
                   )
@@ -1028,7 +956,7 @@ export default function AccountPage() {
                 })()}
 
                 {/* Usage history */}
-                {usage.length > 0 && (() => {
+                {usage && usage.length > 0 && (() => {
                   const sorted = [...usage].sort((a, b) =>
                     new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
                   )
@@ -1072,47 +1000,21 @@ export default function AccountPage() {
               </>
             )}
 
-            {/* ============ LIKES TAB ============ */}
-            {tab === 'likes' && (
+            {/* ============ LIKES AND BOOKMARKS ============ */}
+            {(tab === 'likes' || tab === 'bookmarks') && (
               <div className="account-section">
-                {likedSites.length === 0 ? (
-                  <div className="account-empty-tab">No liked sites yet. Explore the map and like sites you find interesting!</div>
-                ) : (
-                  <div className="account-site-grid">
-                    {likedSites.map(s => {
-                      const flagUrl = s.country ? getCountryFlatFlagUrl(s.country) : null
-                      return (
-                        <a key={s.id} href={`/site.html?id=${s.id}`} className="account-site-card">
-                          {s.thumbnail_url ? (
-                            <img src={s.thumbnail_url} alt="" className="account-site-thumb" />
-                          ) : (
-                            <div className="account-site-thumb-empty" />
-                          )}
-                          <div className="account-site-info">
-                            <span className="account-site-name">{s.name}</span>
-                            {s.country && (
-                              <span className="account-site-country">
-                                {flagUrl && <img src={flagUrl} alt="" className="account-site-flag" />}
-                                {s.country}
-                              </span>
-                            )}
-                          </div>
-                        </a>
-                      )
-                    })}
+                {sites.status === 'failed' ? (
+                  <div role="alert">Could not load your {tab}.</div>
+                ) : !sites.data ? (
+                  <div className="account-loading">Loading {tab}...</div>
+                ) : sites.data.length === 0 ? (
+                  <div className="account-empty-tab">
+                    {tab === 'likes' ? 'No liked sites yet. Explore the map and like sites you find interesting!'
+                      : 'No bookmarked sites yet. Bookmark sites to save them for later!'}
                   </div>
-                )}
-              </div>
-            )}
-
-            {/* ============ BOOKMARKS TAB ============ */}
-            {tab === 'bookmarks' && (
-              <div className="account-section">
-                {bookmarkedSites.length === 0 ? (
-                  <div className="account-empty-tab">No bookmarked sites yet. Bookmark sites to save them for later!</div>
                 ) : (
                   <div className="account-site-grid">
-                    {bookmarkedSites.map(s => {
+                    {sites.data.map(s => {
                       const flagUrl = s.country ? getCountryFlatFlagUrl(s.country) : null
                       return (
                         <a key={s.id} href={`/site.html?id=${s.id}`} className="account-site-card">
@@ -1140,14 +1042,23 @@ export default function AccountPage() {
 
             {/* ============ ACHIEVEMENTS TAB ============ */}
             {tab === 'achievements' && (
-              <AchievementsTab
-                achievements={achievements}
-                filter={achievementFilter}
-                setFilter={setAchievementFilter}
-                onClaim={claimAchievement}
-                claimingId={claimingAchievement}
-                loaded={achievementsLoaded}
-              />
+              <>
+                {checkFailed && <div role="alert">Could not check for newly unlocked achievements.</div>}
+                {claimError && <div role="alert">{claimError}</div>}
+                {achievements.status === 'failed' ? (
+                  <div role="alert">Could not load achievements.</div>
+                ) : !achievements.data ? (
+                  <div className="account-loading">Loading achievements...</div>
+                ) : (
+                  <AchievementsTab
+                    achievements={achievements.data.achievements}
+                    filter={achievementFilter}
+                    setFilter={setAchievementFilter}
+                    onClaim={claimAchievement}
+                    claimingId={claimingAchievement}
+                  />
+                )}
+              </>
             )}
 
             {/* ============ COLLECTION TAB (includes empire cards) ============ */}
@@ -1175,8 +1086,9 @@ export default function AccountPage() {
                   type="text"
                   className="admin-search"
                   placeholder="Search users by name..."
-                  value={adminSearch}
-                  onChange={e => handleAdminSearch(e.target.value)}
+                  value={filters.query}
+                  onChange={e => setFilters({ ...filters, query: e.target.value, delay: 300 })}
+                  disabled={writing}
                 />
 
                 {/* Bulk grant section */}
@@ -1194,7 +1106,8 @@ export default function AccountPage() {
                       <select
                         className="admin-bulk-select"
                         value={bulkRole}
-                        onChange={e => { setBulkRole(e.target.value); setBulkPreview(null) }}
+                        disabled={applying}
+                        onChange={e => { setBulkRole(e.target.value); setBulk({ status: 'idle' }) }}
                       >
                         <option value="">Select role...</option>
                         {Object.entries(ROLE_DISPLAY).map(([id, info]) => (
@@ -1204,32 +1117,36 @@ export default function AccountPage() {
                       <input
                         type="number"
                         className="admin-amount-input"
-                        value={bulkAmount}
-                        onChange={e => { setBulkAmount(parseInt(e.target.value) || 0); setBulkPreview(null) }}
+                        value={bulkInput}
+                        disabled={applying}
+                        onChange={e => { setBulkInput(e.target.value); setBulk({ status: 'idle' }) }}
                         style={{ maxWidth: 100 }}
                       />
                       <button
                         className="admin-apply-btn"
                         onClick={fetchBulkPreview}
-                        disabled={!bulkRole || bulkAmount <= 0 || bulkLoading}
-                        style={{ opacity: (!bulkRole || bulkAmount <= 0) ? 0.4 : 1 }}
+                        disabled={!canPreview || writing || bulk.status === 'loading'}
+                        style={{ opacity: !canPreview ? 0.4 : 1 }}
                       >
                         Preview
                       </button>
                     </div>
                   )}
-                  {bulkPreview && bulkExpanded && (
+                  {bulk.status === 'failed' && bulkExpanded && (
+                    <div className="admin-error" role="alert">Could not load the bulk grant preview.</div>
+                  )}
+                  {(bulk.status === 'ready' || bulk.status === 'applying') && bulkExpanded && (
                     <div className="admin-bulk-preview">
-                      Add <strong>+{bulkAmount.toLocaleString()}</strong> credits to{' '}
-                      <strong>{bulkPreview.count}</strong>{' '}
-                      {ROLE_DISPLAY[bulkRole]?.name || 'unknown'} users?
+                      Add <strong>+{bulk.amount.toLocaleString()}</strong> credits to{' '}
+                      <strong>{bulk.count}</strong>{' '}
+                      {ROLE_DISPLAY[bulk.role].name} users?
                       <button
                         className="admin-apply-btn"
                         onClick={applyBulkGrant}
-                        disabled={bulkLoading || bulkPreview.count === 0}
+                        disabled={writing || bulk.count === 0}
                         style={{ marginLeft: 10 }}
                       >
-                        {bulkLoading ? 'Applying...' : 'Apply'}
+                        {applying ? 'Applying...' : 'Apply'}
                       </button>
                     </div>
                   )}
@@ -1238,7 +1155,7 @@ export default function AccountPage() {
                 {/* Role filter chips */}
                 <div className="admin-role-filters">
                   {Object.entries(ROLE_DISPLAY).map(([id, info]) => {
-                    const active = selectedRoles.has(id)
+                    const active = filters.roles.has(id)
                     return (
                       <button
                         key={id}
@@ -1248,6 +1165,7 @@ export default function AccountPage() {
                           background: active ? `${info.color}25` : 'transparent',
                           color: active ? info.color : `${info.color}99`,
                         }}
+                        disabled={writing}
                         onClick={() => toggleRoleFilter(id)}
                       >
                         {ROLE_SHORT[id] || info.name.slice(0, 2)}
@@ -1256,21 +1174,21 @@ export default function AccountPage() {
                   })}
                 </div>
 
-                {adminError && <div className="admin-error">{adminError}</div>}
-                {adminSuccess && <div className="admin-success">{adminSuccess}</div>}
+                {notice && <div className={`admin-${notice.kind}`}>{notice.text}</div>}
 
-                {adminLoading ? (
+                {admin.status === 'failed' ? (
+                  <div className="admin-error" role="alert">Failed to load users</div>
+                ) : !admin.data ? (
                   <div className="admin-loading">Loading users...</div>
                 ) : (
                   <div className="admin-user-list">
-                    {adminUsers.map(u => (
+                    {admin.data.users.map(u => (
                       <div
                         key={u.id}
                         className={`admin-user-row ${selectedUser?.id === u.id ? 'selected' : ''}`}
                         onClick={() => {
-                          setSelectedUser(selectedUser?.id === u.id ? null : u)
-                          setAdminSuccess(null)
-                          setAdminError(null)
+                          setSelectedId(selectedId === u.id ? null : u.id)
+                          setNotice(null)
                         }}
                       >
                         {u.avatar_url ? (
@@ -1303,7 +1221,7 @@ export default function AccountPage() {
                         </span>
                       </div>
                     ))}
-                    {adminUsers.length === 0 && (
+                    {admin.data.users.length === 0 && (
                       <div className="admin-loading">No users found</div>
                     )}
                   </div>
@@ -1323,34 +1241,34 @@ export default function AccountPage() {
                       <input
                         type="number"
                         className="admin-amount-input"
-                        value={creditAmount}
-                        onChange={e => setCreditAmount(parseInt(e.target.value) || 0)}
+                        value={creditInput}
+                        onChange={e => setCreditInput(e.target.value)}
                       />
                       <button
                         className="admin-apply-btn"
-                        disabled={creditAdjustLoading}
+                        disabled={writing || creditAmount === null}
                         onClick={() => handleCreditAdjust(creditAction, creditAmount)}
                       >
                         Apply
                       </button>
                     </div>
                     <div className="admin-shortcuts">
-                      <button className="admin-shortcut-btn add" disabled={creditAdjustLoading} onClick={() => handleCreditAdjust('add', 100)}>
+                      <button className="admin-shortcut-btn add" disabled={writing} onClick={() => handleCreditAdjust('add', 100)}>
                         +100
                       </button>
-                      <button className="admin-shortcut-btn add" disabled={creditAdjustLoading} onClick={() => handleCreditAdjust('add', 500)}>
+                      <button className="admin-shortcut-btn add" disabled={writing} onClick={() => handleCreditAdjust('add', 500)}>
                         +500
                       </button>
-                      <button className="admin-shortcut-btn add" disabled={creditAdjustLoading} onClick={() => handleCreditAdjust('add', 1000)}>
+                      <button className="admin-shortcut-btn add" disabled={writing} onClick={() => handleCreditAdjust('add', 1000)}>
                         +1000
                       </button>
                       {!selectedUser.is_unlimited && (
-                        <button className="admin-shortcut-btn set" disabled={creditAdjustLoading} onClick={() => handleCreditAdjust('set_unlimited', 1)}>
+                        <button className="admin-shortcut-btn set" disabled={writing} onClick={() => handleCreditAdjust('set_unlimited', 1)}>
                           Set Unlimited
                         </button>
                       )}
                       {selectedUser.is_unlimited && (
-                        <button className="admin-shortcut-btn remove" disabled={creditAdjustLoading} onClick={() => handleCreditAdjust('set_unlimited', 0)}>
+                        <button className="admin-shortcut-btn remove" disabled={writing} onClick={() => handleCreditAdjust('set_unlimited', 0)}>
                           Remove Unlimited
                         </button>
                       )}

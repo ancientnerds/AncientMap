@@ -5,10 +5,12 @@
  * Imports: Parses CSV, JSON, and GeoJSON files into ParsedSite[] for upload preview.
  */
 
+import { validCoordinatePair } from './coordinateParser'
+
 export interface ParsedSite {
   name: string
-  lat: number
-  lon: number
+  lat?: number
+  lon?: number
   site_type?: string
   period_name?: string
   period_start?: number
@@ -45,6 +47,7 @@ interface AuditSite {
   i?: string       // thumbnail_url
   cd?: string      // card_description
   cf?: number      // confidence_score
+  dc?: ParsedSite['description_citations']
   eb?: string      // edited_by
   ea?: string      // edited_at
   hu?: string      // hero_url
@@ -199,7 +202,8 @@ export function exportGeoJSON(sites: AuditSite[]) {
 // =============================================================================
 
 // Column name mapping: various header names → ParsedSite field
-const HEADER_MAP: Record<string, keyof ParsedSite> = {
+type UploadField = Exclude<keyof ParsedSite, `_${string}`>
+const HEADER_MAP: Record<string, UploadField> = {
   id: 'existing_id', existing_id: 'existing_id',
   name: 'name', title: 'name', site_name: 'name', n: 'name',
   latitude: 'lat', lat: 'lat', la: 'lat',
@@ -216,98 +220,187 @@ const HEADER_MAP: Record<string, keyof ParsedSite> = {
   hero_url: 'hero_url', hero_image_url: 'hero_url', hu: 'hero_url',
   hero_attribution_url: 'hero_attribution_url', attribution_url: 'hero_attribution_url', ha: 'hero_attribution_url',
   reference_links: 'reference_links', rl: 'reference_links', rf: 'reference_links',
+  description_citations: 'description_citations', dc: 'description_citations',
 }
 
-function mapRow(raw: Record<string, string | number | null | undefined>): ParsedSite | null {
-  const site: Partial<ParsedSite> = {}
+function invalidRow(site: ParsedSite, reason: string): ParsedSite {
+  return { ...site, _status: 'error', _error: reason }
+}
+
+// Mirrors the per-site upload limit in api/routes/sites.py.
+const MAX_REFERENCE_LINKS = 5
+
+function mapRow(raw: Record<string, unknown>): ParsedSite {
+  const site: ParsedSite = { name: '' }
   for (const [key, value] of Object.entries(raw)) {
-    if (value == null || value === '') continue
-    const field = HEADER_MAP[key.toLowerCase().trim()]
-    if (!field) continue
-    if (field === 'lat' || field === 'lon') {
-      const n = typeof value === 'number' ? value : parseFloat(String(value))
-      if (!isNaN(n)) (site as Record<string, unknown>)[field] = n
-    } else if (field === 'period_start') {
-      const n = typeof value === 'number' ? value : parseInt(String(value), 10)
-      if (!isNaN(n)) site.period_start = n
-    } else if (field === 'confidence_score') {
-      const n = typeof value === 'number' ? value : parseFloat(String(value))
-      if (!isNaN(n)) site.confidence_score = n
-    } else if (field === 'reference_links') {
-      // Accept arrays (from JSON/GeoJSON) or JSON-encoded strings (from CSV).
-      if (Array.isArray(value)) {
-        site.reference_links = value as ParsedSite['reference_links']
-      } else if (typeof value === 'string' && value.trim().startsWith('[')) {
-        try {
-          const parsed = JSON.parse(value)
-          if (Array.isArray(parsed)) site.reference_links = parsed
-        } catch { /* invalid JSON — drop */ }
+    if (value == null || (typeof value === 'string' && !value.trim())) continue
+    const header = key.toLowerCase().trim()
+    if (!Object.prototype.hasOwnProperty.call(HEADER_MAP, header)) continue
+    const field = HEADER_MAP[header]
+    if (field === 'lat' || field === 'lon' || field === 'period_start' || field === 'confidence_score') {
+      const n = typeof value === 'string' ? Number(value) : value
+      if (typeof n !== 'number' || !Number.isFinite(n) ||
+          (field === 'period_start' && !Number.isInteger(n))) {
+        return invalidRow(site, 'Invalid ' + field)
       }
+      site[field] = n
+    } else if (field === 'reference_links' || field === 'description_citations') {
+      // Accept arrays (from JSON/GeoJSON) or JSON-encoded strings (from CSV).
+      let parsed: unknown
+      try {
+        parsed = typeof value === 'string' ? JSON.parse(value) : value
+      } catch {
+        return invalidRow(site, 'Invalid JSON in ' + field)
+      }
+      if (header === 'rf' && Array.isArray(parsed) && parsed.every(item => typeof item?.u === 'string')) {
+        parsed = expandRefs(parsed)
+      }
+      if (!Array.isArray(parsed) || parsed.some(item => typeof item?.url !== 'string' || !item.url.trim())) {
+        return invalidRow(site, 'Invalid ' + field)
+      }
+      if (field === 'reference_links' && parsed.length > MAX_REFERENCE_LINKS) {
+        return invalidRow(site, `At most ${MAX_REFERENCE_LINKS} reference links per site`)
+      }
+      site[field] = parsed
     } else {
-      (site as Record<string, unknown>)[field] = String(value).trim()
+      if (typeof value !== 'string' && typeof value !== 'number') return invalidRow(site, 'Invalid ' + field)
+      site[field] = String(value).trim()
     }
   }
-  if (!site.name) return null
-  if (site.lat == null || site.lon == null) {
-    return { name: site.name!, lat: 0, lon: 0, ...site, _status: 'error', _error: 'Missing coordinates' }
+  if (!site.name) return invalidRow(site, 'Missing site name')
+  // Both may be omitted on an update. One axis alone would leave the geometry inconsistent.
+  if (site.lat != null || site.lon != null) {
+    if (site.lat == null || site.lon == null || !validCoordinatePair(site.lat, site.lon)) {
+      return invalidRow(site, 'Invalid or incomplete coordinates')
+    }
   }
-  return site as ParsedSite
+  return site
+}
+
+// Inverse of csvEscape: doubled quotes are literal, and only unquoted newlines end a row.
+function* csvRecords(text: string): Generator<string[]> {
+  let row: string[] = []
+  let field = ''
+  let quoted = false
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (ch === '"') {
+      if (quoted && text[i + 1] === '"') {
+        field += '"'
+        i++
+      } else {
+        quoted = !quoted
+      }
+    } else if (!quoted && (ch === ',' || ch === '\r' || ch === '\n')) {
+      row.push(field.trim())
+      field = ''
+      if (ch !== ',') {
+        if (row.length > 1 || row[0]) yield row
+        row = []
+        if (ch === '\r' && text[i + 1] === '\n') i++
+      }
+    } else {
+      field += ch
+    }
+  }
+  if (quoted) throw new Error('Unclosed quote in CSV')
+  if (row.length || field.trim()) yield [...row, field.trim()]
 }
 
 export function parseCSV(text: string): ParsedSite[] {
-  const lines = text.split(/\r?\n/).filter(l => l.trim())
-  if (lines.length < 2) return []
-
-  // Parse header
-  const headers = lines[0].split(',').map(h => h.replace(/^["']|["']$/g, '').trim())
-
+  let headers: string[] | undefined
   const results: ParsedSite[] = []
-  for (let i = 1; i < lines.length; i++) {
-    // Simple CSV parser — handles quoted fields
-    const values: string[] = []
-    let current = ''
-    let inQuote = false
-    for (const ch of lines[i]) {
-      if (ch === '"') { inQuote = !inQuote; continue }
-      if (ch === ',' && !inQuote) { values.push(current); current = ''; continue }
-      current += ch
+  for (const values of csvRecords(text)) {
+    if (!headers) {
+      headers = values.map(h => h.replace(/^'|'$/g, '').trim())
+      continue
     }
-    values.push(current)
-
-    const raw: Record<string, string> = {}
-    for (let j = 0; j < headers.length && j < values.length; j++) {
-      raw[headers[j]] = values[j].trim()
-    }
-    const site = mapRow(raw)
-    if (site) results.push(site)
+    if (values.length > headers.length) throw new Error('Too many columns in CSV row ' + (results.length + 2))
+    results.push(mapRow(Object.fromEntries(headers.map((h, i) => [h, values[i]]))))
   }
   return results
 }
 
 export function parseJSON(text: string): ParsedSite[] {
   const data = JSON.parse(text)
-  const arr = Array.isArray(data) ? data : (data.sites || data.features || [])
-  return arr.map((item: Record<string, unknown>) => mapRow(item as Record<string, string>)).filter(Boolean) as ParsedSite[]
+  if (data?.type === 'FeatureCollection') return parseFeatures(data)
+  const rows = Array.isArray(data) ? data : data?.sites ?? data?.features
+  if (!Array.isArray(rows)) throw new Error('Expected an array of sites')
+  return rows.map(mapRow)
 }
 
 export function parseGeoJSON(text: string): ParsedSite[] {
-  const data = JSON.parse(text)
-  if (data.type !== 'FeatureCollection' || !Array.isArray(data.features)) return []
+  return parseFeatures(JSON.parse(text))
+}
 
-  return data.features.map((f: { geometry?: { coordinates?: number[] }; properties?: Record<string, unknown> }) => {
-    const props = f.properties || {}
+interface SiteFeature {
+  geometry?: { coordinates?: unknown[] }
+  properties?: Record<string, unknown>
+}
+
+function parseFeatures(data: { type: string; features: SiteFeature[] }): ParsedSite[] {
+  if (data?.type !== 'FeatureCollection' || !Array.isArray(data.features)) throw new Error('Expected a GeoJSON FeatureCollection')
+  return data.features.map(f => {
     const coords = f.geometry?.coordinates
-    const raw: Record<string, unknown> = { ...props }
-    if (coords && coords.length >= 2) {
-      raw.lon = coords[0]
-      raw.lat = coords[1]
+    if (!f.geometry) return mapRow(f.properties ?? {})
+    if (!Array.isArray(coords) || coords.length < 2) return invalidRow(mapRow(f.properties ?? {}), 'Invalid GeoJSON coordinates')
+    return mapRow({ ...f.properties, lon: coords[0], lat: coords[1] })
+  })
+}
+
+const PREVIEW_FIELDS = {
+  name: 'n', lat: 'la', lon: 'lo', site_type: 't', period_name: 'pn', period_start: 'p',
+  country: 'c', description: 'd', source_url: 'u', thumbnail_url: 'i', card_description: 'cd',
+  confidence_score: 'cf', hero_url: 'hu', hero_attribution_url: 'ha',
+} as const satisfies Partial<Record<UploadField, keyof AuditSite>>
+
+// Order matters for reference scores. JSON object key order does not.
+function metadataChanged(incoming?: Record<string, unknown>[], current?: Record<string, unknown>[]): boolean {
+  if (!incoming?.length) return false
+  if (!current || incoming.length !== current.length) return true
+  return incoming.some((item, index) => {
+    const before = current[index]
+    return Object.keys({ ...before, ...item }).some(key => before[key] !== item[key])
+  })
+}
+
+/** Match the preview to the same ID the API will update. Name-only matches must be unique. */
+export function previewUpload(rows: ParsedSite[], sites: AuditSite[]): ParsedSite[] {
+  const byId = new Map(sites.map(site => [site.id, site]))
+  const byName = new Map<string, AuditSite | null>()
+  for (const site of sites) {
+    const name = site.n.toLowerCase()
+    byName.set(name, byName.has(name) ? null : site)
+  }
+  const fields = Object.keys(PREVIEW_FIELDS) as (keyof typeof PREVIEW_FIELDS)[]
+  return rows.map(row => {
+    if (row._status === 'error') return row
+    const current = row.existing_id ? byId.get(row.existing_id) : byName.get(row.name.toLowerCase())
+    if (current === null) return invalidRow(row, 'Multiple sites match this name. Supply a site ID.')
+    if (!current) {
+      if (row.existing_id) return invalidRow(row, 'Unknown site ID: ' + row.existing_id)
+      if (row.lat == null || row.lon == null) return invalidRow(row, 'Missing coordinates for a new site')
+      return { ...row, _status: 'insert' }
     }
-    const site = mapRow(raw as Record<string, string>)
-    if (site) {
-      // Pass through complex fields that mapRow doesn't handle
-      if (Array.isArray(props.description_citations)) site.description_citations = props.description_citations as ParsedSite['description_citations']
-      if (Array.isArray(props.reference_links)) site.reference_links = props.reference_links as ParsedSite['reference_links']
+
+    const old: NonNullable<ParsedSite['_currentData']> = {}
+    const changed: string[] = []
+    for (const field of fields) {
+      if (!(field in row)) continue
+      old[field] = current[PREVIEW_FIELDS[field]] ?? null
+      if (row[field] !== old[field]) changed.push(field)
     }
-    return site
-  }).filter(Boolean) as ParsedSite[]
+    if (metadataChanged(row.description_citations, current.dc)) changed.push('description_citations')
+    if (metadataChanged(row.reference_links, expandRefs(current.rf))) changed.push('reference_links')
+    return { ...row, _status: 'update', _matchedId: current.id, _currentData: old, _changedFields: changed }
+  })
+}
+
+export function hasUploadChanges(row: ParsedSite): boolean {
+  return row._status === 'insert' || (row._status === 'update' && !!row._changedFields?.length)
+}
+
+// Re-sending unchanged links would replace their scores with the upload defaults.
+export function uploadMetadata(row: ParsedSite, key: 'description_citations' | 'reference_links') {
+  return row._status === 'insert' || row._changedFields?.includes(key) ? row[key] : null
 }

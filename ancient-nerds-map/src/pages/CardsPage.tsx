@@ -5,7 +5,7 @@
  * Visual card design is deferred — placeholder card components used for now.
  */
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import PageHeader from '../components/layout/PageHeader'
 import { CardTile } from '../components/cards/CardTile'
@@ -22,38 +22,52 @@ type Tab = 'collection' | 'decks' | 'leaderboard' | 'packs'
 // Sections
 // ---------------------------------------------------------------------------
 
+type CardResponse<T> = { data: T; error: null } | { data: null; error: string }
+
+function useCardQuery<T>(path: string | null, token: string | null) {
+  const [revision, reload] = useReducer((current: number) => current + 1, 0)
+  const [response, setResponse] = useState<CardResponse<T> | null>(null)
+
+  useEffect(() => {
+    setResponse(null)
+    if (!path) return
+    const controller = new AbortController()
+    const { signal } = controller
+    apiFetch<T>(path, token, { signal })
+      .then(data => {
+        if (!signal.aborted) setResponse({ data, error: null })
+      })
+      .catch(error => {
+        if (!signal.aborted) setResponse({ data: null, error: error instanceof Error ? error.message : String(error) })
+      })
+    return () => controller.abort()
+  }, [path, token, revision])
+
+  return { data: response?.data, error: response?.error, reload }
+}
+
 function DecksSection({ token }: { token: string | null }) {
-  const [decks, setDecks] = useState<DeckData[]>([])
-  const [loading, setLoading] = useState(false)
-
-  const load = useCallback(async () => {
-    if (!token) return
-    setLoading(true)
-    try {
-      const data = await apiFetch<{ decks: DeckData[] }>('/cards/decks', token)
-      setDecks(data.decks)
-    } catch (e) {
-      console.error('Failed to load decks:', e)
-    } finally {
-      setLoading(false)
-    }
-  }, [token])
-
-  useEffect(() => { load() }, [load])
+  const { data, error, reload } = useCardQuery<{ decks: DeckData[] }>(token ? '/cards/decks' : null, token)
+  const [activationError, setActivationError] = useState<string | null>(null)
+  const decks = data?.decks
 
   const activateDeck = async (deckId: string) => {
     if (!token) return
+    setActivationError(null)
     try {
       await apiFetch(`/cards/decks/${deckId}/activate`, token, { method: 'PUT' })
-      load()
+      reload()
     } catch (e) {
-      console.error('Failed to activate deck:', e)
+      setActivationError(e instanceof Error ? e.message : 'Failed to activate deck')
     }
   }
 
   return (
     <div className="cards-section">
-      {loading ? (
+      {activationError && <div role="alert">{activationError}</div>}
+      {error ? (
+        <div role="alert">Failed to load decks: {error}</div>
+      ) : !decks ? (
         <div className="cards-loading">Loading...</div>
       ) : decks.length === 0 ? (
         <div className="cards-empty">No decks yet.</div>
@@ -79,25 +93,11 @@ function DecksSection({ token }: { token: string | null }) {
 }
 
 function LeaderboardSection() {
-  const [entries, setEntries] = useState<LeaderboardEntry[]>([])
-  const [sort, setSort] = useState<string>('wins')
-  const [loading, setLoading] = useState(false)
-
-  const load = useCallback(async () => {
-    setLoading(true)
-    try {
-      const data = await apiFetch<{ leaderboard: LeaderboardEntry[] }>(
-        `/cards/leaderboard?sort=${sort}&limit=20`, null,
-      )
-      setEntries(data.leaderboard)
-    } catch (e) {
-      console.error('Failed to load leaderboard:', e)
-    } finally {
-      setLoading(false)
-    }
-  }, [sort])
-
-  useEffect(() => { load() }, [load])
+  const [sort, setSort] = useState('wins')
+  const { data, error } = useCardQuery<{ leaderboard: LeaderboardEntry[] }>(
+    `/cards/leaderboard?sort=${sort}&limit=20`, null,
+  )
+  const entries = data?.leaderboard
 
   return (
     <div className="cards-section">
@@ -109,7 +109,9 @@ function LeaderboardSection() {
           <option value="streak">Best Streak</option>
         </select>
       </div>
-      {loading ? (
+      {error ? (
+        <div role="alert">Failed to load leaderboard: {error}</div>
+      ) : !entries ? (
         <div className="cards-loading">Loading...</div>
       ) : entries.length === 0 ? (
         <div className="cards-empty">No players yet. Be the first!</div>
@@ -144,16 +146,10 @@ function LeaderboardSection() {
 }
 
 function PacksSection({ token, onOpen }: { token: string | null; onOpen: () => void }) {
-  const [packs, setPacks] = useState<Record<string, PackInfo>>({})
+  const { data, error: loadError } = useCardQuery<{ packs: Record<string, PackInfo> }>('/cards/packs', null)
   const [opening, setOpening] = useState(false)
   const [result, setResult] = useState<CardData[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    apiFetch<{ packs: Record<string, PackInfo> }>('/cards/packs', null)
-      .then(d => setPacks(d.packs))
-      .catch(e => console.error('Failed to load packs:', e))
-  }, [])
 
   const openPack = async (packType: string) => {
     if (!token) return
@@ -177,8 +173,9 @@ function PacksSection({ token, onOpen }: { token: string | null; onOpen: () => v
 
   return (
     <div className="cards-section">
+      {loadError && <div role="alert">Failed to load packs: {loadError}</div>}
       <div className="packs-grid">
-        {Object.entries(packs).map(([name, info]) => (
+        {data && Object.entries(data.packs).map(([name, info]) => (
           <div key={name} className={`pack-card pack-${name}`}>
             <div className="pack-name">{name.charAt(0).toUpperCase() + name.slice(1)} Pack</div>
             <div className="pack-cost">{info.cost.toLocaleString()} credits</div>
@@ -219,25 +216,17 @@ function PacksSection({ token, onOpen }: { token: string | null; onOpen: () => v
 export default function CardsPage() {
   const { user, token } = useAuth()
   const [tab, setTab] = useState<Tab>('collection')
-  const [stats, setStats] = useState<PlayerStats | null>(null)
+  const { data: stats, error: statsError, reload: loadStats } = useCardQuery<PlayerStats>(
+    token ? '/cards/player-stats' : null, token,
+  )
+  const [starterError, setStarterError] = useState<string | null>(null)
   const [claimingStarter, setClaimingStarter] = useState(false)
   const [claimingDaily, setClaimingDaily] = useState(false)
   const [dailyResult, setDailyResult] = useState<string | null>(null)
 
-  const loadStats = useCallback(async () => {
-    if (!token) return
-    try {
-      const data = await apiFetch<PlayerStats>('/cards/player-stats', token)
-      setStats(data)
-    } catch (e) {
-      console.error('Failed to load player stats:', e)
-    }
-  }, [token])
-
-  useEffect(() => { loadStats() }, [loadStats])
-
   const claimStarter = async () => {
     if (!token) return
+    setStarterError(null)
     setClaimingStarter(true)
     try {
       const starterData = await apiFetch<Record<string, unknown>>('/cards/starter', token, { method: 'POST' })
@@ -245,7 +234,7 @@ export default function CardsPage() {
       loadStats()
       setTab('collection')
     } catch (e) {
-      console.error('Starter claim failed:', e instanceof Error ? e.message : e)
+      setStarterError(e instanceof Error ? e.message : 'Starter claim failed')
     } finally {
       setClaimingStarter(false)
     }
@@ -293,10 +282,14 @@ export default function CardsPage() {
           <>
             {/* Player summary bar */}
             <div className="player-bar">
-              <span className="player-stat">Cards: {stats?.total_cards ?? 0}</span>
-              <span className="player-stat">W/L: {stats?.wins ?? 0}/{stats?.losses ?? 0}</span>
-              <span className="player-stat">XP: {stats?.xp ?? 0}</span>
-              <span className="player-stat">Streak: {stats?.daily_streak ?? 0}d</span>
+              {statsError ? <span role="alert">Failed to load player stats: {statsError}</span> : stats ? (
+                <>
+                  <span className="player-stat">Cards: {stats.total_cards}</span>
+                  <span className="player-stat">W/L: {stats.wins}/{stats.losses}</span>
+                  <span className="player-stat">XP: {stats.xp}</span>
+                  <span className="player-stat">Streak: {stats.daily_streak}d</span>
+                </>
+              ) : <span className="player-stat">Loading...</span>}
               <button
                 className="daily-btn"
                 onClick={claimDaily}
@@ -304,7 +297,7 @@ export default function CardsPage() {
               >
                 {claimingDaily ? 'Claiming...' : 'Daily Reward'}
               </button>
-              {stats && !stats.has_claimed_starter && (
+              {stats?.has_claimed_starter === false && (
                 <button
                   className="starter-btn"
                   onClick={claimStarter}
@@ -314,6 +307,7 @@ export default function CardsPage() {
                 </button>
               )}
             </div>
+            {starterError && <div className="daily-result" role="alert">{starterError}</div>}
             {dailyResult && <div className="daily-result">{dailyResult}</div>}
 
             {/* Tab navigation */}

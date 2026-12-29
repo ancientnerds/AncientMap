@@ -200,46 +200,12 @@ export function createEmpireFillMaterial(color: number, opacity: number = 0.15, 
   return mat
 }
 
-/**
- * Update camera uniforms on empire/polygon materials
- */
-export function updateEmpireMaterialUniforms(
-  materials: THREE.ShaderMaterial[],
-  cameraPosition: THREE.Vector3,
-  cameraDistance: number,
-  hideBackside: number = 0
-): void {
-  materials.forEach(mat => {
-    if (mat.uniforms.uCameraPos) mat.uniforms.uCameraPos.value.copy(cameraPosition)
-    if (mat.uniforms.uCameraDist) mat.uniforms.uCameraDist.value = cameraDistance
-    if (mat.uniforms.uHideBackside) mat.uniforms.uHideBackside.value = hideBackside
-  })
-}
-
-/**
- * Update sun direction on empire materials
- */
-export function updateEmpireSunDirection(materials: THREE.ShaderMaterial[], sunDirection: THREE.Vector3): void {
-  materials.forEach(mat => {
-    if (mat.uniforms.uSunDirection) mat.uniforms.uSunDirection.value.copy(sunDirection)
-  })
-}
-
-/**
- * Update satellite mode on empire materials
- */
-export function updateEmpireSatelliteMode(materials: THREE.ShaderMaterial[], enabled: boolean): void {
-  materials.forEach(mat => {
-    if (mat.uniforms.uSatelliteEnabled) mat.uniforms.uSatelliteEnabled.value = enabled
-  })
-}
-
-/**
- * Update opacity on empire fill material
- */
-export function updateEmpireOpacity(material: THREE.ShaderMaterial, opacity: number): void {
-  if (material.uniforms.uOpacity) material.uniforms.uOpacity.value = opacity
-}
+export {
+  updateCameraUniforms as updateEmpireMaterialUniforms,
+  updateSunDirection as updateEmpireSunDirection,
+  updateSatelliteMode as updateEmpireSatelliteMode,
+  updateOpacity as updateEmpireOpacity,
+} from './materialUniforms'
 
 // ============= Empire Hover Effects =============
 

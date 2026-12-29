@@ -23,6 +23,7 @@ import {
 } from '../../../utils/LabelRenderer'
 import { FadeManager } from '../../../utils/FadeManager'
 import { type VectorLayerVisibility } from '../../../config/vectorLayers'
+import { disposeSceneLabels } from './labelDisposal'
 
 const EARTH_RADIUS_KM = GEO.EARTH_RADIUS_KM
 
@@ -260,23 +261,13 @@ export function handleLabelReload(ctx: GeoLabelContext): void {
   const { scene } = ctx.sceneRef.current
 
   // Dispose old label meshes and clear arrays
-  const disposeLabelMesh = (mesh: THREE.Mesh) => {
-    scene.remove(mesh)
-    if (mesh.geometry) mesh.geometry.dispose()
-    if (mesh.material) {
-      const mat = mesh.material as THREE.ShaderMaterial
-      if (mat.uniforms?.map?.value) mat.uniforms.map.value.dispose()
-      mat.dispose()
-    }
-  }
-
-  ctx.geoLabelsRef.current.forEach(({ mesh }) => disposeLabelMesh(mesh))
+  disposeSceneLabels(scene, ctx.geoLabelsRef.current)
   ctx.geoLabelsRef.current = []
 
   // Also dispose layer-based labels (lakes, rivers, plates, glaciers, coral reefs)
   Object.keys(ctx.layerLabelsRef.current).forEach(key => {
-    ctx.layerLabelsRef.current[key as keyof typeof ctx.layerLabelsRef.current].forEach(({ mesh }) => disposeLabelMesh(mesh))
-    ctx.layerLabelsRef.current[key as keyof typeof ctx.layerLabelsRef.current] = []
+    disposeSceneLabels(scene, ctx.layerLabelsRef.current[key])
+    ctx.layerLabelsRef.current[key] = []
   })
 
   ctx.allLabelMeshesRef.current = []

@@ -7,6 +7,7 @@ import { EMPIRES, EMPIRE_REGIONS } from '../../../config/empireData'
 import { formatYear } from '../../../utils/geoUtils'
 import { WindowFrame } from './WindowFrame'
 import { useWindowDragResize } from '../../../hooks/globe/useWindowDragResize'
+import type { TimelineMetadata } from '../../../hooks/globe/globeData'
 
 interface EmpireBordersPanelProps {
   isOpen: boolean
@@ -37,7 +38,7 @@ interface EmpireBordersPanelProps {
   onSelectAll: () => void
   onSelectNone: () => void
   onSelectInvert: () => void
-  empireMetadata: Map<string, { startYear: number; endYear: number; defaultYear: number }>
+  empireMetadata: TimelineMetadata
 }
 
 export function EmpireBordersPanel({
@@ -154,7 +155,7 @@ export function EmpireBordersPanel({
                   const isVisible = visibleEmpires.has(empire.id)
                   const yearOptions = empireYearOptions[empire.id] || []
                   const meta = empireMetadata.get(empire.id)
-                  const currentYear = empireYears[empire.id] || meta?.startYear || yearOptions[0] || 0
+                  const currentYear = empireYears[empire.id]
                   const yearIndex = yearOptions.indexOf(currentYear)
 
                   if (globalTimelineEnabled && isVisible && meta) {
@@ -179,7 +180,7 @@ export function EmpireBordersPanel({
                       </span>
                       {isVisible && yearOptions.length > 1 && !globalTimelineEnabled && (
                         <>
-                          <span className="empire-year-display">{formatYear(currentYear)}</span>
+                          <span className="empire-year-display">{currentYear === undefined ? '—' : formatYear(currentYear)}</span>
                           <input
                             type="range"
                             className="empire-year-slider-inline"

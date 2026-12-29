@@ -1,11 +1,8 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { config } from '../../config'
 import { resolvePeriod } from '../../data/sites'
 import type { SiteData } from '../../data/sites'
 import type { AlternateSource } from './types'
-
-// Simple cache to avoid re-fetching on re-renders
-const cache = new Map<string, AlternateSource[]>()
 
 export function alternateToSiteData(alt: AlternateSource): SiteData {
   return {
@@ -27,49 +24,32 @@ export function useAlternateSources(site: SiteData | undefined): {
   alternates: AlternateSource[]
   isLoading: boolean
 } {
-  const [alternates, setAlternates] = useState<AlternateSource[]>([])
-  const [isLoading, setIsLoading] = useState(false)
-  const abortRef = useRef<AbortController | null>(null)
+  const siteId = site?.id
+  const [result, setResult] = useState<{ siteId: string; alternates: AlternateSource[] | null }>()
 
   useEffect(() => {
-    if (!site) {
-      setAlternates([])
-      return
-    }
-
-    const siteId = site.id
-
-    // Return cached result if available
-    if (cache.has(siteId)) {
-      setAlternates(cache.get(siteId)!)
-      return
-    }
-
-    abortRef.current?.abort()
+    if (!siteId) return
     const controller = new AbortController()
-    abortRef.current = controller
-
-    setIsLoading(true)
     fetch(`${config.api.baseUrl}/sites/${siteId}/alternates`, { signal: controller.signal })
-      .then(res => res.ok ? res.json() : null)
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.json()
+      })
       .then(data => {
         if (controller.signal.aborted) return
-        const alts: AlternateSource[] = data?.alternates || []
-        cache.set(siteId, alts)
-        setAlternates(alts)
+        if (!Array.isArray(data.alternates)) throw new Error('Missing alternate sources')
+        setResult({ siteId, alternates: data.alternates })
       })
       .catch(err => {
-        if (err.name !== 'AbortError') {
+        if (!controller.signal.aborted) {
           console.warn('Failed to fetch alternate sources:', err)
-          setAlternates([])
+          setResult({ siteId, alternates: null })
         }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setIsLoading(false)
       })
 
     return () => controller.abort()
-  }, [site?.id])
+  }, [siteId])
 
-  return { alternates, isLoading }
+  const current = result?.siteId === siteId ? result : undefined
+  return { alternates: current?.alternates ?? [], isLoading: !!siteId && !current }
 }

@@ -168,6 +168,7 @@ export interface HeroHeaderProps {
   onTitleBarMouseDown?: (e: React.MouseEvent) => void
   onTitleBarDoubleClick?: () => void
   isStandalone?: boolean
+  fullPage?: boolean
   windowState?: WindowState
   isEmpireMode?: boolean
   alternateSources?: AlternateSource[]
@@ -184,7 +185,7 @@ export interface LocationSectionProps {
   lat: number
   lng: number
   coordsCopied: boolean
-  onCoordsCopy: () => void
+  onCoordsCopy: (value: string) => void
   onSetProximity?: (coords: [number, number]) => void
   onMinimize?: () => void
 }
@@ -244,7 +245,7 @@ export interface MapSectionProps {
   onGoogleMapsError: () => void
   onStreetViewToggle: () => void
   onFullscreenToggle: () => void
-  onShareGoogleMaps: () => void
+  onShareGoogleMaps: (url: string) => void
 
   // Other
   mapSectionRef: React.RefObject<HTMLDivElement>
@@ -315,6 +316,7 @@ export interface GalleryGridProps {
 
 export interface GalleryContentProps {
   activeTab: GalleryTab
+  tabStatus: import('./gallery/galleryTypes').GalleryHookReturn['tabStatus']
   items: UnifiedGalleryItem[]
   isLoading: boolean
   isOffline: boolean
@@ -329,7 +331,7 @@ export interface GalleryContentProps {
 }
 
 export interface AdminEditPanelProps {
-  site: SiteData
+  canSave: boolean
   editedSite: SiteData
   onEditedSiteChange: (site: SiteData) => void
   saveError: string | null

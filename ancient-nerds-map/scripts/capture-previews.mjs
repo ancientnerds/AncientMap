@@ -61,7 +61,9 @@ try {
     const page = await browser.newPage()
     await page.setViewport({ ...VIEWPORT, deviceScaleFactor: 1 })
     const url = `${BASE}${path}`
-    await page.goto(url, { waitUntil: 'networkidle2' })
+    // Puppeteer also resolves goto() for HTTP errors. Never replace a live poster with an error page.
+    const response = await page.goto(url, { waitUntil: 'networkidle2' })
+    if (!response?.ok()) throw new Error(`Cannot capture ${path}: ${response ? 'HTTP ' + response.status() : 'no response'}`)
     if (ready) await page.waitForSelector(ready, { timeout: 60_000 })
     await new Promise(done => setTimeout(done, SETTLE_MS))
     // The consent bar is fixed to the bottom of every page and would sit in

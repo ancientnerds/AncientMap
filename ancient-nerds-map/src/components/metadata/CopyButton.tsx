@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react'
+import { copyText } from '../../utils/copyText'
 import './metadata.css'
 
 interface CopyButtonProps {
@@ -10,8 +11,9 @@ interface CopyButtonProps {
 export function CopyButton({ text, title = 'Copy', size = 12 }: CopyButtonProps) {
   const [copied, setCopied] = useState(false)
 
-  const handleCopy = useCallback(() => {
-    navigator.clipboard.writeText(text)
+  const handleCopy = useCallback(async () => {
+    setCopied(false)
+    if (!await copyText(text)) return
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }, [text])

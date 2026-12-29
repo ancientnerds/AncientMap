@@ -12,7 +12,7 @@
  * privacy.html §3. Nothing here touches the window during render, so the
  * server-rendered pages hydrate it without a mismatch.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 
 import { type EventProps, track } from '../../analytics'
 import {
@@ -40,7 +40,11 @@ interface ThumbsFeedbackProps {
   variant?: 'block' | 'inline'
 }
 
-export default function ThumbsFeedback({
+export default function ThumbsFeedback(props: ThumbsFeedbackProps) {
+  return <Rating key={`${props.prompt}:${props.target}`} {...props} />
+}
+
+function Rating({
   prompt,
   target,
   question,
@@ -59,6 +63,7 @@ export default function ThumbsFeedback({
   }, [prompt, target])
   const [stage, setStage] = useState<'ask' | 'comment' | 'done'>('ask')
   const [text, setText] = useState('')
+  const inputId = useId()
 
   if (muted) return null
 
@@ -96,12 +101,12 @@ export default function ThumbsFeedback({
           submit()
         }}
       >
-        <label className="thumbs-feedback-q" htmlFor={`tf-${prompt}`}>
+        <label className="thumbs-feedback-q" htmlFor={inputId}>
           What would have made it better?
         </label>
         <div className="thumbs-feedback-row">
           <input
-            id={`tf-${prompt}`}
+            id={inputId}
             type="text"
             maxLength={FEEDBACK_TEXT_MAX}
             value={text}

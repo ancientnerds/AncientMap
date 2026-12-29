@@ -10,6 +10,11 @@ export function dmsToDecimal(degrees: number, minutes: number, seconds: number):
   return degrees + minutes / 60 + seconds / 3600
 }
 
+export function validCoordinatePair(lat: number, lng: number): boolean {
+  return Number.isFinite(lat) && Number.isFinite(lng) &&
+    lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
+}
+
 /**
  * Format coordinates for display: "45.1234° N, 12.5678° E"
  * @param lng Longitude
@@ -40,9 +45,7 @@ export function parseAnyCoordinate(input: string): [number, number] | null {
 
   // Helper to validate and return coordinates
   const validate = (lat: number, lng: number): [number, number] | null => {
-    if (isNaN(lat) || isNaN(lng)) return null
-    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null
-    return [lng, lat]
+    return validCoordinatePair(lat, lng) ? [lng, lat] : null
   }
 
   // 1. Google Maps URL patterns

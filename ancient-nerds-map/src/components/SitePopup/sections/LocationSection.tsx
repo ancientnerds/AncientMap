@@ -1,5 +1,5 @@
 import type { LocationSectionProps } from '../types'
-import { formatCoord } from '../../../utils/formatters'
+import { validCoordinatePair, formatCoordinate } from '../../../utils/coordinateParser'
 import { CountryFlag } from '../../metadata'
 
 export function LocationSection({
@@ -11,6 +11,7 @@ export function LocationSection({
   onSetProximity,
   onMinimize
 }: LocationSectionProps) {
+  const coordinates = validCoordinatePair(lat, lng) ? formatCoordinate(lng, lat) : null
   return (
     <div className="popup-location-row">
       {location && (
@@ -20,20 +21,17 @@ export function LocationSection({
         </>
       )}
 
-      <span className="popup-coords-inline">
+      {coordinates && <span className="popup-coords-inline">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <circle cx="12" cy="12" r="10"></circle>
           <line x1="2" y1="12" x2="22" y2="12"></line>
           <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
         </svg>
-        <span className="coords-text">{formatCoord(lat, true)}, {formatCoord(lng, false)}</span>
+        <span className="coords-text">{coordinates}</span>
         <div className="coords-actions">
           <button
             className={`coords-action-btn ${coordsCopied ? 'copied' : ''}`}
-            onClick={() => {
-              navigator.clipboard.writeText(`${formatCoord(lat, true)}, ${formatCoord(lng, false)}`)
-              onCoordsCopy()
-            }}
+            onClick={() => onCoordsCopy(coordinates)}
             title="Copy coordinates"
           >
             {coordsCopied ? (
@@ -63,7 +61,7 @@ export function LocationSection({
             </button>
           )}
         </div>
-      </span>
+      </span>}
     </div>
   )
 }

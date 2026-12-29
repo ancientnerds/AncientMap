@@ -2,11 +2,10 @@ import { useState } from 'react'
 
 import { pageType } from '../../analytics'
 import { fmtStamp } from './format'
+import { MAIN_ORIGIN, pageUrl } from './LiveNow'
 import { Explain, Panel, Status } from './Panel'
 import type { FeedbackData, FeedbackItem } from './types'
 import type { Loaded } from './useStats'
-
-const MAIN_ORIGIN = 'https://ancientnerds.com'
 
 /** Labels of src/analytics/feedback.ts FeedbackPromptKind. */
 const PROMPT_LABELS: Record<string, string> = {
@@ -29,7 +28,10 @@ export function target(item: FeedbackItem): { label: string; href?: string } {
     return { label, href: `${MAIN_ORIGIN}/globe.html#focus=${item.site}` }
   }
   if (item.story) return { label: `Story ${item.story}` }
-  if (item.url_path) return { label: pageType(item.url_path), href: `${MAIN_ORIGIN}${item.url_path}` }
+  if (item.url_path) {
+    const href = pageUrl(item.url_path)
+    return { label: pageType(new URL(href).pathname), href }
+  }
   return { label: '—' }
 }
 
@@ -55,15 +57,19 @@ export function collapsePairs(items: FeedbackItem[]): FeedbackItem[] {
   return items.filter(bare => {
     if (bare.text && bare.text.trim()) return true
     const at = Date.parse(bare.created_at)
-    return !withText.some(
-      full =>
-        key(full) === key(bare) && Math.abs(Date.parse(full.created_at) - at) <= PAIR_WINDOW_MS
-    )
+    // SQL_FEEDBACK is newest first. A comment explains at most one preceding vote.
+    const match = withText.findIndex(full => {
+      const delay = Date.parse(full.created_at) - at
+      return delay >= 0 && delay <= PAIR_WINDOW_MS && key(full) === key(bare)
+    })
+    if (match < 0) return true
+    withText.splice(match, 1)
+    return false
   })
 }
 
 /**
- * Every feedback answer of the last 30 days, newest first: when, what was
+ * Recent answers from the full tracking history, newest first: when, what was
  * rated, the verdict and the sentence. The filter starts on the criticism,
  * because that is the half that asks for work.
  */
@@ -96,7 +102,7 @@ export function FeedbackInbox({ state }: { state: Loaded<FeedbackData> }) {
       )}
       {state.data && items.length === 0 && (
         <p className="dash-empty">
-          {onlyCriticism ? 'No criticism in 30 days.' : 'No feedback in 30 days.'}
+          {onlyCriticism ? 'No criticism in these responses.' : 'No feedback so far.'}
         </p>
       )}
       {items.length > 0 && (
@@ -129,7 +135,7 @@ export function FeedbackInbox({ state }: { state: Loaded<FeedbackData> }) {
       )}
       <Explain>
         <p className="dash-note">
-          Every answer to the site's feedback prompts in the last 30 days, newest first; a vote and the
+          The latest responses since tracking began, newest first. A vote and the
           comment sent with it within five minutes are one row. Criticism is a thumbs down or any written
           comment, and the list opens on it.
         </p>

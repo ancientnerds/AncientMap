@@ -5,9 +5,9 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react'
 import { track } from '../analytics'
-import { config } from '../config'
+import { useNewsFeed } from '../components/news/useNewsFeed'
+import { useNewsData } from '../components/news/useNewsData'
 import { getCategoryColor, getPeriodColor } from '../data/sites'
-import { DataStore } from '../data/DataStore'
 import type { SiteData } from '../data/sites'
 import type { NewsItemData, NewsStats, NewsFilters, ActiveFilters } from '../types/news'
 import { getCountryFlatFlagUrl } from '../utils/countryFlags'
@@ -15,7 +15,7 @@ import { SitePopupOverlay } from '../components/SitePopupOverlay'
 import PageHeader from '../components/layout/PageHeader'
 import NewsTicker from '../components/layout/NewsTicker'
 import AiNoticeBanner from '../components/layout/AiNoticeBanner'
-import NewsCard, { storyHrefFor } from '../components/news/NewsCard'
+import NewsCard, { newsItemToCardProps } from '../components/news/NewsCard'
 import SignificanceInfo from '../components/news/SignificanceInfo'
 import {
   getNewsCategoryLabel,
@@ -54,8 +54,9 @@ function ExpandableFilterRow({ label, count, searchable, children }: {
   // Filter items by search text if searchable
   const filtered = searchable && filterText
     ? items.filter(child => {
-        const text = (child as React.ReactElement)?.key?.toString().toLowerCase() ?? ''
-        return text.includes(filterText.toLowerCase())
+        const option = child as React.ReactElement
+        const text = option.props['aria-label'] ?? option.key?.toString() ?? ''
+        return text.toLowerCase().includes(filterText.toLowerCase())
       })
     : items
 
@@ -86,15 +87,13 @@ function ExpandableFilterRow({ label, count, searchable, children }: {
   )
 }
 
+function validFilters(data: NewsFilters): boolean {
+  return [data.channels, data.categories, data.periods, data.countries, data.sites, data.news_categories]
+    .every(Array.isArray) && (data.speculative_tags == null || Array.isArray(data.speculative_tags))
+}
+
 export default function NewsFeedPage() {
-  const [items, setItems] = useState<NewsItemData[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [page, setPage] = useState(1)
-  const [hasMore, setHasMore] = useState(false)
-  const [totalCount, setTotalCount] = useState(0)
   const [showLyraProfile, setShowLyraProfile] = useState(false)
-  const [headlinesOnly, setHeadlinesOnly] = useState(() => localStorage.getItem('stories_headlines_only') === 'true')
   const sentinelRef = useRef<HTMLDivElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const pageRef = useRef<HTMLDivElement>(null)
@@ -122,10 +121,11 @@ export default function NewsFeedPage() {
   }, [])
 
   // Stats bar state
-  const [stats, setStats] = useState<NewsStats | null>(null)
+  const { data: stats, reload: reloadStats } = useNewsData<NewsStats>('/news/stats')
 
   // Multi-dimension filter state
-  const [filters, setFilters] = useState<NewsFilters | null>(null)
+  const filterOptions = useNewsData<NewsFilters>('/news/filters', validFilters)
+  const filters = filterOptions.data
   const [activeFilters, setActiveFilters] = useState<ActiveFilters>(NO_FILTERS)
   const [filtersExpanded, setFiltersExpanded] = useState(false)
 
@@ -148,46 +148,22 @@ export default function NewsFeedPage() {
   const sliderPercent =
     ((threshold - sliderRange.lo) / (sliderRange.hi - sliderRange.lo)) * 100
 
-  const PAGE_SIZE = 50
-
-  const fetchPage = useCallback(async (pageNum: number, append: boolean, signal?: AbortSignal) => {
-    try {
-      setLoading(true)
-      setError(null)
-      const params = new URLSearchParams()
-      params.set('page', String(pageNum))
-      params.set('page_size', String(PAGE_SIZE))
-      params.set('include_speculative', 'true')
-      if (activeFilters.channel) params.set('channel_id', activeFilters.channel)
-      if (activeFilters.site) params.set('site_id', activeFilters.site)
-      if (activeFilters.category) params.set('category', activeFilters.category)
-      if (activeFilters.period) params.set('period', activeFilters.period)
-      if (activeFilters.country) params.set('country', activeFilters.country)
-      if (activeFilters.news_category) params.set('news_category', activeFilters.news_category)
-      if (activeFilters.speculative_tag) params.set('speculative_tag', activeFilters.speculative_tag)
-      const sigParams = significanceParams(activeSig.sort, activeSig.threshold)
-      if (sigParams.min != null) params.set('min_significance', String(sigParams.min))
-      if (sigParams.max != null) params.set('max_significance', String(sigParams.max))
-      if (activeSig.sort !== 'recent') params.set('sort', activeSig.sort)
-      const resp = await fetch(`${config.api.baseUrl}/news/feed?${params}`, { signal })
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-      const data: { items: NewsItemData[]; has_more: boolean; total_count: number; page: number } = await resp.json()
-      setItems(prev => {
-        if (!append) return data.items
-        // Dedupe by id — page boundaries shift when new items land between fetches
-        const seen = new Set(prev.map(i => i.id))
-        return [...prev, ...data.items.filter(i => !seen.has(i.id))]
-      })
-      setHasMore(data.has_more)
-      setTotalCount(data.total_count)
-      setPage(data.page)
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return
-      setError(e instanceof Error ? e.message : 'Failed to load')
-    } finally {
-      setLoading(false)
-    }
+  const filterParams = useMemo(() => {
+    const params = new URLSearchParams()
+    if (activeFilters.channel) params.set('channel_id', activeFilters.channel)
+    if (activeFilters.site) params.set('site_id', activeFilters.site)
+    if (activeFilters.category) params.set('category', activeFilters.category)
+    if (activeFilters.period) params.set('period', activeFilters.period)
+    if (activeFilters.country) params.set('country', activeFilters.country)
+    if (activeFilters.news_category) params.set('news_category', activeFilters.news_category)
+    if (activeFilters.speculative_tag) params.set('speculative_tag', activeFilters.speculative_tag)
+    const sigParams = significanceParams(activeSig.sort, activeSig.threshold)
+    if (sigParams.min != null) params.set('min_significance', String(sigParams.min))
+    if (sigParams.max != null) params.set('max_significance', String(sigParams.max))
+    if (activeSig.sort !== 'recent') params.set('sort', activeSig.sort)
+    return params.toString()
   }, [activeFilters, activeSig])
+  const { items, page, hasMore, totalCount, loading, error, fetchPage, headlinesOnly, toggleHeadlines, sourceError } = useNewsFeed(50, filterParams)
 
   const PULL_THRESHOLD = 70
 
@@ -196,11 +172,12 @@ export default function NewsFeedPage() {
     setPullPhase('refreshing')
     refreshingRef.current = true
     const t0 = Date.now()
-    await fetchPage(1, false)
-    fetch(`${config.api.baseUrl}/news/stats`)
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d) setStats(d) })
-      .catch(() => {})
+    if (!await fetchPage(1)) {
+      setPullPhase('idle')
+      refreshingRef.current = false
+      return
+    }
+    reloadStats()
     const elapsed = Date.now() - t0
     if (elapsed < 600) await new Promise(r => setTimeout(r, 600 - elapsed))
     setPullPhase('done')
@@ -208,55 +185,29 @@ export default function NewsFeedPage() {
       setPullPhase('idle')
       refreshingRef.current = false   // unlock AFTER done phase ends
     }, 900)
-  }, [fetchPage])
+  }, [fetchPage, reloadStats])
 
   const doRefreshRef = useRef(doRefresh)
   doRefreshRef.current = doRefresh
 
-  // Fetch page 1 on mount and whenever filters/sort change
-  useEffect(() => {
-    const controller = new AbortController()
-    fetchPage(1, false, controller.signal)
-    return () => {
-      if (doneTimer.current) clearTimeout(doneTimer.current)
-      controller.abort()
-    }
-  }, [fetchPage])
-
-  // Load source metadata on mount (for SitePopup display names)
-  useEffect(() => { DataStore.loadSources() }, [])
-
-  // Fetch stats on mount (non-blocking)
-  useEffect(() => {
-    fetch(`${config.api.baseUrl}/news/stats`)
-      .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data) setStats(data) })
-      .catch(() => {})
-  }, [])
-
-  // Fetch filter options on mount
-  useEffect(() => {
-    fetch(`${config.api.baseUrl}/news/filters`)
-      .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data) setFilters(data) })
-      .catch(() => {})
-  }, [])
+  useEffect(() => () => window.clearTimeout(doneTimer.current), [])
 
   // Infinite scroll — fetch next page from server when sentinel enters viewport.
   // Gated on error so a failed fetch doesn't auto-retry in a loop — the user
   // clears it via the Retry button, a filter change, or pull-to-refresh.
   useEffect(() => {
-    if (!sentinelRef.current || !hasMore || loading || error) return
+    if (!sentinelRef.current || !hasMore || page == null || loading || error) return
+    let active = true
     const observer = new IntersectionObserver(
       entries => {
-        if (entries[0].isIntersecting) {
-          fetchPage(page + 1, true)
+        if (active && entries[0].isIntersecting) {
+          fetchPage(page + 1)
         }
       },
       { rootMargin: '200px' }
     )
     observer.observe(sentinelRef.current)
-    return () => observer.disconnect()
+    return () => { active = false; observer.disconnect() }
   }, [hasMore, loading, error, page, fetchPage])
 
   // Pull-to-refresh: touch (mobile) + wheel/trackpad (desktop)
@@ -441,7 +392,7 @@ export default function NewsFeedPage() {
                 Reset
               </button>
             )}
-            {!loading && totalCount > 0 && (
+            {!loading && totalCount != null && totalCount > 0 && (
               <span className="news-page-result-count">{totalCount} result{totalCount !== 1 ? 's' : ''}</span>
             )}
             <div className="news-page-filters-bar-actions">
@@ -497,11 +448,7 @@ export default function NewsFeedPage() {
               <span className="news-page-filters-bar-separator" />
               <button
                 className={`news-page-chip${headlinesOnly ? ' active' : ''}`}
-                onClick={() => setHeadlinesOnly(prev => {
-                  const next = !prev
-                  localStorage.setItem('stories_headlines_only', String(next))
-                  return next
-                })}
+                onClick={toggleHeadlines}
               >
                 Headlines
               </button>
@@ -605,6 +552,7 @@ export default function NewsFeedPage() {
                   {filters.sites.map(s => (
                     <button
                       key={s.id}
+                      aria-label={s.name}
                       className={`news-page-chip${activeFilters.site === s.id ? ' active' : ''}`}
                       onClick={() => handleFilterToggle('site', s.id)}
                     >
@@ -647,6 +595,7 @@ export default function NewsFeedPage() {
 
       {/* AI disclosure */}
       <AiNoticeBanner />
+      {sourceError && <div role="alert">Site source names unavailable.</div>}
 
       {/* Pull-to-refresh zone */}
       <div
@@ -686,10 +635,15 @@ export default function NewsFeedPage() {
       </div>
 
       {/* Error state */}
+      {filterOptions.state === 'failed' && (
+        <div className="news-page-error" role="alert">
+          Filters unavailable. <button onClick={filterOptions.reload}>Retry</button>
+        </div>
+      )}
       {error && (
         <div className="news-page-error">
           {error}
-          <button onClick={() => fetchPage(1, false)}>Retry</button>
+          <button onClick={() => fetchPage(1)}>Retry</button>
         </div>
       )}
 
@@ -706,49 +660,18 @@ export default function NewsFeedPage() {
       <div className="news-page-grid" ref={gridRef}>
         {columns.map((colItems, colIdx) => (
           <div key={colIdx} className="news-page-column">
-            {colItems.map(item => {
-              const screenshotSrc = item.screenshot_url || item.video.thumbnail_url
-              const rawDeepLink = item.youtube_deep_url || item.youtube_url
-              const deepLink = rawDeepLink && (rawDeepLink.startsWith('https://') || rawDeepLink.startsWith('http://'))
-                ? rawDeepLink
-                : '#'
-
-              return (
-                <div key={item.id} data-story-id={item.id} className="news-page-card" style={item.significance != null ? getSignificanceNervStyle(item.significance) : undefined}>
-                  <div className="news-page-card-body">
-                    <NewsCard
-                      size="lg"
-                      headlinesOnly={headlinesOnly}
-                      headline={item.headline}
-                      postText={item.post_text}
-                      channelName={item.video.channel_name}
-                      publishedAt={item.video.published_at}
-                      significance={item.significance}
-                      newsCategory={item.news_category}
-                      speculativeTag={item.speculative_tag}
-                      screenshotUrl={screenshotSrc}
-                      deepLink={deepLink}
-                      videoId={item.video.id}
-                      videoTitle={item.video.title}
-                      durationMinutes={item.video.duration_minutes}
-                      timestampSeconds={item.timestamp_seconds}
-                      siteName={item.site_name || item.site_name_extracted}
-                      siteNameExtracted={item.site_name_extracted}
-                      siteId={item.site_id}
-                      siteCountry={item.site_country}
-                      siteType={item.site_type}
-                      sitePeriodName={item.site_period_name}
-                      sitePeriodStart={item.site_period_start}
-                      facts={item.facts}
-                      webSources={item.web_sources}
-                      verified={item.verified}
-                      storyHref={storyHrefFor(item)}
-                      onSiteLoaded={setSelectedSite}
-                    />
-                  </div>
+            {colItems.map(item => (
+              <div key={item.id} data-story-id={item.id} className="news-page-card" style={item.significance != null ? getSignificanceNervStyle(item.significance) : undefined}>
+                <div className="news-page-card-body">
+                  <NewsCard
+                    {...newsItemToCardProps(item)}
+                    size="lg"
+                    headlinesOnly={headlinesOnly}
+                    onSiteLoaded={setSelectedSite}
+                  />
                 </div>
-              )
-            })}
+              </div>
+            ))}
           </div>
         ))}
       </div>

@@ -18,7 +18,21 @@ interface TextItem {
   thumbnail_url?: string
 }
 
-export function GalleryContent({
+export function GalleryContent(props: GalleryContentProps) {
+  const { activeTab, tabStatus, items, storiesItems, referenceItems, isOffline } = props
+  const failed = !isOffline && tabStatus[activeTab] === 'failed'
+  if (!failed) return <GalleryItems {...props} />
+
+  const available = activeTab === 'stories' ? storiesItems : activeTab === 'references' ? referenceItems : items
+  return (
+    <>
+      <div role="status" className="gallery-empty">Some sources are unavailable.</div>
+      {!!available?.length && <GalleryItems {...props} />}
+    </>
+  )
+}
+
+function GalleryItems({
   activeTab,
   items,
   isLoading,

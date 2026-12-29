@@ -1,112 +1,70 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useMemo } from 'react'
 import {
-  groupByTab,
-  type GroupedGalleryItems,
-  type ContentItem,
   CONTENT_TIERS,
+  getTabForContentType,
+  groupByTab,
   type ContentTier,
   type ContentSearchResponse,
 } from '../../../services/connectors'
+import type { GalleryTab } from '../types'
+import { useGalleryRequest, type GalleryStatus } from './useGalleryRequest'
 
-export interface TieredFetchResult {
-  grouped: GroupedGalleryItems
-  tier1Loading: boolean
-  tier2Loading: boolean
-  tier3Loading: boolean
-  tier4Loading: boolean
-  isLoading: boolean
-  sourcesSearched: string[]
-  sourcesFailed: string[]
-  itemsBySource: Record<string, number>
-  searchTimeMs: number
+type FetchTier = (tier: ContentTier) => Promise<ContentSearchResponse>
+
+function useTier(fetchFn: FetchTier, tier: ContentTier, enabled: boolean) {
+  const request = useCallback(async () => {
+    const response = await fetchFn(tier)
+    if (!Array.isArray(response.items) || !Array.isArray(response.sources_searched)
+      || !Array.isArray(response.sources_failed) || !response.items_by_source
+      || !Number.isFinite(response.search_time_ms)) throw new Error('Invalid connector response')
+    return response
+  }, [tier, fetchFn])
+  return useGalleryRequest(enabled ? request : null)
 }
 
-export function useTieredFetch(
-  fetchFn: (tier: ContentTier) => Promise<ContentSearchResponse>,
-  key: string,
-  enabled: boolean
-): TieredFetchResult {
-  const [tier1Items, setTier1Items] = useState<ContentItem[]>([])
-  const [tier2Items, setTier2Items] = useState<ContentItem[]>([])
-  const [tier3Items, setTier3Items] = useState<ContentItem[]>([])
-  const [tier4Items, setTier4Items] = useState<ContentItem[]>([])
+// A tier can supply several tabs. Use the same content mapping for sites and empires.
+export function useTieredFetch(fetchFn: FetchTier, enabled: boolean, wikiStatus: GalleryStatus) {
+  const tier1 = useTier(fetchFn, 'tier1', enabled)
+  const tier2 = useTier(fetchFn, 'tier2', enabled)
+  const tier3 = useTier(fetchFn, 'tier3', enabled)
+  const tier4 = useTier(fetchFn, 'tier4', enabled)
 
-  const [tier1Loading, setTier1Loading] = useState(false)
-  const [tier2Loading, setTier2Loading] = useState(false)
-  const [tier3Loading, setTier3Loading] = useState(false)
-  const [tier4Loading, setTier4Loading] = useState(false)
+  return useMemo(() => {
+    const tiers = { tier1, tier2, tier3, tier4 }
+    const tabStatus: Partial<Record<GalleryTab, GalleryStatus>> = {}
+    const results: ContentSearchResponse[] = []
+    const itemsBySource: Record<string, number> = {}
 
-  const [sourcesSearched, setSourcesSearched] = useState<string[]>([])
-  const [sourcesFailed, setSourcesFailed] = useState<string[]>([])
-  const [itemsBySource, setItemsBySource] = useState<Record<string, number>>({})
-  const [searchTimeMs, setSearchTimeMs] = useState(0)
-
-  const fetchedRef = useRef<string | null>(null)
-
-  useEffect(() => {
-    if (fetchedRef.current === key || !enabled) return
-
-    // Reset state
-    setTier1Items([]); setTier2Items([]); setTier3Items([]); setTier4Items([])
-    setSourcesSearched([]); setSourcesFailed([]); setItemsBySource({}); setSearchTimeMs(0)
-
-    const doFetch = async (
-      tier: ContentTier,
-      setItems: React.Dispatch<React.SetStateAction<ContentItem[]>>,
-      setLoading: React.Dispatch<React.SetStateAction<boolean>>
-    ) => {
-      setLoading(true)
-      try {
-        const result = await fetchFn(tier)
-        setItems(result.items)
-
-        // Aggregate metadata additively
-        setSourcesSearched(prev => [...new Set([...prev, ...result.sources_searched])])
-        setSourcesFailed(prev => [...new Set([...prev, ...result.sources_failed])])
-        setItemsBySource(prev => {
-          const merged = { ...prev }
-          for (const [source, count] of Object.entries(result.items_by_source || {})) {
-            merged[source] = (merged[source] || 0) + count
-          }
-          return merged
-        })
-        setSearchTimeMs(prev => Math.max(prev, result.search_time_ms))
-      } catch (err) {
-        console.warn(`Failed to load ${CONTENT_TIERS[tier].label}:`, err)
-        setItems([])
-      } finally {
-        setLoading(false)
+    for (const tier of Object.keys(tiers) as ContentTier[]) {
+      const { status, data } = tiers[tier]
+      for (const type of CONTENT_TIERS[tier].types) {
+        tabStatus[getTabForContentType(type)] = data?.sources_failed.length ? 'failed' : status
+      }
+      if (!data) continue
+      results.push(data)
+      for (const [source, count] of Object.entries(data.items_by_source)) {
+        itemsBySource[source] = (itemsBySource[source] ?? 0) + count
       }
     }
 
-    fetchedRef.current = key
+    if (wikiStatus === 'loading' || tabStatus.photos === 'loading') tabStatus.photos = 'loading'
+    else if (wikiStatus === 'failed') tabStatus.photos = 'failed'
 
-    // ALL tiers start immediately in parallel
-    doFetch('tier1', setTier1Items, setTier1Loading)
-    doFetch('tier2', setTier2Items, setTier2Loading)
-    doFetch('tier3', setTier3Items, setTier3Loading)
-    doFetch('tier4', setTier4Items, setTier4Loading)
-  }, [key, enabled, fetchFn])
-
-  const contentItems = useMemo(
-    () => [...tier1Items, ...tier2Items, ...tier3Items, ...tier4Items],
-    [tier1Items, tier2Items, tier3Items, tier4Items]
-  )
-
-  const grouped = useMemo(() => groupByTab(contentItems), [contentItems])
-
-  const isLoading = tier1Loading || tier2Loading || tier3Loading || tier4Loading
-
-  return {
-    grouped,
-    tier1Loading,
-    tier2Loading,
-    tier3Loading,
-    tier4Loading,
-    isLoading,
-    sourcesSearched,
-    sourcesFailed,
-    itemsBySource,
-    searchTimeMs,
-  }
+    return {
+      grouped: groupByTab(results.flatMap(result => result.items)),
+      tabStatus,
+      isLoadingImages: tabStatus.photos === 'loading',
+      isLoadingVideos: tabStatus.videos === 'loading',
+      isLoadingMaps: tabStatus.maps === 'loading',
+      isLoadingModels: tabStatus['3dmodels'] === 'loading',
+      isLoadingArtifacts: tabStatus.artifacts === 'loading',
+      isLoadingBooks: tabStatus.books === 'loading',
+      isLoadingPapers: tabStatus.papers === 'loading',
+      isLoading: Object.values(tiers).some(tier => tier.status === 'loading'),
+      sourcesSearched: [...new Set(results.flatMap(result => result.sources_searched))],
+      sourcesFailed: [...new Set(results.flatMap(result => result.sources_failed))],
+      itemsBySource,
+      searchTimeMs: Math.max(0, ...results.map(result => result.search_time_ms)),
+    }
+  }, [tier1, tier2, tier3, tier4, wikiStatus])
 }

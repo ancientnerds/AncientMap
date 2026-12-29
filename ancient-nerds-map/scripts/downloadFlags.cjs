@@ -130,6 +130,7 @@ async function main() {
   console.log(`Skipped (already exist): ${skipped}`);
   console.log(`Failed: ${failed}`);
   console.log(`Total flags in directory: ${fs.readdirSync(FLAGS_DIR).filter(f => f.endsWith('.webp')).length}`);
+  if (failed > 0) process.exitCode = 1;
 }
 
 main();

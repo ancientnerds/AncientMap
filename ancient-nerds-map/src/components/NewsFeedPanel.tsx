@@ -3,14 +3,12 @@
  * Docked on the right side of the globe view.
  */
 
-import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
+import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { createPortal } from 'react-dom'
-import { config } from '../config'
-import { DataStore } from '../data/DataStore'
-import { usePipelineStatus } from './nerv/usePipelineStatus'
-import type { NewsItemData, NewsFeedResponse } from '../types/news'
+import { pipelineStatusLabel, usePipelineStatus } from './nerv/usePipelineStatus'
+import { useNewsFeed } from './news/useNewsFeed'
 import AiNoticeBanner from './layout/AiNoticeBanner'
-import NewsCard, { storyHrefFor } from './news/NewsCard'
+import NewsCard, { newsItemToCardProps } from './news/NewsCard'
 import './news/news-cards.css'
 
 const LyraProfileModal = lazy(() => import('./LyraProfileModal'))
@@ -22,64 +20,17 @@ interface Props {
 }
 
 export default function NewsFeedPanel({ onClose, onSiteHover, onSiteClick }: Props) {
-  const [items, setItems] = useState<NewsItemData[]>([])
-  const [totalCount, setTotalCount] = useState(0)
-  const [page, setPage] = useState(1)
-  const [hasMore, setHasMore] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const { items, page, hasMore, totalCount, loading, error, fetchPage, headlinesOnly, toggleHeadlines, sourceError } = useNewsFeed(20)
   const [showLyraProfile, setShowLyraProfile] = useState(false)
-  const [online, setOnline] = useState(false)
-  const [headlinesOnly, setHeadlinesOnly] = useState(() => localStorage.getItem('stories_headlines_only') === 'true')
   const scrollRef = useRef<HTMLDivElement>(null)
-
-  const fetchFeed = useCallback(async (pageNum: number, append: boolean = false, signal?: AbortSignal) => {
-    try {
-      setLoading(true)
-      setError(null)
-      const resp = await fetch(`${config.api.baseUrl}/news/feed?page=${pageNum}&page_size=20&include_speculative=true`, { signal })
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-      const data: NewsFeedResponse = await resp.json()
-      setItems(prev => {
-        if (!append) return data.items
-        // Dedupe by id — page boundaries shift when new items land between fetches
-        const seen = new Set(prev.map(i => i.id))
-        return [...prev, ...data.items.filter(i => !seen.has(i.id))]
-      })
-      setTotalCount(data.total_count)
-      setHasMore(data.has_more)
-      setPage(pageNum)
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return
-      setError(e instanceof Error ? e.message : 'Failed to load')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    fetchFeed(1, false, controller.signal)
-    DataStore.loadSources()
-    return () => { controller.abort() }
-  }, [fetchFeed])
 
   useEffect(() => {
     document.body.classList.add('news-feed-open')
     return () => { document.body.classList.remove('news-feed-open') }
   }, [])
 
-  const { data: pipelineData } = usePipelineStatus('news')
-  useEffect(() => {
-    setOnline(pipelineData?.status === 'online')
-  }, [pipelineData])
-
-  const loadMore = () => {
-    if (hasMore && !loading) {
-      fetchFeed(page + 1, true)
-    }
-  }
-
+  const { data: pipelineData, error: pipelineError } = usePipelineStatus('news')
+  const status = pipelineStatusLabel(pipelineData, pipelineError)
 
   return (
     <div className="news-feed-panel">
@@ -91,20 +42,16 @@ export default function NewsFeedPanel({ onClose, onSiteHover, onSiteClick }: Pro
             <circle cx="18" cy="18" r="4"></circle>
           </svg>
           <span>Stories</span>
-          {totalCount > 0 && <span className="news-feed-badge">{totalCount}</span>}
+          {totalCount != null && totalCount > 0 && <span className="news-feed-badge">{totalCount}</span>}
         </div>
-        <div className={`news-feed-live${online ? '' : ' offline'}`}>
+        <div className={`news-feed-live${status === 'LIVE' ? '' : ' offline'}`}>
           <span className="news-feed-live-dot" />
-          <span className="news-feed-live-text">{online ? 'LIVE' : 'OFFLINE'}</span>
+          <span className="news-feed-live-text">{status}</span>
         </div>
         <div className="news-feed-actions">
           <button
             className={`news-feed-btn${headlinesOnly ? ' active' : ''}`}
-            onClick={() => setHeadlinesOnly(prev => {
-              const next = !prev
-              localStorage.setItem('stories_headlines_only', String(next))
-              return next
-            })}
+            onClick={toggleHeadlines}
             title={headlinesOnly ? 'Show full cards' : 'Headlines only'}
             aria-label="Toggle headlines only"
           >
@@ -155,10 +102,11 @@ export default function NewsFeedPanel({ onClose, onSiteHover, onSiteClick }: Pro
       <div className="news-feed-content" ref={scrollRef}>
         {/* AI disclosure */}
         <AiNoticeBanner />
+        {sourceError && <div role="alert">Site source names unavailable.</div>}
         {error && (
           <div className="news-feed-error">
             {error}
-            <button onClick={() => fetchFeed(1)}>Retry</button>
+            <button onClick={() => fetchPage(1)}>Retry</button>
           </div>
         )}
 
@@ -166,57 +114,23 @@ export default function NewsFeedPanel({ onClose, onSiteHover, onSiteClick }: Pro
           <div className="news-feed-empty">No news items yet</div>
         )}
 
-        {items.map(item => {
-          // screenshot_url is served as-is: /data/news/screenshots/ (nginx in
-          // prod, servePublicData in dev); legacy /api/... rows keep working
-          // through the retained mount until the DB backfill runs.
-          const screenshotSrc = item.screenshot_url || item.video.thumbnail_url
-          const rawDeepLink = item.youtube_deep_url || item.youtube_url
-          const deepLink = rawDeepLink && (rawDeepLink.startsWith('https://') || rawDeepLink.startsWith('http://'))
-            ? rawDeepLink
-            : '#'
-
-          return (
-            <NewsCard
-              key={item.id}
-              size="sm"
-              headlinesOnly={headlinesOnly}
-              headline={item.headline}
-              postText={item.post_text}
-              channelName={item.video.channel_name}
-              publishedAt={item.video.published_at}
-              significance={item.significance}
-              newsCategory={item.news_category}
-              speculativeTag={item.speculative_tag}
-              screenshotUrl={screenshotSrc}
-              deepLink={deepLink}
-              videoId={item.video.id}
-              videoTitle={item.video.title}
-              durationMinutes={item.video.duration_minutes}
-              timestampSeconds={item.timestamp_seconds}
-              siteName={item.site_name || item.site_name_extracted}
-              siteNameExtracted={item.site_name_extracted}
-              siteId={item.site_id}
-              siteCountry={item.site_country}
-              siteType={item.site_type}
-              sitePeriodName={item.site_period_name}
-              sitePeriodStart={item.site_period_start}
-              facts={item.facts}
-              webSources={item.web_sources}
-              verified={item.verified}
-              storyHref={storyHrefFor(item)}
-              onSiteLoaded={(site) => onSiteClick?.(site.title, site.coordinates[1], site.coordinates[0])}
-              onSiteHover={(hovering) => onSiteHover?.(hovering && item.site_id ? item.site_id : null)}
-            />
-          )
-        })}
+        {items.map(item => (
+          <NewsCard
+            key={item.id}
+            {...newsItemToCardProps(item)}
+            size="sm"
+            headlinesOnly={headlinesOnly}
+            onSiteLoaded={(site) => onSiteClick?.(site.title, site.coordinates[1], site.coordinates[0])}
+            onSiteHover={(hovering) => onSiteHover?.(hovering && item.site_id ? item.site_id : null)}
+          />
+        ))}
 
         {loading && (
           <div className="news-feed-loading">Loading...</div>
         )}
 
-        {hasMore && !loading && (
-          <button className="news-feed-load-more" onClick={(e) => { e.stopPropagation(); loadMore() }}>
+        {hasMore && page != null && !loading && (
+          <button className="news-feed-load-more" onClick={(e) => { e.stopPropagation(); fetchPage(page + 1) }}>
             Load more
           </button>
         )}

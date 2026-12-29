@@ -40,7 +40,7 @@ export function isoDate(value: string | null | undefined): string {
   return value ? value.slice(0, 10) : ''
 }
 
-const NAIVE_ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/
+export const NAIVE_ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/
 
 /**
  * Ein zonenloser Payload-Timestamp als ISO 8601 mit UTC-Offset, z. B.

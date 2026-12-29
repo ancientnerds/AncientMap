@@ -1,7 +1,8 @@
 import { BANDS, fmtVital, latest, NAMES, rating } from './FieldVitals'
 import { fmtInt } from './format'
 import { devicesLine } from './GlobeReach'
-import { Explain, Panel } from './Panel'
+import { Explain, Panel, Status } from './Panel'
+import { severity } from './Problems'
 import { changeLine } from './SearchGoogle'
 import { serverAttention } from './ServerLoad'
 import type { ContentData, FieldVitalsData, GlobeData, ProblemsData, SearchData, ServerData } from './types'
@@ -55,7 +56,7 @@ export function attentionLines(
     })
   }
   for (const p of (problems?.problems ?? []).slice(0, PROBLEM_LINES)) {
-    const broken = p.kind === 'js_error' || p.kind === 'webgl_lost' || p.kind === 'broken_link'
+    const broken = severity(p.kind) === 'high'
     lines.push({ key: `problem:${p.kind}:${p.label}`, text: `${p.label} — ${p.detail}`, tone: broken ? 'bad' : 'warn' })
   }
   for (const [name, ff] of [['Phone', vitals?.phone], ['Desktop', vitals?.desktop]] as const) {
@@ -97,15 +98,15 @@ export function Attention({
   vitals: Loaded<FieldVitalsData>
   server: Loaded<ServerData>
 }) {
-  const loading = !problems.data && !globe.data && !content.data && !search.data && !vitals.data && !server.data
+  const checks = [problems, globe, content, search, vitals, server]
+  const failed = checks.some(s => s.error) || server.data?.report === null
+  const incomplete = failed || checks.some(s => !s.data)
   const lines = attentionLines(problems.data, globe.data, content.data, search.data, vitals.data, server.data)
   return (
     <Panel question="What needs attention?" wide>
-      {loading ? (
-        <p className="dash-status">Loading…</p>
-      ) : lines.length === 0 ? (
-        <p className="dash-empty">Nothing needs attention.</p>
-      ) : (
+      {incomplete && <Status state={{ data: null, error: failed ? 'failed' : null }} />}
+      {!incomplete && lines.length === 0 && <p className="dash-empty">Nothing needs attention.</p>}
+      {lines.length > 0 && (
         <ul className="dash-attention">
           {lines.map(l => (
             <li key={l.key} className={`dash-attention-item dash-attention-item--${l.tone}`}>

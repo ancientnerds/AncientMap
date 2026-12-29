@@ -24,6 +24,7 @@ import Image from '@tiptap/extension-image'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { markdownToHtml, htmlToMarkdown, isDirty } from './wordpadMarkdown'
+import { useAuth } from '../../contexts/AuthContext'
 
 // Must mirror backend `api/services/theo_blocks.py::Block` + hero shape.
 export interface Figure {
@@ -90,6 +91,7 @@ interface WordpadBlockProps {
  * Shared PATCH helper hook. Returns `{patch, saving, error}`.
  */
 function usePatch(block: Block, version: number, requestId: string, onResponse: (r: BlockListResponse) => void) {
+  const { token } = useAuth()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -98,7 +100,7 @@ function usePatch(block: Block, version: number, requestId: string, onResponse: 
       setSaving(true)
       setError(null)
       try {
-        const token = localStorage.getItem('an_auth_token')
+        if (!token) throw new Error('Sign in to save changes.')
         const resp = await fetch(`/api/theo/research/${requestId}/section`, {
           method: 'PATCH',
           headers: {
@@ -124,7 +126,7 @@ function usePatch(block: Block, version: number, requestId: string, onResponse: 
         setSaving(false)
       }
     },
-    [block.block_id, requestId, version, onResponse],
+    [block.block_id, requestId, version, onResponse, token],
   )
 
   return { patch, saving, error }

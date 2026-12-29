@@ -100,3 +100,57 @@ describe('FilterPanel search results header', () => {
     expect(empty()).toBeNull()
   })
 })
+
+describe('FilterPanel active filters', () => {
+  it('only queues loadable sources and allows retrying a failed source', () => {
+    const source = { name: 'Survey', count: 40, color: '#ffffff', priority: 2 }
+    const onLoadSources = vi.fn()
+    render({
+      filterMode: 'source', onLoadSources,
+      sources: [
+        { ...source, id: 'ancient_nerds', primary: true },
+        { ...source, id: 'regional' }, { ...source, id: 'lyra' },
+        { ...source, id: 'ready' }, { ...source, id: 'pending' },
+      ],
+      sourceLoads: { regional: { error: 'HTTP 502' }, ready: 'loaded', pending: 'loading' },
+    })
+    act(() => container.querySelector<HTMLButtonElement>('.load-all-sources-btn')!.click())
+    expect(onLoadSources).toHaveBeenCalledWith(['regional'])
+  })
+
+  it('names the failed source and drops its error on retry or deselection', () => {
+    const source = { id: 'regional', name: 'Regional survey', count: 40, color: '#ffffff', priority: 2 }
+    const active = { sources: [source], selectedSources: [source.id] }
+    const failed = { regional: { error: 'HTTP 502' } }
+    render({ ...active, sourceLoads: failed })
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('Could not load Regional survey (HTTP 502)')
+    render({ ...active, sourceLoads: { regional: 'loading' } })
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+    render({ ...active, selectedSources: [], sourceLoads: failed })
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('does not count the default Radar source as an active filter', () => {
+    const defaults = ['ancient_nerds', 'lyra']
+    const base = { defaultSources: defaults, onResetAllFilters: vi.fn() }
+    render({ ...base, selectedSources: [...defaults].reverse() })
+    expect(container.querySelector('.filter-reset-btn')).toBeNull()
+    render({ ...base, selectedSources: ['lyra', 'pleiades'] })
+    expect(container.querySelector('.filter-reset-btn')).not.toBeNull()
+  })
+
+  it('starts without an active age filter across the full slider range', () => {
+    render({})
+    expect(container.querySelector('.age-slider-max')?.getAttribute('max')).toBe('1500')
+    expect(container.querySelector('.filter-active-indicator')).toBeNull()
+  })
+
+  it.each([
+    { categories: ['Temple'], selectedCategories: [] },
+    { countries: ['Greece'], selectedCountries: [] },
+    { countries: ['Greece', 'Italy'], selectedCountries: ['Italy', 'Egypt'] },
+  ])('offers reset when a visible option was deselected, including None', selection => {
+    render({ ...selection, onResetAllFilters: vi.fn(), defaultAgeRange: [-5000, 1500] })
+    expect(container.querySelector('.filter-reset-btn')).not.toBeNull()
+  })
+})

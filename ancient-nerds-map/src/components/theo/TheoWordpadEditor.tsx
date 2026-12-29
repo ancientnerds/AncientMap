@@ -23,6 +23,7 @@ import ImageLightbox, { type LightboxImage } from '../ImageLightbox'
 import { inferSourceType } from '../../utils/sourceType'
 import WordpadBlock, { type Block, type BlockListResponse } from './WordpadBlock'
 import WordpadToolbar from './WordpadToolbar'
+import { useAuth } from '../../contexts/AuthContext'
 
 interface TheoWordpadEditorProps {
   requestId: string
@@ -89,6 +90,7 @@ export default function TheoWordpadEditor({
   onDiscard,
   onReportChange,
 }: TheoWordpadEditorProps) {
+  const { token } = useAuth()
   const [response, setResponse] = useState<BlockListResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -99,11 +101,11 @@ export default function TheoWordpadEditor({
   const didSyncReport = useRef(false)
 
   useEffect(() => {
+    if (!token) return
     let cancelled = false
     ;(async () => {
       setLoading(true)
       try {
-        const token = localStorage.getItem('an_auth_token')
         const resp = await fetch(`/api/theo/research/${requestId}/blocks`, {
           headers: { Authorization: `Bearer ${token}` },
         })
@@ -119,7 +121,7 @@ export default function TheoWordpadEditor({
     return () => {
       cancelled = true
     }
-  }, [requestId])
+  }, [requestId, token])
 
   const { reviewable: allReviewable, references } = useMemo(
     () => splitReferences(response?.blocks ?? []),
@@ -136,14 +138,15 @@ export default function TheoWordpadEditor({
 
   const reviewableCount = reviewable.length
   const decidedCount = reviewable.filter(b => b.state !== 'pending').length
-  const allDecided = reviewableCount > 0 && decidedCount === reviewableCount
+  // The publish API counts pending dividers too, even though we hide them.
+  const allDecided = reviewableCount > 0 && allReviewable.every(block => block.state !== 'pending')
 
   // Silently approve any empty/hr blocks the server still considers "pending"
   // so the publish gate doesn't block on invisible content. Runs once per load,
   // serialized to avoid version conflicts.
   const autoApprovedRef = useRef(false)
   useEffect(() => {
-    if (!response || autoApprovedRef.current) return
+    if (!token || !response || autoApprovedRef.current) return
     const pending = allReviewable.filter(b => isEmptyBlock(b) && b.state === 'pending')
     if (pending.length === 0) {
       autoApprovedRef.current = true
@@ -151,7 +154,6 @@ export default function TheoWordpadEditor({
     }
     autoApprovedRef.current = true
     ;(async () => {
-      const token = localStorage.getItem('an_auth_token')
       let version = response.version
       for (const block of pending) {
         try {
@@ -167,16 +169,18 @@ export default function TheoWordpadEditor({
               expected_version: version,
             }),
           })
-          if (!resp.ok) break
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
           const data: BlockListResponse = await resp.json()
           version = data.version
           setResponse(data)
-        } catch {
-          break // network hiccup; reviewer can still manually approve if needed
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : 'network error'
+          setPublishError(`Divider approval failed (${reason}). Close and reopen the editor to retry.`)
+          break
         }
       }
     })()
-  }, [response, allReviewable, requestId])
+  }, [response, allReviewable, requestId, token])
 
   // Sync once on load so the parent overlay can re-derive reading time etc.
   useEffect(() => {
@@ -206,7 +210,7 @@ export default function TheoWordpadEditor({
     setPublishing(true)
     setPublishError(null)
     try {
-      const token = localStorage.getItem('an_auth_token')
+      if (!token) throw new Error('Sign in to publish.')
       const resp = await fetch(`/api/theo/research/${requestId}/publish`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
@@ -309,6 +313,7 @@ export default function TheoWordpadEditor({
 
       {publishError && (
         <div
+          role="alert"
           style={{
             position: 'sticky',
             bottom: 56,

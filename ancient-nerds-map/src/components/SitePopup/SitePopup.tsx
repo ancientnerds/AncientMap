@@ -4,8 +4,10 @@ import { SiteData, PERIOD_COLORS, getSourceColor, getCategoryColor, getSourceInf
 import { config } from '../../config'
 import { RadarEvidence } from './RadarEvidence'
 import { useOffline } from '../../contexts/OfflineContext'
+import { useBrowserAuthToken } from '../../hooks/useLocalBookmarks'
 import { reportAchievementEvent } from '../../utils/cardApi'
 import { shareOrCopy } from '../../utils/share'
+import { copyText } from '../../utils/copyText'
 import { pageType, track } from '../../analytics'
 import { sitePath } from '../../seo/meta'
 
@@ -92,8 +94,73 @@ import { disclosureFor, type ApiDisclosure } from './descriptionDisclosure'
 // Types
 import type { SitePopupProps, EmpireSeshatTab, AlternateSource } from './types'
 
-export default function SitePopup({
+export default function SitePopup(props: SitePopupProps) {
+  const { site, empire, onSiteUpdate } = props
+  const windowHook = usePopupWindow(props)
+  const { alternates } = useAlternateSources(site)
+  const [selectedId, setSelectedId] = useState<string>()
+  const [updates, setUpdates] = useState<Record<string, SiteData>>({})
+  useEffect(() => { setSelectedId(undefined) }, [site?.id])
+
+  const baseSite = site && (updates[site.id] ?? site)
+  const selected = alternates.find(alt => alt.id === selectedId)
+  const record = selected ? updates[selected.id] ?? alternateToSiteData(selected) : baseSite
+  const saveUpdate = useCallback((id: string, updated: SiteData) => {
+    setUpdates(prev => ({ ...prev, [id]: updated }))
+    onSiteUpdate?.(id, updated)
+  }, [onSiteUpdate])
+
+  // Keep the window in place. Drafts, media and pending responses belong to
+  // one record and must never be shown or submitted under another source.
+  return (
+    <PopupRecord
+      key={record?.id ?? empire?.id}
+      {...props}
+      site={record}
+      baseSite={baseSite}
+      alternates={alternates}
+      onSourceSelect={alt => setSelectedId(alt?.id)}
+      onSiteUpdate={saveUpdate}
+      windowHook={windowHook}
+    />
+  )
+}
+
+interface PopupRecordProps extends SitePopupProps {
+  baseSite?: SiteData
+  alternates: AlternateSource[]
+  onSourceSelect: (source: AlternateSource | null) => void
+  windowHook: ReturnType<typeof usePopupWindow>
+}
+
+const CONFIRMATION_MS = 2000
+
+function useCopyConfirmation() {
+  const [copied, setCopied] = useState(false)
+  const latest = useRef(0)
+  const reset = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => () => {
+    latest.current++
+    clearTimeout(reset.current)
+  }, [])
+
+  const copy = async (value: string) => {
+    const request = ++latest.current
+    clearTimeout(reset.current)
+    setCopied(false)
+    if (!await copyText(value) || request !== latest.current) return
+    setCopied(true)
+    reset.current = setTimeout(() => setCopied(false), CONFIRMATION_MS)
+  }
+  return { copy, copied }
+}
+
+function PopupRecord({
   site,
+  baseSite,
+  alternates,
+  onSourceSelect,
+  windowHook,
   onClose,
   onSetProximity,
   onFlyTo,
@@ -101,8 +168,6 @@ export default function SitePopup({
   onSelect,
   isStandalone = false,
   fullPage = false,
-  onMinimizedChange,
-  minimizedStackIndex = -1,
   onSiteUpdate,
   onAskLyra,
   empire,
@@ -110,18 +175,24 @@ export default function SitePopup({
   empireYearOptions,
   empireDefaultYear,
   onEmpireYearChange
-}: SitePopupProps) {
-  // Auth: read directly from localStorage (no AuthProvider on the globe page)
-  const authToken = useMemo(() => localStorage.getItem('an_auth_token'), [])
+}: PopupRecordProps) {
+  // Subscribe to sign-in changes in this tab and others.
+  const authToken = useBrowserAuthToken()
   const [isFounder, setIsFounder] = useState(false)
   useEffect(() => {
+    setIsFounder(false)
     if (!authToken) return
+    const controller = new AbortController()
     fetch(`${config.api.baseUrl}/auth/me`, {
       headers: { 'Authorization': `Bearer ${authToken}` },
+      signal: controller.signal,
     })
       .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data?.is_founder) setIsFounder(true) })
-      .catch(() => {})
+      .then(data => { if (!controller.signal.aborted && data?.is_founder) setIsFounder(true) })
+      .catch(error => {
+        if (!controller.signal.aborted) console.warn('Founder status unavailable:', error)
+      })
+    return () => controller.abort()
   }, [authToken])
 
   // Offline mode context
@@ -153,29 +224,24 @@ export default function SitePopup({
     return empire.name
   }, [empire?.name, currentPeriodName])
 
-  // Fetch Wikipedia summary for the current period (or empire name as fallback)
+  // A new period owns its summary, including when Wikipedia has no entry.
   useEffect(() => {
-    if (!empire || isOffline) return
+    setWikiSummary(null)
+    if (!empire || isOffline) {
+      setWikiLoading(false)
+      return
+    }
+    let current = true
     setWikiLoading(true)
-
-    // Try period-specific name first, then fall back to empire name
     const searchName = currentPeriodName || empire.name
-
     getEmpireWikipediaSummary(searchName)
-      .then((result) => {
-        if (result) {
-          setWikiSummary(result)
-        } else if (currentPeriodName && currentPeriodName !== empire.name) {
-          // If period name didn't work, try the base empire name
-          return getEmpireWikipediaSummary(empire.name)
-        }
-        return null
+      .then(summary => {
+        if (current && !summary && searchName !== empire.name) return getEmpireWikipediaSummary(empire.name)
+        return summary
       })
-      .then((fallbackResult) => {
-        if (fallbackResult) setWikiSummary(fallbackResult)
-      })
-      .catch(() => setWikiSummary(null))
-      .finally(() => setWikiLoading(false))
+      .then(summary => { if (current) setWikiSummary(summary) })
+      .finally(() => { if (current) setWikiLoading(false) })
+    return () => { current = false }
   }, [empire?.name, currentPeriodName, isOffline])
 
   // Seshat data for empire - loaded synchronously from bundled data
@@ -208,7 +274,7 @@ export default function SitePopup({
     return {
       id: empire?.id || '',
       title: displayEmpireName,
-      coordinates: [0, 0],
+      coordinates: [NaN, NaN],
       category: '',
       period: '',
       sourceId: 'seshat',
@@ -225,14 +291,9 @@ export default function SitePopup({
     authToken,
   })
 
-  // Alternate sources for source switching
-  const { alternates } = useAlternateSources(site)
-  const [overrideSite, setOverrideSite] = useState<SiteData | null>(null)
-
-  // Build full source list: original site + alternates, so switching back is always possible
-  const baseSite = isEmpireMode ? dummySite : adminMode.localSite
+  // Build the source list from the original site, even when viewing an alternate.
   const allSources = useMemo(() => {
-    if (!alternates.length) return alternates
+    if (!baseSite || !alternates.length) return alternates
     const baseSourceInfo = getSourceInfo(baseSite.sourceId)
     const primary: AlternateSource = {
       id: baseSite.id,
@@ -253,11 +314,7 @@ export default function SitePopup({
     return [primary, ...alternates]
   }, [baseSite, alternates])
 
-  // Reset override when the base site changes
-  useEffect(() => setOverrideSite(null), [site?.id])
-
-  // Use localSite from admin mode or the provided site, with override taking priority
-  const displaySite = overrideSite || (isEmpireMode ? dummySite : adminMode.localSite)
+  const displaySite = site ?? dummySite
 
   // One site_open per shown site — globe popup, overlay and SSR page alike.
   // The page names the context; the popup itself only knows standalone/fullPage.
@@ -273,13 +330,6 @@ export default function SitePopup({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per site id, not per re-render of its data
   }, [displaySite?.id, isEmpireMode, fullPage])
 
-  // Window management hook
-  const windowHook = usePopupWindow({
-    isStandalone,
-    minimizedStackIndex,
-    onMinimizedChange
-  })
-
   // Reference links fetched from API (live from DB) — declared before gallery hook which depends on it
   const [apiReferenceLinks, setApiReferenceLinks] = useState<{ url: string; title: string; domain: string; kind: string }[] | undefined>(undefined)
 
@@ -288,7 +338,7 @@ export default function SitePopup({
 
   // Site gallery hook
   const siteGalleryHook = useGalleryData({
-    siteId: displaySite.id,
+    siteId: site?.id,
     title: displaySite.title,
     location: displaySite.location,
     lat,
@@ -306,7 +356,7 @@ export default function SitePopup({
   })
 
   // Empire gallery hook - fetch images from Wikipedia and AWMC maps
-  // Tries periodName first (e.g., "Roman Principate"), falls back to empireName (e.g., "Roman Empire")
+  // Use period images if the empire article has none.
   const empireGalleryHook = useEmpireGalleryData({
     empireId: empire?.id,
     empireName: empire?.name || '',
@@ -321,8 +371,9 @@ export default function SitePopup({
   // UI state
   const [shareSuccess, setShareSuccess] = useState(false)
   const [siteShareSuccess, setSiteShareSuccess] = useState(false)
-  const [coordsCopied, setCoordsCopied] = useState(false)
-  const [titleCopied, setTitleCopied] = useState(false)
+  const coordsCopy = useCopyConfirmation()
+  const titleCopy = useCopyConfirmation()
+  const copyTitle = () => titleCopy.copy(displaySite.title)
   const [googleMapsLoaded, setGoogleMapsLoaded] = useState(false)
   const [googleMapsError, setGoogleMapsError] = useState(false)
   const [showStreetView, setShowStreetView] = useState(false)
@@ -395,12 +446,18 @@ export default function SitePopup({
   // Fetch rawData for all sources (button visibility controlled by data existence)
   useEffect(() => {
     if (isEmpireMode) return
+    const controller = new AbortController()
     setRawDataLoading(true)
+    setRawData(null)
     setApiReferenceLinks(undefined)
     setApiDisclosure(null)
-    fetch(`${config.api.baseUrl}/sites/${displaySite.id}`)
-      .then(res => res.ok ? res.json() : null)
+    fetch(`${config.api.baseUrl}/sites/${displaySite.id}`, { signal: controller.signal })
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        return res.json()
+      })
       .then(data => {
+        if (controller.signal.aborted) return
         if (data?.rawData) {
           setRawData(data.rawData)
         }
@@ -416,9 +473,10 @@ export default function SitePopup({
         }
       })
       .catch(err => {
-        console.warn('Failed to fetch site rawData:', err)
+        if (!controller.signal.aborted) console.warn('Failed to fetch site rawData:', err)
       })
-      .finally(() => setRawDataLoading(false))
+      .finally(() => { if (!controller.signal.aborted) setRawDataLoading(false) })
+    return () => controller.abort()
   }, [displaySite.id, displaySite.sourceId, isEmpireMode])
 
   // Full page: the canonical /sites/{country}/{slug} for curated sites (same
@@ -444,19 +502,18 @@ export default function SitePopup({
     })
     if (result !== 'copied') return
     setSiteShareSuccess(true)
-    setTimeout(() => setSiteShareSuccess(false), 2000)
+    setTimeout(() => setSiteShareSuccess(false), CONFIRMATION_MS)
   }
 
   // Share Google Maps location
-  const googleMapsUrl = `https://www.google.com/maps/@${lat},${lng},15z/data=!3m1!1e3`
-  const handleShareGoogleMaps = async () => {
+  const handleShareGoogleMaps = async (googleMapsUrl: string) => {
     const result = await shareOrCopy(displaySite.title, googleMapsUrl, {
       ...shareOptions,
       copyText: `${displaySite.title}\n${googleMapsUrl}`,
     })
     if (result !== 'copied') return
     setShareSuccess(true)
-    setTimeout(() => setShareSuccess(false), 2000)
+    setTimeout(() => setShareSuccess(false), CONFIRMATION_MS)
   }
 
   // Handle gallery item click
@@ -499,21 +556,18 @@ export default function SitePopup({
         return false
       }
       const data = await res.json()
-      if (data.path) {
-        const newUrl = data.path + '?t=' + Date.now()
-        galleryHook.setHeroImageSrc?.(newUrl)
-        // Persist to site data so it survives popup close/reopen
-        if (onSiteUpdate) {
-          onSiteUpdate(displaySite.id, { ...displaySite, image: newUrl })
-        }
-      }
+      if (data.success !== true || !data.path) return false
+      const newUrl = data.path + '?t=' + Date.now()
+      galleryHook.refreshImages?.()
+      galleryHook.setHeroImageSrc?.(newUrl)
+      onSiteUpdate?.(displaySite.id, { ...displaySite, image: newUrl, imageSrcSet: undefined })
       return true
     } catch {
       return false
     } finally {
       setIsSettingHero(false)
     }
-  }, [authToken, isFounder, displaySite.id])
+  }, [authToken, isFounder, displaySite, onSiteUpdate, galleryHook.setHeroImageSrc, galleryHook.refreshImages])
 
   const handleRemoveImage = useCallback(async (image: LightboxImage): Promise<boolean> => {
     if (!authToken || !isFounder || !displaySite.id) return false
@@ -526,11 +580,18 @@ export default function SitePopup({
         },
         body: JSON.stringify({ image_url: image.originalUrl || image.src }),
       })
-      return res.ok
+      if (!res.ok || (await res.json()).success !== true) return false
+      setLightboxItems(prev => prev.filter(item => item !== image))
+      galleryHook.refreshImages?.()
+      const thumbnail = displaySite.image
+      if (thumbnail && (thumbnail === image.originalUrl || thumbnail.split('?')[0] === image.src)) {
+        onSiteUpdate?.(displaySite.id, { ...displaySite, image: undefined, imageSrcSet: undefined })
+      }
+      return true
     } catch {
       return false
     }
-  }, [authToken, isFounder, displaySite.id])
+  }, [authToken, isFounder, displaySite, onSiteUpdate, galleryHook.refreshImages])
 
   // Popup content
   const popupContent = (
@@ -624,21 +685,18 @@ export default function SitePopup({
             period={displaySite.period}
             catColor={catColor}
             periodColor={periodColor}
-            titleCopied={titleCopied}
-            onTitleCopy={() => {
-              navigator.clipboard.writeText(displaySite.title)
-              setTitleCopied(true)
-              setTimeout(() => setTitleCopied(false), 2000)
-            }}
+            titleCopied={titleCopy.copied}
+            onTitleCopy={copyTitle}
             onTitleBarMouseDown={!isStandalone ? windowHook.handleTitleBarMouseDown : undefined}
             onTitleBarDoubleClick={!isStandalone ? windowHook.handleTitleBarDoubleClick : undefined}
             isStandalone={isStandalone}
+            fullPage={fullPage}
             windowState={windowHook.windowState}
             isEmpireMode={isEmpireMode}
             alternateSources={allSources}
             activeSiteId={displaySite.id}
             siteId={displaySite.id}
-            onSourceSelect={(alt) => setOverrideSite(!alt || alt.id === baseSite.id ? null : alternateToSiteData(alt))}
+            onSourceSelect={onSourceSelect}
             onAskLyra={onAskLyra ? () => {
               if (isEmpireMode && empire) {
                 onAskLyra('empire', getSeshatPolityIdForYear(empire.id, empireYear) || empire.id, empireYear)
@@ -655,11 +713,8 @@ export default function SitePopup({
               location={displaySite.location}
               lat={lat}
               lng={lng}
-              coordsCopied={coordsCopied}
-              onCoordsCopy={() => {
-                setCoordsCopied(true)
-                setTimeout(() => setCoordsCopied(false), 2000)
-              }}
+              coordsCopied={coordsCopy.copied}
+              onCoordsCopy={coordsCopy.copy}
               onSetProximity={onSetProximity}
               onMinimize={() => {
                 windowHook.handleMinimize({ stopPropagation: () => {} } as React.MouseEvent)
@@ -667,9 +722,9 @@ export default function SitePopup({
             />
 
             {/* Admin Edit Mode */}
-            {adminMode.isAdminMode && adminMode.editedSite ? (
+            {isFounder && adminMode.editedSite ? (
               <AdminEditPanel
-                site={adminMode.localSite}
+                canSave={adminMode.canSave}
                 editedSite={adminMode.editedSite}
                 onEditedSiteChange={adminMode.setEditedSite}
                 saveError={adminMode.saveError}
@@ -886,17 +941,15 @@ export default function SitePopup({
           >
             <h2 className="gallery-expanded-title">{displaySite.title}</h2>
             <button
-              className={`title-action-btn ${titleCopied ? 'copied' : ''}`}
+              className={`title-action-btn ${titleCopy.copied ? 'copied' : ''}`}
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation()
-                navigator.clipboard.writeText(displaySite.title)
-                setTitleCopied(true)
-                setTimeout(() => setTitleCopied(false), 2000)
+                void copyTitle()
               }}
               title="Copy name"
             >
-              {titleCopied ? (
+              {titleCopy.copied ? (
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <polyline points="20 6 9 17 4 12"></polyline>
                 </svg>
@@ -962,8 +1015,9 @@ export default function SitePopup({
         {/* Gallery Content */}
         <GalleryContent
           activeTab={galleryHook.activeGalleryTab}
+          tabStatus={galleryHook.tabStatus}
           items={galleryHook.currentItems}
-          isLoading={galleryHook.isLoading}
+          isLoading={galleryHook.tabStatus[galleryHook.activeGalleryTab] === 'loading'}
           isOffline={isOffline}
           onItemClick={handleItemClick}
           isExpanded={galleryHook.isGalleryExpanded}
@@ -1004,8 +1058,8 @@ export default function SitePopup({
       currentIndex={lightboxIndex}
       onClose={() => setLightboxIndex(null)}
       onNavigate={setLightboxIndex}
-      onSetHero={isFounder ? handleSetHero : undefined}
-      onRemoveImage={isFounder ? handleRemoveImage : undefined}
+      onSetHero={isFounder && site ? handleSetHero : undefined}
+      onRemoveImage={isFounder && site ? handleRemoveImage : undefined}
     />,
     document.body
   )

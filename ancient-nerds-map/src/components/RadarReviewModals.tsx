@@ -7,8 +7,14 @@
  * submit to POST /radar/{id}/merge.
  */
 
-import { useState, useEffect, useCallback, useRef } from 'react'
-import { config } from '../config'
+import { useState } from 'react'
+import { useSiteLookup } from './lyra/useSiteLookup'
+
+export interface NearbyAnSite {
+  site_id: string
+  name: string
+  distance_km: number | null
+}
 
 export interface ApproveFields {
   display_name: string
@@ -20,7 +26,7 @@ export interface ApproveFields {
   period_start: number | null
   period_end: number | null
   description: string | null
-  nearby_an_site: { site_id: string; name: string; distance_km: number } | null
+  nearby_an_site: NearbyAnSite | null
 }
 
 interface ApproveModalProps {
@@ -30,6 +36,7 @@ interface ApproveModalProps {
 }
 
 const CORE_HINT = 'Required for promotion'
+const MIN_DESCRIPTION = 50
 
 export function ApproveModal({ item, onSubmit, onClose }: ApproveModalProps) {
   const [name, setName] = useState(item.display_name)
@@ -51,8 +58,13 @@ export function ApproveModal({ item, onSubmit, onClose }: ApproveModalProps) {
   const missingCoords = latNum == null || lonNum == null
   const missingCountry = country.trim() === ''
   const missingType = siteType.trim() === ''
-  const missingDesc = description.trim().length < 50
-  const canSubmit = !missingCoords && !coordsInvalid && !missingCountry && !missingType && !missingDesc && !submitting
+  const descriptionLength = Array.from(description.trim()).length
+  const missingDesc = descriptionLength < MIN_DESCRIPTION
+  const start = periodStart.trim() === '' ? null : Number(periodStart)
+  const end = periodEnd.trim() === '' ? null : Number(periodEnd)
+  // Non-numbers become null in JSON, which the API treats as no override.
+  const invalidYear = [start, end].some(year => year !== null && !Number.isSafeInteger(year))
+  const canSubmit = !missingCoords && !coordsInvalid && !missingCountry && !missingType && !missingDesc && !invalidYear && !submitting
 
   const submit = async () => {
     setSubmitting(true)
@@ -66,8 +78,8 @@ export function ApproveModal({ item, onSubmit, onClose }: ApproveModalProps) {
     }
     if (country.trim() && country.trim() !== (item.country ?? '')) overrides.country = country.trim()
     if (siteType.trim() && siteType.trim() !== (item.site_type ?? '')) overrides.site_type = siteType.trim()
-    if (periodStart.trim() !== '' && Number(periodStart) !== item.period_start) overrides.period_start = Number(periodStart)
-    if (periodEnd.trim() !== '' && Number(periodEnd) !== item.period_end) overrides.period_end = Number(periodEnd)
+    if (start !== null && start !== item.period_start) overrides.period_start = start
+    if (end !== null && end !== item.period_end) overrides.period_end = end
     if (description.trim() && description.trim() !== (item.description ?? '')) overrides.description = description.trim()
     const err = await onSubmit(overrides)
     setSubmitting(false)
@@ -84,7 +96,8 @@ export function ApproveModal({ item, onSubmit, onClose }: ApproveModalProps) {
         <h3 className="radar-modal-title">Approve &amp; add to database</h3>
         {item.nearby_an_site && (
           <div className="radar-modal-warning">
-            &#9888; Near existing AN site: {item.nearby_an_site.name} ({item.nearby_an_site.distance_km} km).
+            &#9888; Near existing AN site: {item.nearby_an_site.name}
+            {item.nearby_an_site.distance_km != null && ` (${item.nearby_an_site.distance_km} km)`}.
             Consider Merge instead if this is the same site.
           </div>
         )}
@@ -120,9 +133,10 @@ export function ApproveModal({ item, onSubmit, onClose }: ApproveModalProps) {
           </label>
         </div>
         <label className={`radar-modal-label ${missingDesc ? 'radar-field-missing' : ''}`} title={CORE_HINT}>
-          Description * ({description.trim().length}/50 min)
+          Description * ({descriptionLength}/{MIN_DESCRIPTION} min)
           <textarea className="radar-modal-textarea" rows={4} value={description} onChange={e => setDescription(e.target.value)} />
         </label>
+        {invalidYear && <div className="radar-modal-error" role="alert">Enter whole years. Use a negative year for BCE.</div>}
         {error && <div className="radar-modal-error">{error}</div>}
         <div className="radar-modal-actions">
           <button className="radar-modal-btn radar-modal-cancel" onClick={onClose}>Cancel</button>
@@ -135,54 +149,18 @@ export function ApproveModal({ item, onSubmit, onClose }: ApproveModalProps) {
   )
 }
 
-interface SearchResult {
-  id: string
-  n: string
-  s: string
-  c?: string
-}
-
 interface MergeModalProps {
   itemName: string
-  nearbyAnSite: { site_id: string; name: string; distance_km: number } | null
+  nearbyAnSite: NearbyAnSite | null
   onMerge: (siteId: string) => Promise<string | null>
   onClose: () => void
 }
 
 export function MergeModal({ itemName, nearbyAnSite, onMerge, onClose }: MergeModalProps) {
   const [query, setQuery] = useState(itemName)
-  const [results, setResults] = useState<SearchResult[]>([])
-  const [searching, setSearching] = useState(false)
+  const search = useSiteLookup(query, 2, 8)
   const [error, setError] = useState<string | null>(null)
   const [submittingId, setSubmittingId] = useState<string | null>(null)
-
-  // Monotonic request counter — a stale response must not overwrite a newer one
-  const searchSeqRef = useRef(0)
-
-  const search = useCallback(async (q: string) => {
-    if (q.trim().length < 2) {
-      setResults([])
-      return
-    }
-    const seq = ++searchSeqRef.current
-    setSearching(true)
-    try {
-      const resp = await fetch(`${config.api.baseUrl}/sites/search?q=${encodeURIComponent(q.trim())}&limit=8`)
-      if (resp.ok) {
-        const data = await resp.json()
-        if (seq === searchSeqRef.current) setResults(data.sites ?? [])
-      }
-    } catch {
-      if (seq === searchSeqRef.current) setResults([])
-    } finally {
-      if (seq === searchSeqRef.current) setSearching(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    const t = window.setTimeout(() => { void search(query) }, 300)
-    return () => window.clearTimeout(t)
-  }, [query, search])
 
   const pick = async (siteId: string) => {
     setSubmittingId(siteId)
@@ -211,7 +189,9 @@ export function MergeModal({ itemName, nearbyAnSite, onMerge, onClose }: MergeMo
             onClick={() => pick(nearbyAnSite.site_id)}
           >
             <span className="radar-merge-name">{nearbyAnSite.name}</span>
-            <span className="radar-merge-meta">AN Originals · {nearbyAnSite.distance_km} km away</span>
+            <span className="radar-merge-meta">
+              AN Originals{nearbyAnSite.distance_km != null && ` · ${nearbyAnSite.distance_km} km away`}
+            </span>
           </button>
         )}
         <input
@@ -220,16 +200,17 @@ export function MergeModal({ itemName, nearbyAnSite, onMerge, onClose }: MergeMo
           onChange={e => setQuery(e.target.value)}
           placeholder="Search existing sites…"
         />
-        {searching && <div className="radar-modal-hint">Searching…</div>}
-        {results.filter(r => r.id !== nearbyAnSite?.site_id).map(r => (
+        {search.state === 'loading' && <div className="radar-modal-hint">Searching…</div>}
+        {search.state === 'failed' && <div className="radar-modal-error" role="alert">Site search failed. Try again.</div>}
+        {search.state === 'ready' && search.sites.filter(r => r.id !== nearbyAnSite?.site_id).map(r => (
           <button
             key={r.id}
             className="radar-merge-result"
             disabled={submittingId !== null}
             onClick={() => pick(r.id)}
           >
-            <span className="radar-merge-name">{r.n}</span>
-            <span className="radar-merge-meta">{r.s}{r.c ? ` · ${r.c}` : ''}</span>
+            <span className="radar-merge-name">{r.title}</span>
+            <span className="radar-merge-meta">{r.sourceId}{r.location ? ` · ${r.location}` : ''}</span>
           </button>
         ))}
         {error && <div className="radar-modal-error">{error}</div>}

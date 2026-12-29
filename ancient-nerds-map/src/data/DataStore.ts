@@ -12,12 +12,14 @@ import {
   DEFAULT_SOURCE_COLORS,
 } from '../types/data'
 import { config } from '../config'
-import { OfflineStorage, CompactSite } from '../services/OfflineStorage'
+import { OfflineStorage } from '../services/OfflineStorage'
+import { SITE_PAGE_LIMIT, detailFieldsOf, siteRows, toSite, type ApiSite } from './compactSites'
 import { OfflineFetch, offlineFetch } from '../services/OfflineFetch'
 import { CACHE_BUSTER } from '../constants/buildInfo'
 
 /** API Base URL - from environment config */
 const API_BASE_URL = config.api.baseUrl
+const SOURCES_URL = `${API_BASE_URL}/sources/?${CACHE_BUSTER}`
 
 /**
  * The source the first request loads. Hardcoded because enabledByDefault is only
@@ -26,6 +28,8 @@ const API_BASE_URL = config.api.baseUrl
  * only when a source is stored there.
  */
 export const DEFAULT_SOURCE = 'ancient_nerds'
+/** Unranked sources sort last, as in api/routes/sources.py. */
+export const DEFAULT_SOURCE_PRIORITY = 999
 
 /**
  * Which site fields `/api/sites/all` sends (api/routes/sites.py `fields`): `globe` only
@@ -33,72 +37,28 @@ export const DEFAULT_SOURCE = 'ancient_nerds'
  */
 export type SiteFields = 'globe' | 'all'
 
+type ApiSource = Pick<SourceMeta, 'id' | 'name' | 'color' | 'url' | 'isPrimary' | 'enabledByDefault' | 'priority'> & {
+  count: number
+  description?: string | null
+  category?: string | null
+}
+
+async function readSources(response: Response): Promise<ApiSource[]> {
+  if (!response.ok) throw new Error(`Failed to load sources: HTTP ${response.status}`)
+  const data = await response.json()
+  const sources = data?.sources
+  if (!Array.isArray(sources) || sources.some(source => typeof source?.id !== 'string' || !source.id)) {
+    throw new Error('Invalid sources list')
+  }
+  return sources
+}
+
 /**
  * The default source's bulk payload. The service worker's `api-sites-globe` rule
  * (src/pwa/runtimeCaching.ts) keys on this query shape.
  */
 function defaultSourceSitesUrl(fields: SiteFields): string {
-  return `${API_BASE_URL}/sites/all?limit=100000&source=${DEFAULT_SOURCE}&fields=${fields}&${CACHE_BUSTER}`
-}
-
-/**
- * One site of `/api/sites/all`. `fields=globe` sends only id, n, la, lo, s, t, p, pn, c;
- * a pinned snapshot may lack t, p, pn and c as well, so they count as null when absent.
- */
-interface ApiSite {
-  id: string
-  n: string
-  la: number
-  lo: number
-  s: string
-  t?: string | null
-  p?: number | null
-  pn?: string
-  c?: string
-  d?: string
-  cd?: string
-  i?: string
-  u?: string
-  an?: string[]
-  wu?: string
-  sl?: string
-  rf?: Array<{ u: string; t: string; d: string; k: string }>
-  dc?: Array<{ n: number; url: string; title: string; domain: string }>
-}
-
-/** The fields `fields=globe` leaves out (the ones search and popups read). */
-type SiteDetailFields = Pick<Site,
-  'description' | 'cardDescription' | 'image' | 'sourceUrl' | 'altNames' |
-  'bestWikiUrl' | 'sourceLanguage' | 'referenceLinks' | 'descriptionCitations'>
-
-function detailFieldsOf(s: ApiSite): SiteDetailFields {
-  return {
-    description: s.d || undefined,
-    cardDescription: s.cd || undefined,
-    image: s.i || null,
-    sourceUrl: s.u || undefined,
-    altNames: s.an || undefined,
-    bestWikiUrl: s.wu || undefined,
-    sourceLanguage: s.sl || undefined,
-    referenceLinks: s.rf || undefined,
-    descriptionCitations: s.dc || undefined,
-  }
-}
-
-function toSite(s: ApiSite): Site {
-  return {
-    id: s.id,
-    name: s.n,
-    lat: s.la,
-    lon: s.lo,
-    sourceId: s.s,
-    type: s.t || undefined,
-    periodStart: s.p ?? null,
-    periodEnd: null,
-    period: s.pn || undefined,  // User-edited period name from database
-    location: s.c || undefined,
-    ...detailFieldsOf(s),
-  }
+  return `${API_BASE_URL}/sites/all?limit=${SITE_PAGE_LIMIT}&source=${DEFAULT_SOURCE}&fields=${fields}&${CACHE_BUSTER}`
 }
 
 // =============================================================================
@@ -154,17 +114,13 @@ class DataStoreClass {
 
     // PARALLEL FETCH: Load sources + initial sites simultaneously for faster startup
     const [sourcesResponse, sitesResponse] = await Promise.all([
-      offlineFetch(`${API_BASE_URL}/sources/?${CACHE_BUSTER}`),
+      offlineFetch(SOURCES_URL),
       offlineFetch(defaultSourceSitesUrl(fields)),
     ])
 
-    if (!sourcesResponse.ok) {
-      // If API fails and we have offline data, use it
-      if (hasOfflineData) {
-        await this._initializeFromOffline()
-        return
-      }
-      throw new Error(`Failed to load sources: HTTP ${sourcesResponse.status}`)
+    if (!sourcesResponse.ok && hasOfflineData) {
+      await this._initializeFromOffline()
+      return
     }
 
     if (!sitesResponse.ok) {
@@ -172,34 +128,19 @@ class DataStoreClass {
     }
 
     // Parse both responses in parallel
-    const [sourcesData, sitesData] = await Promise.all([
-      sourcesResponse.json(),
+    const [sources, sitesData] = await Promise.all([
+      readSources(sourcesResponse),
       sitesResponse.json()
     ])
 
-    for (const source of sourcesData.sources) {
-      this.sources.set(source.id, {
-        id: source.id,
-        name: source.name,
-        description: source.description || '',
-        color: source.color,
-        category: source.category || 'archaeological',
-        recordCount: source.count,
-        enabled: true,
-        isPrimary: source.isPrimary || false,
-        enabledByDefault: source.enabledByDefault || false,
-        priority: source.priority || 999,
-      })
-    }
-
-
     // Convert compact API format to Site format
-    const sites = (sitesData.sites as ApiSite[]).map(toSite)
+    const sites = siteRows(sitesData).map(toSite)
+    this.storeSources(sources)
     this._storeSitesBySource(sites)
 
-    this.stats.totalSites = sitesData.count
     this.stats.loadedAt = new Date().toISOString()
-    this.stats.dataSource = sitesData.dataSource || 'json'
+    // Pinned sources come from static JSON snapshots. A missing origin has no indicator.
+    this.stats.dataSource = sitesData.dataSource === 'snapshot' ? 'json' : sitesData.dataSource ?? ''
     this._updateBySourceStats()
 
     this.hasSiteDetails = fields === 'all'
@@ -241,8 +182,7 @@ class DataStoreClass {
       // offlineFetch would reject an uncached URL before asking the worker.
       const response = await fetch(defaultSourceSitesUrl('all'))
       if (!response.ok) throw new Error(`Failed to load site details: HTTP ${response.status}`)
-      const data: { sites: ApiSite[] } = await response.json()
-      sites = data.sites
+      sites = siteRows(await response.json())
     }
 
     const updated: Site[] = []
@@ -280,18 +220,17 @@ class DataStoreClass {
         enabled: true,
         isPrimary: false,
         enabledByDefault: true,
-        priority: 999,
+        priority: DEFAULT_SOURCE_PRIORITY,
       })
     }
 
     // Load sites from IndexedDB
     // DownloadManager stores each source's /sites/all records as the API sent them
     // (normally the full payload, details included), so they map like the API payload.
-    const allSites: CompactSite[] = await OfflineStorage.getAllSites()
+    const allSites = await OfflineStorage.getAllSites()
     const sites = allSites.map(toSite)
     this._storeSitesBySource(sites)
 
-    this.stats.totalSites = sites.length
     this.stats.loadedAt = downloadState.lastUpdated
     this.stats.dataSource = 'offline'
     this._updateBySourceStats()
@@ -419,10 +358,12 @@ class DataStoreClass {
    */
   async loadSources(): Promise<void> {
     if (this.sources.size > 0) return
-    const resp = await fetch(`${API_BASE_URL}/sources/?${CACHE_BUSTER}`)
-    if (!resp.ok) return
-    const data = await resp.json()
-    for (const source of data.sources) {
+    const response = await fetch(SOURCES_URL)
+    this.storeSources(await readSources(response))
+  }
+
+  private storeSources(sources: ApiSource[]): void {
+    for (const source of sources) {
       this.sources.set(source.id, {
         id: source.id,
         name: source.name,
@@ -433,7 +374,7 @@ class DataStoreClass {
         enabled: true,
         isPrimary: source.isPrimary || false,
         enabledByDefault: source.enabledByDefault || false,
-        priority: source.priority || 999,
+        priority: source.priority ?? DEFAULT_SOURCE_PRIORITY,
         url: source.url,
       })
     }

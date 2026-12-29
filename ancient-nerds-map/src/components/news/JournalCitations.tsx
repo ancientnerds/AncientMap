@@ -23,6 +23,7 @@ import type { NewsItemData } from '../../types/news'
 
 import { formatTimestamp } from './ArticleBody'
 import CitationPopover from './CitationPopover'
+import { storyVideoUrl } from './storyLinks'
 
 /** How long the card stays open after the pointer leaves it. */
 const HOVER_CLOSE_MS = 150
@@ -297,7 +298,7 @@ export function SourcesAttribution({ cards }: { cards: Map<string, NewsItemData>
                 <a
                   key={num}
                   className="articles-attribution-item"
-                  href={item.youtube_deep_url || item.youtube_url || '#'}
+                  href={storyVideoUrl(item)}
                   target="_blank"
                   rel="noopener noreferrer"
                 >

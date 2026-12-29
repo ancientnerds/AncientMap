@@ -1,90 +1,32 @@
 import * as THREE from 'three'
-import { haversineDistance } from './geoMath'
+import { greatCircleAngle, haversineDistance } from './geoMath'
+import { latLngToPosition as latLngToPoint } from './geoUtils'
 
-/** Convert latitude/longitude to 3D position on a sphere */
-export function latLngToPoint(lng: number, lat: number, radius: number = 1.003): THREE.Vector3 {
-  const phi = (90 - lat) * Math.PI / 180
-  const theta = (lng + 180) * Math.PI / 180
-  return new THREE.Vector3(
-    -radius * Math.sin(phi) * Math.cos(theta),
-    radius * Math.cos(phi),
-    radius * Math.sin(phi) * Math.sin(theta)
-  )
+export { latLngToPoint }
+
+// At opposite endpoints the usual sine-weighted interpolation divides by sin(π).
+// Use the same rotation for the line and its label, including Three.js's antipodal axis.
+function arcSampler(start: THREE.Vector3, end: THREE.Vector3) {
+  const rotation = new THREE.Quaternion().setFromUnitVectors(start.clone().normalize(), end.clone().normalize())
+  const step = new THREE.Quaternion()
+  return (fraction: number) => start.clone().applyQuaternion(step.identity().slerp(rotation, fraction))
 }
 
-/**
- * Create a great circle arc between two points
- */
 export function createGreatCircleArc(lng1: number, lat1: number, lng2: number, lat2: number, segments: number = 64): THREE.Vector3[] {
-  const arcPoints: THREE.Vector3[] = []
+  const start = latLngToPoint(lng1, lat1)
+  const end = latLngToPoint(lng2, lat2)
+  if (greatCircleAngle(lat1, lng1, lat2, lng2) < 0.0001) return [start, end]
 
-  const lat1Rad = lat1 * Math.PI / 180
-  const lng1Rad = lng1 * Math.PI / 180
-  const lat2Rad = lat2 * Math.PI / 180
-  const lng2Rad = lng2 * Math.PI / 180
-
-  // Angular distance between points
-  const d = 2 * Math.asin(Math.sqrt(
-    Math.pow(Math.sin((lat2Rad - lat1Rad) / 2), 2) +
-    Math.cos(lat1Rad) * Math.cos(lat2Rad) * Math.pow(Math.sin((lng2Rad - lng1Rad) / 2), 2)
-  ))
-
-  // If points are very close, just return a straight line
-  if (d < 0.0001) {
-    arcPoints.push(latLngToPoint(lng1, lat1))
-    arcPoints.push(latLngToPoint(lng2, lat2))
-    return arcPoints
-  }
-
-  // Spherical linear interpolation
-  for (let i = 0; i <= segments; i++) {
-    const f = i / segments
-    const A = Math.sin((1 - f) * d) / Math.sin(d)
-    const B = Math.sin(f * d) / Math.sin(d)
-    const x = A * Math.cos(lat1Rad) * Math.cos(lng1Rad) + B * Math.cos(lat2Rad) * Math.cos(lng2Rad)
-    const y = A * Math.cos(lat1Rad) * Math.sin(lng1Rad) + B * Math.cos(lat2Rad) * Math.sin(lng2Rad)
-    const z = A * Math.sin(lat1Rad) + B * Math.sin(lat2Rad)
-
-    const lat = Math.atan2(z, Math.sqrt(x * x + y * y)) * 180 / Math.PI
-    const lng = Math.atan2(y, x) * 180 / Math.PI
-
-    arcPoints.push(latLngToPoint(lng, lat))
-  }
-  return arcPoints
+  const sample = arcSampler(start, end)
+  const points = [start]
+  for (let i = 1; i < segments; i++) points.push(sample(i / segments))
+  points.push(end)
+  return points
 }
 
-/**
- * Get the midpoint of a great circle arc
- */
 export function getArcMidpoint(lng1: number, lat1: number, lng2: number, lat2: number, radius: number = 1.02): THREE.Vector3 {
-  const lat1Rad = lat1 * Math.PI / 180
-  const lng1Rad = lng1 * Math.PI / 180
-  const lat2Rad = lat2 * Math.PI / 180
-  const lng2Rad = lng2 * Math.PI / 180
-
-  // Great circle angular distance
-  const d = 2 * Math.asin(Math.sqrt(
-    Math.pow(Math.sin((lat2Rad - lat1Rad) / 2), 2) +
-    Math.cos(lat1Rad) * Math.cos(lat2Rad) * Math.pow(Math.sin((lng2Rad - lng1Rad) / 2), 2)
-  ))
-
-  // If points are very close, use simple average
-  if (d < 0.0001) {
-    return latLngToPoint((lng1 + lng2) / 2, (lat1 + lat2) / 2, radius)
-  }
-
-  // Spherical linear interpolation at f=0.5 (midpoint)
-  const f = 0.5
-  const A = Math.sin((1 - f) * d) / Math.sin(d)
-  const B = Math.sin(f * d) / Math.sin(d)
-  const x = A * Math.cos(lat1Rad) * Math.cos(lng1Rad) + B * Math.cos(lat2Rad) * Math.cos(lng2Rad)
-  const y = A * Math.cos(lat1Rad) * Math.sin(lng1Rad) + B * Math.cos(lat2Rad) * Math.sin(lng2Rad)
-  const z = A * Math.sin(lat1Rad) + B * Math.sin(lat2Rad)
-
-  const midLat = Math.atan2(z, Math.sqrt(x * x + y * y)) * 180 / Math.PI
-  const midLng = Math.atan2(y, x) * 180 / Math.PI
-
-  return latLngToPoint(midLng, midLat, radius)
+  const sample = arcSampler(latLngToPoint(lng1, lat1), latLngToPoint(lng2, lat2))
+  return sample(0.5).setLength(radius)
 }
 
 /**
@@ -178,6 +120,16 @@ export function createMeasurementLine(
   return line
 }
 
+/** Distance text for both globe sprites and Mapbox measurement lines. */
+export function formatMeasurementDistance(
+  start: [number, number],
+  end: [number, number],
+  measureUnit: 'km' | 'miles'
+): string {
+  const km = haversineDistance(start[1], start[0], end[1], end[0])
+  return measureUnit === 'km' ? `${km.toFixed(1)} km` : `${(km * 0.621371).toFixed(1)} mi`
+}
+
 /**
  * Create a distance label sprite
  */
@@ -187,11 +139,7 @@ export function createDistanceLabel(
   color: string,
   measureUnit: 'km' | 'miles'
 ): THREE.Sprite {
-  const distanceKm = haversineDistance(start[1], start[0], end[1], end[0])
-  const distanceMiles = distanceKm * 0.621371
-  const distanceText = measureUnit === 'km'
-    ? `${distanceKm.toFixed(1)} km`
-    : `${distanceMiles.toFixed(1)} mi`
+  const distanceText = formatMeasurementDistance(start, end, measureUnit)
 
   // High-DPI canvas for crisp text
   const dpr = Math.min(window.devicePixelRatio || 1, 2)

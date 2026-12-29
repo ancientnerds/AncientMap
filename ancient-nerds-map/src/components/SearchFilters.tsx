@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
 import { track } from '../analytics'
+import { DEFAULT_AGE_RANGE } from '../utils/searchUtils'
 import { getCategoryGroup, CATEGORY_GROUP_ORDER, type CategoryGroup, getCategoryColor } from '../constants/colors'
 import { getCountryFlatFlagUrl, getCountryContinent, CONTINENT_ORDER, type Continent } from '../utils/countryFlags'
 import type { SourceInfo } from '../hooks/useSiteSearch'
@@ -108,8 +109,8 @@ export function SearchFilters({
           <input
             className="age-slider age-slider-min"
             type="range"
-            min={-5000}
-            max={1500}
+            min={DEFAULT_AGE_RANGE[0]}
+            max={DEFAULT_AGE_RANGE[1]}
             step={100}
             value={ageRange[0]}
             onChange={e => {
@@ -120,8 +121,8 @@ export function SearchFilters({
           <input
             className="age-slider age-slider-max"
             type="range"
-            min={-5000}
-            max={1500}
+            min={DEFAULT_AGE_RANGE[0]}
+            max={DEFAULT_AGE_RANGE[1]}
             step={100}
             value={ageRange[1]}
             onChange={e => {

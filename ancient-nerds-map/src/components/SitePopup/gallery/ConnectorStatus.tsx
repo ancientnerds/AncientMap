@@ -21,7 +21,7 @@ export function ConnectorStatus({
   const successfulSources = sourcesSearched.filter(s => (itemsBySource[s] || 0) > 0)
   const emptySources = sourcesSearched.filter(s => (itemsBySource[s] || 0) === 0)
 
-  if (isLoading && totalSources === 0) {
+  if (totalSources === 0) {
     return null
   }
 

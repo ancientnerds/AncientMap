@@ -1,13 +1,16 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useMemo, useCallback } from 'react'
 import type { GalleryImage } from '../../ImageGallery'
 import type { GalleryTab, UnifiedGalleryItem } from '../types'
 import { contentService, type ContentTier } from '../../../services/connectors'
 import { fetchSiteImages } from '../../../services/imageService'
 import { config } from '../../../config'
+import { validCoordinatePair } from '../../../utils/coordinateParser'
 import { useTieredFetch } from './useTieredFetch'
 import { useWebcamData } from './useWebcamData'
-import { dedupePhotos, selectCurrentItems } from './galleryUtils'
-import type { GalleryHookReturn, SketchfabModelCompat } from './galleryTypes'
+import { dedupePhotos, selectCurrentItems, toSketchfabModel } from './galleryUtils'
+import type { GalleryHookReturn } from './galleryTypes'
+import { useGalleryRequest } from './useGalleryRequest'
+import type { LibrarySource } from '../../../types/library'
 import type { NewsItemData } from '../../../types/news'
 
 interface ReferenceSource {
@@ -19,7 +22,7 @@ interface ReferenceSource {
 }
 
 interface UseGalleryDataOptions {
-  siteId: string
+  siteId?: string
   title: string
   location?: string
   lat: number
@@ -48,72 +51,55 @@ export function useGalleryData({
   const [isGalleryExpanded, setIsGalleryExpanded] = useState(initialExpanded)
   const [sketchfabCategoryFilter, setSketchfabCategoryFilter] = useState(false)
 
-  // Internal Wikipedia image fetching
-  const [wikiImages, setWikiImages] = useState<GalleryImage[]>([])
-  const [isLoadingWikiImages, setIsLoadingWikiImages] = useState(false)
-
-  // Hero image override (set when user picks a new hero via lightbox)
   const [heroImageOverride, setHeroImageOverride] = useState<string | null>(null)
+  const [imageRevision, setImageRevision] = useState(0)
+  const refreshImages = useCallback(() => {
+    setHeroImageOverride(null)
+    setImageRevision(version => version + 1)
+  }, [])
+  const enabled = !!siteId && !isOffline
+  const loadImages = useCallback(() => fetchSiteImages(title, {
+    location, siteId, wikipediaUrl: sourceUrl,
+  }), [title, location, siteId, sourceUrl, imageRevision])
+  const wiki = useGalleryRequest(enabled ? loadImages : null)
+  const wikiImages = useMemo<GalleryImage[]>(() => wiki.data?.wikipedia.map(img => ({
+    thumb: img.thumb,
+    full: img.full,
+    title: img.title,
+    photographer: img.author,
+    photographerUrl: img.authorUrl,
+    wikimediaUrl: img.sourceUrl,
+    originalUrl: img.originalUrl,
+    license: img.license,
+    source: 'wikipedia' as const,
+  })) ?? [], [wiki.data])
 
-  // Excluded image URLs (soft-deleted, should be hidden from all tabs)
-  const [excludedUrls, setExcludedUrls] = useState<string[]>([])
-
-  useEffect(() => {
-    if (!siteId || isOffline) return
-    setIsLoadingWikiImages(true)
-    fetchSiteImages(title, { location, siteId, wikipediaUrl: sourceUrl })
-      .then(result => {
-        setWikiImages(result.wikipedia.map(img => ({
-          thumb: img.thumb,
-          full: img.full,
-          title: img.title,
-          photographer: img.author,
-          photographerUrl: img.authorUrl,
-          wikimediaUrl: img.sourceUrl,
-          originalUrl: img.originalUrl,
-          license: img.license,
-          source: 'wikipedia' as const,
-        })))
-        setExcludedUrls(result.excludedUrls || [])
-      })
-      .catch(() => setWikiImages([]))
-      .finally(() => setIsLoadingWikiImages(false))
-  }, [siteId, sourceUrl])
-
+  const hasCoordinates = validCoordinatePair(lat, lng)
   const fetchFn = useCallback(
     (tier: ContentTier) => contentService.getContentForSiteTier({
       name: title,
       location: location || undefined,
-      lat,
-      lon: lng,
+      lat: hasCoordinates ? lat : undefined,
+      lon: hasCoordinates ? lng : undefined,
       source_url: sourceUrl,
       limit: 200,
       sketchfabCategoryFilter,
     }, tier),
-    [title, location, lat, lng, sourceUrl, sketchfabCategoryFilter]
+    [title, location, lat, lng, hasCoordinates, sourceUrl, sketchfabCategoryFilter]
   )
 
-  const tiered = useTieredFetch(fetchFn, `${title}-${lat}-${lng}-${sketchfabCategoryFilter}`, !isOffline)
+  const tiered = useTieredFetch(fetchFn, enabled, wiki.status)
+  const webcams = useWebcamData({ lat, lng, isOffline })
+  const webcamItems = webcams.data ?? []
 
-  const { webcamItems, isLoadingWebcams } = useWebcamData({ lat, lng, isOffline })
-
-  // Stories: fetch news items linked to this site
-  const [storiesItems, setStoriesItems] = useState<NewsItemData[]>([])
-  const [isLoadingStories, setIsLoadingStories] = useState(false)
-
-  useEffect(() => {
-    if (!siteId || isOffline) return
-    setIsLoadingStories(true)
-    const controller = new AbortController()
-    fetch(`${config.api.baseUrl}/news/feed?site_id=${encodeURIComponent(siteId)}&page_size=20&sort=significance`, {
-      signal: controller.signal,
-    })
-      .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data?.items) setStoriesItems(data.items) })
-      .catch(() => {})
-      .finally(() => setIsLoadingStories(false))
-    return () => controller.abort()
-  }, [siteId, isOffline])
+  const loadStories = useCallback(async (signal: AbortSignal) => {
+    const response = await fetch(`${config.api.baseUrl}/news/feed?site_id=${encodeURIComponent(siteId!)}&page_size=20&sort=significance`, { signal })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const data: { items: NewsItemData[] } = await response.json()
+    if (!Array.isArray(data.items)) throw new Error('Invalid story response')
+    return data.items
+  }, [siteId])
+  const stories = useGalleryRequest(enabled ? loadStories : null)
 
   // Merge Wikipedia images with backend photos (deduped)
   const wikiItems: UnifiedGalleryItem[] = useMemo(() =>
@@ -128,9 +114,10 @@ export function useGalleryData({
     [wikiImages]
   )
 
+  // Don't display connector photos until soft-deleted URLs can be excluded.
   const photoItems = useMemo(
-    () => dedupePhotos(wikiItems, tiered.grouped.photos, excludedUrls),
-    [wikiItems, tiered.grouped.photos]
+    () => wiki.data ? dedupePhotos(wikiItems, tiered.grouped.photos, wiki.data.excludedUrls) : [],
+    [wikiItems, tiered.grouped.photos, wiki.data]
   )
 
   const videoItems = tiered.grouped.videos
@@ -140,28 +127,19 @@ export function useGalleryData({
   const bookItems = tiered.grouped.books
   const paperItems = tiered.grouped.papers
   // References: fetch from library API (covers stories, journals, research, site citations)
-  const [libraryRefs, setLibraryRefs] = useState<ReferenceSource[]>([])
-  const [isLoadingLibraryRefs, setIsLoadingLibraryRefs] = useState(false)
-
-  useEffect(() => {
-    if (!siteId || isOffline) return
-    setIsLoadingLibraryRefs(true)
-    const controller = new AbortController()
-    fetch(`${config.api.baseUrl}/library/by-site/${encodeURIComponent(siteId)}`, { signal: controller.signal })
-      .then(r => r.ok ? r.json() : [])
-      .then((items: { url: string; title: string; domain: string | null; snippet: string | null; source_types: string[] }[]) => {
-        setLibraryRefs(items.map(s => ({
-          url: s.url,
-          title: s.title,
-          domain: s.domain || '',
-          snippet: s.snippet || undefined,
-          kind: s.source_types?.join(', ') || undefined,
-        })))
-      })
-      .catch(() => {})
-      .finally(() => setIsLoadingLibraryRefs(false))
-    return () => controller.abort()
-  }, [siteId, isOffline])
+  const loadReferences = useCallback(async (signal: AbortSignal) => {
+    const response = await fetch(`${config.api.baseUrl}/library/by-site/${encodeURIComponent(siteId!)}`, { signal })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const items: LibrarySource[] = await response.json()
+    return items.map(s => ({
+      url: s.url,
+      title: s.title,
+      domain: s.domain || '',
+      snippet: s.snippet || undefined,
+      kind: s.source_types?.join(', ') || undefined,
+    }))
+  }, [siteId])
+  const libraryRefs = useGalleryRequest(enabled ? loadReferences : null)
 
   // Merge library results with site's own referenceLinks, deduped by URL
   const referenceItems: ReferenceSource[] = useMemo(() => {
@@ -178,33 +156,21 @@ export function useGalleryData({
       for (const r of referenceLinks) add({ url: r.url, title: r.title, domain: r.domain, kind: r.kind })
     }
     // Library sources (stories + journals + research + site citations)
-    for (const r of libraryRefs) add(r)
+    for (const r of libraryRefs.data ?? []) add(r)
     return refs
-  }, [referenceLinks, libraryRefs])
+  }, [referenceLinks, libraryRefs.data])
 
   const allItems = { ...tiered.grouped, photos: photoItems, webcams: webcamItems }
   const currentItems = selectCurrentItems(activeGalleryTab, allItems)
 
-  // Legacy compat: ModelViewer needs this shape
-  const sketchfabModels: SketchfabModelCompat[] = useMemo(() =>
-    sketchfabItems.map(item => {
-      const orig = item.original as Record<string, unknown>
-      return {
-        uid: item.id,
-        name: item.title || '',
-        thumbnail: item.thumb,
-        embedUrl: (orig?.embed_url as string) || (orig?.embedUrl as string) || `https://sketchfab.com/models/${item.id}/embed`
-      }
-    }),
-    [sketchfabItems]
-  )
+  const sketchfabModels = useMemo(() => sketchfabItems.map(toSketchfabModel), [sketchfabItems])
 
   const wikiHero = wikiImages[0] || null
   // Curated thumbnail (card image) takes priority to avoid hero swap on popup open
   // heroImageOverride takes top priority (user just set a new hero via lightbox)
   const heroImageSrc = heroImageOverride || thumbnailUrl || wikiHero?.full || photoItems[0]?.full
   // Only attach wiki metadata when the displayed hero is actually from wiki images
-  const heroImage = (!thumbnailUrl && wikiHero) ? {
+  const heroImage = (!thumbnailUrl && wikiHero && heroImageSrc === wikiHero.full) ? {
     thumb: wikiHero.thumb,
     full: wikiHero.full,
     title: wikiHero.title,
@@ -217,26 +183,18 @@ export function useGalleryData({
     activeGalleryTab, setActiveGalleryTab,
     isGalleryExpanded, setIsGalleryExpanded,
     sketchfabCategoryFilter, setSketchfabCategoryFilter,
-    photoItems, videoItems, mapItems, sketchfabItems, artifactItems, bookItems, paperItems, referenceItems, webcamItems, storiesItems,
+    ...tiered,
+    photoItems, videoItems, mapItems, sketchfabItems, artifactItems, bookItems, paperItems, referenceItems, webcamItems,
+    storiesItems: stories.data ?? [],
     currentItems,
-    isLoadingImages: isLoadingWikiImages || tiered.tier1Loading,
-    isLoadingVideos: tiered.tier2Loading,
-    isLoadingMaps: tiered.tier4Loading,
-    isLoadingModels: tiered.tier3Loading,
-    isLoadingArtifacts: tiered.tier4Loading,
-    isLoadingBooks: tiered.tier4Loading,
-    isLoadingPapers: tiered.tier4Loading,
-    isLoadingWebcams,
-    isLoadingReferences: isLoadingLibraryRefs,
-    isLoadingStories,
-    isLoading: tiered.isLoading,
+    tabStatus: { ...tiered.tabStatus, webcams: webcams.status, references: libraryRefs.status, stories: stories.status },
+    isLoadingWebcams: webcams.status === 'loading',
+    isLoadingReferences: libraryRefs.status === 'loading',
+    isLoadingStories: stories.status === 'loading',
     heroImage,
     heroImageSrc,
     setHeroImageSrc: setHeroImageOverride,
+    refreshImages,
     sketchfabModels,
-    sourcesSearched: tiered.sourcesSearched,
-    sourcesFailed: tiered.sourcesFailed,
-    itemsBySource: tiered.itemsBySource,
-    searchTimeMs: tiered.searchTimeMs,
   }
 }

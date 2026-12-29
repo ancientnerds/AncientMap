@@ -100,10 +100,6 @@ export default function SiteForm({
     }
   }, [])
 
-  const handleCoordBlur = useCallback(() => {
-    setValidCoords(parseAnyCoordinate(coordinates))
-  }, [coordinates])
-
   const handleClearCoords = useCallback(() => {
     setCoordinates('')
     setValidCoords(null)
@@ -164,7 +160,6 @@ export default function SiteForm({
               value={coordinates}
               onChange={e => handleCoordChange(e.target.value)}
               onFocus={handleCoordFocus}
-              onBlur={handleCoordBlur}
               onPaste={e => {
                 e.preventDefault()
                 handleCoordChange(e.clipboardData.getData('text'))

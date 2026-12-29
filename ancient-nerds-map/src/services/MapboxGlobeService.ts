@@ -5,6 +5,8 @@
 import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import { MAPBOX } from '../config/mapboxConstants'
+import { GEO } from '../config/globeConstants'
+import { haversineDistance } from '../utils/geoMath'
 import { applyDarkTealTheme as applyTealTheme, setupDarkFog, hexToRgba } from '../utils/mapboxTheme'
 import { isDemoMode } from '../utils/demoApi'
 import { MAPBOX_PERCENT_ZOOM, zoomForSpan } from '../utils/unifiedZoom'
@@ -711,19 +713,7 @@ export class MapboxGlobeService {
    * Update colors of existing sites without recreating the layer
    */
   updateSiteColors(sites: MapboxSiteData[]): void {
-    if (!this.map || !this.isInitialized) return
-
-    this.currentSites = sites
-
-    const source = this.map.getSource('sites') as mapboxgl.GeoJSONSource
-    if (source) {
-      // Update the data in place
-      const geojson = this.sitesToGeoJSON(sites)
-      source.setData(geojson)
-    } else {
-      // Layer doesn't exist, create it
-      this.addSitesLayerInternal(sites)
-    }
+    this.setSites(sites)
   }
 
   /**
@@ -855,17 +845,7 @@ export class MapboxGlobeService {
     if (!p1 || !p2) return null
 
     // Calculate actual geographic distance using Haversine formula
-    const R = 6371 // Earth radius in km
-    const lat1 = p1.lat * Math.PI / 180
-    const lat2 = p2.lat * Math.PI / 180
-    const dLat = (p2.lat - p1.lat) * Math.PI / 180
-    const dLng = (p2.lng - p1.lng) * Math.PI / 180
-
-    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-              Math.cos(lat1) * Math.cos(lat2) *
-              Math.sin(dLng / 2) * Math.sin(dLng / 2)
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-    const distanceKm = R * c
+    const distanceKm = haversineDistance(p1.lat, p1.lng, p2.lat, p2.lng)
 
     // km per pixel
     const kmPerPixel = distanceKm / testPixels
@@ -1685,13 +1665,12 @@ export class MapboxGlobeService {
   private generateCircleCoords(center: [number, number], radiusKm: number, numPoints: number): number[][] {
     const coords: number[][] = []
     const [lng, lat] = center
-    const earthRadiusKm = 6371
+    const angularDistance = radiusKm / GEO.EARTH_RADIUS_KM
 
     for (let i = 0; i <= numPoints; i++) {
       const bearing = (i / numPoints) * 2 * Math.PI
       const latRad = lat * Math.PI / 180
       const lngRad = lng * Math.PI / 180
-      const angularDistance = radiusKm / earthRadiusKm
 
       const newLatRad = Math.asin(
         Math.sin(latRad) * Math.cos(angularDistance) +

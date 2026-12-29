@@ -178,7 +178,11 @@ class ImageCacheClass {
         // Skip if already cached
         if (!(await this.has(url))) {
           const result = await this.cacheFromUrl(url)
-          if (result) successful++
+          if (result) {
+            // Bulk downloads keep the response in Cache Storage only.
+            URL.revokeObjectURL(result)
+            successful++
+          }
         } else {
           successful++ // Already cached counts as success
         }

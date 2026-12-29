@@ -20,8 +20,8 @@ function DeckEditor({ token }: { token: string }) {
   const [activeDeckIdx, setActiveDeckIdx] = useState(0)
   const [deckName, setDeckName] = useState('')
   const [deckCards, setDeckCards] = useState<CardData[]>([])
-  const [synergies, setSynergies] = useState<SynergyDescription[]>([])
-  const [loading, setLoading] = useState(true)
+  const [synergies, setSynergies] = useState<SynergyDescription[] | 'failed'>([])
+  const [deckLoad, setDeckLoad] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [ready, setReady] = useState(false)
   const selection = useRef(0)
   const [saving, setSaving] = useState(false)
@@ -32,31 +32,38 @@ function DeckEditor({ token }: { token: string }) {
 
   // Load existing decks
   const loadDecks = useCallback(async () => {
-    setLoading(true)
+    setDeckLoad('loading')
     setReady(false)
     try {
       const data = await apiFetch<{ decks: DeckData[] }>('/cards/decks', token)
+      if (!Array.isArray(data.decks)) throw new Error('Missing deck list')
       setDecks(data.decks)
       setReady(data.decks.length === 0)
-    } catch (e) {
-      setError('Failed to load decks. Please reload before editing.')
-    } finally {
-      setLoading(false)
+      setDeckLoad('ready')
+    } catch {
+      setDeckLoad('failed')
     }
   }, [token])
 
   useEffect(() => { loadDecks() }, [loadDecks])
 
-  // Cleanup synergy debounce timer on unmount
+  // Every edit invalidates the old preview immediately, even during the debounce.
+  const resetPreview = useCallback(() => {
+    clearTimeout(synergyTimer.current)
+    setSynergies([])
+    return ++selection.current
+  }, [])
+
   useEffect(() => {
-    return () => clearTimeout(synergyTimer.current)
+    return () => {
+      selection.current++
+      clearTimeout(synergyTimer.current)
+    }
   }, [])
 
   // When selecting a deck slot, load its cards
   const selectDeck = useCallback(async (idx: number) => {
-    const request = ++selection.current
-    clearTimeout(synergyTimer.current)
-    setSynergies([])
+    const request = resetPreview()
     setDeckCards([])
     setActiveDeckIdx(idx)
     setError(null)
@@ -83,7 +90,7 @@ function DeckEditor({ token }: { token: string }) {
     } catch {
       if (request === selection.current) setError('Failed to load cards. Select this deck again to retry.')
     }
-  }, [decks, token])
+  }, [decks, token, resetPreview])
 
   useEffect(() => {
     if (decks.length > 0) selectDeck(0)
@@ -92,10 +99,6 @@ function DeckEditor({ token }: { token: string }) {
   // Debounced synergy preview
   const fetchSynergies = useCallback(async (cardIds: string[]) => {
     const request = selection.current
-    if (!token || cardIds.length < 2) {
-      setSynergies([])
-      return
-    }
     try {
       const data = await apiFetch<{ synergies: SynergyDescription[] }>(
         '/cards/deck-synergies', token, {
@@ -103,14 +106,15 @@ function DeckEditor({ token }: { token: string }) {
           body: JSON.stringify({ name: 'preview', card_ids: cardIds }),
         },
       )
-      if (request === selection.current) setSynergies(data.synergies)
+      if (request === selection.current) setSynergies(Array.isArray(data.synergies) ? data.synergies : 'failed')
     } catch {
-      if (request === selection.current) setSynergies([])
+      if (request === selection.current) setSynergies('failed')
     }
   }, [token])
 
   const scheduleSynergyFetch = (cards: CardData[]) => {
-    clearTimeout(synergyTimer.current)
+    resetPreview()
+    if (cards.length < 2) return
     synergyTimer.current = setTimeout(() => {
       fetchSynergies(cards.map(c => c.site_id))
     }, 500)
@@ -191,7 +195,7 @@ function DeckEditor({ token }: { token: string }) {
       await apiFetch(`/cards/decks/${deck.id}`, token, { method: 'DELETE' })
       setSuccess('Deck deleted')
       setDeckCards([])
-      setSynergies([])
+      resetPreview()
       setActiveDeckIdx(0)
       await loadDecks()
     } catch (e) {
@@ -203,13 +207,11 @@ function DeckEditor({ token }: { token: string }) {
 
   // New deck slot
   const startNewDeck = () => {
-    selection.current++
-    clearTimeout(synergyTimer.current)
+    resetPreview()
     setReady(true)
     setActiveDeckIdx(decks.length)
     setDeckName('New Deck')
     setDeckCards([])
-    setSynergies([])
     setError(null)
     setSuccess(null)
   }
@@ -217,7 +219,10 @@ function DeckEditor({ token }: { token: string }) {
   const currentDeck = decks[activeDeckIdx]
   const deckCardIds = useMemo(() => new Set(deckCards.map(c => c.site_id)), [deckCards])
 
-  if (loading) return <div className="cards-loading">Loading decks...</div>
+  if (deckLoad === 'loading') return <div className="cards-loading">Loading decks...</div>
+  if (deckLoad === 'failed') {
+    return <div className="deck-error" role="alert">Failed to load decks. Please reload before editing.</div>
+  }
 
   return (
     <div className="deck-builder">
@@ -294,7 +299,9 @@ function DeckEditor({ token }: { token: string }) {
           )}
 
           {/* Synergies */}
-          {synergies.length > 0 && (
+          {synergies === 'failed' ? (
+            <div className="deck-error" role="alert">Could not load the synergy preview.</div>
+          ) : synergies.length > 0 && (
             <div className="deck-synergies">
               <h4 className="deck-synergy-title">Synergies</h4>
               {synergies.map((s, i) => (

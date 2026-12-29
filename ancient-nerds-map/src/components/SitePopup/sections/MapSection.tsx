@@ -1,5 +1,6 @@
 import { lazy, Suspense, useMemo, useState, useEffect, useRef } from 'react'
 import { getStreetViewEmbedUrl } from '../../../services/streetViewService'
+import { validCoordinatePair } from '../../../utils/coordinateParser'
 import { getAvailablePeriodsForEmpire } from '../../../config/seshatMapping'
 import LazyErrorBoundary from '../../LazyErrorBoundary'
 import type { MapSectionProps } from '../types'
@@ -51,11 +52,6 @@ export function MapSection({
   onShareGoogleMaps,
   mapSectionRef
 }: MapSectionProps) {
-  // Google Maps URLs - zoomed out 3 steps (18 -> 15)
-  const googleMapsUrl = `https://www.google.com/maps/@${lat},${lng},15z/data=!3m1!1e3`
-  const googleMapsEmbedUrl = `https://www.google.com/maps/embed?pb=!1m14!1m12!1m3!1d4000!2d${lng}!3d${lat}!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!5e1!3m2!1sen!2sus!4v1234567890`
-  const streetViewEmbedUrl = getStreetViewEmbedUrl(lat, lng)
-
   // Animated slider position state (for empire mode)
   const [animatedSliderValue, setAnimatedSliderValue] = useState(0)
   const [displayYear, setDisplayYear] = useState<number | null>(null)
@@ -301,7 +297,14 @@ export function MapSection({
     )
   }
 
+  if (!validCoordinatePair(lat, lng)) {
+    return <div className="map-no-data">Coordinates unavailable</div>
+  }
+
   // Site mode: Google Maps satellite view
+  const googleMapsUrl = `https://www.google.com/maps/@${lat},${lng},15z/data=!3m1!1e3`
+  const googleMapsEmbedUrl = `https://www.google.com/maps/embed?pb=!1m14!1m12!1m3!1d4000!2d${lng}!3d${lat}!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!5e1!3m2!1sen!2sus!4v1234567890`
+  const streetViewEmbedUrl = getStreetViewEmbedUrl(lat, lng)
   return (
     <div ref={mapSectionRef} className={`map-section google-map-section active ${isMapFullscreen ? 'fullscreen' : ''}`}>
       {!googleMapsLoaded && !googleMapsError && !isWaterLocation && (
@@ -380,7 +383,7 @@ export function MapSection({
         {/* Share Google Maps location */}
         <button
           className="map-action-btn"
-          onClick={onShareGoogleMaps}
+          onClick={() => onShareGoogleMaps(googleMapsUrl)}
           title={shareSuccess ? "Copied!" : "Share Google Maps"}
         >
           {shareSuccess ? (

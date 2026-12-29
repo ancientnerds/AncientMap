@@ -7,6 +7,10 @@
 
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
 import { config } from '../config'
+import { useAuth } from '../contexts/AuthContext'
+import { copyText } from '../utils/copyText'
+import { readPreference, savePreference } from '../components/lyra/preferences'
+import { isAuthRejection } from '../contexts/authToken'
 import { formatDurationMs, timeAgo } from '../utils/formatters'
 import AiNoticeBanner from '../components/layout/AiNoticeBanner'
 import PageHeader from '../components/layout/PageHeader'
@@ -36,8 +40,10 @@ export function researchStatusLabel(status: string): string {
 // Tutorial hints — shown until the user publishes their first paper
 // ---------------------------------------------------------------------------
 
+const PUBLISHED_KEY = 'theo_has_published'
+
 function TutorialHint({ children, step }: { children: React.ReactNode; step?: string }) {
-  const show = localStorage.getItem('theo_has_published') !== 'true'
+  const show = !readPreference(PUBLISHED_KEY, false)
   const [dismissed, setDismissed] = useState(false)
   if (!show || dismissed) return null
   return (
@@ -56,7 +62,7 @@ function TruncatedQuestion({ text, max = 200 }: { text: string; max?: number }) 
       {truncated}
       <button
         className="theo-copy-question"
-        onClick={e => { e.stopPropagation(); navigator.clipboard.writeText(text) }}
+        onClick={e => { e.stopPropagation(); void copyText(text) }}
         title="Copy full prompt"
         aria-label="Copy full prompt"
       >
@@ -196,56 +202,128 @@ interface PublicPaperFull {
   duration_ms: number | null
 }
 
-function getAuthHeaders(): Record<string, string> {
-  const token = localStorage.getItem('an_auth_token')
-  return token ? { Authorization: `Bearer ${token}` } : {}
+const DRAFT_KEYS = ['question', 'video_ids', 'web_urls', 'disabled_adapters'] as const
+type DraftKey = typeof DRAFT_KEYS[number]
+
+function readDraft() {
+  let unavailable = false
+  function read(key: DraftKey) {
+    try { return sessionStorage.getItem('theo_' + key) }
+    catch { unavailable = true; return null }
+  }
+  function list(key: DraftKey): string[] {
+    const raw = read(key)
+    if (raw === null) return []
+    try {
+      const values = JSON.parse(raw)
+      if (Array.isArray(values) && values.every(value => typeof value === 'string')) return values
+    } catch { /* Report the unreadable draft below. */ }
+    unavailable = true
+    return []
+  }
+  return {
+    question: read('question') ?? '',
+    videos: list('video_ids'),
+    urls: list('web_urls'),
+    disabled: new Set(list('disabled_adapters')),
+    unavailable,
+  }
 }
 
+class TheoRequestError extends Error {}
+
+async function theoRequest(path: string, init?: RequestInit): Promise<Response> {
+  const response = await fetch(`${config.api.baseUrl}/theo/${path}`, init)
+  if (response.ok) return response
+  const detail = (await response.json().catch(() => null))?.detail
+  const message = typeof detail === 'string' ? detail : detail?.hint ?? detail?.error
+  throw new TheoRequestError(typeof message === 'string' && message ? message : `HTTP ${response.status}`)
+}
+
+function useTheoOptions<T>(resource: 'adapters' | 'specialists') {
+  const [state, setState] = useState<'idle' | 'loading' | 'failed' | { data: T }>('idle')
+  const load = useCallback(async () => {
+    if (typeof state === 'object' || state === 'loading') return
+    setState('loading')
+    try {
+      const data = await (await theoRequest(resource)).json()
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid options')
+      setState({ data })
+    } catch {
+      setState('failed')
+    }
+  }, [resource, state])
+  return { data: typeof state === 'object' ? state.data : null, status: state, load }
+}
+
+type TopicCheck =
+  | { status: 'idle' | 'checking' | 'duplicates' }
+  | { status: 'rejected' | 'failed'; reason: string }
+  | { status: 'accepted'; matches: DuplicateMatch[] | null }
+
+function AuthLoading() {
+  return (
+    <div className="theo-page">
+      <PageHeader currentPage="theo">
+        <a href="/theo.html#research-library" className="page-header-title">Research</a>
+      </PageHeader>
+      <div className="theo-auth-loading">
+        <div className="theo-skeleton-bar" style={{ width: '60%', margin: '0 auto 10px' }} />
+        <div className="theo-skeleton-bar" style={{ width: '40%', margin: '0 auto 10px' }} />
+        <div className="theo-skeleton-bar" style={{ width: '50%', margin: '0 auto' }} />
+      </div>
+    </div>
+  )
+}
 
 export default function TheoPage() {
-  // Auth state
-  const [authUser, setAuthUser] = useState<AuthUser | null>(null)
-  const [authChecked, setAuthChecked] = useState(false)
+  const { token, isLoading } = useAuth()
+  if (isLoading && !token) return <AuthLoading />
+  // Private lists and open reports belong to this session only.
+  return <TheoSession key={token} token={token} />
+}
+
+function TheoSession({ token }: { token: string | null }) {
+  const [profile, setProfile] = useState<AuthUser | 'loading' | 'unavailable' | null>(token ? 'loading' : null)
+  const authUser = typeof profile === 'object' ? profile : null
+  const getAuthHeaders = useCallback((): Record<string, string> =>
+    token ? { Authorization: `Bearer ${token}` } : {}, [token])
 
   // Wizard state — 4 steps: Topic, Sources, Specialists, Launch
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4>(1)
-  const [question, setQuestion] = useState(() => sessionStorage.getItem('theo_question') || '')
-
-  // Stage 2: YouTube video IDs
-  const [videoIds, setVideoIds] = useState<string[]>(() => {
-    try { return JSON.parse(sessionStorage.getItem('theo_video_ids') || '[]') } catch { return [] }
-  })
-  const [videoInput, setVideoInput] = useState('')
-
-  // Web URLs
-  const [webUrls, setWebUrls] = useState<string[]>(() => {
-    try { return JSON.parse(sessionStorage.getItem('theo_web_urls') || '[]') } catch { return [] }
-  })
-  const [webUrlInput, setWebUrlInput] = useState('')
-
-  // Stage 2: source adapters
-  const [adapterData, setAdapterData] = useState<AdapterData | null>(null)
-  const [loadingAdapters, setLoadingAdapters] = useState(false)
-  const [disabledAdapters, setDisabledAdapters] = useState<Set<string>>(() => {
+  const [draft] = useState(readDraft)
+  const [draftError, setDraftError] = useState(draft.unavailable)
+  const [question, setQuestion] = useState(draft.question)
+  const storeDraft = useCallback((key: DraftKey, value: string | string[] | null) => {
     try {
-      const saved = sessionStorage.getItem('theo_disabled_adapters')
-      return saved ? new Set<string>(JSON.parse(saved)) : new Set<string>()
-    } catch { return new Set<string>() }
-  })
+      if (value === null) sessionStorage.removeItem('theo_' + key)
+      else sessionStorage.setItem('theo_' + key, typeof value === 'string' ? value : JSON.stringify(value))
+    } catch {
+      setDraftError(true)
+    }
+  }, [])
 
-  // Stage 1: relevance check
-  const [checkingRelevance, setCheckingRelevance] = useState(false)
-  const [relevanceResult, setRelevanceResult] = useState<{ relevant: boolean; reason: string } | null>(null)
+  // Stage 2: YouTube video IDs, web sources and adapters
+  const [videoIds, setVideoIds] = useState(draft.videos)
+  const [videoInput, setVideoInput] = useState('')
+  const [webUrls, setWebUrls] = useState(draft.urls)
+  const [webUrlInput, setWebUrlInput] = useState('')
+  const { data: adapterData, status: adapterStatus, load: loadAdapters } = useTheoOptions<AdapterData>('adapters')
+  const [disabledAdapters, setDisabledAdapters] = useState(draft.disabled)
 
-  // Stage 1: duplicate detection (inline)
-  const [checkingDuplicates, setCheckingDuplicates] = useState(false)
-  const [duplicateMatches, setDuplicateMatches] = useState<DuplicateMatch[] | null>(null)
+  // A duplicate search is advisory. Its failure is distinct from finding no matches.
+  const [topic, setTopic] = useState<TopicCheck>({ status: 'idle' })
+  const checkingDuplicates = topic.status === 'duplicates'
+  const topicAccepted = checkingDuplicates || topic.status === 'accepted'
+  const checkingRelevance = topic.status === 'checking' || checkingDuplicates
+  const duplicateMatches = topic.status === 'accepted' ? topic.matches : null
+  const topicCheck = useRef<AbortController | null>(null)
+  useEffect(() => () => topicCheck.current?.abort(), [])
 
   // Stage 3: specialists
   // specialistMode removed — all specialists shown, user deselects to exclude
-  const [specialistData, setSpecialistData] = useState<SpecialistCategories | null>(null)
+  const { data: specialistData, status: specialistStatus, load: loadSpecialists } = useTheoOptions<SpecialistCategories>('specialists')
   const [excludedSpecialists, setExcludedSpecialists] = useState<Set<string>>(new Set())
-  const [loadingSpecialists, setLoadingSpecialists] = useState(false)
 
   // Submission
   const [submitting, setSubmitting] = useState(false)
@@ -253,6 +331,8 @@ export default function TheoPage() {
 
   // Personal results list
   const [items, setItems] = useState<ResearchItem[]>([])
+  const [listStatus, setListStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const listRequest = useRef<AbortController | null>(null)
   const [viewingId, setViewingId] = useState<string | null>(null)
   const [viewingData, setViewingData] = useState<FullResearch | null>(null)
   const [viewingStartEditing, setViewingStartEditing] = useState(false)
@@ -264,17 +344,16 @@ export default function TheoPage() {
 
   // Public library
   const [publicPapers, setPublicPapers] = useState<PublicPaper[]>([])
-  const [publicOffset, setPublicOffset] = useState(0)
-  const [publicHasMore, setPublicHasMore] = useState(false)
-  const [loadingPublic, setLoadingPublic] = useState(false)
+  const [publicTotal, setPublicTotal] = useState<number | null>(null)
+  const [publicStatus, setPublicStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const loadingPublic = publicStatus === 'loading'
+  const publicRequest = useRef<AbortController | null>(null)
   const [publicReportData, setPublicReportData] = useState<PublicPaperFull | null>(null)
-  const [publicTotal, setPublicTotal] = useState(0)
 
   // Toast notifications
   const [toast, setToast] = useState<{ msg: string; type: 'ok' | 'error' } | null>(null)
 
   const inputRef = useRef<HTMLTextAreaElement>(null)
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const prevStatusRef = useRef<Map<string, string>>(new Map())
 
   // Auto-dismiss toast after 3 seconds
@@ -284,26 +363,23 @@ export default function TheoPage() {
     return () => clearTimeout(t)
   }, [toast])
 
-  // Check auth on mount
+  // Theo refreshes Discord roles separately from the shared user profile.
   useEffect(() => {
-    const token = localStorage.getItem('an_auth_token')
-    if (!token) {
-      setAuthChecked(true)
-      return
-    }
-    fetch(`${config.api.baseUrl}/theo/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(r => {
-        if (r.ok) return r.json()
-        return null
+    if (!token) return
+    const controller = new AbortController()
+    const { signal } = controller
+    fetch(`${config.api.baseUrl}/theo/me`, { headers: getAuthHeaders(), signal })
+      .then(async response => {
+        if (isAuthRejection(response.status)) return null
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        const data = await response.json()
+        if (!data?.username) throw new Error('Missing Theo profile')
+        return data
       })
-      .then((data: AuthUser | null) => {
-        if (data) setAuthUser(data)
-      })
-      .catch(() => { /* no token or invalid */ })
-      .finally(() => setAuthChecked(true))
-  }, [])
+      .then(data => { if (!signal.aborted) setProfile(data) })
+      .catch(() => { if (!signal.aborted) setProfile('unavailable') })
+    return () => controller.abort()
+  }, [token, getAuthHeaders])
 
   // Request notification permission
   useEffect(() => {
@@ -314,38 +390,45 @@ export default function TheoPage() {
     }
   }, [])
 
-  // Fetch public library
-  const fetchPublicPapers = useCallback(async (offset: number, append: boolean) => {
-    setLoadingPublic(true)
+  // A mutation can refresh the first page while a previous page is still loading.
+  const fetchPublicPapers = useCallback(async (offset = 0) => {
+    publicRequest.current?.abort()
+    const controller = new AbortController()
+    publicRequest.current = controller
+    const { signal } = controller
+    setPublicStatus('loading')
     try {
-      const resp = await fetch(`${config.api.baseUrl}/theo/public?offset=${offset}&limit=20`)
-      if (resp.ok) {
-        const data: { papers: PublicPaper[]; total: number } = await resp.json()
-        const papers = data.papers || []
-        setPublicPapers(prev => append ? [...prev, ...papers] : papers)
-        setPublicHasMore(offset + papers.length < (data.total || 0))
-        setPublicOffset(offset + papers.length)
-        setPublicTotal(data.total || 0)
-      }
-    } catch { /* ignore */ }
-    setLoadingPublic(false)
+      const resp = await theoRequest(`public?offset=${offset}&limit=20`, { signal })
+      const data: { papers: PublicPaper[]; total: number } = await resp.json()
+      if (signal.aborted) return
+      if (!Array.isArray(data.papers) || !Number.isInteger(data.total)) throw new Error('Invalid library')
+      setPublicPapers(prev => offset ? [...prev, ...data.papers] : data.papers)
+      setPublicTotal(data.total)
+      setPublicStatus('ready')
+    } catch {
+      if (!signal.aborted) setPublicStatus('failed')
+    }
   }, [])
 
-  // Load public papers on mount
   useEffect(() => {
-    fetchPublicPapers(0, false)
+    fetchPublicPapers()
+    return () => publicRequest.current?.abort()
   }, [fetchPublicPapers])
 
   // Fetch personal research list
   const fetchList = useCallback(async () => {
     if (!authUser) return
+    listRequest.current?.abort()
+    const controller = new AbortController()
+    listRequest.current = controller
+    const { signal } = controller
     try {
-      const resp = await fetch(`${config.api.baseUrl}/theo/research`, {
-        headers: getAuthHeaders(),
-      })
-      if (!resp.ok) return
+      const resp = await theoRequest('research', { headers: getAuthHeaders(), signal })
       const data: ResearchItem[] = await resp.json()
+      if (signal.aborted) return
+      if (!Array.isArray(data)) throw new Error('Invalid research list')
       setItems(data)
+      setListStatus('ready')
 
       if (notifGranted) {
         for (const item of data) {
@@ -365,45 +448,23 @@ export default function TheoPage() {
       const map = new Map<string, string>()
       for (const item of data) map.set(item.id, item.status)
       prevStatusRef.current = map
-    } catch { /* ignore */ }
-  }, [notifGranted, authUser])
+    } catch {
+      if (!signal.aborted) setListStatus('failed')
+    } finally {
+      if (listRequest.current === controller) listRequest.current = null
+    }
+  }, [notifGranted, authUser, getAuthHeaders])
 
-  // Poll every 10s (only when logged in)
+  // Only an explicit refresh can supersede an in-flight poll.
   useEffect(() => {
     if (!authUser) return
     fetchList()
-    pollRef.current = setInterval(fetchList, 10000)
-    return () => { if (pollRef.current) clearInterval(pollRef.current) }
+    const poll = setInterval(() => { if (!listRequest.current) fetchList() }, 10000)
+    return () => {
+      clearInterval(poll)
+      listRequest.current?.abort()
+    }
   }, [fetchList, authUser])
-
-  // Load adapters on first visit to step 2
-  const loadAdapters = useCallback(async () => {
-    if (adapterData) return
-    setLoadingAdapters(true)
-    try {
-      const resp = await fetch(`${config.api.baseUrl}/theo/adapters`)
-      if (resp.ok) {
-        const data: AdapterData = await resp.json()
-        setAdapterData(data)
-      }
-    } catch { /* ignore */ }
-    setLoadingAdapters(false)
-  }, [adapterData])
-
-  // Load specialists on first visit to step 3
-  const loadSpecialists = useCallback(async () => {
-    if (specialistData) return
-    setLoadingSpecialists(true)
-    try {
-      const resp = await fetch(`${config.api.baseUrl}/theo/specialists`)
-      if (resp.ok) {
-        const data: SpecialistCategories = await resp.json()
-        setSpecialistData(data)
-        // Default: all selected
-      }
-    } catch { /* ignore */ }
-    setLoadingSpecialists(false)
-  }, [specialistData])
 
   // --- YouTube URL parser ---
   function parseYouTubeIds(text: string): string[] {
@@ -441,49 +502,49 @@ export default function TheoPage() {
     return urls
   }
 
-  // --- Stage 1: Check Relevance + Duplicates in sequence ---
+  // Ignore responses for a question that has since been edited.
+  function editQuestion(value: string) {
+    topicCheck.current?.abort()
+    setQuestion(value)
+    setTopic({ status: 'idle' })
+    storeDraft('question', value)
+  }
+
   const handleCheckTopic = useCallback(async () => {
-    if (question.trim().length < 10) return
-    setCheckingRelevance(true)
-    setRelevanceResult(null)
-    setDuplicateMatches(null)
-    try {
-      const resp = await fetch(`${config.api.baseUrl}/theo/check-relevance`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-        body: JSON.stringify({ question: question.trim() }),
-      })
-      if (resp.ok) {
-        const data: { relevant: boolean; reason: string } = await resp.json()
-        setRelevanceResult(data)
-        if (data.relevant) {
-          // Immediately run duplicate check inline
-          setCheckingDuplicates(true)
-          try {
-            const dupResp = await fetch(`${config.api.baseUrl}/theo/check-duplicates`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
-              body: JSON.stringify({ question: question.trim() }),
-            })
-            if (dupResp.ok) {
-              const dupData: { matches: DuplicateMatch[] } = await dupResp.json()
-              setDuplicateMatches(dupData.matches || [])
-            } else {
-              setDuplicateMatches([])
-            }
-          } catch {
-            setDuplicateMatches([])
-          }
-          setCheckingDuplicates(false)
-        }
-      } else {
-        setRelevanceResult({ relevant: false, reason: 'Failed to check relevance' })
-      }
-    } catch {
-      setRelevanceResult({ relevant: false, reason: 'Network error' })
+    topicCheck.current?.abort()
+    const controller = new AbortController()
+    topicCheck.current = controller
+    const { signal } = controller
+    const options = {
+      signal,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify({ question: question.trim() }),
     }
-    setCheckingRelevance(false)
-  }, [question])
+    setTopic({ status: 'checking' })
+    try {
+      const resp = await theoRequest('check-relevance', options)
+      const data: { relevant: boolean; reason: string } = await resp.json()
+      if (signal.aborted) return
+      if (typeof data.relevant !== 'boolean') throw new Error('Invalid topic check')
+      if (!data.relevant) {
+        setTopic({ status: 'rejected', reason: data.reason })
+        return
+      }
+    } catch (error) {
+      if (!signal.aborted) setTopic({ status: 'failed', reason: error instanceof TheoRequestError ? error.message : 'Failed to check relevance' })
+      return
+    }
+
+    setTopic({ status: 'duplicates' })
+    try {
+      const resp = await theoRequest('check-duplicates', options)
+      const data: { matches: DuplicateMatch[] } = await resp.json()
+      if (!signal.aborted) setTopic({ status: 'accepted', matches: Array.isArray(data.matches) ? data.matches : null })
+    } catch {
+      if (!signal.aborted) setTopic({ status: 'accepted', matches: null })
+    }
+  }, [question, getAuthHeaders])
 
   // --- Step 2 transition ---
   const goToStep2 = useCallback(() => {
@@ -514,130 +575,89 @@ export default function TheoPage() {
         body.force_exclude = Array.from(excludedSpecialists)
       }
 
-      const resp = await fetch(`${config.api.baseUrl}/theo/research`, {
+      const resp = await theoRequest('research', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify(body),
       })
-      if (!resp.ok) {
-        const err = await resp.json().catch(() => ({ detail: 'Failed to submit' }))
-        const detail = err?.detail
-        const msg = typeof detail === 'string'
-          ? detail
-          : detail?.hint ?? detail?.error ?? 'Failed to submit'
-        setToast({ msg, type: 'error' })
-        return
-      }
-      const result = await resp.json().catch(() => null)
-
-      // Immediately open the live overlay so user sees progress instantly
-      if (result?.id) {
-        setLiveOverlayId(result.id)
-        setLiveOverlayQuestion(question.trim())
-        setLiveOverlayStartedAt(new Date().toISOString())
-      }
+      const result = await resp.json()
+      if (!result?.id) throw new Error('Missing request ID')
+      setLiveOverlayId(result.id)
+      setLiveOverlayQuestion(finalPrompt)
+      setLiveOverlayStartedAt(new Date().toISOString())
 
       // Reset wizard
       setQuestion('')
       setWizardStep(1)
-      sessionStorage.removeItem('theo_question')
+      for (const key of DRAFT_KEYS) storeDraft(key, null)
       setVideoIds([])
       setVideoInput('')
-      sessionStorage.removeItem('theo_video_ids')
       setWebUrls([])
       setWebUrlInput('')
-      sessionStorage.removeItem('theo_web_urls')
       setDisabledAdapters(new Set())
-      sessionStorage.removeItem('theo_disabled_adapters')
-      setRelevanceResult(null)
-      setDuplicateMatches(null)
+      setTopic({ status: 'idle' })
       setExcludedSpecialists(new Set())
       fetchList()
+    } catch (error) {
+      setToast({ type: 'error', msg: error instanceof TheoRequestError
+        ? error.message : 'Submission not confirmed. Check your research before submitting again.' })
     } finally {
       setSubmitting(false)
     }
-  }, [question, videoIds, disabledAdapters, submitting, excludedSpecialists, fetchList])
+  }, [question, videoIds, webUrls, disabledAdapters, submitting, excludedSpecialists, fetchList, getAuthHeaders, storeDraft])
 
-  // --- Result actions ---
-  const handleCancel = useCallback(async (id: string) => {
-    if (!window.confirm('Cancel this research? This cannot be undone.')) return
+  const showError = useCallback((error: unknown) => {
+    setToast({ type: 'error', msg: error instanceof TheoRequestError ? error.message : 'Request failed. Check your research and try again.' })
+  }, [])
+
+  // Both cancellation and deletion use DELETE. Only a deleted paper may have been public.
+  const removeResearch = useCallback(async (id: string, action: 'cancel' | 'delete') => {
+    const verb = action === 'cancel' ? 'Cancel' : 'Delete'
+    if (!window.confirm(`${verb} this research? This cannot be undone.`)) return
     try {
-      await fetch(`${config.api.baseUrl}/theo/research/${id}`, {
-        method: 'DELETE', headers: getAuthHeaders(),
-      })
+      await theoRequest(`research/${id}`, { method: 'DELETE', headers: getAuthHeaders() })
       fetchList()
-    } catch { /* ignore */ }
-  }, [fetchList])
+      if (action === 'delete') fetchPublicPapers()
+    } catch (error) { showError(error) }
+  }, [getAuthHeaders, fetchList, fetchPublicPapers, showError])
 
-  const handleDelete = useCallback(async (id: string) => {
-    if (!confirm('Delete this research? This cannot be undone.')) return
+  const changePublication = useCallback(async (id: string, action: 'publish' | 'unpublish') => {
+    const prompt = action === 'publish'
+      ? 'Publish this research to the public library?\n\nIt will be visible to everyone on the site with your name as author, and used as a citation source in future research.'
+      : 'Remove this paper from the public library? It will remain in your private results.'
+    if (!window.confirm(prompt)) return
     try {
-      await fetch(`${config.api.baseUrl}/theo/research/${id}`, {
-        method: 'DELETE', headers: getAuthHeaders(),
-      })
-      fetchList()
-      // A deleted paper may have been public — refresh the library too so
-      // it disappears without the user having to F5.
-      fetchPublicPapers(0, false)
-    } catch { /* ignore */ }
-  }, [fetchList, fetchPublicPapers])
-
-  const handlePublish = useCallback(async (id: string) => {
-    if (!confirm('Publish this research to the public library?\n\nIt will be visible to everyone on the site with your name as author, and used as a citation source in future research.')) return
-    try {
-      const resp = await fetch(`${config.api.baseUrl}/theo/research/${id}/publish`, {
-        method: 'POST', headers: getAuthHeaders(),
-      })
-      if (resp.ok) {
-        localStorage.setItem('theo_has_published', 'true')
+      await theoRequest(`research/${id}/${action}`, { method: 'POST', headers: getAuthHeaders() })
+      if (action === 'publish') {
+        savePreference(PUBLISHED_KEY, true)
         setToast({ msg: 'Published to the public library', type: 'ok' })
-      } else {
-        const err = await resp.json().catch(() => ({ detail: 'Failed to publish' }))
-        const detail = err?.detail
-        const msg = typeof detail === 'string'
-          ? detail
-          : detail?.hint ?? detail?.error ?? 'Failed to publish'
-        setToast({ msg, type: 'error' })
       }
       fetchList()
-      fetchPublicPapers(0, false)
-    } catch { /* ignore */ }
-  }, [fetchList, fetchPublicPapers])
-
-  const handleUnpublish = useCallback(async (id: string) => {
-    if (!confirm('Remove this paper from the public library? It will remain in your private results.')) return
-    try {
-      await fetch(`${config.api.baseUrl}/theo/research/${id}/unpublish`, {
-        method: 'POST', headers: getAuthHeaders(),
-      })
-      fetchList()
-      fetchPublicPapers(0, false)
-    } catch { /* ignore */ }
-  }, [fetchList, fetchPublicPapers])
+      fetchPublicPapers()
+    } catch (error) { showError(error) }
+  }, [getAuthHeaders, fetchList, fetchPublicPapers, showError])
 
   const handleRetry = useCallback(async (item: ResearchItem) => {
     try {
-      await fetch(`${config.api.baseUrl}/theo/research`, {
+      await theoRequest('research', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({ question: item.question }),
       })
       fetchList()
-    } catch { /* ignore */ }
-  }, [fetchList])
+    } catch (error) { showError(error) }
+  }, [getAuthHeaders, fetchList, showError])
 
   const handleView = useCallback(async (id: string, startEditing = false) => {
     try {
-      const resp = await fetch(`${config.api.baseUrl}/theo/research/${id}`, {
-        headers: getAuthHeaders(),
-      })
-      if (!resp.ok) return
+      const resp = await theoRequest(`research/${id}`, { headers: getAuthHeaders() })
       const data: FullResearch = await resp.json()
+      if (!data.result) throw new Error('Missing report')
       setViewingData(data)
       setViewingId(id)
       setViewingStartEditing(startEditing)
-    } catch { /* ignore */ }
-  }, [])
+    } catch (error) { showError(error) }
+  }, [getAuthHeaders, showError])
 
   const handleCloseReport = useCallback(() => {
     setViewingId(null)
@@ -650,12 +670,12 @@ export default function TheoPage() {
   // Duplicate card: read a public match
   const handleReadDuplicateMatch = useCallback(async (slug: string) => {
     try {
-      const resp = await fetch(`${config.api.baseUrl}/theo/public/${slug}`)
-      if (!resp.ok) return
+      const resp = await theoRequest(`public/${slug}`)
       const data: PublicPaperFull = await resp.json()
+      if (!data.result) throw new Error('Missing report')
       setPublicReportData(data)
-    } catch { /* ignore */ }
-  }, [])
+    } catch (error) { showError(error) }
+  }, [showError])
 
   // Auto-open live overlay for running research
   useEffect(() => {
@@ -704,10 +724,10 @@ export default function TheoPage() {
       const next = new Set(prev)
       if (next.has(key)) next.delete(key)
       else next.add(key)
-      sessionStorage.setItem('theo_disabled_adapters', JSON.stringify(Array.from(next)))
+      storeDraft('disabled_adapters', Array.from(next))
       return next
     })
-  }, [])
+  }, [storeDraft])
 
   const activeItems = items.filter(i => i.status === 'queued' || i.status === 'running')
   const doneItems = items.filter(i => i.status !== 'queued' && i.status !== 'running')
@@ -728,20 +748,7 @@ export default function TheoPage() {
   const totalAdapters = adapterData ? Object.keys(adapterData).length : 0
   const enabledAdapters = totalAdapters - disabledAdapters.size
 
-  if (!authChecked) {
-    return (
-      <div className="theo-page">
-        <PageHeader currentPage="theo">
-          <a href="/theo.html#research-library" className="page-header-title">Research</a>
-        </PageHeader>
-        <div className="theo-auth-loading">
-          <div className="theo-skeleton-bar" style={{ width: '60%', margin: '0 auto 10px' }} />
-          <div className="theo-skeleton-bar" style={{ width: '40%', margin: '0 auto 10px' }} />
-          <div className="theo-skeleton-bar" style={{ width: '50%', margin: '0 auto' }} />
-        </div>
-      </div>
-    )
-  }
+  if (profile === 'loading') return <AuthLoading />
 
   return (
     <div className="theo-page">
@@ -782,7 +789,8 @@ export default function TheoPage() {
       </div>
 
       {/* ═══════ LOGGED OUT VIEW ═══════ */}
-      {!authUser && (
+      {profile === 'unavailable' && <div className="theo-empty" role="alert">Theo profile unavailable. Reload to try again.</div>}
+      {profile === null && (
         <>
           {/* Login prompt */}
           <div className="theo-login-prompt">
@@ -803,6 +811,7 @@ export default function TheoPage() {
       {/* ═══════ LOGGED IN VIEW — Wizard ═══════ */}
       {authUser && (
         <>
+          {draftError && <div className="theo-empty" role="alert">Draft storage unavailable. Check your question and sources before submitting.</div>}
           {/* Wizard Steps Indicator — 4 steps: Topic, Sources, Specialists, Launch */}
           <div className="theo-wizard-steps">
             <div className={`theo-step-dot ${wizardStep >= 1 ? 'active' : ''} ${wizardStep > 1 ? 'completed' : ''}`}>
@@ -857,13 +866,7 @@ export default function TheoPage() {
                   className="theo-input"
                   placeholder="What should Theo investigate? Be specific — name sites, periods, cultures, and what you want to know. (min 200 characters)"
                   value={question}
-                  onChange={e => {
-                    const v = e.target.value
-                    setQuestion(v)
-                    setRelevanceResult(null)
-                    setDuplicateMatches(null)
-                    sessionStorage.setItem('theo_question', v)
-                  }}
+                  onChange={e => editQuestion(e.target.value)}
                   rows={3}
                   disabled={activeItems.length > 0}
                   style={activeItems.length > 0 ? { opacity: 0.5 } : undefined}
@@ -902,15 +905,12 @@ export default function TheoPage() {
                   {checkingRelevance ? 'Checking...' : 'Check Topic'}
                 </button>
 
-                {relevanceResult && (
-                  <div className={`theo-relevance-result ${relevanceResult.relevant ? 'relevant' : 'irrelevant'}`}>
-                    {relevanceResult.relevant
-                      ? 'Topic accepted'
-                      : relevanceResult.reason}
-                  </div>
+                {topicAccepted && <div className="theo-relevance-result relevant">Topic accepted</div>}
+                {(topic.status === 'rejected' || topic.status === 'failed') && (
+                  <div className="theo-relevance-result irrelevant" role="alert">{topic.reason}</div>
                 )}
 
-                {relevanceResult?.relevant && (
+                {topicAccepted && (
                   <button
                     className="theo-next-btn"
                     disabled={checkingDuplicates}
@@ -922,14 +922,17 @@ export default function TheoPage() {
               </div>
 
               {/* Inline duplicate results */}
-              {relevanceResult?.relevant && (
+              {topicAccepted && (
                 <>
                   {checkingDuplicates && (
                     <div className="theo-auto-info" style={{ marginTop: 12 }}>
                       Scanning for similar research...
                     </div>
                   )}
-                  {!checkingDuplicates && duplicateMatches !== null && duplicateMatches.length > 0 && (
+                  {!checkingDuplicates && duplicateMatches === null && (
+                    <div className="theo-auto-info" role="alert">Similar research search unavailable.</div>
+                  )}
+                  {duplicateMatches !== null && duplicateMatches.length > 0 && (
                     <div className="theo-inline-duplicates">
                       <div className="theo-inline-dup-header">
                         Similar research found — review before continuing
@@ -992,7 +995,7 @@ export default function TheoPage() {
                         for (const id of parsed) {
                           if (!merged.includes(id) && merged.length < 5) merged.push(id)
                         }
-                        sessionStorage.setItem('theo_video_ids', JSON.stringify(merged))
+                        storeDraft('video_ids', merged)
                         return merged
                       })
                       setVideoInput('')
@@ -1010,7 +1013,7 @@ export default function TheoPage() {
                         for (const id of parsed) {
                           if (!merged.includes(id) && merged.length < 5) merged.push(id)
                         }
-                        sessionStorage.setItem('theo_video_ids', JSON.stringify(merged))
+                        storeDraft('video_ids', merged)
                         return merged
                       })
                       setVideoInput('')
@@ -1028,7 +1031,7 @@ export default function TheoPage() {
                           onClick={() => {
                             setVideoIds(prev => {
                               const next = prev.filter(v => v !== id)
-                              sessionStorage.setItem('theo_video_ids', JSON.stringify(next))
+                              storeDraft('video_ids', next)
                               return next
                             })
                           }}
@@ -1060,7 +1063,7 @@ export default function TheoPage() {
                         for (const url of parsed) {
                           if (!merged.includes(url) && merged.length < 10) merged.push(url)
                         }
-                        sessionStorage.setItem('theo_web_urls', JSON.stringify(merged))
+                        storeDraft('web_urls', merged)
                         return merged
                       })
                       setWebUrlInput('')
@@ -1078,7 +1081,7 @@ export default function TheoPage() {
                         for (const url of parsed) {
                           if (!merged.includes(url) && merged.length < 10) merged.push(url)
                         }
-                        sessionStorage.setItem('theo_web_urls', JSON.stringify(merged))
+                        storeDraft('web_urls', merged)
                         return merged
                       })
                       setWebUrlInput('')
@@ -1100,7 +1103,7 @@ export default function TheoPage() {
                             onClick={() => {
                               setWebUrls(prev => {
                                 const next = prev.filter(u => u !== url)
-                                sessionStorage.setItem('theo_web_urls', JSON.stringify(next))
+                                storeDraft('web_urls', next)
                                 return next
                               })
                             }}
@@ -1116,7 +1119,8 @@ export default function TheoPage() {
               {/* Source Adapter Toggles */}
               <div className="theo-scope-section">
                 <div className="theo-scope-label">Source Adapters</div>
-                {loadingAdapters && (
+                {adapterStatus === 'failed' && <div className="theo-auto-info" role="alert">Source adapters unavailable.</div>}
+                {adapterStatus === 'loading' && (
                   <div className="theo-auto-info">Loading adapters...</div>
                 )}
                 {adapterData && (
@@ -1197,7 +1201,8 @@ export default function TheoPage() {
               </div>
 
               <div className="theo-specialist-pool">
-                {loadingSpecialists && <div className="theo-auto-info">Loading specialists...</div>}
+                {specialistStatus === 'failed' && <div className="theo-auto-info" role="alert">Specialists unavailable.</div>}
+                {specialistStatus === 'loading' && <div className="theo-auto-info">Loading specialists...</div>}
                 {specialistData && (Object.entries(specialistData) as [string, SpecialistInfo[]][]).map(([category, specs]) => (
                   <div key={category} className="theo-spec-category">
                     <div className="theo-spec-category-label">
@@ -1257,7 +1262,7 @@ export default function TheoPage() {
                 <textarea
                   className="theo-input"
                   value={question}
-                  onChange={e => { setQuestion(e.target.value); sessionStorage.setItem('theo_question', e.target.value) }}
+                  onChange={e => editQuestion(e.target.value)}
                   rows={10}
                   disabled={activeItems.length > 0}
                   style={activeItems.length > 0 ? { opacity: 0.5 } : undefined}
@@ -1269,7 +1274,7 @@ export default function TheoPage() {
                 <div className="theo-launch-setting" onClick={() => setWizardStep(2)} role="button" tabIndex={0}>
                   <span className="theo-launch-setting-label">Sources</span>
                   <span className="theo-launch-setting-value">
-                    {totalAdapters > 0 ? `${enabledAdapters}/${totalAdapters} adapters` : 'All'}
+                    {!adapterData ? 'Unavailable' : totalAdapters > 0 ? `${enabledAdapters}/${totalAdapters} adapters` : 'All'}
                     {videoIds.length > 0 && ` + ${videoIds.length} video${videoIds.length > 1 ? 's' : ''}`}
                   </span>
                   <span className="theo-launch-setting-edit">change</span>
@@ -1316,7 +1321,7 @@ export default function TheoPage() {
                           {`#${activeItems.indexOf(item) + 1} Queued`}
                         </span>
                       )}
-                      <button className="theo-btn-cancel theo-badge-stacked" onClick={(e) => { e.stopPropagation(); handleCancel(item.id) }}>Cancel</button>
+                      <button className="theo-btn-cancel theo-badge-stacked" onClick={(e) => { e.stopPropagation(); removeResearch(item.id, 'cancel') }}>Cancel</button>
                     </div>
                   </div>
                   {item.status === 'running' && (
@@ -1353,7 +1358,8 @@ export default function TheoPage() {
                 will disappear.
               </TutorialHint>
             )}
-            {doneItems.length === 0 ? (
+            {listStatus === 'failed' && <div className="theo-empty" role="alert">Research results unavailable.</div>}
+            {doneItems.length === 0 && listStatus === 'ready' ? (
               <div className="theo-empty">
                 No research results yet. Submit a question above and Theo will investigate.
               </div>
@@ -1395,13 +1401,13 @@ export default function TheoPage() {
                       </>
                     )}
                     {item.status === 'completed' && authUser.has_researcher_role && !item.is_public && (
-                      <button className="theo-btn-publish" onClick={() => handlePublish(item.id)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Publish</button>
+                      <button className="theo-btn-publish" onClick={() => changePublication(item.id, 'publish')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>Publish</button>
                     )}
                     {item.status === 'completed' && item.is_public && (
-                      <button className="theo-btn-unpublish" onClick={() => handleUnpublish(item.id)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>Unpublish</button>
+                      <button className="theo-btn-unpublish" onClick={() => changePublication(item.id, 'unpublish')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>Unpublish</button>
                     )}
                     {(item.status === 'completed' || item.status === 'failed' || item.status === 'cancelled') && (
-                      <button className="theo-btn-delete" onClick={() => handleDelete(item.id)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button>
+                      <button className="theo-btn-delete" onClick={() => removeResearch(item.id, 'delete')}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete</button>
                     )}
                   </div>
                 </div>
@@ -1414,9 +1420,14 @@ export default function TheoPage() {
       {/* ═══════ Public Research Library ═══════ */}
       <div id="research-library" className="theo-list theo-public-library">
         <div className="theo-list-header">
-          {publicTotal > 0 ? `Public Research Library (${publicTotal})` : 'Public Research Library'}
+          {publicTotal != null && publicTotal > 0 ? `Public Research Library (${publicTotal})` : 'Public Research Library'}
         </div>
-        {publicPapers.length === 0 && !loadingPublic ? (
+        {publicStatus === 'failed' && (
+          <div className="theo-empty" role="alert">
+            Public research unavailable. <button onClick={() => fetchPublicPapers()}>Retry</button>
+          </div>
+        )}
+        {publicPapers.length === 0 && publicStatus === 'ready' ? (
           <div className="theo-empty">No published research yet.</div>
         ) : (
           <>
@@ -1440,11 +1451,12 @@ export default function TheoPage() {
                       <button
                         className="theo-public-card-share"
                         aria-label="Copy link"
-                        onClick={(e) => {
+                        onClick={async (e) => {
                           e.preventDefault()
                           e.stopPropagation()
-                          navigator.clipboard.writeText(`${window.location.origin}/research/${paper.slug}`)
-                          setToast({ msg: 'Link copied!', type: 'ok' })
+                          if (await copyText(`${window.location.origin}/research/${paper.slug}`)) {
+                            setToast({ msg: 'Link copied!', type: 'ok' })
+                          }
                         }}
                         title="Copy link"
                       >
@@ -1455,12 +1467,12 @@ export default function TheoPage() {
                 />
               ))}
             </div>
-            {publicHasMore && (
+            {publicTotal != null && publicPapers.length < publicTotal && (
               <div className="theo-load-more-row">
                 <button
                   className="theo-load-more-btn"
                   disabled={loadingPublic}
-                  onClick={() => fetchPublicPapers(publicOffset, true)}
+                  onClick={() => fetchPublicPapers(publicPapers.length)}
                 >
                   {loadingPublic ? 'Loading...' : 'Load more'}
                 </button>

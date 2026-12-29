@@ -1,3 +1,5 @@
+import { NAIVE_ISO_DATETIME, utcDateTime } from '../seo/display'
+
 export function formatDuration(minutes: number): string {
   const totalSeconds = Math.round(minutes * 60)
   const h = Math.floor(totalSeconds / 3600)
@@ -30,8 +32,13 @@ export function formatCoord(coord: number, isLat: boolean): string {
   return `${abs.toFixed(4)}\u00B0 ${dir}`
 }
 
+// Database timestamps without an offset are UTC. Browser timestamps already carry one.
+export function apiDate(iso: string): Date {
+  return new Date(NAIVE_ISO_DATETIME.test(iso) ? utcDateTime(iso) : iso)
+}
+
 export function timeAgo(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime()
+  const diff = Date.now() - apiDate(iso).getTime()
   const mins = Math.floor(diff / 60_000)
   if (mins < 60) return `${mins}m ago`
   const hrs = Math.floor(mins / 60)
@@ -43,7 +50,7 @@ export function timeAgo(iso: string): string {
 }
 
 export function formatRelativeDate(isoDate: string): string {
-  const d = new Date(isoDate)
+  const d = apiDate(isoDate)
   const now = new Date()
   const diffMs = now.getTime() - d.getTime()
   if (diffMs < 0) {

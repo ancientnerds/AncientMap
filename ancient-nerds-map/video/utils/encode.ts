@@ -3,22 +3,22 @@
  * Re-encodes WebM (VP8) from StreamRecorder into MP4 (H.264) for web delivery.
  */
 
-import { execSync } from 'child_process'
+import { execFileSync } from 'child_process'
 import { existsSync, mkdirSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { createRequire } from 'module'
+import { DEFAULT_FPS } from './helpers.js'
 
 const require = createRequire(import.meta.url)
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 
-// ffmpeg-static provides a pre-built ffmpeg binary
-let ffmpegPath: string
-try {
-  ffmpegPath = require('ffmpeg-static') as string
-} catch {
-  ffmpegPath = 'ffmpeg'
+// Studio scenes save frames directly and never invoke the stream encoder.
+function ffmpegPath(): string {
+  const binary = require('ffmpeg-static') as string | null
+  if (!binary) throw new Error('ffmpeg-static has no binary for this platform')
+  return binary
 }
 
 export interface EncodeOptions {
@@ -32,14 +32,11 @@ export interface EncodeOptions {
 
 /**
  * Count decoded frames in a WebM file.
- * ffmpeg's progress output uses \r (carriage return) so we parse
- * via stderr redirect and look for the final frame= line.
+ * The final frame= line of ffmpeg's machine-readable progress gives the count.
  */
 function probeFrameCount(webmPath: string): number {
-  // Run ffmpeg to null, capturing stderr where the progress counter lives.
-  // The -progress flag outputs machine-readable stats to stdout.
-  const output = execSync(
-    `"${ffmpegPath}" -i "${webmPath}" -f null -progress pipe:1 -`,
+  const output = execFileSync(
+    ffmpegPath(), ['-i', webmPath, '-f', 'null', '-progress', 'pipe:1', '-'],
     { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] }
   )
   // -progress outputs "frame=N" lines to stdout
@@ -74,7 +71,7 @@ function getSetptsRate(webmPath: string, fps: number, targetDuration?: number): 
 
 /**
  * Encode a WebM file to MP4 (H.264) with near-lossless quality.
- * Also produces a fast preview version (540p, CRF 30) for progressive loading.
+ * Also produces a fast preview version (540p, NVENC CQ 30) for progressive loading.
  *
  * Uses setpts to reassign frame timestamps, fixing the duration mismatch
  * caused by MediaRecorder using wall-clock timestamps and occasionally
@@ -83,7 +80,7 @@ function getSetptsRate(webmPath: string, fps: number, targetDuration?: number): 
 export function encodeFrames(options: EncodeOptions): { mp4: string; fast: string } {
   const {
     webmPath,
-    fps = 24,
+    fps = DEFAULT_FPS,
     outputDir,
     name,
     targetDuration,
@@ -95,28 +92,26 @@ export function encodeFrames(options: EncodeOptions): { mp4: string; fast: strin
   mkdirSync(outputDir, { recursive: true })
 
   const rate = getSetptsRate(webmPath, fps, targetDuration)
+  const binary = ffmpegPath()
+  const input = ['-y', '-i', webmPath, '-vf']
+  const nvenc = ['-r', String(fps), '-c:v', 'h264_nvenc', '-gpu', '0']
+  const output = ['-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an']
 
   // Full HD quality
   console.log(`  Encoding MP4: ${name}.mp4`)
-  execSync(
-    `"${ffmpegPath}" -y -i "${webmPath}" ` +
-    `-vf "setpts=N/${rate}/TB" -r ${fps} ` +
-    `-c:v h264_nvenc -preset p6 -tune hq -rc vbr -cq 20 -b:v 0 -profile:v high -pix_fmt yuv420p ` +
-    `-movflags +faststart ` +
-    `-an "${mp4Output}"`,
-    { stdio: 'inherit' }
-  )
+  execFileSync(binary, [
+    ...input, `setpts=N/${rate}/TB`, ...nvenc,
+    '-preset', 'p6', '-tune', 'hq', '-rc', 'vbr', '-cq', '20', '-b:v', '0', '-profile:v', 'high',
+    ...output, mp4Output,
+  ], { stdio: 'inherit' })
 
   // Fast preview (540p, smaller file for instant loading)
   console.log(`  Encoding fast preview: ${name}-fast.mp4`)
-  execSync(
-    `"${ffmpegPath}" -y -i "${webmPath}" ` +
-    `-vf "setpts=N/${rate}/TB,scale=960:540" -r ${fps} ` +
-    `-c:v h264_nvenc -preset p4 -rc vbr -cq 30 -b:v 0 -pix_fmt yuv420p ` +
-    `-movflags +faststart ` +
-    `-an "${fastOutput}"`,
-    { stdio: 'inherit' }
-  )
+  execFileSync(binary, [
+    ...input, `setpts=N/${rate}/TB,scale=960:540`, ...nvenc,
+    '-preset', 'p4', '-rc', 'vbr', '-cq', '30', '-b:v', '0',
+    ...output, fastOutput,
+  ], { stdio: 'inherit' })
 
   return { mp4: mp4Output, fast: fastOutput }
 }

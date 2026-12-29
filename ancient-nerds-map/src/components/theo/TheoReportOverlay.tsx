@@ -15,6 +15,9 @@ import { splitIntoImageSegments } from './galleryParser'
 import TheoPaperBody from './TheoPaperBody'
 import ImageLightbox, { type LightboxImage } from '../ImageLightbox'
 import { inferSourceType } from '../../utils/sourceType'
+import { apiDate } from '../../utils/formatters'
+import { copyText } from '../../utils/copyText'
+import { useAuth } from '../../contexts/AuthContext'
 
 const TheoWordpadEditor = lazy(() => import('./TheoWordpadEditor'))
 
@@ -124,6 +127,9 @@ export default function TheoReportOverlay({
   requestId,
   initialEditing,
 }: TheoReportOverlayProps) {
+  const { token } = useAuth()
+  const editedAt = result.edited_at ? apiDate(result.edited_at) : null
+  const [logError, setLogError] = useState(false)
   const [showTrace, setShowTrace] = useState(false)
   const [showReferences, setShowReferences] = useState(true)
   const [editing, setEditing] = useState(initialEditing ?? false)
@@ -294,7 +300,7 @@ export default function TheoReportOverlay({
               {paperTitle || (question.length > 120 ? question.slice(0, 120) + '...' : question)}
               <button
                 className="theo-copy-question"
-                onClick={() => navigator.clipboard.writeText(question)}
+                onClick={() => void copyText(question)}
                 title="Copy full prompt"
                 aria-label="Copy full prompt"
               >
@@ -306,14 +312,14 @@ export default function TheoReportOverlay({
               <span className="theo-badge" style={{ border: '1px solid var(--border-default)', color: 'var(--text-dimmed)' }}>
                 {readingMinutes} min read
               </span>
-              {result.edited_at && (
-                <span className="theo-badge" style={{ border: '1px solid var(--border-default)', color: 'var(--text-dimmed)' }} title={new Date(result.edited_at + (result.edited_at.endsWith('Z') ? '' : 'Z')).toLocaleString()}>
-                  edited {new Date(result.edited_at + (result.edited_at.endsWith('Z') ? '' : 'Z')).toLocaleDateString()}
+              {editedAt && (
+                <span className="theo-badge" style={{ border: '1px solid var(--border-default)', color: 'var(--text-dimmed)' }} title={editedAt.toLocaleString()}>
+                  edited {editedAt.toLocaleDateString()}
                 </span>
               )}
               <button
                 className="theo-report-share"
-                onClick={() => { navigator.clipboard.writeText(window.location.href); }}
+                onClick={() => void copyText(window.location.href)}
                 title="Copy link"
                 aria-label="Copy link"
               >
@@ -410,16 +416,17 @@ export default function TheoReportOverlay({
         )}
 
         {/* Debug Log Download */}
+        {logError && <div role="alert">Debug log unavailable. Try again.</div>}
         {!editing && isOwner && requestId && (
           <button
             className="theo-trace-toggle"
             onClick={async () => {
-              const token = localStorage.getItem('an_auth_token')
+              setLogError(false)
               try {
                 const resp = await fetch(`/api/theo/research/${requestId}/log?format=md`, {
                   headers: token ? { Authorization: `Bearer ${token}` } : {},
                 })
-                if (!resp.ok) return
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
                 const text = await resp.text()
                 const blob = new Blob([text], { type: 'text/markdown' })
                 const url = URL.createObjectURL(blob)
@@ -428,7 +435,7 @@ export default function TheoReportOverlay({
                 a.download = `debug-log-${requestId.slice(0, 8)}.md`
                 a.click()
                 URL.revokeObjectURL(url)
-              } catch { /* network error */ }
+              } catch { setLogError(true) }
             }}
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>

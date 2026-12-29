@@ -44,43 +44,49 @@ const EXCLUDED_EXT = /\.svg$/i
 // Local images via API
 // =============================================================================
 
+function requireImagesResponse(response: Response) {
+  if (!response.ok) throw new Error(`Image request failed: HTTP ${response.status}`)
+}
+
 /** Fetch locally cached wiki images for a site from the API. */
 async function fetchLocalImages(siteId: string): Promise<{ images: ImageResult[]; excluded: string[] } | null> {
-  try {
-    const resp = await fetch(`/api/wiki-images/${siteId}`)
-    if (!resp.ok) return null
-    const data = await resp.json()
-    const imageList = data.images || data  // handle both new { images, excluded } and old array format
-    const excluded: string[] = data.excluded || []
-    if (!imageList.length) return excluded.length > 0 ? { images: [], excluded } : null
-    const images = imageList.map((img: {
-      url: string
-      thumb?: string
-      title?: string
-      author?: string
-      authorUrl?: string
-      commonsUrl?: string
-      originalUrl?: string
-      license?: string
-      isHero?: boolean
-      isLead?: boolean
-    }, idx: number) => ({
-      id: `local-${idx}`,
-      thumb: img.thumb || img.url,
-      full: img.url,
-      title: img.title,
-      author: img.author,
-      authorUrl: img.authorUrl,
-      sourceUrl: img.commonsUrl,
-      originalUrl: img.originalUrl,
-      license: img.license,
-      source: 'local' as const,
-      isLeadImage: img.isLead || img.isHero || false,
-    }))
-    return { images, excluded }
-  } catch {
-    return null
+  const response = await fetch(`/api/wiki-images/${siteId}`)
+  requireImagesResponse(response)
+  const data = await response.json()
+  // Only an empty, valid response permits live images. A failed request
+  // would also hide the list of images explicitly removed for this site.
+  const legacy = Array.isArray(data)
+  const imageList = legacy ? data : data?.images
+  const excluded = legacy ? [] : data?.excluded
+  if (!Array.isArray(imageList) || !Array.isArray(excluded)) {
+    throw new Error('Invalid local images or exclusions')
   }
+  if (!imageList.length && !excluded.length) return null
+  const images = imageList.map((img: {
+    url: string
+    thumb?: string
+    title?: string
+    author?: string
+    authorUrl?: string
+    commonsUrl?: string
+    originalUrl?: string
+    license?: string
+    isHero?: boolean
+    isLead?: boolean
+  }, idx: number) => ({
+    id: `local-${idx}`,
+    thumb: img.thumb || img.url,
+    full: img.url,
+    title: img.title,
+    author: img.author,
+    authorUrl: img.authorUrl,
+    sourceUrl: img.commonsUrl,
+    originalUrl: img.originalUrl,
+    license: img.license,
+    source: 'local' as const,
+    isLeadImage: img.isLead || img.isHero || false,
+  }))
+  return { images, excluded }
 }
 
 // =============================================================================
@@ -99,34 +105,18 @@ export async function fetchSiteImages(
   name: string,
   options: { wikipediaUrl?: string; location?: string; limit?: number; siteId?: string } = {}
 ): Promise<FetchSiteImagesResult> {
-  try {
-    // Check local images first (cached from wiki_images table via API)
-    if (options.siteId) {
-      const local = await fetchLocalImages(options.siteId)
-      if (local) {
-        local.images.sort((a, b) => (b.isLeadImage ? 1 : 0) - (a.isLeadImage ? 1 : 0))
-        return { wikipedia: local.images, europeana: [], excludedUrls: local.excluded }
-      }
-    }
-
-    // Fallback to live Wikipedia API
-    let images: ImageResult[]
-
-    if (options.wikipediaUrl) {
-      const parsed = extractTitleFromUrl(options.wikipediaUrl)
-      images = parsed ? await fetchArticleImages(parsed.title, parsed.lang) : []
-    } else {
-      images = await searchAndFetchImages(name)
-    }
-
-    // Lead image first, then the rest
-    images.sort((a, b) => (b.isLeadImage ? 1 : 0) - (a.isLeadImage ? 1 : 0))
-
-    return { wikipedia: images, europeana: [], excludedUrls: [] }
-  } catch (err) {
-    console.warn('[imageService] Failed:', err)
-    return { wikipedia: [], europeana: [], excludedUrls: [] }
+  const local = options.siteId ? await fetchLocalImages(options.siteId) : null
+  let images: ImageResult[]
+  if (local) {
+    images = local.images
+  } else if (options.wikipediaUrl) {
+    const parsed = extractTitleFromUrl(options.wikipediaUrl)
+    images = parsed ? await fetchArticleImages(parsed.title, parsed.lang) : []
+  } else {
+    images = await searchAndFetchImages(name)
   }
+  images.sort((a, b) => (b.isLeadImage ? 1 : 0) - (a.isLeadImage ? 1 : 0))
+  return { wikipedia: images, europeana: [], excludedUrls: local?.excluded ?? [] }
 }
 
 /** Alias for callers that imported the progressive version */
@@ -208,10 +198,9 @@ async function fetchArticleImages(articleTitle: string, lang = 'en'): Promise<Im
     { headers: { 'Accept': 'application/json', 'User-Agent': 'AncientNerdsMap/1.0' } }
   )
 
-  if (!response.ok) return []
-
+  requireImagesResponse(response)
   const data = await response.json()
-  if (!data.items) return []
+  if (!Array.isArray(data?.items)) throw new Error('Missing Wikipedia media items')
 
   const images: ImageResult[] = []
 
@@ -264,12 +253,13 @@ async function searchAndFetchImages(name: string): Promise<ImageResult[]> {
     })}`
   )
 
-  if (!response.ok) return []
+  requireImagesResponse(response)
   const data = await response.json()
 
   // OpenSearch returns: [query, [titles], [descriptions], [urls]]
-  const titles = data[1] as string[]
-  if (!titles?.length) return []
+  const titles = data?.[1]
+  if (!Array.isArray(titles)) throw new Error('Missing Wikipedia search titles')
+  if (!titles.length) return []
 
   return fetchArticleImages(titles[0])
 }

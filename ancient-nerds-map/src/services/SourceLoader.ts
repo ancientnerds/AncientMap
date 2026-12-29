@@ -5,27 +5,16 @@
  * Uses requestIdleCallback for non-blocking UI updates.
  */
 
-import { config } from '../config'
 import type { Site } from '../types/data'
+import { toSite } from '../data/compactSites'
 import { offlineFetch } from './OfflineFetch'
+import { fetchSourceSites } from './sourcePages'
 import { CACHE_BUSTER } from '../constants/buildInfo'
 
-const API_BASE_URL = config.api.baseUrl
-
-/** Compact site format from API */
-interface CompactSite {
-  id: string
-  n: string   // name
-  la: number  // latitude
-  lo: number  // longitude
-  s: string   // sourceId
-  t?: string  // type
-  p?: number  // periodStart
-  i?: string  // image
-  c?: string  // country
-}
-
 export type SourceLoadState = 'idle' | 'loading' | 'loaded' | 'error'
+
+/** Source progress shown by the globe and the standalone search filters. */
+export type SourceLoads = Record<string, 'loading' | 'loaded' | { error: string }>
 
 export interface SourceLoadStatus {
   sourceId: string
@@ -124,23 +113,9 @@ class SourceLoaderClass {
     this.updateState(sourceId, 'loading')
 
     try {
-      const response = await offlineFetch(
-        `${API_BASE_URL}/sites/all?source=${sourceId}&limit=100000&${CACHE_BUSTER}`
-      )
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`)
-      }
-
-      // Yield before heavy JSON parsing
-      await yieldToBrowser()
-
-      const data = await response.json()
-
-      // Yield before processing
-      await yieldToBrowser()
-
-      const sites = this.parseSites(data.sites || [])
+      const sites = await fetchSourceSites(sourceId, toSite, {
+        request: offlineFetch, cacheBuster: CACHE_BUSTER, yieldToBrowser,
+      })
 
       this.updateState(sourceId, 'loaded', sites.length)
       this.loadedCount++
@@ -155,21 +130,6 @@ class SourceLoaderClass {
       this.updateState(sourceId, 'error', 0, errorMsg)
       this.callbacks.onSourceError?.(sourceId, errorMsg)
     }
-  }
-
-  private parseSites(sites: CompactSite[]): Site[] {
-    return sites.map(s => ({
-      id: s.id,
-      name: s.n,
-      lat: s.la,
-      lon: s.lo,
-      sourceId: s.s,
-      type: s.t || undefined,
-      periodStart: s.p ?? null,
-      periodEnd: null,
-      image: s.i || null,
-      location: s.c || undefined,
-    }))
   }
 
   private updateState(

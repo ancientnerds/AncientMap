@@ -17,31 +17,29 @@ const POLL_MS = 30_000
 
 /**
  * Live view of the permanent researcher (public endpoint, no auth).
- * Returns null until the first successful fetch; fails silently so the
- * consuming panel can simply render nothing.
+ * The panel hides while no current answer is available.
  */
 export function useCurrentResearch(): CurrentResearch | null {
   const [data, setData] = useState<CurrentResearch | null>(null)
 
   useEffect(() => {
-    let cancelled = false
-    const load = () => {
-      fetch('/api/theo/research/current')
-        .then((r) => {
-          if (!r.ok) throw new Error(`${r.status}`)
-          return r.json()
-        })
-        .then((d) => {
-          if (!cancelled) setData(d)
-        })
-        .catch(() => {
-          /* silent — panel hides itself */
-        })
+    let active: AbortController | undefined
+    const load = async () => {
+      active?.abort()
+      active = new AbortController()
+      const { signal } = active
+      try {
+        const response = await fetch('/api/theo/research/current', { signal })
+        const current = response.ok ? await response.json() : null
+        if (!signal.aborted) setData(current)
+      } catch {
+        if (!signal.aborted) setData(null)
+      }
     }
     load()
     const timer = setInterval(load, POLL_MS)
     return () => {
-      cancelled = true
+      active?.abort()
       clearInterval(timer)
     }
   }, [])

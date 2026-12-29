@@ -18,8 +18,8 @@ import GlobeErrorBoundary from './components/GlobeErrorBoundary'
 import GlobeErrorScreen from './components/GlobeErrorScreen'
 import GlobeUnsupported from './components/GlobeUnsupported'
 import PhoneGate from './components/PhoneGate'
-import FilterPanel from './components/FilterPanel'
-import { EmpirePolygonData, computeBoundingBox, isSiteInEmpirePolygons } from './utils/geometry'
+import FilterPanel, { type SourceInfo } from './components/FilterPanel'
+import { type EmpirePolygonData, computeBoundingBox } from './utils/geometry'
 import SitePopup, { EmpirePopupData } from './components/SitePopup'
 import LazyErrorBoundary from './components/LazyErrorBoundary'
 import { EMPIRES } from './config/empireData'
@@ -37,19 +37,21 @@ const LyraChatModal = lazy(() => import('./components/LyraChatModal'))
 const DownloadManager = lazy(() => import('./components/DownloadManager'))
 const NewsFeedPanel = lazy(() => import('./components/NewsFeedPanel'))
 import { SiteData, fetchSites, getCurrentSites, addSourceSites, SOURCE_COLORS, getDefaultEnabledSourceIds, getSourceColor, getCategoryColor, getPeriodColor, setDataSourceError, loadSiteDetails, mergeSiteDetails, withSiteDetails, globeSiteFields } from './data/sites'
-import { DataStore } from './data/DataStore'
-import { SourceLoader } from './services/SourceLoader'
+import { DataStore, DEFAULT_SOURCE, DEFAULT_SOURCE_PRIORITY } from './data/DataStore'
+import { SourceLoader, type SourceLoads } from './services/SourceLoader'
 import { radarDefaults, rememberRadar, watchRadar } from './services/radarGlobe'
-import { config } from './config'
-import { apiDetailToSiteData } from './utils/siteApi'
+import { loadGlobeSite } from './hooks/globe/globeData'
+import { isRenderableSite } from './components/Globe/rendering/sitesRenderer'
 import { BRAND_ASSETS } from './constants/brand'
 import { OfflineProvider, useOffline } from './contexts/OfflineContext'
 import { AuthProvider } from './contexts/AuthContext'
-import { offlineFetch } from './services/OfflineFetch'
 import { ensureServiceWorkerActive, serviceWorkerTask, updateInstalledServiceWorker } from './pwa/registerServiceWorker'
 import { isDemoMode, registerAppDemoApi } from './utils/demoApi'
 import { applyVideoMode, markVideoReady, parseVideoMode } from './utils/videoMode'
-import { normalizeForSearch, periodToYear, extractCountry } from './utils/searchUtils'
+import {
+  DEFAULT_AGE_RANGE, MAX_DISPLAYED_RESULTS, extractCountry, filterSitesByAge, filterSitesByEmpires,
+  isSelectionFiltered, needsGlobeSourceLoad, normalizeForSearch, retainSelectedEmpires,
+} from './utils/searchUtils'
 import { haversineDistance } from './utils/geoMath'
 import { reportAchievementEvent } from './utils/cardApi'
 import AchievementToast from './components/AchievementToast'
@@ -83,16 +85,6 @@ function getCountryColor(country: string): string {
   else { r = c; g = 0; b = x }
   const toHex = (n: number) => Math.round((n + m) * 255).toString(16).padStart(2, '0')
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`
-}
-
-interface SourceInfo {
-  id: string
-  name: string
-  color: string
-  count: number
-  primary?: boolean
-  priority: number
-  category?: string
 }
 
 interface SourceMeta {
@@ -191,12 +183,13 @@ function AppContent() {
   const [countries, setCountries] = useState<string[]>([])
   const [selectedCountries, setSelectedCountries] = useState<string[]>([])
   const knownCountriesRef = useRef<Set<string>>(new Set()) // Track all countries ever seen
-  const [selectedSources, setSelectedSources] = useState<string[]>(['ancient_nerds'])
+  const [selectedSources, setSelectedSources] = useState<string[]>([DEFAULT_SOURCE])
+  const radarEnabled = selectedSources.includes('lyra')
   const [searchAllSources, setSearchAllSources] = useState(false)
   const [applyFiltersToSearch, setApplyFiltersToSearch] = useState(true)
   const [searchWithinProximity, setSearchWithinProximity] = useState(false)
   const [filterMode, setFilterMode] = useState<FilterMode>('age')
-  const [ageRange, setAgeRange] = useState<[number, number]>([-5000, 1500])
+  const [ageRange, setAgeRange] = useState<[number, number]>(DEFAULT_AGE_RANGE)
   const [isLoading, setIsLoading] = useState(true) // Wait for default source before showing globe
   const [layersReady, setLayersReady] = useState(false) // Wait for coastlines/borders to load
   const [overlayFading, setOverlayFading] = useState(false) // Controls fade-out animation
@@ -331,7 +324,7 @@ function AppContent() {
       }, remainingTime)
     }
   }, [])
-  const [loadingSources, setLoadingSources] = useState<Set<string>>(new Set()) // Sources currently loading
+  const [sourceLoads, setSourceLoads] = useState<SourceLoads>({})
   const [backgroundSiteCount, _setBackgroundSiteCount] = useState(0) // Count of sites loading in background (for counter)
   // Multi-popup support: track all open popups by site ID
   interface OpenPopup {
@@ -370,7 +363,7 @@ function AppContent() {
 
   // Empire filter state (for "Within empires" checkbox)
   const [searchWithinEmpires, setSearchWithinEmpires] = useState(false)
-  const [empirePolygons, setEmpirePolygons] = useState<Map<string, import('./utils/geometry').EmpirePolygonData>>(new Map())
+  const [empirePolygons, setEmpirePolygons] = useState<Map<string, EmpirePolygonData>>(new Map())
   const [visibleEmpireIds, setVisibleEmpireIds] = useState<Set<string>>(new Set())
   const [empireSliderYears, setEmpireSliderYears] = useState<Record<string, number>>({})
   // External empire year request (to sync popup period changes to globe)
@@ -467,7 +460,6 @@ function AppContent() {
   }, [demoMode])
 
   // Additional sources loading - track which sources have been loaded
-  const [loadedSourceIds, setLoadedSourceIds] = useState<Set<string>>(new Set())
   const [_nonDefaultSourceIds, setNonDefaultSourceIds] = useState<string[]>([])
 
   // Debounce ref for batching site updates (prevents stutter during rapid source loading)
@@ -556,22 +548,13 @@ function AppContent() {
 
     let siteData: SiteData | null = null
     try {
-      // Fetch full site details (fast API call)
-      const response = await offlineFetch(`${config.api.baseUrl}/sites/${site.id}`)
-
-      if (response.ok) {
-        const detail = await response.json()
-        if (detail && !detail.error) {
-          // Use shared helper, but preserve any existing data from static load
-          const apiData = apiDetailToSiteData(detail)
-          siteData = {
-            ...site,           // Keep static data (coordinates, title, etc. already correct)
-            ...apiData,        // Override with API data
-            // Prefer static data for fields that might be richer there
-            title: site.title || apiData.title,
-            category: site.category || apiData.category,
-          }
-        }
+      const apiData = await loadGlobeSite(site.id)
+      siteData = {
+        ...site,
+        ...apiData,
+        // Prefer static data for fields that might be richer there
+        title: site.title || apiData.title,
+        category: site.category || apiData.category,
       }
     } catch (error) {
       console.warn('Could not fetch site data:', error)
@@ -741,20 +724,7 @@ function AppContent() {
           // This loads sources.json which populates getSourceInfo()
           await fetchSites('globe')
 
-          // Fetch site details directly from API
-          const response = await offlineFetch(`${config.api.baseUrl}/sites/${standaloneSiteId}`)
-          if (!response.ok) {
-            setIsLoading(false)
-            return
-          }
-          const detail = await response.json()
-          if (!detail || detail.error) {
-            setIsLoading(false)
-            return
-          }
-
-          // Build site data from API response using shared helper
-          const siteData = apiDetailToSiteData(detail)
+          const siteData = await loadGlobeSite(standaloneSiteId)
 
           // Keep loading state while hero image loads
           setIsLoadingDetail(true)
@@ -826,7 +796,7 @@ function AppContent() {
           c: source.color,
           cnt: source.recordCount,
           pri: source.isPrimary,
-          p: source.priority ?? 999,
+          p: source.priority ?? DEFAULT_SOURCE_PRIORITY,
           on: source.enabledByDefault,
           cat: source.category,
         }
@@ -855,7 +825,7 @@ function AppContent() {
       const defaultSourceIds = getDefaultEnabledSourceIds()
       const received = new Set(data.map(site => site.sourceId))
       setSelectedSources(radarDefaults(defaultSourceIds.filter(id => received.has(id))))
-      setLoadedSourceIds(received)
+      setSourceLoads(Object.fromEntries(Array.from(received, id => [id, 'loaded' as const])))
 
       // Store non-default sources for later loading (when user clicks "Load Sources")
       const nonDefaultSources = allSourceIds.filter(id => !defaultSourceIds.includes(id))
@@ -881,17 +851,13 @@ function AppContent() {
   // Load specific sources when user clicks on them or "Load All"
   const handleLoadSources = useCallback((sourceIdsToLoad: string[]) => {
     // Filter out already loaded or currently loading sources
-    const toLoad = sourceIdsToLoad.filter(id =>
-      id !== 'lyra' && !loadedSourceIds.has(id) && !loadingSources.has(id)
-    )
+    const toLoad = sourceIdsToLoad.filter(id => needsGlobeSourceLoad(id, sourceLoads))
     if (toLoad.length === 0) return
 
-    // Mark as loading
-    setLoadingSources(prev => {
-      const next = new Set(prev)
-      toLoad.forEach(id => next.add(id))
-      return next
-    })
+    // Load All selects the requested sources up front, so a failed load is visible
+    // and a late success cannot undo a subsequent None or Reset.
+    setSelectedSources(prev => [...new Set([...prev, ...toLoad])])
+    setSourceLoads(prev => ({ ...prev, ...Object.fromEntries(toLoad.map(id => [id, 'loading' as const])) }))
 
     SourceLoader.loadSources(toLoad, {
       onSourceLoaded: (sourceId, loadedSites) => {
@@ -900,11 +866,7 @@ function AppContent() {
         // Extract new categories and countries from the loaded sites BEFORE updating sites state
         // This prevents the filter from removing sites whose categories/countries aren't in selected yet
         const newCategories = [...new Set(loadedSites.map(s => s.type).filter((t): t is string => Boolean(t)))]
-        const newCountries = [...new Set(loadedSites.map(s => {
-          if (!s.location) return 'Unknown'
-          const parts = s.location.split(',')
-          return parts[parts.length - 1].trim() || 'Unknown'
-        }).filter((c): c is string => c !== 'Unknown'))]
+        const newCountries = [...new Set(loadedSites.map(s => extractCountry(s.location)).filter(c => c !== 'Unknown'))]
 
         // Add ALL categories from this source to selected (not just new ones)
         // This ensures sites aren't filtered out when loading new sources
@@ -923,31 +885,15 @@ function AppContent() {
         })
 
         // Update state
-        setLoadedSourceIds(prev => new Set([...prev, sourceId]))
-        setLoadingSources(prev => {
-          const next = new Set(prev)
-          next.delete(sourceId)
-          return next
-        })
-        setSelectedSources(prev =>
-          prev.includes(sourceId) ? prev : [...prev, sourceId]
-        )
-
+        setSourceLoads(prev => ({ ...prev, [sourceId]: 'loaded' }))
         // Update sites from DataStore immediately when each source loads
         updateSitesFromDataStore()
       },
-      onSourceError: (sourceId) => {
-        setLoadingSources(prev => {
-          const next = new Set(prev)
-          next.delete(sourceId)
-          return next
-        })
-      },
-      onComplete: () => {
-        // All queued sources have finished loading
+      onSourceError: (sourceId, error) => {
+        setSourceLoads(prev => ({ ...prev, [sourceId]: { error } }))
       }
     })
-  }, [loadedSourceIds, loadingSources, updateSitesFromDataStore])
+  }, [sourceLoads, updateSitesFromDataStore])
 
   // Compute source info - include ALL known sources, not just loaded ones
   const sources: SourceInfo[] = useMemo(() => {
@@ -961,7 +907,7 @@ function AppContent() {
         color: meta?.c || SOURCE_COLORS[sourceId] || SOURCE_COLORS.default || '#9ca3af',
         count: meta.cnt,
         primary: meta.pri,
-        priority: meta.p ?? 999,
+        priority: meta.p ?? DEFAULT_SOURCE_PRIORITY,
         category: meta.cat,
       })
     }
@@ -1019,17 +965,11 @@ function AppContent() {
     let filtered = sites.filter(s => selectedSources.includes(s.sourceId))
 
     // Apply country filter
-    if (selectedCountries.length > 0 && selectedCountries.length < countriesFromActiveSources.length) {
+    if (isSelectionFiltered(selectedCountries, countriesFromActiveSources)) {
       filtered = filtered.filter(s => selectedCountries.includes(extractCountry(s.location)))
     }
 
-    // Apply age filter
-    if (ageRange[0] > -5000 || ageRange[1] < 1500) {
-      filtered = filtered.filter(s => {
-        const year = s.periodStart ?? periodToYear(s.period)
-        return year >= ageRange[0] && year <= ageRange[1]
-      })
-    }
+    filtered = filterSitesByAge(filtered, ageRange)
 
     return [...new Set(filtered.map(s => s.category).filter(Boolean))].sort()
   }, [sites, selectedSources, selectedCountries, countriesFromActiveSources, ageRange])
@@ -1039,17 +979,11 @@ function AppContent() {
     let filtered = sites.filter(s => selectedSources.includes(s.sourceId))
 
     // Apply category filter
-    if (selectedCategories.length > 0 && selectedCategories.length < categoriesFromActiveSources.length) {
+    if (isSelectionFiltered(selectedCategories, categoriesFromActiveSources)) {
       filtered = filtered.filter(s => selectedCategories.includes(s.category))
     }
 
-    // Apply age filter
-    if (ageRange[0] > -5000 || ageRange[1] < 1500) {
-      filtered = filtered.filter(s => {
-        const year = s.periodStart ?? periodToYear(s.period)
-        return year >= ageRange[0] && year <= ageRange[1]
-      })
-    }
+    filtered = filterSitesByAge(filtered, ageRange)
 
     return [...new Set(filtered.map(s => extractCountry(s.location)).filter(c => c !== 'Unknown'))].sort()
   }, [sites, selectedSources, selectedCategories, categoriesFromActiveSources, ageRange])
@@ -1062,7 +996,7 @@ function AppContent() {
     selectedCategories,
     allCategories: categoriesFromActiveSources,
     selectedCountries,
-    allCountries: countries,
+    allCountries: countriesFromActiveSources,
     ageRange,
     searchAllSources,
     applyFiltersToSearch,
@@ -1151,22 +1085,16 @@ function AppContent() {
       if (e.data?.type !== 'focus-site' || !e.data?.siteId) return
 
       const siteId = e.data.siteId as string
-      let site = sites.find(s => s.id === siteId)
-      if (!site) {
-        try {
-          const res = await fetch(`${config.api.baseUrl}/sites/${siteId}`)
-          if (res.ok) {
-            const detail = await res.json()
-            site = apiDetailToSiteData(detail)
-          }
-        } catch { /* ignore */ }
+      try {
+        const site = sites.find(s => s.id === siteId) ?? await loadGlobeSite(siteId)
+        if (!isRenderableSite(site)) throw new Error('Missing or invalid site coordinates')
+        setSearchQuery(site.title)
+        setListFrozenSiteIds([site.id])
+        setFlyToCoords(null)
+        requestAnimationFrame(() => setFlyToCoords(site.coordinates))
+      } catch (error) {
+        console.warn('Could not focus the requested site:', error)
       }
-      if (!site) return
-
-      setSearchQuery(site.title)
-      setListFrozenSiteIds([site.id])
-      setFlyToCoords(null)
-      requestAnimationFrame(() => setFlyToCoords(site!.coordinates))
     }
     window.addEventListener('message', handler)
     return () => window.removeEventListener('message', handler)
@@ -1181,19 +1109,13 @@ function AppContent() {
 
     // Apply filters if "Apply filters" is checked
     if (applyFiltersToSearch) {
-      // Apply age range filter
-      if (ageRange[0] > -5000 || ageRange[1] < 1500) {
-        availableSites = availableSites.filter(site => {
-          const year = site.periodStart ?? periodToYear(site.period)
-          return year >= ageRange[0] && year <= ageRange[1]
-        })
-      }
+      availableSites = filterSitesByAge(availableSites, ageRange)
       // Apply category filter
-      if (selectedCategories.length < categoriesFromActiveSources.length && selectedCategories.length > 0) {
+      if (isSelectionFiltered(selectedCategories, categoriesFromActiveSources)) {
         availableSites = availableSites.filter(site => selectedCategories.includes(site.category))
       }
       // Apply country filter
-      if (selectedCountries.length > 0 && selectedCountries.length < countries.length) {
+      if (isSelectionFiltered(selectedCountries, countriesFromActiveSources)) {
         availableSites = availableSites.filter(site => {
           const country = extractCountry(site.location)
           return selectedCountries.includes(country)
@@ -1213,32 +1135,7 @@ function AppContent() {
 
     // Apply empire filter when "Within empires" is checked and empires are visible
     if (searchWithinEmpires && visibleEmpireIds.size > 0) {
-      const activeEmpirePolygons: EmpirePolygonData[] = []
-      for (const empireId of visibleEmpireIds) {
-        const currentYear = empireSliderYears[empireId]
-        if (currentYear !== undefined) {
-          const polygonData = empirePolygons.get(`${empireId}:${currentYear}`)
-          if (polygonData) {
-            activeEmpirePolygons.push(polygonData)
-          }
-        }
-      }
-
-      if (activeEmpirePolygons.length > 0) {
-        availableSites = availableSites.filter(site => {
-          // Use periodStart if available, fall back to period string
-          const siteYear = site.periodStart ?? periodToYear(site.period)
-          for (const empireData of activeEmpirePolygons) {
-            if (siteYear > empireData.year) {
-              continue
-            }
-            if (isSiteInEmpirePolygons(site.coordinates, [empireData])) {
-              return true
-            }
-          }
-          return false
-        })
-      }
+      availableSites = filterSitesByEmpires(availableSites, visibleEmpireIds, empireSliderYears, empirePolygons)
     }
 
     if (availableSites.length === 0) return
@@ -1266,7 +1163,7 @@ function AppContent() {
     }, 50)
 
     setCanUndoSelection(true)
-  }, [sites, selectedSources, searchAllSources, applyFiltersToSearch, ageRange, selectedCategories, categoriesFromActiveSources, selectedCountries, countries, searchWithinProximity, proximityCenter, proximityRadius, listFrozenSiteIds, searchWithinEmpires, visibleEmpireIds, empireSliderYears, empirePolygons])
+  }, [sites, selectedSources, searchAllSources, applyFiltersToSearch, ageRange, selectedCategories, categoriesFromActiveSources, selectedCountries, countriesFromActiveSources, searchWithinProximity, proximityCenter, proximityRadius, listFrozenSiteIds, searchWithinEmpires, visibleEmpireIds, empireSliderYears, empirePolygons])
 
   // Selection wrapper with undo tracking
   const updateSelection = useCallback((newIds: string[]) => {
@@ -1293,26 +1190,27 @@ function AppContent() {
     setCanRedoSelection(false)
   }, [canRedoSelection, redoSelection, listFrozenSiteIds])
 
-  // Default age range constant
-  const DEFAULT_AGE_RANGE: [number, number] = [-5000, 1500]
-
-  // Reset all filters to defaults (uses enabledByDefault from source metadata)
-  const handleResetAllFilters = useCallback(() => {
+  // Radar is a remembered preference, so toggling it also changes the reset target.
+  const defaultSources = useMemo(() => {
     const defaultIds = Object.entries(sourcesMeta)
       .filter(([, meta]) => meta.on)
       .map(([id]) => id)
-    // Fallback to first primary source if none are enabledByDefault
-    const resetIds = defaultIds.length > 0
+    const ids = defaultIds.length > 0
       ? defaultIds
       : Object.entries(sourcesMeta).filter(([, m]) => m.pri).map(([id]) => id)
-    setSelectedSources(radarDefaults(resetIds))
+    return ids.filter(id => id !== 'lyra' || radarEnabled)
+  }, [sourcesMeta, radarEnabled])
+
+  const handleResetAllFilters = useCallback(() => {
+    const resetIds = radarDefaults(defaultSources)
+    setSelectedSources(resetIds)
     setAgeRange(DEFAULT_AGE_RANGE)
     const defaultSourceSites = sites.filter(s => resetIds.includes(s.sourceId))
     const defaultCategories = [...new Set(defaultSourceSites.map(s => s.category).filter(Boolean))].sort()
     const defaultCountries = [...new Set(defaultSourceSites.map(s => extractCountry(s.location)).filter(c => c !== 'Unknown'))].sort()
     setSelectedCategories(defaultCategories)
     setSelectedCountries(defaultCountries)
-  }, [sites, sourcesMeta])
+  }, [sites, defaultSources])
 
   // Handle category change with auto-centering
   const handleCategoryChange = useCallback((newCategories: string[]) => {
@@ -1460,19 +1358,9 @@ function AppContent() {
   }, [proximityCenter])
 
   // Handle empire visibility changes from Globe
-  const handleVisibleEmpiresChange = useCallback((empireIds: Set<string>) => {
+  const handleVisibleEmpiresChange = useCallback((empireIds: Set<string>, selected = empireIds) => {
     setVisibleEmpireIds(empireIds)
-    // Clear polygon data for empires that are no longer visible
-    setEmpirePolygons(prev => {
-      const next = new Map(prev)
-      for (const key of next.keys()) {
-        const empireId = key.split(':')[0]
-        if (!empireIds.has(empireId)) {
-          next.delete(key)
-        }
-      }
-      return next
-    })
+    setEmpirePolygons(prev => retainSelectedEmpires(prev, selected))
     // Note: We don't reset searchWithinEmpires here - the checkbox stays checked
     // but disabled when no empires are visible, so it re-applies when empires are enabled again
   }, [])
@@ -1521,7 +1409,7 @@ function AppContent() {
         const distB = haversineDistance(centerLat, centerLng, bLat, bLng)
         return distA - distB
       })
-      .slice(0, 100)
+      .slice(0, MAX_DISPLAYED_RESULTS)
       .map(site => {
         // Ensure category and period have values (fallback to 'Unknown' for display)
         const category = site.category || 'Unknown'
@@ -1566,21 +1454,15 @@ function AppContent() {
     const shouldApplyFilters = !isSearching || applyFiltersToSearch
 
     if (shouldApplyFilters) {
-      // Filter by age range (using periodStart if available)
-      if (ageRange[0] > -5000 || ageRange[1] < 1500) {
-        result = result.filter(site => {
-          const year = site.periodStart ?? periodToYear(site.period)
-          return year >= ageRange[0] && year <= ageRange[1]
-        })
-      }
+      result = filterSitesByAge(result, ageRange)
 
       // Filter by category
-      if (selectedCategories.length < categoriesFromActiveSources.length) {
+      if (isSelectionFiltered(selectedCategories, categoriesFromActiveSources)) {
         result = result.filter(site => selectedCategories.includes(site.category))
       }
 
       // Filter by country
-      if (selectedCountries.length > 0 && selectedCountries.length < countriesFromActiveSources.length) {
+      if (isSelectionFiltered(selectedCountries, countriesFromActiveSources)) {
         result = result.filter(site => {
           const country = extractCountry(site.location)
           return selectedCountries.includes(country)
@@ -1602,37 +1484,7 @@ function AppContent() {
     // Apply empire filter when "Within empires" is checked and empires are visible
     // Filter sites to only those inside active empire boundaries AND from appropriate time period
     if (searchWithinEmpires && visibleEmpireIds.size > 0) {
-      // Collect polygon data for all visible empires at their current year
-      const activeEmpirePolygons: EmpirePolygonData[] = []
-      for (const empireId of visibleEmpireIds) {
-        const currentYear = empireSliderYears[empireId]
-        if (currentYear !== undefined) {
-          const polygonData = empirePolygons.get(`${empireId}:${currentYear}`)
-          if (polygonData) {
-            activeEmpirePolygons.push(polygonData)
-          }
-        }
-      }
-
-      if (activeEmpirePolygons.length > 0) {
-        result = result.filter(site => {
-          // Use periodStart if available, fall back to period string
-          const siteYear = site.periodStart ?? periodToYear(site.period)
-          // Temporal check: site must have existed by the empire's displayed year
-          // Check against ALL active empires - site just needs to match ONE
-          for (const empireData of activeEmpirePolygons) {
-            // Site must have existed by this empire's displayed year
-            if (siteYear > empireData.year) {
-              continue // Site is too young for this empire
-            }
-            // Spatial check: site must be inside this empire's boundaries
-            if (isSiteInEmpirePolygons(site.coordinates, [empireData])) {
-              return true
-            }
-          }
-          return false
-        })
-      }
+      result = filterSitesByEmpires(result, visibleEmpireIds, empireSliderYears, empirePolygons)
     }
 
     // Filter by search query when searching (uses debounced query to reduce globe updates)
@@ -1676,13 +1528,12 @@ function AppContent() {
   // the phone gate, which unmounts the overlay and the Globe (useGlobeBehindGate).
   const loadingComplete = !gateShowing && !isLoading && layersReady && focusResolved
   const [radarStale, setRadarStale] = useState<string | null>(null)
-  const radarEnabled = selectedSources.includes('lyra')
   const radarReady = !isLoading && (!overlayRendered || !!focusSiteId)
   useEffect(() => {
     if (!radarReady || !radarEnabled) return
     return watchRadar(rows => {
       addSourceSites('lyra', rows)
-      setLoadedSourceIds(prev => new Set([...prev, 'lyra']))
+      setSourceLoads(prev => ({ ...prev, lyra: 'loaded' }))
       setSourcesMeta(prev => ({ ...prev, lyra: { ...prev.lyra, cnt: rows.length } }))
       updateSitesFromDataStore()
     }, setRadarStale)
@@ -2027,7 +1878,8 @@ function AppContent() {
         countryColors={countryColorMap}
         sources={sources}
         selectedSources={selectedSources}
-        loadingSources={loadingSources}
+        defaultSources={defaultSources}
+        sourceLoads={sourceLoads}
         searchQuery={searchQuery}
         searchAllSources={searchAllSources}
         searchResults={searchResults}
@@ -2089,7 +1941,6 @@ function AppContent() {
         selectedSiteIds={listFrozenSiteIds}
         onResetAllFilters={handleResetAllFilters}
         defaultAgeRange={DEFAULT_AGE_RANGE}
-        loadedSourceIds={loadedSourceIds}
         onLoadSources={handleLoadSources}
         searchWithinEmpires={searchWithinEmpires}
         onSearchWithinEmpiresChange={setSearchWithinEmpires}

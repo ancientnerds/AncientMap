@@ -2,6 +2,7 @@ import { CATEGORY_COLORS, PERIOD_COLORS } from '../../../data/sites'
 import type { AdminEditPanelProps } from '../types'
 
 export function AdminEditPanel({
+  canSave,
   editedSite,
   onEditedSiteChange,
   saveError,
@@ -41,10 +42,10 @@ export function AdminEditPanel({
           <input
             type="number"
             step="0.0001"
-            value={editedSite.coordinates[1]}
+            value={Number.isFinite(editedSite.coordinates[1]) ? editedSite.coordinates[1] : ''}
             onChange={(e) => onEditedSiteChange({
               ...editedSite,
-              coordinates: [editedSite.coordinates[0], parseFloat(e.target.value) || 0]
+              coordinates: [editedSite.coordinates[0], e.target.valueAsNumber]
             })}
           />
         </div>
@@ -53,10 +54,10 @@ export function AdminEditPanel({
           <input
             type="number"
             step="0.0001"
-            value={editedSite.coordinates[0]}
+            value={Number.isFinite(editedSite.coordinates[0]) ? editedSite.coordinates[0] : ''}
             onChange={(e) => onEditedSiteChange({
               ...editedSite,
-              coordinates: [parseFloat(e.target.value) || 0, editedSite.coordinates[1]]
+              coordinates: [e.target.valueAsNumber, editedSite.coordinates[1]]
             })}
           />
         </div>
@@ -99,7 +100,7 @@ export function AdminEditPanel({
         <button className="admin-btn cancel" onClick={onCancel} disabled={isSaving}>
           Cancel
         </button>
-        <button className="admin-btn save" onClick={onSave} disabled={isSaving}>
+        <button className="admin-btn save" onClick={onSave} disabled={!canSave}>
           {isSaving ? 'Saving...' : 'Save Changes'}
         </button>
       </div>

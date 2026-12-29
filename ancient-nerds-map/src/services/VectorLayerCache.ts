@@ -17,8 +17,9 @@ export interface VectorLayerInfo {
   estimatedSize: number
 }
 
-// 157 sea levels (-150 to 6) - only highest resolution needed
-const PALEOSHORELINE_FILE_COUNT = 157
+const SEA_LEVELS: number[] = []
+for (let level = -150; level <= 6; level++) SEA_LEVELS.push(level)
+const CONTOUR_FILES = SEA_LEVELS.map(level => `/data/sea-levels/${level}m/contour_50m.json`)
 
 function isVectorLayerKey(id: string): id is VectorLayerKey {
   return id in LAYER_CONFIG
@@ -32,17 +33,19 @@ function isVectorLayerKey(id: string): id is VectorLayerKey {
  * and clearing a layer must not break the offline start. getCachedLayers still checks
  * every file of getLayerFiles.
  */
-function layerDownloadFiles(id: VectorLayerKey): string[] {
+function downloadFiles(id: string): string[] {
+  if (id === 'paleoshorelines') return CONTOUR_FILES
+  if (!isVectorLayerKey(id)) throw new Error(`Unknown layer: ${id}`)
   const startFiles = new Set(globeStartLayerUrls())
   return getLayerFiles(id).filter(url => !startFiles.has(url))
 }
 
 /** A globe vector layer and the files its download fetches. */
 function globeLayer(id: VectorLayerKey, name: string, color: string, estimatedSize: number): VectorLayerInfo {
-  return { id, name, color, fileCount: layerDownloadFiles(id).length, estimatedSize }
+  return { id, name, color, fileCount: downloadFiles(id).length, estimatedSize }
 }
 
-// Sizes are the sums of the files layerDownloadFiles lists (measured 2026-09-23).
+// Sizes are the sums of the files downloadFiles lists (measured 2026-09-23).
 const VECTOR_LAYERS: VectorLayerInfo[] = [
   globeLayer('coastlines', 'Coastlines', '#00e0d0', 34.8 * 1024 * 1024),   // detail 9.8 + hires 25.0 MB (start 1.7: start files)
   globeLayer('countryBorders', 'Country Borders', '#00e0d0', 1.4 * 1024 * 1024),  // detail 1.4 MB (start 0.4: start files)
@@ -54,17 +57,11 @@ const VECTOR_LAYERS: VectorLayerInfo[] = [
     id: 'paleoshorelines',
     name: 'Paleoshorelines',
     color: '#C2B280',
-    fileCount: PALEOSHORELINE_FILE_COUNT,  // 157 sea levels
+    fileCount: CONTOUR_FILES.length,
     estimatedSize: 2.3 * 1024 * 1024 * 1024,  // ~2.3 GB (50m resolution)
   },
   globeLayer('plateBoundaries', 'Plate Boundaries', '#FF6B6B', 0.24 * 1024 * 1024),  // boundaries + labels
 ]
-
-// Generate all sea levels from -150 to 6
-const SEA_LEVELS: number[] = []
-for (let i = -150; i <= 6; i++) {
-  SEA_LEVELS.push(i)
-}
 
 const CACHE_NAME = VECTOR_LAYER_CACHE
 
@@ -104,54 +101,18 @@ class VectorLayerCacheClass {
     const total = layer.estimatedSize
     let loadedBytes = 0
 
-    if (layerId === 'paleoshorelines') {
-      // Download paleoshorelines - 157 sea levels, medium resolution (50m)
-      const totalFiles = SEA_LEVELS.length
-      let filesDownloaded = 0
-
-      for (const level of SEA_LEVELS) {
-        const url = `/data/sea-levels/${level}m/contour_50m.json`
-        try {
-          const response = await fetch(url)
-          if (response.ok) {
-            // Get size from Content-Length header, or estimate
-            const contentLength = response.headers.get('Content-Length')
-            const fileSize = contentLength ? parseInt(contentLength, 10) : (total / totalFiles)
-
-            // Cache the response directly
-            await cache.put(url, response)
-
-            loadedBytes += fileSize
-            filesDownloaded++
-          }
-        } catch (e) {
-          console.warn(`Failed to cache paleoshoreline: ${url}`)
-          filesDownloaded++
-        }
-
-        // Update progress after each file
-        onProgress?.(Math.min(loadedBytes, total), total)
-
-        // Small yield every 30 files to prevent UI freeze
-        if (filesDownloaded % 30 === 0) {
-          await new Promise(r => setTimeout(r, 10))
-        }
-      }
-    } else {
-      if (!isVectorLayerKey(layerId)) throw new Error(`Unknown layer: ${layerId}`)
-      // Exactly the URLs the globe fetches, so OfflineFetch's exact-URL match finds them.
-      // A file that fails fails the download: the layer is not marked downloaded.
-      const files = layerDownloadFiles(layerId)
-      for (const url of files) {
-        const response = await fetch(url)
-        if (!response.ok) throw new Error(`Failed to download ${url}: HTTP ${response.status}`)
-        // Get size from Content-Length header, or estimate
-        const contentLength = response.headers.get('Content-Length')
-        const fileSize = contentLength ? parseInt(contentLength, 10) : (total / files.length)
-        await cache.put(url, response)
-        loadedBytes += fileSize
-        onProgress?.(Math.min(loadedBytes, total), total)
-      }
+    // Exactly the URLs the globe fetches. One failed fetch or cache write
+    // fails the layer, including the sea-level contours.
+    const files = downloadFiles(layerId)
+    for (const [index, url] of files.entries()) {
+      const response = await fetch(url)
+      if (!response.ok) throw new Error(`Failed to download ${url}: HTTP ${response.status}`)
+      const contentLength = response.headers.get('Content-Length')
+      const fileSize = contentLength ? parseInt(contentLength, 10) : total / files.length
+      await cache.put(url, response)
+      loadedBytes += fileSize
+      onProgress?.(Math.min(loadedBytes, total), total)
+      if ((index + 1) % 30 === 0) await new Promise(r => setTimeout(r, 10))
     }
 
     // Update offline storage state
@@ -185,18 +146,7 @@ class VectorLayerCacheClass {
 
     const cache = await caches.open(CACHE_NAME)
 
-    if (layerId === 'paleoshorelines') {
-      // Clear paleoshoreline files (50m resolution)
-      for (const level of SEA_LEVELS) {
-        const url = `/data/sea-levels/${level}m/contour_50m.json`
-        await cache.delete(url)
-      }
-    } else {
-      if (!isVectorLayerKey(layerId)) throw new Error(`Unknown layer: ${layerId}`)
-      for (const url of layerDownloadFiles(layerId)) {
-        await cache.delete(url)
-      }
-    }
+    for (const url of downloadFiles(layerId)) await cache.delete(url)
 
     await OfflineStorage.removeDownloadedLayer(layerId)
   }

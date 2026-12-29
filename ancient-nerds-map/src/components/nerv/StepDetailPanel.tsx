@@ -10,7 +10,8 @@ interface StepDetailPanelProps {
   onClose: () => void;
 }
 
-const STATUS_LABELS: Record<string, { text: string; cls: string }> = {
+const STATUS_LABELS: Record<StepData['status'], { text: string; cls: string }> = {
+  run: { text: 'RUN', cls: 'sdp-badge-run' },
   done: { text: 'DONE', cls: 'sdp-badge-done' },
   fail: { text: 'FAIL', cls: 'sdp-badge-fail' },
   skip: { text: 'SKIP', cls: 'sdp-badge-skip' },
@@ -25,13 +26,15 @@ export default function StepDetailPanel({ stepId, label, icon, stepData, onClose
   const [showKeyInput, setShowKeyInput] = useState(false);
   const [keyValue, setKeyValue] = useState('');
 
-  const status = stepData ? STATUS_LABELS[stepData.status] ?? STATUS_LABELS.done : null;
+  const status = stepData ? STATUS_LABELS[stepData.status] : null;
 
   const fetchLogs = useCallback(async (key: string) => {
     setLogLoading(true);
     setLogError(null);
     try {
-      const res = await fetch(`/api/news/logs?search=${encodeURIComponent(stepId)}&lines=50&key=${encodeURIComponent(key)}`);
+      const res = await fetch(`/api/news/logs?search=${encodeURIComponent(stepId)}&lines=50`, {
+        headers: { 'X-Admin-Key': key },
+      });
       if (res.status === 403) {
         sessionStorage.removeItem(ADMIN_KEY_STORAGE);
         setLogError('Invalid admin key');

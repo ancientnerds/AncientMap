@@ -13,6 +13,7 @@
 
 import { writeFileSync } from 'fs'
 import type { Page } from 'puppeteer'
+import { DEFAULT_FPS, GLOBE_CANVAS, TWO_FRAMES, WAIT_FOR_TILES } from './helpers.js'
 
 /**
  * Inject synthetic time control into the page.
@@ -53,7 +54,7 @@ export async function injectTimeControl(page: Page, fps: number): Promise<void> 
 
 /**
  * Records video directly from the WebGL canvas using captureStream + MediaRecorder.
- * Eliminates per-frame CDP screenshots — Chrome encodes VP9 in a background thread.
+ * Eliminates per-frame CDP screenshots — Chrome encodes VP8 in a background thread.
  */
 /**
  * Page bindings survive reloads but cannot be exposed twice on the same page
@@ -67,7 +68,8 @@ const CAPTURE_CHUNK_FRAMES = 60
 
 export async function bindRecorderFunctions(page: Page): Promise<void> {
   await page.exposeFunction('__saveVideoChunk', (base64: string) => {
-    activeRecorder?.pushChunk(base64)
+    if (!activeRecorder) throw new Error('Received WebM data without a recording')
+    activeRecorder.pushChunk(base64)
   })
   await page.exposeFunction('__logProgress', (msg: string) => {
     process.stdout.write(msg)
@@ -83,9 +85,9 @@ export class StreamRecorder {
   private frameCount = 0
 
   constructor(options: { fps?: number; canvasSelector?: string; frameYieldMs?: number; waitForTiles?: boolean }) {
-    this.fps = options.fps ?? 24
+    this.fps = options.fps ?? DEFAULT_FPS
     // Three.js canvas by default; Mapbox scenes record `.mapbox-globe-container canvas`.
-    this.canvasSelector = options.canvasSelector ?? '.globe-container canvas'
+    this.canvasSelector = options.canvasSelector ?? GLOBE_CANVAS
     // Wall-clock pause after each requestFrame() so the VP8 encoder drains.
     // Synthetic time makes this free for the animation; 0 ms dropped 60 % of
     // 1080×1920 frames (36/97, Machu Picchu approach, 2026-09-16).
@@ -127,21 +129,36 @@ export class StreamRecorder {
         videoBitsPerSecond: 20_000_000,
       });
 
+      // onstop only guarantees that the final blob was emitted. Read and send
+      // each blob in order, and await Node's acknowledgement before saving.
+      var pending = Promise.resolve();
+      var failure;
       recorder.ondataavailable = function(e) {
-        if (e.data && e.data.size > 0) {
-          // Convert blob to base64 and send to Node
-          var reader = new FileReader();
-          reader.onloadend = function() {
-            var base64 = reader.result.split(',')[1];
-            window.__saveVideoChunk(base64);
-          };
-          reader.readAsDataURL(e.data);
-        }
+        if (!e.data || !e.data.size) return;
+        pending = pending.then(async function() {
+          if (failure) return;
+          var data = await new Promise(function(resolve, reject) {
+            var reader = new FileReader();
+            reader.onloadend = function() {
+              if (!reader.result) reject(reader.error || new Error('Failed to read WebM data'));
+              else resolve(reader.result);
+            };
+            reader.readAsDataURL(e.data);
+          });
+          await window.__saveVideoChunk(data.split(',')[1]);
+        }).catch(function(err) { failure = err; });
+      };
+      window.__finishRecording = async function() {
+        await new Promise(function(resolve) {
+          recorder.onstop = resolve;
+          recorder.stop();
+        });
+        await pending;
+        if (failure) throw failure;
       };
 
       // Start recording with 1-second timeslice for periodic chunk delivery
       recorder.start(1000);
-      window.__mediaRecorder = recorder;
 
       console.log('[StreamRecorder] Started. VP8 @ 20 Mbps');
     })()`)
@@ -179,25 +196,11 @@ export class StreamRecorder {
         window.__tickFrame();
 
         // 2. Double-RAF: first flushes Three.js render, second flushes React updates
-        await new Promise(function(r) {
-          requestAnimationFrame(function() { requestAnimationFrame(r); });
-        });
+        await ${TWO_FRAMES};
 
         // 2b. Mapbox scenes: hold this frame until its tiles are in, then let the
         // map draw them before the frame is sampled. setTimeout is wall-clock.
-        if (${this.waitForTiles}) {
-          var polls = 0;
-          while (polls < 400 && !(window.__DEMO && window.__DEMO.mapboxTilesLoaded && window.__DEMO.mapboxTilesLoaded())) {
-            await new Promise(function(r) { setTimeout(r, 25); });
-            polls++;
-          }
-          if (polls > 0) {
-            tileWaits++;
-            await new Promise(function(r) {
-              requestAnimationFrame(function() { requestAnimationFrame(r); });
-            });
-          }
-        }
+        if (${this.waitForTiles} && await ${WAIT_FOR_TILES}) tileWaits++;
 
         // 3. Request a frame from the capture stream
         if (videoTrack.requestFrame) {
@@ -237,21 +240,15 @@ export class StreamRecorder {
    * Stop the MediaRecorder and write the WebM file to disk.
    */
   async stop(page: Page, outputPath: string): Promise<void> {
-    // Stop the recorder and wait for the final dataavailable event
-    await page.evaluate(`new Promise(function(resolve) {
-      var recorder = window.__mediaRecorder;
-      recorder.onstop = function() {
-        // Small delay to ensure the last ondataavailable fires
-        setTimeout(resolve, 500);
-      };
-      recorder.stop();
-    })`)
-
-    // Give a moment for the last chunk transfer to complete
-    await new Promise(r => setTimeout(r, 1000))
+    try {
+      await page.evaluate('window.__finishRecording()')
+    } finally {
+      activeRecorder = null
+    }
 
     // Concatenate all chunks and write to disk
     const webm = Buffer.concat(this.chunks)
+    if (!webm.length) throw new Error('MediaRecorder produced no WebM data')
     writeFileSync(outputPath, webm)
 
     console.log(`  WebM saved: ${outputPath} (${(webm.length / 1024 / 1024).toFixed(1)} MB, ${this.frameCount} frames)`)
@@ -259,7 +256,7 @@ export class StreamRecorder {
     // Clean up browser-side globals
     await page.evaluate(`(function() {
       delete window.__captureStream;
-      delete window.__mediaRecorder;
+      delete window.__finishRecording;
     })()`)
   }
 

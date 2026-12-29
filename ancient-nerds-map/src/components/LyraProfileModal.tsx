@@ -3,8 +3,8 @@
  */
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import { config } from '../config'
-import type { NewsStats } from '../types/news'
+import { useNewsData } from './news/useNewsData'
+import type { NewsChannel, NewsStats } from '../types/news'
 import { discordCtaUrl } from '../constants/brand'
 
 const NFT_URL = 'https://opensea.io/item/ethereum/0xe2bddad5584a0c1929a793161829714ce21dac0d/1'
@@ -20,10 +20,16 @@ interface Props {
 
 export default function LyraProfileModal({ onClose }: Props) {
   const panelRef = useRef<HTMLDivElement>(null)
-  const [stats, setStats] = useState<NewsStats | null>(null)
-  const [discoveryStats, setDiscoveryStats] = useState<{ total_discoveries: number; total_sites_known: number; total_name_variants: number } | null>(null)
-  const [lyraStatus, setLyraStatus] = useState<'online' | 'offline' | 'error'>('offline')
-  const [channels, setChannels] = useState<{ id: string; name: string }[]>([])
+  const { data: stats } = useNewsData<NewsStats>('/news/stats')
+  const { data: discoveryStats } = useNewsData<{
+    total_discoveries: number; total_sites_known: number; total_name_variants: number
+  }>('/contributions/lyra/stats')
+  const { data: heartbeat } = useNewsData<{ status: 'online' | 'offline' | 'error' }>('/news/lyra-status')
+  const channels = useNewsData<NewsChannel[]>('/news/channels', Array.isArray)
+  const channelCount = stats?.total_channels ?? channels.data?.length ?? '—'
+  const statusText = heartbeat?.status === 'online'
+    ? 'Lyra is online — monitoring YouTube archaeology channels and extracting discoveries'
+    : heartbeat?.status === 'offline' ? 'Lyra is offline — pipeline not currently running' : 'Lyra status unavailable'
   const [pos, setPos] = useState({ x: 0, y: 0 })
   const [size, setSize] = useState({ w: DEFAULT_W, h: DEFAULT_H })
   const [ready, setReady] = useState(false)
@@ -42,25 +48,6 @@ export default function LyraProfileModal({ onClose }: Props) {
       y: Math.round(Math.max(20, (window.innerHeight - h) / 2)),
     })
     setReady(true)
-  }, [])
-
-  useEffect(() => {
-    fetch(`${config.api.baseUrl}/news/stats`)
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d) setStats(d) })
-      .catch(() => {})
-    fetch(`${config.api.baseUrl}/news/lyra-status`)
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d) setLyraStatus(d.status) })
-      .catch(() => setLyraStatus('offline'))
-    fetch(`${config.api.baseUrl}/contributions/lyra/stats`)
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d) setDiscoveryStats(d) })
-      .catch(() => {})
-    fetch(`${config.api.baseUrl}/news/channels`)
-      .then(r => r.ok ? r.json() : null)
-      .then(d => { if (d) setChannels(d) })
-      .catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -144,7 +131,7 @@ export default function LyraProfileModal({ onClose }: Props) {
         </div>
       </div>
 
-      <span className={`lyra-poster-led${lyraStatus !== 'online' ? ' offline' : ''}`} title={lyraStatus === 'online' ? 'Lyra is online — monitoring YouTube archaeology channels and extracting discoveries' : 'Lyra is offline — pipeline not currently running'} />
+      <span className={`lyra-poster-led${heartbeat?.status !== 'online' ? ' offline' : ''}`} title={statusText} />
 
       {/* Three-column body */}
       <div className="lyra-poster-body">
@@ -163,27 +150,27 @@ export default function LyraProfileModal({ onClose }: Props) {
           <div className="lyra-poster-status">
             <div className="lyra-poster-status-stats">
               <div className="lyra-poster-status-row">
-                <span className="lyra-poster-status-val">{stats?.total_videos ?? 0}</span>
+                <span className="lyra-poster-status-val">{stats?.total_videos ?? '—'}</span>
                 <span className="lyra-poster-status-label">videos processed</span>
               </div>
               <div className="lyra-poster-status-row">
-                <span className="lyra-poster-status-val">{stats?.total_items ?? 0}</span>
+                <span className="lyra-poster-status-val">{stats?.total_items ?? '—'}</span>
                 <span className="lyra-poster-status-label">headlines extracted</span>
               </div>
               <div className="lyra-poster-status-row">
-                <span className="lyra-poster-status-val">{stats?.total_channels ?? channels.length}</span>
+                <span className="lyra-poster-status-val">{channelCount}</span>
                 <span className="lyra-poster-status-label">channels watched</span>
               </div>
               <div className="lyra-poster-status-row">
-                <span className="lyra-poster-status-val">{(discoveryStats?.total_sites_known ?? 0).toLocaleString()}</span>
+                <span className="lyra-poster-status-val">{discoveryStats?.total_sites_known?.toLocaleString() ?? '—'}</span>
                 <span className="lyra-poster-status-label">sites known</span>
               </div>
               <div className="lyra-poster-status-row">
-                <span className="lyra-poster-status-val">{(discoveryStats?.total_name_variants ?? 0).toLocaleString()}</span>
+                <span className="lyra-poster-status-val">{discoveryStats?.total_name_variants?.toLocaleString() ?? '—'}</span>
                 <span className="lyra-poster-status-label">name variants</span>
               </div>
               <div className="lyra-poster-status-row lyra-poster-status-highlight">
-                <span className="lyra-poster-status-val">{discoveryStats?.total_discoveries ?? 0}</span>
+                <span className="lyra-poster-status-val">{discoveryStats?.total_discoveries ?? '—'}</span>
                 <span className="lyra-poster-status-label">sites discovered</span>
               </div>
               {stats?.rejected && (
@@ -228,7 +215,7 @@ export default function LyraProfileModal({ onClose }: Props) {
               </div>
               <div className="lyra-poster-ability">
                 <span className="lyra-poster-ability-name">24/7 Surveillance</span>
-                <span className="lyra-poster-ability-desc">Monitors {stats?.total_channels ?? channels.length} channels around the clock via RSS</span>
+                <span className="lyra-poster-ability-desc">Monitors {channelCount} channels around the clock via RSS</span>
               </div>
               <div className="lyra-poster-ability">
                 <span className="lyra-poster-ability-name">Conversational AI</span>
@@ -268,7 +255,8 @@ export default function LyraProfileModal({ onClose }: Props) {
         <div className="lyra-poster-right">
           <div className="lyra-poster-section-title">Surveilled Channels</div>
           <div className="lyra-poster-channel-list">
-            {channels.map(ch => (
+            {channels.state === 'failed' && <span role="alert">Channels unavailable.</span>}
+            {channels.data?.map(ch => (
               <a key={ch.name} className="lyra-poster-channel" href={`https://www.youtube.com/channel/${ch.id}`} target="_blank" rel="noopener noreferrer">
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" className="lyra-poster-yt-icon">
                   <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>

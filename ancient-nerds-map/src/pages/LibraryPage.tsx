@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { config } from '../config'
 import { getPeriodColor } from '../data/sites'
 import PageHeader from '../components/layout/PageHeader'
@@ -10,133 +10,118 @@ import '../styles/library.css'
 
 const INITIAL_SHOW = 12
 
+type Load<T> =
+  | { status: 'idle' | 'loading' | 'failed'; data?: undefined }
+  | { status: 'ready'; data: T }
+
 interface PeriodSection {
   meta: LibraryPeriod
-  data: LibraryPeriodData | null
-  loading: boolean
+  content: Load<LibraryPeriodData>
   expanded: boolean
 }
 
+async function libraryData<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(url, { signal })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.json()
+}
+
 export default function LibraryPage() {
-  const [periods, setPeriods] = useState<PeriodSection[]>([])
-  const [stats, setStats] = useState<LibraryStats | null>(null)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [searchResults, setSearchResults] = useState<LibrarySource[] | null>(null)
-  const [searchTotal, setSearchTotal] = useState(0)
-  const [searchLoading, setSearchLoading] = useState(false)
-  const [searchError, setSearchError] = useState(false)
-  const [activeType, setActiveType] = useState<string | null>(null)
+  const [periods, setPeriods] = useState<PeriodSection[] | 'loading' | 'failed'>('loading')
+  const [stats, setStats] = useState<Load<LibraryStats>>({ status: 'loading' })
+  const [{ searchQuery, activeType, debounce }, setFilter] = useState({
+    searchQuery: '', activeType: null as string | null, debounce: false,
+  })
+  const [search, setSearch] = useState<Load<LibrarySearchResponse>>({ status: 'idle' })
+  const isSearchActive = !!(searchQuery.trim() || activeType)
   const [selectedSource, setSelectedSource] = useState<LibrarySource | null>(null)
   const sectionRefs = useRef<Map<string, HTMLDivElement>>(new Map())
-  const searchTimer = useRef<ReturnType<typeof setTimeout>>()
 
-  // Load index + stats on mount
   useEffect(() => {
-    fetch('/data/library/index.json')
-      .then(r => r.ok ? r.json() : [])
-      .then((index: LibraryPeriod[]) => {
-        setPeriods(index.map(meta => ({ meta, data: null, loading: false, expanded: false })))
+    const controller = new AbortController()
+    const { signal } = controller
+    libraryData<LibraryPeriod[]>('/data/library/index.json', signal)
+      .then(index => {
+        if (!signal.aborted) setPeriods(index.map(meta => ({ meta, content: { status: 'idle' }, expanded: false })))
       })
-      .catch(() => {})
+      .catch(() => { if (!signal.aborted) setPeriods('failed') })
 
-    fetch('/data/library/stats.json')
-      .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data) setStats(data) })
-      .catch(() => {})
+    libraryData<LibraryStats>('/data/library/stats.json', signal)
+      .then(data => {
+        if (!data.by_type || !Number.isInteger(data.total_sources) || !Number.isInteger(data.period_count)) {
+          throw new Error('Invalid library statistics')
+        }
+        if (!signal.aborted) setStats({ status: 'ready', data })
+      })
+      .catch(() => { if (!signal.aborted) setStats({ status: 'failed' }) })
+    return () => controller.abort()
   }, [])
 
-  // Lazy-load period data when section scrolls into view
+  // Sections unmount in search mode. Observe the new elements on return.
   useEffect(() => {
+    if (isSearchActive || !Array.isArray(periods)) return
     const observers: IntersectionObserver[] = []
+    const update = (slug: string, content: Load<LibraryPeriodData>) => {
+      setPeriods(prev => Array.isArray(prev)
+        ? prev.map(s => s.meta.slug === slug ? { ...s, content } : s)
+        : prev)
+    }
+    for (const section of periods) {
+      const { slug } = section.meta
+      const el = sectionRefs.current.get(slug)
+      if (!el || section.content.status !== 'idle') continue
 
-    periods.forEach((section, idx) => {
-      const el = sectionRefs.current.get(section.meta.slug)
-      if (!el || section.data || section.loading) return
-
-      const observer = new IntersectionObserver(
-        entries => {
-          if (entries[0].isIntersecting) {
-            observer.disconnect()
-            setPeriods(prev => prev.map((s, i) => i === idx ? { ...s, loading: true } : s))
-            fetch(`/data/library/periods/${section.meta.slug}.json`)
-              .then(r => r.ok ? r.json() : null)
-              .then((data: LibraryPeriodData | null) => {
-                setPeriods(prev => prev.map((s, i) => i === idx ? { ...s, data, loading: false } : s))
-              })
-              .catch(() => {
-                setPeriods(prev => prev.map((s, i) => i === idx ? { ...s, loading: false } : s))
-              })
-          }
-        },
-        { rootMargin: '300px' }
-      )
+      const observer = new IntersectionObserver(entries => {
+        if (!entries[0]?.isIntersecting) return
+        observer.disconnect()
+        update(slug, { status: 'loading' })
+        libraryData<LibraryPeriodData>(`/data/library/periods/${slug}.json`)
+          .then(data => {
+            if (data.slug !== slug || !Array.isArray(data.sources)) throw new Error('Invalid library period')
+            update(slug, { status: 'ready', data })
+          })
+          .catch(() => update(slug, { status: 'failed' }))
+      }, { rootMargin: '300px' })
       observer.observe(el)
       observers.push(observer)
-    })
-
-    return () => observers.forEach(o => o.disconnect())
-  }, [periods])
-
-  // Fetch from search API (used by both text search and type filter)
-  const fetchSearch = useCallback(async (q: string, type: string | null) => {
-    setSearchLoading(true)
-    setSearchError(false)
-    try {
-      const params = new URLSearchParams({ page_size: '50' })
-      if (q) params.set('q', q)
-      if (type) params.set('type', type)
-      const resp = await fetch(`${config.api.baseUrl}/library/search?${params}`)
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-      const data: LibrarySearchResponse = await resp.json()
-      setSearchResults(data.items)
-      setSearchTotal(data.total)
-    } catch {
-      setSearchResults([])
-      setSearchTotal(0)
-      setSearchError(true)
-    } finally {
-      setSearchLoading(false)
     }
-  }, [])
+    return () => observers.forEach(o => o.disconnect())
+  }, [periods, isSearchActive])
 
-  // Search with debounce
-  const handleSearch = useCallback((value: string) => {
-    setSearchQuery(value)
-    if (searchTimer.current) clearTimeout(searchTimer.current)
-
-    if (!value.trim() && !activeType) {
-      setSearchResults(null)
+  // The timer and the request both belong to one query and type filter.
+  useEffect(() => {
+    if (!isSearchActive) {
+      setSearch({ status: 'idle' })
       return
     }
-
-    searchTimer.current = setTimeout(() => fetchSearch(value, activeType), 300)
-  }, [activeType, fetchSearch])
-
-  // Type filter chip toggle
-  const handleTypeFilter = useCallback((type: string) => {
-    const newType = activeType === type ? null : type
-    setActiveType(newType)
-    if (!newType && !searchQuery.trim()) {
-      setSearchResults(null)
-    } else {
-      fetchSearch(searchQuery, newType)
+    const controller = new AbortController()
+    const { signal } = controller
+    const run = async () => {
+      const params = new URLSearchParams({ page_size: '50' })
+      if (searchQuery.trim()) params.set('q', searchQuery.trim())
+      if (activeType) params.set('type', activeType)
+      try {
+        const data = await libraryData<LibrarySearchResponse>(`${config.api.baseUrl}/library/search?${params}`, signal)
+        if (!Array.isArray(data.items) || !Number.isInteger(data.total)) throw new Error('Invalid search response')
+        if (!signal.aborted) setSearch({ status: 'ready', data })
+      } catch {
+        if (!signal.aborted) setSearch({ status: 'failed' })
+      }
     }
-  }, [activeType, searchQuery, fetchSearch])
-
-  const clearSearch = () => {
-    setSearchQuery('')
-    setActiveType(null)
-    setSearchResults(null)
-    setSearchError(false)
-  }
+    setSearch({ status: 'loading' })
+    const timer = debounce ? setTimeout(run, 300) : undefined
+    if (!debounce) void run()
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [searchQuery, activeType, debounce, isSearchActive])
 
   const toggleExpand = (slug: string) => {
-    setPeriods(prev => prev.map(s =>
-      s.meta.slug === slug ? { ...s, expanded: !s.expanded } : s
-    ))
+    setPeriods(prev => Array.isArray(prev)
+      ? prev.map(s => s.meta.slug === slug ? { ...s, expanded: !s.expanded } : s)
+      : prev)
   }
-
-  const isSearchActive = searchResults !== null
 
   return (
     <div className="library-page">
@@ -157,29 +142,32 @@ export default function LibraryPage() {
             className="library-search-input"
             placeholder="Search sources..."
             value={searchQuery}
-            onChange={e => handleSearch(e.target.value)}
+            onChange={e => setFilter({ searchQuery: e.target.value, activeType, debounce: true })}
           />
           {searchQuery && (
-            <button className="library-search-clear" onClick={clearSearch}>&times;</button>
+            <button className="library-search-clear" onClick={() => setFilter({ searchQuery: '', activeType: null, debounce: false })}>&times;</button>
           )}
         </div>
 
         {/* Stats + filter chips — single row on desktop */}
         <div className="library-toolbar">
-          {stats && !isSearchActive && (
+          {stats.data && !isSearchActive && (
             <span className="library-stats-bar">
-              {stats.total_sources.toLocaleString()} sources across {stats.period_count} periods in {Object.keys(stats.by_type).length} categories
+              {stats.data.total_sources.toLocaleString()} sources across {stats.data.period_count} periods in {Object.keys(stats.data.by_type).length} categories
             </span>
+          )}
+          {stats.status === 'failed' && !isSearchActive && (
+            <span className="library-stats-bar">Statistics unavailable.</span>
           )}
           <div className="library-filter-chips">
             {['story', 'journal', 'research', 'site'].map(type => (
               <button
                 key={type}
                 className={`library-filter-chip${activeType === type ? ' active' : ''}`}
-                onClick={() => handleTypeFilter(type)}
+                onClick={() => setFilter({ searchQuery, activeType: activeType === type ? null : type, debounce: false })}
               >
                 {type === 'story' ? 'Stories' : type === 'journal' ? 'Journals' : type === 'research' ? 'Research' : 'Sites'}
-                {stats && <span className="library-filter-chip-count">{stats.by_type[type] || 0}</span>}
+                {stats.data && <span className="library-filter-chip-count">{stats.data.by_type[type] ?? 0}</span>}
               </button>
             ))}
           </div>
@@ -188,53 +176,62 @@ export default function LibraryPage() {
         {/* Search results mode */}
         {isSearchActive && (
           <div className="library-search-results">
-            <div className="library-stats-bar">
-              {searchLoading ? 'Searching...' : `${searchTotal.toLocaleString()} results${searchQuery ? ` for "${searchQuery}"` : ''}${activeType ? ` in ${activeType}` : ''}`}
-            </div>
-            <div className="library-card-grid">
-              {searchResults?.map(source => (
-                <LibraryCard key={source.id} source={source} onClick={() => setSelectedSource(source)} />
-              ))}
-            </div>
-            {!searchLoading && searchResults?.length === 0 && !searchError && (
-              <div className="library-empty">No sources found.</div>
+            {search.status === 'loading' && <div className="library-stats-bar">Searching...</div>}
+            {search.data && (
+              <>
+                <div className="library-stats-bar">
+                  {search.data.total.toLocaleString()} results{searchQuery && ` for "${searchQuery}"`}{activeType && ` in ${activeType}`}
+                </div>
+                <div className="library-card-grid">
+                  {search.data.items.map(source => (
+                    <LibraryCard key={source.id} source={source} onClick={() => setSelectedSource(source)} />
+                  ))}
+                </div>
+                {search.data.items.length === 0 && <div className="library-empty">No sources found.</div>}
+              </>
             )}
-            {searchError && (
+            {search.status === 'failed' && (
               <div className="library-empty">Search unavailable. Try browsing by period instead.</div>
             )}
           </div>
         )}
 
         {/* Browse mode — period sections */}
-        {!isSearchActive && periods.map(section => (
+        {!isSearchActive && Array.isArray(periods) && periods.map(section => (
           <div
             key={section.meta.slug}
             className="library-period-section"
-            ref={el => { if (el) sectionRefs.current.set(section.meta.slug, el) }}
+            ref={el => {
+              if (el) sectionRefs.current.set(section.meta.slug, el)
+              else sectionRefs.current.delete(section.meta.slug)
+            }}
           >
             <div className="library-period-header" style={{ borderBottomColor: getPeriodColor(section.meta.period) + '40' }}>
               <h2 className="library-period-title" style={{ color: getPeriodColor(section.meta.period) }}>{section.meta.period}</h2>
               <span className="library-period-count">{section.meta.count} sources</span>
             </div>
 
-            {section.loading && (
+            {section.content.status === 'failed' && (
+              <div className="library-empty">Sources for this period are unavailable.</div>
+            )}
+            {section.content.status === 'loading' && (
               <div className="library-loading">Loading...</div>
             )}
 
-            {section.data && (
+            {section.content.data && (
               <>
                 <div className="library-card-grid">
-                  {(section.expanded ? section.data.sources : section.data.sources.slice(0, INITIAL_SHOW))
+                  {(section.expanded ? section.content.data.sources : section.content.data.sources.slice(0, INITIAL_SHOW))
                     .map(source => (
                       <LibraryCard key={source.id} source={source} onClick={() => setSelectedSource(source)} />
                     ))
                   }
                 </div>
-                {section.data.sources.length > INITIAL_SHOW && (
+                {section.content.data.sources.length > INITIAL_SHOW && (
                   <button className="library-show-more" onClick={() => toggleExpand(section.meta.slug)}>
                     {section.expanded
                       ? 'Show less'
-                      : `Show all ${section.data.sources.length} sources`
+                      : `Show all ${section.content.data.sources.length} sources`
                     }
                   </button>
                 )}
@@ -243,8 +240,12 @@ export default function LibraryPage() {
           </div>
         ))}
 
-        {!isSearchActive && periods.length === 0 && (
-          <div className="library-empty">No library data available yet. Run the pipeline to populate.</div>
+        {!isSearchActive && periods === 'loading' && <div className="library-loading">Loading...</div>}
+        {!isSearchActive && periods === 'failed' && (
+          <div className="library-empty">Library index unavailable. Try searching for a source.</div>
+        )}
+        {!isSearchActive && Array.isArray(periods) && periods.length === 0 && (
+          <div className="library-empty">No library data available yet.</div>
         )}
       </div>
 

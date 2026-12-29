@@ -20,7 +20,7 @@ const path = require('path');
  * @param {number} numPoints - Number of points to interpolate
  * @returns {Array<[number, number]>} Array of [lon, lat] coordinates
  */
-function interpolateGreatCircle(lon1, lat1, lon2, lat2, numPoints = 50) {
+function interpolateGreatCircle(lon1, lat1, lon2, lat2, numPoints) {
   const points = [];
   const toRad = Math.PI / 180;
   const toDeg = 180 / Math.PI;
@@ -78,7 +78,7 @@ function interpolateGreatCircle(lon1, lat1, lon2, lat2, numPoints = 50) {
  * @param {number} pointsPerSegment - Points to interpolate per segment
  * @returns {Array<[number, number]>} Interpolated coordinates
  */
-function processLineString(coordinates, pointsPerSegment = 50) {
+function processLineString(coordinates, pointsPerSegment) {
   if (coordinates.length < 2) return coordinates;
 
   const result = [];
@@ -108,7 +108,7 @@ function processLineString(coordinates, pointsPerSegment = 50) {
  * @param {number} pointsPerSegment - Points to interpolate per segment
  * @returns {Array<Array<[number, number]>>} Interpolated coordinates
  */
-function processMultiLineString(multiCoordinates, pointsPerSegment = 50) {
+function processMultiLineString(multiCoordinates, pointsPerSegment) {
   return multiCoordinates.map(coords => processLineString(coords, pointsPerSegment));
 }
 
@@ -160,26 +160,17 @@ function processGeoJSON(inputPath, outputPath, pointsPerSegment = 50) {
   console.log(`  Written to: ${outputPath}\n`);
 }
 
-// Main execution
+// This tool interpolates raw waypoints in place. Never point it at the repo-root
+// public/data/layers files: those are already interpolated.
 const layersDir = path.join(__dirname, '..', 'public', 'data', 'layers');
-
-// Process ley lines
-const leyLinesInput = path.join(layersDir, 'ley_lines.geojson');
-const leyLinesOutput = path.join(layersDir, 'ley_lines.geojson');
-
-// Process trade routes
-const tradeRoutesInput = path.join(layersDir, 'trade_routes.geojson');
-const tradeRoutesOutput = path.join(layersDir, 'trade_routes.geojson');
+const inputs = ['ley_lines.geojson', 'trade_routes.geojson']
+  .map(name => path.join(layersDir, name))
+  .filter(file => fs.existsSync(file));
 
 console.log('Great Circle GeoJSON Generator\n');
 console.log('================================\n');
 
-if (fs.existsSync(leyLinesInput)) {
-  processGeoJSON(leyLinesInput, leyLinesOutput, 50);
-}
-
-if (fs.existsSync(tradeRoutesInput)) {
-  processGeoJSON(tradeRoutesInput, tradeRoutesOutput, 50);
-}
+if (!inputs.length) throw new Error(`No input layers with raw waypoints in ${layersDir}`);
+for (const file of inputs) processGeoJSON(file, file);
 
 console.log('Done!');

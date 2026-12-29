@@ -6,6 +6,7 @@
 
 import { useMemo } from 'react'
 import type { NewsStats } from '../../types/news'
+import { timeAgo } from '../../utils/formatters'
 import './news-ticker.css'
 
 interface NewsTickerProps {
@@ -14,18 +15,8 @@ interface NewsTickerProps {
 }
 
 function formatHours(h: number): string {
-  if (h >= 24) return `${Math.round(h / 24)}d ${Math.round(h % 24)}h`
-  return `${Math.round(h)}h`
-}
-
-function formatRelative(dateStr: string | null): string {
-  if (!dateStr) return 'N/A'
-  const diff = Date.now() - new Date(dateStr).getTime()
-  const mins = Math.floor(diff / 60000)
-  if (mins < 60) return `${mins}m ago`
-  const hrs = Math.floor(mins / 60)
-  if (hrs < 24) return `${hrs}h ago`
-  return `${Math.floor(hrs / 24)}d ago`
+  const hours = Math.round(h)
+  return hours >= 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h` : `${hours}h`
 }
 
 export default function NewsTicker({ stats, totalDisplayed }: NewsTickerProps) {
@@ -37,7 +28,7 @@ export default function NewsTicker({ stats, totalDisplayed }: NewsTickerProps) {
     parts.push(`${stats.total_channels} channels monitored`)
     parts.push(`${formatHours(stats.total_duration_hours)} of footage analyzed`)
     if (stats.latest_item_date) {
-      parts.push(`latest: ${formatRelative(stats.latest_item_date)}`)
+      parts.push(`latest: ${timeAgo(stats.latest_item_date)}`)
     }
     if (stats.rejected) {
       const total = stats.rejected.low_significance + stats.rejected.duplicate + stats.rejected.verified_rejected

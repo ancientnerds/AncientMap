@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { GEO } from '../config/globeConstants'
+import { latLngToCartesian } from './geoMath'
 
 /**
  * Geo utilities for globe calculations
@@ -13,13 +15,7 @@ import * as THREE from 'three'
  * @param radius Sphere radius (default 1.003 for globe surface)
  */
 export function latLngToPosition(lng: number, lat: number, radius: number = 1.003): THREE.Vector3 {
-  const phi = (90 - lat) * Math.PI / 180
-  const theta = (lng + 180) * Math.PI / 180
-  return new THREE.Vector3(
-    -radius * Math.sin(phi) * Math.cos(theta),
-    radius * Math.cos(phi),
-    radius * Math.sin(phi) * Math.sin(theta)
-  )
+  return latLngToCartesian(lat, lng, radius)
 }
 
 /**
@@ -55,8 +51,7 @@ export function generateSphereCircle(
   segments: number = 64,
   sphereRadius: number = 1.003
 ): THREE.Vector3[] {
-  const earthRadiusKm = 6371
-  const angularRadius = radiusKm / earthRadiusKm
+  const angularRadius = radiusKm / GEO.EARTH_RADIUS_KM
   const centerLatRad = centerLat * Math.PI / 180
   const centerLngRad = centerLng * Math.PI / 180
 

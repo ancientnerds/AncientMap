@@ -7,7 +7,7 @@ import type { SiteData } from '../data/sites'
 import { SitePopupOverlay } from '../components/SitePopupOverlay'
 import PageHeader from '../components/layout/PageHeader'
 import { getCountryFlatFlagUrl } from '../utils/countryFlags'
-import { exportCSV, exportJSON, exportGeoJSON, parseCSV, parseJSON, parseGeoJSON } from '../utils/exportFormats'
+import { exportCSV, exportJSON, exportGeoJSON, hasUploadChanges, parseCSV, parseJSON, parseGeoJSON, previewUpload, uploadMetadata } from '../utils/exportFormats'
 import type { ParsedSite } from '../utils/exportFormats'
 import { MetadataBadge } from '../components/metadata/MetadataBadge'
 import { CopyButton } from '../components/metadata/CopyButton'
@@ -57,6 +57,26 @@ interface SnapshotEntry {
 
 interface FieldChange { from: string; to: string }
 interface ChangedSite { id: string; n: string; fields: Record<string, FieldChange> }
+interface QdrantCollection { pg_count: number; qdrant_count: number; delta: number | null; note?: string }
+
+// For chunked collections only an entirely empty index establishes a shortfall.
+function collectionDelta(collection: QdrantCollection): number | null {
+  if (!collection.note) return collection.delta
+  return collection.qdrant_count === 0 ? collection.pg_count : 0
+}
+
+function vectorSummary(collections: QdrantCollection[]) {
+  let missing = 0
+  let extra = 0
+  for (const collection of collections) {
+    const delta = collectionDelta(collection)
+    if (delta == null) return { state: 'offline', label: 'unavailable' }
+    if (delta > 0) missing += delta
+    if (delta < 0) extra -= delta
+  }
+  if (!missing && !extra) return { state: 'ok', label: 'OK' }
+  return { state: 'stale', label: [missing && `-${missing}`, extra && `+${extra}`].filter(Boolean).join(' / ') }
+}
 interface DiffSummary {
   added: number; removed: number; changed: number
   fields: Record<string, number>
@@ -71,13 +91,33 @@ interface DiffResponse {
 }
 
 interface PendingEdit {
-  siteId: string
-  siteName: string
-  changes: Record<string, { old: string; new: string }>
-  fullUpdate: {
-    id: string; title: string; description?: string; category: string
-    period: string; coordinates: [number, number]; sourceUrl?: string; country?: string
-  }
+  original: AuditSite
+  edited: AuditSite
+  changes: ReturnType<typeof editChanges>
+}
+
+type EditValue = string | null | [number, number]
+
+// The review and the write use the same fields. Unchanged values can come
+// from an older snapshot, so only reviewed differences belong in the request.
+const EDIT_FIELDS = {
+  title: { label: 'Name', read: site => site.n },
+  category: { label: 'Type', read: site => site.t ?? '' },
+  period: { label: 'Period', read: site => resolvePeriod(site.pn, site.p) },
+  description: { label: 'Description', read: site => site.d || null },
+  coordinates: { label: 'Coords', read: site => [site.lo, site.la] },
+  sourceUrl: { label: 'Source URL', read: site => site.u || null },
+  country: { label: 'Country', read: site => site.c || null },
+} satisfies Record<string, { label: string; read: (site: AuditSite) => EditValue }>
+
+function editChanges(original: AuditSite, edited: AuditSite) {
+  const display = (value: EditValue) => Array.isArray(value) ? `${value[1]}, ${value[0]}` : value ?? ''
+  return Object.entries(EDIT_FIELDS).flatMap(([field, { label, read }]) => {
+    const oldVal = display(read(original))
+    const value = read(edited)
+    const newVal = display(value)
+    return oldVal === newVal ? [] : [{ field, label, oldVal, newVal, value }]
+  })
 }
 
 function hasPeriodIssue(s: AuditSite) { return !s.pn && s.p == null }
@@ -221,17 +261,48 @@ function useScrollArrows() {
   return { ref, canLeft: left, canRight: right, scroll }
 }
 
+async function requireAuditSuccess(response: Response) {
+  if (response.ok) return
+  const error = await response.json().catch(() => null)
+  const detail = error?.detail
+  const message = Array.isArray(detail)
+    ? detail.map(issue => issue?.msg).filter(Boolean).join(', ')
+    : typeof detail === 'string' ? detail : detail?.message
+  throw new Error(message || `HTTP ${response.status}`)
+}
+
+async function createAuditSnapshot(token: string, description: string) {
+  const res = await fetch(
+    `${config.api.baseUrl}/sites/snapshots/create?description=${encodeURIComponent(description)}`,
+    {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${token}` },
+    }
+  )
+  await requireAuditSuccess(res)
+  const data = await res.json()
+  if (!data.snapshot_id || !Number.isInteger(data.row_count)) {
+    throw new Error('Snapshot not confirmed. Check the undo history before trying again.')
+  }
+  return data
+}
+
+function SnapshotType({ type }: { type: string }) {
+  return <span className={`db-snapshot-type db-snapshot-type-${type || 'unknown'}`}>{type?.toUpperCase() || '—'}</span>
+}
+
 // ─── Main component ──────────────────────────────────────────────────────────
 export default function DbAuditPage() {
   const { user, token } = useAuth()
   const isFounder = !!user?.is_founder
 
-  const [sites, setSites] = useState<AuditSite[]>([])
+  const [storedSites, setSites] = useState<AuditSite[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   // Hero image status
-  const [heroStatus, setHeroStatus] = useState<Record<string, { path: string; original_url: string; attribution_url: string }>>({})
+  type HeroStatus = Record<string, { path: string; original_url: string; attribution_url: string }>
+  const [heroStatus, setHeroStatus] = useState<{ complete: boolean; images: HeroStatus }>({ complete: false, images: {} })
   const [heroPopup, setHeroPopup] = useState<{ siteId: string; rect: DOMRect } | null>(null)
   const [heroImageUrl, setHeroImageUrl] = useState('')
   const [heroAttrUrl, setHeroAttrUrl] = useState('')
@@ -276,25 +347,46 @@ export default function DbAuditPage() {
   const [sourceFilter, setSourceFilter] = useState('all')
 
   // Version snapshots (per-source)
-  const [snapshots, setSnapshots] = useState<SnapshotEntry[]>([])
+  const [manifest, setSnapshots] = useState<SnapshotEntry[] | null>()
+  const snapshots = manifest ?? []
   const [sourceVersions, setSourceVersions] = useState<Record<string, string>>({
     ancient_nerds: 'latest', lyra: 'latest', ancient_nerds_community: 'latest',
   })
-  const [activePins, setActivePins] = useState<Record<string, string | null>>({})
+  const [activePins, setActivePins] = useState<Record<string, string> | null>()
+  const publicPin = activePins?.[sourceFilter]
   const [pinLoading, setPinLoading] = useState<string | null>(null)
 
   // DB Snapshots (from API)
-  const [dbSnapshots, setDbSnapshots] = useState<{ id: string; created_at: string; created_by: string; description: string; snapshot_type: string; row_count: number; source_id: string | null; site_names: string[] }[]>([])
+  const [dbSnapshots, setDbSnapshots] = useState<{ id: string; created_at: string; created_by: string; description: string; snapshot_type: string; row_count: number; source_id: string | null; site_names: string[] }[] | null>()
+  const [historyRevision, setHistoryRevision] = useState(0)
 
   // Snapshot preview (undo diff)
   interface SnapshotFieldDiff { field: string; current: string | null; restore_to: string | null }
   interface SnapshotSitePreview { site_id: string; name: string; status: 'changed' | 'unchanged' | 'deleted'; fields: SnapshotFieldDiff[] }
-  interface SnapshotPreview { snapshot_id: string; created_at: string; created_by: string; description: string; snapshot_type: string; row_count: number; sites: SnapshotSitePreview[]; changed_count: number; unchanged_count: number; deleted_count: number }
+  interface SnapshotPreview {
+    snapshot_id: string
+    created_at: string
+    created_by: string
+    description: string
+    snapshot_type: string
+    source_id: string | null
+    row_count: number
+    sites: SnapshotSitePreview[]
+    changed_count: number
+    unchanged_count: number
+    deleted_count: number
+    remove_sites?: Pick<SnapshotSitePreview, 'site_id' | 'name'>[]
+  }
   const [snapshotPreview, setSnapshotPreview] = useState<SnapshotPreview | null>(null)
   const [snapshotPreviewLoading, setSnapshotPreviewLoading] = useState(false)
+  const restoreCount = snapshotPreview && snapshotPreview.changed_count + snapshotPreview.deleted_count
+  const removeCount = snapshotPreview?.remove_sites?.length
 
   // Pending edits (edit session)
   const [pendingEdits, setPendingEdits] = useState<Map<string, PendingEdit>>(new Map())
+  const sites = useMemo(() => pendingEdits.size
+    ? storedSites.map(site => pendingEdits.get(site.id)?.edited ?? site)
+    : storedSites, [storedSites, pendingEdits])
   const [showReviewModal, setShowReviewModal] = useState(false)
   const [committing, setCommitting] = useState(false)
 
@@ -314,6 +406,8 @@ export default function DbAuditPage() {
   const [uploadMarkAudited, setUploadMarkAudited] = useState(false)
   const [uploadCreateSnapshot, setUploadCreateSnapshot] = useState(true)
   const [uploadFieldFilter, setUploadFieldFilter] = useState<string | null>(null)
+  const uploadReader = useRef<FileReader | null>(null)
+  useEffect(() => () => { uploadReader.current?.abort() }, [])
 
   const [creatingSnapshot, setCreatingSnapshot] = useState(false)
 
@@ -331,12 +425,16 @@ export default function DbAuditPage() {
   }, [])
 
   // Qdrant sync
-  interface QdrantCollection { pg_count: number; qdrant_count: number; delta: number | null; note?: string }
   interface QdrantReindex { running: boolean; started_at: string | null; collection: string | null; last_completed_at: string | null; last_duration_seconds: number | null; last_result: string | null }
   interface QdrantEmpires { empire_count: number; boundary_count: number }
   interface QdrantAutoReindex { enabled: boolean; next_run_utc: string | null }
   interface QdrantStatus { qdrant_available: boolean; collections: { sites: QdrantCollection; news: QdrantCollection; transcripts: QdrantCollection; articles: QdrantCollection; empires: QdrantCollection; research: QdrantCollection }; empires: QdrantEmpires; reindex: QdrantReindex; auto_reindex?: QdrantAutoReindex }
-  const [qdrantStatus, setQdrantStatus] = useState<QdrantStatus | null>(null)
+  const [qdrantStatus, setQdrantStatus] = useState<QdrantStatus | null>()
+  const qdrantSummary = qdrantStatus?.reindex.running
+    ? { state: 'indexing', label: 'indexing...' }
+    : qdrantStatus?.qdrant_available
+      ? vectorSummary(Object.values(qdrantStatus.collections))
+      : { state: 'offline', label: 'offline' }
   const qdrantDisplayNames: Record<string, string> = {
     sites: 'Sites',
     news: 'Stories',
@@ -364,32 +462,40 @@ export default function DbAuditPage() {
   const statsScroll = useScrollArrows()
 
   // Refresh file snapshot manifest
+  const manifestRequest = useRef<AbortController>()
   const refreshFileSnapshots = useCallback(async () => {
+    manifestRequest.current?.abort()
+    const request = manifestRequest.current = new AbortController()
     try {
-      const res = await fetch(`${config.api.baseUrl}/snapshots/?${CACHE_BUSTER}`)
-      if (res.ok) {
-        const data = await res.json()
-        setSnapshots(data.snapshots || [])
-      }
+      const res = await fetch(`${config.api.baseUrl}/snapshots/?${CACHE_BUSTER}`, { signal: request.signal })
+      await requireAuditSuccess(res)
+      const data = await res.json()
+      if (!request.signal.aborted) setSnapshots(Array.isArray(data.snapshots) ? data.snapshots : null)
     } catch {
-      // Snapshots are optional
+      if (!request.signal.aborted) setSnapshots(null)
     }
   }, [])
 
   // Fetch DB snapshots (undo history). Declared before any action that
   // creates a snapshot so those actions can refresh the listing.
-  const refreshDbSnapshots = useCallback(async () => {
-    try {
-      const url = sourceFilter !== 'all'
-        ? `${config.api.baseUrl}/sites/snapshots?source_id=${sourceFilter}&${CACHE_BUSTER}`
-        : `${config.api.baseUrl}/sites/snapshots?${CACHE_BUSTER}`
-      const res = await fetch(url)
-      if (res.ok) {
+  const refreshDbSnapshots = useCallback(() => setHistoryRevision(n => n + 1), [])
+  useEffect(() => {
+    setDbSnapshots(undefined)
+    if (!isFounder) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const url = sourceFilter !== 'all'
+      ? `${config.api.baseUrl}/sites/snapshots?source_id=${sourceFilter}&${CACHE_BUSTER}`
+      : `${config.api.baseUrl}/sites/snapshots?${CACHE_BUSTER}`
+    fetch(url, { signal })
+      .then(async res => {
+        await requireAuditSuccess(res)
         const data = await res.json()
-        setDbSnapshots(data.snapshots || [])
-      }
-    } catch { /* optional */ }
-  }, [sourceFilter])
+        if (!signal.aborted) setDbSnapshots(Array.isArray(data.snapshots) ? data.snapshots : null)
+      })
+      .catch(() => { if (!signal.aborted) setDbSnapshots(null) })
+    return () => controller.abort()
+  }, [isFounder, historyRevision, sourceFilter])
 
   // Creates one unified snapshot (DB record for rollback + file for audit
   // page date-pin UI). Hits POST /sites/snapshots/create with no source_id.
@@ -398,20 +504,10 @@ export default function DbAuditPage() {
     setCreatingSnapshot(true)
     try {
       const description = `Manual snapshot ${new Date().toISOString()}`
-      const res = await fetch(
-        `${config.api.baseUrl}/sites/snapshots/create?description=${encodeURIComponent(description)}`,
-        {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}` },
-        }
-      )
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}))
-        throw new Error(data.detail || `HTTP ${res.status}`)
-      }
-      const data: { snapshot_id?: string; row_count?: number } = await res.json().catch(() => ({}))
-      showToast(`Snapshot created (${data.row_count ?? 0} sites)`)
-      await Promise.all([refreshFileSnapshots(), refreshDbSnapshots()])
+      const data = await createAuditSnapshot(token, description)
+      showToast(`Snapshot created (${data.row_count} sites)`)
+      refreshDbSnapshots()
+      await refreshFileSnapshots()
     } catch (e: unknown) {
       alert(e instanceof Error ? e.message : 'Failed to create snapshot')
     } finally {
@@ -421,33 +517,38 @@ export default function DbAuditPage() {
 
   // Fetch snapshot manifest + active pins on mount
   useEffect(() => {
-    (async () => {
-      await refreshFileSnapshots()
-      try {
-        const res = await fetch(`${config.api.baseUrl}/snapshots/pins?${CACHE_BUSTER}`)
-        if (res.ok) {
-          const data = await res.json()
-          const pins: Record<string, string | null> = {}
-          for (const [sid, info] of Object.entries(data.pins || {})) {
-            pins[sid] = (info as { snapshot_date: string }).snapshot_date
-          }
-          setActivePins(pins)
+    const controller = new AbortController()
+    const { signal } = controller
+    void refreshFileSnapshots()
+    fetch(`${config.api.baseUrl}/snapshots/pins?${CACHE_BUSTER}`, { signal })
+      .then(async res => {
+        await requireAuditSuccess(res)
+        const data: { pins: Record<string, { snapshot_date: string }> } = await res.json()
+        const pins: Record<string, string> = {}
+        for (const [sid, info] of Object.entries(data.pins)) {
+          if (!info.snapshot_date) throw new Error('Invalid public pin')
+          pins[sid] = info.snapshot_date
         }
-      } catch {
-        // Pins are optional
-      }
-    })()
+        if (!signal.aborted) setActivePins(pins)
+      })
+      .catch(() => { if (!signal.aborted) setActivePins(null) })
+    return () => {
+      controller.abort()
+      manifestRequest.current?.abort()
+    }
   }, [refreshFileSnapshots])
-
-  useEffect(() => { refreshDbSnapshots() }, [refreshDbSnapshots])
 
   // Fetch hero image status
   useEffect(() => {
     (async () => {
       try {
         const res = await fetch(`${config.api.baseUrl}/wiki-images/hero-status?${CACHE_BUSTER}`)
-        if (res.ok) setHeroStatus(await res.json())
-      } catch { /* hero status is optional */ }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const images: HeroStatus = await res.json()
+        setHeroStatus(prev => ({ complete: true, images: { ...images, ...prev.images } }))
+      } catch (error) {
+        console.warn('Hero status unavailable:', error)
+      }
     })()
   }, [])
 
@@ -467,7 +568,9 @@ export default function DbAuditPage() {
   // Fetch sites (per-source: live or from snapshot)
   const hasFetched = useRef(false)
   useEffect(() => {
-    (async () => {
+    const controller = new AbortController()
+    const { signal } = controller
+    void (async () => {
       // Only show full-page spinner on initial load, not on snapshot switches
       if (!hasFetched.current) setLoading(true)
       setError('')
@@ -485,29 +588,32 @@ export default function DbAuditPage() {
           if (ver === 'latest') {
             // Fetch live from API
             const params = sources.map(s => `source=${s}`).join('&')
-            const res = await fetch(`${config.api.baseUrl}/sites/all?${params}&limit=100000&${CACHE_BUSTER}`)
+            const res = await fetch(`${config.api.baseUrl}/sites/all?${params}&limit=100000&${CACHE_BUSTER}`, { signal })
             if (!res.ok) throw new Error(`HTTP ${res.status}`)
             const data = await res.json()
-            allSites.push(...(data.sites || []))
+            allSites.push(...data.sites)
           } else {
             // Fetch from snapshot, filter by source
-            const res = await fetch(`${config.api.baseUrl}/snapshots/${ver}.json`)
+            const res = await fetch(`${config.api.baseUrl}/snapshots/${ver}.json`, { signal })
             if (!res.ok) throw new Error(`HTTP ${res.status}`)
             const data = await res.json()
-            const snapSites = (data.sites || []) as AuditSite[]
+            const snapSites: AuditSite[] = data.sites
             const sourceSet = new Set(sources)
             allSites.push(...snapSites.filter(s => sourceSet.has(s.s)))
           }
         }
 
-        setSites(allSites)
+        if (!signal.aborted) setSites(allSites)
       } catch (e: unknown) {
-        setError(e instanceof Error ? e.message : 'Failed to load sites')
+        if (!signal.aborted) setError(e instanceof Error ? e.message : 'Failed to load sites')
       } finally {
-        if (!hasFetched.current) setLoading(false)
-        hasFetched.current = true
+        if (!signal.aborted) {
+          if (!hasFetched.current) setLoading(false)
+          hasFetched.current = true
+        }
       }
     })()
+    return () => controller.abort()
   }, [sourceVersions])
 
   // Poll for live updates every 30s (only sources set to 'latest')
@@ -517,13 +623,15 @@ export default function DbAuditPage() {
       .map(([sid]) => sid)
     if (liveSources.length === 0) return
 
+    const controller = new AbortController()
     const interval = setInterval(async () => {
       try {
         const params = liveSources.map(s => `source=${s}`).join('&')
-        const res = await fetch(`${config.api.baseUrl}/sites/all?${params}&limit=100000&${CACHE_BUSTER}`)
+        const res = await fetch(`${config.api.baseUrl}/sites/all?${params}&limit=100000&${CACHE_BUSTER}`, { signal: controller.signal })
         if (!res.ok) return
         const data = await res.json()
-        const freshLive: AuditSite[] = data.sites || []
+        if (controller.signal.aborted || !Array.isArray(data.sites)) return
+        const freshLive: AuditSite[] = data.sites
         // Replace only live-source sites, keep snapshot-sourced sites intact
         const liveSet = new Set(liveSources)
         setSites(prev => {
@@ -537,22 +645,33 @@ export default function DbAuditPage() {
         })
       } catch { /* silent — next poll will retry */ }
     }, 30_000)
-    return () => clearInterval(interval)
+    return () => { controller.abort(); clearInterval(interval) }
   }, [sourceVersions])
 
   // ─── Qdrant sync widget ─────────────────────────────────────────────────────
+  const statusRequest = useRef<AbortController>()
   const refreshQdrantStatus = useCallback(async () => {
+    statusRequest.current?.abort()
+    const request = statusRequest.current = new AbortController()
     try {
-      const res = await fetch(`${config.api.baseUrl}/vector-sync/status`)
-      if (res.ok) setQdrantStatus(await res.json())
-    } catch { /* Qdrant status is optional */ }
+      const res = await fetch(`${config.api.baseUrl}/vector-sync/status`, { signal: request.signal })
+      await requireAuditSuccess(res)
+      const data = await res.json()
+      if (!request.signal.aborted) setQdrantStatus(data?.collections && data.reindex ? data : null)
+    } catch {
+      if (!request.signal.aborted) setQdrantStatus(null)
+    }
   }, [])
 
+  const reindexRunning = !!qdrantStatus?.reindex.running
   useEffect(() => {
     refreshQdrantStatus()
-    const interval = setInterval(refreshQdrantStatus, qdrantStatus?.reindex.running ? 5_000 : 30_000)
-    return () => clearInterval(interval)
-  }, [refreshQdrantStatus, qdrantStatus?.reindex.running])
+    const interval = setInterval(refreshQdrantStatus, reindexRunning ? 5_000 : 30_000)
+    return () => {
+      clearInterval(interval)
+      statusRequest.current?.abort()
+    }
+  }, [refreshQdrantStatus, reindexRunning])
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -703,56 +822,27 @@ export default function DbAuditPage() {
     else setEditValue(site.c || '')
   }, [])
 
+  // Inline and modal edits share one baseline, including when a field is reverted.
+  const queueEdit = useCallback((site: AuditSite, edited: AuditSite) => {
+    setPendingEdits(prev => {
+      const original = prev.get(site.id)?.original ?? site
+      const changes = editChanges(original, edited)
+      const next = new Map(prev)
+      if (changes.length) next.set(site.id, { original, edited, changes })
+      else next.delete(site.id)
+      return next
+    })
+  }, [])
+
   const commitInlineEdit = useCallback(() => {
     if (!editingCell) return
     const site = sites.find(s => s.id === editingCell.id)
-    if (!site) return
-
-    const { field } = editingCell
-    const newType = field === 'type' ? editValue : (site.t || 'Unknown')
-    const newPeriod = field === 'period' ? editValue : resolvePeriod(site.pn, site.p)
-
-    // Build change record
-    const changes: Record<string, { old: string; new: string }> = {}
-    if (field === 'type') changes['Type'] = { old: site.t || 'Unknown', new: editValue }
-    else if (field === 'period') changes['Period'] = { old: resolvePeriod(site.pn, site.p), new: editValue }
-    else changes['Country'] = { old: site.c || '', new: editValue }
-
-    // Merge with existing pending edit for this site
-    const existing = pendingEdits.get(site.id)
-    const merged = existing ? { ...existing.changes, ...changes } : changes
-
-    const newCountry = field === 'country' ? editValue : (site.c || '')
-
-    const edit: PendingEdit = {
-      siteId: site.id,
-      siteName: site.n,
-      changes: merged,
-      fullUpdate: {
-        id: site.id,
-        title: site.n,
-        description: site.d,
-        category: newType,
-        period: newPeriod,
-        coordinates: [site.lo, site.la],
-        sourceUrl: site.u,
-        country: newCountry,
-      },
+    if (site) {
+      const field = { type: 't', period: 'pn', country: 'c' }[editingCell.field]
+      queueEdit(site, { ...site, [field]: editValue })
     }
-
-    setPendingEdits(prev => new Map(prev).set(site.id, edit))
-
-    // Update local state optimistically
-    setSites(prev => prev.map(s => {
-      if (s.id !== site.id) return s
-      const updated = { ...s }
-      if (field === 'type') updated.t = editValue
-      else if (field === 'period') updated.pn = editValue
-      else updated.c = editValue
-      return updated
-    }))
     setEditingCell(null)
-  }, [editingCell, editValue, sites, pendingEdits])
+  }, [editingCell, editValue, sites, queueEdit])
 
   const cancelInlineEdit = useCallback(() => setEditingCell(null), [])
 
@@ -770,10 +860,7 @@ export default function DbAuditPage() {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` },
       })
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}))
-        throw new Error(data.detail || `HTTP ${res.status}`)
-      }
+      await requireAuditSuccess(res)
       showToast(`Deleted "${site.n}"`)
       setSourceVersions(v => ({ ...v }))
     } catch (e: unknown) {
@@ -782,58 +869,21 @@ export default function DbAuditPage() {
   }, [token, showToast])
 
   const saveModal = useCallback(() => {
-    if (!editModalSite || !modalFormValues) return
-    const coords = modalFormValues.validCoords
-    const lat = coords ? coords[1] : editModalSite.la
-    const lon = coords ? coords[0] : editModalSite.lo
-
-    // Build change record
-    const changes: Record<string, { old: string; new: string }> = {}
-    if (modalFormValues.name !== editModalSite.n) changes['Name'] = { old: editModalSite.n, new: modalFormValues.name }
-    if (modalFormValues.category !== (editModalSite.t || '')) changes['Type'] = { old: editModalSite.t || '', new: modalFormValues.category }
-    if (modalFormValues.period !== resolvePeriod(editModalSite.pn, editModalSite.p)) changes['Period'] = { old: resolvePeriod(editModalSite.pn, editModalSite.p), new: modalFormValues.period }
-    if (modalFormValues.description !== (editModalSite.d || '')) changes['Description'] = { old: (editModalSite.d || '').slice(0, 50), new: modalFormValues.description.slice(0, 50) }
-    if (lat !== editModalSite.la || lon !== editModalSite.lo) changes['Coords'] = { old: `${editModalSite.la}, ${editModalSite.lo}`, new: `${lat}, ${lon}` }
-    if (modalFormValues.sourceUrl !== (editModalSite.u || '')) changes['Source URL'] = { old: editModalSite.u || '', new: modalFormValues.sourceUrl }
-    if (modalFormValues.country !== (editModalSite.c || '')) changes['Country'] = { old: editModalSite.c || '', new: modalFormValues.country }
-
-    if (Object.keys(changes).length === 0) { setEditModalSite(null); return }
-
-    const edit: PendingEdit = {
-      siteId: editModalSite.id,
-      siteName: modalFormValues.name,
-      changes,
-      fullUpdate: {
-        id: editModalSite.id,
-        title: modalFormValues.name,
-        description: modalFormValues.description,
-        category: modalFormValues.category,
-        period: modalFormValues.period,
-        coordinates: [lon, lat],
-        sourceUrl: modalFormValues.sourceUrl,
-        country: modalFormValues.country,
-      },
-    }
-
-    setPendingEdits(prev => new Map(prev).set(editModalSite.id, edit))
-
-    // Update local state optimistically
-    setSites(prev => prev.map(s => {
-      if (s.id !== editModalSite.id) return s
-      return {
-        ...s,
-        n: modalFormValues.name,
-        d: modalFormValues.description || undefined,
-        la: lat,
-        lo: lon,
-        t: modalFormValues.category || undefined,
-        pn: modalFormValues.period,
-        c: modalFormValues.country || undefined,
-        u: modalFormValues.sourceUrl || undefined,
-      }
-    }))
+    if (!editModalSite || !modalFormValues?.validCoords) return
+    const [lon, lat] = modalFormValues.validCoords
+    queueEdit(editModalSite, {
+      ...editModalSite,
+      n: modalFormValues.name,
+      d: modalFormValues.description || undefined,
+      la: lat,
+      lo: lon,
+      t: modalFormValues.category || undefined,
+      pn: modalFormValues.period,
+      c: modalFormValues.country || undefined,
+      u: modalFormValues.sourceUrl || undefined,
+    })
     setEditModalSite(null)
-  }, [editModalSite, modalFormValues])
+  }, [editModalSite, modalFormValues, queueEdit])
 
   // Sort handler
   const handleSort = useCallback((col: SortColumn) => {
@@ -879,10 +929,7 @@ export default function DbAuditPage() {
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
         body: JSON.stringify({ snapshot_date: snapDate }),
       })
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}))
-        throw new Error(data.detail || `HTTP ${res.status}`)
-      }
+      await requireAuditSuccess(res)
       // Update local pins state
       setActivePins(prev => {
         const next = { ...prev }
@@ -902,28 +949,27 @@ export default function DbAuditPage() {
     if (!token || pendingEdits.size === 0) return
     setCommitting(true)
     try {
-      const updates = Array.from(pendingEdits.values()).map(e => e.fullUpdate)
+      const updates = Array.from(pendingEdits.values(), ({ edited, changes }) => ({
+        id: edited.id,
+        changes: Object.fromEntries(changes.map(({ field, value }) => [field, value])),
+      }))
       const res = await fetch(`${config.api.baseUrl}/sites/batch-update`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
         body: JSON.stringify(updates),
       })
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}))
-        throw new Error(data.detail || `HTTP ${res.status}`)
-      }
+      await requireAuditSuccess(res)
       const result = await res.json()
-      const now = new Date().toISOString()
-      // Mark committed sites with edit tracking
-      setSites(prev => prev.map(s => {
-        if (!pendingEdits.has(s.id)) return s
-        return { ...s, eb: 'audit', ea: now }
-      }))
+      if (result.updated !== updates.length || !result.snapshot_id) {
+        throw new Error('Commit not confirmed. Check the undo history before trying again.')
+      }
+      // Reload the authoritative editor and timestamp, respecting pinned sources.
+      setSourceVersions(prev => ({ ...prev }))
       setPendingEdits(new Map())
       setShowReviewModal(false)
       refreshDbSnapshots()
       refreshFileSnapshots()
-      showToast(`Committed ${result.updated} edits. Snapshot: ${result.snapshot_id?.slice(0, 8)}`)
+      showToast(`Committed ${result.updated} edits. Snapshot: ${result.snapshot_id.slice(0, 8)}`)
     } catch (e: unknown) {
       alert(e instanceof Error ? e.message : 'Commit failed')
     } finally {
@@ -931,59 +977,53 @@ export default function DbAuditPage() {
     }
   }, [token, pendingEdits, refreshDbSnapshots, refreshFileSnapshots, showToast])
 
-  // Upload file handler
-  // Shared file processing for both input and drag & drop
-  const processUploadFile = useCallback((file: File) => {
-    setUploadFileName(file.name)
+  const closeUpload = useCallback(() => {
+    uploadReader.current?.abort()
+    uploadReader.current = null
+    setShowUploadModal(false)
+    setUploadParsed([])
+    setUploadFileName('')
+    setUploadMarkAudited(false)
+    setUploadCreateSnapshot(true)
     setUploadFieldFilter(null)
+  }, [])
+
+  // Both the picker and drag-and-drop use the same parser and error path.
+  const processUploadFile = useCallback((file: File) => {
+    const ext = file.name.split('.').pop()?.toLowerCase()
+    const parse = ext === 'csv' ? parseCSV : ext === 'geojson' ? parseGeoJSON : ext === 'json' ? parseJSON : null
+    if (!parse) {
+      alert('Select a CSV, JSON or GeoJSON file.')
+      return
+    }
+
     const reader = new FileReader()
+    uploadReader.current = reader
+    setUploadFileName(file.name)
+    setUploadParsed([])
+    setUploadFieldFilter(null)
+
+    const failed = (message: string) => {
+      uploadReader.current = null
+      setUploadFileName('')
+      alert(file.name + ': ' + message)
+    }
+    reader.onerror = () => {
+      if (reader === uploadReader.current) failed(reader.error?.message ?? 'Could not read the file')
+    }
     reader.onload = () => {
-      const text = reader.result as string
-      let parsed: ParsedSite[] = []
-      if (file.name.endsWith('.csv')) parsed = parseCSV(text)
-      else if (file.name.endsWith('.geojson')) parsed = parseGeoJSON(text)
-      else parsed = parseJSON(text)
-
-      // Match against existing sites by name, store current data for diff
-      const nameIndex = new Map(sites.map(s => [s.n.toLowerCase(), s]))
-      for (const p of parsed) {
-        const existing = nameIndex.get(p.name.toLowerCase())
-        if (existing) {
-          p._status = 'update'
-          p._matchedId = existing.id
-          // Dynamic diff: map compact AuditSite keys → ParsedSite field names
-          const fieldMap: Record<string, keyof typeof existing> = {
-            site_type: 't', period_name: 'pn', period_start: 'p',
-            country: 'c', description: 'd', source_url: 'u',
-            thumbnail_url: 'i', card_description: 'cd', confidence_score: 'cf',
-          }
-          const currentData: Record<string, unknown> = { name: existing.n }
-          const changed: string[] = []
-          for (const [field, compact] of Object.entries(fieldMap)) {
-            const existingVal = existing[compact] ?? null
-            currentData[field] = existingVal
-            // Only compare fields present in the parsed data
-            if (field in p) {
-              const parsedVal = (p as unknown as Record<string, unknown>)[field] ?? null
-              const norm = (v: unknown) => (v == null || v === '') ? null : v
-              if (norm(parsedVal) !== norm(existingVal)) changed.push(field)
-            }
-          }
-          // Enrichment arrays: if present in upload, always treat as changed
-          // (we can't compare — compact AuditSite doesn't carry these)
-          if (p.description_citations?.length) changed.push('description_citations')
-          if (p.reference_links?.length) changed.push('reference_links')
-
-          p._currentData = currentData as ParsedSite['_currentData']
-          p._changedFields = changed
-        } else if (!p._status) {
-          p._status = 'insert'
-        }
+      if (reader !== uploadReader.current) return
+      try {
+        const parsed = parse(reader.result as string)
+        if (!parsed.length) throw new Error('No sites found in the file')
+        setUploadParsed(previewUpload(parsed, storedSites))
+        uploadReader.current = null
+      } catch (error) {
+        failed(error instanceof Error ? error.message : String(error))
       }
-      setUploadParsed(parsed)
     }
     reader.readAsText(file)
-  }, [sites])
+  }, [storedSites])
 
   const handleUploadFile = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -997,8 +1037,6 @@ export default function DbAuditPage() {
     setUploadDragOver(false)
     const file = e.dataTransfer.files?.[0]
     if (!file) return
-    const ext = file.name.split('.').pop()?.toLowerCase()
-    if (!['csv', 'json', 'geojson'].includes(ext || '')) return
     processUploadFile(file)
   }, [processUploadFile])
 
@@ -1009,7 +1047,7 @@ export default function DbAuditPage() {
     setUploading(true)
     try {
       const allSites = uploadParsed
-        .filter(p => p._status === 'insert' || (p._status === 'update' && p._changedFields && p._changedFields.length > 0))
+        .filter(hasUploadChanges)
         .map(p => ({
           name: p.name, lat: p.lat, lon: p.lon,
           site_type: p.site_type || null,
@@ -1021,17 +1059,20 @@ export default function DbAuditPage() {
           thumbnail_url: p.thumbnail_url || null,
           card_description: p.card_description || null,
           confidence_score: p.confidence_score ?? null,
-          description_citations: p.description_citations || null,
-          reference_links: p.reference_links || null,
+          description_citations: uploadMetadata(p, 'description_citations'),
+          reference_links: uploadMetadata(p, 'reference_links'),
           hero_url: p.hero_url || null,
           hero_attribution_url: p.hero_attribution_url || null,
-          existing_id: p.existing_id || p._matchedId || null,
+          existing_id: p._matchedId ?? null,
         }))
 
       const total = allSites.length
+      const conflicts = allSites.some(site => site.existing_id && pendingEdits.has(site.existing_id))
+      if (conflicts && !confirm('This upload will discard pending edits on the same sites. Continue?')) return
+      const remainingEdits = new Map(pendingEdits)
       let totalInserted = 0
       let totalUpdated = 0
-      const allErrors: { row: number; name: string; error: string }[] = []
+      const allErrors: string[] = []
 
       // Create ONE unified snapshot (DB + file) before any uploads. Abort
       // the upload if the snapshot fails — otherwise changes are
@@ -1039,17 +1080,7 @@ export default function DbAuditPage() {
       if (uploadCreateSnapshot) {
         setUploadProgress({ sent: 0, total, phase: 'Creating snapshot of current state...' })
         const description = `Before upload to ${uploadTarget} (${total} sites)`
-        const snapRes = await fetch(
-          `${config.api.baseUrl}/sites/snapshots/create?description=${encodeURIComponent(description)}`,
-          {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${token}` },
-          }
-        )
-        if (!snapRes.ok) {
-          const data = await snapRes.json().catch(() => ({}))
-          throw new Error(`Snapshot failed — upload aborted: ${data.detail || snapRes.status}`)
-        }
+        await createAuditSnapshot(token, description)
       }
 
       // Upload in chunks (no per-chunk snapshots — already snapshotted above)
@@ -1058,6 +1089,7 @@ export default function DbAuditPage() {
         chunks.push(allSites.slice(i, i + CHUNK_SIZE))
       }
 
+      let stopped = false
       for (let ci = 0; ci < chunks.length; ci++) {
         const sent = Math.min((ci + 1) * CHUNK_SIZE, total)
         setUploadProgress({
@@ -1066,43 +1098,61 @@ export default function DbAuditPage() {
           phase: `Uploading batch ${ci + 1}/${chunks.length}`,
         })
 
-        const res = await fetch(`${config.api.baseUrl}/sites/batch-upload`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-          body: JSON.stringify({
-            sites: chunks[ci],
-            target_source: uploadTarget,
-            create_snapshot: false,  // snapshot already created above
-          }),
-        })
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}))
-          throw new Error(data.detail || `HTTP ${res.status} on batch ${ci + 1}`)
-        }
-        const result = await res.json()
-        totalInserted += result.inserted
-        totalUpdated += result.updated
-        if (result.errors) allErrors.push(...result.errors)
-        if (result.snapshot_error) {
-          console.error('Snapshot creation failed:', result.snapshot_error)
-          allErrors.push({ row: 0, name: 'SNAPSHOT', error: `Snapshot failed: ${result.snapshot_error}` })
-        }
+        try {
+          const res = await fetch(`${config.api.baseUrl}/sites/batch-upload`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({
+              sites: chunks[ci],
+              target_source: uploadTarget,
+              create_snapshot: false,  // snapshot already created above
+            }),
+          })
+          await requireAuditSuccess(res)
+          const result = await res.json()
+          if (![result.inserted, result.updated].every(n => Number.isInteger(n) && n >= 0)
+              || !Array.isArray(result.errors)
+              || result.inserted + result.updated + result.errors.length !== chunks[ci].length) {
+            throw new Error('Upload not confirmed. Check the database before trying again.')
+          }
+          if (!result.errors.length) {
+            for (const site of chunks[ci]) {
+              if (site.existing_id) remainingEdits.delete(site.existing_id)
+            }
+          }
+          totalInserted += result.inserted
+          totalUpdated += result.updated
+          for (const issue of result.errors) allErrors.push(`${issue.name}: ${issue.error}`)
+          if (result.snapshot_error) allErrors.push('Snapshot failed: ' + result.snapshot_error)
+          if (result.reflinks_errors) allErrors.push(`${result.reflinks_errors} reference links failed to save`)
 
-        setUploadProgress({ sent, total, phase: `Batch ${ci + 1}/${chunks.length} done` })
+          setUploadProgress({ sent, total, phase: `Batch ${ci + 1}/${chunks.length} done` })
+        } catch (error) {
+          if (ci === 0) throw error
+          // Previous requests committed independently. Never offer to submit those inserts again.
+          allErrors.push(`Stopped at batch ${ci + 1}: ${error instanceof Error ? error.message : String(error)}`)
+          stopped = true
+          break
+        }
       }
 
       // Mark all sites in this source as audited if checkbox was checked
-      let auditedCount = 0
-      if (uploadMarkAudited) {
+      let auditedCount: number | null = null
+      if (uploadMarkAudited && !stopped) {
         setUploadProgress({ sent: total, total, phase: 'Marking sites as audited...' })
-        const auditRes = await fetch(`${config.api.baseUrl}/sites/mark-audited`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-          body: JSON.stringify({ source_id: uploadTarget }),
-        })
-        if (auditRes.ok) {
+        try {
+          const auditRes = await fetch(`${config.api.baseUrl}/sites/mark-audited`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ source_id: uploadTarget }),
+          })
+          await requireAuditSuccess(auditRes)
           const auditResult = await auditRes.json()
+          if (!Number.isInteger(auditResult.marked)) throw new Error('Missing audit count')
           auditedCount = auditResult.marked
+        } catch (error) {
+          // The upload already committed. Report this step separately and rebuild the data.
+          allErrors.push('Marking sites as audited failed: ' + (error instanceof Error ? error.message : String(error)))
         }
       }
 
@@ -1119,19 +1169,15 @@ export default function DbAuditPage() {
           showToast('Static rebuild failed - see the console')
         })
 
-      setShowUploadModal(false)
-      setUploadParsed([])
-      setUploadFileName('')
-      setUploadMarkAudited(false)
-      setUploadCreateSnapshot(true)
+      closeUpload()
       refreshDbSnapshots()
       refreshFileSnapshots()
-      const msg = `Upload complete: ${totalInserted} inserted, ${totalUpdated} updated` +
-        (allErrors.length > 0 ? ` (${allErrors.length} errors)` : '') +
-        (auditedCount > 0 ? ` — ${auditedCount} sites marked as audited` : '')
-      showToast(msg)
-      // Re-fetch sites (skip discardAllEdits — it shows a confirm dialog)
-      setPendingEdits(new Map())
+      const msg = `Upload ${stopped ? 'incomplete' : 'complete'}: ${totalInserted} inserted, ${totalUpdated} updated` +
+        (auditedCount != null ? ` — ${auditedCount} sites marked as audited` : '')
+      if (allErrors.length) alert([msg, ...allErrors].join('\n'))
+      else showToast(msg)
+      // Only confirmed updates can supersede an unsaved edit.
+      if (remainingEdits.size !== pendingEdits.size) setPendingEdits(remainingEdits)
       setSourceVersions(v => ({ ...v }))
     } catch (e: unknown) {
       alert(e instanceof Error ? e.message : 'Upload failed')
@@ -1139,49 +1185,59 @@ export default function DbAuditPage() {
       setUploading(false)
       setUploadProgress({ sent: 0, total: 0, phase: '' })
     }
-  }, [token, uploadParsed, uploadTarget, uploadMarkAudited, uploadCreateSnapshot, refreshDbSnapshots, refreshFileSnapshots, showToast])
+  }, [token, uploadParsed, uploadTarget, uploadMarkAudited, uploadCreateSnapshot, pendingEdits, closeUpload, refreshDbSnapshots, refreshFileSnapshots, showToast])
 
   // Fetch edit history for a site
   const fetchSiteHistory = useCallback(async (siteId: string, siteName: string) => {
+    if (!isFounder || !token) return
     setHistoryLoading(true)
     try {
-      const res = await fetch(`${config.api.baseUrl}/sites/${siteId}/history?${CACHE_BUSTER}`)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const res = await fetch(`${config.api.baseUrl}/sites/${siteId}/history?${CACHE_BUSTER}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      await requireAuditSuccess(res)
       const data = await res.json()
-      setHistoryModal({ siteId, siteName, history: data.history || [] })
+      if (!Array.isArray(data.history)) throw new Error('Site history unavailable')
+      setHistoryModal({ siteId, siteName, history: data.history })
     } catch (e: unknown) {
       alert(e instanceof Error ? e.message : 'Failed to load history')
     } finally {
       setHistoryLoading(false)
     }
-  }, [])
+  }, [isFounder, token])
 
   const previewDbSnapshot = useCallback(async (snapshotId: string) => {
+    if (!isFounder || !token) return
     setSnapshotPreviewLoading(true)
     try {
-      const res = await fetch(`${config.api.baseUrl}/sites/snapshots/${snapshotId}/preview?${CACHE_BUSTER}`)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const data = await res.json()
+      const res = await fetch(`${config.api.baseUrl}/sites/snapshots/${snapshotId}/preview?${CACHE_BUSTER}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      await requireAuditSuccess(res)
+      const data: SnapshotPreview = await res.json()
+      if (data.snapshot_id !== snapshotId || !Array.isArray(data.sites)
+        || ![data.changed_count, data.deleted_count, data.unchanged_count].every(n => Number.isInteger(n) && n >= 0)
+        || (data.remove_sites !== undefined && !Array.isArray(data.remove_sites))) {
+        throw new Error('Invalid snapshot preview')
+      }
       setSnapshotPreview(data)
     } catch (e: unknown) {
       alert(e instanceof Error ? e.message : 'Preview failed')
     } finally {
       setSnapshotPreviewLoading(false)
     }
-  }, [])
+  }, [isFounder, token])
 
   // Restore a DB snapshot (called from preview modal only)
   const restoreDbSnapshot = useCallback(async (snapshotId: string) => {
-    if (!token) return
+    if (!token || snapshotPreviewLoading) return
+    setSnapshotPreviewLoading(true)
     try {
       const res = await fetch(`${config.api.baseUrl}/sites/snapshots/${snapshotId}/restore`, {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` },
       })
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}))
-        throw new Error(data.detail || `HTTP ${res.status}`)
-      }
+      await requireAuditSuccess(res)
       setSnapshotPreview(null)
       setPendingEdits(new Map())
       setSourceVersions(v => ({ ...v }))
@@ -1189,8 +1245,10 @@ export default function DbAuditPage() {
     } catch (e: unknown) {
       setSnapshotPreview(null)
       alert(e instanceof Error ? e.message : 'Restore failed')
+    } finally {
+      setSnapshotPreviewLoading(false)
     }
-  }, [token, refreshDbSnapshots])
+  }, [token, refreshDbSnapshots, snapshotPreviewLoading])
 
   // Diff: open compare modal with defaults
   const openDiffModal = useCallback(() => {
@@ -1212,10 +1270,7 @@ export default function DbAuditPage() {
     setDiffError('')
     try {
       const res = await fetch(`${config.api.baseUrl}/snapshots/diff?from=${diffFrom}&to=${diffTo}`)
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}))
-        throw new Error(data.detail || `HTTP ${res.status}`)
-      }
+      await requireAuditSuccess(res)
       const data: DiffResponse = await res.json()
       setDiffData(data)
       setExpandedDiffRows(new Set())
@@ -1268,13 +1323,11 @@ export default function DbAuditPage() {
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
         body: JSON.stringify({ image_url: heroImageUrl, attribution_url: heroAttrUrl }),
       })
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}))
-        throw new Error(data.detail || `HTTP ${res.status}`)
-      }
+      await requireAuditSuccess(res)
       const data = await res.json()
       const sid = heroPopup.siteId
-      setHeroStatus(prev => ({ ...prev, [sid]: { path: data.path, original_url: heroImageUrl, attribution_url: heroAttrUrl } }))
+      const hero = { path: data.path, original_url: heroImageUrl, attribution_url: heroAttrUrl }
+      setHeroStatus(prev => ({ ...prev, images: { ...prev.images, [sid]: hero } }))
       setHeroPopup(null)
       setHeroImageUrl('')
       setHeroAttrUrl('')
@@ -1290,7 +1343,7 @@ export default function DbAuditPage() {
     if (!isFounder) return
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
     setHeroPopup({ siteId, rect })
-    const existing = heroStatus[siteId]
+    const existing = heroStatus.images[siteId]
     setHeroImageUrl(existing?.original_url || '')
     setHeroAttrUrl(existing?.attribution_url || '')
     setHeroError('')
@@ -1325,53 +1378,42 @@ export default function DbAuditPage() {
         rightSection={
         <>
           {/* Qdrant sync widget */}
+          {qdrantStatus === null && <span className="db-qdrant-pill db-qdrant-offline">Qdrant status unavailable</span>}
           {qdrantStatus && (
             <div className="db-qdrant-widget" ref={qdrantRef}>
               <button
-                className={`db-qdrant-pill ${
-                  qdrantStatus.reindex.running ? 'db-qdrant-indexing' :
-                  !qdrantStatus.qdrant_available ? 'db-qdrant-offline' :
-                  (qdrantStatus.collections.sites.delta !== 0 || qdrantStatus.collections.news.delta !== 0 || (qdrantStatus.collections.empires.delta != null && qdrantStatus.collections.empires.delta !== 0) || (qdrantStatus.collections.transcripts.qdrant_count === 0 && qdrantStatus.collections.transcripts.pg_count > 0) || (qdrantStatus.collections.articles.qdrant_count === 0 && qdrantStatus.collections.articles.pg_count > 0) || (qdrantStatus.collections.research.qdrant_count === 0 && qdrantStatus.collections.research.pg_count > 0)) ? 'db-qdrant-stale' :
-                  'db-qdrant-ok'
-                }`}
+                className={`db-qdrant-pill db-qdrant-${qdrantSummary.state}`}
                 onClick={() => setQdrantOpen(o => !o)}
               >
                 {qdrantStatus.reindex.running
                   ? <span className="db-qdrant-spinner" />
                   : <span className="db-qdrant-dot" />}
-                <span>Qdrant: {
-                  qdrantStatus.reindex.running ? 'indexing...' :
-                  !qdrantStatus.qdrant_available ? 'offline' :
-                  (() => {
-                    const chunkedDelta = (['transcripts', 'articles', 'research'] as const).reduce((sum, col) => {
-                      const cc = qdrantStatus.collections[col]
-                      return sum + (cc.qdrant_count === 0 && cc.pg_count > 0 ? cc.pg_count : 0)
-                    }, 0)
-                    const comparableDeltas = [qdrantStatus.collections.sites.delta, qdrantStatus.collections.news.delta, qdrantStatus.collections.empires.delta].filter((d): d is number => d != null)
-                    const totalDelta = comparableDeltas.reduce((a, b) => a + b, 0) + chunkedDelta
-                    return totalDelta === 0 ? 'OK' : `${totalDelta > 0 ? '-' : '+'}${Math.abs(totalDelta)}`
-                  })()
-                }</span>
+                <span>Qdrant: {qdrantSummary.label}</span>
               </button>
               {qdrantOpen && (
                 <div className="db-qdrant-dropdown">
                   <div className="db-qdrant-section-title">Collection Counts</div>
                   {(['sites', 'news', 'transcripts', 'articles', 'empires', 'research'] as const).map(col => {
                     const c = qdrantStatus.collections[col]
-                    const isChunked = !!c.note
-                    const chunkedDelta = c.qdrant_count === 0 && c.pg_count > 0 ? c.pg_count : 0
+                    const delta = qdrantStatus.qdrant_available ? collectionDelta(c) : null
                     return (
                       <div key={col} className="db-qdrant-row">
                         <span className="db-qdrant-col-name">{qdrantDisplayNames[col] || col}</span>
-                        {isChunked ? (
+                        {delta == null ? (
+                          <span className="db-qdrant-counts">
+                            <span title="Qdrant">Unavailable</span>
+                            <span className="db-qdrant-sep">/</span>
+                            <span title="Sources">{c.pg_count.toLocaleString()}</span>
+                          </span>
+                        ) : c.note ? (
                           <>
                             <span className="db-qdrant-counts">
                               <span title="Sources">{c.pg_count.toLocaleString()}</span>
                             </span>
                             {c.qdrant_count > 0 ? (
-                              <span className="db-qdrant-note" title={c.note!}>{c.qdrant_count.toLocaleString()} chunks</span>
-                            ) : chunkedDelta > 0 ? (
-                              <span className="db-qdrant-delta stale">-{chunkedDelta.toLocaleString()}</span>
+                              <span className="db-qdrant-note" title={c.note}>{c.qdrant_count.toLocaleString()} chunks</span>
+                            ) : delta > 0 ? (
+                              <span className="db-qdrant-delta stale">-{delta.toLocaleString()}</span>
                             ) : null}
                           </>
                         ) : (
@@ -1381,9 +1423,9 @@ export default function DbAuditPage() {
                               <span className="db-qdrant-sep">/</span>
                               <span title="PostgreSQL">{c.pg_count.toLocaleString()}</span>
                             </span>
-                            {c.delta != null && c.delta !== 0 && (
-                              <span className={`db-qdrant-delta ${c.delta > 0 ? 'stale' : 'over'}`}>
-                                {c.delta > 0 ? `-${c.delta.toLocaleString()}` : `+${Math.abs(c.delta).toLocaleString()}`}
+                            {delta !== 0 && (
+                              <span className={`db-qdrant-delta ${delta > 0 ? 'stale' : 'over'}`}>
+                                {delta > 0 ? `-${delta.toLocaleString()}` : `+${Math.abs(delta).toLocaleString()}`}
                               </span>
                             )}
                           </>
@@ -1473,7 +1515,10 @@ export default function DbAuditPage() {
         <div className="db-version-panel">
           <div className="db-version-panel-header">
             <span className="db-version-panel-label">Database Snapshots</span>
-            <span className="db-version-panel-count">{snapshots.length} snapshot{snapshots.length !== 1 ? 's' : ''}</span>
+            <span className="db-version-panel-count">
+              {manifest === undefined ? 'Loading...' : manifest === null ? 'Snapshots unavailable'
+                : `${manifest.length} snapshot${manifest.length !== 1 ? 's' : ''}`}
+            </span>
           </div>
           <div className="db-scroll-wrap">
             {versionScroll.canLeft && <button className="db-scroll-arrow left" onClick={() => versionScroll.scroll('left')} aria-label="Scroll left"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="7 1.5 3 5 7 8.5" /></svg></button>}
@@ -1484,10 +1529,13 @@ export default function DbAuditPage() {
               onClick={() => setSourceVersions({ ancient_nerds: 'latest', lyra: 'latest', ancient_nerds_community: 'latest' })}
             >
               <div className="db-version-card-top">
-                <span className="db-version-card-badge db-version-live">LIVE</span>
-                <span className="db-version-card-title">Latest (live database)</span>
+                <span className="db-version-card-badge db-version-live">PUBLIC</span>
+                <span className="db-version-card-title">Current public version</span>
               </div>
-              <div className="db-version-card-meta">Real-time data from PostgreSQL</div>
+              <div className="db-version-card-meta">
+                {activePins === undefined ? 'Loading...' : activePins === null ? 'Pin status unavailable'
+                  : publicPin ? `Pinned to ${publicPin}` : 'Live database'}
+              </div>
             </div>
             {/* Create snapshot button */}
             {isFounder && (
@@ -1507,7 +1555,7 @@ export default function DbAuditPage() {
               const dateStr = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
               const timeStr = parts[1] ? d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''
               const isActive = Object.values(sourceVersions).some(v => v === s.date)
-              const isPinned = Object.values(activePins).some(p => p === s.date)
+              const isPinned = !!activePins && Object.values(activePins).some(p => p === s.date)
               const sourceSummary = Object.entries(s.by_source || {})
                 .filter(([, count]) => count > 0)
                 .map(([sid, count]) => `${SOURCE_CONFIG[sid]?.abbr || sid}: ${count.toLocaleString()}`)
@@ -1532,7 +1580,7 @@ export default function DbAuditPage() {
                     <button
                       className={`db-version-card-pin${isPinned ? ' pinned' : ''}`}
                       onClick={e => { e.stopPropagation(); for (const sid of Object.keys(SOURCE_CONFIG)) handleSetPin(sid, isPinned ? null : s.date) }}
-                      disabled={pinLoading != null}
+                      disabled={pinLoading != null || !activePins}
                       title={isPinned ? 'Unpin from public' : 'Set as public'}
                     >
                       {pinLoading ? '·' : isPinned ? 'Unpin' : 'Set public'}
@@ -1548,7 +1596,8 @@ export default function DbAuditPage() {
       )}
 
       {/* Undo history — shows checkpoints to restore */}
-      {isFounder && dbSnapshots.length > 0 && (
+      {isFounder && dbSnapshots === null && <div role="status">Undo history unavailable.</div>}
+      {isFounder && dbSnapshots && dbSnapshots.length > 0 && (
         <details className="db-snapshots-panel">
           <summary className="db-snapshots-summary">Undo History ({dbSnapshots.length} checkpoint{dbSnapshots.length !== 1 ? 's' : ''})</summary>
           <div className="db-snapshots-list">
@@ -1559,7 +1608,7 @@ export default function DbAuditPage() {
               return (
                 <div key={snap.id} className="db-snapshot-card">
                   <div className="db-snapshot-row-top">
-                    <span className={`db-snapshot-type db-snapshot-type-${snap.snapshot_type || 'edit'}`}>{snap.snapshot_type === 'upload' ? 'UPLOAD' : 'EDIT'}</span>
+                    <SnapshotType type={snap.snapshot_type} />
                     <span className="db-snapshot-desc">{snap.description}</span>
                     <span className="db-snapshot-actions">
                       <button className="db-btn db-btn-restore" onClick={() => previewDbSnapshot(snap.id)} disabled={snapshotPreviewLoading} title="Preview changes and restore">Restore</button>
@@ -1572,7 +1621,7 @@ export default function DbAuditPage() {
                     </span>
                     <span className="db-snapshot-detail-item">
                       <span className="db-snapshot-detail-label">By</span>
-                      {snap.created_by || 'system'}
+                      {snap.created_by || '—'}
                     </span>
                     <span className="db-snapshot-detail-item">
                       <span className="db-snapshot-detail-label">Sites</span>
@@ -1927,9 +1976,11 @@ export default function DbAuditPage() {
                     className={`db-td db-td-hero ${isFounder ? 'db-td-hero-clickable' : ''}`}
                     onClick={e => openHeroPopup(site.id, e)}
                   >
-                    {heroStatus[site.id]
-                      ? <span className="db-hero-yes" title={heroStatus[site.id].path}>&#10003;</span>
-                      : <span className="db-hero-no" title="No hero image">&#10007;</span>}
+                    {heroStatus.images[site.id]
+                      ? <span className="db-hero-yes" title={heroStatus.images[site.id].path}>&#10003;</span>
+                      : heroStatus.complete
+                        ? <span className="db-hero-no" title="No hero image">&#10007;</span>
+                        : <span className="db-muted" title="Hero status unavailable">&mdash;</span>}
                   </td>
 
                   {/* Thumbnail image */}
@@ -1987,9 +2038,9 @@ export default function DbAuditPage() {
 
                   {/* Last edited (timestamp) — click for history */}
                   <td
-                    className={`db-td db-td-timestamp ${site.ea ? 'db-td-clickable' : ''}`}
-                    title={site.ea ? 'Click to view edit history' : ''}
-                    onClick={() => site.ea && fetchSiteHistory(site.id, site.n)}
+                    className={`db-td db-td-timestamp ${isFounder && site.ea ? 'db-td-clickable' : ''}`}
+                    title={isFounder && site.ea ? 'Click to view edit history' : ''}
+                    onClick={() => site.ea && !historyLoading && fetchSiteHistory(site.id, site.n)}
                   >
                     {site.ea ? formatRelativeDate(site.ea) : <span className="db-muted">&mdash;</span>}
                   </td>
@@ -2093,11 +2144,11 @@ export default function DbAuditPage() {
             </div>
             <div className="db-modal-body db-review-list">
               {Array.from(pendingEdits.values()).map(edit => (
-                <div key={edit.siteId} className="db-review-item">
-                  <div className="db-review-name">{edit.siteName}</div>
-                  {Object.entries(edit.changes).map(([field, { old: oldVal, new: newVal }]) => (
+                <div key={edit.edited.id} className="db-review-item">
+                  <div className="db-review-name">{edit.edited.n}</div>
+                  {edit.changes.map(({ field, label, oldVal, newVal }) => (
                     <div key={field} className="db-review-change">
-                      <span className="db-review-field">{field}:</span>
+                      <span className="db-review-field">{label}:</span>
                       <span className="db-review-old">{oldVal || '(empty)'}</span>
                       <span className="db-review-arrow">&rarr;</span>
                       <span className="db-review-new">{newVal || '(empty)'}</span>
@@ -2118,12 +2169,12 @@ export default function DbAuditPage() {
 
       {/* Upload modal */}
       {showUploadModal && (
-        <div className="db-modal-overlay" onClick={() => !uploading && setShowUploadModal(false)}>
+        <div className="db-modal-overlay" onClick={() => !uploading && closeUpload()}>
           <div className="db-modal db-modal-upload" onClick={e => e.stopPropagation()}>
             <div className="nerv-inner" />
             <div className="db-modal-header">
               <h2>UPLOAD SITES</h2>
-              <button className="db-modal-close" onClick={() => !uploading && setShowUploadModal(false)}>&times;</button>
+              <button className="db-modal-close" onClick={closeUpload} disabled={uploading}>&times;</button>
             </div>
             <div className="db-modal-body">
               <div className="db-upload-controls">
@@ -2238,16 +2289,17 @@ export default function DbAuditPage() {
                       .filter(p => {
                         if (uploadFieldFilter === '_new') return p._status === 'insert'
                         if (uploadFieldFilter) return p._status === 'update' && p._changedFields?.includes(uploadFieldFilter)
-                        return p._status === 'insert' || (p._status === 'update' && p._changedFields && p._changedFields.length > 0)
+                        return p._status === 'error' || hasUploadChanges(p)
                       })
                       .slice(0, 100)
                       .map((p, i) => (
                         <div key={i} className={`db-diff-item db-diff-${p._status}`}>
                           <div className="db-diff-header">
                             <span className={`db-upload-status-pill db-upload-status-${p._status}`}>
-                              {p._status === 'insert' ? 'NEW' : 'CAUTION'}
+                              {p._status === 'error' ? 'ERROR' : p._status === 'insert' ? 'NEW' : 'CAUTION'}
                             </span>
                             <span className="db-diff-name">{p.name}</span>
+                            {p._status === 'error' && <span>{p._error}</span>}
                             {p._changedFields && (
                               <span className="db-diff-count">{p._changedFields.length} field{p._changedFields.length !== 1 ? 's' : ''}</span>
                             )}
@@ -2299,7 +2351,7 @@ export default function DbAuditPage() {
                           )}
                         </div>
                       ))}
-                    {uploadParsed.filter(p => p._status === 'insert' || (p._status === 'update' && p._changedFields && p._changedFields.length > 0)).length === 0 && (
+                    {!uploadParsed.some(p => p._status === 'error' || hasUploadChanges(p)) && (
                       <div className="db-diff-empty">No changes detected &mdash; all uploaded sites match the current database.</div>
                     )}
                   </div>
@@ -2340,10 +2392,10 @@ export default function DbAuditPage() {
                 </div>
                 {uploadProgress.total > 0 && (
                   <div className="db-upload-progress-chunks">
-                    {Array.from({ length: Math.ceil(uploadProgress.total / 10) }, (_, i) => {
-                      const chunkEnd = (i + 1) * 10
+                    {Array.from({ length: Math.ceil(uploadProgress.total / CHUNK_SIZE) }, (_, i) => {
+                      const chunkEnd = Math.min((i + 1) * CHUNK_SIZE, uploadProgress.total)
                       const isDone = uploadProgress.sent >= chunkEnd
-                      const isActive = uploadProgress.sent >= i * 10 && uploadProgress.sent < chunkEnd
+                      const isActive = uploadProgress.sent >= i * CHUNK_SIZE && uploadProgress.sent < chunkEnd
                       return <div key={i} className={`db-upload-chunk ${isDone ? 'done' : isActive ? 'active' : ''}`} />
                     })}
                   </div>
@@ -2370,7 +2422,7 @@ export default function DbAuditPage() {
                 </button>
               </div>
               <div className="db-modal-footer-buttons">
-                <button className="db-btn db-btn-cancel" onClick={() => { setShowUploadModal(false); setUploadParsed([]); setUploadFileName(''); setUploadMarkAudited(false); setUploadCreateSnapshot(true); setUploadFieldFilter(null) }} disabled={uploading}>Cancel</button>
+                <button className="db-btn db-btn-cancel" onClick={closeUpload} disabled={uploading}>Cancel</button>
                 <button className={`db-btn ${uploadCreateSnapshot ? 'db-btn-commit' : 'db-btn-warn'}`} onClick={commitUpload} disabled={uploading || uploadParsed.filter(p => p._status !== 'error').length === 0} title={uploadCreateSnapshot ? 'Creates a snapshot of current state, then applies all changes' : 'No snapshot — changes cannot be rolled back!'}>
                   <span>{uploading ? 'Applying...' : uploadCreateSnapshot ? 'Snapshot & Apply' : 'Apply Without Snapshot'}</span>
                 </button>
@@ -2387,13 +2439,13 @@ export default function DbAuditPage() {
             <div className="nerv-inner" />
             <div className="db-modal-header">
               <h2>UNDO PREVIEW</h2>
-              {sourceFilter !== 'all' && (
-                <span className="db-snapshot-source-badge" style={{ borderColor: SOURCE_CONFIG[sourceFilter]?.color, background: SOURCE_CONFIG[sourceFilter]?.color + '15' }}>
-                  <span className="db-snapshot-source-dot" style={{ background: SOURCE_CONFIG[sourceFilter]?.color }} />
-                  {SOURCE_CONFIG[sourceFilter]?.name || sourceFilter}
+              {snapshotPreview.source_id && (
+                <span className="db-snapshot-source-badge" style={{ borderColor: SOURCE_CONFIG[snapshotPreview.source_id]?.color, background: SOURCE_CONFIG[snapshotPreview.source_id]?.color + '15' }}>
+                  <span className="db-snapshot-source-dot" style={{ background: SOURCE_CONFIG[snapshotPreview.source_id]?.color }} />
+                  {SOURCE_CONFIG[snapshotPreview.source_id]?.name || snapshotPreview.source_id}
                 </span>
               )}
-              <button className="db-modal-close" onClick={() => setSnapshotPreview(null)}>&times;</button>
+              <button className="db-modal-close" onClick={() => setSnapshotPreview(null)} disabled={snapshotPreviewLoading}>&times;</button>
             </div>
             <div className="db-modal-body">
               <div className="db-upload-summary">
@@ -2403,17 +2455,28 @@ export default function DbAuditPage() {
                 {snapshotPreview.deleted_count > 0 && (
                   <span className="db-upload-stat db-upload-error">{snapshotPreview.deleted_count} deleted since</span>
                 )}
-                <span className="db-snapshot-preview-meta">{snapshotPreview.created_by || 'system'} &middot; {formatRelativeDate(snapshotPreview.created_at)}</span>
+                {!!removeCount && (
+                  <span className="db-upload-stat db-upload-error">{removeCount} to delete</span>
+                )}
+                <span className="db-snapshot-preview-meta">{snapshotPreview.created_by || '—'} &middot; {formatRelativeDate(snapshotPreview.created_at)}</span>
               </div>
 
               <div className="db-upload-diff">
+                {snapshotPreview.remove_sites?.map(site => (
+                  <div key={site.site_id} className="db-diff-item db-diff-delete">
+                    <div className="db-diff-header">
+                      <span className="db-upload-status-pill db-upload-status-error">DELETE</span>
+                      <span className="db-diff-name" title={site.site_id}>{site.name || site.site_id}</span>
+                    </div>
+                  </div>
+                ))}
                 {snapshotPreview.sites
                   .filter(s => s.status === 'changed' || s.status === 'deleted')
                   .map(s => (
                     <div key={s.site_id} className={`db-diff-item ${s.status === 'deleted' ? 'db-diff-insert' : 'db-diff-update'}`}>
                       <div className="db-diff-header">
                         <span className={`db-upload-status-pill ${s.status === 'deleted' ? 'db-upload-status-error' : 'db-upload-status-update'}`}>
-                          {s.status === 'deleted' ? 'DELETED' : 'REVERT'}
+                          {s.status === 'deleted' ? 'RECREATE' : 'REVERT'}
                         </span>
                         <span className="db-diff-name">{s.name}</span>
                         {s.fields.length > 0 && (
@@ -2434,17 +2497,33 @@ export default function DbAuditPage() {
                       )}
                     </div>
                   ))}
-                {snapshotPreview.sites.filter(s => s.status === 'changed' || s.status === 'deleted').length === 0 && (
-                  <div className="db-diff-empty">No differences &mdash; all sites already match the checkpoint state.</div>
+                {restoreCount === 0 && !removeCount && (
+                  <div className="db-diff-empty">No changes found among the sites in this checkpoint.</div>
                 )}
               </div>
             </div>
             <div className="db-modal-footer">
-              <div className="db-upload-snapshot-notice">Restoring will revert the {snapshotPreview.changed_count} changed site{snapshotPreview.changed_count !== 1 ? 's' : ''} to their pre-change values. A new undo checkpoint is created automatically.</div>
+              <div className="db-upload-snapshot-notice">
+                Restoring reverts changed sites and recreates deleted sites.{' '}
+                {pendingEdits.size > 0 && (
+                  <strong>Restoring discards {pendingEdits.size} pending edit{pendingEdits.size === 1 ? '' : 's'}. </strong>
+                )}
+                {!!removeCount && <strong>This will delete the sites marked DELETE. </strong>}
+                {removeCount === undefined && snapshotPreview.snapshot_type === 'manual' && (
+                  <strong>It also deletes sites added since this checkpoint in {snapshotPreview.source_id || 'all curated sources'}. Those deletions are not listed above. </strong>
+                )}
+                {snapshotPreview.snapshot_type === 'undo'
+                  ? 'No new undo checkpoint will be created.'
+                  : 'A new undo checkpoint is created automatically.'}
+                {snapshotPreview.deleted_count > 0 && snapshotPreview.snapshot_type !== 'undo' && (
+                  <strong> Undo will keep recreated sites.</strong>
+                )}
+              </div>
               <div className="db-modal-footer-buttons">
-                <button className="db-btn db-btn-cancel" onClick={() => setSnapshotPreview(null)}>Close</button>
-                <button className="db-btn db-btn-restore" onClick={() => restoreDbSnapshot(snapshotPreview.snapshot_id)} disabled={snapshotPreview.changed_count === 0}>
-                  Restore {snapshotPreview.changed_count} site{snapshotPreview.changed_count !== 1 ? 's' : ''}
+                <button className="db-btn db-btn-cancel" onClick={() => setSnapshotPreview(null)} disabled={snapshotPreviewLoading}>Close</button>
+                <button className="db-btn db-btn-restore" onClick={() => restoreDbSnapshot(snapshotPreview.snapshot_id)} disabled={snapshotPreviewLoading || (!restoreCount && !removeCount)}>
+                  {(!removeCount || !!restoreCount) && `Restore ${restoreCount} site${restoreCount !== 1 ? 's' : ''}`}
+                  {!!removeCount && `${restoreCount ? ' and delete' : 'Delete'} ${removeCount} site${removeCount !== 1 ? 's' : ''}`}
                 </button>
               </div>
             </div>
@@ -2473,9 +2552,9 @@ export default function DbAuditPage() {
                     return (
                       <div key={i} className="db-diff-item db-diff-update">
                         <div className="db-diff-header">
-                          <span className={`db-snapshot-type db-snapshot-type-${entry.type || 'edit'}`}>{entry.type === 'upload' ? 'UPLOAD' : 'EDIT'}</span>
+                          <SnapshotType type={entry.type} />
                           <span className="db-diff-name">{dateStr} {timeStr}</span>
-                          <span className="db-diff-count">{entry.by || 'system'} &middot; {entry.changes.length} field{entry.changes.length !== 1 ? 's' : ''}</span>
+                          <span className="db-diff-count">{entry.by || '—'} &middot; {entry.changes.length} field{entry.changes.length !== 1 ? 's' : ''}</span>
                         </div>
                         {entry.changes.length > 0 ? (
                           <div className="db-diff-fields">
@@ -2717,7 +2796,7 @@ export default function DbAuditPage() {
             </div>
             <div className="db-modal-footer">
               <button className="db-btn db-btn-cancel" onClick={() => setEditModalSite(null)}>Cancel</button>
-              <button className="db-btn db-btn-save" onClick={saveModal}>Save</button>
+              <button className="db-btn db-btn-save" onClick={saveModal} disabled={!modalFormValues?.validCoords}>Save</button>
             </div>
           </div>
         </div>

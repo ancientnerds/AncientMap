@@ -78,7 +78,7 @@ export default function InlineVideo({
         allowFullScreen
         title={title}
       />
-      {showHint && (
+      {showHint && watchUrl && (
         <div className="news-card-embed-hint">
           Not loading? Disable VPN or{' '}
           <a href={watchUrl} target="_blank" rel="noopener noreferrer">watch on YouTube</a>

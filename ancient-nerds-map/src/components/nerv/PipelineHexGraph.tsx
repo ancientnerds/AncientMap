@@ -192,7 +192,7 @@ export default function PipelineHexGraph({ pipeline, pollInterval = 60000 }: Pip
       <div className="phg-header">
         <span className={`led ${data?.status === 'online' ? 'green' : 'red'}`} />
         <span className="phg-status">
-          {loading ? 'Loading...' : data?.status === 'online' ? 'ONLINE' : 'OFFLINE'}
+          {loading ? 'Loading...' : data?.status?.toUpperCase() ?? 'UNKNOWN'}
         </span>
         {data?.last_heartbeat && (
           <span className="phg-ts">{formatTimestamp(data.last_heartbeat)}</span>
@@ -267,6 +267,7 @@ export default function PipelineHexGraph({ pipeline, pollInterval = 60000 }: Pip
       {/* Step detail panel */}
       {selectedNode && !replay.active && (
         <StepDetailPanel
+          key={selectedNode.id}
           stepId={selectedId!}
           label={selectedNode.label}
           icon={selectedNode.icon}

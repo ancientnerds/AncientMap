@@ -1,4 +1,5 @@
 import type { GalleryTab, UnifiedGalleryItem } from '../types'
+import type { GalleryStatus } from './useGalleryRequest'
 
 export interface HeroImage {
   id?: string
@@ -43,6 +44,7 @@ export interface GalleryHookReturn {
   isLoadingStories: boolean
 
   // Loading states (names match GalleryTabs props directly)
+  tabStatus: Partial<Record<GalleryTab, GalleryStatus>>
   isLoadingImages: boolean
   isLoadingVideos: boolean
   isLoadingMaps: boolean
@@ -58,6 +60,7 @@ export interface GalleryHookReturn {
   heroImage: HeroImage | null
   heroImageSrc: string | undefined
   setHeroImageSrc: ((src: string) => void) | undefined
+  refreshImages?: () => void
 
   // Compat for ModelViewer
   sketchfabModels: SketchfabModelCompat[]

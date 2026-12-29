@@ -539,7 +539,7 @@ export function registerGlobeDemoApi(refs: GlobeDemoRefs): void {
     },
     mapboxTilesLoaded: () => {
       const map = refs.mapboxServiceRef.current?.getMap()
-      return map ? map.areTilesLoaded() : true
+      return map?.areTilesLoaded() === true
     },
     mapboxWaitIdle: (timeoutMs = 15000) => {
       return new Promise<void>((resolve) => {
@@ -552,7 +552,7 @@ export function registerGlobeDemoApi(refs: GlobeDemoRefs): void {
     screenPoint: (lat, lng) => refs.screenPoint(lat, lng),
     getCameraState: () => {
       const scene = refs.sceneRef.current
-      if (!scene) return { distance: 0, lat: 0, lng: 0, animating: false }
+      if (!scene) throw new Error('Globe camera unavailable')
       const { x, y, z } = scene.camera.position
       const distance = scene.camera.position.length()
       const lat = Math.asin(y / distance) * (180 / Math.PI)

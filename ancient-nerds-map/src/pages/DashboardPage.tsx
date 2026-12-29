@@ -119,7 +119,7 @@ function Entry() {
   return (
     <section className="dash-panel dash-entry">
       <h2>Session expired</h2>
-      <p>A founder session lasts twelve hours. Sign in once more and this picks up where it left off.</p>
+      <p>Sign in again to continue.</p>
       <a className="dash-btn" href={ENTRY_HREF}>
         Continue with Discord
       </a>

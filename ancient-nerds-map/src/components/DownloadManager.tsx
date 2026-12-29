@@ -4,7 +4,8 @@
  */
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { OfflineStorage, DownloadState, CompactSite } from '../services/OfflineStorage'
+import { OfflineStorage, DownloadState } from '../services/OfflineStorage'
+import { fetchSourceSites } from '../services/sourcePages'
 import { BasemapCache, BasemapType } from '../services/BasemapCache'
 import { VectorLayerCache } from '../services/VectorLayerCache'
 import { EmpireCache } from '../services/EmpireCache'
@@ -12,7 +13,6 @@ import { downloadGlobeStart, missingGlobeStartFiles, startFilesSize, type StartF
 import { DEFAULT_SOURCE } from '../data/DataStore'
 import { reportAchievementEvent } from '../utils/cardApi'
 import { ImageCache } from '../services/ImageCache'
-import { config } from '../config'
 import './DownloadManager.css'
 
 interface DownloadManagerProps {
@@ -75,14 +75,19 @@ function sourceSize(sourceId: string, count: number): number {
   return count * (sourceId === DEFAULT_SOURCE ? DEFAULT_SOURCE_BYTES_PER_SITE : 50)
 }
 
-/** Fetches one source's records and stores them in IndexedDB; rejects when there is nothing to store. Resolves with the site count. */
+/** Store one complete source in IndexedDB, never just the first pages. */
 async function downloadSource(sourceId: string): Promise<number> {
-  const response = await fetch(`${config.api.baseUrl}/sites/all?source=${sourceId}&limit=100000`)
-  if (!response.ok) throw new Error(`Failed to download source ${sourceId}: HTTP ${response.status}`)
-  const data: { sites?: CompactSite[] } = await response.json()
-  if (!Array.isArray(data.sites)) throw new Error(`Failed to download source ${sourceId}: the answer has no sites`)
-  await OfflineStorage.saveSites(sourceId, data.sites)
-  return data.sites.length
+  const sites = await fetchSourceSites(sourceId, site => site, {
+    request: fetch, errorPrefix: `Failed to download source ${sourceId}: `,
+  })
+  await OfflineStorage.saveSites(sourceId, sites)
+  return sites.length
+}
+
+async function readDownloadState(): Promise<DownloadState> {
+  const state = await OfflineStorage.getDownloadState()
+  if (!state.empires.length) return state
+  return { ...state, empires: await EmpireCache.getCachedEmpires(state) }
 }
 
 /** Some offline download was made (the legacy basemap quality included). */
@@ -111,15 +116,15 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
   const [progress, setProgress] = useState<DownloadProgress | null>(null)
   const [downloadSpeed, setDownloadSpeed] = useState(0) // bytes per second
   const speedTrackingRef = useRef<{ lastTime: number; lastBytes: number }>({ lastTime: 0, lastBytes: 0 })
-  const [isDownloading, setIsDownloading] = useState(false)
+  const [operation, setOperation] = useState<'idle' | 'download' | 'clear' | { images: string }>('idle')
+  const busy = operation !== 'idle'
   const [storageUsed, setStorageUsed] = useState(0)
   const [activeTab, setActiveTab] = useState<'sources' | 'layers' | 'basemap' | 'empires'>('layers')
   const [showClearConfirm, setShowClearConfirm] = useState(false)
-  // Why offline use cannot work in this browser (no service worker); the download did not start
-  const [workerError, setWorkerError] = useState<string | null>(null)
+  const [downloadError, setDownloadError] = useState<string | null>(null)
 
   // Image pre-download state
-  const [downloadingImagesSourceId, setDownloadingImagesSourceId] = useState<string | null>(null)
+  const downloadingImagesSourceId = typeof operation === 'object' ? operation.images : null
   const [imageDownloadProgress, setImageDownloadProgress] = useState<{ loaded: number; total: number } | null>(null)
 
   // Get data from services
@@ -132,8 +137,9 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
   useEffect(() => {
     if (!isOpen) return
 
+    setDownloadError(null)
     const loadState = async () => {
-      const state = await OfflineStorage.getDownloadState()
+      const state = await readDownloadState()
       setDownloadState(state)
 
       // Pre-select already cached items
@@ -152,7 +158,7 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
       setStorageUsed(estimate.used)
     }
 
-    loadState()
+    loadState().catch(error => setDownloadError(`Could not read offline data. ${error}`))
   }, [isOpen])
 
   // Toggle handlers - don't allow unchecking cached items
@@ -298,7 +304,7 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
   }, [])
 
   // Download handlers using services
-  const downloadSources = async () => {
+  const downloadSources = async (failures: string[]) => {
     const toDownload = [...selectedSources].filter(
       // The default source came with the start files (downloadGlobeStartFiles)
       id => id !== DEFAULT_SOURCE && !downloadState?.sources[id]?.cached
@@ -320,7 +326,7 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
         const count = await downloadSource(sourceId)
         setProgress(prev => prev ? { ...prev, loaded: count } : null)
       } catch (error) {
-        console.error(`Failed to download source ${sourceId}:`, error)
+        failures.push(`${source.name}: ${error}`)
       }
     }
   }
@@ -345,7 +351,7 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
     setProgress(prev => prev ? { ...prev, loaded: count, total: count } : null)
   }
 
-  const downloadBasemaps = async () => {
+  const downloadBasemaps = async (failures: string[]) => {
     const toDownload = [...selectedBasemaps].filter(
       id => !downloadedBasemaps.has(id)
     )
@@ -366,12 +372,12 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
           updateProgressWithSpeed(loaded, total)
         })
       } catch (error) {
-        console.error(`Failed to download basemap ${itemId}:`, error)
+        failures.push(`${info.name}: ${error}`)
       }
     }
   }
 
-  const downloadLayers = async () => {
+  const downloadLayers = async (failures: string[]) => {
     const toDownload = [...selectedLayers].filter(
       id => !downloadedLayers.has(id)
     )
@@ -394,12 +400,12 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
           updateProgressWithSpeed(loaded, total)
         })
       } catch (error) {
-        console.error(`Failed to download layer ${layerId}:`, error)
+        failures.push(`${layer.name}: ${error}`)
       }
     }
   }
 
-  const downloadEmpires = async () => {
+  const downloadEmpires = async (failures: string[]) => {
     const toDownload = [...selectedEmpires].filter(
       id => !downloadState?.empires.includes(id)
     )
@@ -422,14 +428,14 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
           updateProgressWithSpeed(loaded, total)
         })
       } catch (error) {
-        console.error(`Failed to download empire ${empireId}:`, error)
+        failures.push(`${empire.name}: ${error}`)
       }
     }
   }
 
   const handleDownload = async () => {
-    setIsDownloading(true)
-    setWorkerError(null)
+    setOperation('download')
+    setDownloadError(null)
 
     try {
       // Without the worker's precache the next offline visit does not load at all
@@ -438,18 +444,21 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
           await ensureOfflineWorker()
         } catch (error) {
           console.error('[DownloadManager] service worker:', error)
-          setWorkerError(`Offline use is not possible in this browser: ${error instanceof Error ? error.message : String(error)}`)
+          setDownloadError(`Offline use is not possible in this browser: ${error instanceof Error ? error.message : String(error)}`)
           return
         }
       }
       await downloadGlobeStartFiles()
-      await downloadSources()
-      await downloadLayers()
-      await downloadBasemaps()
-      await downloadEmpires()
+      // Independent items still download after a failure. Keep the failed
+      // items selected so a retry only needs to fetch what is missing.
+      const failures: string[] = []
+      await downloadSources(failures)
+      await downloadLayers(failures)
+      await downloadBasemaps(failures)
+      await downloadEmpires(failures)
 
       // Refresh state
-      const state = await OfflineStorage.getDownloadState()
+      const state = await readDownloadState()
       setDownloadState(state)
       setDownloadedLayers(new Set(await VectorLayerCache.getCachedLayers(state)))
       setDownloadedBasemaps(new Set(await BasemapCache.getCachedItems(state)))
@@ -458,19 +467,33 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
       const estimate = await OfflineStorage.getStorageEstimate()
       setStorageUsed(estimate.used)
 
-      reportAchievementEvent('offline_downloaded')
+      if (failures.length) setDownloadError(`Download incomplete. ${failures.join(' · ')}`)
+      else reportAchievementEvent('offline_downloaded')
     } catch (error) {
       console.error('Download error:', error)
+      setDownloadError(`Download failed. ${error}`)
     } finally {
-      setIsDownloading(false)
+      setOperation('idle')
       setProgress(null)
     }
   }
 
   const handleClearAll = async () => {
     setShowClearConfirm(false)
+    setDownloadError(null)
+    setOperation('clear')
+    try {
+      await clearOfflineData()
+    } catch (error) {
+      setDownloadError(`Could not clear offline data. ${error}`)
+    } finally {
+      setOperation('idle')
+    }
+  }
 
+  const clearOfflineData = async () => {
     await OfflineStorage.clearAllSites()
+    await ImageCache.clear()
     await BasemapCache.clearAll()
     await VectorLayerCache.clearAllLayers()
     await EmpireCache.clearAllEmpires()
@@ -492,9 +515,10 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
 
   // Download images for a cached source
   const downloadImagesForSource = async (sourceId: string) => {
-    if (downloadingImagesSourceId) return // Already downloading
+    if (busy) return
 
-    setDownloadingImagesSourceId(sourceId)
+    setOperation({ images: sourceId })
+    setDownloadError(null)
     setImageDownloadProgress({ loaded: 0, total: 0 })
 
     try {
@@ -505,13 +529,16 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
       setImageDownloadProgress({ loaded: 0, total: imageUrls.length })
 
       // Bulk cache images with progress
-      await ImageCache.bulkCache(imageUrls, (loaded, total) => {
+      const stored = await ImageCache.bulkCache(imageUrls, (loaded, total) => {
         setImageDownloadProgress({ loaded, total })
       })
+      if (stored < imageUrls.length) {
+        setDownloadError(`Could not store ${imageUrls.length - stored} of ${imageUrls.length} images for ${sourceId}.`)
+      }
     } catch (error) {
-      console.error(`[DownloadManager] Failed to download images for ${sourceId}:`, error)
+      setDownloadError(`Could not download images for ${sourceId}. ${error}`)
     } finally {
-      setDownloadingImagesSourceId(null)
+      setOperation('idle')
       setImageDownloadProgress(null)
     }
   }
@@ -622,7 +649,7 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
             <div className="dm-section">
               <div className="dm-section-header">
                 <span className="dm-section-title">Archaeological Site Sources</span>
-                <button className="dm-select-all-btn" onClick={selectAllSources} disabled={isDownloading}>
+                <button className="dm-select-all-btn" onClick={selectAllSources} disabled={busy}>
                   {sources.every(s => selectedSources.has(s.id)) ? 'Deselect All' : 'Select All'}
                 </button>
               </div>
@@ -630,8 +657,8 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
                 {sources.map(source => (
                   <div
                     key={source.id}
-                    className={`dm-item ${selectedSources.has(source.id) ? 'selected' : ''} ${isDownloading ? 'disabled' : ''}`}
-                    onClick={() => !isDownloading && toggleSource(source.id)}
+                    className={`dm-item ${selectedSources.has(source.id) ? 'selected' : ''} ${busy ? 'disabled' : ''}`}
+                    onClick={() => !busy && toggleSource(source.id)}
                   >
                     {renderCheckbox(selectedSources.has(source.id))}
                     <span className="item-color" style={{ backgroundColor: source.color }} />
@@ -645,7 +672,7 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
                           e.stopPropagation()
                           downloadImagesForSource(source.id)
                         }}
-                        disabled={!!downloadingImagesSourceId}
+                        disabled={busy}
                       >
                         {downloadingImagesSourceId === source.id && imageDownloadProgress
                           ? `${imageDownloadProgress.loaded}/${imageDownloadProgress.total}`
@@ -667,7 +694,7 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
             <div className="dm-section">
               <div className="dm-section-header">
                 <span className="dm-section-title">Vector Layers</span>
-                <button className="dm-select-all-btn" onClick={selectAllLayers} disabled={isDownloading}>
+                <button className="dm-select-all-btn" onClick={selectAllLayers} disabled={busy}>
                   {vectorLayers.every(l => selectedLayers.has(l.id)) ? 'Deselect All' : 'Select All'}
                 </button>
               </div>
@@ -676,8 +703,8 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
                 {vectorLayers.map(layer => (
                   <div
                     key={layer.id}
-                    className={`dm-item ${selectedLayers.has(layer.id) ? 'selected' : ''} ${isDownloading ? 'disabled' : ''}`}
-                    onClick={() => !isDownloading && toggleLayer(layer.id)}
+                    className={`dm-item ${selectedLayers.has(layer.id) ? 'selected' : ''} ${busy ? 'disabled' : ''}`}
+                    onClick={() => !busy && toggleLayer(layer.id)}
                   >
                     {renderCheckbox(selectedLayers.has(layer.id))}
                     <span className="item-color" style={{ backgroundColor: layer.color }} />
@@ -697,7 +724,7 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
             <div className="dm-section">
               <div className="dm-section-header">
                 <span className="dm-section-title">Basemap Data</span>
-                <button className="dm-select-all-btn" onClick={selectAllBasemaps} disabled={isDownloading}>
+                <button className="dm-select-all-btn" onClick={selectAllBasemaps} disabled={busy}>
                   {basemapItems.every(item => selectedBasemaps.has(item.id)) ? 'Deselect All' : 'Select All'}
                 </button>
               </div>
@@ -706,8 +733,8 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
                 {basemapItems.map(item => (
                   <div
                     key={item.id}
-                    className={`dm-item ${selectedBasemaps.has(item.id) ? 'selected' : ''} ${isDownloading ? 'disabled' : ''}`}
-                    onClick={() => !isDownloading && toggleBasemap(item.id)}
+                    className={`dm-item ${selectedBasemaps.has(item.id) ? 'selected' : ''} ${busy ? 'disabled' : ''}`}
+                    onClick={() => !busy && toggleBasemap(item.id)}
                   >
                     {renderCheckbox(selectedBasemaps.has(item.id))}
                     <span className="item-name">{item.name}</span>
@@ -726,7 +753,7 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
             <div className="dm-section">
               <div className="dm-section-header">
                 <span className="dm-section-title">Historical Empire Boundaries</span>
-                <button className="dm-select-all-btn" onClick={selectAllEmpires} disabled={isDownloading}>
+                <button className="dm-select-all-btn" onClick={selectAllEmpires} disabled={busy}>
                   {allEmpires.every(e => selectedEmpires.has(e.id)) ? 'Deselect All' : 'Select All'}
                 </button>
               </div>
@@ -738,8 +765,8 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
                     {empires.map(empire => (
                       <div
                         key={empire.id}
-                        className={`dm-item ${selectedEmpires.has(empire.id) ? 'selected' : ''} ${isDownloading ? 'disabled' : ''}`}
-                        onClick={() => !isDownloading && toggleEmpire(empire.id)}
+                        className={`dm-item ${selectedEmpires.has(empire.id) ? 'selected' : ''} ${busy ? 'disabled' : ''}`}
+                        onClick={() => !busy && toggleEmpire(empire.id)}
                       >
                         {renderCheckbox(selectedEmpires.has(empire.id))}
                         <span className="item-color" style={{ backgroundColor: `#${empire.color.toString(16).padStart(6, '0')}` }} />
@@ -775,9 +802,9 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
         {/* Footer */}
         <div className="dm-footer">
           <div className="dm-status">
-            {workerError ? (
-              <span className="empty-status" role="alert">{workerError}</span>
-            ) : isDownloading && progress ? (
+            {downloadError ? (
+              <span className="empty-status" role="alert">{downloadError}</span>
+            ) : operation === 'download' && progress ? (
               <span className="download-status">
                 {progress.type === 'source'
                   ? `${progress.loaded.toLocaleString()} / ${progress.total.toLocaleString()} sites`
@@ -790,15 +817,15 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
             )}
           </div>
           <div className="dm-actions">
-            <button className="dm-clear-btn" onClick={() => setShowClearConfirm(true)} disabled={isDownloading}>
+            <button className="dm-clear-btn" onClick={() => setShowClearConfirm(true)} disabled={busy}>
               Clear All
             </button>
             <button
               className="dm-download-btn"
               onClick={handleDownload}
-              disabled={isDownloading || estimatedSize === 0}
+              disabled={busy || estimatedSize === 0}
             >
-              {isDownloading ? 'Downloading...' : 'Download Offline Data'}
+              {operation === 'download' ? 'Downloading...' : 'Download Offline Data'}
             </button>
           </div>
         </div>
@@ -813,7 +840,7 @@ export default function DownloadManager({ isOpen, onClose, sources, isOffline, o
                 </svg>
               </div>
               <h3>Clear All Offline Data?</h3>
-              <p>This will remove all cached sites, basemaps, layers, and empire data. You will need to re-download for offline use.</p>
+              <p>This will remove all cached sites, images, basemaps, layers, and empire data. You will need to re-download for offline use.</p>
               <div className="dm-confirm-actions">
                 <button className="dm-confirm-cancel" onClick={() => setShowClearConfirm(false)}>
                   Cancel

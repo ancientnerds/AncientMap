@@ -7,11 +7,32 @@ import { useState, useCallback, useRef, useEffect } from 'react'
 import type * as THREE from 'three'
 import { EMPIRES } from '../../config/empireData'
 import type { GlobeLabelMesh } from '../../utils/LabelRenderer'
+import type { PendingBorders } from '../../components/Globe/rendering/empireRenderer'
+import type { TimelineMetadata } from './globeData'
+
+export type VisibleEmpireChange = (visible: Set<string>, selected?: Set<string>) => void
+
+/** Limit the search filter to empires that exist at the timeline year. */
+export function notifyVisibleEmpires(
+  selected: Set<string>, year: number | undefined, metadata: TimelineMetadata,
+  notify?: VisibleEmpireChange,
+): void {
+  if (year === undefined) {
+    notify?.(selected)
+    return
+  }
+  const visible = new Set<string>()
+  for (const id of selected) {
+    const meta = metadata.get(id)
+    if (meta && year >= meta.startYear && year <= meta.endYear) visible.add(id)
+  }
+  notify?.(visible, selected)
+}
 
 interface UseEmpireBordersOptions {
   // Callbacks for state changes that Globe.tsx needs to respond to
   onAgeRangeSync?: (range: [number, number]) => void
-  onVisibleEmpiresChange?: (empireIds: Set<string>) => void
+  onVisibleEmpiresChange?: VisibleEmpireChange
   onEmpireYearsChange?: (years: Record<string, number>) => void
   onEmpirePolygonsLoaded?: (empireId: string, year: number, features: any[]) => void
 
@@ -123,8 +144,9 @@ export function useEmpireBorders(options: UseEmpireBordersOptions = {}) {
   // Tracks which year's GeoJSON is actually loaded/rendered (vs empireYears which is display state)
   const empireLoadedYearsRef = useRef<Record<string, number>>({})
 
-  // Abort controllers for cancellation
+  // Border and city requests have separate lifetimes.
   const empireLoadAbortRef = useRef<Record<string, AbortController>>({})
+  const pendingBordersRef = useRef<Record<string, PendingBorders>>({})
   const empireYearDebounceRef = useRef<Record<string, NodeJS.Timeout>>({})
   const globalTimelineThrottleRef = useRef<number>(0)
 
@@ -161,7 +183,7 @@ export function useEmpireBorders(options: UseEmpireBordersOptions = {}) {
       } else {
         next.add(empireId)
         // Call load callback when showing
-        const year = empireYearsRef.current[empireId] || empireDefaultYears[empireId]
+        const year = empireYearsRef.current[empireId] ?? empireDefaultYears[empireId]
         if (year !== undefined) {
           onLoadEmpire?.(empireId, year)
         }
@@ -346,6 +368,7 @@ export function useEmpireBorders(options: UseEmpireBordersOptions = {}) {
 
     // Abort/debounce refs
     empireLoadAbortRef,
+    pendingBordersRef,
     empireYearDebounceRef,
     globalTimelineThrottleRef,
 

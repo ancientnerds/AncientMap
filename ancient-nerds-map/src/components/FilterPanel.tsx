@@ -1,19 +1,20 @@
 import { useState, useEffect, useRef, memo, useCallback } from 'react'
 import { track } from '../analytics'
 import { getCategoryColor, getCategoryGroup, CATEGORY_GROUP_ORDER, type CategoryGroup } from '../data/sites'
+import { DEFAULT_SOURCE } from '../data/DataStore'
+import type { SourceLoads } from '../services/SourceLoader'
 import { BRAND_NAME, BRAND_SUBTITLE } from '../constants/brand'
 import { FilterMode } from '../App'
 import { AnimatedCounter } from './AnimatedCounter'
 import { useOffline } from '../contexts/OfflineContext'
 import { getCountryFlatFlagUrl, getCountryContinent, CONTINENT_ORDER, Continent } from '../utils/countryFlags'
 import { parseAnyCoordinate, formatCoordinate, applyCoordMask } from '../utils/coordinateParser'
-import { haversineDistance } from '../utils/geoMath'
+import { formatMeasurementDistance } from '../utils/measurementHelpers'
+import { DEFAULT_AGE_RANGE, isSelectionFiltered, needsGlobeSourceLoad } from '../utils/searchUtils'
 import { lookupIpLocation } from '../utils/ipLocation'
 import SiteResultItem from './SiteResultItem'
 
-const DEFAULT_AGE_RANGE: [number, number] = [-5000, 500]
-
-interface SourceInfo {
+export interface SourceInfo {
   id: string
   name: string
   color: string
@@ -45,7 +46,8 @@ interface FilterPanelProps {
   countryColors: Record<string, string>
   sources: SourceInfo[]
   selectedSources: string[]
-  loadingSources?: Set<string>  // Sources currently loading in background
+  defaultSources?: string[]
+  sourceLoads?: SourceLoads
   searchQuery: string
   searchAllSources: boolean
   applyFiltersToSearch: boolean
@@ -84,7 +86,6 @@ interface FilterPanelProps {
   selectedSiteIds?: string[]  // Currently selected/frozen site IDs (supports multi-select)
   onResetAllFilters?: () => void  // Reset all filters to defaults
   defaultAgeRange?: [number, number]  // Default age range for detecting active filter
-  loadedSourceIds?: Set<string>  // Which additional sources have been loaded
   onLoadSources?: (sourceIds: string[]) => void  // Callback to load specific sources
   // Empire filter props
   searchWithinEmpires: boolean
@@ -123,7 +124,8 @@ function FilterPanel({
   countryColors,
   sources,
   selectedSources,
-  loadingSources,
+  defaultSources = [DEFAULT_SOURCE],
+  sourceLoads = {},
   searchQuery,
   searchAllSources,
   applyFiltersToSearch,
@@ -159,7 +161,6 @@ function FilterPanel({
   selectedSiteIds = [],
   onResetAllFilters,
   defaultAgeRange = DEFAULT_AGE_RANGE,
-  loadedSourceIds = new Set<string>(),
   onLoadSources,
   searchWithinEmpires,
   onSearchWithinEmpiresChange,
@@ -244,7 +245,7 @@ function FilterPanel({
   const toggleCategory = (category: string) => {
     track('filter_toggle', { filter: 'category', value: category, context: 'globe' })
     // If all categories are active, clicking one selects only that one
-    if (selectedCategories.length === categories.length) {
+    if (!isSelectionFiltered(selectedCategories, categories)) {
       onCategoryChange([category])
     // If only one category is active and we click it, activate all
     } else if (selectedCategories.length === 1 && selectedCategories.includes(category)) {
@@ -271,9 +272,7 @@ function FilterPanel({
 
   // Helper: check if a source needs to be loaded (not default, not loaded, not loading)
   const sourceNeedsLoading = (sourceId: string) =>
-    sourceId !== 'ancient_nerds' &&
-    !loadedSourceIds.has(sourceId) &&
-    !loadingSources?.has(sourceId)
+    sourceId !== DEFAULT_SOURCE && needsGlobeSourceLoad(sourceId, sourceLoads)
 
   const toggleSource = (sourceId: string) => {
     track('filter_toggle', { filter: 'source', value: sourceId, on: !selectedSources.includes(sourceId), context: 'globe' })
@@ -304,7 +303,7 @@ function FilterPanel({
   const toggleCountry = (country: string) => {
     track('filter_toggle', { filter: 'country', value: country, context: 'globe' })
     // If all countries are active, clicking one selects only that one
-    if (selectedCountries.length === countries.length) {
+    if (!isSelectionFiltered(selectedCountries, countries)) {
       onCountryChange([country])
     // If only one country is active and we click it, activate all
     } else if (selectedCountries.length === 1 && selectedCountries.includes(country)) {
@@ -724,8 +723,6 @@ function FilterPanel({
                 <div className="search-results-list" style={{ maxHeight: '150px' }}>
                   {measurements.map((measurement, index) => {
                     const [start, end] = measurement.points
-                    const distanceKm = haversineDistance(start[1], start[0], end[1], end[0])
-                    const distanceMiles = distanceKm * 0.621371
                     const isSelected = selectedMeasurementId === measurement.id
                     return (
                       <div
@@ -747,10 +744,7 @@ function FilterPanel({
                           <div className="search-result-content">
                             <div className="search-result-title" style={{ color: 'var(--text-secondary)' }}>
                               <span style={{ color: measurement.color || '#32CD32', marginRight: '8px' }}>#{index + 1}</span>
-                              {measureUnit === 'km'
-                                ? `${distanceKm.toFixed(1)} km`
-                                : `${distanceMiles.toFixed(1)} mi`
-                              }
+                              {formatMeasurementDistance(start, end, measureUnit)}
                               <span style={{ marginLeft: '8px', opacity: 0.6, fontSize: '11px' }}>
                                 {measurement.snapped[0] ? 'site' : 'coord'} → {measurement.snapped[1] ? 'site' : 'coord'}
                               </span>
@@ -824,7 +818,7 @@ function FilterPanel({
                 <div
                   className="search-results-list"
                 >
-                  {searchResults.slice(0, 100).map((result) => (
+                  {searchResults.map((result) => (
                     <SiteResultItem
                       key={result.id}
                       id={result.id}
@@ -925,11 +919,9 @@ function FilterPanel({
       {(() => {
         // Compute which filters are active (not at default values)
         const isAgeFilterActive = ageRange[0] !== defaultAgeRange[0] || ageRange[1] !== defaultAgeRange[1]
-        const isCategoryFilterActive = selectedCategories.length > 0 && selectedCategories.length < categories.length
-        const isCountryFilterActive = selectedCountries.length > 0 && selectedCountries.length < countries.length
-        // Source default is "ancient_nerds" only - any other selection is an active filter
-        const defaultSources = new Set(['ancient_nerds'])
-        const isSourceFilterActive = !(selectedSources.length === 1 && defaultSources.has(selectedSources[0]))
+        const isCategoryFilterActive = isSelectionFiltered(selectedCategories, categories)
+        const isCountryFilterActive = isSelectionFiltered(selectedCountries, countries)
+        const isSourceFilterActive = selectedSources.length !== defaultSources.length || isSelectionFiltered(selectedSources, defaultSources)
         const hasAnyActiveFilter = isAgeFilterActive || isCategoryFilterActive || isCountryFilterActive || isSourceFilterActive
 
         return (
@@ -1047,7 +1039,7 @@ function FilterPanel({
 
                 {/* Divider between primary and secondary with Load All */}
                 {primarySources.length > 0 && secondarySources.length > 0 && (() => {
-                  const unloadedSources = secondarySources.filter(s => !loadedSourceIds.has(s.id) && !loadingSources?.has(s.id))
+                  const unloadedSources = secondarySources.filter(s => sourceNeedsLoading(s.id))
                   const hasUnloadedSources = unloadedSources.length > 0
 
                   return (
@@ -1097,9 +1089,8 @@ function FilterPanel({
                       <div className="source-group-label">{category}</div>
                       {grouped[category].map(source => {
                         const isActive = selectedSources.includes(source.id)
-                        const isSourceLoading = loadingSources?.has(source.id)
-                        const isSourceLoaded = loadedSourceIds.has(source.id)
-                        const needsLoading = !isSourceLoaded && !isSourceLoading
+                        const isSourceLoading = sourceLoads[source.id] === 'loading'
+                        const needsLoading = sourceNeedsLoading(source.id)
                         const isOfflineUnavailable = isOffline && !cachedSourceIds.has(source.id)
                         const shouldDisable = isSourceLoading || (isOfflineUnavailable && !isActive)
 
@@ -1346,8 +1337,8 @@ function FilterPanel({
               <input
                 type="range"
                 className="age-slider age-slider-min"
-                min={-5000}
-                max={1500}
+                min={DEFAULT_AGE_RANGE[0]}
+                max={DEFAULT_AGE_RANGE[1]}
                 step={100}
                 value={ageRange[0]}
                 onChange={(e) => {
@@ -1360,8 +1351,8 @@ function FilterPanel({
               <input
                 type="range"
                 className="age-slider age-slider-max"
-                min={-5000}
-                max={1500}
+                min={DEFAULT_AGE_RANGE[0]}
+                max={DEFAULT_AGE_RANGE[1]}
                 step={100}
                 value={ageRange[1]}
                 onChange={(e) => {
@@ -1385,8 +1376,13 @@ function FilterPanel({
       })()}
 
       {/* Count */}
+      {sources.map(source => {
+        const load = sourceLoads[source.id]
+        if (typeof load !== 'object' || !selectedSources.includes(source.id)) return null
+        return <div key={source.id} className="location-error" role="alert">Could not load {source.name} ({load.error}).</div>
+      })}
       <div className="site-count">
-        Showing <AnimatedCounter value={filteredCount} /> of <AnimatedCounter value={totalSites} isLoading={loadingSources && loadingSources.size > 0} /> sites
+        Showing <AnimatedCounter value={filteredCount} /> of <AnimatedCounter value={totalSites} isLoading={Object.values(sourceLoads).includes('loading')} /> sites
       </div>
     </div>
   )
