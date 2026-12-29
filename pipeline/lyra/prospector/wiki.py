@@ -98,8 +98,12 @@ def resolve_titles(titles: list[str]) -> dict[str, TitleResolution]:
                 "formatversion": 2,
             },
         )
-        query = resp.json().get("query", {})
-        out.update(_parse_query(chunk, query))
+        data = resp.json()
+        if "error" in data:
+            raise RuntimeError(f"Wikipedia query failed: {data['error']}")
+        if not isinstance(data.get("query"), dict):
+            raise RuntimeError("Wikipedia response lacks a query result")
+        out.update(_parse_query(chunk, data["query"]))
     return out
 
 
@@ -119,10 +123,12 @@ def _parse_query(chunk: list[str], query: dict) -> dict[str, TitleResolution]:
             current = redirects[current]
             redirected = True
         page = pages.get(current)
+        if page is None:
+            raise RuntimeError(f"Wikipedia response omitted the result for {current!r}")
         # An `invalid` page is a title MediaWiki refuses (it answers with `invalidreason`, no
         # `missing`): no page exists under it. Taking its title as canonical is how Petra's
         # enwiki_title became 'Petra\nhttps://...' (measured live 2026-09-23).
-        if page is None or page.get("missing") or page.get("invalid"):
+        if page.get("missing") or page.get("invalid"):
             result[title] = TitleResolution(title, None, None, None, None, False, redirected)
             continue
         props = page.get("pageprops", {}) or {}

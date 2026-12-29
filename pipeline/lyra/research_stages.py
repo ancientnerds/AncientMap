@@ -27,6 +27,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from pipeline.lyra.article_checklist import youtube_source_url
 from pipeline.lyra.config import LyraSettings, _get_settings
 from pipeline.lyra.minimax_shared import (
     MINIMAX_MODEL,
@@ -162,7 +163,7 @@ def _build_source_list(registry: CitationRegistry) -> list[dict]:
                 "citation": num,
                 "url": source.url,
                 "label": source.title,
-                "snippet": source.snippet or source.title,
+                "snippet": source.snippet,
                 "type": _classify_source_type(source.url),
             }
         )
@@ -185,7 +186,7 @@ def _build_video_source_list(registry: CitationRegistry) -> list[dict]:
                 "v_citation": num,
                 "url": source.url,
                 "label": source.title,
-                "snippet": source.snippet or source.title,
+                "snippet": source.snippet,
                 "type": "youtube",
             }
         )
@@ -258,7 +259,8 @@ def _stage_audit(
     rejected_ids: set[str] = set()
     total_scored = 0
 
-    def _audit_one(sid: str, source) -> dict | list:
+    def _audit_one(sid: str, source) -> int | None:
+        """Return the tier or an explicit rejection for this one source."""
         tier_str = ""
         if source.reliability_tier == 1:
             tier_str = " [Academic]"
@@ -273,9 +275,25 @@ def _stage_audit(
         )
         raw = minimax_chat_anthropic(system, user_msg, _MAX_TOKENS_PER_CALL, settings=settings)
         parsed = _parse_json(raw)
-        if isinstance(parsed, dict):
-            parsed["_sid"] = sid
-        return parsed
+        if not isinstance(parsed, dict):
+            raise ValueError("Expected a source audit object")
+        scored = parsed.get("scored_sources", [])
+        rejected = parsed.get("rejected_sources", [])
+        if (
+            not isinstance(scored, list)
+            or not isinstance(rejected, list)
+            or len(scored) + len(rejected) != 1
+        ):
+            raise ValueError("Expected exactly one score or rejection")
+        entry = (scored or rejected)[0]
+        if not isinstance(entry, dict) or entry.get("id") != sid:
+            raise ValueError("Verdict does not identify the audited source")
+        if rejected:
+            return None
+        tier = entry.get("reliability_tier")
+        if type(tier) is not int or tier not in (1, 2, 3):
+            raise ValueError("Invalid source reliability tier")
+        return tier
 
     # Run audits in parallel batches. Consume in COMPLETION order: the pool runs
     # _MAX_PARALLEL_AUDIT threads, but the MiniMax limiter serialises them down to
@@ -293,39 +311,24 @@ def _stage_audit(
         try:
             for future in as_completed(futures, timeout=_AUDIT_STAGE_TIMEOUT):
                 completed += 1
+                sid = futures[future]
                 try:
-                    parsed = future.result()
+                    tier = future.result()
                 except Exception as exc:
                     # Log the type too: several exceptions here carry an empty message.
                     logger.warning(
                         "[journal] Audit call failed for %s: %s: %s",
-                        futures[future],
+                        sid,
                         type(exc).__name__,
                         exc,
                     )
                     continue
-                if not isinstance(parsed, dict):
-                    continue
-                original_sid = parsed.get("_sid", "")
-                for entry in parsed.get("scored_sources", []):
-                    sid = entry.get("id", "") or original_sid
-                    tier_val = entry.get("reliability_tier", 0)
-                    source = registry.sources.get(sid)
-                    # self_source's tier 4 is authoritative (theo_citations.py
-                    # register_source forces it) — the audit prompt only scores
-                    # tiers 1-3 (_audit_one's tier_str never shows "[self]"), so
-                    # an unconditional overwrite would clobber it back down to a
-                    # plain external tier (Follow-up-Ticket 5).
-                    # Only accept a real score — the LLM omitting the field
-                    # yields tier_val 0, and an unconditional write would reset
-                    # already-scored sources back to unscored.
-                    if source and not source.self_source and tier_val in (1, 2, 3):
-                        source.reliability_tier = tier_val
-                        total_scored += 1
-                for entry in parsed.get("rejected_sources", []):
-                    rid = entry.get("id", "") or original_sid
-                    if rid:
-                        rejected_ids.add(rid)
+                if tier is None:
+                    rejected_ids.add(sid)
+                elif not registry.sources[sid].self_source:
+                    # The audit only knows tiers 1-3. A prior paper stays tier 4.
+                    registry.sources[sid].reliability_tier = tier
+                    total_scored += 1
         except TimeoutError:
             logger.warning(
                 "[journal] Audit stage hit its %ds budget after %d/%d sources",
@@ -500,10 +503,9 @@ def _stage_write_section(
 
     # Assign reference numbers: [N] for web sources, [VN] for YouTube
     all_source_ids: set[str] = set()
-    for claim in synthesis.get("consensus_claims", []):
-        all_source_ids.update(claim.get("source_ids", []))
-    for insight in synthesis.get("unique_insights", []):
-        all_source_ids.update(insight.get("source_ids", []))
+    for group in ("consensus_claims", "contested_claims", "unique_insights"):
+        for claim in synthesis.get(group, []):
+            all_source_ids.update(claim.get("source_ids", []))
     for claim in registry.claims:
         all_source_ids.update(claim.source_ids)
 
@@ -775,8 +777,7 @@ def research_cluster(
         url = fact.get("url", "")
         if not url:
             vid = fact.get("video_id", "")
-            ts = fact.get("timestamp_seconds", 0)
-            url = f"https://youtu.be/{vid}?t={ts}" if vid else ""
+            url = youtube_source_url(vid, fact.get("timestamp_seconds")) if vid else ""
         if not url:
             continue
         sid = registry.register_source(

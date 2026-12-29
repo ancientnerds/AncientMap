@@ -63,10 +63,7 @@ async def check_relevance(question: str) -> str | None:
     # Strip any residual <think> tags the SDK path may have missed
     raw = strip_think_tags(raw)
     parsed = parse_fenced_json(raw, default={}, log_label="relevance_gate")
-    if not isinstance(parsed, dict):
-        parsed = {}
-
-    if not parsed:
+    if not isinstance(parsed, dict) or not isinstance(parsed.get("relevant"), bool):
         # EXPLICIT fail-open: an unparseable classifier verdict must not
         # block a user's request, but it has to be visible — a silently
         # permissive gate looks identical to a working one in the logs.
@@ -77,7 +74,7 @@ async def check_relevance(question: str) -> str | None:
         )
         return None
 
-    if parsed.get("relevant", True):
+    if parsed["relevant"]:
         return None
 
     reason = parsed.get("reason", "Question is not related to archaeology or ancient history")

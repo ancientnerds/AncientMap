@@ -11,17 +11,15 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from pathlib import Path
 
-from pipeline.lyra.minimax_shared import structured_llm_call
 from pipeline.lyra.prospector.corpus import StoryUnit
 from pipeline.lyra.prospector.extract_papers import (
-    ABORT_REJECT_RATE,
-    MAX_OUTPUT_TOKENS,
+    PROMPT_PATH,
     Budget,
+    check_grounding,
+    extract_window,
 )
 from pipeline.lyra.prospector.mentions import (
-    MENTION_SCHEMA,
     GroundingStats,
     Mention,
     ground_mentions,
@@ -29,7 +27,6 @@ from pipeline.lyra.prospector.mentions import (
 
 logger = logging.getLogger(__name__)
 
-PROMPT_PATH = Path(__file__).parent.parent / "prompts" / "prospector_mentions.txt"
 EXTRACTOR_TAG = "prospector_stories_v1"
 ITEMS_PER_CALL = 6
 MAX_WINDOW_CHARS = 9000
@@ -96,33 +93,18 @@ def extract_stories(
     result: list[tuple[StoryUnit, Mention]] = []
     calls = 0
     for batch in batches(units):
-        budget.check()
         starts: list[int] = []
         pos = 0
         for u in batch:
             starts.append(pos)
             pos += len(u.text) + len(SEPARATOR)
         window = SEPARATOR.join(u.text for u in batch)
-        usage: dict = {}
-        parsed = structured_llm_call(
-            system,
-            window,
-            MENTION_SCHEMA,
-            MAX_OUTPUT_TOKENS,
-            temperature=temperature,
-            usage=usage,
-        )
-        budget.charge(usage)
+        raw = extract_window(system, window, budget=budget, temperature=temperature)
         calls += 1
-        raw = parsed.get("mentions") if isinstance(parsed, dict) else None
-        grounded = ground_mentions(raw or [], window, 0, window, stats)
+        grounded = ground_mentions(raw, window, 0, window, stats)
         result.extend(remap_to_units(grounded, batch, starts))
 
-    if stats.emitted and stats.reject_rate > ABORT_REJECT_RATE:
-        raise RuntimeError(
-            f"[stories] grounding reject rate {stats.reject_rate:.0%} "
-            f"({stats.rejected}/{stats.emitted}) exceeds {ABORT_REJECT_RATE:.0%} — aborting"
-        )
+    check_grounding(stats, "stories")
     logger.info(
         "[PROSPECTOR] stories: %d items, %d calls, %d emitted, %d grounded, %d rejected",
         len(units),

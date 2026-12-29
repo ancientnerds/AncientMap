@@ -3,6 +3,7 @@
 import concurrent.futures
 import logging
 import re
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import text
@@ -64,6 +65,17 @@ def _build_ytt_api(settings: LyraSettings) -> YouTubeTranscriptApi:
 SKIP_TITLE_KEYWORDS = ["trailer", "premiere", "teaser", "promo"]
 
 
+def _published_at(value: object) -> datetime | None:
+    """YouTube supplies a timestamp with an offset, never an inferred local date."""
+    if not isinstance(value, str):
+        return None
+    try:
+        published = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return published if published.tzinfo is not None else None
+
+
 def get_recent_videos(channel: NewsChannel, lookup_days: int, api_key: str) -> list[dict] | None:
     """Fetch recent videos using the YouTube Data API v3 playlistItems endpoint.
 
@@ -100,8 +112,8 @@ def get_recent_videos(channel: NewsChannel, lookup_days: int, api_key: str) -> l
             if token in tokens:
                 raise ValueError("Repeated playlist page")
             tokens.add(token)
-            oldest = page[-1].get("snippet", {}).get("publishedAt")
-            if oldest and datetime.fromisoformat(oldest.replace("Z", "+00:00")) < cutoff:
+            oldest = _published_at(page[-1].get("snippet", {}).get("publishedAt"))
+            if oldest and oldest < cutoff:
                 break
             params = {**params, "pageToken": token}
     except Exception as exc:
@@ -120,13 +132,9 @@ def get_recent_videos(channel: NewsChannel, lookup_days: int, api_key: str) -> l
             continue
 
         # Parse ISO 8601 publishedAt
-        published_str = snippet.get("publishedAt", "")
-        try:
-            published = datetime.fromisoformat(published_str.replace("Z", "+00:00"))
-        except (ValueError, AttributeError):
-            logger.warning(
-                f"Malformed publishedAt '{published_str}' for video {video_id}, skipping"
-            )
+        published = _published_at(snippet.get("publishedAt"))
+        if published is None:
+            logger.warning("Malformed publishedAt for video %s, skipping", video_id)
             continue
 
         if published < cutoff:
@@ -240,6 +248,61 @@ def _parse_iso8601_duration_minutes(value: str | None) -> float | None:
     return (h * 3600 + mn * 60 + s) / 60.0
 
 
+_VIDEOS_PER_REQUEST = 50
+
+
+def _video_records(video_ids: list[str], api_key: str, parts: str) -> list[dict] | None:
+    """Only a successful videos.list response can identify omitted videos."""
+    from pipeline.utils.http import fetch_with_retry
+
+    try:
+        response = fetch_with_retry(
+            "https://www.googleapis.com/youtube/v3/videos",
+            params={"id": ",".join(video_ids), "part": parts, "key": api_key},
+        )
+        data = response.json()
+    except Exception as exc:
+        # A transport exception may include the URL with the key parameter.
+        logger.warning(
+            "YouTube video metadata failed for %d IDs (%s)", len(video_ids), type(exc).__name__
+        )
+        return None
+    if not isinstance(data, dict) or "error" in data or not isinstance(data.get("items"), list):
+        logger.warning("Invalid YouTube video metadata response for %d IDs", len(video_ids))
+        return None
+    for item in data["items"]:
+        if (
+            not isinstance(item, dict)
+            or item.get("id") not in video_ids
+            or not isinstance(item.get("snippet"), dict)
+            or not isinstance(item.get("contentDetails", {}), dict)
+        ):
+            logger.warning("Invalid YouTube video metadata record for %d IDs", len(video_ids))
+            return None
+    return data["items"]
+
+
+def _video_batches(video_ids: list[str], api_key: str, parts: str) -> Iterator[list[dict] | None]:
+    """Yield each videos.list result, with None for a failed batch."""
+    for i in range(0, len(video_ids), _VIDEOS_PER_REQUEST):
+        yield _video_records(video_ids[i : i + _VIDEOS_PER_REQUEST], api_key, parts)
+
+
+def fetch_video_dates(video_ids: list[str], api_key: str) -> dict[str, datetime] | None:
+    """Collect dates for accessible videos. A failed batch must not finish the boot repair."""
+    dates = {}
+    for items in _video_batches(video_ids, api_key, "snippet"):
+        if items is None:
+            return None
+        for item in items:
+            published = _published_at(item["snippet"].get("publishedAt"))
+            if published is None:
+                logger.warning("Malformed publishedAt for video %s", item["id"])
+                return None
+            dates[item["id"]] = published
+    return dates
+
+
 def _fetch_videos_metadata_batch(video_ids: list[str], api_key: str) -> dict[str, dict] | None:
     """Batch-fetch metadata via videos.list — 1 quota unit per 50 IDs, no proxy.
 
@@ -247,29 +310,13 @@ def _fetch_videos_metadata_batch(video_ids: list[str], api_key: str) -> dict[str
     silently omits them). Returns None if the API call fails, so the caller
     can fall back to unfiltered transcript fetching.
     """
-    from pipeline.utils.http import fetch_with_retry
-
     result: dict[str, dict] = {}
-    for i in range(0, len(video_ids), 50):
-        chunk = video_ids[i : i + 50]
-        try:
-            resp = fetch_with_retry(
-                "https://www.googleapis.com/youtube/v3/videos",
-                params={
-                    "id": ",".join(chunk),
-                    "part": "snippet,contentDetails",
-                    "key": api_key,
-                },
-            )
-            data = resp.json()
-        except Exception as e:
-            logger.warning(f"YouTube API batch metadata failed ({len(chunk)} ids): {e}")
+    for items in _video_batches(video_ids, api_key, "snippet,contentDetails"):
+        if items is None:
             return None
-        for item in data.get("items", []):
-            vid = item.get("id")
-            if not vid:
-                continue
-            snippet = item.get("snippet", {})
+        for item in items:
+            vid = item["id"]
+            snippet = item["snippet"]
             content = item.get("contentDetails", {})
             result[vid] = {
                 "duration_minutes": _parse_iso8601_duration_minutes(content.get("duration")),
@@ -286,27 +333,11 @@ def _fetch_metadata_youtube_api(video_id: str, api_key: str) -> dict | None:
     No cookies or OAuth needed — just an API key. Free tier: 10,000 units/day
     (this call costs 1 unit). Returns dict with 'description' and 'tags' keys.
     """
-    from pipeline.utils.http import fetch_with_retry
-
-    try:
-        resp = fetch_with_retry(
-            "https://www.googleapis.com/youtube/v3/videos",
-            params={
-                "id": video_id,
-                "part": "snippet",
-                "key": api_key,
-            },
-        )
-        data = resp.json()
-    except Exception as e:
-        logger.warning(f"YouTube API metadata failed for {video_id}: {e}")
-        return None
-
-    items = data.get("items", [])
+    items = _video_records([video_id], api_key, "snippet")
     if not items:
         return None
 
-    snippet = items[0].get("snippet", {})
+    snippet = items[0]["snippet"]
     return {
         "description": snippet.get("description", "").strip() or None,
         "tags": snippet.get("tags") or None,
@@ -378,15 +409,9 @@ def fetch_new_videos(settings: LyraSettings) -> int:
             # (~0.3 MB Webshare traffic per fetch_transcript call): shorts,
             # private/members-only IDs and unaired premieres never reach the
             # proxy. None = API failure -> unfiltered old behavior.
-            batch_meta = {}
-            for offset in range(0, len(new_videos), 50):
-                chunk = _fetch_videos_metadata_batch(
-                    [v["id"] for v in new_videos[offset : offset + 50]], settings.youtube_api_key
-                )
-                if chunk is None:
-                    batch_meta = None
-                    break
-                batch_meta.update(chunk)
+            batch_meta = _fetch_videos_metadata_batch(
+                [v["id"] for v in new_videos], settings.youtube_api_key
+            )
 
             for video_info in new_videos:
                 meta = batch_meta.get(video_info["id"]) if batch_meta is not None else None

@@ -177,8 +177,9 @@ def read_proposals(lines: Iterable[str]) -> list[dict[str, Any]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--rollback", type=int, metavar="ITEM_ID")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true")
+    mode.add_argument("--rollback", type=int, metavar="ITEM_ID")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if args.rollback is not None:

@@ -156,20 +156,18 @@ def resolve_names(
     for name in names:
         budget.attempted += 1
         res = Resolution(name=name)
-        hit = _citation_hit(name, cited)
-        if hit is not None:
-            res.path, res.canonical_title, res.qid = "citation", hit.canonical_title, hit.qid
+        citation = _citation_hit(name, cited)
+        hit = citation or direct.get(name)
+        if hit is not None and hit.exists and not hit.disambiguation:
+            res.path = "citation" if citation else "title"
+            res.canonical_title, res.qid = hit.canonical_title, hit.qid
+            if hit.globe and hit.globe != "earth":
+                res.verdict = "off_earth"
+                res.note = f"coordinates on {hit.globe}"
+                out[name] = res
+                continue
         else:
-            d = direct.get(name)
-            if d is not None and d.exists and not d.disambiguation:
-                res.path, res.canonical_title, res.qid = "title", d.canonical_title, d.qid
-                if d.globe and d.globe != "earth":
-                    res.verdict = "off_earth"
-                    res.note = f"coordinates on {d.globe}"
-                    out[name] = res
-                    continue
-            else:
-                _search(name, res, budget, settings)
+            _search(name, res, budget, settings)
         if res.qid is None and res.canonical_title is None:
             res.verdict = "unresolved"
             out[name] = res
@@ -237,6 +235,10 @@ def _confirm_and_enrich(res: Resolution) -> None:
 
     res.label = label
     res.canonical_title = title or res.canonical_title
+    if enrich.get("off_earth"):
+        res.verdict = "off_earth"
+        res.note = f"coordinates on {enrich['off_earth']}"
+        return
     res.wikipedia_url = enrich.get("wikipedia_url")
     res.instance_of = enrich.get("instance_of", [])
     res.thumbnail_url = enrich.get("thumbnail_url")

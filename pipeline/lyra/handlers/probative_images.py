@@ -16,6 +16,7 @@ import re as re_module
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from PIL import Image
@@ -587,13 +588,18 @@ async def _process_one_opportunity(
     opp: dict,
     settings,
 ) -> list[dict]:
-    """Process a single opportunity: resolve section, pool lookup, VLM gate, download, insert.
+    """Keep checked files until placement and discard every unplaced probe."""
+    with TemporaryDirectory(dir=ctx.paper_dir) as work:
+        return await _select_and_place(ctx, opp, settings, Path(work))
 
-    Returns a list of embedded image dicts — up to
-    `settings.probative_images_max_per_opportunity` (default 3) accepted
-    candidates. Deduplicates by source_name so we don't embed three images from
-    the same museum for one paragraph.
-    """
+
+async def _select_and_place(
+    ctx: _EmbedContext,
+    opp: dict,
+    settings,
+    work: Path,
+) -> list[dict]:
+    """Resolve the section and place the gated files in evidence-first order."""
     para_idx = opp.get("paragraph_index", -1)
     keyword = opp.get("keyword", "")
     para_text = opp.get("paragraph_text", "") or opp.get("what_image_must_show", "")
@@ -673,7 +679,7 @@ async def _process_one_opportunity(
     # here and they share MiniMax quota with the research runs themselves.
     max_probes = max_per_opp * 2
     probes = 0
-    tagged: list[tuple] = []  # (cand, verified_bool)
+    tagged: list[tuple] = []  # (cand, verified_bool, checked_path)
     seen_subjects: set[str] = set()
     seen_urls: set[str] = set()
 
@@ -699,8 +705,7 @@ async def _process_one_opportunity(
             continue
         if cand_url:
             ctx.placed_source_urls.add(cand_url)
-        url_hash = hashlib.md5((cand_url or str(id(cand))).encode()).hexdigest()[:16]
-        probe_path = ctx.paper_dir / f"_probe_p{para_idx}_{url_hash}.bin"
+        probe_path = work / f"probe_{probes}.bin"
         ok = await download_candidate(cand, probe_path)
         if not ok:
             if cand_url:
@@ -747,13 +752,11 @@ async def _process_one_opportunity(
                 probe_path.unlink(missing_ok=True)
             continue
         verified = verdict_is_accept(verdict)
-        tagged.append((cand, verified))
+        tagged.append((cand, verified, probe_path))
         seen_urls.add(cand_url)
         if cand_subject:
             seen_subjects.add(cand_subject)
             ctx.placed_subjects.add(cand_subject)
-        if probe_path.exists():
-            probe_path.unlink(missing_ok=True)
 
     if not tagged:
         print(
@@ -778,17 +781,9 @@ async def _process_one_opportunity(
         else ""
     )
 
-    for i, (accepted_cand, verified) in enumerate(tagged):
-        if not _reserve_image_slot(ctx):
-            ctx.skip_reasons["paper_image_budget"] = (
-                ctx.skip_reasons.get("paper_image_budget", 0) + 1
-            )
-            break
+    for i, (accepted_cand, verified, checked_path) in enumerate(tagged):
         suffix = "" if i == 0 else f"_{i}"
         final_path = ctx.paper_dir / f"p{para_idx}_{keyword_slug}{suffix}.jpg"
-        if not await download_candidate(accepted_cand, final_path):
-            _release_image_slot(ctx)
-            continue
 
         web_path = f"/data/research-images/{ctx.paper_id}/p{para_idx}_{keyword_slug}{suffix}.jpg"
         md = image_markdown(accepted_cand, web_path, rationale, verified=verified)
@@ -819,7 +814,6 @@ async def _process_one_opportunity(
                     ctx.strategy_counts.get("skipped_fallback_cap", 0) + 1
                 )
                 continue
-            ctx.section_fallback_counts[section_name] = already + 1
         if strategy == "failed":
             print(
                 f"[probative] INSERT FAILED: section '{section_name}' itself not "
@@ -829,6 +823,18 @@ async def _process_one_opportunity(
             )
             ctx.strategy_counts["failed"] = ctx.strategy_counts.get("failed", 0) + 1
             continue
+        if not _reserve_image_slot(ctx):
+            ctx.skip_reasons["paper_image_budget"] = (
+                ctx.skip_reasons.get("paper_image_budget", 0) + 1
+            )
+            break
+        try:
+            checked_path.replace(final_path)
+        except OSError:
+            _release_image_slot(ctx)
+            raise
+        if strategy == "section_fallback":
+            ctx.section_fallback_counts[section_name] = already + 1
         ctx.strategy_counts[strategy] = ctx.strategy_counts.get(strategy, 0) + 1
         ctx.paper_text = new_text
 
@@ -854,10 +860,10 @@ async def _process_one_opportunity(
             }
         )
 
-    verified_count = sum(1 for _, v in tagged if v)
+    verified_count = sum(entry["verified"] for entry in embedded)
     print(
         f"[probative] embedded {len(embedded)} images for para {para_idx} keyword '{keyword}' "
-        f"(verified={verified_count}, unverified={len(tagged) - verified_count})",
+        f"(verified={verified_count}, unverified={len(embedded) - verified_count})",
         flush=True,
     )
     return embedded

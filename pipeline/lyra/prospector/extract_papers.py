@@ -1,8 +1,7 @@
 """Stage 1a: named places in published research papers, grounded.
 
-One MiniMax M3 call per ~8,000-char window with thinking DISABLED (the
-shared helper would otherwise default to adaptive reasoning, ~7x the visible
-tokens). Every string the model returns is located in the window by the code
+One model call per ~8,000-char window. Every string the model returns
+is located in the window by the code
 before it becomes a mention; see pipeline.lyra.prospector.mentions.
 """
 
@@ -71,6 +70,42 @@ class PaperExtraction:
     windows: int = 0
 
 
+def extract_window(system: str, text: str, *, budget: Budget, temperature: float) -> list[dict]:
+    """Only an explicit empty list means the model found no places.
+
+    Completing a slice marks its stories read. A partial paper with evidence
+    in another window would also be skipped by the next run.
+    """
+    budget.check()
+    usage: dict = {}
+    parsed = structured_llm_call(
+        system,
+        text,
+        MENTION_SCHEMA,
+        MAX_OUTPUT_TOKENS,
+        temperature=temperature,
+        usage=usage,
+        coerce=False,
+    )
+    budget.charge(usage)
+    raw = parsed.get("mentions")
+    required = MENTION_SCHEMA["properties"]["mentions"]["items"]["required"]
+    if not isinstance(raw, list) or not all(
+        isinstance(item, dict) and all(isinstance(item.get(key), str) for key in required)
+        for item in raw
+    ):
+        raise RuntimeError("Prospector received a missing or invalid mentions list")
+    return raw
+
+
+def check_grounding(stats: GroundingStats, label: str) -> None:
+    if stats.reject_rate > ABORT_REJECT_RATE:
+        raise RuntimeError(
+            f"[{label}] grounding reject rate {stats.reject_rate:.0%} "
+            f"({stats.rejected}/{stats.emitted}) exceeds {ABORT_REJECT_RATE:.0%} — aborting"
+        )
+
+
 def extract_paper(unit: PaperUnit, *, budget: Budget, temperature: float) -> PaperExtraction:
     """Extract grounded mentions from one paper.
 
@@ -87,25 +122,10 @@ def extract_paper(unit: PaperUnit, *, budget: Budget, temperature: float) -> Pap
     wins = windows(masked)
 
     for w in wins:
-        budget.check()
-        usage: dict = {}
-        parsed = structured_llm_call(
-            system,
-            w.text,
-            MENTION_SCHEMA,
-            MAX_OUTPUT_TOKENS,
-            temperature=temperature,
-            usage=usage,
-        )
-        budget.charge(usage)
-        raw = parsed.get("mentions") if isinstance(parsed, dict) else None
-        mentions.extend(ground_mentions(raw or [], w.text, w.abs_start, unit.text, stats))
+        raw = extract_window(system, w.text, budget=budget, temperature=temperature)
+        mentions.extend(ground_mentions(raw, w.text, w.abs_start, unit.text, stats))
 
-    if stats.emitted and stats.reject_rate > ABORT_REJECT_RATE:
-        raise RuntimeError(
-            f"[{unit.slug}] grounding reject rate {stats.reject_rate:.0%} "
-            f"({stats.rejected}/{stats.emitted}) exceeds {ABORT_REJECT_RATE:.0%} — aborting"
-        )
+    check_grounding(stats, unit.slug)
     logger.info(
         "[PROSPECTOR] %s: %d windows, %d emitted, %d grounded, %d rejected, %d cited titles",
         unit.slug,

@@ -50,7 +50,7 @@ CURATOR_SCHEMA = {
                     "node_label": {"type": "string"},
                     "status": {
                         "type": "string",
-                        "enum": ["established", "contested", "refuted", "open"],
+                        "enum": sorted(_VALID_CLAIM_STATUSES),
                     },
                     "confidence": {"type": "number"},
                     "external_source_count": {"type": "integer"},
@@ -91,7 +91,7 @@ CURATOR_SCHEMA = {
                     "node_label": {"type": "string"},
                     "outcome": {
                         "type": "string",
-                        "enum": ["confirmed", "refuted", "inconclusive"],
+                        "enum": sorted(_VALID_OUTCOMES),
                     },
                     "reason": {"type": "string"},
                 },
@@ -340,6 +340,7 @@ def _apply_curator_output(session, out: dict) -> dict:
                 # refs are not independent) but can never raise it above what
                 # the papers substantiate. No/unknown papers -> derived 0 ->
                 # "established" demotes below (fail-closed).
+                confidence = float(cu.get("confidence", 0.5))
                 reported_ext = int(cu.get("external_source_count") or 0)
                 derived_ext = _derived_external_count(
                     session, cu.get("paper_ids") or [], paper_ext_cache
@@ -377,7 +378,7 @@ def _apply_curator_output(session, out: dict) -> dict:
                         """),
                         {
                             "status": status,
-                            "conf": float(cu.get("confidence") or 0.5),
+                            "conf": confidence,
                             "ext": ext,
                             "paper_ids": paper_ids,
                             "norm": norm,
@@ -401,7 +402,7 @@ def _apply_curator_output(session, out: dict) -> dict:
                             "norm": norm,
                             "node_norm": normalize_label(cu.get("node_label") or "")[:500],
                             "status": status,
-                            "conf": float(cu.get("confidence") or 0.5),
+                            "conf": confidence,
                             "ext": ext,
                             "paper_ids": paper_ids,
                         },
@@ -705,7 +706,7 @@ def run_curator_pass() -> None:
 
         from pipeline.database import get_session
         from pipeline.lyra.config import LyraSettings
-        from pipeline.lyra.minimax_shared import structured_llm_call
+        from pipeline.lyra.minimax_shared import _coerce_to_schema, structured_llm_call
         from pipeline.lyra.thinking_log import log_thinking
 
         settings = LyraSettings()
@@ -723,18 +724,25 @@ def run_curator_pass() -> None:
             max_tokens=4096,
             settings=settings,
             temperature=settings.temperature_verification,
+            coerce=False,
         )
-        if not out:
-            # F1: {} is the DOCUMENTED dominant structured_llm_call failure
-            # mode (returned only after both the structured call and its
-            # text-fallback retry failed) — without a failure row here the
-            # 20h gate never closes and the feeder retries all night.
-            logger.warning("[THINK] curator returned empty output — skipping apply")
+        # A fabricated empty array would move the backlog cursor past papers
+        # which the curator never assessed. Validate the required sections
+        # before the per-item normalization used by the apply step.
+        if not isinstance(out, dict) or not all(
+            isinstance(
+                out.get(key), list if CURATOR_SCHEMA["properties"][key]["type"] == "array" else str
+            )
+            for key in CURATOR_SCHEMA["required"]
+        ):
+            # A failure row closes the 20h gate so the feeder cannot retry all night.
+            logger.warning("[THINK] incomplete curator output — skipping apply")
             log_thinking(
                 "curator", "Curator pass failed: LLM returned no usable output", {"failed": True}
             )
             return
 
+        out = _coerce_to_schema(out, CURATOR_SCHEMA)
         _archive_curator_pass(user_message, out)
 
         with get_session() as session:

@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from pipeline.lyra.article_checklist import _significant_keywords
 from pipeline.lyra.illustration_specialist import split_paper_into_paragraphs
 
 logger = logging.getLogger(__name__)
@@ -109,14 +110,6 @@ def _is_license_allowed(license_str: str) -> bool:
     # Fuzzy match for variants like "CC BY-SA 4.0 International"
     normalized = license_str.lower().strip()
     return any(normalized.startswith(prefix) for prefix in _LICENSE_PREFIXES)
-
-
-def _significant_keywords(text: str) -> set[str]:
-    """Extract keywords (4+ chars, lowercased) for fuzzy matching.
-
-    Canonical definition — journal_assessor imports this too (audit P7-17).
-    """
-    return {w.lower() for w in re.findall(r"[A-Za-z]+", text) if len(w) >= 4}
 
 
 def _strip_html_tags(text: str) -> str:

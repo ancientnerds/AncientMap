@@ -697,7 +697,7 @@ def test_run_curator_pass_success_logs_with_stats(monkeypatch):
     monkeypatch.setattr("pipeline.database.get_session", lambda: _FakeCtxSession())
     monkeypatch.setattr(
         "pipeline.lyra.minimax_shared.structured_llm_call",
-        lambda **kw: {"summary": "did stuff"},
+        lambda **kw: _out(summary="did stuff"),
     )
     monkeypatch.setattr(
         curator,
@@ -719,7 +719,7 @@ def test_run_curator_pass_success_logs_with_stats(monkeypatch):
         logged["details"] = details
 
     monkeypatch.setattr("pipeline.lyra.thinking_log.log_thinking", fake_log)
-    monkeypatch.setattr("api.services.notify.send_discord_webhook", lambda payload: True)
+    monkeypatch.setattr("pipeline.utils.notify.send_discord_webhook", lambda payload: True)
 
     curator.run_curator_pass()
 
@@ -760,7 +760,7 @@ def test_run_curator_pass_summary_surfaces_demoted_dropped_and_deferred(monkeypa
     monkeypatch.setattr("pipeline.database.get_session", lambda: _FakeCtxSession())
     monkeypatch.setattr(
         "pipeline.lyra.minimax_shared.structured_llm_call",
-        lambda **kw: {"summary": "ok"},
+        lambda **kw: _out(summary="ok"),
     )
     monkeypatch.setattr(
         curator,
@@ -779,7 +779,7 @@ def test_run_curator_pass_summary_surfaces_demoted_dropped_and_deferred(monkeypa
         "pipeline.lyra.thinking_log.log_thinking",
         lambda kind, summary, details: logged.update(summary=summary, details=details),
     )
-    monkeypatch.setattr("api.services.notify.send_discord_webhook", lambda payload: True)
+    monkeypatch.setattr("pipeline.utils.notify.send_discord_webhook", lambda payload: True)
 
     curator.run_curator_pass()  # real _build_user_message drops papers here
 
@@ -823,7 +823,7 @@ def test_run_curator_pass_advances_cursor_to_included_papers_only(monkeypatch):
     monkeypatch.setattr("pipeline.database.get_session", lambda: _FakeCtxSession())
     monkeypatch.setattr(
         "pipeline.lyra.minimax_shared.structured_llm_call",
-        lambda **kw: {"summary": "ok"},
+        lambda **kw: _out(summary="ok"),
     )
     monkeypatch.setattr(
         curator,
@@ -842,7 +842,7 @@ def test_run_curator_pass_advances_cursor_to_included_papers_only(monkeypatch):
         "pipeline.lyra.thinking_log.log_thinking",
         lambda kind, summary, details: logged.update(details=details),
     )
-    monkeypatch.setattr("api.services.notify.send_discord_webhook", lambda payload: True)
+    monkeypatch.setattr("pipeline.utils.notify.send_discord_webhook", lambda payload: True)
 
     curator.run_curator_pass()
 

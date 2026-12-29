@@ -13,13 +13,14 @@ effect on what is archived, and the archive has no effect on the prompt.
 
 import asyncio
 import logging
-import urllib.parse
 from dataclasses import dataclass
 
 import httpx
 
+from pipeline.lyra.blocked_domains import listed_domain_of
 from pipeline.lyra.handlers import BaseHandler
 from pipeline.lyra.research_events import ContentFetched, SourcesAudited
+from pipeline.lyra.theo_citations import source_domain as domain_of
 from pipeline.lyra.training_corpus import (
     MAX_HTML_CHARS,
     DomainPolicy,
@@ -36,21 +37,14 @@ from pipeline.utils.text import extract_text_from_html
 
 logger = logging.getLogger(__name__)
 
-# Domains where fetching full content is pointless or blocked
-_SKIP_DOMAINS = {"doi.org", "youtube.com", "youtu.be", "wikipedia.org"}
-
-# Corpus equivalent. Wikipedia is deliberately absent: a Wikipedia page is
+# Wikipedia is deliberately absent from the archive exclusions: a Wikipedia page is
 # pointless in a prompt (the model knows it) but is exactly the kind of
 # licensed, well-edited long-form text a domain corpus wants. doi.org resolves
 # to publisher landing pages behind paywalls, and YouTube watch pages carry no
 # usable text -- their transcripts already live in news_videos.
 _ARCHIVE_SKIP_DOMAINS = {"doi.org", "youtube.com", "youtu.be"}
+_SKIP_DOMAINS = _ARCHIVE_SKIP_DOMAINS | {"wikipedia.org"}
 
-# Fallback cap when settings are unavailable. The effective cap is
-# resolved per-run from LyraSettings: source_max_content_chars (Anthropic) or
-# minimax_source_max_content_chars (MiniMax — M3's 1M context lets specialists
-# read full source text instead of 2K snippets).
-_MAX_CONTENT_CHARS = 2000
 _ALREADY_FETCHED_THRESHOLD = 500
 _HTTP_TIMEOUT = 10.0
 
@@ -63,58 +57,61 @@ _FETCH_BATCH = 40
 
 def _resolve_archive_settings() -> tuple[bool, int]:
     """(fetch sources the LLM path skips, cap on those extra fetches per angle)."""
-    try:
-        from pipeline.lyra.config import _get_settings
+    from pipeline.lyra.config import _get_settings
 
-        settings = _get_settings()
-        return settings.theo_archive_extra_fetch, settings.theo_archive_extra_fetch_cap
-    except Exception:
-        return False, 0
+    settings = _get_settings()
+    return settings.theo_archive_extra_fetch, settings.theo_archive_extra_fetch_cap
 
 
 def _resolve_max_content_chars() -> int:
     """Per-run source-text cap, backend-aware (MiniMax gets the 1M-context cap)."""
-    try:
-        from pipeline.lyra.config import _get_settings
+    from pipeline.lyra.config import _get_settings
 
-        settings = _get_settings()
-        if settings.llm_backend == "minimax":
-            return settings.minimax_source_max_content_chars
-        return settings.source_max_content_chars
-    except Exception:
-        return _MAX_CONTENT_CHARS
+    settings = _get_settings()
+    if settings.llm_backend == "minimax":
+        return settings.minimax_source_max_content_chars
+    return settings.source_max_content_chars
 
 
 async def fetch_domain_policy(domain: str) -> DomainPolicy:
     """Reservation signals published by one host (robots.txt and tdmrep.json).
 
-    A host that answers neither document has reserved nothing, which is the
-    normal case. A host we could not reach at all is recorded as `check_failed`
-    on every document it produced: an unchecked row must never masquerade as a
-    checked one. Shared with archive_completion.py.
+    A missing policy is normal. If a lookup fails, keep reservations from
+    the other response and record the incomplete check on remaining paths.
+    Shared with archive_completion.py.
     """
+    errors: list[str] = []
+
+    async def read_policy(client: httpx.AsyncClient, path: str) -> str | None:
+        try:
+            response = await client.get(f"https://{domain}/{path}")
+        except httpx.HTTPError as exc:
+            errors.append(f"{path}: {type(exc).__name__}")
+            return None
+        if response.status_code == 200:
+            return response.text
+        if response.status_code not in (204, 404, 410):
+            errors.append(f"{path}: HTTP {response.status_code}")
+        return None
+
     try:
         async with httpx.AsyncClient(
             timeout=_HTTP_TIMEOUT,
             follow_redirects=True,
             headers={"User-Agent": "Mozilla/5.0 (research bot)"},
         ) as client:
-            robots_resp, tdm_resp = await asyncio.gather(
-                client.get(f"https://{domain}/robots.txt"),
-                client.get(f"https://{domain}/.well-known/tdmrep.json"),
+            robots, tdm = await asyncio.gather(
+                read_policy(client, "robots.txt"),
+                read_policy(client, ".well-known/tdmrep.json"),
             )
         return DomainPolicy(
-            robots=parse_robots(robots_resp.text) if robots_resp.status_code == 200 else None,
-            reserved_paths=parse_tdmrep(tdm_resp.text) if tdm_resp.status_code == 200 else (),
+            robots=parse_robots(robots) if robots is not None else None,
+            reserved_paths=parse_tdmrep(tdm) if tdm is not None else (),
+            check_error=", ".join(errors),
         )
     except Exception as exc:
         logger.debug("[archive] reservation check failed for %s: %s", domain, exc)
         return DomainPolicy(check_error=str(exc)[:200])
-
-
-def domain_of(url: str) -> str:
-    """Host of a URL without a leading www. (the key of the reservation policies)."""
-    return (urllib.parse.urlparse(url).hostname or "").removeprefix("www.")
 
 
 @dataclass
@@ -151,9 +148,9 @@ class ContentFetchHandler(BaseHandler):
             if len(source.snippet) >= _ALREADY_FETCHED_THRESHOLD:
                 continue
             # Skip domains where fetching is pointless
-            if any(skip in source.url for skip in _SKIP_DOMAINS):
-                continue
-            if not is_public_http_url(source.url):
+            if not is_public_http_url(source.url) or listed_domain_of(
+                self._domain_of(source.url), _SKIP_DOMAINS
+            ):
                 continue
             llm_candidates.append((sid, source.url))
 
@@ -230,9 +227,9 @@ class ContentFetchHandler(BaseHandler):
                 source = self.state.registry.get_reference(sid)
                 if not source:
                     continue
-                if any(skip in source.url for skip in _ARCHIVE_SKIP_DOMAINS):
-                    continue
-                if not is_public_http_url(source.url):
+                if not is_public_http_url(source.url) or listed_domain_of(
+                    self._domain_of(source.url), _ARCHIVE_SKIP_DOMAINS
+                ):
                     continue
                 candidates.append((sid, source.url))
 

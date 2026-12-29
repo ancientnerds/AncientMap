@@ -13,12 +13,23 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 PASS_THRESHOLD = 72
+_DIMENSION_MAX = 10
+_COVERAGE_WEIGHT = 2
+_JUDGE_DIMENSIONS = (
+    "attribution_accuracy",
+    "source_fidelity",
+    "evidence_honesty",
+    "coherence",
+    "question_fidelity",
+)
+_MAX_SCORE = _DIMENSION_MAX * (_COVERAGE_WEIGHT + 1 + len(_JUDGE_DIMENSIONS))
 
 # Stage number mapping for backward routing
 STAGE_NUMBERS = {
@@ -34,15 +45,48 @@ STAGE_NUMBERS = {
 
 def _score_d1(audit_result: dict) -> int:
     """D1: Citation Coverage. Score 0-10 based on uncited paragraphs."""
-    uncited = audit_result.get("uncited_paragraphs", 0)
-    return max(0, 10 - uncited)
+    uncited = audit_result["uncited_paragraphs"]
+    return max(0, _DIMENSION_MAX - uncited)
 
 
 def _score_d2(audit_result: dict) -> int:
     """D2: Reference Integrity. Score 0-10 based on invalid/orphaned refs."""
-    invalid = len(audit_result.get("invalid_markers", []))
-    orphaned = len(audit_result.get("orphaned_refs", []))
-    return max(0, 10 - invalid - orphaned)
+    invalid = len(audit_result["invalid_markers"])
+    orphaned = len(audit_result["orphaned_refs"])
+    return max(0, _DIMENSION_MAX - invalid - orphaned)
+
+
+def _judge_fields(data: object) -> tuple[dict[str, int | float], list[dict]]:
+    """Only score complete judgments. Keep usable findings for the claim removal pass."""
+    if not isinstance(data, dict) or not isinstance(data.get("problems"), list):
+        logger.error("Quality judge response lacks a problems list")
+        return {}, []
+    raw = data["problems"]
+    problems = [
+        p
+        for p in raw
+        if isinstance(p, dict)
+        and isinstance(p.get("type"), str)
+        and p["type"].strip()
+        and all(isinstance(p[key], str) for key in ("stage", "claim", "action") if key in p)
+    ]
+    if len(problems) != len(raw):
+        logger.error("Quality judge returned an invalid problem entry")
+        return {}, problems
+
+    dims = data.get("dimensions")
+    if not isinstance(dims, dict):
+        logger.error("Quality judge response lacks dimensions")
+        return {}, problems
+    scores = {}
+    for key in _JUDGE_DIMENSIONS:
+        # Older responses used "hedging" for D5.
+        value = dims.get(key, dims.get("hedging") if key == "evidence_honesty" else None)
+        if type(value) not in (int, float) or not math.isfinite(value):
+            logger.error("Quality judge response lacks a numeric score for %s", key)
+            return {}, problems
+        scores[key] = min(_DIMENSION_MAX, max(0, value))
+    return scores, problems
 
 
 def judge_paper(
@@ -67,9 +111,8 @@ def judge_paper(
     d2 = _score_d2(audit_result)
 
     # D3-D7: LLM judge call with routing
-    d3 = d4 = d5 = d6 = d7 = 0
+    scores: dict[str, int | float] = {}
     problems: list[dict] = []
-    judge_data: dict = {}
 
     system = (PROMPTS_DIR / "theo_quality_judge.txt").read_text(encoding="utf-8")
 
@@ -96,33 +139,28 @@ def judge_paper(
                 cleaned = cleaned.split("\n", 1)[1] if "\n" in cleaned else cleaned[3:]
                 cleaned = cleaned.rsplit("```", 1)[0].strip()
 
-            judge_data = json.loads(cleaned)
+            scores, problems = _judge_fields(json.loads(cleaned))
             break  # Success
         except json.JSONDecodeError as exc:
             logger.warning("Quality judge JSON parse failed (attempt %d): %s", attempt + 1, exc)
             if attempt == 1:
-                logger.error("Quality judge failed after 2 attempts — scores will be 0")
+                logger.error("Quality judge failed after 2 attempts — D3-D7 scores will be 0")
         except Exception as exc:
             logger.error("Quality judge call failed: %s", exc)
             break  # Don't retry on non-parse errors (API already retries internally)
 
-    dims = judge_data.get("dimensions", {})
-    d3 = min(10, max(0, dims.get("attribution_accuracy", 0)))
-    d4 = min(10, max(0, dims.get("source_fidelity", 0)))
-    d5 = min(10, max(0, dims.get("evidence_honesty", dims.get("hedging", 0))))
-    d6 = min(10, max(0, dims.get("coherence", 0)))
-    d7 = min(10, max(0, dims.get("question_fidelity", 0)))
-
-    problems = judge_data.get("problems", [])
-
     # Calculate total score
-    raw_score = d1 * 2 + d2 + d3 + d4 + d5 + d6 + d7
-    total = round(raw_score / 80 * 100)
+    dimensions = {
+        "citation_coverage": d1 * _COVERAGE_WEIGHT,
+        "reference_integrity": d2,
+        **(scores or dict.fromkeys(_JUDGE_DIMENSIONS, 0)),
+    }
+    total = round(sum(dimensions.values()) / _MAX_SCORE * 100)
 
     # Badge tier
     if total >= 90:
         badge = "Verified"
-    elif total >= 72:
+    elif total >= PASS_THRESHOLD:
         badge = "Reviewed"
     elif total >= 55:
         badge = "Provisional"
@@ -133,22 +171,14 @@ def judge_paper(
     critical_failures = [
         p for p in problems if p.get("type") in ("attribution_failure", "source_fidelity_failure")
     ]
-    passed = total >= PASS_THRESHOLD and len(critical_failures) == 0
+    passed = bool(scores) and total >= PASS_THRESHOLD and not critical_failures
 
     return {
         "score": total,
         "passed": passed,
         "badge": badge,
         "problems": problems,
-        "dimensions": {
-            "citation_coverage": d1 * 2,
-            "reference_integrity": d2,
-            "attribution_accuracy": d3,
-            "source_fidelity": d4,
-            "evidence_honesty": d5,
-            "coherence": d6,
-            "question_fidelity": d7,
-        },
+        "dimensions": dimensions,
     }
 
 

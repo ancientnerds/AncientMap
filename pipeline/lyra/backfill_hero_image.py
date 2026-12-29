@@ -12,7 +12,7 @@ barring scoring tweaks).
 Usage:
     python -m pipeline.lyra.backfill_hero_image --slug SLUG             # dry-run
     python -m pipeline.lyra.backfill_hero_image --slug SLUG --apply     # write
-    python -m pipeline.lyra.backfill_hero_image --all --apply           # every public paper
+    python -m pipeline.lyra.backfill_hero_image --all --apply           # skips journalled papers
 """
 
 from __future__ import annotations
@@ -27,14 +27,11 @@ from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from sqlalchemy import text
-
 from pipeline.database import engine
 from pipeline.lyra.hero_picker import pick_hero_image
 from pipeline.lyra.text_sentences import split_sentences
 from pipeline.lyra.theo_publishing import (
-    JOURNALLED_PAPER_SQL,
-    refuse_journalled_paper,
+    fetch_unjournalled_papers,
     write_unjournalled_result,
 )
 
@@ -117,32 +114,6 @@ def _reconstruct_from_report(report: str) -> list[dict]:
     return entries
 
 
-def _fetch_papers(slug: str | None) -> list[dict]:
-    # A journalled paper changes only through theo_publish (Task 21b): --all
-    # skips it, --slug refuses it.
-    with engine.connect() as conn:
-        if slug:
-            refuse_journalled_paper(conn, slug)
-            rows = conn.execute(
-                text(
-                    "SELECT id::text, slug, result_json FROM research_requests "
-                    "WHERE slug = :slug AND is_public = TRUE AND status = 'completed' "
-                    f"AND NOT ({JOURNALLED_PAPER_SQL})"
-                ),
-                {"slug": slug},
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                text(
-                    "SELECT id::text, slug, result_json FROM research_requests "
-                    "WHERE is_public = TRUE AND status = 'completed' "
-                    f"AND NOT ({JOURNALLED_PAPER_SQL}) "
-                    "ORDER BY published_at DESC"
-                )
-            ).fetchall()
-    return [{"id": r.id, "slug": r.slug, "result_json": r.result_json} for r in rows]
-
-
 def _process(paper: dict, apply: bool) -> tuple[str, str]:
     slug = paper["slug"]
     try:
@@ -191,7 +162,7 @@ def main() -> None:
     if not args.apply:
         logger.info("DRY RUN — no changes written (use --apply to confirm)")
 
-    papers = _fetch_papers(args.slug)
+    papers = fetch_unjournalled_papers(engine, args.slug)
     if not papers:
         logger.info("No papers found.")
         return

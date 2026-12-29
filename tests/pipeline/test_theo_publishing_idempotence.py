@@ -15,6 +15,8 @@ from __future__ import annotations
 import io
 import json
 from datetime import UTC, datetime
+from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -212,7 +214,7 @@ def test_an_older_journal_row_with_the_same_hash_is_not_treated_as_applied(image
 # -- the other two write paths --------------------------------------------------------
 
 
-def test_a_publish_bundle_sent_twice_publishes_once(tmp_path):
+def test_a_publish_bundle_sent_twice_publishes_once(tmp_path, effects):
     from tests.pipeline.theo_publish_fixtures import images_tree, make_result
 
     images_root, served = images_tree(tmp_path, IMG_NAME)
@@ -245,10 +247,13 @@ def test_a_publish_bundle_sent_twice_publishes_once(tmp_path):
     assert second.already_applied is True
     assert second.journal_id == first.journal_id
     assert len(session.journal) == 1
+    assert len(effects) == 1
 
 
 def test_a_video_registration_sent_twice_registers_once(tmp_path, monkeypatch):
     posted: list[list[str]] = []
+    drop_cache = Mock(return_value={"ok": True, "dropped": 1})
+    monkeypatch.setattr(tp, "drop_public_api_cache", drop_cache)
     monkeypatch.setattr(
         "pipeline.indexnow.submit", lambda urls: posted.append(urls) or {"ok": True}
     )
@@ -261,7 +266,9 @@ def test_a_video_registration_sent_twice_registers_once(tmp_path, monkeypatch):
         "published_at": "2026-10-05T16:00:00+00:00",
         "evidence_timestamps": {"ev-01": 42},
     }
-    session = PublishSession(_live_row(), journal=[journal_entry(1, action="correct", bundle_sha256="a" * 64)])
+    session = PublishSession(
+        _live_row(), journal=[journal_entry(1, action="correct", bundle_sha256="a" * 64)]
+    )
     first = tp.register_video(session, REQ, video, bundle_sha256=SHA, dry_run=False)
     assert first.ok is True
     assert first.already_applied is False
@@ -271,6 +278,7 @@ def test_a_video_registration_sent_twice_registers_once(tmp_path, monkeypatch):
     assert second.already_applied is True
     assert len(json.loads(session.written)["videos"]) == 1
     assert len(posted) == 1
+    drop_cache.assert_called_once_with()
 
 
 # -- end to end through the CLI, where the hash is the sha256 of the bytes ----------

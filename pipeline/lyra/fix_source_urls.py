@@ -32,21 +32,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from sqlalchemy import text
-
 from pipeline.database import engine
+from pipeline.lyra.theo_image_captions import encode_parens
 from pipeline.lyra.theo_publishing import (
-    JOURNALLED_PAPER_SQL,
-    refuse_journalled_paper,
+    fetch_unjournalled_papers,
     write_unjournalled_result,
 )
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-
-
-def _encode_parens(url: str) -> str:
-    return url.replace("(", "%28").replace(")", "%29") if url else url
 
 
 def _encode_source_links(report: str) -> tuple[str, int]:
@@ -94,7 +88,7 @@ def _encode_source_links(report: str) -> tuple[str, int]:
             break
 
         raw_url = report[url_start:terminator]
-        encoded = _encode_parens(raw_url)
+        encoded = encode_parens(raw_url)
         if encoded != raw_url:
             modified += 1
         out.append(encoded)
@@ -102,32 +96,6 @@ def _encode_source_links(report: str) -> tuple[str, int]:
         i = terminator + 1
 
     return "".join(out), modified
-
-
-def _fetch_papers(slug: str | None) -> list[dict]:
-    # A journalled paper changes only through theo_publish (Task 21b): --all
-    # skips it, --slug refuses it.
-    with engine.connect() as conn:
-        if slug:
-            refuse_journalled_paper(conn, slug)
-            rows = conn.execute(
-                text(
-                    "SELECT id::text, slug, result_json FROM research_requests "
-                    "WHERE slug = :slug AND is_public = TRUE AND status = 'completed' "
-                    f"AND NOT ({JOURNALLED_PAPER_SQL})"
-                ),
-                {"slug": slug},
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                text(
-                    "SELECT id::text, slug, result_json FROM research_requests "
-                    "WHERE is_public = TRUE AND status = 'completed' "
-                    f"AND NOT ({JOURNALLED_PAPER_SQL}) "
-                    "ORDER BY published_at DESC"
-                )
-            ).fetchall()
-    return [{"id": r.id, "slug": r.slug, "result_json": r.result_json} for r in rows]
 
 
 def _process(paper: dict, apply: bool) -> tuple[str, str]:
@@ -149,8 +117,8 @@ def _process(paper: dict, apply: bool) -> tuple[str, str]:
             continue
         su = entry.get("source_url", "") or ""
         wp = entry.get("web_path", "") or ""
-        su_enc = _encode_parens(su)
-        wp_enc = _encode_parens(wp)
+        su_enc = encode_parens(su)
+        wp_enc = encode_parens(wp)
         if su_enc != su or wp_enc != wp:
             pi_hits += 1
         new_entry = dict(entry)
@@ -190,7 +158,7 @@ def main() -> None:
     if not args.apply:
         logger.info("DRY RUN — no changes written (use --apply to confirm)")
 
-    papers = _fetch_papers(args.slug)
+    papers = fetch_unjournalled_papers(engine, args.slug)
     if not papers:
         logger.info("No papers found.")
         return

@@ -31,6 +31,7 @@ from pipeline.lyra.research_events import (
     DossierReady,
     EventBus,
 )
+from pipeline.lyra.research_quota import QUOTA_FREEZE_PCT, QUOTA_WEEKLY_FREEZE_PCT
 from pipeline.lyra.research_state import (
     ResearchConfig,
     ResearchPhase,
@@ -70,8 +71,8 @@ def _build_handlers(state: ResearchState, bus: EventBus, semaphore: asyncio.Sema
     """Instantiate and register every handler of a research-only run.
 
     Event flow:
-    AngleCreated -> search -> SourcesFound -> audit -> SourcesAudited
-                \\-> angle_image_research -> (pool populated, no blocking event)
+    AngleCreated -> angle_image_research (once) -> search -> SourcesFound
+    -> audit -> SourcesAudited
     -> content_fetch -> ContentFetched -> specialist -> FindingsProduced
     -> convergence check -> (loop or saturate)
     AllAnglesSaturated -> synthesis -> SynthesisReady -> debate
@@ -101,8 +102,10 @@ def _build_handlers(state: ResearchState, bus: EventBus, semaphore: asyncio.Sema
     deadline = DeadlineHandler(state, bus, semaphore)
     handlers = [
         decomposition,
-        SearchHandler(state, bus, semaphore),
+        # EventBus dispatches inline. The last search can reach the dossier
+        # before it returns, so its angle's images must be available first.
         AngleImageResearchHandler(state, bus, semaphore),
+        SearchHandler(state, bus, semaphore),
         AuditHandler(state, bus, semaphore),
         ContentFetchHandler(state, bus, semaphore),
         SpecialistHandler(state, bus, semaphore),
@@ -192,50 +195,22 @@ class ConvergenceOrchestrator:
 
         state.log("orchestrator", f"Starting convergence pipeline for: {question[:80]}...")
 
-        # Quota preflight (2026-06-28, Layer 2 of the rate-limit-defense plan).
-        # Probe the MiniMax Token Plan 5h-rolling remaining budget. If it's
-        # below a sane floor for a full research run, raise InsufficientQuotaError
-        # *before* making any LLM calls — the worker marks the request 'deferred'
-        # and re-queues it after the 5h window resets.
-        # The probe is fail-soft: if the endpoint doesn't exist (some plans) or
-        # any error happens, we proceed. The limiter's quota-freeze still catches
-        # mid-run exhaustion.
+        # Either known exhausted window defers the run before the first call.
+        # Missing readings remain fail-soft. Only the watchdog knows the recovery
+        # hysteresis, so a preflight must never lift the shared limiter freeze.
         from pipeline.lyra.minimax_limiter import InsufficientQuotaError
         from pipeline.lyra.minimax_shared import probe_minimax_quota
 
         quota = probe_minimax_quota()
         if quota.get("ok"):
-            # The normalised fields are set by probe_minimax_quota() from the
-            # MiniMax-native model_remains[0]. Floor at 5% — below this a
-            # Decomposition call (~5k tokens) plus the cheapest search rounds
-            # can't reliably finish, and the run will stall at 45min. The
-            # worker marks the request 'deferred' so it's re-claimed after
-            # the 5h window resets.
-            remaining_5h_pct = quota.get("five_hour_remaining_percent")
-            if remaining_5h_pct is not None and remaining_5h_pct < 5:
-                state.log(
-                    "orchestrator",
-                    f"Preflight: 5h remaining={remaining_5h_pct}% < 5% floor — "
-                    f"refusing to start, will be deferred by worker.",
-                )
-                raise InsufficientQuotaError(
-                    f"MiniMax 5h-rolling remaining={remaining_5h_pct}% is below "
-                    f"the 5% floor; deferring until window resets. Full probe: "
-                    f"{json.dumps(quota, default=str)[:300]}"
-                )
-            # Probe says quota is healthy — if the limiter was frozen from a
-            # previous quota hit, lift the freeze so calls can resume.
-            from pipeline.lyra.minimax_limiter import limiter as global_limiter
-
-            if global_limiter.is_frozen():
-                state.log(
-                    "orchestrator",
-                    f"Preflight: quota healthy ({remaining_5h_pct}%); "
-                    f"unfreezing global limiter (was frozen).",
-                )
-                global_limiter.unfreeze()
-        # else: probe failed (endpoint missing / network error) — proceed and
-        # rely on the limiter's quota-freeze for mid-run protection.
+            for window, remaining, floor in (
+                ("weekly", quota.get("weekly_remaining_percent"), QUOTA_WEEKLY_FREEZE_PCT),
+                ("5h", quota.get("five_hour_remaining_percent"), QUOTA_FREEZE_PCT),
+            ):
+                if remaining is not None and remaining <= floor:
+                    reason = f"MiniMax {window} quota remaining={remaining}% at or below {floor}%"
+                    state.log("orchestrator", f"Preflight: {reason}, deferring research")
+                    raise InsufficientQuotaError(reason)
 
         # Run-priority lane (2026-07-26): batch runs bind the crawl lane —
         # their MiniMax calls pace at concurrency 1 with >= crawl-delay gaps

@@ -76,6 +76,7 @@ from dataclasses import dataclass
 from pipeline.lyra import theo_publishing
 from pipeline.lyra.claim_support import (
     Located,
+    _word_match,
     claim_identifiers,
     claim_numbers,
     claim_site_codes,
@@ -86,6 +87,7 @@ from pipeline.lyra.claim_support import (
 )
 from pipeline.lyra.hallucination_gate import Specific, extract_specifics, verify_against_pack
 from pipeline.lyra.text_sentences import sentence_span, split_sentences
+from pipeline.lyra.theo_citations import CITATION_MARKER_RE
 
 # ---------------------------------------------------------------------------
 # The rules, in the order they are reported
@@ -113,11 +115,6 @@ RULE_ORDER: tuple[str, ...] = (
     UNSUPPORTED_SPECIFIC,
 )
 _RULE_RANK = {rule: rank for rank, rule in enumerate(RULE_ORDER)}
-
-#: A citation marker as the artifact writes it. Grouped markers (`[4, 7, 12]`) are already
-#: expanded by `theo_citations.normalize_grouped_markers` on a final artifact and are
-#: rejected by `validate_paper_artifact` if they are not, so they are not handled here.
-CITATION_MARKER_RE = re.compile(r"\[(\d+)\]")
 
 #: The retraction vocabulary of rule 6. A source that says none of these has not retracted,
 #: withdrawn, corrected, superseded or erratum'd anything, whatever the paper says.
@@ -209,14 +206,12 @@ def _prose_only(paragraph: str) -> str:
     return CITATION_MARKER_RE.sub(" ", paragraph)
 
 
-def _in_any(text: str, haystacks: list[str]) -> bool:
-    """True when `text` occurs in at least one source, case-folded.
-
-    Site codes and identifiers are copied strings (rules 4 and 5); the comparison is a
-    case-folded containment so `LA 11568` matches a source that writes `la 11568`.
-    """
-    needle = text.casefold()
-    return any(needle in hay.casefold() for hay in haystacks)
+def _in_any(value: str, texts: list[str], rule: str) -> bool:
+    """Compare complete record ids. A DOI URL and a doi: label can name the same id."""
+    needle = value.casefold()
+    if rule == IDENTIFIER:
+        return any(needle == key.casefold() for text in texts for key in claim_identifiers(text))
+    return any(_word_match(" ".join(text.casefold().split()), needle) for text in texts)
 
 
 def _verifiable_content(prose: str) -> tuple[str, ...]:
@@ -257,7 +252,7 @@ def _absent_from_source(prose: str, text: str) -> tuple[str, ...]:
             out.append(specific.text)
     for identifier in claim_identifiers(prose):
         bare = identifier.split(":", 1)[-1]
-        if bare not in out and bare.casefold() not in text.casefold():
+        if bare not in out and not _in_any(identifier, [text], IDENTIFIER):
             out.append(bare)
     return tuple(dict.fromkeys(out))
 
@@ -503,7 +498,7 @@ def _check_copied_strings(
         return []
     issues: list[Issue] = []
     for value in values:
-        if _in_any(value, cited_texts):
+        if _in_any(value, cited_texts, rule):
             continue
         issues.append(
             Issue(

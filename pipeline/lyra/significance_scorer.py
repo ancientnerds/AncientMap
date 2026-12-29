@@ -29,6 +29,7 @@ from pipeline.lyra.config import (
     LyraAPIError,
     LyraSettings,
     call_api,
+    has_llm_key,
 )
 
 logger = logging.getLogger(__name__)
@@ -65,20 +66,14 @@ def apply_rescore(item: NewsItem, result: dict) -> int:
 
     Shared with story_reverify's reinstatement, which scores a withdrawn story
     again after it passed the web check."""
-    new_sig = max(1, min(10, result["significance"]))
+    new_sig = result["significance"]
     new_cat = result["news_category"]
-    if new_cat not in VALID_CATEGORIES:
-        new_cat = "general"
     item.significance = new_sig
     item.news_category = new_cat
     # Save speculative subcategory tag (only when category is speculative)
-    if new_cat == "speculative":
-        tag = result.get("speculative_tag")
-        item.speculative_tag = tag if tag in VALID_SPECULATIVE_TAGS else None
-    else:
-        item.speculative_tag = None
+    item.speculative_tag = result.get("speculative_tag") if new_cat == "speculative" else None
     # Save editorial judgment
-    item.score_reason = result.get("reason")
+    item.score_reason = result["reason"]
     return new_sig
 
 
@@ -87,7 +82,7 @@ def rescore_pending_items(settings: LyraSettings) -> int:
 
     Returns number of items rescored.
     """
-    if not settings.anthropic_api_key:
+    if not has_llm_key(settings):
         logger.error("No LLM API key configured")
         return 0
 
@@ -244,7 +239,29 @@ def _rescore_item(
         )
         return None
     try:
-        return json.loads(text_block)
-    except (json.JSONDecodeError, KeyError, ValueError) as e:
+        result = json.loads(text_block)
+    except ValueError as e:
         logger.warning(f"Bad rescore JSON for item {item.id}: {e}")
         return None
+
+    # A score of 1 withdraws a story, while 2+ makes it public. Never turn
+    # an invalid model answer into either decision by clamping or guessing.
+    if not isinstance(result, dict):
+        logger.warning("Non-object rescore answer for item %s", item.id)
+        return None
+    score = result.get("significance")
+    category = result.get("news_category")
+    reason = result.get("reason")
+    tag = result.get("speculative_tag")
+    if (
+        type(score) is not int
+        or not 1 <= score <= 10
+        or not isinstance(category, str)
+        or category not in VALID_CATEGORIES
+        or not isinstance(reason, str)
+        or not reason.strip()
+        or (tag is not None and (not isinstance(tag, str) or tag not in VALID_SPECULATIVE_TAGS))
+    ):
+        logger.warning("Invalid rescore fields for item %s, leaving for retry", item.id)
+        return None
+    return result

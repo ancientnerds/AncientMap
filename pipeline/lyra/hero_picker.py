@@ -188,18 +188,6 @@ def _entry_dimensions(entry: dict) -> tuple[int, int]:
     return _dimensions(entry.get("web_path", "") or "")
 
 
-def _cand_from_entry(entry: dict) -> ImageCandidate:
-    return ImageCandidate(
-        url=entry.get("source_url", "") or "",
-        source=entry.get("source_name", "") or "",
-        title=entry.get("title", "") or "",
-        description=entry.get("description", "") or "",
-        artist=entry.get("artist", "") or "",
-        license=entry.get("license", "") or "",
-        license_url=entry.get("license_url", "") or "",
-    )
-
-
 def _score_entry(
     entry: dict, title_tokens: set[str], lead_tokens: set[str], position_index: int
 ) -> HeroCandidate:
@@ -330,7 +318,7 @@ def hero_from_entry(entry: dict) -> dict:
     --correct (`hero_image`, D60) for a hero a correction names among the
     paper's own stored pictures.
     """
-    cand = _cand_from_entry(entry)
+    cand = ImageCandidate.from_probative_entry(entry)
     rationale = entry.get("rationale") or ""
     caption = build_caption(cand, rationale)
     # build_caption wraps in asterisks — strip for the frontend payload

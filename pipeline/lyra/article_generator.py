@@ -16,7 +16,9 @@ from pathlib import Path
 # looping for 4 hours ($20 wasted).  10 minutes is generous but safe.
 ARTICLE_TIMEOUT = 600.0  # seconds
 
+from sqlalchemy import literal_column
 from sqlalchemy import text as sa_text
+from sqlalchemy.orm import Query, Session
 
 from pipeline.database import (
     NewsArticle,
@@ -30,12 +32,14 @@ from pipeline.database import (
 )
 from pipeline.indexnow import page_url as indexnow_url
 from pipeline.indexnow import submit as indexnow_submit
+from pipeline.lyra.article_checklist import youtube_source_url
 from pipeline.lyra.config import (
     LyraAPIError,
     LyraSettings,
     call_api,
     parse_json_response,
 )
+from pipeline.news_visibility import public_story_criteria
 from pipeline.utils.slugs import slugify
 
 logger = logging.getLogger(__name__)
@@ -211,8 +215,7 @@ def _cluster_related_items(
         logger.warning(f"Clustering LLM call failed, skipping: {e}")
         return items
 
-    clusters = result.get("clusters", [])
-    reasoning = result.get("reasoning", "")
+    clusters = result.get("clusters") if isinstance(result, dict) else None
     if not isinstance(clusters, list):
         logger.warning(
             "Clustering returned %s for 'clusters', keeping the items unclustered",
@@ -220,7 +223,7 @@ def _cluster_related_items(
         )
         return items
     if clusters:
-        logger.info(f"Clustering found {len(clusters)} groups: {reasoning}")
+        logger.info("Clustering found %d groups: %s", len(clusters), result.get("reasoning", ""))
 
     # Track which indices are consumed as runner-ups
     runner_indices: set[int] = set()
@@ -241,11 +244,15 @@ def _cluster_related_items(
         # Validate indices (LLM may return strings instead of ints)
         valid = []
         for i in cluster:
+            if not isinstance(i, (str, int)) or isinstance(i, bool):
+                continue
             try:
                 idx = int(i)
             except (ValueError, TypeError):
                 continue
-            if 0 <= idx < len(items):
+            # A repeated index would put the winner in its own runner-up
+            # list and remove the entire story from the journal.
+            if 0 <= idx < len(items) and idx not in valid:
                 valid.append(idx)
         if len(valid) < 2:
             continue
@@ -302,8 +309,8 @@ def _collect_article_items(
 ) -> list[dict]:
     """Query top NewsItems for the week, ordered by significance.
 
-    Prefers items scored >= 7, but always includes at least `min_items`
-    top stories so the article is never empty when scored items exist.
+    Rank public stories only. A withdrawn story keeps its text and score 1
+    and must not enter the journal as a corroborating source.
     """
     rows = (
         session.query(NewsItem, NewsVideo, NewsChannel)
@@ -312,8 +319,7 @@ def _collect_article_items(
         .filter(
             NewsVideo.published_at >= week_start,
             NewsVideo.published_at <= week_end,
-            NewsItem.significance.isnot(None),
-            NewsItem.post_text.isnot(None),
+            *public_story_criteria(),
         )
         .order_by(NewsItem.significance.desc())
         .all()
@@ -326,7 +332,7 @@ def _collect_article_items(
                 "headline": item.headline,
                 "summary": item.summary,
                 "facts": item.facts or [],
-                "significance": item.significance or 0,
+                "significance": item.significance,
                 "news_category": item.news_category,
                 "speculative_tag": item.speculative_tag,
                 "site_name": item.site_name_extracted,
@@ -517,24 +523,16 @@ def _generate_headline_tldr(
                 },
             },
         )
-    except LyraAPIError as e:
-        logger.warning(f"Headline generation API error: {e}")
-        return "Weekly Archaeological Digest", ""
-    text = response.text
+        result = parse_json_response(response.text)
+    except ValueError as exc:
+        raise LyraAPIError("Invalid journal headline JSON") from exc
 
-    try:
-        result = parse_json_response(text)
-        headline = result.get("headline", "").strip()
-        tldr = result.get("tldr", "").strip()
-    except (json.JSONDecodeError, KeyError, ValueError):
-        logger.warning(f"Failed to parse headline JSON: {text[:200]}")
-        headline = ""
-        tldr = ""
-
-    if not headline:
-        headline = "Weekly Archaeological Digest"
-
-    return headline, tldr
+    if not isinstance(result, dict) or not all(
+        isinstance(result.get(key), str) and result[key].strip()
+        for key in HEADLINE_SCHEMA["required"]
+    ):
+        raise LyraAPIError("Missing or invalid journal headline or TLDR")
+    return result["headline"].strip(), result["tldr"].strip()
 
 
 # ---------------------------------------------------------------------------
@@ -768,40 +766,19 @@ def _formulate_question(item: dict) -> str:
 def _build_youtube_facts(item: dict) -> list[dict]:
     """Build YouTube facts list for research_cluster()."""
     facts = []
-    ts = item.get("timestamp_seconds", 0)
-    vid = item["video_id"]
-    snippet = "; ".join(item.get("facts", []))
-
-    facts.append(
-        {
-            "title": f'{item["channel_name"]} \u2014 "{item["video_title"]}"',
-            "url": (f"https://youtu.be/{vid}?t={ts}" if ts else f"https://youtu.be/{vid}"),
-            "snippet": snippet,
-            "facts": item.get("facts", []),
-            "video_id": vid,
-            "timestamp_seconds": ts,
-            "channel_name": item["channel_name"],
-        }
-    )
-
-    # Include merged sources too
-    for ms in item.get("merged_sources", []):
-        ms_ts = ms.get("timestamp_seconds", 0)
-        ms_vid = ms["video_id"]
-        ms_snippet = "; ".join(ms.get("facts", []))
+    for source in (item, *item.get("merged_sources", [])):
+        ts = source.get("timestamp_seconds")
+        vid = source["video_id"]
+        source_facts = source.get("facts", [])
         facts.append(
             {
-                "title": f'{ms["channel_name"]} \u2014 "{ms["video_title"]}"',
-                "url": (
-                    f"https://youtu.be/{ms_vid}?t={ms_ts}"
-                    if ms_ts
-                    else f"https://youtu.be/{ms_vid}"
-                ),
-                "snippet": ms_snippet,
-                "facts": ms.get("facts", []),
-                "video_id": ms_vid,
-                "timestamp_seconds": ms_ts,
-                "channel_name": ms["channel_name"],
+                "title": f'{source["channel_name"]} \u2014 "{source["video_title"]}"',
+                "url": youtube_source_url(vid, ts),
+                "snippet": "; ".join(source_facts),
+                "facts": source_facts,
+                "video_id": vid,
+                "timestamp_seconds": ts,
+                "channel_name": source["channel_name"],
             }
         )
 
@@ -810,14 +787,14 @@ def _build_youtube_facts(item: dict) -> list[dict]:
 
 def _assemble_from_clusters(
     section_results: list[tuple[str, str, object]],
-) -> tuple[str, list[dict]]:
+) -> tuple[str, list[dict], list[dict]]:
     """Assemble per-cluster results into journal body + unified source list.
 
     Groups results by category label, renumbers citations to be globally unique,
     and builds a unified sources list.  Each entry in *section_results* is
     ``(category, label, ClusterResult)``.
 
-    Returns (body_markdown, unified_sources).
+    Returns (body_markdown, unified_sources, unified_videos).
     """
     from collections import OrderedDict
 
@@ -847,7 +824,7 @@ def _assemble_from_clusters(
                         "citation": next_web,
                         "url": src["url"],
                         "label": src["label"],
-                        "snippet": src.get("snippet", src["label"]),
+                        "snippet": src.get("snippet", ""),
                         "type": src.get("type", "news"),
                     }
                 )
@@ -1212,10 +1189,19 @@ def _step(step_data: dict, name: str, t0_total: float):
     return _ctx()
 
 
+def active_articles_for_week(session: Session, week_start: datetime) -> Query[NewsArticle]:
+    """Keep archived editions out of both regeneration and its reports."""
+    return session.query(NewsArticle).filter(
+        NewsArticle.week_start == week_start,
+        NewsArticle.active.is_(True),
+    )
+
+
 def generate_weekly_article(
     settings: LyraSettings,
     *,
     week_override: tuple[datetime, datetime] | None = None,
+    replace_existing: bool = False,
 ) -> bool:
     """Generate a weekly article from the completed week's NewsItems.
 
@@ -1233,7 +1219,8 @@ def generate_weekly_article(
      11. checklist   — programmatic quality gate (no LLM)
      12. store       — assemble final markdown, persist to DB
 
-    Returns True if an article was created.
+    Returns True if an article was stored. Only explicit regeneration replaces
+    the active edition, and only if it has not changed since generation began.
 
     A crash writes its error into the article heartbeat before it propagates.
     Nothing else does: without it a run that died mid-week left a heartbeat row
@@ -1244,7 +1231,13 @@ def generate_weekly_article(
     t0_total = time.time()
     step_data: dict = {}
     try:
-        return _generate_weekly_article(settings, step_data, t0_total, week_override=week_override)
+        return _generate_weekly_article(
+            settings,
+            step_data,
+            t0_total,
+            week_override=week_override,
+            replace_existing=replace_existing,
+        )
     except Exception as exc:
         _write_final_heartbeat(step_data, t0_total, error=f"{type(exc).__name__}: {exc}")
         raise
@@ -1256,6 +1249,7 @@ def _generate_weekly_article(
     t0_total: float,
     *,
     week_override: tuple[datetime, datetime] | None = None,
+    replace_existing: bool = False,
 ) -> bool:
     """Body of generate_weekly_article, split out so the caller can record a
     crashed run's heartbeat (see there)."""
@@ -1273,17 +1267,15 @@ def _generate_weekly_article(
     else:
         week_start, week_end = _get_completed_week_range()
 
-    # Check for existing article
+    # Keep the original visible during research. PostgreSQL's xmin identifies
+    # the row version without holding a transaction open across model calls.
+    version = literal_column("xmin::text")
+    original = None
     with get_session() as session:
-        existing = (
-            session.query(NewsArticle)
-            .filter(
-                NewsArticle.week_start == week_start,
-                NewsArticle.active.is_(True),
-            )
-            .first()
-        )
-        if existing:
+        active = active_articles_for_week(session, week_start)
+        if replace_existing:
+            original = active.with_entities(NewsArticle.id, version).one_or_none()
+        elif active.first():
             logger.info("Active article for week %s already exists", week_start.date())
             return False
 
@@ -1421,9 +1413,7 @@ def _generate_weekly_article(
     with _step(step_data, "headline", t0_total) as s:
         logger.info("Generating headline and TLDR")
         headline, tldr = _generate_headline_tldr(polished_body, settings, week_start=week_start)
-        is_fallback = headline == "Weekly Archaeological Digest"
-        s["count"] = 0 if is_fallback else 1
-        s["status"] = "done" if not is_fallback else "fail"
+        s["count"] = 1
 
     # ── 11. CHECKLIST (programmatic quality gate) ────────────────
     with _step(step_data, "checklist", t0_total) as s:
@@ -1463,20 +1453,34 @@ def _generate_weekly_article(
         "total_elapsed_seconds": round(time.time() - t0_total, 1),
     }
 
-    article = NewsArticle(
-        title=headline,
-        content=article_content,
-        summary=tldr,
-        week_start=week_start,
-        week_end=week_end,
-        video_ids=video_ids,
-        published_at=datetime.now(UTC),
-        quality_report=quality_report,
-    )
+    article_fields = {
+        "title": headline,
+        "content": article_content,
+        "summary": tldr,
+        "week_start": week_start,
+        "week_end": week_end,
+        "video_ids": video_ids,
+        "published_at": datetime.now(UTC),
+        "quality_report": quality_report,
+    }
 
     # Store in a fresh session (don't hold DB connection during the full pipeline)
     with get_session() as session:
-        session.add(article)
+        active = active_articles_for_week(session, week_start)
+        if original is not None:
+            # Compare and update in one statement. A concurrent edit, removal
+            # or archival wins over this stale run, even during the final write.
+            updated = active.filter(NewsArticle.id == original[0], version == original[1]).update(
+                article_fields, synchronize_session=False
+            )
+            if updated != 1:
+                raise RuntimeError(
+                    f"Active article changed during regeneration for {week_start.date()}"
+                )
+        else:
+            if replace_existing and active.first():
+                raise RuntimeError(f"Article published during regeneration for {week_start.date()}")
+            session.add(NewsArticle(**article_fields))
 
     # The journal is public the moment the row exists (sitemap-articles
     # lists every NewsArticle) — announce it to Bing right away.

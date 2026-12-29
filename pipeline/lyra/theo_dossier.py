@@ -27,6 +27,7 @@ from pipeline.lyra.dossier_manifest import (
     cited_source_ids,
     moderated_source_ids,
 )
+from pipeline.lyra.theo_citations import has_source_text
 from pipeline.lyra.training_corpus import best_archive_rows_in, classify_archive_row
 
 EXPORT_VERSION = 1
@@ -208,12 +209,19 @@ def build_export(session: Any, request_id: str, *, texts: str) -> dict:
     moderated = parts["moderated"][""]
     registry = parts["citation_registry"][""]
     source_ids = [source["id"] for source in registry["sources"]]
-    archive = best_archive_rows_in(session, source_ids, with_text=False)
+    # Resolve each registered id once. The archive is global and its best row can
+    # change between reads. An unknown moderator id stays visible in the claims,
+    # but cannot supply a text or displace a registered source's metadata.
+    text_ids, metadata_ids = source_ids, []
+    if texts == "cited":
+        cited = set(cited_source_ids(moderated, angles))
+        text_ids = [sid for sid in source_ids if sid in cited]
+        metadata_ids = [sid for sid in source_ids if sid not in cited]
+    text_rows = best_archive_rows_in(session, text_ids, with_text=True)
+    archive = text_rows | best_archive_rows_in(session, metadata_ids, with_text=False)
     manifest = (
         _legacy_manifest(row, parts, angles, images, archive) if legacy else parts["dossier"][""]
     )
-    text_ids = cited_source_ids(moderated, angles) if texts == "cited" else source_ids
-    text_rows = best_archive_rows_in(session, text_ids, with_text=True)
     return {
         "version": EXPORT_VERSION,
         "texts_mode": texts,
@@ -237,7 +245,7 @@ def build_export(session: Any, request_id: str, *, texts: str) -> dict:
         "texts": {
             source_id: entry["full_text"]
             for source_id, entry in text_rows.items()
-            if entry["full_text"] and not entry["tdm_opt_out"]
+            if not entry["tdm_opt_out"] and has_source_text(entry["full_text"])
         },
         "images": images,
     }

@@ -19,6 +19,7 @@ import re
 import urllib.parse
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import TypeGuard
 
 # ---------------------------------------------------------------------------
 # Data structures
@@ -141,16 +142,13 @@ class CitationRegistry:
                     existing.title = f"[self] {existing.title}"
             return source_id
 
-        parsed = urllib.parse.urlparse(url)
-        domain = parsed.netloc.removeprefix("www.")
-
         self.sources[source_id] = CitedSource(
             id=source_id,
             url=url,  # preserve original URL for display
             title=title,
             snippet=snippet,
             date=date,
-            domain=domain,
+            domain=source_domain(url),
             # Domain-based default, UNLESS the adapter already knows this is
             # our own prior research (self_source=True forces tier 4). Search
             # adapters / angle-audit LLM can still override later via direct
@@ -426,6 +424,17 @@ def is_personal_page_path(path: str) -> bool:
     return bool(_PERSONAL_PATH_RE.search(path))
 
 
+def has_source_text(value: object) -> TypeGuard[str]:
+    """Only non-blank text counts as readable evidence. Keep the original offsets."""
+    return isinstance(value, str) and bool(value.strip())
+
+
+def source_domain(url: str) -> str:
+    """Canonical source host for licensing, tier selection and domain policies."""
+    host = urllib.parse.urlparse(url).hostname or ""
+    return host.rstrip(".").removeprefix("www.")
+
+
 def score_tier_by_domain(url: str) -> int:
     """Return a reliability tier (1=academic, 2=reputable, 3=general) from a URL.
 
@@ -446,9 +455,7 @@ def score_tier_by_domain(url: str) -> int:
     candidate = url.strip().lower()
     if "://" not in candidate:
         candidate = "//" + candidate  # scheme-less input: force netloc parsing
-    parsed = urllib.parse.urlparse(candidate)
-    # .hostname strips userinfo, port, and IPv6 brackets from the netloc.
-    host = (parsed.hostname or "").removeprefix("www.")
+    host = source_domain(candidate)
     if not host:
         return 3
 
@@ -461,7 +468,7 @@ def score_tier_by_domain(url: str) -> int:
     # Tier 1 takes priority — check first
     tier1_hit = next((d for d in _TIER_1_DOMAINS if _host_matches(d)), None)
     if tier1_hit:
-        if is_personal_page_path(parsed.path):
+        if is_personal_page_path(urllib.parse.urlparse(candidate).path):
             # A .edu host is not an academic publication when the page is one
             # person's own writing. Measured on the published corpus: 8 of 260
             # [Academic] references are `~user` pages, including a 378-word
@@ -513,6 +520,11 @@ _VIDEO_MARKER_TOKEN_RE = re.compile(r"V\d+")
 
 # Any resolvable citation marker: a plain reference [7] or a video [V2].
 _ANY_CITATION_RE = re.compile(r"\[V?\d+\]")
+# A paper marker after grouped citations have been expanded. The verifier,
+# artifact gate and claim gate all use this exact numeric capture.
+CITATION_MARKER_RE = re.compile(r"\[(\d+)\]")
+# An inline link or a marker inside a nested label is unsafe to renumber.
+_AMBIGUOUS_MARKER_RE = re.compile(CITATION_MARKER_RE.pattern + r"[(\]]")
 
 
 def detect_placeholder_markers(text: str) -> list[str]:
@@ -697,7 +709,7 @@ def prune_orphaned_references(paper_text: str, registry: CitationRegistry) -> in
     cited: set[int] = set()
     refs_start = _find_references_heading(paper_text)
     prose_only = paper_text[:refs_start] if refs_start is not None else paper_text
-    for m in re.finditer(r"\[(\d+)\]", prose_only):
+    for m in CITATION_MARKER_RE.finditer(prose_only):
         cited.add(int(m.group(1)))
 
     pruned = 0
@@ -780,7 +792,7 @@ def strip_orphan_citation_markers(text: str, valid_nums: set[int]) -> tuple[str,
         removed += 1
         return ""
 
-    cleaned = re.sub(r"\[(\d+)\]", _drop, prose)
+    cleaned = CITATION_MARKER_RE.sub(_drop, prose)
     if removed:
         cleaned = re.sub(r" {2,}", " ", cleaned)
         cleaned = re.sub(r" +([.,;:?!])", r"\1", cleaned)
@@ -825,7 +837,7 @@ def finalize_references(
     # are left alone — they'll be caught by audit_citations as invalid_markers.
     seen_working: list[int] = []
     seen_set: set[int] = set()
-    for match in re.finditer(r"\[(\d+)\]", paper_text):
+    for match in CITATION_MARKER_RE.finditer(paper_text):
         n = int(match.group(1))
         if n in num_to_sid and n not in seen_set:
             seen_working.append(n)
@@ -843,7 +855,7 @@ def finalize_references(
             return f"\x00{old_to_new[n]}\x00"
         return m.group(0)  # leave unknown markers alone
 
-    rewritten = re.sub(r"\[(\d+)\]", _sub_to_sentinel, paper_text)
+    rewritten = CITATION_MARKER_RE.sub(_sub_to_sentinel, paper_text)
     rewritten = re.sub(r"\x00(\d+)\x00", r"[\1]", rewritten)
 
     # Populate the registry with ONLY the survivors. Clear stale pre-assignments
@@ -1139,7 +1151,7 @@ def inject_citation_for_paragraph(
     if not nums:
         return None
 
-    existing = {int(m) for m in re.findall(r"\[(\d+)\]", paragraph)}
+    existing = {int(m) for m in CITATION_MARKER_RE.findall(paragraph)}
     new_nums = [n for n in nums if n not in existing]
     if not new_nums:
         # All candidate markers already present — paragraph is effectively cited
@@ -1234,13 +1246,15 @@ def strip_uncited_factual_paragraphs(
             if not stripped:
                 stripped_blocks.append(b)
                 continue
-            if _is_factual_paragraph(stripped, title_lower) and not re.search(r"\[\d+\]", stripped):
+            if _is_factual_paragraph(stripped, title_lower) and not CITATION_MARKER_RE.search(
+                stripped
+            ):
                 counts["uncited_seen"] += 1
                 # Try smart injection before dropping. If a registry claim
                 # supports this paragraph, attach its [N] markers in place
                 # of removing the content.
                 injected = inject_citation_for_paragraph(stripped, registry)
-                if injected is not None and re.search(r"\[\d+\]", injected):
+                if injected is not None and CITATION_MARKER_RE.search(injected):
                     # Preserve the original block's leading/trailing
                     # whitespace by replacing the stripped slice in-place.
                     new_block = b.replace(stripped, injected, 1)
@@ -1403,7 +1417,7 @@ def audit_citations(paper_text: str, registry: CitationRegistry) -> dict:
     prose_only = paper_text[:refs_start] if refs_start is not None else paper_text
 
     # All [N] markers found in the prose
-    marker_values: list[int] = [int(m) for m in re.findall(r"\[(\d+)\]", prose_only)]
+    marker_values: list[int] = [int(m) for m in CITATION_MARKER_RE.findall(prose_only)]
     total_citations = len(marker_values)
     unique_cited_nums: set[int] = set(marker_values)
 
@@ -1700,7 +1714,9 @@ def validate_paper_artifact(markdown: str) -> dict:
     if non_contiguous:
         issues.append(f"reference numbers not contiguous 1..{max(ref_nums)}")
 
-    marker_values = [int(m) for m in re.findall(r"\[(\d+)\]", prose_only)]
+    if _AMBIGUOUS_MARKER_RE.search(prose_only):
+        issues.append("ambiguous numeric marker in a markdown link or nested label")
+    marker_values = [int(m) for m in CITATION_MARKER_RE.findall(prose_only)]
     total_citations = len(marker_values)
     unique_cited = set(marker_values)
 
@@ -1716,7 +1732,7 @@ def validate_paper_artifact(markdown: str) -> dict:
     # keeps its full shape for the judge/UI.
     paragraphs_with_section = _split_prose_into_paragraphs(prose_only)
     factual = [p for s, p in paragraphs_with_section if _is_factual_paragraph(p, s)]
-    uncited_paragraphs = sum(1 for p in factual if not re.search(r"\[\d+\]", p))
+    uncited_paragraphs = sum(1 for p in factual if not CITATION_MARKER_RE.search(p))
     if uncited_paragraphs:
         issues.append(
             f"{uncited_paragraphs} paragraph(s) longer than 50 chars contain no citation marker"
@@ -1853,7 +1869,7 @@ def repair_artifact(markdown: str) -> tuple[str, dict]:
     # is the inner marker's `]` immediately followed by the alt-text's own
     # closing `]`). Either shape risks a stale digit surviving renumbering
     # inside content it doesn't own — silent misattribution.
-    ambiguous_adjacency = bool(re.search(r"\[\d+\][(\]]", prose))
+    ambiguous_adjacency = bool(_AMBIGUOUS_MARKER_RE.search(prose))
 
     # Parse the rendered list; bail on anything broken.
     line_by_num: dict[int, str] = {}

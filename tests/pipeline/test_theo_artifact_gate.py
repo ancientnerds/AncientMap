@@ -401,6 +401,17 @@ def test_repair_expands_range_and_keeps_cited_refs():
     assert "Never cited B" in repaired
 
 
+def test_links_and_nested_labels_cannot_stand_in_for_numeric_markers():
+    for label in ("[1](https://a.example)", "![view [1]](https://a.example/view.jpg)"):
+        md = CLEAN_PAPER.replace("samples [1]", f"samples {label}")
+        report = validate_paper_artifact(md)
+        assert report["passed"] is False
+        assert any("ambiguous" in issue for issue in report["issues"])
+        repaired, after = repair_artifact(md)
+        assert label in repaired
+        assert after["passed"] is False
+
+
 def test_repair_bails_on_paren_adjacent_numeric_marker():
     md = DMT_CLASS.replace("real [6].", "real [6]. Compare [1](see appendix).")
     repaired, report = repair_artifact(md)

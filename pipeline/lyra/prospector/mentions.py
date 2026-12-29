@@ -97,15 +97,10 @@ class GroundingStats:
         return self.rejected / self.emitted if self.emitted else 0.0
 
 
-def _find_all(haystack: str, needle: str) -> list[int]:
-    out: list[int] = []
-    start = 0
-    while True:
-        i = haystack.find(needle, start)
-        if i == -1:
-            return out
-        out.append(i)
-        start = i + 1
+def phrase_pattern(phrase: str) -> str:
+    # A window can cover several stories. "Ur" in one never makes "Uruk"
+    # in the next story a second sighting of Ur.
+    return r"(?<!\w)" + re.escape(phrase) + r"(?!\w)"
 
 
 def ground_mentions(
@@ -133,12 +128,12 @@ def ground_mentions(
         if not name or not place_class:
             stats.rejected += 1
             continue
-        positions = _find_all(window_text, name)
+        pattern = phrase_pattern(name)
+        positions = [m.start() for m in re.finditer(pattern, window_text)]
         if not positions:
-            # One retry the code can vouch for: case-insensitive, then the
-            # slice itself (what the text actually says) becomes the name.
-            lowered = _find_all(window_text.lower(), name.lower())
-            positions = lowered
+            # Keep offsets in the original text. Lowercasing can expand a
+            # character (e.g. İ) and shift every later match.
+            positions = [m.start() for m in re.finditer(pattern, window_text, re.IGNORECASE)]
         if not positions:
             stats.rejected += 1
             continue
@@ -166,16 +161,16 @@ def ground_mentions(
             # A markdown heading ("## What Three Projects Revealed") is a valid
             # sighting, but the rendered page shows it without the hashes, so
             # the quote and its text-fragment link must not carry them either.
-            heading = re.match(r"#{1,6}\s+", source_text[q_start:q_end])
-            if heading:
-                q_start += heading.end()
+            prefix = re.match(r"\s*#{1,6}\s+|\s+", source_text[q_start:q_end])
+            if prefix:
+                q_start += prefix.end()
             grounded.append(
                 Mention(
                     name=surface,
                     place_class=place_class,
                     char_start=abs_start,
                     char_end=abs_end,
-                    quote=source_text[q_start:q_end].strip(),
+                    quote=source_text[q_start:q_end].rstrip(),
                     quote_start=q_start,
                     footnotes=[int(n) for n in _FOOTNOTE_RE.findall(paragraph)],
                     country_in_text=_verbatim_in(
@@ -199,7 +194,7 @@ def _verbatim_in(paragraph: str, phrase: str | None, *, country: bool = False) -
     cleaned = clean_llm_name(phrase)
     if not cleaned:
         return None
-    pattern = r"(?<!\w)" + re.escape(cleaned) + r"(?!\w)"
+    pattern = phrase_pattern(cleaned)
     m = re.search(pattern, paragraph) or re.search(pattern, paragraph, re.IGNORECASE)
     if not m:
         return None

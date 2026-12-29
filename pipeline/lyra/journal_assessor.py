@@ -17,23 +17,20 @@ import logging
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from pathlib import Path
-from urllib.parse import urlparse
 
+from pipeline.lyra.article_checklist import _body_without_sources, _significant_keywords
+from pipeline.lyra.blocked_domains import BLOCKED_DOMAINS as QUALITY_BLOCKED_DOMAINS
+from pipeline.lyra.blocked_domains import listed_domain_of
 from pipeline.lyra.config import LyraAPIError, LyraSettings, _get_settings, call_api
 from pipeline.lyra.minimax_shared import parse_fenced_json
-from pipeline.lyra.research_images import _significant_keywords
+from pipeline.lyra.text_sentences import split_sentences
+from pipeline.lyra.theo_citations import source_domain
 
 logger = logging.getLogger(__name__)
-
-PROMPTS_DIR = Path(__file__).parent / "prompts"
 
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-
-from pipeline.lyra.blocked_domains import BLOCKED_DOMAINS as QUALITY_BLOCKED_DOMAINS
-from pipeline.lyra.text_sentences import split_sentences
 
 SPELLING_FIXES = {
     "dolman": "dolmen",
@@ -87,12 +84,6 @@ class AssessmentResult:
 # ---------------------------------------------------------------------------
 
 
-def _load_prompt(name: str) -> str:
-    """Load a prompt file from pipeline/lyra/prompts/."""
-    path = PROMPTS_DIR / f"{name}.txt"
-    return path.read_text(encoding="utf-8")
-
-
 def _parse_json(text: str) -> dict | list:
     """Parse JSON from M3 response, handling markdown fencing."""
     return parse_fenced_json(text, default={}, log_label="journal_assessor")
@@ -101,11 +92,8 @@ def _parse_json(text: str) -> dict | list:
 def _extract_domain(url: str) -> str:
     """Extract the domain from a URL, stripping www. prefix."""
     try:
-        host = urlparse(url).hostname or ""
-        if host.startswith("www."):
-            host = host[4:]
-        return host.lower()
-    except Exception:
+        return source_domain(url)
+    except (ValueError, TypeError, AttributeError):
         return ""
 
 
@@ -116,8 +104,7 @@ def _format_sources_for_prompt(sources: list[dict]) -> str:
     one: the D2 coverage fixer matches sentences to sources with this block,
     and label+URL alone forced the LLM to pick citations blind — the
     citation-laundering root cause (audit P5-15). Snippets identical to the
-    label are skipped (_assemble_from_clusters uses the label as the snippet
-    default, so that variant carries no extra signal).
+    label in older records are skipped because they carry no extra signal.
     """
     lines: list[str] = []
     for s in sources:
@@ -268,9 +255,16 @@ def _check_d5_source_quality(sources: list[dict]) -> dict:
     bad: list[dict] = []
     for s in sources:
         domain = _extract_domain(s.get("url", ""))
-        if domain in QUALITY_BLOCKED_DOMAINS:
+        if listed_domain_of(domain, QUALITY_BLOCKED_DOMAINS):
             bad.append({"citation": s.get("citation"), "domain": domain, "url": s.get("url")})
     return {"passed": len(bad) == 0, "bad_sources": bad}
+
+
+def _remove_blocked_references(footer: str, bad_sources: list[dict]) -> str:
+    """Keep the original and recovery footers consistent without deleting numbered prose."""
+    for source in bad_sources:
+        footer = re.sub(rf"^{source['citation']}\.[ \t]+.*$", "", footer, flags=re.MULTILINE)
+    return footer
 
 
 def _fix_d5_source_quality(
@@ -279,22 +273,20 @@ def _fix_d5_source_quality(
     bad_sources: list[dict],
     settings: LyraSettings,
 ) -> str:
-    """Remove citations to blocked sources, ask LLM to re-cite affected text."""
+    """Remove citations to blocked sources. D2 checks coverage afterwards."""
     bad_nums = {b["citation"] for b in bad_sources}
 
     # Remove bad citation markers from body
+    prose = _body_without_sources(body)
+    footer = _remove_blocked_references(body[len(prose) :], bad_sources)
     for num in bad_nums:
-        body = re.sub(rf"\s*\[{num}\]", "", body)
+        prose = re.sub(rf"[ \t]*\[{num}\]", "", prose)
 
     # Remove bad sources from the sources list (in-place so next iteration sees the change)
     sources[:] = [s for s in sources if s.get("citation") not in bad_nums]
 
-    # Also remove from the ### Sources / ## Sources section in the body
-    for num in bad_nums:
-        body = re.sub(rf"^{num}\.\s+.*$", "", body, flags=re.MULTILINE)
-
     # Clean up double spaces and blank lines
-    body = re.sub(r"  +", " ", body)
+    body = re.sub(r"  +", " ", prose) + footer
     body = re.sub(r"\n{3,}", "\n\n", body)
 
     return body
@@ -306,15 +298,8 @@ def _fix_d5_source_quality(
 
 
 def _find_uncited_paragraphs(body: str, sources: list[dict]) -> list[str]:
-    """Find paragraphs >100 chars without any [N] citation."""
-    # Strip sources section — it's a list, not prose
-    sources_idx = -1
-    for marker in ("### Sources", "## Sources"):
-        idx = body.find(marker)
-        if idx >= 0:
-            sources_idx = idx
-            break
-    check_body = body[:sources_idx] if sources_idx >= 0 else body
+    """Find long factual paragraphs without any [N] citation."""
+    check_body = _body_without_sources(body)
 
     uncited: list[str] = []
     cite_pattern = re.compile(r"\[V?\d+\]")
@@ -551,16 +536,18 @@ def _fix_d3_academic_citations(
 # ---------------------------------------------------------------------------
 
 
+def _section_word_limit(header: str) -> int:
+    # "In Brief" covers many topics.
+    return 2000 if "Brief" in header else 800
+
+
 def _check_d10_section_balance(body: str) -> dict:
     """Check section word counts and citation presence."""
-    sections = _get_sections(body)
+    prose_body = _body_without_sources(body)
+    sections = _get_sections(prose_body)
     issues: list[str] = []
 
     # Count words excluding sources section
-    src_idx = body.find("### Sources")
-    if src_idx == -1:
-        src_idx = body.find("## Sources")
-    prose_body = body[:src_idx] if src_idx >= 0 else body
     total_words = len(prose_body.split())
     if total_words < 800:
         issues.append(f"Total prose word count {total_words} < 800 minimum")
@@ -575,8 +562,7 @@ def _check_d10_section_balance(body: str) -> dict:
         if "Sources" in sec["header"] or "References" in sec["header"]:
             continue
         word_count = len(sec["content"].split())
-        # "In Brief" covers many topics — allow more words
-        limit = 2000 if "Brief" in sec["header"] else 800
+        limit = _section_word_limit(sec["header"])
         if word_count > limit:
             issues.append(f"Section '{sec['header']}' has {word_count} words (>{limit})")
         if word_count > 50 and not cite_pattern.search(sec["content"]):
@@ -607,15 +593,13 @@ def _fix_d10_section_balance(
     LLM picks which sentences to keep; Python reassembles from indices.
     No prose rewriting — only sentence selection and reassembly.
     """
-    sections = _get_sections(body)
-
-    for sec in sections:
+    for sec in _get_sections(_body_without_sources(body)):
         if not sec["header"]:
             continue
         if "Sources" in sec["header"] or "References" in sec["header"]:
             continue
         word_count = len(sec["content"].split())
-        limit = 2000 if "Brief" in sec["header"] else 800
+        limit = _section_word_limit(sec["header"])
         if word_count <= limit:
             continue
 
@@ -664,13 +648,16 @@ def _fix_d10_section_balance(
         if not isinstance(parsed, dict):
             continue
 
-        keep_indices = parsed.get("keep_indices", [])
-        # Validate indices — must be in range and sorted
-        keep_indices = sorted({i for i in keep_indices if 0 <= i < len(sentences)})
-
-        if not keep_indices:
-            logger.debug("[assessor] D10: LLM returned no valid indices for '%s'", sec["header"])
+        keep_indices = parsed.get("keep_indices")
+        # A partial selection would discard prose on the strength of a malformed answer.
+        if (
+            not isinstance(keep_indices, list)
+            or not keep_indices
+            or any(type(i) is not int or not 0 <= i < len(sentences) for i in keep_indices)
+        ):
+            logger.warning("[assessor] D10: invalid sentence indices for '%s'", sec["header"])
             continue
+        keep_indices = sorted(set(keep_indices))
 
         # Reassemble from selected sentences
         kept = [sentences[i] for i in keep_indices]
@@ -810,7 +797,7 @@ def _validate_d1_correction(find: str, replace: str, sources: list[dict]) -> boo
     return True
 
 
-_D1_SCHEMA = {
+_CORRECTIONS_SCHEMA = {
     "type": "object",
     "properties": {
         "corrections": {
@@ -872,7 +859,11 @@ def _check_d1_proper_nouns(body: str, sources: list[dict], settings: LyraSetting
             timeout=120.0,
             response_format={
                 "type": "json_schema",
-                "json_schema": {"name": "ProperNouns", "strict": True, "schema": _D1_SCHEMA},
+                "json_schema": {
+                    "name": "ProperNouns",
+                    "strict": True,
+                    "schema": _CORRECTIONS_SCHEMA,
+                },
             },
         )
         parsed = _parse_json(response.text or "")
@@ -895,9 +886,6 @@ def _check_d1_proper_nouns(body: str, sources: list[dict], settings: LyraSetting
 # ---------------------------------------------------------------------------
 
 _IMG_PATTERN = re.compile(r"!\[([^\]]*)\]\([^)]+\)")
-
-# _significant_keywords is imported from research_images (single canonical
-# definition, audit P7-17) — used by D4 placement checks below.
 
 
 def _check_d4_screenshots(body: str, sources: list[dict] | None = None) -> dict:
@@ -974,25 +962,6 @@ def _check_d4_screenshots(body: str, sources: list[dict] | None = None) -> dict:
 # ---------------------------------------------------------------------------
 
 
-_D6_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "corrections": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "find": {"type": "string"},
-                    "replace": {"type": "string"},
-                },
-                "required": ["find", "replace"],
-            },
-        },
-    },
-    "required": ["corrections"],
-}
-
-
 def _check_d6_spelling(body: str, sources: list[dict] | None = None) -> dict:
     """Check spelling: dictionary first (deterministic), then LLM for unknowns.
 
@@ -1021,7 +990,7 @@ def _check_d6_spelling(body: str, sources: list[dict] | None = None) -> dict:
             timeout=60.0,
             response_format={
                 "type": "json_schema",
-                "json_schema": {"name": "Spelling", "strict": True, "schema": _D6_SCHEMA},
+                "json_schema": {"name": "Spelling", "strict": True, "schema": _CORRECTIONS_SCHEMA},
             },
         )
         parsed = _parse_json(response.text or "")
@@ -1263,17 +1232,19 @@ def _fix_d1_d4_d6_d9(body: str, check_result: dict) -> tuple[str, list[dict]]:
             img_match = img_pattern.search(body)
             if img_match:
                 img_line = img_match.group()
-                # Remove from current position
-                body = body.replace(img_line, "", 1)
-                # Insert after the correct paragraph
-                insert_idx = body.find(correct_position)
-                if insert_idx >= 0:
-                    # Find end of that paragraph
-                    para_end = body.find("\n\n", insert_idx)
-                    if para_end >= 0:
-                        body = body[:para_end] + "\n\n" + img_line + body[para_end:]
-                        fixes.append({"dimension": "D4", "image": image_alt, "moved": True})
-                        logger.info("[assessor] D4: moved image '%s'", image_alt)
+                # D1 may have changed the target since D4 ran. Keep the image until
+                # its destination is known, including an unterminated last paragraph.
+                candidate = body.replace(img_line, "", 1)
+                insert_idx = candidate.find(correct_position)
+                if insert_idx < 0:
+                    logger.warning("[assessor] D4: target changed, keeping image '%s'", image_alt)
+                    continue
+                para_end = candidate.find("\n\n", insert_idx)
+                if para_end < 0:
+                    para_end = len(candidate)
+                body = candidate[:para_end] + "\n\n" + img_line + candidate[para_end:]
+                fixes.append({"dimension": "D4", "image": image_alt, "moved": True})
+                logger.info("[assessor] D4: moved image '%s'", image_alt)
 
     # D6: Spelling fixes from LLM
     for fix in check_result.get("d6_issues", []):
@@ -1337,13 +1308,8 @@ def assess_and_fix(
             score=0, passed=False, dimensions={}, fixes_applied=[], iteration=0
         )
 
-    # Preserve the sources section — never modify or remove it
-    original_sources_section = ""
-    for marker in ("### Sources", "## Sources"):
-        idx = body.find(marker)
-        if idx >= 0:
-            original_sources_section = body[idx:]
-            break
+    # Protect the footer against accidental damage while respecting D5 removals.
+    original_sources_section = body[len(_body_without_sources(body)) :]
 
     best_body = body
     best_result = AssessmentResult(score=0, passed=False, iteration=0)
@@ -1386,6 +1352,9 @@ def assess_and_fix(
         dims["D5_source_quality"] = d5["passed"]
         if not d5["passed"]:
             best_body = _fix_d5_source_quality(best_body, sources, d5["bad_sources"], settings)
+            original_sources_section = _remove_blocked_references(
+                original_sources_section, d5["bad_sources"]
+            )
             all_fixes.append({"dimension": "D5", "bad_sources": d5["bad_sources"]})
             logger.info("[assessor] D5: removed %d bad sources", len(d5["bad_sources"]))
 
@@ -1459,26 +1428,30 @@ def assess_and_fix(
         dims["D9_summary_accuracy"] = d9["passed"]
         if not d9["passed"]:
             logger.info("[assessor] D9: summary inaccurate — regenerating from corrected body")
-            best_body = _regenerate_summary(best_body, settings)
-            # Mark as passed — summary was just generated from the current body
-            dims["D9_summary_accuracy"] = True
-            all_fixes.append({"dimension": "D9", "find": "summary", "replace": "regenerated"})
+            regenerated = _regenerate_summary(best_body, settings)
+            # Like every other repair the replacement must pass the next check.
+            if regenerated != best_body:
+                best_body = regenerated
+                all_fixes.append(
+                    {
+                        "dimension": "D9",
+                        "find": "summary",
+                        "replace": "regenerated",
+                        "corrected_summary": best_body.partition("\n---")[0].strip().strip("*"),
+                    }
+                )
 
         # --- Safety: restore sources section if damaged ---
         if original_sources_section:
-            for marker in ("### Sources", "## Sources"):
-                curr_idx = best_body.find(marker)
-                if curr_idx >= 0:
-                    current_sources = best_body[curr_idx:]
-                    # If sources section shrank dramatically, restore it
-                    if len(current_sources) < len(original_sources_section) * 0.5:
-                        logger.warning("[assessor] Sources section damaged — restoring original")
-                        best_body = best_body[:curr_idx] + original_sources_section
-                    break
-            else:
+            prose = _body_without_sources(best_body)
+            current_sources = best_body[len(prose) :]
+            if not current_sources:
                 # Sources section completely removed — restore it
                 logger.warning("[assessor] Sources section removed — restoring original")
                 best_body = best_body.rstrip() + "\n\n" + original_sources_section
+            elif len(current_sources) < len(original_sources_section) * 0.5:
+                logger.warning("[assessor] Sources section damaged — restoring original")
+                best_body = prose + original_sources_section
 
         # --- Score ---
         score = sum(1 for v in dims.values() if v)

@@ -12,7 +12,7 @@ to re-run the full probative backfill.
 Usage:
     python -m pipeline.lyra.rewrite_image_captions --slug SLUG             # dry-run
     python -m pipeline.lyra.rewrite_image_captions --slug SLUG --apply     # write
-    python -m pipeline.lyra.rewrite_image_captions --all --apply           # every public paper
+    python -m pipeline.lyra.rewrite_image_captions --all --apply           # skips journalled papers
 """
 
 from __future__ import annotations
@@ -26,14 +26,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from sqlalchemy import text
-
 from pipeline.database import engine
 from pipeline.lyra.image_fetcher import ImageCandidate
-from pipeline.lyra.theo_image_captions import build_caption
+from pipeline.lyra.theo_image_captions import (
+    IMAGE_SOURCE_PATTERN,
+    LOCAL_IMAGE_PATTERN,
+    encode_parens,
+    image_markdown,
+)
 from pipeline.lyra.theo_publishing import (
-    JOURNALLED_PAPER_SQL,
-    refuse_journalled_paper,
+    fetch_unjournalled_papers,
     write_unjournalled_result,
 )
 
@@ -44,10 +46,10 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 # Matches: ![alt](web_path)\n\n*caption*[\n[Source](url)]?
 # Alt may or may not carry the gallery: prefix.
 _BLOCK_RE = re.compile(
-    r"!\[(?P<alt>[^\]]*)\]\((?P<path>/data/research-images/[^)]+)\)"
+    rf"{LOCAL_IMAGE_PATTERN}"
     r"\s*\n\n"
     r"\*(?P<caption>[^*\n][^*]*?)\*"
-    r"(?:\s*\n\[Source\]\((?P<src>[^)]+)\))?",
+    rf"(?:\s*\n{IMAGE_SOURCE_PATTERN})?",
     re.MULTILINE,
 )
 
@@ -66,7 +68,7 @@ def _cand_from_entry(entry: dict) -> ImageCandidate:
 
 def _rewrite_report(report: str, probative_images: list[dict]) -> tuple[str, int]:
     """Rebuild caption + [Source] for every stored image. Returns (new_text, count)."""
-    by_path: dict[str, dict] = {e["web_path"]: e for e in probative_images if e.get("web_path")}
+    by_path = {encode_parens(e["web_path"]): e for e in probative_images if e.get("web_path")}
     if not by_path:
         return report, 0
 
@@ -74,48 +76,17 @@ def _rewrite_report(report: str, probative_images: list[dict]) -> tuple[str, int
 
     def _sub(match: re.Match) -> str:
         nonlocal rewrites
-        path = match.group("path")
+        path = encode_parens(match.group("path"))
         entry = by_path.get(path)
         if not entry:
             return match.group(0)  # unknown image — leave alone
         cand = _cand_from_entry(entry)
         rationale = entry.get("rationale", "") or ""
-        new_caption = build_caption(cand, rationale)
-        # Source URL: prefer cand.url (image origin page), fall back to license_url
-        source_url = cand.url or cand.license_url
-        alt = match.group("alt")
-        source_part = f"\n[Source]({source_url})" if source_url else ""
         rewrites += 1
-        return f"![{alt}]({path})\n\n{new_caption}{source_part}"
+        return image_markdown(cand, path, rationale, alt=match["alt"]).rstrip("\n")
 
     new_text = _BLOCK_RE.sub(_sub, report)
     return new_text, rewrites
-
-
-def _fetch_papers(slug: str | None) -> list[dict]:
-    # A journalled paper changes only through theo_publish (Task 21b): --all
-    # skips it, --slug refuses it.
-    with engine.connect() as conn:
-        if slug:
-            refuse_journalled_paper(conn, slug)
-            rows = conn.execute(
-                text(
-                    "SELECT id::text, slug, result_json FROM research_requests "
-                    "WHERE slug = :slug AND is_public = TRUE AND status = 'completed' "
-                    f"AND NOT ({JOURNALLED_PAPER_SQL})"
-                ),
-                {"slug": slug},
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                text(
-                    "SELECT id::text, slug, result_json FROM research_requests "
-                    "WHERE is_public = TRUE AND status = 'completed' "
-                    f"AND NOT ({JOURNALLED_PAPER_SQL}) "
-                    "ORDER BY published_at DESC"
-                )
-            ).fetchall()
-    return [{"id": r.id, "slug": r.slug, "result_json": r.result_json} for r in rows]
 
 
 def _process(paper: dict, apply: bool) -> tuple[str, int, str]:
@@ -160,7 +131,7 @@ def main() -> None:
     if not args.apply:
         logger.info("DRY RUN — no changes written (use --apply to confirm)")
 
-    papers = _fetch_papers(args.slug)
+    papers = fetch_unjournalled_papers(engine, args.slug)
     if not papers:
         logger.info("No papers found.")
         return

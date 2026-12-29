@@ -1,9 +1,8 @@
 """Reflow probative images into paragraph-anchored positions.
 
-Strips every inline image block from the stored paper, then re-inserts each
-stored probative image immediately after the paragraph it illustrates (anchored
-by `paragraph_text[:60]` inside `section_heading`). The cover image block at
-the very top is left untouched.
+Move each stored image to the paragraph it illustrates. Writer-placed images,
+images with no metadata and images with no usable anchor stay in place.
+The obsolete generated cover is removed when a paper is reflowed.
 
 Also dedupes stored `probative_images` by `source_url` — the live pipeline's
 per-claim loop used to allow the same image (e.g. Dendera zodiac) to embed
@@ -15,7 +14,7 @@ No external API calls — uses stored metadata only.
 Usage:
     python -m pipeline.lyra.reflow_images --slug SLUG             # dry-run
     python -m pipeline.lyra.reflow_images --slug SLUG --apply     # write
-    python -m pipeline.lyra.reflow_images --all --apply           # every public paper
+    python -m pipeline.lyra.reflow_images --all --apply           # skips journalled papers
 """
 
 from __future__ import annotations
@@ -29,18 +28,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from sqlalchemy import text
-
 from pipeline.database import engine
 from pipeline.lyra.image_fetcher import ImageCandidate
 from pipeline.lyra.theo_image_captions import (
+    IMAGE_SOURCE_PATTERN,
+    LOCAL_IMAGE_PATTERN,
+    encode_parens,
     image_markdown,
     insert_image_after_paragraph,
     resolve_section_heading,
 )
 from pipeline.lyra.theo_publishing import (
-    JOURNALLED_PAPER_SQL,
-    refuse_journalled_paper,
+    fetch_unjournalled_papers,
     write_unjournalled_result,
 )
 
@@ -49,38 +48,25 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
 
 # Matches every inline image block under /data/research-images/ and its
-# optional caption + [Source] trailer. Strips the legacy AI cover block too
-# (alt "Cover" or path ending /cover.png) — the hero banner is now picked
-# from probative_images at render time, not stored in the markdown.
+# optional caption + [Source] trailer.
 _STRIP_RE = re.compile(
     r"(?<!\S)"  # not preceded by non-whitespace (avoid matching inside prose)
-    r"!\[(?P<alt>[^\]]*)\]\((?P<path>/data/research-images/[^)]+)\)"
+    rf"{LOCAL_IMAGE_PATTERN}"
     r"(?:\s*\n+\*(?P<caption>[^*\n][^*]*?)\*"
-    r"(?:\s*\n\[Source\]\((?P<src>[^)]+)\))?)?"
+    rf"(?:\s*\n{IMAGE_SOURCE_PATTERN})?)?"
     r"\s*\n*",
     re.MULTILINE,
 )
 
 
-def _cand_from_entry(entry: dict) -> ImageCandidate:
-    """Reconstruct an ImageCandidate from a stored probative_images entry."""
-    return ImageCandidate(
-        url=entry.get("source_url", "") or "",
-        source=entry.get("source_name", "") or "",
-        title=entry.get("title", "") or "",
-        description=entry.get("description", "") or "",
-        artist=entry.get("artist", "") or "",
-        license=entry.get("license", "") or "",
-        license_url=entry.get("license_url", "") or "",
-    )
-
-
-def _strip_inline_images(report: str) -> tuple[str, int]:
-    """Remove every inline image block. Returns (new_text, removed_count)."""
+def _strip_inline_images(report: str, paths: set[str]) -> tuple[str, int]:
+    """Remove only the blocks that will be replaced or deliberately retired."""
     removed = 0
 
-    def _sub(_: re.Match) -> str:
+    def _sub(match: re.Match) -> str:
         nonlocal removed
+        if encode_parens(match["path"]) not in paths:
+            return match[0]
         removed += 1
         return ""
 
@@ -90,81 +76,65 @@ def _strip_inline_images(report: str) -> tuple[str, int]:
     return new, removed
 
 
-def _dedupe_probative(entries: list[dict]) -> tuple[list[dict], int]:
-    """Collapse entries that share a `source_url`.
-
-    Keep the first occurrence (which, post-sort, is the earliest section +
-    paragraph_index). Entries without a source_url are kept as-is.
-    """
-    seen: set[str] = set()
-    out: list[dict] = []
-    dropped = 0
-    for e in entries:
-        url = (e.get("source_url") or "").strip()
-        if not url:
-            out.append(e)
-            continue
-        if url in seen:
-            dropped += 1
-            continue
-        seen.add(url)
-        out.append(e)
-    return out, dropped
-
-
 def _sort_key(entry: dict) -> tuple[str, int]:
     """Place earlier sections first, then by paragraph_index inside each."""
     return (entry.get("section_heading") or "", int(entry.get("paragraph_index") or 0))
 
 
 def _reflow_report(report: str, probative_images: list[dict]) -> tuple[str, dict]:
-    """Strip old image blocks, re-insert surviving probative images in order.
+    """Try each move independently, keeping the original block on failure."""
+    visible: set[str] = set()
+    obsolete: set[str] = set()
+    for block in _STRIP_RE.finditer(report):
+        path = encode_parens(block["path"])
+        visible.add(path)
+        if block["alt"] == "Cover" or path.endswith("/cover.png"):
+            obsolete.add(path)
 
-    Returns (new_report, stats) where stats carries counts of removed blocks,
-    deduped entries, reflowed images, and anchor-missing images.
-    """
-    stripped, removed = _strip_inline_images(report)
-    entries = list(probative_images or [])
-    entries.sort(key=_sort_key)
-    deduped, dropped = _dedupe_probative(entries)
-
-    reflowed = 0
-    no_anchor = 0
-    placed_paths: set[str] = set()
-    current = stripped
+    removed = dropped = reflowed = no_anchor = 0
+    kept_paths: set[str] = set()
+    kept_sources: set[str] = set()
+    current = report
     surviving: list[dict] = []
 
-    for entry in deduped:
-        web_path = entry.get("web_path") or ""
-        if not web_path or web_path in placed_paths:
+    for entry in sorted(probative_images, key=_sort_key):
+        web_path = encode_parens(entry.get("web_path") or "")
+        source = (entry.get("source_url") or "").strip()
+        if source and source in kept_sources:
+            obsolete.add(web_path)
+            dropped += 1
+            continue
+        if web_path in kept_paths:
+            continue
+        surviving.append(entry)
+
+        if not web_path:
+            no_anchor += 1
             continue
         section = entry.get("section_heading") or ""
-        if section in ("[inline]",):
-            # Writer-placed markers have no section anchor in the stored
-            # report — skip cleanly. The writer-placed paragraph is gone too
-            # because strip nuked the image marker.
-            surviving.append(entry)
-            continue
+        if section != "[inline]":
+            base, count = _strip_inline_images(current, {web_path})
+            heading = resolve_section_heading(base, section) or section
+            anchor = (entry.get("paragraph_text") or "")[:60].strip()
+            cand = ImageCandidate.from_probative_entry(entry)
+            md = image_markdown(cand, web_path, entry.get("rationale") or "")
+            moved, strategy = insert_image_after_paragraph(base, heading, anchor, md)
+            if strategy == "failed":
+                no_anchor += 1
+            else:
+                current = moved
+                visible.add(web_path)
+                removed += count
+                reflowed += 1
 
-        anchor = (entry.get("paragraph_text") or "")[:60].strip()
-        if not anchor:
-            no_anchor += 1
-            continue
+        # A stale entry without a visible image cannot replace a later copy.
+        if web_path in visible:
+            kept_paths.add(web_path)
+            kept_sources.add(source)
 
-        canonical = resolve_section_heading(current, section) or section
-        cand = _cand_from_entry(entry)
-        rationale = entry.get("rationale") or ""
-        md = image_markdown(cand, web_path, rationale)
-
-        new_current, _strategy = insert_image_after_paragraph(current, canonical, anchor, md)
-        if new_current == current:
-            no_anchor += 1
-            continue
-
-        current = new_current
-        placed_paths.add(web_path)
-        reflowed += 1
-        surviving.append(entry)
+    if obsolete:
+        current, count = _strip_inline_images(current, obsolete - kept_paths)
+        removed += count
 
     stats = {
         "stripped": removed,
@@ -174,32 +144,6 @@ def _reflow_report(report: str, probative_images: list[dict]) -> tuple[str, dict
         "surviving_probative": surviving,
     }
     return current, stats
-
-
-def _fetch_papers(slug: str | None) -> list[dict]:
-    # A journalled paper changes only through theo_publish (Task 21b): --all
-    # skips it, --slug refuses it.
-    with engine.connect() as conn:
-        if slug:
-            refuse_journalled_paper(conn, slug)
-            rows = conn.execute(
-                text(
-                    "SELECT id::text, slug, result_json FROM research_requests "
-                    "WHERE slug = :slug AND is_public = TRUE AND status = 'completed' "
-                    f"AND NOT ({JOURNALLED_PAPER_SQL})"
-                ),
-                {"slug": slug},
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                text(
-                    "SELECT id::text, slug, result_json FROM research_requests "
-                    "WHERE is_public = TRUE AND status = 'completed' "
-                    f"AND NOT ({JOURNALLED_PAPER_SQL}) "
-                    "ORDER BY published_at DESC"
-                )
-            ).fetchall()
-    return [{"id": r.id, "slug": r.slug, "result_json": r.result_json} for r in rows]
 
 
 def _process(paper: dict, apply: bool) -> tuple[str, dict, str]:
@@ -261,7 +205,7 @@ def main() -> None:
     if not args.apply:
         logger.info("DRY RUN — no changes written (use --apply to confirm)")
 
-    papers = _fetch_papers(args.slug)
+    papers = fetch_unjournalled_papers(engine, args.slug)
     if not papers:
         logger.info("No papers found.")
         return

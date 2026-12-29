@@ -378,16 +378,19 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=50)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--all-channels", action="store_true", help="no alt-history channels first")
-    parser.add_argument("--rollback", type=int, metavar="ITEM_ID")
-    parser.add_argument("--reinstate", type=int, nargs="+", metavar="ITEM_ID")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--rollback", type=int, metavar="ITEM_ID")
+    action.add_argument("--reinstate", type=int, nargs="+", metavar="ITEM_ID")
     parser.add_argument(
         "--include-withdrawn",
         action="store_true",
         help="--reinstate may check stories the owner withdrew with --withdraw",
     )
-    parser.add_argument("--withdraw", type=int, nargs="+", metavar="ITEM_ID")
+    action.add_argument("--withdraw", type=int, nargs="+", metavar="ITEM_ID")
     parser.add_argument("--reason", help="why --withdraw takes the stories off (journalled)")
     args = parser.parse_args()
+    if args.rollback is not None and args.dry_run:
+        parser.error("--rollback cannot run with --dry-run")
     if args.withdraw and not args.reason:
         parser.error("--withdraw needs --reason")
     if args.reason and not args.withdraw:

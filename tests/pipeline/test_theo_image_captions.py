@@ -6,6 +6,7 @@ from pipeline.lyra.image_fetcher import ImageCandidate
 from pipeline.lyra.theo_image_captions import (
     build_caption,
     find_section_for_claim,
+    image_markdown,
     insert_image_after_section,
 )
 
@@ -24,6 +25,22 @@ def _cand(**kw):
     }
     base.update(kw)
     return ImageCandidate(**base)
+
+
+def test_image_links_survive_gallery_parsing_and_source_repair():
+    from pipeline.lyra.fix_source_urls import _encode_source_links
+    from scripts.apply_meaningful_gallery import IMAGE_BLOCK_RE, render_block
+
+    image = "/data/research-images/sky_(disc).jpg"
+    source = "https://example.org/Münze_(1904)?ref=%28A%29#(B)"
+    link = "[Source](https://example.org/Münze_%281904%29?ref=%28A%29#%28B%29)"
+    pick = {"image_url": image, "source_url": source, "caption": "Disc"}
+    for block in (image_markdown(_cand(url=source), image, ""), render_block(pick)):
+        match = IMAGE_BLOCK_RE.fullmatch(block.strip())
+        assert match and match["src"] == "/data/research-images/sky_%28disc%29.jpg"
+        assert block.strip().endswith(link)
+        assert _encode_source_links(block) == (block, 0)
+    assert _encode_source_links(f"[Source]({source})") == (link, 1)
 
 
 def test_caption_includes_title_source_and_rationale():

@@ -27,7 +27,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import Engine, text
 
 from pipeline.lyra.coherence_pass import undefined_title_terms
 from pipeline.lyra.quality_gate import recompute_quality_passed
@@ -925,10 +925,15 @@ def check_evidence_retention(
     retired it stays the last entry naming it: the page anchors a retired id
     on that entry (stream B's parse_corrections). Used by publish_paper (a
     paper the founder route unpublished keeps its ids; appended is [] there)
-    and by correct_paper.
+    and by every write that appends to the corrections log, including image patches.
     """
     old_ids = {entry["id"] for entry in old_evidence}
-    new_ids = {entry["id"] for entry in new_evidence if isinstance(entry, dict) and "id" in entry}
+    # The evidence gate names malformed entries. They cannot establish retention.
+    new_ids = {
+        entry["id"]
+        for entry in new_evidence
+        if isinstance(entry, dict) and isinstance(entry.get("id"), str)
+    }
     named = {entry["evidence_id"] for entry in appended if entry.get("evidence_id")}
     previously_retired = {
         entry["evidence_id"] for entry in old_corrections if entry.get("evidence_id")
@@ -978,13 +983,20 @@ def publish_paper(
 
     A bundle whose sha256 is the paper's newest journal row is not written
     twice: the outcome carries that journal id and `already_applied`
-    (rule 7, _already_applied).
+    (rule 7, _already_applied). Dry runs still report the row's current
+    status so Studio knows whether a change would require a correction.
     """
     row = _read_row(session, request_id)
     repeated = _already_applied(
         session, request_id, action="publish", bundle_sha256=bundle_sha256, dry_run=dry_run
     )
     if repeated is not None:
+        if dry_run:
+            # Studio decides whether to use --correct from this live flag. The
+            # journal describes the private row just before the first publish.
+            status = check_publish_status(row.status, row.is_public, dry_run=True)
+            repeated.gates = {**repeated.gates, "status": status}
+            repeated.ok = status["passed"]
         return repeated
     previous = _stored_result(row)
     gates: dict[str, dict] = {
@@ -1733,6 +1745,19 @@ _SOURCE_LINE_RE = re.compile(r"^\[Source\]\((?P<url>[^)\n]+)\)\s*$")
 _PATCH_ENTRY_KEYS = frozenset({"old_web_path", "markdown"})
 
 
+def _image_block_end(lines: list[str], start: int) -> int:
+    """First line after an image and its optional caption and source credit."""
+    end = start + 1
+    while end < len(lines) and not lines[end].strip():
+        end += 1
+    if end == len(lines) or not _CAPTION_LINE_RE.match(lines[end]):
+        return start + 1
+    end += 1
+    if end < len(lines) and _SOURCE_LINE_RE.match(lines[end]):
+        end += 1
+    return end
+
+
 def _image_block(text: str, old_web_path: str) -> tuple[int, int]:
     """The (start, end) character range of the image block `old_web_path` renders.
 
@@ -1754,13 +1779,7 @@ def _image_block(text: str, old_web_path: str) -> tuple[int, int]:
             f"{old_web_path}: the text renders {len(hits)} such images, not exactly one"
         )
     start = hits[0]
-    end = start + 1
-    while end < len(lines) and not lines[end].strip():
-        end += 1
-    if end < len(lines) and _CAPTION_LINE_RE.match(lines[end]):
-        end += 1
-        if end < len(lines) and _SOURCE_LINE_RE.match(lines[end]):
-            end += 1
+    end = _image_block_end(lines, start)
     # Blank lines *after* the block stay outside it: they are the paragraph break
     # to the next paragraph, and the replacement markdown ends with exactly one
     # newline (theo_image_captions.image_markdown).
@@ -1817,8 +1836,12 @@ def check_patch_shape(patch: dict, *, published_on: date | None, today: date) ->
             markdown = replacement.get("markdown")
             if not (isinstance(markdown, str) and markdown.strip()):
                 issues.append(f"{label}.markdown must be a non-empty string")
-            elif not _IMAGE_LINE_RE.match(markdown.split("\n")[0]):
+                continue
+            lines = markdown.split("\n")
+            if not _IMAGE_LINE_RE.match(lines[0]):
                 issues.append(f"{label}.markdown must start with an ![alt](path) line")
+            elif any(line.strip() for line in lines[_image_block_end(lines, 0) :]):
+                issues.append(f"{label}.markdown must contain only one image block")
     issues.extend(
         _correction_entry_issues(
             patch.get("corrections_append"), earliest=published_on, latest=today
@@ -1843,7 +1866,7 @@ def _patch_target_issues(current: dict, patch: dict, texts: dict[str, str]) -> l
                 f"replacements[{index}]: probative_images holds {stored_paths.count(old)} entries "
                 f"for {old}, not exactly one"
             )
-        rendered = re.findall(r"/data/research-images/[^\s)\"'<>]+", replacement["markdown"])
+        rendered = _IMAGE_REF_RE.findall(replacement["markdown"])
         if not rendered:
             issues.append(f"replacements[{index}].markdown references no image path")
         for path in rendered:
@@ -1910,6 +1933,10 @@ def patch_images(
     stored: dict = {}
     patched: dict[str, str] = {}
     if gates["status"]["passed"] and gates["shape"]["passed"]:
+        evidence = current.get("evidence", [])
+        gates["retention"] = check_evidence_retention(
+            evidence, evidence, stored_corrections, patch["corrections_append"]
+        )
         texts = {"report": current.get("report")}
         if "published_report" in current:
             texts["published_report"] = current["published_report"]
@@ -2161,6 +2188,26 @@ def refuse_journalled_paper(conn: Any, name: str) -> None:
         raise JournalledPaperError(
             f"{name}: a journalled paper changes only through theo_publish --correct"
         )
+
+
+def fetch_unjournalled_papers(engine: Engine, slug: str | None) -> list[dict]:
+    """Read public completed papers for image maintenance, newest first for --all.
+
+    Refuse a named journalled paper before reading its payload. The SELECT
+    still excludes journalled papers if one changed since that check.
+    """
+    sql = (
+        "SELECT id::text, slug, result_json FROM research_requests "
+        "WHERE is_public = TRUE AND status = 'completed' "
+        f"AND NOT ({JOURNALLED_PAPER_SQL})"
+    )
+    with engine.connect() as conn:
+        if slug:
+            refuse_journalled_paper(conn, slug)
+            rows = conn.execute(text(f"{sql} AND slug = :slug"), {"slug": slug}).fetchall()
+        else:
+            rows = conn.execute(text(f"{sql} ORDER BY published_at DESC")).fetchall()
+    return [{"id": row.id, "slug": row.slug, "result_json": row.result_json} for row in rows]
 
 
 def write_unjournalled_result(conn: Any, request_id: str, result: dict) -> None:

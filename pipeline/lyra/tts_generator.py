@@ -7,7 +7,7 @@ stripped, and generation stops when the daily token budget is low.
 
 Usage:
     from pipeline.lyra.tts_generator import generate_paper_audio
-    url = generate_paper_audio(paper_id, settings)
+    url, characters = generate_paper_audio(tts_request_id, settings)
 """
 
 from __future__ import annotations
@@ -53,20 +53,22 @@ def check_speech_quota() -> int:
         return -1
 
     try:
-        client = httpx.Client(timeout=10.0)
-        resp = client.get(
-            f"{MINIMAX_BASE_URL}{MINIMAX_REMAINS_PATH}",
-            headers={"Authorization": f"Bearer {api_key}"},
-        )
-        client.close()
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.get(
+                f"{MINIMAX_BASE_URL}{MINIMAX_REMAINS_PATH}",
+                headers={"Authorization": f"Bearer {api_key}"},
+            )
         if resp.status_code != 200:
             logger.warning("[TTS] Speech quota check failed: %s", resp.status_code)
             return -1
         data = resp.json()
         for item in data.get("model_remains", []):
             if item.get("model_name") == "speech-hd":
-                used = item.get("current_interval_usage_count", 0)
-                total = item.get("current_interval_total_count", 11000)
+                used = item.get("current_interval_usage_count")
+                total = item.get("current_interval_total_count")
+                if type(used) is not int or type(total) is not int or min(used, total) < 0:
+                    logger.warning("[TTS] Missing or invalid speech-hd quota counters")
+                    return -1
                 remaining = max(0, total - used)
                 logger.info(
                     "[TTS] Speech quota: %d / %d used, %d remaining",
@@ -153,7 +155,10 @@ def call_minimax_tts(text: str, speed: float = 1.0, voice_id: str = VOICE_ID) ->
         base = data.get("base_resp", {})
         if base.get("status_code", -1) != 0:
             raise RuntimeError(f"TTS error {base.get('status_code')}: {base.get('status_msg')}")
-        hex_audio = data.get("data", {}).get("audio", "")
+        payload = data.get("data")
+        hex_audio = payload.get("audio") if isinstance(payload, dict) else None
+        if not isinstance(hex_audio, str) or not hex_audio.strip():
+            raise RuntimeError("TTS returned no audio")
         return bytes.fromhex(hex_audio)
     finally:
         client.close()
@@ -270,7 +275,10 @@ def generate_paper_audio(tts_request_id: str, settings) -> tuple[str, int]:
         if not report:
             raise ValueError(f"Paper {tts_req.paper_id} has no report text")
 
-        # Mark as generating
+        # get_session expires mapped attributes at commit.
+        paper_id = tts_req.paper_id
+        paper_label = paper.slug or paper.id
+        safe_id = str(tts_req.id)
         tts_req.status = "generating"
         session.commit()
 
@@ -285,65 +293,54 @@ def generate_paper_audio(tts_request_id: str, settings) -> tuple[str, int]:
     ]
 
     if not paragraphs:
-        raise ValueError(f"Paper {tts_req.paper_id} has no usable paragraphs after cleaning")
+        raise ValueError(f"Paper {paper_id} has no usable paragraphs after cleaning")
 
     logger.info(
         "[TTS] Generating audio for paper %s (%s): %d paragraphs",
-        tts_req.paper_id,
-        paper.slug or paper.id,
+        paper_id,
+        paper_label,
         len(paragraphs),
     )
 
     audio_chunks: list[bytes] = []
     total_chars = 0
+    remaining_chars = sum(len(p) for p in paragraphs)
 
     for i, para in enumerate(paragraphs):
         quota = check_speech_quota()
         if quota < 0:
             logger.warning("[TTS] Quota check failed, attempting anyway")
-        elif quota < 500:
-            logger.info("[TTS] Quota too low (%d chars), stopping", quota)
-            break
-
-        # Check if adding this paragraph would exceed budget
-        if quota > 0 and total_chars + len(para) > quota - BUDGET_SAFETY_BUFFER:
+        elif remaining_chars > quota - BUDGET_SAFETY_BUFFER:
+            # The probe already reflects previous usage. A partial narration
+            # cannot be published, so check the whole remaining text.
             logger.info(
-                "[TTS] Would exceed budget (%d + %d > %d - %d), stopping",
-                total_chars,
-                len(para),
+                "[TTS] Would exceed budget (%d > %d - %d), stopping",
+                remaining_chars,
                 quota,
                 BUDGET_SAFETY_BUFFER,
             )
-            break
+            return "", 0
 
         para_with_pause = f"{para}{PARAGRAPH_PAUSE}"
-        try:
-            chunk_bytes = call_minimax_tts(para_with_pause)
-            audio_chunks.append(chunk_bytes)
-            total_chars += len(para)
-            logger.info(
-                "[TTS] Paragraph %d/%d done: %d chars, %d bytes",
-                i + 1,
-                len(paragraphs),
-                len(para),
-                len(chunk_bytes),
-            )
-        except Exception as exc:
-            logger.warning("[TTS] Paragraph %d failed: %s — stopping generation", i + 1, exc)
-            break
+        chunk_bytes = call_minimax_tts(para_with_pause)
+        audio_chunks.append(chunk_bytes)
+        total_chars += len(para)
+        remaining_chars -= len(para)
+        logger.info(
+            "[TTS] Paragraph %d/%d done: %d chars, %d bytes",
+            i + 1,
+            len(paragraphs),
+            len(para),
+            len(chunk_bytes),
+        )
 
         # Small delay to avoid hammering the API
         time.sleep(0.5)
-
-    if not audio_chunks:
-        logger.warning("[TTS] No audio chunks generated for paper %s", tts_req.paper_id)
-        return "", 0
 
     # Concatenate all chunks
     full_audio = concatenate_mp3s(audio_chunks)
 
     # Save to disk
-    safe_id = str(tts_req.id)
     out_path = AUDIO_DIR / f"{safe_id}.mp3"
     out_path.write_bytes(full_audio)
     tag_mp3_ai_generated(out_path)
@@ -351,7 +348,7 @@ def generate_paper_audio(tts_request_id: str, settings) -> tuple[str, int]:
 
     logger.info(
         "[TTS] Saved audio for paper %s: %d total chars, %d bytes → %s",
-        tts_req.paper_id,
+        paper_id,
         total_chars,
         len(full_audio),
         relative_url,
@@ -362,6 +359,7 @@ def generate_paper_audio(tts_request_id: str, settings) -> tuple[str, int]:
         tts_row = session.query(TtsRequest).filter(TtsRequest.id == tts_request_id).first()
         if tts_row:
             tts_row.status = "done"
+            tts_row.error_message = None
             tts_row.audio_url = relative_url
             tts_row.chars_generated = total_chars
             session.commit()
@@ -394,36 +392,37 @@ def process_pending_tts(settings) -> int:
             logger.debug("[TTS] No pending requests in queue")
             return 0
 
-    logger.info(
-        "[TTS] Processing TtsRequest %s (paper=%s, user=%s, status=%s, queued_at=%s)",
-        tts_req.id,
-        tts_req.paper_id,
-        tts_req.user_id,
-        tts_req.status,
-        tts_req.requested_at,
-    )
+        request_id = tts_req.id
+        logger.info(
+            "[TTS] Processing TtsRequest %s (paper=%s, user=%s, status=%s, queued_at=%s)",
+            request_id,
+            tts_req.paper_id,
+            tts_req.user_id,
+            tts_req.status,
+            tts_req.requested_at,
+        )
 
     try:
-        url, chars = generate_paper_audio(str(tts_req.id), settings)
+        url, chars = generate_paper_audio(str(request_id), settings)
         if not url:
             # Quota exhausted — re-queue
             with get_session() as session:
-                row = session.query(TtsRequest).filter(TtsRequest.id == tts_req.id).first()
+                row = session.query(TtsRequest).filter(TtsRequest.id == request_id).first()
                 if row:
                     row.status = "no_quota"
                     row.error_message = "Quota exhausted, will retry next cycle"
                     session.commit()
-            logger.info("[TTS] Quota exhausted for %s, set to no_quota", tts_req.id)
+            logger.info("[TTS] Quota exhausted for %s, set to no_quota", request_id)
         else:
             logger.info(
-                "[TTS] Successfully generated audio for %s: %s (%d chars)", tts_req.id, url, chars
+                "[TTS] Successfully generated audio for %s: %s (%d chars)", request_id, url, chars
             )
         return 1
 
     except Exception as exc:
-        logger.warning("[TTS] Failed to generate audio for %s: %s", tts_req.id, exc)
+        logger.warning("[TTS] Failed to generate audio for %s: %s", request_id, exc)
         with get_session() as session:
-            row = session.query(TtsRequest).filter(TtsRequest.id == tts_req.id).first()
+            row = session.query(TtsRequest).filter(TtsRequest.id == request_id).first()
             if row:
                 row.status = "failed"
                 row.error_message = str(exc)[:500]

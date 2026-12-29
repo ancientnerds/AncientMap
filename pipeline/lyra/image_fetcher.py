@@ -92,6 +92,19 @@ class ImageCandidate:
         }
         return cls(**{k: v for k, v in d.items() if k in fields})
 
+    @classmethod
+    def from_probative_entry(cls, entry: dict) -> ImageCandidate:
+        """Read a paper's stored probative_images entry for a banner or inline caption."""
+        return cls(
+            url=entry.get("source_url", "") or "",
+            source=entry.get("source_name", "") or "",
+            title=entry.get("title", "") or "",
+            description=entry.get("description", "") or "",
+            artist=entry.get("artist", "") or "",
+            license=entry.get("license", "") or "",
+            license_url=entry.get("license_url", "") or "",
+        )
+
 
 def deduplicate_candidates(cands: list[ImageCandidate]) -> list[ImageCandidate]:
     """Keep first occurrence per URL."""

@@ -4,7 +4,8 @@ import logging
 import re
 
 from pipeline.database import NewsItem, get_session
-from pipeline.lyra.config import LyraSettings
+from pipeline.lyra.config import LyraSettings, _get_settings
+from pipeline.news_visibility import public_story_criteria
 
 logger = logging.getLogger(__name__)
 
@@ -69,14 +70,14 @@ def deduplicate_posts(settings: LyraSettings | None = None) -> int:
     setting news_category to "duplicate" for audit trail.
     Returns number of duplicates removed.
     """
-    threshold = settings.dedup_similarity_threshold if settings else 0.25
+    threshold = (settings if settings is not None else _get_settings()).dedup_similarity_threshold
 
     with get_session() as session:
         items = (
             session.query(NewsItem)
-            .filter(
-                NewsItem.post_text.isnot(None),
-            )
+            # Withdrawn and unscored stories can still have text. They
+            # cannot replace a story that readers can see.
+            .filter(*public_story_criteria())
             .order_by(NewsItem.id.desc())
             .limit(500)
             .all()
@@ -88,23 +89,19 @@ def deduplicate_posts(settings: LyraSettings | None = None) -> int:
         # Extract features for all items
         features = {item.id: _extract_features(item.post_text) for item in items}
 
-        # Find duplicates (newer items take priority)
+        # The query is newest first. Only earlier survivors can displace
+        # this item, and a duplicate cannot displace another story.
         to_clear: dict[int, tuple[int, float]] = {}  # older_id -> (kept_id, similarity)
-        checked = []
+        kept = []
 
         for item in items:
-            if item.id in to_clear:
-                continue
-
-            for older_id in checked:
-                if older_id in to_clear:
-                    continue
-
-                sim = _similarity(features[item.id], features[older_id])
+            for newer_id in kept:
+                sim = _similarity(features[item.id], features[newer_id])
                 if sim > threshold:
-                    to_clear[older_id] = (item.id, sim)
-
-            checked.append(item.id)
+                    to_clear[item.id] = (newer_id, sim)
+                    break
+            else:
+                kept.append(item.id)
 
         # Soft-delete: clear post_text and mark as duplicate
         if to_clear:

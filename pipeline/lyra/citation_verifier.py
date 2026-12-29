@@ -2,7 +2,7 @@
 
 For each [N] in the output text, sends the sentence + full source snippet to an LLM
 and asks: "Does this source support this specific claim?" If not, the citation is
-removed. If a sentence loses all citations, the sentence is removed entirely.
+removed. The article generator checks for uncited paragraphs after verification.
 
 This is the FINAL gate before publishing. Nothing passes without verified citations.
 
@@ -15,15 +15,24 @@ Usage:
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
 
-from pipeline.lyra.config import LyraAPIError, LyraSettings, _get_settings, call_api
+from pipeline.lyra.config import LyraSettings, _get_settings, call_api
 from pipeline.lyra.text_sentences import split_sentences
+from pipeline.lyra.theo_citations import (
+    _PLACEHOLDER_MARKER_RE,
+    CITATION_MARKER_RE,
+    has_source_text,
+    split_artifact,
+)
 
 logger = logging.getLogger(__name__)
 
 _MAX_CONCURRENT = 10  # semaphore cap for concurrent citation checks
+_STRUCTURED_ATTEMPTS = 2
+_VERDICT_TIMEOUT = 30.0
 
 _VERIFY_SCHEMA = {
     "type": "object",
@@ -35,11 +44,13 @@ _VERIFY_SCHEMA = {
 }
 
 
-def _get_sentence_with_citation(text: str, cite_num: int) -> list[str]:
-    """Find all sentences containing [cite_num]."""
-    pattern = re.compile(rf"\[{cite_num}\]")
-    sentences = split_sentences(text)
-    return [s for s in sentences if pattern.search(s)]
+def _sentences_by_citation(text: str) -> dict[int, list[str]]:
+    """Group sentences by the same numeric id the source map uses, including [01]."""
+    grouped: dict[int, list[str]] = {}
+    for sentence in split_sentences(text):
+        for number in {int(n) for n in CITATION_MARKER_RE.findall(sentence)}:
+            grouped.setdefault(number, []).append(sentence)
+    return grouped
 
 
 async def _verify_one_citation(
@@ -59,7 +70,7 @@ async def _verify_one_citation(
     raw logger.info trail rolls out of Docker logs within hours.
     """
     # Clean the sentence — remove all [N] markers for clarity
-    clean_sentence = re.sub(r"\[\d+\]", "", sentence).strip()
+    clean_sentence = CITATION_MARKER_RE.sub("", sentence).strip()
 
     # Strict-only check. Run 15 audit found that the soft "topical relevance"
     # fallback (used when snippet < 200 chars) was the entry point for
@@ -85,12 +96,10 @@ async def _verify_one_citation(
         f"Content snippet: {source_snippet[:3000]}"
     )
 
-    import json
-
-    # Try structured output first, fall back to plain text parsing
-    for attempt in range(3):
+    for attempt in range(_STRUCTURED_ATTEMPTS + 1):
+        structured = attempt < _STRUCTURED_ATTEMPTS
         try:
-            if attempt < 2:
+            if structured:
                 # Structured output via tool-use trick
                 response = await asyncio.to_thread(
                     call_api,
@@ -98,7 +107,7 @@ async def _verify_one_citation(
                     messages=[{"role": "user", "content": user}],
                     max_tokens=512,
                     temperature=0.0,
-                    timeout=30.0,
+                    timeout=_VERDICT_TIMEOUT,
                     response_format={
                         "type": "json_schema",
                         "json_schema": {
@@ -116,32 +125,30 @@ async def _verify_one_citation(
                     messages=[{"role": "user", "content": user}],
                     max_tokens=64,
                     temperature=0.0,
-                    timeout=30.0,
+                    timeout=_VERDICT_TIMEOUT,
                 )
 
             text = (response.text or "").strip()
 
-            # Try JSON parse first
-            try:
+            # Only the requested verdict counts. A string such as "false" is
+            # truthy in Python and "untrue" contains the word fragment "true".
+            if structured:
                 cleaned = text
                 if cleaned.startswith("```"):
                     cleaned = cleaned.split("\n", 1)[1] if "\n" in cleaned else cleaned[3:]
                     cleaned = cleaned.rsplit("```", 1)[0].strip()
                 result = json.loads(cleaned)
-                supported = result.get("supported", False)
+                if not isinstance(result, dict) or not isinstance(result.get("supported"), bool):
+                    raise ValueError("citation verdict needs a boolean supported field")
+                supported = result["supported"]
                 reason = result.get("reason", "")
-            except (json.JSONDecodeError, ValueError):
-                # Plain text fallback — look for true/false
-                lower = text.lower()
-                if "true" in lower and "false" not in lower:
-                    supported = True
-                    reason = ""
-                elif "false" in lower:
-                    supported = False
-                    reason = text[:100]
-                else:
-                    # Can't parse — retry
-                    continue
+                if not isinstance(reason, str):
+                    raise ValueError("citation verdict reason must be text")
+            else:
+                if text.lower() not in ("true", "false"):
+                    raise ValueError("citation verdict must be exactly true or false")
+                supported = text.lower() == "true"
+                reason = ""
 
             if not supported:
                 logger.info(
@@ -165,16 +172,21 @@ async def _verify_one_citation(
                             source_title=source_title[:120],
                             source_url=source_url[:240],
                         )
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        logger.warning(
+                            "[verifier] Could not record rejection [%d]: %s", cite_num, exc
+                        )
             return supported, reason
 
-        except (LyraAPIError, Exception) as e:
-            if attempt < 2:
+        except Exception as e:
+            if structured:
                 logger.debug("[verifier] Attempt %d failed for [%d]: %s", attempt + 1, cite_num, e)
                 continue
             logger.warning(
-                "[verifier] Citation check failed for [%d] after 3 attempts: %s", cite_num, e
+                "[verifier] Citation check failed for [%d] after %d attempts: %s",
+                cite_num,
+                attempt + 1,
+                e,
             )
             return False, str(e)
 
@@ -197,18 +209,15 @@ async def verify_all_citations(
     3. Ask LLM: "does this source support this claim?"
     4. If no (or the check errors — fail closed): remove [N] from the sentence
 
-    KNOWN LIMITATION: rejected sentences keep their prose — only the [N]
-    marker is stripped, so the claim remains as uncited text in the article.
-    The Theo pipeline has strip_uncited_factual_paragraphs for this; the
-    article pipeline currently has no equivalent pass. (Docstring corrected
-    2026-08-05 — it previously promised sentence removal that was never
-    implemented. Tracked in docs/audits/AUDIT_REPORT_2026-08-05.md.)
+    Only the [N] marker is stripped here. The article pipeline runs
+    _strip_uncited_claims after assessment and re-verification.
 
     Loops until all citations verified or max_iterations reached.
 
     Args:
         text: The journal/paper text with [N] citation markers
-        sources: List of dicts with citation, label, url, and optionally snippet
+        sources: List of dicts with citation, label, url and snippet. A marker
+            without a readable snippet cannot be confirmed.
         settings: LyraSettings (uses default if None)
         max_iterations: Max verification passes (each pass may expose new issues)
 
@@ -222,14 +231,15 @@ async def verify_all_citations(
     # These appear when a synthesis step couldn't assign a real number; leaving
     # them in the paper would leak placeholders into the published text and the
     # [N]-only audit regex would pass them through silently.
-    placeholder_pattern = re.compile(r"\s*\[N\s*[-–][^\]]+\]")
-    placeholder_hits = placeholder_pattern.findall(text)
+    prose, heading, references = split_artifact(text)
+    placeholder_pattern = re.compile(r"[ \t]*" + _PLACEHOLDER_MARKER_RE.pattern)
+    placeholder_hits = placeholder_pattern.findall(prose)
     if placeholder_hits:
         logger.warning(
             "[verifier] Stripping %d unresolved [N - topic] placeholder(s) from paper",
             len(placeholder_hits),
         )
-        text = placeholder_pattern.sub("", text)
+        prose = placeholder_pattern.sub("", prose)
 
     # Build source lookup
     source_map: dict[int, dict] = {}
@@ -237,15 +247,7 @@ async def verify_all_citations(
         source_map[int(s["citation"])] = s
 
     for iteration in range(1, max_iterations + 1):
-        # Skip sources section
-        src_idx = text.find("### Sources")
-        if src_idx == -1:
-            src_idx = text.find("## Sources")
-        if src_idx == -1:
-            src_idx = text.find("## References")
-        check_text = text[:src_idx] if src_idx > 0 else text
-
-        body_cites = {int(m) for m in re.findall(r"\[(\d+)\]", check_text)}
+        body_cites = _sentences_by_citation(prose)
 
         if not body_cites:
             logger.info("[verifier] No citations to verify")
@@ -266,14 +268,16 @@ async def verify_all_citations(
                 return cite_num, False
 
             source = source_map[cite_num]
-            sentences = _get_sentence_with_citation(check_text, cite_num)
-
-            for sentence in sentences:
+            snippet = source.get("snippet")
+            if not has_source_text(snippet):
+                logger.warning("[verifier] [%d] has no source snippet — removing", cite_num)
+                return cite_num, False
+            for sentence in body_cites[cite_num]:
                 supported, _ = await _verify_one_citation(
                     sentence=sentence,
                     cite_num=cite_num,
                     source_title=source.get("label", ""),
-                    source_snippet=source.get("snippet", source.get("label", "")),
+                    source_snippet=snippet,
                     source_url=source.get("url", ""),
                     settings=settings,
                     state=state,
@@ -327,35 +331,18 @@ async def verify_all_citations(
         # glued the rest of the entry's title/URL onto the previous entry's
         # line. Run #12's references block ended up with only 5 of 47
         # entries carrying `[N]` markers; the other 42 became orphan text
-        # appended to the survivors. Scope the strip to the body slice
-        # before `## References`, matching the way body_cites is collected
-        # above (line ~217). Note: the references list ALSO ends up
-        # over-counted afterwards (orphaned_refs that no longer have a
-        # prose citation), but `prune_orphaned_references` in
-        # presentation.py is built to clean those up correctly without
-        # corrupting the line structure.
-        refs_split_idx = text.find("### Sources")
-        if refs_split_idx == -1:
-            refs_split_idx = text.find("## Sources")
-        if refs_split_idx == -1:
-            refs_split_idx = text.find("## References")
-
-        if refs_split_idx == -1:
-            prose_part = text
-            refs_part = ""
-        else:
-            prose_part = text[:refs_split_idx]
-            refs_part = text[refs_split_idx:]
-
-        for cite_num in rejected_cites:
-            prose_part = re.sub(rf"\s*\[{cite_num}\]", "", prose_part)
+        # appended to the survivors. The article generator prunes orphaned
+        # references after verification.
+        prose = re.sub(
+            r"[ \t]*" + CITATION_MARKER_RE.pattern,
+            lambda match: "" if int(match[1]) in rejected_cites else match[0],
+            prose,
+        )
 
         # Clean up the prose — preserve markdown structure (paragraphs,
         # headings, blank lines) and never touch the references tail.
-        prose_part = re.sub(r" +([.,;])", r"\1", prose_part)  # " ." → "."
-        prose_part = re.sub(r"  +", " ", prose_part)
-        prose_part = re.sub(r"\n{3,}", "\n\n", prose_part)
+        prose = re.sub(r" +([.,;])", r"\1", prose)  # " ." → "."
+        prose = re.sub(r"  +", " ", prose)
+        prose = re.sub(r"\n{3,}", "\n\n", prose)
 
-        text = prose_part + refs_part
-
-    return text
+    return prose + heading + references

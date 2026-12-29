@@ -4,7 +4,7 @@ Ingests the project's curated knowledge into `research_nodes`/`research_edges`
 (spec: docs/superpowers/specs/2026-07-26-full-project-graph-design.md):
 
 - sites:    ancient_nerds originals + radar discoveries
-- periods:  12 canonical epochs (same bucketing as the public API)
+- periods:  canonical epochs shared with the map
 - countries, empires (Seshat), cultures + persons (from Lyra's pre-extracted
   news entities, >= 2 mentions), stories, videos, channels, journals
 
@@ -25,31 +25,14 @@ from sqlalchemy import text
 
 from pipeline.lyra.research_graph import is_junk_label, normalize_label
 from pipeline.utils.public_sites import not_retired
+from pipeline.utils.text import categorize_period
 
 logger = logging.getLogger(__name__)
 
-# Canonical epochs — labels match the public API period breakdown so the two
-# surfaces never disagree.
-_EPOCHS = [
-    (-4500, "< 4500 BC"),
-    (-3000, "4500 - 3000 BC"),
-    (-1500, "3000 - 1500 BC"),
-    (-500, "1500 - 500 BC"),
-    (1, "500 BC - 1 AD"),
-    (500, "1 - 500 AD"),
-    (1000, "500 - 1000 AD"),
-    (1500, "1000 - 1500 AD"),
-]
-
 
 def epoch_for_year(period_start: int | None) -> str | None:
-    """Map a period_start year (negative = BC) to its canonical epoch label."""
-    if period_start is None:
-        return None
-    for upper_bound, label in _EPOCHS:
-        if period_start < upper_bound:
-            return label
-    return "1500+ AD"
+    """Map the graph's period_start to the canonical map label."""
+    return categorize_period(period_start)
 
 
 def entity_mention_counts(entity_lists: list[list[str]]) -> Counter:
@@ -187,9 +170,9 @@ def _ingest_sites(w: _GraphWriter) -> None:
 def _ingest_empires(w: _GraphWriter) -> None:
     """Seshat polities. Uses the api-side loader (this module only ever runs
     inside the api container's worker — the lyra container never calls it)."""
-    from api.routes.public_v1 import _POLITIES
+    from api.routes.public_v1 import load_seshat_polities
 
-    for pid, p in _POLITIES.items():
+    for pid, p in load_seshat_polities().items():
         node = w.node(p.get("name", pid), "empire", created_from="structure")
         epoch = epoch_for_year(p.get("startYear"))
         if epoch:
@@ -332,6 +315,8 @@ def run_full_ingest() -> dict[str, int]:
                 except Exception as exc:  # noqa: BLE001 — per-layer isolation
                     session.rollback()
                     w.node_ids = cache_before
+                    w.nodes_written = nodes_before
+                    w.edges_written = edges_before
                     logger.error("[GRAPH] Full ingest layer %r failed: %s", name, exc)
             stats["nodes_total"] = w.nodes_written
             stats["edges_total"] = w.edges_written

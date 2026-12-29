@@ -34,9 +34,10 @@ Action: rewrite_section
 
 ## Scoring
 
-Also score these 7 dimensions (0-10 each):
-- D1 Citation Coverage: every factual paragraph has [N] markers
-- D2 Reference Integrity: all [N] map to real references, no orphans
+Report all seven dimensions. D1 counts twice. The other six dimensions each carry 0-10 points.
+The pipeline checks D1 and D2 mechanically and computes the percentage from the sum out of 80, rounded to the nearest integer.
+- D1 Citation Coverage starts at 20 points. Deduct two per uncited factual paragraph, stopping at zero. Numeric references such as [1] and video markers such as [V1] both count.
+- D2 Reference Integrity (0-10) deducts a point per distinct invalid reference number and per orphaned reference, with a minimum of zero.
 - D3 Attribution Accuracy: named persons actually made the claims attributed
 - D4 Source Fidelity: citations actually support the claims they're attached to
 - D5 Evidence Honesty: Source Assessment section honestly differentiates documented findings from speculation
@@ -58,7 +59,7 @@ ONLY valid JSON:
 
 ```json
 {
-  "score": 81,
+  "score": 84,
   "passed": true,
   "problems": [],
   "dimensions": {
@@ -66,7 +67,7 @@ ONLY valid JSON:
     "reference_integrity": 9,
     "attribution_accuracy": 8,
     "source_fidelity": 8,
-    "hedging": 7,
+    "evidence_honesty": 7,
     "coherence": 9,
     "question_fidelity": 8
   }
@@ -76,7 +77,7 @@ ONLY valid JSON:
 When problems exist:
 ```json
 {
-  "score": 52,
+  "score": 55,
   "passed": false,
   "problems": [
     {
@@ -95,7 +96,15 @@ When problems exist:
       "suggested_queries": ["Sacsayhuaman radiocarbon dating results published"]
     }
   ],
-  "dimensions": { ... }
+  "dimensions": {
+    "citation_coverage": 18,
+    "reference_integrity": 9,
+    "attribution_accuracy": 0,
+    "source_fidelity": 4,
+    "evidence_honesty": 3,
+    "coherence": 5,
+    "question_fidelity": 5
+  }
 }
 ```
 

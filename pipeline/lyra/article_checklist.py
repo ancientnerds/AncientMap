@@ -84,6 +84,12 @@ def _extract_body_citations(body: str) -> set[int]:
     return {int(m) for m in re.findall(r"\[(\d+)\]", _body_without_sources(body))}
 
 
+def youtube_source_url(video_id: str, timestamp_seconds: int | None) -> str:
+    """Keep the first second distinguishable from a source without a timestamp."""
+    url = f"https://youtu.be/{video_id}"
+    return url if timestamp_seconds is None else f"{url}?t={timestamp_seconds}"
+
+
 def _extract_video_id_from_url(url: str) -> str | None:
     """Extract YouTube video ID from a URL."""
     m = re.search(r"youtu\.be/([a-zA-Z0-9_-]{11})", url)
@@ -136,8 +142,7 @@ def ensure_youtube_sources(
             continue
 
         # Build YouTube source entry
-        ts = item.get("timestamp_seconds", 0)
-        url = f"https://youtu.be/{vid}?t={ts}" if ts else f"https://youtu.be/{vid}"
+        url = youtube_source_url(vid, item.get("timestamp_seconds"))
         channel = item.get("channel_name", "YouTube")
         title = item.get("video_title", "")
         label = f'{channel} \u2014 "{title}"'

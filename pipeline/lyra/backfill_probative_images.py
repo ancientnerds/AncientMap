@@ -16,7 +16,7 @@ Usage:
     python -m pipeline.lyra.backfill_probative_images --slug SLUG            # dry run
     python -m pipeline.lyra.backfill_probative_images --slug SLUG --apply    # write
     python -m pipeline.lyra.backfill_probative_images --slug SLUG --apply --replace
-    python -m pipeline.lyra.backfill_probative_images --apply                # ALL missing
+    python -m pipeline.lyra.backfill_probative_images --all --apply          # ALL missing
 
 Safety:
     Defaults to dry-run. When no slug is provided the command refuses to run
@@ -47,6 +47,7 @@ from pipeline.lyra.hero_picker import pick_hero_image
 from pipeline.lyra.theo_image_captions import images_per_section
 from pipeline.lyra.theo_publishing import (
     JOURNALLED_PAPER_SQL,
+    referenced_images,
     refuse_journalled_paper,
     write_unjournalled_result,
 )
@@ -132,7 +133,7 @@ def _fetch_papers(slug: str | None = None) -> list[dict]:
         ]
 
 
-def _delete_unreferenced_images(paper_id: str, embedded: list[dict]) -> int:
+def _delete_unreferenced_images(paper_id: str, referenced_paths: list[str]) -> int:
     """Delete image files the replaced paper no longer references.
 
     Replace mode re-downloads under fresh names, so the previous set would
@@ -144,13 +145,17 @@ def _delete_unreferenced_images(paper_id: str, embedded: list[dict]) -> int:
     paper_dir = IMAGES_DIR / paper_id
     if not paper_dir.is_dir():
         return 0
-    keep = {Path(e.get("web_path", "")).name for e in embedded if e.get("web_path")}
+    keep = {Path(path).name for path in referenced_paths}
     removed = 0
     for f in paper_dir.iterdir():
         if f.is_file() and f.name not in keep:
             f.unlink(missing_ok=True)
             removed += 1
     return removed
+
+
+_ALREADY_EMBEDDED = "already has inline images"
+_WOULD_BACKFILL = "WOULD BACKFILL (dry-run)"
 
 
 async def _process_paper(paper: dict, apply: bool, replace: bool = False) -> tuple[str, bool, str]:
@@ -164,18 +169,33 @@ async def _process_paper(paper: dict, apply: bool, replace: bool = False) -> tup
     except (json.JSONDecodeError, TypeError):
         return (slug, False, "invalid result_json (skipping)")
 
-    report = result.get("report", "")
-    original_report = report
-    if not report:
-        return (slug, False, "empty report (skipping)")
+    if not isinstance(result, dict):
+        return (slug, False, "invalid result_json shape (skipping)")
+    report = result.get("report")
+    if not isinstance(report, str) or not report.strip():
+        return (slug, False, "missing or invalid report (skipping)")
+    # Readers see the public snapshot when present. Compare image-free
+    # prose before spending any calls or changing either copy. A reviewer's
+    # edits cannot be overwritten by a backfill from a different draft.
+    published = result.get("published_report")
+    if published is not None and (not isinstance(published, str) or not published.strip()):
+        return (slug, False, "invalid published_report (skipping)")
+    if not replace and _has_inline_images(published or report):
+        return (slug, False, _ALREADY_EMBEDDED)
+    if (
+        published is not None
+        and published != report
+        and _strip_inline_images(published).strip() != _strip_inline_images(report).strip()
+    ):
+        return (slug, False, "published_report diverges from report (curated?), left untouched")
     if _has_inline_images(report):
         if not replace:
-            return (slug, False, "already has inline images")
+            return (slug, False, "only the draft has images, use --replace")
         report = _strip_inline_images(report)
 
     if not apply:
         # Dry-run: we don't want to burn LLM + MiniMax calls just to report.
-        return (slug, False, "WOULD BACKFILL (dry-run)")
+        return (slug, False, _WOULD_BACKFILL)
 
     new_report, embedded, diversity, _strategy_counts, _skip_reasons = await embed_probative_images(
         paper_id=paper_id,
@@ -193,6 +213,8 @@ async def _process_paper(paper: dict, apply: bool, replace: bool = False) -> tup
         return (slug, False, "no images embedded (on-demand fetch returned no safe candidates)")
 
     result["report"] = new_report
+    if published is not None:
+        result["published_report"] = new_report
     if replace:
         result["probative_images"] = list(embedded)
         # The old hero points into the set we just replaced; leaving it would
@@ -202,31 +224,6 @@ async def _process_paper(paper: dict, apply: bool, replace: bool = False) -> tup
         result["hero_image"] = hero
         if "published_hero_image" in result:
             result["published_hero_image"] = hero
-        # A PUBLISHED paper renders `published_report`, not `report` — the
-        # snapshot taken at publish time. Updating only `report` leaves the
-        # public page pointing at image files this run just deleted, which is
-        # exactly what happened to solar-superflares on 2026-08-31.
-        #
-        # Only refresh it when nobody curated it: block-level review can make
-        # the snapshot diverge from the report, and those decisions must not
-        # be silently discarded. Comparing the image-free prose is the test —
-        # the images are precisely what this run is allowed to change.
-        published = result.get("published_report")
-        published_synced = True
-        if published is not None:
-            if (
-                _strip_inline_images(published).strip()
-                == _strip_inline_images(original_report).strip()
-            ):
-                result["published_report"] = new_report
-            else:
-                published_synced = False
-                logger.warning(
-                    "%s: published_report diverges from report (curated?) — left untouched, "
-                    "and its image files are kept so the public page keeps rendering. "
-                    "Re-publish the paper to pick up the new images.",
-                    slug,
-                )
     else:
         result.setdefault("probative_images", []).extend(embedded)
     result["probative_images_diversity"] = diversity
@@ -252,8 +249,14 @@ async def _process_paper(paper: dict, apply: bool, replace: bool = False) -> tup
     # Deleting the old files is only safe once nothing references them: after
     # the write (a paper theo_publish journalled meanwhile keeps its files),
     # and only when the public snapshot follows the new set.
-    if replace and published_synced:
-        _delete_unreferenced_images(paper_id, embedded)
+    if replace:
+        # A cover in the rendered Markdown can outlive the old gallery.
+        # The newly picked hero belongs to the embedded set already.
+        keep, issues = referenced_images(new_report, result["probative_images"], None)
+        if issues:
+            logger.warning("%s: incomplete image metadata, keeping files: %s", slug, issues)
+        else:
+            _delete_unreferenced_images(paper_id, keep)
 
     return (
         slug,
@@ -263,26 +266,26 @@ async def _process_paper(paper: dict, apply: bool, replace: bool = False) -> tup
     )
 
 
-async def backfill(slug: str | None, apply: bool, process_all: bool, replace: bool = False) -> None:
-    """Run the backfill."""
+async def backfill(slug: str | None, apply: bool, process_all: bool, replace: bool = False) -> int:
+    """Return a failing exit status for an invalid target or a failed paper."""
     if replace:
         logger.info("REPLACE MODE — existing images are stripped and re-embedded")
     if not apply:
         logger.info("DRY RUN — no changes written (use --apply to confirm)")
 
-    if slug:
-        papers = _fetch_papers(slug)
-    elif process_all:
-        papers = _fetch_papers()
-    else:
+    if (process_all and slug is not None) or (not process_all and not slug):
         logger.error(
-            "Refusing to run without --slug or --all. Probative embedding is LLM-expensive."
+            "Specify exactly one of --slug or --all. Probative embedding is LLM-expensive."
         )
-        return
+        return 2
 
+    papers = _fetch_papers(slug)
     if not papers:
+        if slug:
+            logger.error("No eligible paper found for slug %r.", slug)
+            return 1
         logger.info("No papers found.")
-        return
+        return 0
 
     logger.info("Found %d paper(s) to check", len(papers))
 
@@ -297,9 +300,9 @@ async def backfill(slug: str | None, apply: bool, process_all: bool, replace: bo
             logger.info("     %s", result[2])
 
     changed = [r for r in results if r[1]]
-    skipped = [r for r in results if not r[1] and "already" in r[2]]
-    would = [r for r in results if not r[1] and "WOULD" in r[2]]
-    failed = [r for r in results if not r[1] and "already" not in r[2] and "WOULD" not in r[2]]
+    skipped = [r for r in results if r[2] == _ALREADY_EMBEDDED]
+    would = [r for r in results if r[2] == _WOULD_BACKFILL]
+    failed = len(results) - len(changed) - len(skipped) - len(would)
 
     logger.info("")
     logger.info("=== Summary ===")
@@ -308,13 +311,14 @@ async def backfill(slug: str | None, apply: bool, process_all: bool, replace: bo
     logger.info("  Already had inline images: %d", len(skipped))
     if not apply:
         logger.info("  Would backfill on --apply: %d", len(would))
-    logger.info("  Skipped/failed: %d", len(failed))
+    logger.info("  Failed: %d", failed)
 
     if not apply and would:
         logger.info("")
         logger.info("Run with --apply to embed images in these papers:")
         for s, _, _ in would:
             logger.info("  - %s", s)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
@@ -339,6 +343,8 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
 
-    asyncio.run(
-        backfill(slug=args.slug, apply=args.apply, process_all=args.all, replace=args.replace)
+    sys.exit(
+        asyncio.run(
+            backfill(slug=args.slug, apply=args.apply, process_all=args.all, replace=args.replace)
+        )
     )

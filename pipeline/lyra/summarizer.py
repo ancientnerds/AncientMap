@@ -14,6 +14,7 @@ from pipeline.lyra.config import (
     LyraAPIError,
     LyraSettings,
     call_api,
+    has_llm_key,
 )
 from pipeline.lyra.minimax_shared import _coerce_to_schema
 from pipeline.lyra.radar_policy import site_name as usable_name
@@ -176,9 +177,12 @@ def _check_relevance(
     except (json.JSONDecodeError, KeyError, ValueError) as e:
         logger.warning(f"Relevance gate: bad JSON for {video.id}: {e}")
         return None
-    if not result.get("is_archaeology", True):
+    if not isinstance(result, dict) or not isinstance(result.get("is_archaeology"), bool):
+        logger.warning("Relevance gate: missing or invalid is_archaeology for %s", video.id)
+        return None
+    if not result["is_archaeology"]:
         logger.info(f"Relevance gate: {video.title!r} -> NO ({result.get('reason', '')})")
-    return result.get("is_archaeology", True)
+    return result["is_archaeology"]
 
 
 def _calculate_topic_limit(
@@ -237,7 +241,7 @@ def summarize_video(
         logger.warning(f"No transcript for video {video.id}")
         return False
 
-    if not settings.anthropic_api_key:
+    if not has_llm_key(settings):
         logger.error("No LLM API key configured")
         return False
 
@@ -307,7 +311,10 @@ def summarize_video(
         logger.warning(f"Failed to parse summary JSON for {video.id}: {e}")
         return False
 
-    key_topics = summary_data.get("key_topics", [])
+    if not isinstance(summary_data, dict) or "key_topics" not in summary_data:
+        logger.warning("Missing key_topics for %s, leaving video retryable", video.id)
+        return False
+    key_topics = summary_data["key_topics"]
     # MiniMax tool-use trick sometimes returns key_topics as a JSON string
     if isinstance(key_topics, str):
         try:
@@ -332,6 +339,11 @@ def summarize_video(
         if not isinstance(topic, dict):
             logger.warning(f"Malformed topic in {video.id}: {type(topic).__name__}, skipping")
             continue
+        # A post is matched to its story by the headline echoed from summary_json.
+        headline = topic.get("headline")
+        if not isinstance(headline, str) or not headline.strip():
+            logger.warning("Topic without a usable headline in %s, skipping", video.id)
+            continue
         facts = _coerce_to_schema(topic.get("facts") or [], _FACTS_SCHEMA)
         if not facts:
             logger.warning(
@@ -343,7 +355,7 @@ def summarize_video(
         # summary and facts of the story, the site name its label.
         primary_site = topic.get("primary_site")
         site_name = primary_site.get("name") if isinstance(primary_site, dict) else None
-        bleed = story_script_bleed(topic.get("headline"), [*facts, site_name or ""])
+        bleed = story_script_bleed(headline, [*facts, site_name or ""])
         if bleed:
             logger.warning(
                 f"Topic with foreign script in {video.id}: {bleed[:3]!r}, skipping "
@@ -353,7 +365,6 @@ def summarize_video(
         topic["facts"] = facts
         usable_topics.append(topic)
     key_topics = usable_topics
-    summary_data["key_topics"] = key_topics
 
     if not key_topics:
         if returned_count == 0:
@@ -381,6 +392,7 @@ def summarize_video(
             f"LLM returned {len(key_topics)} topics for {video.id}, truncating to {topic_limit}"
         )
         key_topics = key_topics[:topic_limit]
+    summary_data["key_topics"] = key_topics
 
     # Save summary JSON and create news items
     with get_session() as session:
@@ -400,9 +412,6 @@ def summarize_video(
         db_video.processed_at = datetime.now(UTC)
 
         for topic in key_topics:
-            if not isinstance(topic, dict):
-                logger.warning(f"Malformed topic in {video.id}: {type(topic).__name__}, skipping")
-                continue
             ts_range = topic.get("timestamp_range")
             ts_seconds = None
             if ts_range:
@@ -417,8 +426,8 @@ def summarize_video(
                 if parts:
                     ts_seconds = parse_timestamp_to_seconds(parts[0])
 
-            facts = topic.get("facts", [])
-            headline = topic.get("headline") or (facts[0] if facts else "Archaeological finding")
+            facts = topic["facts"]
+            headline = topic["headline"]
             # Truncate headline to fit DB column
             if len(headline) > 500:
                 headline = headline[:497] + "..."

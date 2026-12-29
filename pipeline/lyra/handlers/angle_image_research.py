@@ -1,6 +1,6 @@
 """Handler: populates state.image_candidate_pool per angle.
 
-Runs in parallel with angle_search (both listen on AngleCreated). For each
+Runs before angle_search (both listen on AngleCreated). For each
 angle, asks a specialist for 3-5 short image queries, fans those out across
 the imagery connectors, dedupes, and stores serialized ImageCandidate dicts
 in the state pool. The DossierHandler persists the pool; the Claude image
@@ -34,12 +34,16 @@ class AngleImageResearchHandler(BaseHandler):
         self.bus.on(AngleCreated, self._on_angle_created)
 
     async def _on_angle_created(self, event: AngleCreated):
+        if self.state.error:
+            return
         settings = _get_settings()
         if not settings.probative_images_enabled:
             return
 
         angle = next((a for a in self.state.angles if a.id == event.angle_id), None)
-        if angle is None:
+        # Cross-pollination emits AngleCreated again for the next search
+        # round. The image queries depend only on the angle itself.
+        if angle is None or angle.id in self.state.image_candidate_pool:
             return
 
         self.emit_sse(
@@ -52,13 +56,11 @@ class AngleImageResearchHandler(BaseHandler):
         )
 
         # 1. Generate queries for this angle
-        try:
-            queries = await generate_queries_for_angle(
-                angle.topic, getattr(angle, "description", "") or "", settings
-            )
-        except Exception as exc:
-            logger.warning("image_research: query generation failed for %s: %s", angle.topic, exc)
-            queries = []
+        # The query helper handles optional image failures. Auth and quota
+        # failures must reach the bus and the worker's defer path.
+        queries = await generate_queries_for_angle(
+            angle.topic, getattr(angle, "description", "") or "", settings
+        )
 
         if not queries:
             self.state.image_candidate_pool[angle.id] = []

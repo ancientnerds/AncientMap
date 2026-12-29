@@ -6,6 +6,7 @@ import json
 import logging
 import os
 from dataclasses import dataclass, field
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -235,7 +236,7 @@ class LyraSettings(BaseSettings):
     youtube_api_key: str = ""
 
     # LLM backend: "anthropic" (default) or "minimax"
-    llm_backend: str = "anthropic"
+    llm_backend: Literal["anthropic", "minimax"] = "anthropic"
 
     # MiniMax via Anthropic-compatible endpoint (all calls use the Anthropic SDK)
     minimax_api_key: str = ""
@@ -335,6 +336,16 @@ def thinking_for_effort(effort: str | None, settings: LyraSettings | None = None
 # ---------------------------------------------------------------------------
 # API key access
 # ---------------------------------------------------------------------------
+
+
+def has_llm_key(settings: LyraSettings) -> bool:
+    """Check the key for the backend that call_api will use."""
+    key = (
+        settings.minimax_api_key
+        if settings.llm_backend == "minimax"
+        else settings.anthropic_api_key
+    )
+    return bool(key.strip())
 
 
 def get_api_key() -> str:

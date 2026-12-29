@@ -328,15 +328,15 @@ def parse_tdmrep(body: str) -> tuple[str, ...]:
 
 def reservation_for(url: str, policy: DomainPolicy) -> TdmVerdict:
     """Verdict for one URL against its host's published policy."""
-    if policy.check_error:
-        # Recorded rather than swallowed: a row with signal 'check_failed' is
-        # queryable, an unchecked row silently claiming "no reservation" is not.
-        return TdmVerdict(opt_out=False, signal="check_failed")
     path = urllib.parse.urlsplit(url).path or "/"
     if any(path.startswith(prefix) for prefix in policy.reserved_paths):
         return TdmVerdict(opt_out=True, signal="tdmrep")
     if policy.robots is not None and not policy.robots.can_fetch(_ROBOTS_AGENT, url):
         return TdmVerdict(opt_out=True, signal="robots_txt")
+    if policy.check_error:
+        # A partial lookup leaves only paths without a known reservation
+        # undecided. A positive signal above always excludes the body.
+        return TdmVerdict(opt_out=False, signal="check_failed")
     return TdmVerdict(opt_out=False, signal="")
 
 

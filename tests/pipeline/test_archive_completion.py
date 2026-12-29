@@ -290,6 +290,18 @@ async def test_every_cited_source_ends_classified_and_recorded(seams, monkeypatc
     assert links[ids["doi"]]["angle_id"] == ""
 
 
+async def test_blank_transcript_and_snippet_are_missing_not_archived_text(seams, monkeypatch):
+    registry, ids = _registry_and_ids()
+    registry.sources[ids["broken"]].snippet = " \n\t"
+    monkeypatch.setattr(ac, "best_archive_rows", lambda source_ids, *, with_text: {})
+    monkeypatch.setattr(ac, "load_transcript", lambda video_id: " \n\t")
+    moderated = {"final_claims": [{"source_ids": [ids["broken"], ids["video"]]}]}
+    stats = await ac.complete_archive(REQ, registry, moderated, [], max_seconds=30, concurrency=2)
+    assert (stats.full_text, stats.abstract_only, stats.missing) == (0, 0, 2)
+    assert len(stats.failures) == 2
+    assert seams.documents == []
+
+
 async def test_time_budget_is_enforced_and_recorded(seams, monkeypatch):
     async def slow(request: httpx.Request) -> httpx.Response:
         await asyncio.sleep(5)

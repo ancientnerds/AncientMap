@@ -282,13 +282,14 @@ def _check_duplicates(entries: list[dict], out: _Collector) -> None:
                 )
         name = _text(entry.get("web_path")).rsplit("/", 1)[-1] or _text(entry.get("file"))
         if name:
-            first_file = by_file.setdefault(name, image)
-            if first_file != image:
+            if name in by_file:
                 out.add(
                     "duplicate_credit",
-                    f"{image}: same image file as {first_file}",
+                    f"{image}: same image file as {by_file[name]}",
                     image,
                 )
+            else:
+                by_file[name] = image
 
 
 def check_image_entries(entries: list[dict], *, request_id: str) -> list[ImageIssue]:
@@ -406,7 +407,7 @@ def check_image_report(
     credits = _credits(report)
     orphans = _orphan_credit_urls(report)
     uncredited = _uncredited_sources(report)
-    if len(credits) != len(figures):
+    if len(credits) != len(figures) or orphans or uncredited:
         first = orphans[0] if orphans else (uncredited[0] if uncredited else "the report")
         out.add(
             "credit_picture_mismatch",

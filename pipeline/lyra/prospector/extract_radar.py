@@ -17,12 +17,13 @@ whole headline as the quote — still a real sighting, just not a substring.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 
 from sqlalchemy import text as sql
 
 from pipeline.lyra.prospector.corpus import StoryUnit, story_text
-from pipeline.lyra.prospector.mentions import Mention
+from pipeline.lyra.prospector.mentions import Mention, phrase_pattern
 from pipeline.lyra.prospector.pipeline import EvidenceRef, Prefill
 from pipeline.lyra.prospector.resolve import Resolution
 from pipeline.lyra.radar_policy import duplicate_ids, location_conflict, news_item_ids, site_name
@@ -166,8 +167,8 @@ def mentions_for(unit: RadarUnit) -> list[tuple[Mention, EvidenceRef]]:
     out: list[tuple[Mention, EvidenceRef]] = []
     for item in unit.items:
         headline = item.text.split("\n", 1)[0]
-        i = headline.lower().find(unit.name.lower())
-        start, end = (i, i + len(unit.name)) if i >= 0 else (0, 0)
+        match = re.search(phrase_pattern(unit.name), headline, re.IGNORECASE)
+        start, end = match.span() if match else (0, 0)
         out.append(
             (
                 Mention(

@@ -9,10 +9,13 @@ demonstrates ..."). No generative image description ever reaches the paper.
 from __future__ import annotations
 
 import re
+from typing import TYPE_CHECKING
 
-from pipeline.lyra.image_fetcher import ImageCandidate
 from pipeline.lyra.text_sentences import split_sentences
 from pipeline.lyra.theo_citations import contains_non_latin_script
+
+if TYPE_CHECKING:
+    from pipeline.lyra.image_fetcher import ImageCandidate
 
 _SOURCE_LABEL = {
     "wikimedia": "Wikimedia Commons",
@@ -204,7 +207,13 @@ def build_caption(cand: ImageCandidate, rationale: str, verified: bool = True) -
     return "*" + ". ".join(pieces) + ".*"
 
 
-def _encode_parens(url: str) -> str:
+# Old paper blocks may still have literal parentheses in either URL. As in
+# fix_source_urls, the closing delimiter is followed by whitespace or EOF.
+LOCAL_IMAGE_PATTERN = r"!\[(?P<alt>[^\]]*)\]\((?P<path>/data/research-images/[^\r\n]+?)\)(?=\s|$)"
+IMAGE_SOURCE_PATTERN = r"\[Source\]\((?P<src>[^\r\n]+?)\)(?=\s|$)"
+
+
+def encode_parens(url: str) -> str:
     """Percent-encode literal ``(`` and ``)`` so markdown ``[label](url)`` parsing
     doesn't truncate at the first `)` inside the URL.
 
@@ -277,6 +286,8 @@ def image_markdown(
     image_path_web: str,
     rationale: str,
     verified: bool = True,
+    *,
+    alt: str | None = None,
 ) -> str:
     """Build the full markdown block: alt-texted image + caption line + source link.
 
@@ -287,10 +298,11 @@ def image_markdown(
 
     `verified=False` marks the caption as an illustration (see build_caption).
     """
-    alt = (_clean_title(cand.title) or "Research image").replace("]", "")
+    if alt is None:  # A caption rewrite preserves the existing gallery marker.
+        alt = (_clean_title(cand.title) or "Research image").replace("]", "")
     caption = build_caption(cand, rationale, verified=verified)
-    source_url = _encode_parens(getattr(cand, "url", "") or getattr(cand, "license_url", ""))
-    src_path = _encode_parens(image_path_web)
+    source_url = encode_parens(getattr(cand, "url", "") or getattr(cand, "license_url", ""))
+    src_path = encode_parens(image_path_web)
     url_part = f"\n[Source]({source_url})" if source_url else ""
     return f"![{alt}]({src_path})\n\n{caption}{url_part}\n"
 

@@ -82,7 +82,13 @@ def recompute_quality_passed(
     summary. No stored summary means no judge verdict to vouch for them.
     """
     stored = quality_score.get("audit_gate_failures")
-    if not stored:
+    if not isinstance(stored, dict):
+        return False
+    hallucinations = stored.get("hallucination_final")
+    contradictions = stored.get("high_contradictions")
+    # The fresh audit cannot provide either measurement. Missing counts,
+    # booleans and fractional values must never become zero via int().
+    if type(hallucinations) is not int or type(contradictions) is not int:
         return False
     return quality_gate_passed(
         audit_passed=bool(audit_result.get("passed")),
@@ -90,7 +96,7 @@ def recompute_quality_passed(
         reference_integrity=reference_integrity_score(audit_result),
         placeholder_markers=len(audit_result.get("placeholder_markers") or []),
         language_bleed=len(audit_result.get("language_bleed") or []),
-        hallucination_final=int(stored.get("hallucination_final", 0)),
-        high_contradictions=int(stored.get("high_contradictions", 0)),
+        hallucination_final=hallucinations,
+        high_contradictions=contradictions,
         undefined_title_terms=undefined_title_terms,
     )

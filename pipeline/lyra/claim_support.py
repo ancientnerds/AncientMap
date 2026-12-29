@@ -88,8 +88,10 @@ def _collapse(text: str) -> tuple[str, tuple[int, ...]]:
                 offsets.append(index)
             after_space = True
             continue
-        chars.append(char.lower())
-        offsets.append(index)
+        # A single character can lowercase to more than one code point (İ).
+        for lowered in char.lower():
+            chars.append(lowered)
+            offsets.append(index)
         after_space = False
     while chars and chars[-1] == " ":
         chars.pop()
@@ -97,8 +99,8 @@ def _collapse(text: str) -> tuple[str, tuple[int, ...]]:
     return "".join(chars), tuple(offsets)
 
 
-def _contains_word(haystack: str, needle: str) -> bool:
-    """True when ``needle`` occurs in ``haystack`` on word boundaries.
+def _word_match(haystack: str, needle: str) -> re.Match[str] | None:
+    """First occurrence of ``needle`` in ``haystack`` on word boundaries.
 
     Both sides must already be normalized. Word boundaries matter: the plasma
     paper's "Worlds in Collision" must not be reported as carried by a source
@@ -106,8 +108,8 @@ def _contains_word(haystack: str, needle: str) -> bool:
     substring.
     """
     if not needle:
-        return False
-    return re.search(rf"(?<!\w){re.escape(needle)}(?!\w)", haystack) is not None
+        return None
+    return re.search(rf"(?<!\w){re.escape(needle)}(?!\w)", haystack)
 
 
 def _blank_markers(text: str) -> str:
@@ -368,7 +370,7 @@ def _carried(kind: str, text: str, haystack: str, numbers: frozenset[str]) -> bo
     """
     if kind == "number":
         return text in numbers
-    return _contains_word(haystack, _normalize(text))
+    return _word_match(haystack, _normalize(text)) is not None
 
 
 def _locate_by_containment(
@@ -379,7 +381,7 @@ def _locate_by_containment(
     A claim with no person, no date, no number and no number-word is only
     locatable if the claim itself is in the source. Its trailing full stop is
     dropped first, because a claim arrives with one and the source sentence
-    continues past it, and the match has to end on a word boundary. The
+    continues past it, and the match has to cover whole words. The
     collapsed match is mapped back through its offset table, and the evidence
     is the run of sentences that covers it - never more than ``window``
     sentences, because a claim that needs more room than the caller allowed is
@@ -389,15 +391,11 @@ def _locate_by_containment(
     if not needle:
         return None
     haystack, offsets = _collapse(source_text)
-    position = haystack.find(needle)
-    if position < 0:
+    match = _word_match(haystack, needle)
+    if match is None:
         return None
-    after = position + len(needle)
-    if after < len(haystack) and haystack[after].isalnum():
-        # "bodies" is not "body": the claim's last word has to end here.
-        return None
-    raw_start = offsets[position]
-    raw_end = offsets[position + len(needle) - 1] + 1
+    raw_start = offsets[match.start()]
+    raw_end = offsets[match.end() - 1] + 1
     first = None
     for index, (begin, _finish) in enumerate(spans):
         if begin <= raw_start:
@@ -879,8 +877,8 @@ def sentence_defects(text: str) -> tuple[SentenceDefect, ...]:
         (``... from a nearly aligned initial state [52] The evidence resolves``).
     ``ends_on_function_word``
         A sentence whose last word is a preposition, a conjunction, an article
-        or a pronoun (``... a pattern of colonial violence that.``, ``... attack
-        the people they.``). The word list is closed and documented above; the
+        or a relativizer (``... a pattern of colonial violence that.``).
+        The word list is closed and documented above; the
         six particles that read as adverbs are excluded.
     ``double_stop``
         Two full stops in a row that are not an ellipsis (``... roughly 16
@@ -976,13 +974,12 @@ def sentence_defects(text: str) -> tuple[SentenceDefect, ...]:
                         SentenceDefect(kind, match.group(0), start + line_start + match.start())
                     )
 
-            for sentence, (sentence_start, _sentence_end) in zip(
-                split_sentences(blanked), _sentence_spans(blanked), strict=True
-            ):
+            for sentence_start, sentence_end in _sentence_spans(blanked):
+                sentence = blanked[sentence_start:sentence_end]
                 tail_match = _TAIL_RE.search(sentence)
                 if tail_match is None:
                     continue
-                word = tail_match.group(1).lower().rstrip("'s")
+                word = tail_match.group(1).lower().removesuffix("'s")
                 if word in _FUNCTION_WORDS:
                     defects.append(
                         SentenceDefect(

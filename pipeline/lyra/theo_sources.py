@@ -20,7 +20,6 @@ import os
 import re
 import threading
 import time
-import urllib.parse
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -40,6 +39,7 @@ from pipeline.lyra.minimax_shared import (
     minimax_search,
 )
 from pipeline.lyra.site_search import search_sites
+from pipeline.lyra.theo_citations import source_domain
 
 logger = logging.getLogger(__name__)
 
@@ -295,16 +295,19 @@ def _strip_html(text: str) -> str:
     return re.sub(r"<[^>]+>", "", text)
 
 
-def _extract_domain(url: str) -> str:
-    """Extract the domain from a URL, stripping www. prefix."""
-    parsed = urllib.parse.urlparse(url)
-    return parsed.netloc.removeprefix("www.")
+def _request_error(exc: Exception) -> str:
+    """Keep the HTTP status without logging a URL containing adapter credentials."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"HTTP {exc.response.status_code}"
+    if isinstance(exc, httpx.RequestError):
+        return type(exc).__name__
+    return str(exc)
 
 
 def _is_blocked(url: str) -> bool:
     """Check if a URL's domain is in the blocklist."""
     # Exact match and parent domain (e.g., "old.reddit.com" -> "reddit.com")
-    return listed_domain_of(_extract_domain(url), BLOCKED_DOMAINS) is not None
+    return listed_domain_of(source_domain(url), BLOCKED_DOMAINS) is not None
 
 
 # ---------------------------------------------------------------------------
@@ -572,7 +575,7 @@ class OpenAlexAdapter(SourceAdapter):
         try:
             return await asyncio.to_thread(_do)
         except Exception as exc:
-            logger.warning("OpenAlex search failed for '%s': %s", query, exc)
+            logger.warning("OpenAlex search failed for '%s': %s", query, _request_error(exc))
             return []
 
 
@@ -874,7 +877,7 @@ class EuropeanaAdapter(SourceAdapter):
         try:
             return await asyncio.to_thread(_do)
         except Exception as exc:
-            logger.warning("Europeana search failed for '%s': %s", query, exc)
+            logger.warning("Europeana search failed for '%s': %s", query, _request_error(exc))
             return []
 
 
@@ -917,12 +920,11 @@ class SmithsonianAdapter(SourceAdapter):
                 content = row.get("content") or {}
                 desc_nr = content.get("descriptiveNonRepeating") or {}
 
-                title_obj = desc_nr.get("title") or {}
-                title = (
-                    title_obj.get("content") or title_obj
-                    if isinstance(title_obj, str)
-                    else str(title_obj.get("content", ""))
-                )
+                title = desc_nr.get("title")
+                if isinstance(title, dict):
+                    title = title.get("content")
+                if not isinstance(title, str):
+                    title = ""
 
                 url = desc_nr.get("record_link") or ""
                 if not url:
@@ -979,7 +981,7 @@ class SmithsonianAdapter(SourceAdapter):
         try:
             return await asyncio.to_thread(_do)
         except Exception as exc:
-            logger.warning("Smithsonian search failed for '%s': %s", query, exc)
+            logger.warning("Smithsonian search failed for '%s': %s", query, _request_error(exc))
             return []
 
 
@@ -1255,7 +1257,7 @@ class UnifiedSitesAdapter(SourceAdapter):
                     snippet_parts.append(f"Country: {site['country']}")
                 if site.get("type"):
                     snippet_parts.append(f"Type: {site['type']}")
-                snippet = ". ".join(snippet_parts) if snippet_parts else site.get("name", "")
+                snippet = ". ".join(snippet_parts)
 
                 url = f"https://ancientnerds.com/?site={site['name'].replace(' ', '+')}"
 
@@ -1493,7 +1495,8 @@ async def enrich_with_unpaywall(sources: list[RawSource]) -> None:
     current url is just a doi.org redirect.
     """
     email = os.getenv("THEO_UNPAYWALL_EMAIL", "")
-    if not email:
+    doi_sources = [s for s in sources if s.doi]
+    if not email or not doi_sources:
         return
 
     client = httpx.Client(
@@ -1503,22 +1506,16 @@ async def enrich_with_unpaywall(sources: list[RawSource]) -> None:
     )
 
     def _enrich_one(source: RawSource) -> None:
-        if not source.doi:
-            return
         try:
             resp = client.get(f"/{source.doi}", params={"email": email})
             resp.raise_for_status()
             data = resp.json()
             best_oa = data.get("best_oa_location") or {}
             oa_url = best_oa.get("url_for_pdf") or best_oa.get("url") or ""
-            if oa_url and source.url.startswith("https://doi.org/"):
+            if oa_url and source.url.startswith("https://doi.org/") and not _is_blocked(oa_url):
                 source.url = oa_url
         except Exception as exc:
-            logger.debug("Unpaywall lookup failed for DOI %s: %s", source.doi, exc)
-
-    doi_sources = [s for s in sources if s.doi]
-    if not doi_sources:
-        return
+            logger.debug("Unpaywall lookup failed for DOI %s: %s", source.doi, _request_error(exc))
 
     try:
         await asyncio.gather(*[asyncio.to_thread(_enrich_one, s) for s in doi_sources])

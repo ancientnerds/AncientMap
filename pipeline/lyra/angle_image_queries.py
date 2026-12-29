@@ -60,8 +60,8 @@ async def generate_queries_for_angle(
 ) -> list[str]:
     """Ask the LLM for exploratory image queries for one angle.
 
-    Returns an empty list on failure rather than raising, so the caller can
-    skip this angle and continue.
+    Empty results and terminal image failures skip this angle. Auth and
+    quota errors propagate to the research worker.
     """
     from pipeline.lyra.minimax_shared import MiniMaxTerminalError, minimax_chat_anthropic
 

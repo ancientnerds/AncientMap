@@ -149,8 +149,8 @@ class ResearchState:
     dossier_ref: int | None = None
     dossier_summary: dict = field(default_factory=dict)
 
-    # Image research pool — populated by AngleImageResearchHandler in parallel
-    # with angle_search. Keyed by angle.id, values are serialized ImageCandidate
+    # Image research pool — populated by AngleImageResearchHandler before
+    # angle_search. Keyed by angle.id, values are serialized ImageCandidate
     # dicts (dataclass round-trip via asdict). Persisted in the dossier
     # (image_candidate_pool kind); the Claude image check picks from it.
     image_candidate_pool: dict[str, list[dict]] = field(default_factory=dict)

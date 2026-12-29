@@ -11,6 +11,7 @@ from pipeline.lyra.config import _get_settings
 from pipeline.lyra.handlers import BaseHandler
 from pipeline.lyra.minimax_shared import (
     MiniMaxTerminalError,
+    _coerce_to_schema,
     minimax_chat_anthropic,
     parse_fenced_json,
     structured_llm_call,
@@ -52,7 +53,7 @@ class SpecialistHandler(BaseHandler):
     async def _on_content_fetched(self, event: ContentFetched | SourcesAudited):
         # Guard: don't run specialist twice for the same angle+round
         angle = next((a for a in self.state.angles if a.id == event.angle_id), None)
-        if not angle or angle.saturated:
+        if not angle or angle.saturated or self.state.error:
             return
         # Skip if we already ran specialists for this search round
         expected_rounds = len(angle.recent_claim_counts)
@@ -411,19 +412,26 @@ class SpecialistHandler(BaseHandler):
                 sources_context,
             )
 
-            parsed = structured_llm_call(
+            raw = structured_llm_call(
                 system_prompt,
                 user_prompt,
                 SPECIALIST_FINDINGS_SCHEMA,
                 max_tokens,
                 settings=settings,
                 temperature=settings.temperature_research,
+                coerce=False,
             )
             self.state.llm_call_count += 1
-            if isinstance(parsed, dict) and parsed:
-                return panel_spec.specialist_id, parsed
-            logger.warning("Specialist %s returned empty result", panel_spec.specialist_id)
-            return panel_spec.specialist_id, {}
+            # Validate the round signal before schema recovery can supply [].
+            # Inside an actual list, keep the established per-item recovery.
+            if not isinstance(raw.get("findings"), list):
+                raise MiniMaxTerminalError(
+                    f"Specialist {panel_spec.specialist_id} returned no findings list"
+                )
+            parsed = _coerce_to_schema(raw, SPECIALIST_FINDINGS_SCHEMA)
+            if not isinstance(parsed, dict):
+                raise MiniMaxTerminalError(f"Invalid findings from {panel_spec.specialist_id}")
+            return panel_spec.specialist_id, parsed
 
         loop = asyncio.get_running_loop()
         worker_count = min(len(panel), self.state.config.max_concurrent_llm_calls)
@@ -444,9 +452,10 @@ class SpecialistHandler(BaseHandler):
             results = await asyncio.gather(*futures.keys(), return_exceptions=True)
 
         for result in results:
-            if isinstance(result, Exception):
-                logger.warning("Specialist call failed: %s", result)
-                continue
+            if isinstance(result, BaseException):
+                # The event bus records failures and routes quota exhaustion
+                # to the worker. A failed round conveys no novelty signal.
+                raise result
             spec_id, parsed = result
             if parsed:
                 analyses[spec_id] = parsed

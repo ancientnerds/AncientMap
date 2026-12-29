@@ -29,10 +29,12 @@ from pipeline.lyra.minimax_shared import (
     minimax_search,
     parse_fenced_json,
 )
+from pipeline.lyra.theo_citations import source_domain
 
 logger = logging.getLogger(__name__)
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
+_WEB_MARKER = re.compile(r"\[w(\d+)\]")
 
 # Unreliable sources (social media, forums, tourism, fringe) — corrections
 # citing these never receive a [wN] web-citation marker.
@@ -53,11 +55,7 @@ def _is_blocked_correction_domain(url: str) -> bool:
     blocked linux.com/phoenix.com, and a blocked domain in a query string
     blocked an innocent host (audit 2026-08-05).
     """
-    from urllib.parse import urlparse
-
-    host = urlparse(url).netloc.lower().rsplit("@", 1)[-1].split(":", 1)[0]
-    host = host.removeprefix("www.")
-    return listed_domain_of(host, _CORRECTION_BLOCKED_DOMAINS) is not None
+    return listed_domain_of(source_domain(url), _CORRECTION_BLOCKED_DOMAINS) is not None
 
 
 ARTICLE_TIMEOUT = 600.0
@@ -297,7 +295,7 @@ class MiniMaxWebResearch(WebResearchBackend):
                     # Find matching search result for full metadata
                     ref = None
                     for r in search_results:
-                        if r.url == source_url or source_url in r.url:
+                        if r.url == source_url:
                             ref = r
                             break
                     if ref is None:
@@ -418,7 +416,7 @@ class MiniMaxWebResearch(WebResearchBackend):
 
             # Renumber section-local [w1],[w2] to global [wG],[wG+1]
             local_markers = sorted(
-                set(re.findall(r"\[w(\d+)\]", section_text)),
+                set(_WEB_MARKER.findall(section_text)),
                 key=int,
             )
             local_to_global: dict[str, str] = {}
@@ -438,8 +436,9 @@ class MiniMaxWebResearch(WebResearchBackend):
                     all_citations.append(ref)
                     local_to_global[f"[w{local_num_str}]"] = f"[w{global_w}]"
 
-            for local_marker, global_marker in local_to_global.items():
-                section_text = section_text.replace(local_marker, global_marker)
+            # A global marker can be another local marker in this section.
+            # Replace in one pass so each reference is translated exactly once.
+            section_text = _WEB_MARKER.sub(lambda m: local_to_global[m[0]], section_text)
 
             corrected_sections.append(section_text)
 

@@ -153,6 +153,40 @@ def test_export_of_a_dossier_ships_the_cited_texts_only():
     assert bundle["images"] == POOL
 
 
+def test_cited_texts_cannot_come_from_outside_the_request_registry():
+    # The global archive has a text for the id, but this request never saw it.
+    registry = {**REGISTRY, "sources": [s for s in REGISTRY["sources"] if s["id"] != S_CORE]}
+    artifacts = [a for a in DOSSIER_ARTIFACTS if a.kind != "citation_registry"]
+    artifacts.append(_art("citation_registry", registry))
+    bundle = td.build_export(_session(artifacts), REQ, texts="cited")
+    assert bundle["moderated"] == MODERATED  # Studio still reports the unknown id.
+    assert bundle["texts"] == {S_FINDING: "finding text"}
+
+
+def test_text_and_metadata_are_from_the_same_archive_row(monkeypatch):
+    # A new fetched page can replace an abstract between two archive reads.
+    read = td.best_archive_rows_in
+
+    def updating_archive(session, ids, *, with_text):
+        rows = read(session, ids, with_text=with_text)
+        if S_CORE in rows and not with_text:
+            rows[S_CORE].update(content_type="text/plain", text_chars=7)
+        return rows
+
+    monkeypatch.setattr(td, "best_archive_rows_in", updating_archive)
+    bundle = td.build_export(_session(DOSSIER_ARTIFACTS), REQ, texts="cited")
+    core = next(source for source in bundle["sources"] if source["id"] == S_CORE)
+    assert bundle["texts"][S_CORE] == "core text"
+    assert core["archive"]["content_type"] == "text/html"
+
+
+def test_an_old_whitespace_only_archive_body_does_not_count_as_readable(monkeypatch):
+    row = next(row for row in ARCHIVE_ROWS if row.source_id == S_CORE)
+    monkeypatch.setattr(row, "full_text", " \n\t")
+    bundle = td.build_export(_session(DOSSIER_ARTIFACTS), REQ, texts="cited")
+    assert bundle["texts"] == {S_FINDING: "finding text"}
+
+
 def test_all_texts_on_request():
     bundle = td.build_export(_session(DOSSIER_ARTIFACTS), REQ, texts="all")
     assert set(bundle["texts"]) == {S_CORE, S_FINDING, S_FAR}

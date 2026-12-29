@@ -485,7 +485,7 @@ def _select_best_candidate(
             formatted_parts.append(
                 f"  {idx}. [{source}] {label}{country_str}: {desc} (id: {cid}){translit_tag}"
             )
-            candidate_index[str(idx)] = {"source": source, "id": cid, **c}
+            candidate_index[source, cid] = {"source": source, **c, "id": cid}
             idx += 1
 
     if not formatted_parts:
@@ -493,7 +493,7 @@ def _select_best_candidate(
 
     # If only one candidate total, skip the AI call
     if len(formatted_parts) == 1:
-        only = candidate_index["1"]
+        only = next(iter(candidate_index.values()))
         return {**only, "confidence": "medium", "reasoning": "only candidate"}
 
     prompt_template = (PROMPT_DIR / "research_synthesis.txt").read_text(encoding="utf-8")
@@ -548,21 +548,24 @@ def _select_best_candidate(
                 logger.warning(f"  [{name}] Research synthesis parse error: {e}")
                 return None
 
+            if not isinstance(result, dict):
+                logger.warning("Research synthesis did not return an object for %s", name)
+                return None
             if result.get("source") == "none":
                 return None
 
-            # Match back to our candidate index
-            chosen_id = result.get("id", "")
-            for c in candidate_index.values():
-                cid = c.get("qid") or c.get("url") or str(c.get("geoname_id", ""))
-                if cid == chosen_id:
+            # The model selects a displayed candidate. It cannot supply an
+            # entity of its own or change the provenance of a matched record.
+            source, chosen_id = result.get("source"), result.get("id")
+            if isinstance(source, str) and isinstance(chosen_id, str) and chosen_id:
+                match = candidate_index.get((source, chosen_id))
+                if match is not None:
                     return {
-                        **c,
-                        "confidence": result.get("confidence", "medium"),
-                        "reasoning": result.get("reasoning", ""),
+                        **match,
+                        "confidence": result.get("confidence"),
+                        "reasoning": result.get("reasoning"),
                     }
-
-            # If ID didn't match, return the raw result
-            return result
+            logger.warning("Research synthesis selected an unknown candidate for %s", name)
+            return None
 
     return None

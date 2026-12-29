@@ -27,6 +27,7 @@ import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Literal
 
 from pipeline.database import NewsItem, NewsVideo, get_session
@@ -47,8 +48,8 @@ FFMPEG_TIMEOUT = 15
 # The best[height<=720] fallback covers videos with only combined formats.
 YTDLP_FORMAT = "bestvideo[height<=720]/best[height<=720]/best"
 MIN_HIRES_WIDTH = 1200
-_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
-_FILENAME_RE = re.compile(r"([A-Za-z0-9_-]{11})_(\d+)\.webp$")
+_VIDEO_ID_RE = re.compile(r"[A-Za-z0-9_-]{11}")
+_FILENAME_RE = re.compile(rf"({_VIDEO_ID_RE.pattern})_(\d+)\.webp")
 
 # yt-dlp stderr markers for videos that are permanently gone (deleted, private,
 # terminated channel). Retrying those through new proxy IPs is pointless.
@@ -63,6 +64,10 @@ _GONE_MARKERS = (
 ExtractStatus = Literal["ok", "gone", "failed"]
 
 
+def _frame_filename(video_id: str, timestamp: int) -> str:
+    return f"{video_id}_{timestamp}.webp"
+
+
 def screenshot_url_for(filename: str) -> str:
     """Public URL for a screenshot file in SCREENSHOTS_DIR."""
     return f"{SCREENSHOT_URL_PREFIX}/{filename}"
@@ -71,7 +76,7 @@ def screenshot_url_for(filename: str) -> str:
 def parse_screenshot_filename(url_or_filename: str) -> tuple[str, int] | None:
     """Parse ``{video_id}_{timestamp}.webp`` (optionally with any path prefix)
     into (video_id, timestamp). Returns None if the name doesn't match."""
-    match = _FILENAME_RE.search(url_or_filename.rsplit("/", 1)[-1])
+    match = _FILENAME_RE.fullmatch(url_or_filename.rsplit("/", 1)[-1])
     if not match:
         return None
     return match.group(1), int(match.group(2))
@@ -132,7 +137,7 @@ def _extract_frame(
     Returns "ok" on success, "gone" when the video is permanently unavailable
     (deleted/private — do not retry), "failed" for everything else.
     """
-    if not _VIDEO_ID_RE.match(video_id):
+    if not _VIDEO_ID_RE.fullmatch(video_id):
         logger.warning(f"Invalid video_id format: {video_id!r}")
         return "failed"
     yt_url = f"https://www.youtube.com/watch?v={video_id}"
@@ -208,6 +213,26 @@ def _extract_frame(
     return "failed"
 
 
+def _extract_with_retries(
+    video_id: str, timestamp: int, output_path: Path, proxy_url: str | None
+) -> ExtractStatus:
+    """Keep failed clips and partial frames out of the reusable frame cache."""
+    for attempt in range(MAX_RETRIES):
+        with TemporaryDirectory(dir=SCREENSHOTS_DIR) as work:
+            frame = Path(work) / "frame.webp"
+            status = _extract_frame(video_id, timestamp, frame, proxy_url)
+            if status == "ok":
+                os.replace(frame, output_path)
+                return "ok"
+            if status == "gone":
+                return "gone"
+        if attempt < MAX_RETRIES - 1:
+            logger.info(
+                "Retry %s/%s for %s (new proxy IP)", attempt + 2, MAX_RETRIES, output_path.name
+            )
+    return "failed"
+
+
 def extract_screenshots(settings: LyraSettings) -> int:
     """Extract frame screenshots for news items that don't have one yet."""
     SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -235,44 +260,47 @@ def extract_screenshots(settings: LyraSettings) -> int:
 
         # Build work list, skipping items that already have a file on disk.
         # Only immutable data goes to worker threads; ORM objects stay here.
-        item_by_id: dict[int, NewsItem] = {}
-        to_extract: list[tuple[int, str, int, str, Path]] = []
+        # Several stories can share one timestamp. Only one worker writes that frame.
+        to_extract: dict[tuple[str, int], list[NewsItem]] = {}
         for item in items:
             timestamp = item.timestamp_seconds + SCREENSHOT_OFFSET
-            filename = f"{item.video_id}_{timestamp}.webp"
+            filename = _frame_filename(item.video_id, timestamp)
             output_path = SCREENSHOTS_DIR / filename
 
-            if output_path.exists() and output_path.stat().st_size > 0:
+            if (
+                _VIDEO_ID_RE.fullmatch(item.video_id)
+                and output_path.is_file()
+                and output_path.stat().st_size > 0
+            ):
                 item.screenshot_url = screenshot_url_for(filename)
                 extracted += 1
                 logger.info(f"  Reused existing screenshot: {filename}")
             else:
-                item_by_id[item.id] = item
-                to_extract.append((item.id, item.video_id, timestamp, filename, output_path))
-
-        def _do_extract(args: tuple[int, str, int, str, Path]) -> tuple[int, str, str, bool]:
-            item_id, video_id, ts, fn, out = args
-            for attempt in range(MAX_RETRIES):
-                status = _extract_frame(video_id, ts, out, proxy_url)
-                if status == "ok":
-                    return item_id, video_id, fn, True
-                if status == "gone":
-                    break  # deleted/private — a new proxy IP won't bring it back
-                if attempt < MAX_RETRIES - 1:
-                    logger.info(f"  Retry {attempt + 2}/{MAX_RETRIES} for {fn} (new proxy IP)")
-            return item_id, video_id, fn, False
+                to_extract.setdefault((item.video_id, timestamp), []).append(item)
 
         with ThreadPoolExecutor(max_workers=4) as pool:
-            futures = {pool.submit(_do_extract, task): task for task in to_extract}
+            futures = {}
+            for (video_id, timestamp), rows in to_extract.items():
+                filename = _frame_filename(video_id, timestamp)
+                future = pool.submit(
+                    _extract_with_retries,
+                    video_id,
+                    timestamp,
+                    SCREENSHOTS_DIR / filename,
+                    proxy_url,
+                )
+                futures[future] = filename, rows
             for future in as_completed(futures):
-                item_id, video_id, filename, success = future.result()
-                if success:
-                    item_by_id[item_id].screenshot_url = screenshot_url_for(filename)
-                    extracted += 1
+                filename, rows = futures[future]
+                if future.result() == "ok":
+                    for item in rows:
+                        item.screenshot_url = screenshot_url_for(filename)
+                    extracted += len(rows)
                     logger.info(f"  Extracted: {filename}")
                 else:
-                    item_by_id[item_id].screenshot_attempts += MAX_RETRIES
-                    logger.warning(f"  Failed: {video_id}@{filename}")
+                    for item in rows:
+                        item.screenshot_attempts += MAX_RETRIES
+                    logger.warning(f"  Failed: {filename}")
 
     logger.info(f"Extracted {extracted} screenshots")
     return extracted
@@ -331,7 +359,7 @@ def backfill_hires(
             logger.warning(f"Item {item_id}: unparseable screenshot_url {screenshot_url!r}")
             continue
         video_id, timestamp = parsed
-        filename = f"{video_id}_{timestamp}.webp"
+        filename = _frame_filename(video_id, timestamp)
 
         if filename in seen_filenames:
             stats["duplicate_rows"] += 1
@@ -346,13 +374,7 @@ def backfill_hires(
 
         attempted += 1
         tmp_path = output_path.with_suffix(".new.webp")
-        status: ExtractStatus = "failed"
-        for attempt in range(MAX_RETRIES):
-            status = _extract_frame(video_id, timestamp, tmp_path, proxy_url)
-            if status != "failed":
-                break
-            if attempt < MAX_RETRIES - 1:
-                logger.info(f"  Retry {attempt + 2}/{MAX_RETRIES} for {filename} (new proxy IP)")
+        status = _extract_with_retries(video_id, timestamp, tmp_path, proxy_url)
 
         if status == "ok":
             new_width = _image_width(tmp_path)

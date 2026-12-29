@@ -34,6 +34,7 @@ from pipeline.lyra.config import (
     LyraSettings,
     _get_settings,
     call_api,
+    has_llm_key,
 )
 from pipeline.lyra.radar_policy import (
     automatic_eligibility,
@@ -240,7 +241,7 @@ def identify_and_enrich_sites(settings: LyraSettings) -> int:
 
     Returns number of sites processed.
     """
-    if not settings.anthropic_api_key:
+    if not has_llm_key(settings):
         logger.warning("No LLM API key — skipping site identification")
         return 0
 
@@ -332,6 +333,14 @@ def identify_and_enrich_sites(settings: LyraSettings) -> int:
     return processed
 
 
+def _decision(result: object, key: str) -> bool | None:
+    """Keep an absent model decision distinct from a negative one."""
+    if isinstance(result, dict) and isinstance(result.get(key), bool):
+        return result[key]
+    logger.warning("Missing or invalid boolean in model response for %s", key)
+    return None
+
+
 def _process_single(
     session: Session,
     contribution: UserContribution,
@@ -399,7 +408,7 @@ def _process_single(
         max_tokens=settings.max_tokens,
         reasoning_effort="high",
     )
-    if not identification:
+    if _decision(identification, "is_site") is None:
         contribution.enrichment_status = "failed"
         return False
 
@@ -415,7 +424,7 @@ def _process_single(
         if review_result:
             identification = review_result
 
-    if identification.get("is_site") is not True:
+    if identification["is_site"] is False:
         contribution.enrichment_status = "not_a_site"
         _set_enrichment_data(contribution, {"identification": identification})
         return True
@@ -948,12 +957,12 @@ def _verify_alias_match(
         reasoning_effort="low",
         max_tokens=1024,
     )
-    if not result:
+    same = _decision(result, "same_site")
+    if same is None:
         # LLM failed — reject the match to be safe
         logger.warning(f"  [{search_name}] Alias check LLM failed, rejecting match")
         return False
 
-    same = result.get("same_site", False)
     reason = result.get("reasoning", "")
     logger.info(
         f"  [{search_name}] Alias check: same_site={same} "
@@ -1019,11 +1028,11 @@ def _verify_db_match(
         reasoning_effort="low",
         max_tokens=1024,
     )
-    if not result:
+    correct = _decision(result, "correct_match")
+    if correct is None:
         logger.warning(f"  [{contribution_name}] Match verify LLM failed, rejecting")
         return False, "LLM call failed"
 
-    correct = result.get("correct_match", False)
     reasoning = result.get("reasoning", "")
     return correct, reasoning
 
@@ -1081,11 +1090,7 @@ def _disambiguate_db_candidates(
         return None
 
     chosen_idx = result.get("chosen_index")
-    if (
-        chosen_idx is not None
-        and isinstance(chosen_idx, int)
-        and 1 <= chosen_idx <= len(candidates)
-    ):
+    if type(chosen_idx) is int and 1 <= chosen_idx <= len(candidates):
         chosen = candidates[chosen_idx - 1]
         logger.info(
             f"  [{name}] AI disambiguated: picked #{chosen_idx} '{chosen['name']}' "
@@ -1257,6 +1262,9 @@ def _enrich_from_wikidata(qid: str) -> dict:
         return {}
 
     entity = data.get("entities", {}).get(qid, {})
+    if not entity or "missing" in entity:
+        logger.warning("Wikidata returned no entity for %s", qid)
+        return {}
     claims = entity.get("claims", {})
     sitelinks = entity.get("sitelinks", {})
 
@@ -1275,7 +1283,11 @@ def _enrich_from_wikidata(qid: str) -> dict:
     p625 = claims.get("P625", [])
     if p625:
         coords = p625[0].get("mainsnak", {}).get("datavalue", {}).get("value", {})
-        if "latitude" in coords and "longitude" in coords:
+        # Wikidata's globe is an entity URI. Only Q2 denotes Earth.
+        globe = coords.get("globe")
+        if globe and globe.rsplit("/", 1)[-1] != "Q2":
+            result["off_earth"] = globe
+        elif "latitude" in coords and "longitude" in coords:
             result["lat"] = coords["latitude"]
             result["lon"] = coords["longitude"]
             if coords.get("precision") is not None:
@@ -1574,8 +1586,10 @@ def _escalate_to_review_model(
         logger.warning("Empty review model escalation response")
         return None
 
-    review_is_site = result.get("is_site", True)
-    initial_is_site = initial_identification.get("is_site", True)
+    review_is_site = _decision(result, "is_site")
+    if review_is_site is None:
+        return None
+    initial_is_site = initial_identification["is_site"]
     review_confidence = result.get("confidence")
 
     if review_is_site != initial_is_site:
@@ -1871,12 +1885,16 @@ def _handle_wikidata_match(
         return _hold_match(contribution, identification, proposed_qids=qids)
 
     enrichment = _enrich_from_wikidata(best_qid)
-    if not enrichment or conflicts_with(
-        contribution,
-        enrichment.get("country"),
-        enrichment.get("lat"),
-        enrichment.get("lon"),
-        best_qid,
+    if (
+        not enrichment
+        or enrichment.get("off_earth")
+        or conflicts_with(
+            contribution,
+            enrichment.get("country"),
+            enrichment.get("lat"),
+            enrichment.get("lon"),
+            best_qid,
+        )
     ):
         return _hold_match(contribution, identification, proposed_wikidata=enrichment)
     fields = (

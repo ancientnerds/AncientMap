@@ -11,6 +11,7 @@ from pipeline.lyra.config import (
     LyraAPIError,
     LyraSettings,
     call_api,
+    has_llm_key,
 )
 from pipeline.lyra.story_language import story_script_bleed
 
@@ -58,21 +59,18 @@ def generate_posts_for_video(
     if not video.summary_json:
         return 0
 
-    if not settings.anthropic_api_key:
+    if not has_llm_key(settings):
         logger.error("No LLM API key configured")
         return 0
 
-    # Check if there are items to attach posts to BEFORE calling the API
+    # One selection for the preflight, the write and the completion check.
+    pending = (
+        NewsItem.video_id == video.id,
+        NewsItem.post_text.is_(None),
+        NewsItem.news_category.is_distinct_from("duplicate"),
+    )
     with get_session() as session:
-        item_count = (
-            session.query(NewsItem)
-            .filter(
-                NewsItem.video_id == video.id,
-                NewsItem.post_text.is_(None),
-                NewsItem.news_category.is_distinct_from("duplicate"),
-            )
-            .count()
-        )
+        item_count = session.query(NewsItem).filter(*pending).count()
     if item_count == 0:
         logger.info(f"Video {video.id}: no DB items awaiting text — skipping API call")
         with get_session() as session:
@@ -134,10 +132,14 @@ def generate_posts_for_video(
         logger.warning(f"Empty response content for {video.id}")
         return 0
     try:
-        posts_data = json.loads(text_block).get("posts", [])
-    except (json.JSONDecodeError, KeyError, ValueError) as e:
+        payload = json.loads(text_block)
+    except ValueError as e:
         logger.warning(f"Failed to parse post generation JSON for {video.id}: {e}")
         return 0
+    if not isinstance(payload, dict) or not isinstance(payload.get("posts"), list):
+        logger.warning("Missing or invalid posts list for video %s", video.id)
+        return 0
+    posts_data = payload["posts"]
 
     with get_session() as session:
         db_video = session.get(NewsVideo, video.id)
@@ -145,14 +147,7 @@ def generate_posts_for_video(
             return 0
 
         # Match posts to existing news items by headline
-        items = (
-            session.query(NewsItem)
-            .filter(
-                NewsItem.video_id == video.id,
-                NewsItem.post_text.is_(None),
-            )
-            .all()
-        )
+        items = session.query(NewsItem).filter(*pending).all()
 
         logger.info(
             f"Video {video.id}: {len(posts_data)} LLM posts, {len(items)} DB items awaiting text"
@@ -162,32 +157,41 @@ def generate_posts_for_video(
             db_video.status = "posted"
             return 0
 
-        # Build headline -> item lookup (normalized lowercase for matching)
+        # A retry prompts with all original topics but selects only the
+        # unfinished stories. Positions cannot identify the matching story.
         headline_to_item: dict[str, NewsItem] = {}
-        items_by_order: list[NewsItem] = []  # Fallback: match by position
         for item in items:
             if item.headline:
                 headline_to_item[item.headline.strip().lower()] = item
-            items_by_order.append(item)
 
         def _normalize_headline(h: str) -> str:
             """Strip punctuation and extra spaces for fuzzy headline matching."""
             return re.sub(r"[^a-z0-9 ]", "", h.lower()).strip()
 
-        matched_by_headline = 0
-        matched_by_position = 0
         unmatched = 0
-        fallback_idx = 0
         count = 0
         for post_data in posts_data:
             if not isinstance(post_data, dict):
                 logger.warning(f"Malformed post data: {type(post_data).__name__}, skipping")
                 continue
-            post_text = post_data.get("tweet", "")
-            headline = post_data.get("headline", "")
+            post_text = post_data.get("tweet")
+            headline = post_data.get("headline")
             ts_range = post_data.get("timestamp_range")
 
+            if (
+                not isinstance(post_text, str)
+                or not isinstance(headline, str)
+                or not headline.strip()
+            ):
+                logger.warning("Invalid tweet or headline for video %s", video.id)
+                continue
+            # Strip hashtags and parenthesized timestamp ranges before
+            # consuming a matching headline. They can be the entire answer.
+            post_text = re.sub(r"#\w+", "", post_text)
+            post_text = re.sub(r"\s*\(\d{1,2}:\d{2}\s*[-–—]\s*\d{1,2}:\d{2}\)", "", post_text)
+            post_text = re.sub(r"  +", " ", post_text).strip()
             if not post_text:
+                logger.warning("Empty post for video %s after cleanup", video.id)
                 continue
 
             # Script check (2026-10-01): a post with foreign script gets no item.
@@ -213,32 +217,11 @@ def generate_posts_for_video(
                         item = headline_to_item.pop(db_key)
                         break
 
-            if item is not None:
-                matched_by_headline += 1
-            else:
-                # Fallback: match by position if headline didn't match
-                while (
-                    fallback_idx < len(items_by_order)
-                    and items_by_order[fallback_idx].post_text is not None
-                ):
-                    fallback_idx += 1
-                if fallback_idx < len(items_by_order):
-                    item = items_by_order[fallback_idx]
-                    fallback_idx += 1
-                    matched_by_position += 1
-                    logger.info(
-                        f"Headline mismatch, matched by position: {headline!r} → item {item.id}"
-                    )
-                else:
-                    unmatched += 1
-                    logger.warning(f"No matching item for headline: {headline!r}")
-                    continue
+            if item is None:
+                unmatched += 1
+                logger.warning(f"No matching pending item for headline: {headline!r}")
+                continue
 
-            # Strip any hashtags the LLM sneaks in despite the prompt
-            post_text = re.sub(r"#\w+", "", post_text).strip()
-            # Strip timestamp ranges the LLM includes in the text (e.g. "(08:58-11:48)")
-            post_text = re.sub(r"\s*\(\d{1,2}:\d{2}\s*[-–—]\s*\d{1,2}:\d{2}\)", "", post_text)
-            post_text = re.sub(r"  +", " ", post_text)
             item.post_text = post_text
             if ts_range:
                 item.timestamp_range = ts_range
@@ -257,15 +240,7 @@ def generate_posts_for_video(
         # Flush pending post_text writes so the count below sees them
         # (SessionLocal is autoflush=False).
         session.flush()
-        remaining = (
-            session.query(NewsItem)
-            .filter(
-                NewsItem.video_id == video.id,
-                NewsItem.post_text.is_(None),
-                NewsItem.news_category.is_distinct_from("duplicate"),
-            )
-            .count()
-        )
+        remaining = session.query(NewsItem).filter(*pending).count()
         if remaining == 0 or count == 0:
             db_video.status = "posted"
             if remaining > 0:
@@ -277,10 +252,7 @@ def generate_posts_for_video(
                 f"Video {video.id}: {remaining} items still need posts — keeping as summarized"
             )
 
-    logger.info(
-        f"Video {video.id}: {count} posts written "
-        f"(headline={matched_by_headline}, position={matched_by_position}, dropped={unmatched})"
-    )
+    logger.info(f"Video {video.id}: {count} posts written, {unmatched} unmatched")
     return count
 
 

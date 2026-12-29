@@ -19,6 +19,8 @@ class SearchHandler(BaseHandler):
         self.bus.on(AngleCreated, self._on_angle_created)
 
     async def _on_angle_created(self, event: AngleCreated):
+        if self.state.error:
+            return
         await self.search_angle(event.angle_id)
 
     async def search_angle(self, angle_id: str):

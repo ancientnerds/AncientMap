@@ -16,7 +16,9 @@ from pipeline.lyra.config import (
     LyraSettings,
     _get_settings,
     call_api,
+    has_llm_key,
 )
+from pipeline.lyra.minimax_shared import parse_fenced_json
 from pipeline.lyra.story_language import story_script_bleed
 from pipeline.lyra.transcript_fetcher import extract_transcript_segment, parse_timestamp_to_seconds
 
@@ -98,10 +100,12 @@ def _extract_from_description(
         return [], []
 
 
+_MODEL_VERDICTS = ["VERIFY_AS_IS", "MODIFY", "REJECT"]
+
 VERIFY_SCHEMA = {
     "type": "object",
     "properties": {
-        "verification_level": {"type": "string", "enum": ["VERIFY_AS_IS", "MODIFY", "REJECT"]},
+        "verification_level": {"type": "string", "enum": _MODEL_VERDICTS},
         "timestamp": {"type": "string"},
         "suggested_modification": {
             "anyOf": [
@@ -202,10 +206,21 @@ def verify_single_post(
         logger.warning(f"Empty verification response for item {item.id}")
         return None
     try:
-        return json.loads(text_block)
-    except (json.JSONDecodeError, KeyError, ValueError):
+        result = json.loads(text_block)
+    except ValueError:
         logger.warning("Failed to parse verification result for item %s", item.id)
         return None
+    # SKIP is a local checkpoint for missing input. The model cannot issue it.
+    if not isinstance(result, dict) or result.get("verification_level") not in _MODEL_VERDICTS:
+        logger.warning("Invalid verification result for item %s", item.id)
+        return None
+    if result["verification_level"] == "MODIFY":
+        mod = result.get("suggested_modification")
+        text = mod.get("modified_text") if isinstance(mod, dict) else None
+        if not isinstance(text, str) or not text.strip():
+            logger.warning("Missing verifier rewrite for item %s", item.id)
+            return None
+    return result
 
 
 def verify_video_posts(
@@ -221,7 +236,8 @@ def verify_video_posts(
     if not video.transcript_text:
         return 0
 
-    if not settings.anthropic_api_key:
+    if not has_llm_key(settings):
+        logger.error("No LLM API key configured")
         return 0
     if system_prompt is None:
         system_prompt = _load_prompt()
@@ -604,21 +620,18 @@ def web_verify_item(
         logger.warning(f"Web verify got no answer for item {item.id}: reasoning used the budget")
         return "failed", None, "no answer: reasoning used the whole token budget"
 
-    # Parse JSON — handle markdown fencing
-    cleaned = response_text.strip()
-    if cleaned.startswith("```"):
-        cleaned = cleaned.split("\n", 1)[1] if "\n" in cleaned else cleaned[3:]
-        cleaned = cleaned.rsplit("```", 1)[0].strip()
-
     try:
-        result = json.loads(cleaned)
+        result = parse_fenced_json(response_text)
     except (json.JSONDecodeError, ValueError):
         logger.warning(f"Failed to parse web verify response for item {item.id}")
-        return "failed", None, f"the answer is not JSON: {cleaned[:120]!r}"
+        return "failed", None, f"the answer is not JSON: {response_text[:120]!r}"
 
     if not isinstance(result, dict):
         logger.warning(f"Web verify returned {type(result).__name__} for item {item.id}, skipping")
         return "failed", None, f"the answer is {type(result).__name__}, not an object"
+    if result.get("verdict") not in ("VERIFIED", "CORRECTED", "REJECT"):
+        logger.warning("Missing or invalid web verdict for item %s", item.id)
+        return "failed", None, "missing or invalid web verdict"
     return "ok", result, None
 
 
@@ -630,7 +643,9 @@ def apply_web_verdict(item: NewsItem, result: dict[str, Any], *, withdraw_on_rej
     "rejected" (withdrawn: significance 1, the page answers 410) or "reject_held"
     (withdraw_on_reject=False: a re-run never withdraws a published story).
     """
-    verdict = result.get("verdict", "")
+    verdict = result["verdict"]
+    if verdict == "VERIFIED":
+        return "verified"
     if verdict == "CORRECTED":
         correction = _web_correction(result)
         if not correction:
@@ -660,7 +675,7 @@ def apply_web_verdict(item: NewsItem, result: dict[str, Any], *, withdraw_on_rej
         item.news_category = "unverified"
         item.significance = 1
         return "rejected"
-    return "verified"
+    raise ValueError(f"Unknown web verdict for item {item.id}")
 
 
 def _web_verify_items(items: list[NewsItem], settings: LyraSettings) -> int:
@@ -687,10 +702,10 @@ def _web_verify_items(items: list[NewsItem], settings: LyraSettings) -> int:
         if status == "no_results":
             logger.info(f"Web verify skipped item {item.id}: {detail}")
             continue
-        if result is not None:
-            apply_web_verdict(item, result, withdraw_on_reject=True)
-        elif detail:
+        if result is None:
             logger.info(f"Web verify left item {item.id} unchanged: {detail}")
+            continue
+        apply_web_verdict(item, result, withdraw_on_reject=True)
         checked += 1
 
     if checked:

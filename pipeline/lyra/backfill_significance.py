@@ -176,7 +176,7 @@ def backfill(apply: bool = False) -> None:
     with engine.connect() as conn:
         rows = conn.execute(
             text(
-                "SELECT id, headline, COALESCE(post_text, '') AS post_text "
+                "SELECT id, headline, COALESCE(post_text, '') AS post_text, significance, news_category "
                 "FROM news_items "
                 "WHERE significance IS NULL OR news_category IS NULL"
             )
@@ -189,15 +189,16 @@ def backfill(apply: bool = False) -> None:
 
         for row in rows:
             combined = f"{row.headline} {row.post_text}"
-            sig = _score_text(combined)
-            cat = _categorize_text(combined)
+            sig = row.significance if row.significance is not None else _score_text(combined)
+            cat = row.news_category if row.news_category is not None else _categorize_text(combined)
             sig_counter[sig] += 1
             cat_counter[cat] += 1
 
             if apply:
                 conn.execute(
                     text(
-                        "UPDATE news_items SET significance = :sig, news_category = :cat WHERE id = :id"
+                        "UPDATE news_items SET significance = COALESCE(significance, :sig), "
+                        "news_category = COALESCE(news_category, :cat) WHERE id = :id"
                     ),
                     {"sig": sig, "cat": cat, "id": row.id},
                 )

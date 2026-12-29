@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
 import threading
@@ -696,12 +697,49 @@ _quota_cache: dict[str, tuple[float, dict]] = {}
 _quota_cache_lock = threading.Lock()
 
 
+def _quota_reading(resp: httpx.Response) -> dict:
+    """Keep the plan payload and expose only a measured quota as a success."""
+    data = _coding_plan_json(resp, what="MiniMax Token Plan")
+    models = data.get("model_remains")
+    if not isinstance(models, list):
+        raise ValueError("Missing or invalid model_remains")
+    for model in models:
+        if not isinstance(model, dict):
+            raise ValueError("Invalid model_remains entry")
+        if model.get("model_name") not in ("general", MINIMAX_MODEL):
+            continue
+        # Both end times minus these durations give the same sample
+        # timestamp (measured 2026-09-30). Only the percentages report quota.
+        fields = {
+            "five_hour_remaining_percent": model.get("current_interval_remaining_percent"),
+            "weekly_remaining_percent": model.get("current_weekly_remaining_percent"),
+            "five_hour_end_time": model.get("end_time"),
+            "weekly_end_time": model.get("weekly_end_time"),
+            "weekly_remains_ms": model.get("weekly_remains_time"),
+            "five_hour_remains_ms": model.get("remains_time"),
+            "weekly_start_time": model.get("weekly_start_time"),
+        }
+        measured = False
+        for field, value in fields.items():
+            if value is None:
+                continue
+            if type(value) not in (int, float) or not math.isfinite(value):
+                raise ValueError(f"Invalid plan measurement for {field}")
+            if field.endswith("_percent"):
+                if not 0 <= value <= 100:
+                    raise ValueError(f"Out-of-range plan percentage for {field}")
+                measured = True
+        if not measured:
+            raise ValueError("Plan response contains no quota percentage")
+        return {**data, **fields, "ok": True}
+    raise ValueError("Plan response contains no applicable model")
+
+
 def probe_minimax_quota(force: bool = False) -> dict:
     """Probe the MiniMax Token Plan remaining quota.
 
-    Returns a dict — on success the keys match whatever the MiniMax
-    endpoint returns (typical: five_hour_remaining, five_hour_limit,
-    weekly_remaining, weekly_limit — but accept anything). On any HTTP
+    Returns the endpoint data plus the general model's remaining quota in
+    percent and time until reset in milliseconds. On any unusable answer or HTTP
     error (404 if the endpoint doesn't exist on this plan, 401, timeout)
     returns {"ok": False, "error": "<reason>"} so the caller can treat
     the quota as "unknown" and decide accordingly.
@@ -733,34 +771,7 @@ def probe_minimax_quota(force: bool = False) -> dict:
                     timeout=MINIMAX_TOKEN_PLAN_REMAINS_TIMEOUT,
                 )
             if resp.status_code == 200:
-                data = resp.json() if resp.content else {}
-                data["ok"] = True
-                # Normalise the MiniMax-native field names into a stable
-                # shape callers can rely on. The endpoint returns a
-                # `model_remains` array (one entry per model family) —
-                # pick the "general" model which is what M3 falls under.
-                if isinstance(data.get("model_remains"), list):
-                    for entry in data["model_remains"]:
-                        if entry.get("model_name") in ("general", MINIMAX_MODEL):
-                            data["five_hour_remaining_percent"] = entry.get(
-                                "current_interval_remaining_percent"
-                            )
-                            data["weekly_remaining_percent"] = entry.get(
-                                "current_weekly_remaining_percent"
-                            )
-                            data["five_hour_end_time"] = entry.get("end_time")
-                            data["weekly_end_time"] = entry.get("weekly_end_time")
-                            # Absolute token balances — the ONLY trustworthy
-                            # cost signal. The API `usage` field (our
-                            # total_tokens) misses billed reasoning tokens by
-                            # ~7.7x, measured 2026-08-07. The worker snapshots
-                            # weekly_remains_time at run start/end to measure
-                            # what a paper really costs.
-                            data["weekly_remains_tokens"] = entry.get("weekly_remains_time")
-                            data["five_hour_remains_tokens"] = entry.get("remains_time")
-                            data["weekly_start_time"] = entry.get("weekly_start_time")
-                            break
-                result = data
+                result = _quota_reading(resp)
             else:
                 result = {
                     "ok": False,
@@ -978,8 +989,8 @@ def _coerce_to_schema(value, schema: dict, path: str = "") -> object:
         #    already have `.get(field, default)` patterns for these and
         #    log them as "Validated angle '?'" etc. — much better than
         #    dropping the whole object.
-        # 2. Required OBJECT/ARRAY fields — there's no sensible default,
-        #    so drop the whole parent object as before.
+        # 2. Arrays become empty lists. Missing objects still drop the
+        #    parent. Callers requiring the original fields use coerce=False.
         missing_required = required - out_obj.keys()
         if missing_required:
             # Factories so each filled field gets its own fresh container —
@@ -1057,6 +1068,16 @@ def _coerce_to_schema(value, schema: dict, path: str = "") -> object:
 _SCHEMA_DROP = object()
 
 
+def _parse_structured_output(text: str, schema: dict, *, coerce: bool) -> dict:
+    parsed = parse_fenced_json(text)
+    if not coerce:
+        if not isinstance(parsed, dict):
+            raise MiniMaxTerminalError("Structured LLM answer is not a JSON object")
+        return parsed
+    coerced = _coerce_to_schema(parsed, schema)
+    return coerced if coerced is not _SCHEMA_DROP else {}
+
+
 def structured_llm_call(
     system: str,
     user_message: str,
@@ -1067,6 +1088,7 @@ def structured_llm_call(
     temperature: float,
     thinking: dict | None = None,
     usage: dict | None = None,
+    coerce: bool = True,
 ) -> dict:
     """Call MiniMax/Anthropic with structured output enforcement.
 
@@ -1088,6 +1110,10 @@ def structured_llm_call(
     `usage`, when a dict is passed, receives the response's token usage
     (input_tokens/output_tokens/cache fields) so a caller can enforce its
     own budget — the return value is the parsed object only.
+
+    Callers that count rejected items or distinguish a missing field from an
+    empty list use `coerce=False` and validate the original object themselves.
+    By default, normalise against the schema for the research handlers.
 
     Returns parsed dict. Falls back to text parsing on failure. If BOTH the
     structured attempt and the text fallback fail, raises MiniMaxTerminalError
@@ -1138,13 +1164,7 @@ def structured_llm_call(
                 max_tokens,
             )
         text = resp.content[0].text if resp.content else ""
-        parsed = parse_fenced_json(text)
-        # Boundary normalisation — drop schema-violating items so handlers
-        # never see a string where they expect a dict (etc.). The same
-        # AttributeError took down 4 separate handlers in one debugging
-        # session before this hook was added.
-        coerced = _coerce_to_schema(parsed, schema)
-        return coerced if coerced is not _SCHEMA_DROP else {}
+        return _parse_structured_output(text, schema, coerce=coerce)
     except (QuotaExhaustedError, InsufficientQuotaError, MiniMaxAuthError, MiniMaxTerminalError):
         # Quota death is not retryable here — it must reach the worker's
         # defer path. Swallowing it into {} made decomposition report
@@ -1161,9 +1181,7 @@ def structured_llm_call(
         raw = minimax_chat_anthropic(
             system, user_message, max_tokens, settings, temperature=temperature
         )
-        parsed = parse_fenced_json(raw)
-        coerced = _coerce_to_schema(parsed, schema)
-        return coerced if coerced is not _SCHEMA_DROP else {}
+        return _parse_structured_output(raw, schema, coerce=coerce)
     except (QuotaExhaustedError, InsufficientQuotaError, MiniMaxAuthError, MiniMaxTerminalError):
         raise
     except Exception as exc:

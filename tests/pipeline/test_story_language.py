@@ -135,7 +135,9 @@ class TestPostGeneration:
         monkeypatch.setattr(tweet_generator, "call_api", lambda *a, **kw: response)
 
         video = SimpleNamespace(id="vid123", summary_json={"key_topics": []}, published_at=None)
-        settings = SimpleNamespace(anthropic_api_key="key", model_post="m", max_tokens=100)
+        settings = SimpleNamespace(
+            llm_backend="anthropic", anthropic_api_key="key", model_post="m", max_tokens=100
+        )
         return tweet_generator.generate_posts_for_video(video, settings, system_prompt="p")
 
     def test_clean_post_is_attached_contaminated_one_is_not(self, monkeypatch, caplog):
@@ -175,7 +177,11 @@ class TestVerification:
             id="vid123", transcript_text="0:00 text", description=None, title="T", tags=None
         )
         settings = SimpleNamespace(
-            anthropic_api_key="key", model_verify="m", max_tokens=100, minimax_api_key=None
+            llm_backend="anthropic",
+            anthropic_api_key="key",
+            model_verify="m",
+            max_tokens=100,
+            minimax_api_key=None,
         )
         return tweet_verifier.verify_video_posts(video, settings, system_prompt="p")
 

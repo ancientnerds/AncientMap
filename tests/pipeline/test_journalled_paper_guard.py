@@ -72,36 +72,51 @@ def test_the_write_never_lands_on_a_journalled_paper():
     assert raced.rollbacks == 1
 
 
-# (module, the _fetch_papers arguments of --all, those of a run that names one paper)
+# (module, the option and value naming a single paper)
 PIPELINE_TOOLS = [
-    ("backfill_probative_images", (None,), (SLUG,)),
-    ("backfill_hero_image", (None,), (SLUG,)),
-    ("clean_image_titles", (None, None), (SLUG, None)),
-    ("clean_image_titles", (None, None), (None, REQ)),
-    ("fix_source_urls", (None,), (SLUG,)),
-    ("reflow_images", (None,), (SLUG,)),
-    ("rewrite_image_captions", (None,), (SLUG,)),
+    ("backfill_probative_images", "--slug", SLUG),
+    ("backfill_hero_image", "--slug", SLUG),
+    ("clean_image_titles", "--slug", SLUG),
+    ("clean_image_titles", "--id", REQ),
+    ("fix_source_urls", "--slug", SLUG),
+    ("reflow_images", "--slug", SLUG),
+    ("rewrite_image_captions", "--slug", SLUG),
 ]
 
 
-@pytest.mark.parametrize(("name", "every", "named"), PIPELINE_TOOLS)
+@pytest.mark.parametrize(("name", "flag", "target"), PIPELINE_TOOLS)
 def test_a_pipeline_tool_skips_refuses_and_never_overwrites_a_journalled_paper(
-    monkeypatch, name, every, named
+    monkeypatch, name, flag, target
 ):
     module = importlib.import_module(f"pipeline.lyra.{name}")
     session = RecordingSession()
     monkeypatch.setattr(module, "engine", SimpleNamespace(connect=lambda: session))
 
-    assert module._fetch_papers(*every) == []
-    assert CLAUSE in session.statements()[-1]
-    assert module._fetch_papers(*named) == []  # named and not journalled: the SELECT ran
+    def run(*args):
+        if name == "backfill_probative_images":  # async backfill has no main()
+            assert module._fetch_papers(None if args == ("--all",) else target) == []
+        else:
+            monkeypatch.setattr(sys, "argv", [name, *args])
+            module.main()
+
+    run("--all")
+    all_sql, all_params = session.log[-1]
+    assert CLAUSE in all_sql
+    assert "is_public = TRUE" in all_sql and "status = 'completed'" in all_sql
+    assert "ORDER BY published_at DESC" in all_sql
+    assert all_params == {}
+    run(flag, target)  # named and not journalled: the SELECT ran
     assert NAMED in session.statements()[-2]
-    assert CLAUSE in session.statements()[-1]
+    named_sql, named_params = session.log[-1]
+    assert CLAUSE in named_sql and "status = 'completed'" in named_sql
+    if name != "clean_image_titles":  # also accepts named drafts
+        assert "is_public = TRUE" in named_sql
+    assert named_params == {"slug" if flag == "--slug" else "rid": target}
 
     journalled = RecordingSession({NAMED: [(1,)]})
     monkeypatch.setattr(module, "engine", SimpleNamespace(connect=lambda: journalled))
     with pytest.raises(tp.JournalledPaperError, match=REFUSAL):
-        module._fetch_papers(*named)
+        run(flag, target)
     assert len(journalled.log) == 1  # refused before the paper was read
 
     # Every write goes through the one guarded UPDATE.
@@ -203,7 +218,7 @@ def test_the_payload_swap_refuses_journalled_papers(monkeypatch, tmp_path):
 
 def test_the_gallery_script_never_touches_a_journalled_paper(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
-    (tmp_path / ".env").write_text("", encoding="utf-8")  # the script reads ./.env at import
+    (tmp_path / ".env").write_text("", encoding="utf-8")  # isolate the tunnel settings
     module = _script("apply_meaningful_gallery")
     db = SimpleNamespace(row=None, rowcount=0, sql=[], commits=0, rollbacks=0)
 

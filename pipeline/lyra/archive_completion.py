@@ -40,6 +40,7 @@ from sqlalchemy import text
 
 from pipeline.lyra.dossier_manifest import moderated_source_ids
 from pipeline.lyra.handlers.content_fetch import domain_of, fetch_domain_policy
+from pipeline.lyra.theo_citations import has_source_text
 from pipeline.lyra.theo_publishing import YOUTUBE_ID_RE
 from pipeline.lyra.training_corpus import (
     MAX_HTML_CHARS,
@@ -244,7 +245,7 @@ async def _read_document(resp: httpx.Response) -> FetchedDocument:
     if "html" in lowered or not content_type:
         html = await _read_html(resp)
         body = extract_text_from_html(html)
-        if not body:
+        if not has_source_text(body):
             raise ArchiveFetchError(f"page yielded no text: {final_url}")
         return FetchedDocument(
             text=body,
@@ -296,7 +297,7 @@ async def _complete_one(
     if kind == "youtube":
         video_id = youtube_video_id(source.url)
         transcript = await asyncio.to_thread(load_transcript, video_id)
-        if not transcript:
+        if not has_source_text(transcript):
             raise ArchiveFetchError(f"no transcript for YouTube video {video_id} in news_videos")
         document = document_from_source(
             source, full_text=transcript, content_type=TRANSCRIPT_CONTENT_TYPE, archive_only=True
@@ -422,7 +423,7 @@ async def complete_archive(
         }
         if classify_archive_row(known.get(source.id)) == "abstract_only":
             status[source.id] = "abstract_only"
-        elif source.snippet:
+        elif has_source_text(source.snippet):
             documents.append(
                 document_from_source(
                     source, full_text=source.snippet, content_type=SNIPPET_CONTENT_TYPE
