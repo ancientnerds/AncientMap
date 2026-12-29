@@ -2,7 +2,7 @@
 Lyra RAG Agent — unified streaming pipeline with multi-model routing.
 
 Lyra Whiskerbyte is an archaeological agent who monitors YouTube channels,
-extracts transcripts, and can chat about any of the 750K+ sites in the database.
+extracts transcripts, and can chat about any site in the database.
 
 Two model tiers:
   - premium (Anthropic Haiku) — cloud, tools + structured output
@@ -56,6 +56,7 @@ from api.services.lyra_schema import (
 from api.services.lyra_tool_prompts import wrap_tool_result
 from api.services.lyra_tools import (
     LLM_MODEL,
+    PUBLIC_STORY_IDS_SQL,
     TOOLS,
     HybridSearchUnavailableError,
     _escape_ilike,
@@ -1005,7 +1006,7 @@ def _get_related_news(
     min_year: int | None = None,
     limit: int = 10,
 ) -> list[dict]:
-    """Query the DB for news items matching any combination of filters.
+    """Query the DB for public stories matching any combination of filters.
 
     Filters are ANDed together (except site_ids/site_names which are ORed).
     At least one filter must be provided.
@@ -1067,7 +1068,7 @@ def _get_related_news(
     if not conditions:
         return []
 
-    where_clause = " AND ".join(conditions)
+    where_clause = " AND ".join([f"ni.id IN ({PUBLIC_STORY_IDS_SQL})", *conditions])
     params["lim"] = limit
 
     # DISTINCT ON video_id ensures at most 1 result per video (most significant item)

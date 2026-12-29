@@ -6,6 +6,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useNewsData } from './news/useNewsData'
 import type { NewsChannel, NewsStats } from '../types/news'
 import { discordCtaUrl } from '../constants/brand'
+import { CHAT_REACH } from '../types/pipeline'
 
 const NFT_URL = 'https://opensea.io/item/ethereum/0xe2bddad5584a0c1929a793161829714ce21dac0d/1'
 
@@ -27,6 +28,7 @@ export default function LyraProfileModal({ onClose }: Props) {
   const { data: heartbeat } = useNewsData<{ status: 'online' | 'offline' | 'error' }>('/news/lyra-status')
   const channels = useNewsData<NewsChannel[]>('/news/channels', Array.isArray)
   const channelCount = stats?.total_channels ?? channels.data?.length ?? '—'
+  const siteCount = discoveryStats?.total_sites_known?.toLocaleString() ?? '—'
   // Red says offline and green says online. An unread status is neither.
   const statusKnown = heartbeat?.status === 'online' || heartbeat?.status === 'offline'
   const statusText = heartbeat?.status === 'online'
@@ -168,7 +170,7 @@ export default function LyraProfileModal({ onClose }: Props) {
                 <span className="lyra-poster-status-label">channels watched</span>
               </div>
               <div className="lyra-poster-status-row">
-                <span className="lyra-poster-status-val">{discoveryStats?.total_sites_known?.toLocaleString() ?? '—'}</span>
+                <span className="lyra-poster-status-val">{siteCount}</span>
                 <span className="lyra-poster-status-label">sites known</span>
               </div>
               <div className="lyra-poster-status-row">
@@ -228,12 +230,8 @@ export default function LyraProfileModal({ onClose }: Props) {
                 <span className="lyra-poster-ability-desc">Chat about any site, empire, or discovery</span>
               </div>
               <div className="lyra-poster-ability">
-                <span className="lyra-poster-ability-name">Image Analysis</span>
-                <span className="lyra-poster-ability-desc">Analyze photos of artifacts, ruins, and inscriptions</span>
-              </div>
-              <div className="lyra-poster-ability">
                 <span className="lyra-poster-ability-name">Database Search</span>
-                <span className="lyra-poster-ability-desc">Query 5K+ archaeological sites by period, type, location</span>
+                <span className="lyra-poster-ability-desc">Query {siteCount} archaeological sites by period, type, location</span>
               </div>
               <div className="lyra-poster-ability">
                 <span className="lyra-poster-ability-name">Story Intelligence</span>
@@ -241,7 +239,7 @@ export default function LyraProfileModal({ onClose }: Props) {
               </div>
               <div className="lyra-poster-ability">
                 <span className="lyra-poster-ability-name">Empire Knowledge</span>
-                <span className="lyra-poster-ability-desc">Access Seshat data for 37 empires across history</span>
+                <span className="lyra-poster-ability-desc">Access Seshat data for {CHAT_REACH.empires} empires across history</span>
               </div>
             </div>
           </div>

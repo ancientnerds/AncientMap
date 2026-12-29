@@ -18,8 +18,9 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import pytest
+from sqlalchemy.dialects import postgresql
 
+from pipeline.news_visibility import public_story_criteria
 from pipeline.utils.public_sites import is_retired
 from tests.fake_sql import RecordingSession
 
@@ -134,13 +135,27 @@ def test_only_retired_points_is_an_empty_result():
     assert reranker.docs == []
 
 
-@pytest.mark.parametrize("collection", ["news", "empires"])
-def test_other_collections_are_not_site_points(collection):
-    """Their point ids are not site ids: no scope read, nothing dropped. (transcripts, articles
-    and research pass through the same branch; their chunk compression needs text this stand-in
-    does not carry.)"""
+def _story(number: int, headline: str):
+    return SimpleNamespace(id=f"point-{number}", payload={"id": number, "headline": headline})
+
+
+def test_a_story_without_a_public_page_is_dropped_before_the_rerank():
+    """The index holds every story and keeps the significance of the day it was indexed."""
+    session = RecordingSession({"FROM news_items": [(7,)]})
+    points = [_story(5, "Withdrawn"), _story(7, "Public"), _story(9, "Deleted")]
+    items, reranker = _search("news", points, session)
+    assert [item["headline"] for item in items] == ["Public"]
+    assert reranker.docs == ["Public"]
+    (sql,) = session.statements()
+    for rule in public_story_criteria():
+        assert str(rule.compile(dialect=postgresql.dialect())) in sql
+
+
+def test_other_collections_are_neither_site_nor_story_points():
+    """No scope read, nothing dropped. (transcripts, articles and research pass through the same
+    branch; their chunk compression needs text this stand-in does not carry.)"""
     session = RecordingSession({"FROM unified_sites": [(RETIRED_ID,)]})
     points = [_point(SHOWN_ID, "A"), _point(RETIRED_ID, "B")]
-    items, _ = _search(collection, points, session)
+    items, _ = _search("empires", points, session)
     assert session.statements() == []
     assert [item["id"] for item in items] == [SHOWN_ID, RETIRED_ID]

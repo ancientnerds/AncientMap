@@ -1,4 +1,5 @@
 import type { LyraContextType } from '../../types/ai'
+import { CHAT_REACH } from '../../types/pipeline'
 
 interface LyraWelcomeProps {
   mode: 'modal' | 'page'
@@ -8,9 +9,9 @@ interface LyraWelcomeProps {
 }
 
 const CAPABILITIES = [
-  { icon: '\uD83D\uDD0D', label: 'Site Search', desc: 'Search 40K+ archaeological sites', prompt: 'Find megalithic temples in Malta' },
+  { icon: '\uD83D\uDD0D', label: 'Site Search', desc: `Search ${CHAT_REACH.sites} archaeological sites`, prompt: 'Find megalithic temples in Malta' },
   { icon: '\uD83D\uDCE1', label: 'Story Radar', desc: 'Recent discoveries from YouTube', prompt: "What has Lyra discovered on her radar this week?" },
-  { icon: '\uD83D\uDC51', label: 'Empire Intelligence', desc: '46 civilizations with warfare & economy data', prompt: 'Compare the military tech of Rome and the Mongol Empire' },
+  { icon: '\uD83D\uDC51', label: 'Empire Intelligence', desc: `${CHAT_REACH.empires} civilizations with warfare & economy data`, prompt: 'Compare the military tech of Rome and the Mongol Empire' },
   { icon: '\uD83D\uDCF7', label: 'Visual Research', desc: 'Photos, transcripts, and deep-dive articles', prompt: 'Show me photos of Pompeii' },
 ]
 
@@ -62,11 +63,11 @@ export default function LyraWelcome({ mode, contextType, onPromptClick, disabled
         </div>
         {isPage && (
           <div className="lyra-welcome-stats">
-            <span>1,000,000+ sites</span>
+            <span>{CHAT_REACH.sites} sites</span>
             <span className="lyra-welcome-stats-sep">&middot;</span>
-            <span>46 empires</span>
+            <span>{CHAT_REACH.empires} empires</span>
             <span className="lyra-welcome-stats-sep">&middot;</span>
-            <span>39 channels</span>
+            <span>{CHAT_REACH.channels} channels</span>
           </div>
         )}
       </div>

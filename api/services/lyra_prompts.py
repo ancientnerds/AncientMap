@@ -7,7 +7,7 @@ import re
 
 from sqlalchemy import text
 
-from api.services.lyra_tools import load_seshat_polities
+from api.services.lyra_tools import PUBLIC_STORY_IDS_SQL, load_seshat_polities
 from pipeline.database import get_session
 
 logger = logging.getLogger(__name__)
@@ -275,12 +275,12 @@ def _build_context_prompt(
             news_id = int(context_id)
         except (ValueError, TypeError):
             return ""
-        sql = """
+        sql = f"""
             SELECT ni.headline, ni.summary, nv.title AS video_title, nc.name AS channel
             FROM news_items ni
             JOIN news_videos nv ON ni.video_id = nv.id
             JOIN news_channels nc ON nv.channel_id = nc.id
-            WHERE ni.id = :news_id
+            WHERE ni.id = :news_id AND ni.id IN ({PUBLIC_STORY_IDS_SQL})
         """
         with get_session() as session:
             row = session.execute(text(sql), {"news_id": news_id}).fetchone()

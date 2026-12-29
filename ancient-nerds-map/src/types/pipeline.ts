@@ -110,6 +110,18 @@ export const TOOL_REGISTRY: ToolDef[] = [
   { name: 'web_search', label: 'web_search', backend: 'Anthropic' },
 ]
 
+/** What the chat can search, for the texts that say so on a page that loads no such count.
+ *  publicNumbers.test.tsx compares the values with their sources. */
+export const CHAT_REACH = {
+  /** search_sites reads every shown site: 1,759,716 on 2026-12-29, rounded down. */
+  sites: '1.7M+',
+  /** Polities in data/seshat/polities.json, behind get_empire_data and search_empires.
+   *  The borders on the globe are a different list, data/empires.generated.json. */
+  empires: 46,
+  /** pipeline/lyra/channels.json, which the pipeline copies to the database. */
+  channels: 40,
+}
+
 /**
  * Pure function: apply a backend pipeline event to the node list.
  * Repeatable stages (llm_round, tool_call) create new instances on each "start".

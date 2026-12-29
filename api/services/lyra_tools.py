@@ -13,15 +13,17 @@ from pathlib import Path
 from typing import cast
 
 from langchain_core.tools import tool
-from sqlalchemy import text
+from sqlalchemy import select, text
+from sqlalchemy.dialects import postgresql
 
 from api.services.lyra_backends import CHAT_EFFORT, CHAT_THINKING, raise_on_refusal
 from api.services.radar_feed import public_position
 from api.services.radar_public_list import list_finds
-from pipeline.database import get_session
+from pipeline.database import NewsItem, get_session
 from pipeline.lyra.site_search import escape_ilike
 from pipeline.lyra.site_search import search_sites as _search_sites
 from pipeline.lyra.text_sentences import split_sentences
+from pipeline.news_visibility import public_story_criteria
 from pipeline.utils.public_sites import is_retired, not_retired
 
 logger = logging.getLogger(__name__)
@@ -328,6 +330,15 @@ def get_site_details(site_id: str) -> str:
     return json.dumps(site, ensure_ascii=False)
 
 
+#: The ids of the stories with a public page (pipeline/news_visibility.py), for the story
+#: queries of the chat that are written as SQL text.
+PUBLIC_STORY_IDS_SQL = str(
+    select(NewsItem.id)
+    .where(*public_story_criteria())
+    .compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
+)
+
+
 @tool
 def search_news(
     query: str = "",
@@ -352,7 +363,10 @@ def search_news(
     limit = max(1, min(limit, 20))
     days_back = max(1, min(days_back, 365))
 
-    conditions = ["ni.created_at > NOW() - :days_interval * INTERVAL '1 day'"]
+    conditions = [
+        f"ni.id IN ({PUBLIC_STORY_IDS_SQL})",
+        "ni.created_at > NOW() - :days_interval * INTERVAL '1 day'",
+    ]
     params: dict = {"days_interval": days_back, "limit": limit}
 
     if query:
@@ -853,6 +867,23 @@ def _drop_retired_sites(points: list) -> list:
     return [p for p in points if str(p.id) not in retired]
 
 
+def _drop_hidden_stories(points: list) -> list:
+    """``points`` of the ``news`` collection without the stories that have no public page.
+
+    The index holds every story, and a new score does not change its payload
+    (scripts/build_lyra_index.py). The database decides what is shown, as for sites.
+    """
+    if not points:
+        return points
+    ids = [p.payload["id"] for p in points]
+    with get_session() as session:
+        rows = session.execute(
+            select(NewsItem.id).where(NewsItem.id.in_(ids), *public_story_criteria())
+        )
+        public = {row[0] for row in rows}
+    return [p for p in points if p.payload["id"] in public]
+
+
 def _hybrid_search(
     query: str,
     collection: str = "sites",
@@ -993,6 +1024,8 @@ def _hybrid_search_inner(
     scored_points = results.points
     if collection == "sites":
         scored_points = _drop_retired_sites(scored_points)
+    elif collection == "news":
+        scored_points = _drop_hidden_stories(scored_points)
     if not scored_points:
         return [], voyage_tokens
 

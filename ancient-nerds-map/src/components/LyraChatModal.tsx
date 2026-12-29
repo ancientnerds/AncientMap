@@ -42,7 +42,7 @@ import ThumbsFeedback from './feedback/ThumbsFeedback'
 import { questionBefore } from './lyra/answerQuestion'
 import PipelinePanel from './lyra/PipelinePanel'
 import { globeEmpireId } from './lyra/globeEmpire'
-import { applyPipelineEvent, formatMs, pipelineTotalMs } from '../types/pipeline'
+import { applyPipelineEvent, CHAT_REACH, formatMs, pipelineTotalMs } from '../types/pipeline'
 import type { PipelineEvent } from '../types/pipeline'
 import { navigateGlobeToCoords } from '../utils/globeNavigation'
 import { addDiscoveries, getDiscoveryCount } from '../utils/lyraDiscoveries'
@@ -53,6 +53,8 @@ const LyraProfileModal = lazy(() => import('./LyraProfileModal'))
 
 // api/routes/lyra.py limits the current message and every history entry in code points.
 const MESSAGE_LIMIT = 4000
+
+const GREETING = `I can search ${CHAT_REACH.sites} sites, find news, and answer archaeology questions!`
 
 interface Props {
   isOpen: boolean
@@ -968,7 +970,7 @@ export default function LyraChatModal({
 
   const header = isPage ? (
     <PageHeader
-      speechBubble="I can search 1M+ sites, find news, and answer archaeology questions!"
+      speechBubble={GREETING}
       onAvatarClick={() => setShowDossier(true)}
       currentPage="lyra"
       rightSection={
@@ -1035,7 +1037,7 @@ export default function LyraChatModal({
           <div className="lyra-chat-header-name">Lyra Whiskerbyte</div>
           {messages.length === 0 ? (
             <div className="lyra-chat-speech-bubble">
-              I can search 1M+ sites, find news, and answer archaeology questions!
+              {GREETING}
             </div>
           ) : (
             <div className="lyra-chat-header-status">AI Archaeological Agent</div>
