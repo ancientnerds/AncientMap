@@ -39,7 +39,8 @@ export function StarDisplay({ level, xp, dupsFilled, showDups = false }: {
   showDups?: boolean
 }) {
   const nextThreshold = STAR_LEVELS[level + 1] ?? 0
-  const currentThreshold = STAR_LEVELS[level] ?? 0
+  // A new card starts at star 1 without a duplicate (card_collections), so its count starts at zero.
+  const currentThreshold = level > 1 ? STAR_LEVELS[level] : 0
   const range = nextThreshold - currentThreshold
   const progress = range > 0 && xp != null
     ? (xp - currentThreshold) / range

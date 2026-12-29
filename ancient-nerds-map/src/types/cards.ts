@@ -32,7 +32,6 @@ export interface DeckData {
   name: string
   is_active: boolean
   card_ids: string[]
-  commander_empire_id: string | null
   created_at: string | null
 }
 
@@ -82,10 +81,24 @@ export interface PackInfo {
   guarantees: string[]
 }
 
-export interface SynergyDescription {
-  label: string
+/** POST /cards/daily (api/cardgame/rewards.py claim_daily). A type, not an interface:
+ *  handleAchievementResponse takes a Record<string, unknown>. */
+export type DailyReward = {
+  credits: number
+  /** null when the player already owns every Common card. */
+  card: CardData | null
+  daily_streak: number
+  streak_reward:
+    | { type: 'credits'; value: string; streak: number }
+    /** The pack is opened by the claim; `cards` are the cards it held. */
+    | { type: 'pack'; value: string; streak: number; cards: CardData[] }
+    | null
+}
+
+/** POST /cards/starter. `count` is what was drawn, 0 to 10. */
+export type StarterReward = {
+  cards: CardData[]
   count: number
-  bonus: string
 }
 
 export interface AchievementData {

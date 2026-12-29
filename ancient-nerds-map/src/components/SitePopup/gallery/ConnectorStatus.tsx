@@ -17,9 +17,10 @@ export function ConnectorStatus({
 }: ConnectorStatusProps) {
   const [isExpanded, setIsExpanded] = useState(false)
 
-  const totalSources = sourcesSearched.length + sourcesFailed.length
+  // Each tier asks its providers again, so one provider can be in both lists.
+  const totalSources = new Set([...sourcesSearched, ...sourcesFailed]).size
   const successfulSources = sourcesSearched.filter(s => (itemsBySource[s] || 0) > 0)
-  const emptySources = sourcesSearched.filter(s => (itemsBySource[s] || 0) === 0)
+  const emptySources = sourcesSearched.filter(s => (itemsBySource[s] || 0) === 0 && !sourcesFailed.includes(s))
 
   if (totalSources === 0) {
     return null

@@ -165,3 +165,24 @@ it('leaves unavailable profile totals visibly missing', async () => {
   expect(totals).toEqual(Array(6).fill('—'))
   expect(document.querySelector('.lyra-poster-led')?.getAttribute('title')).toMatch(/unavailable/i)
 })
+
+it.each(['panel', 'page'])('retries the page that failed and keeps the loaded stories on the %s', async mode => {
+  feed.mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(page(2))
+  await act(async () => root.render(mode === 'page' ? <NewsFeedPage /> : <NewsFeedPanel onClose={vi.fn()} />))
+  if (mode === 'page') await act(async () => nextPage())
+  else await click('.news-feed-load-more')
+  await click('.news-page-error button, .news-feed-error button')
+  expect(feed.mock.calls.map(([url]) => new URL(url, 'https://example.org').searchParams.get('page'))).toEqual(['1', '2', '2'])
+  expect(document.body.textContent).toContain('Story 1')
+  expect(document.body.textContent).toContain('Story 2')
+})
+
+it('retries a failed refresh from the first page', async () => {
+  feed.mockResolvedValueOnce(page(2)).mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(page(3))
+  await act(async () => root.render(<NewsFeedPage />))
+  await act(async () => nextPage())
+  await act(async () => pullToRefresh())
+  await click('.news-page-error button')
+  expect(document.body.textContent).toContain('Story 3')
+  expect(document.body.textContent).not.toContain('Story 2')
+})

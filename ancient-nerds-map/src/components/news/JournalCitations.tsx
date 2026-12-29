@@ -229,6 +229,7 @@ export function CitationPopoverLayer({
       )}
       {hover && !pinnedNums.has(hover.num) && cards.has(hover.num) && (
         <CitationPopover
+          key={hover.num}
           cardProps={toCardProps(cards.get(hover.num)!)}
           anchorRect={hover.rect}
           onMouseEnter={onMouseEnter}
@@ -248,10 +249,11 @@ export function CitationPopoverLayer({
  * that only a reader can use (it needs the fetched cards).
  */
 export function SourcesAttribution({ cards }: { cards: Map<string, NewsItemData> }) {
-  // Group citations by channel
+  // Group citations by channel, both in the order of the citation numbers
   const channelGroups = useMemo(() => {
     const groups = new Map<string, { channelName: string; channelId: string; items: { num: string; item: NewsItemData }[] }>()
-    for (const [num, item] of cards) {
+    const byNumber = [...cards].sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))
+    for (const [num, item] of byNumber) {
       const key = item.video.channel_id || item.video.channel_name
       if (!groups.has(key)) {
         groups.set(key, {
@@ -262,8 +264,7 @@ export function SourcesAttribution({ cards }: { cards: Map<string, NewsItemData>
       }
       groups.get(key)!.items.push({ num, item })
     }
-    // Sort groups by earliest citation number
-    return [...groups.values()].sort((a, b) => a.items[0].num.localeCompare(b.items[0].num))
+    return [...groups.values()]
   }, [cards])
 
   if (channelGroups.length === 0) return null

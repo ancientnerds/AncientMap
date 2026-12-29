@@ -9,7 +9,12 @@ export interface ReviewedSource {
 
 type Kind = ReviewedSource['kind']
 type Save = (sources: ReviewedSource[]) => Promise<string | null>
-const empty = { url: '', locator: '', origin_id: '' }
+type Entry = Omit<ReviewedSource, 'kind'>
+/** What a founder typed and nobody saved yet. */
+export interface SourceDraft { kind: Kind; entries: [Entry, Entry] }
+
+const empty: Entry = { url: '', locator: '', origin_id: '' }
+const EMPTY_DRAFT: SourceDraft = { kind: 'register', entries: [empty, empty] }
 const kinds = { register: 'Heritage register', scholarly: 'Scholarly publication', other: 'Other source' }
 
 // The same paper with two page anchors, protocols or trailing slashes is one reference.
@@ -23,9 +28,11 @@ function citationKey(value: string) {
   }
 }
 
-function CitationForm({ onSave, replacing }: { onSave: Save; replacing: boolean }) {
-  const [kind, setKind] = useState<Kind>('register')
-  const [entries, setEntries] = useState([empty, empty])
+function CitationForm({ onSave, replacing, draft, onDraft }: {
+  onSave: Save; replacing: boolean; draft?: SourceDraft; onDraft: (draft: SourceDraft) => void
+}) {
+  const [typed, setTyped] = useState(draft ?? EMPTY_DRAFT)
+  const { kind, entries } = typed
   const [confirmed, setConfirmed] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -41,9 +48,11 @@ function CitationForm({ onSave, replacing }: { onSave: Save; replacing: boolean 
   )
   const ready = complete && !badLink && !duplicate && confirmed && !pending
 
-  function edit() {
+  function edit(next: SourceDraft) {
     setConfirmed(false)
     setError('')
+    setTyped(next)
+    onDraft(next)
   }
 
   return (
@@ -56,7 +65,7 @@ function CitationForm({ onSave, replacing }: { onSave: Save; replacing: boolean 
     }}>
       <label className="radar-modal-label">Evidence standard
         <select className="radar-modal-input" name="kind" value={kind} disabled={pending}
-          onChange={e => { edit(); setKind(e.target.value as Kind) }}>
+          onChange={e => edit({ kind: e.target.value as Kind, entries })}>
           <option value="register">One heritage register entry</option>
           <option value="scholarly">One scholarly publication</option>
           <option value="other">Two independent sources</option>
@@ -75,9 +84,9 @@ function CitationForm({ onSave, replacing }: { onSave: Save; replacing: boolean 
               <input className="radar-modal-input" required type={field === 'url' ? 'url' : 'text'}
                 name={field + i} placeholder={placeholder} maxLength={limit} value={entries[i][field]}
                 onChange={e => {
-                  edit()
-                  const value = e.target.value
-                  setEntries(list => list.map((entry, n) => n === i ? { ...entry, [field]: value } : entry))
+                  const changed: SourceDraft['entries'] = [...entries]
+                  changed[i] = { ...entries[i], [field]: e.target.value }
+                  edit({ kind, entries: changed })
                 }} />
             </label>
           ))}
@@ -99,13 +108,18 @@ function CitationForm({ onSave, replacing }: { onSave: Save; replacing: boolean 
   )
 }
 
-export default function RadarSourceReview({ existing, onSave }: {
+export default function RadarSourceReview({ existing, draft, onDraft, onSave }: {
   existing: ReviewedSource[]
+  /** Typed for this candidate earlier. Read when the form is mounted anew, which also opens it. */
+  draft?: SourceDraft
+  onDraft: (draft: SourceDraft) => void
   onSave?: Save
 }) {
+  // From then on the reader opens and closes it.
+  const [open] = useState(!!onSave && !!draft)
   if (!onSave && !existing.length) return null
   return (
-    <details className="rd-source-review">
+    <details className="rd-source-review" open={open}>
       <summary>{onSave ? 'Review sources' : 'Previously reviewed sources'}</summary>
       {existing.length > 0 && (
         <ul>
@@ -118,7 +132,7 @@ export default function RadarSourceReview({ existing, onSave }: {
           ))}
         </ul>
       )}
-      {onSave && <CitationForm onSave={onSave} replacing={existing.length > 0} />}
+      {onSave && <CitationForm onSave={onSave} replacing={existing.length > 0} draft={draft} onDraft={onDraft} />}
     </details>
   )
 }

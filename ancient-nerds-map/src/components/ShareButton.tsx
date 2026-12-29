@@ -7,9 +7,8 @@
  * the click handler, so the SSR pages (StoryPage) can carry it too.
  */
 
-import { useState } from 'react'
-
-import { shareOrCopy } from '../utils/share'
+import { sharePublication } from './news/sharePublication'
+import { useCopyConfirmation } from './news/useCopyConfirmation'
 
 interface ShareButtonProps {
   /** Title handed to the native share sheet. */
@@ -23,14 +22,11 @@ interface ShareButtonProps {
 }
 
 export default function ShareButton({ title, url, className, label }: ShareButtonProps) {
-  const [copied, setCopied] = useState(false)
+  const { copied, run: share } = useCopyConfirmation(async () => await sharePublication(title, url) === 'copied')
 
-  const handleShare = async (e: React.MouseEvent) => {
+  const handleShare = (e: React.MouseEvent) => {
     e.stopPropagation()
-    const result = await shareOrCopy(title, url)
-    if (result !== 'copied') return
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
+    void share()
   }
 
   return (

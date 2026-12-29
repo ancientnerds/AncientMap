@@ -10,7 +10,8 @@ import { useAuth } from '../contexts/AuthContext'
 import PageHeader from '../components/layout/PageHeader'
 import { CardTile } from '../components/cards/CardTile'
 import CollectionBrowser from '../components/cards/CollectionBrowser'
-import type { CardData, DeckData, LeaderboardEntry, PackInfo, PlayerStats } from '../types/cards'
+import { dailyRewardText, starterRewardText } from '../components/cards/rewardText'
+import type { CardData, DailyReward, DeckData, LeaderboardEntry, PackInfo, PlayerStats, StarterReward } from '../types/cards'
 import { apiFetch } from '../utils/cardApi'
 import { handleAchievementResponse } from '../components/AchievementToast'
 import AchievementToast from '../components/AchievementToast'
@@ -200,7 +201,8 @@ function PacksSection({ token, onOpen }: { token: string | null; onOpen: () => v
         <div className="pack-result">
           <h3>You received:</h3>
           <div className="cards-grid">
-            {result.map(c => <CardTile key={c.site_id} card={c} />)}
+            {/* A pack can hold the same card twice once the player owns its whole tier. */}
+            {result.map((c, i) => <CardTile key={i} card={c} />)}
           </div>
           <button className="pack-dismiss-btn" onClick={() => setResult(null)}>Close</button>
         </div>
@@ -222,17 +224,19 @@ export default function CardsPage() {
   const [starterError, setStarterError] = useState<string | null>(null)
   const [claimingStarter, setClaimingStarter] = useState(false)
   const [claimingDaily, setClaimingDaily] = useState(false)
-  const [dailyResult, setDailyResult] = useState<string | null>(null)
+  const [claimResult, setClaimResult] = useState<string | null>(null)
 
   const claimStarter = async () => {
     if (!token) return
     setStarterError(null)
+    setClaimResult(null)
     setClaimingStarter(true)
     try {
-      const starterData = await apiFetch<Record<string, unknown>>('/cards/starter', token, { method: 'POST' })
+      const starterData = await apiFetch<StarterReward>('/cards/starter', token, { method: 'POST' })
+      setClaimResult(starterRewardText(starterData))
       handleAchievementResponse(starterData)
       loadStats()
-      setTab('collection')
+      if (starterData.count > 0) setTab('collection')
     } catch (e) {
       setStarterError(e instanceof Error ? e.message : 'Starter claim failed')
     } finally {
@@ -243,19 +247,14 @@ export default function CardsPage() {
   const claimDaily = async () => {
     if (!token) return
     setClaimingDaily(true)
-    setDailyResult(null)
+    setClaimResult(null)
     try {
-      const data = await apiFetch<{ credits: number; card: CardData | null; daily_streak: number }>(
-        '/cards/daily', token, { method: 'POST' },
-      )
-      const parts = [`+${data.credits} credits`]
-      if (data.card) parts.push(`Card: ${data.card.name}`)
-      parts.push(`Streak: ${data.daily_streak} days`)
-      setDailyResult(parts.join(' | '))
-      handleAchievementResponse(data as unknown as Record<string, unknown>)
+      const data = await apiFetch<DailyReward>('/cards/daily', token, { method: 'POST' })
+      setClaimResult(dailyRewardText(data))
+      handleAchievementResponse(data)
       loadStats()
     } catch (e) {
-      setDailyResult(e instanceof Error ? e.message : 'Failed')
+      setClaimResult(e instanceof Error ? e.message : 'Failed')
     } finally {
       setClaimingDaily(false)
     }
@@ -308,7 +307,7 @@ export default function CardsPage() {
               )}
             </div>
             {starterError && <div className="daily-result" role="alert">{starterError}</div>}
-            {dailyResult && <div className="daily-result">{dailyResult}</div>}
+            {claimResult && <div className="daily-result">{claimResult}</div>}
 
             {/* Tab navigation */}
             <nav className="cards-tabs">

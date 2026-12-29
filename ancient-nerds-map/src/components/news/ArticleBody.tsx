@@ -4,8 +4,7 @@
  * Lived in ArticlesPage.tsx until 2026-09-10; moved here so the homepage
  * journal window can render the very same body without pulling in the
  * 1,100-line page (and its SPA branch, its quality report, its citation
- * popovers). ArticlesPage imports it back — the standalone /articles.html
- * mode still uses ArticleScreenshot and formatTimestamp directly.
+ * popovers). JournalArticle renders it for /articles/{slug}.
  */
 
 import { useMemo } from 'react'
@@ -49,21 +48,9 @@ export function ArticleScreenshot({ src, alt, citationItems }: {
   alt: string
   citationItems?: Map<string, NewsItemData>
 }) {
-  const parsed = parseScreenshotUrl(src || '')
+  const frame = parseScreenshotUrl(src || '')
 
-  // Try to get video metadata from citations
-  let videoId = parsed?.videoId
-  let timestamp = parsed?.timestamp ?? 0
-  if (videoId && citationItems && citationItems.size > 0) {
-    for (const item of citationItems.values()) {
-      if (item.video.id === videoId) {
-        timestamp = item.timestamp_seconds ?? timestamp
-        break
-      }
-    }
-  }
-
-  if (!videoId) {
+  if (!frame) {
     return (
       <figure className="article-figure">
         <img src={src} alt={alt || ''} loading="lazy" className="article-screenshot" />
@@ -71,6 +58,15 @@ export function ArticleScreenshot({ src, alt, citationItems }: {
       </figure>
     )
   }
+
+  // The frame is taken shortly after its story begins, playback starts with the
+  // story. An issue can cite several stories of one video, so the frame decides.
+  const { videoId } = frame
+  const story = [...(citationItems?.values() ?? [])].find(item => {
+    const own = parseScreenshotUrl(item.screenshot_url || '')
+    return own?.videoId === videoId && own.timestamp === frame.timestamp
+  })
+  const timestamp = story?.timestamp_seconds ?? frame.timestamp
 
   const watchUrl = `https://youtube.com/watch?v=${videoId}&t=${timestamp}s`
 

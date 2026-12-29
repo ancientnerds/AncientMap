@@ -7,16 +7,20 @@
  * - Download link creation
  */
 
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import html2canvas from 'html2canvas'
 
 interface UseScreenshotReturn {
-  handleScreenshot: () => Promise<void>
+  /** Whether this call took a picture. A call during a running capture takes none. */
+  handleScreenshot: () => Promise<boolean>
 }
 
 export function useScreenshot(): UseScreenshotReturn {
   // Screenshot function - captures entire viewport with current UI state (respects Hide HUD mode)
+  const capturing = useRef(false)
   const handleScreenshot = useCallback(async () => {
+    if (capturing.current) return false
+    capturing.current = true
     // Add screenshot mode (makes tooltips solid/opaque)
     document.body.classList.add('screenshot-mode')
 
@@ -39,9 +43,11 @@ export function useScreenshot(): UseScreenshotReturn {
       link.download = `ancient-nerds-${Date.now()}.png`
       link.href = canvas.toDataURL('image/png')
       link.click()
+      return true
     } finally {
       // Restore classes
       document.body.classList.remove('screenshot-mode')
+      capturing.current = false
     }
   }, [])
 

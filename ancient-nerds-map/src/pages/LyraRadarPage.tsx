@@ -8,8 +8,8 @@ import { useAuth } from '../contexts/AuthContext'
 import type { SiteData } from '../data/sites'
 import { ApproveModal, MergeModal } from '../components/RadarReviewModals'
 import RadarDiscover, { RadarSources, type Evidence } from './RadarDiscover'
-import RadarSourceReview, { type ReviewedSource } from './RadarSourceReview'
-import { CATEGORY_GROUPS, RadarCardContent, type RadarCardData, type ReviewNotes } from './RadarCardContent'
+import RadarSourceReview, { type ReviewedSource, type SourceDraft } from './RadarSourceReview'
+import { CATEGORY_GROUPS, RadarCardContent, siteSource, type RadarCardData, type ReviewNotes } from './RadarCardContent'
 import './LyraRadarPage.css'
 
 const LyraProfileModal = lazy(() => import('../components/LyraProfileModal'))
@@ -24,6 +24,7 @@ interface ExternalSource {
 
 interface RadarItem extends RadarCardData, ReviewNotes {
   id: string
+  source: string
   review_version: string
   source_review_eligible?: boolean
   reviewed_sources?: ReviewedSource[]
@@ -54,7 +55,8 @@ const MIN_COLUMN_PX = 320
 
 function radarItemToSiteData(item: RadarItem): SiteData {
   return {
-    id: item.id,
+    // A published entry has its own ID in the site database.
+    id: item.site_id || item.id,
     title: item.display_name || 'Unknown Site',
     coordinates: [item.lon ?? NaN, item.lat ?? NaN],
     category: item.site_type || 'Unknown',
@@ -62,25 +64,26 @@ function radarItemToSiteData(item: RadarItem): SiteData {
     periodStart: item.period_start,
     location: item.country || '',
     description: item.description || '',
-    sourceId: 'lyra',
+    sourceId: siteSource(item.source),
     sourceUrl: item.wikipedia_url || undefined,
   }
 }
 
-function RadarCard({ item, onViewSite, onApprove, onDismiss, onMerge, onSaveSources, priority = false }: {
+type ReviewForm = 'approve' | 'merge'
+
+function RadarCard({ item, sourceDraft, onSourceDraft, onViewSite, onReview, onDismiss, onSaveSources, priority = false }: {
   item: RadarItem
+  sourceDraft?: SourceDraft
+  onSourceDraft: (draft: SourceDraft) => void
   /** A card of the first row: its thumbnail is on screen at load and is the
    *  page's largest paint, so it loads at once and ahead of the rest. */
   priority?: boolean
   onViewSite?: (site: SiteData) => void
-  onApprove?: (id: string, overrides: Record<string, unknown>) => Promise<string | null>
-  onDismiss?: (id: string) => void
+  onReview: (form: ReviewForm) => void
+  onDismiss: () => void
   onSaveSources?: (sources: ReviewedSource[]) => Promise<string | null>
-  onMerge?: (id: string, siteId: string) => Promise<string | null>
 }) {
   const [sourcesExpanded, setSourcesExpanded] = useState(false)
-  const [showApprove, setShowApprove] = useState(false)
-  const [showMerge, setShowMerge] = useState(false)
   const [confirmDismiss, setConfirmDismiss] = useState(false)
 
   return (
@@ -93,24 +96,24 @@ function RadarCard({ item, onViewSite, onApprove, onDismiss, onMerge, onSaveSour
       <RadarCardContent item={item} review={item} priority={priority}
         onOpen={() => onViewSite?.(radarItemToSiteData(item))} />
 
-      <RadarSourceReview existing={item.reviewed_sources ?? []} onSave={onSaveSources} />
+      <RadarSourceReview existing={item.reviewed_sources ?? []} draft={sourceDraft} onDraft={onSourceDraft} onSave={onSaveSources} />
 
       {/* Founder review actions */}
-      {item.enrichment_status === 'enriched' && onApprove && onDismiss && onMerge && (
+      {item.enrichment_status === 'enriched' && (
         <div className="radar-review-actions">
-          <button className="lyra-promote-btn" onClick={() => setShowApprove(true)}>
+          <button className="lyra-promote-btn" onClick={() => onReview('approve')}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 5v14M5 12h14" />
             </svg>
             Approve
           </button>
-          <button className="radar-merge-btn" onClick={() => setShowMerge(true)}>
+          <button className="radar-merge-btn" onClick={() => onReview('merge')}>
             Merge
           </button>
           {confirmDismiss ? (
             <button
               className="radar-dismiss-btn radar-dismiss-confirm"
-              onClick={() => { setConfirmDismiss(false); onDismiss(item.id) }}
+              onClick={() => { setConfirmDismiss(false); onDismiss() }}
               onBlur={() => setConfirmDismiss(false)}
             >
               Confirm reject?
@@ -121,21 +124,6 @@ function RadarCard({ item, onViewSite, onApprove, onDismiss, onMerge, onSaveSour
             </button>
           )}
         </div>
-      )}
-      {showApprove && onApprove && (
-        <ApproveModal
-          item={item}
-          onSubmit={(overrides) => onApprove(item.id, overrides)}
-          onClose={() => setShowApprove(false)}
-        />
-      )}
-      {showMerge && onMerge && (
-        <MergeModal
-          itemName={item.display_name}
-          nearbyAnSite={item.nearby_an_site}
-          onMerge={(siteId) => onMerge(item.id, siteId)}
-          onClose={() => setShowMerge(false)}
-        />
       )}
 
       {/* External sources */}
@@ -228,16 +216,28 @@ function FounderQueues({ token, view }: { token: string; view: 'proposals' | 'ra
   const [columns, setColumns] = useState(1)
   const [site, setSite] = useState<SiteData | null>(null)
   const [candidateId, open] = useState<string | null>(null)
+  // The open form belongs to the page: a decision on another candidate reloads the cards under it.
+  const [review, setReview] = useState<{ form: ReviewForm; item: RadarItem } | null>(null)
   const [version, reload] = useState(0)
   const [message, setMessage] = useState('')
   const [saved, setSaved] = useState(false)
+  // Sources typed per candidate until the API confirms them. Every decision and conflict reloads
+  // the cards, and a new card starts with its draft.
+  const sourceDrafts = useRef(new Map<string, SourceDraft>())
   const [filters, setFilters] = useState({
     status: 'enriched', min_mentions: '0', sort_by: 'score', news_category: 'all', hide_speculative: 'false',
   })
   const [page, setPage] = useState(1)
   const params = new URLSearchParams({ page: String(page), page_size: '50', ...filters })
   const list = useProtectedRadar<RadarResponse>(view === 'radar' ? 'list?' + params : null, token, version)
-  const candidate = useProtectedRadar<RadarItem>(candidateId ? 'item/' + encodeURIComponent(candidateId) : null, token, version)
+  // Its own decision closes the candidate, so the decisions on others need not reload it.
+  const candidate = useProtectedRadar<RadarItem>(candidateId ? 'item/' + encodeURIComponent(candidateId) : null, token, 0)
+  // A decision can take the last entry off the last page.
+  const pastEnd = page > 1 && list.value?.items.length === 0
+
+  useEffect(() => {
+    if (pastEnd) setPage(page - 1)
+  }, [pastEnd, page])
 
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => {
@@ -263,12 +263,15 @@ function FounderQueues({ token, view }: { token: string; view: 'proposals' | 'ra
           return String(detail?.message || detail || 'HTTP ' + response.status)
         }
         setSaved(false)
-        setMessage((typeof detail === 'string' ? detail : 'This candidate changed.') + ' Refreshing the queue.')
+        setMessage((typeof detail === 'string' ? detail : 'This candidate changed.') + ' Refreshing the queue.' +
+          (action === 'sources' ? ' Your entered sources are kept.' : ''))
       } else {
+        if (action === 'sources') sourceDrafts.current.delete(item.id)
         setSaved(action === 'sources')
         setMessage(action === 'sources' ? 'Sources saved for automatic review.' : '')
       }
-      open(null)
+      open(current => current === item.id ? null : current)
+      setReview(current => current?.item.id === item.id ? null : current)
       reload(n => n + 1)
       return null
     } catch (e) {
@@ -281,13 +284,30 @@ function FounderQueues({ token, view }: { token: string; view: 'proposals' | 'ra
       item.enrichment_status === 'enriched' && item.review_version && !item.site_id &&
       item.location_conflict === false && !item.location_hold && !item.is_speculative
     return <RadarCard key={item.id + '/' + item.review_version} item={item} priority={priority} onViewSite={setSite}
+      sourceDraft={sourceDrafts.current.get(item.id)} onSourceDraft={draft => sourceDrafts.current.set(item.id, draft)}
       onSaveSources={canReviewSources ? sources => decide(item, 'sources', { confirmed: true, sources }) : undefined}
-      onApprove={(_, overrides) => decide(item, 'promote', Object.keys(overrides).length ? overrides : undefined)}
-      onMerge={(_, siteId) => decide(item, 'merge', { site_id: siteId })}
+      onReview={form => setReview({ form, item })}
       onDismiss={async () => {
         const error = await decide(item, 'dismiss')
         if (error) window.alert(error)
       }} />
+  }
+
+  function reviewForm() {
+    if (!review) return null
+    const { form, item } = review
+    // A late answer can reach a form that another one has replaced.
+    const onClose = () => setReview(current => current === review ? null : current)
+    return form === 'approve'
+      ? <ApproveModal key={item.id} item={item} onClose={onClose}
+          onSubmit={overrides => decide(item, 'promote', Object.keys(overrides).length ? overrides : undefined)} />
+      : <MergeModal key={item.id} itemName={item.display_name} nearbyAnSite={item.nearby_an_site} onClose={onClose}
+          onMerge={siteId => decide(item, 'merge', { site_id: siteId })} />
+  }
+
+  function closeCandidate() {
+    open(null)
+    setReview(null)
   }
 
   function filter(key: keyof typeof filters, value: string) {
@@ -302,7 +322,7 @@ function FounderQueues({ token, view }: { token: string; view: 'proposals' | 'ra
         <AiNoticeBanner />
         {view === 'proposals' ? (
           <Suspense fallback={<p>Loading review queue…</p>}>
-            <ProposalsReview key={version} token={token} isFounder onViewSite={setSite} columnCount={columns} onNavigateRadar={open} />
+            <ProposalsReview radarVersion={version} token={token} isFounder onViewSite={setSite} columnCount={columns} onNavigateRadar={open} />
           </Suspense>
         ) : (
           <>
@@ -325,7 +345,7 @@ function FounderQueues({ token, view }: { token: string; view: 'proposals' | 'ra
               <label className="rd-check"><input type="checkbox" checked={filters.hide_speculative === 'true'}
                 onChange={e => filter('hide_speculative', String(e.target.checked))} />Hide speculative</label>
             </div>
-            {list.value ? <>
+            {list.value && !pastEnd ? <>
               <div className="rd-pagination">
                 <button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
                 Page {page} · {list.value.total_count} results
@@ -342,15 +362,16 @@ function FounderQueues({ token, view }: { token: string; view: 'proposals' | 'ra
           </>
         )}
       </div>
-      {candidateId && (
+      {candidateId ? (
         <div className="rd-review-overlay" role="dialog" aria-label="Review candidate"
-          onKeyDown={e => { if (e.key === 'Escape' && !site && !e.defaultPrevented) open(null) }}>
+          onKeyDown={e => { if (e.key === 'Escape' && !site && !e.defaultPrevented) closeCandidate() }}>
           <div className="rd-review-body">
-            <button autoFocus className="rd-close" onClick={() => open(null)}>Close ×</button>
+            <button autoFocus className="rd-close" onClick={closeCandidate}>Close ×</button>
             {candidate.value ? card(candidate.value, true) : candidate.fallback}
           </div>
+          {reviewForm()}
         </div>
-      )}
+      ) : reviewForm()}
       {site && <SitePopupOverlay site={site} onClose={() => setSite(null)} />}
     </>
   )

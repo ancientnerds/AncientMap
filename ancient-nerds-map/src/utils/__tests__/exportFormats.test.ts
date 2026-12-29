@@ -38,7 +38,7 @@ it('distinguishes unchanged links and citations from actual metadata edits', () 
     reference_links: [{ url: 'https://example.org/a', title: 'Museum', domain: 'example.org', link_type: 'museum' }] }
   const edit = { ...old, reference_links: [{ ...old.reference_links[0], quality: 'high' }] }
   const changedCitation = { ...old, description_citations: [{ ...citation, title: 'Edited' }] }
-  const rows = previewUpload(parseJSON(JSON.stringify([old, site, edit, changedCitation])), [site])
+  const rows = previewUpload(parseJSON(JSON.stringify([old, site, edit, changedCitation])), [site], 'ancient_nerds')
   expect.soft(rows[0]._changedFields).toEqual([])
   expect.soft(rows[1]._status).toBe('update')
   expect.soft(rows[2]._changedFields).toEqual(['reference_links'])

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import PageHeader from '../components/layout/PageHeader'
 import { copyText } from '../utils/copyText'
+import { useCopyConfirmation } from '../components/news/useCopyConfirmation'
 import '../styles/api-docs.css'
 import { escapeHtml } from '../utils/escapeHtml'
 
@@ -398,7 +399,7 @@ export default function ApiDocsPage() {
   const [facetError, setFacetError] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [copied, setCopied] = useState(false)
+  const { copied, run: copyBaseUrl } = useCopyConfirmation(copyText, 2000)
 
   const baseUrl = `${window.location.origin}/api/v1`
 
@@ -423,13 +424,6 @@ export default function ApiDocsPage() {
       setLoading(false)
     })
   }, [])
-
-  const copyBaseUrl = async () => {
-    setCopied(false)
-    if (!await copyText(baseUrl)) return
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
 
   const byTag: Record<string, ParsedEndpoint[]> = {}
   for (const ep of endpoints) {
@@ -470,7 +464,7 @@ export default function ApiDocsPage() {
 
       <div className="api-content">
         <div className="api-info-bar">
-          <div className="api-base-url" onClick={copyBaseUrl} title="Click to copy">
+          <div className="api-base-url" onClick={() => copyBaseUrl(baseUrl)} title="Click to copy">
             <span className="api-base-label">BASE URL</span>
             <code>{baseUrl}</code>
             <span className="api-copy-hint">{copied ? 'Copied!' : 'Copy'}</span>

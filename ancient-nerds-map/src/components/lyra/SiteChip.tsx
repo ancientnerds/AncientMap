@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 import { SiteCard } from '../SiteCard'
 import { fetchSiteDetail } from './useSiteLookup'
 import type { SiteData } from '../../data/sites'
@@ -13,13 +13,25 @@ interface SiteChipProps {
 
 const siteCache = new Map<string, SiteData>()
 
-export default function SiteChip({ siteId, children, onOpenPopup, onFlyTo, onHighlight }: SiteChipProps) {
+/** Everything a chip loads belongs to one site. A link that changes its site starts over. */
+export default function SiteChip(props: SiteChipProps) {
+  return <Chip key={props.siteId} {...props} />
+}
+
+function Chip({ siteId, children, onOpenPopup, onFlyTo, onHighlight }: SiteChipProps) {
   const [preview, setPreview] = useState<SiteData | null>(null)
   const [showPreview, setShowPreview] = useState(false)
   const [detailError, setDetailError] = useState(false)
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // A late answer opens the preview only while the pointer still rests on the link.
+  const hovering = useRef(false)
   const chipRef = useRef<HTMLSpanElement>(null)
+
+  useEffect(() => () => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current)
+    if (leaveTimer.current) clearTimeout(leaveTimer.current)
+  }, [])
 
   const fetchSite = useCallback(async (): Promise<SiteData | null> => {
     const cached = siteCache.get(siteId)
@@ -35,13 +47,15 @@ export default function SiteChip({ siteId, children, onOpenPopup, onFlyTo, onHig
 
   const handleMouseEnter = useCallback(() => {
     if (leaveTimer.current) { clearTimeout(leaveTimer.current); leaveTimer.current = null }
+    hovering.current = true
     hoverTimer.current = setTimeout(async () => {
       const site = await fetchSite()
-      if (site) { setPreview(site); setShowPreview(true) }
+      if (site && hovering.current) { setPreview(site); setShowPreview(true) }
     }, 300)
   }, [fetchSite])
 
   const handleMouseLeave = useCallback(() => {
+    hovering.current = false
     if (hoverTimer.current) { clearTimeout(hoverTimer.current); hoverTimer.current = null }
     leaveTimer.current = setTimeout(() => setShowPreview(false), 200)
   }, [])

@@ -10,6 +10,8 @@
  * - Edge cases (unknown stages, missing instances)
  */
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import {
   applyPipelineEvent,
@@ -85,9 +87,10 @@ describe('PIPELINE_STAGES', () => {
 // ── TOOL_REGISTRY ──
 
 describe('TOOL_REGISTRY', () => {
-  it('has 12 tools', () => {
-    // 6 PostgreSQL + 4 Qdrant + 1 Seshat + 1 Anthropic (web_search)
-    expect(TOOL_REGISTRY).toHaveLength(12)
+  it('lists the tools of the chat and the web search', () => {
+    const source = readFileSync(resolve(process.cwd(), '../api/services/lyra_tools.py'), 'utf8')
+    const tools = /^TOOLS = \[([^\]]*)\]/m.exec(source)![1].match(/\w+/g)!
+    expect(TOOL_REGISTRY.map(t => t.name).sort()).toEqual([...tools, 'web_search'].sort())
   })
 
   it('has correct backend assignments', () => {
@@ -96,7 +99,7 @@ describe('TOOL_REGISTRY', () => {
     const sesTools = TOOL_REGISTRY.filter(t => t.backend === 'Seshat')
 
     expect(pgTools.length).toBe(6) // search_sites, get_site_details, search_news, search_radar, list_channels, get_site_images
-    expect(qdTools.length).toBe(4) // vector_search, search_transcripts, search_articles, search_empires
+    expect(qdTools.length).toBe(3) // vector_search, search_articles, search_empires
     expect(sesTools.length).toBe(1) // get_empire_data
   })
 

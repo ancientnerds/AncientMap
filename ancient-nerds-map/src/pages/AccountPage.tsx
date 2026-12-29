@@ -10,12 +10,13 @@ import { config } from '../config'
 import { useAuth } from '../contexts/AuthContext'
 import { getCountryFlatFlagUrl } from '../utils/countryFlags'
 import { apiFetch } from '../utils/cardApi'
-import type { PlayerStats, CardData, AchievementData, EmpireCardData } from '../types/cards'
+import type { PlayerStats, CardData, AchievementData, DailyReward, EmpireCardData, StarterReward } from '../types/cards'
 import { RARITY_TIERS } from '../constants/rarity'
 import AchievementToast, { handleAchievementResponse } from '../components/AchievementToast'
 import { EmpireCard } from '../components/cards/GameCard'
 import CollectionBrowser from '../components/cards/CollectionBrowser'
 import DeckBuilder from '../components/cards/DeckBuilder'
+import { dailyRewardText, starterRewardText } from '../components/cards/rewardText'
 import PageHeader from '../components/layout/PageHeader'
 import '../styles/account.css'
 import { discordCtaUrl } from '../constants/brand'
@@ -567,24 +568,9 @@ export default function AccountPage() {
     setClaimingDaily(true)
     setActionResult(null)
     try {
-      const data = await apiFetch<{
-        credits: number
-        card: CardData | null
-        daily_streak: number
-        streak_reward: { type: string; value: string; streak: number } | null
-      }>('/cards/daily', token, { method: 'POST' })
-      const parts = [`+${data.credits} credits`]
-      if (data.card) parts.push(`Card: ${data.card.name}`)
-      parts.push(`Streak: ${data.daily_streak} days`)
-      if (data.streak_reward) {
-        const r = data.streak_reward
-        if (r.type === 'credits') parts.push(`Streak bonus: +${r.value} credits!`)
-        else if (r.type === 'pack') parts.push(`Streak bonus: ${r.value.charAt(0).toUpperCase() + r.value.slice(1)} Pack!`)
-      }
-      setActionResult(parts.join(' | '))
-      // SAFETY: the /cards/daily JSON as typed above; the helper reads its
-      // optional `achievements_unlocked` field and stays silent without it. No
-      // cast needed — an inline object type is assignable to Record<string, unknown>.
+      const data = await apiFetch<DailyReward>('/cards/daily', token, { method: 'POST' })
+      setActionResult(dailyRewardText(data))
+      // The helper reads the optional `achievements_unlocked` field and stays silent without it.
       handleAchievementResponse(data)
       stats.refresh()
       credits.refresh()
@@ -602,23 +588,13 @@ export default function AccountPage() {
     setClaimingStarter(true)
     setActionResult(null)
     try {
-      const starterData = await apiFetch<{ cards: CardData[]; count: number }>(
-        '/cards/starter', token, { method: 'POST' }
-      )
-      // SAFETY: the /cards/starter JSON as typed above; the helper reads its
-      // optional `achievements_unlocked` field and stays silent without it. No
-      // cast needed — an inline object type is assignable to Record<string, unknown>.
+      const starterData = await apiFetch<StarterReward>('/cards/starter', token, { method: 'POST' })
+      setActionResult(starterRewardText(starterData))
       handleAchievementResponse(starterData)
       stats.refresh()
       if (openedAchievements) refreshAchievements()
-      if (starterData.count === 0) {
-        // An empty deck means no card has computed stats yet. Switching to a
-        // blank Collection tab would read as "the button does nothing".
-        setActionResult('No starter cards available — the card pool has no stats yet.')
-        return
-      }
-      setActionResult(`Starter deck claimed: ${starterData.count} cards`)
-      changeTab('collection')
+      // Without a card the message stays in view: the Collection tab would show nothing new.
+      if (starterData.count > 0) changeTab('collection')
     } catch (e) {
       setActionResult(e instanceof Error ? e.message : 'Starter claim failed')
     } finally {
@@ -834,7 +810,7 @@ export default function AccountPage() {
                       </div>
                       {user?.next_grant_date && (
                         <div className="account-credits-note" style={{ marginTop: '4px', fontSize: '0.8em', opacity: 0.7 }}>
-                          Next grant: {new Date(user.next_grant_date).toLocaleDateString()}
+                          Next grant: {new Date(user.next_grant_date).toLocaleDateString(undefined, { timeZone: 'UTC' })}
                         </div>
                       )}
                       {credits.data && !credits.data.is_unlimited && user?.tier === 'free' && (

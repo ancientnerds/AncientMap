@@ -19,15 +19,20 @@ const PROMPT_LABELS: Record<string, string> = {
 }
 
 /** What was rated, as a label and — where we can build one — a link to it.
- *  The event carries an id or a slug; the page it happened on is the fallback. */
+ *  The event carries an id or a slug; the page it happened on is the fallback.
+ *  A story comes before its site: StoryArticle sends the matched site along, and
+ *  the vote was about the story. Umami stores the id as "8395.0000". */
 export function target(item: FeedbackItem): { label: string; href?: string } {
   if (item.paper) return { label: item.paper, href: `${MAIN_ORIGIN}/research/${item.paper}` }
   if (item.journal) return { label: item.journal, href: `${MAIN_ORIGIN}/articles/${item.journal}` }
+  if (item.story) {
+    const label = `Story ${Number(item.story)}`
+    return item.url_path ? { label, href: pageUrl(item.url_path) } : { label }
+  }
   if (item.site) {
     const label = item.country ? `${item.country} · ${item.site.slice(0, 8)}` : item.site.slice(0, 8)
     return { label, href: `${MAIN_ORIGIN}/globe.html#focus=${item.site}` }
   }
-  if (item.story) return { label: `Story ${item.story}` }
   if (item.url_path) {
     const href = pageUrl(item.url_path)
     return { label: pageType(new URL(href).pathname), href }

@@ -82,6 +82,9 @@ export interface NewsFilters {
   speculative_tags: string[]
 }
 
+/** The query parameters behind the Topic row. */
+export type TopicParam = 'news_category' | 'speculative_tag'
+
 /**
  * The chip dimensions behind the "Filters" disclosure — one active value each.
  * Significance and sort are NOT in here: they live in the always-visible
@@ -93,6 +96,7 @@ export interface ActiveFilters {
   category: string | null
   period: string | null
   country: string | null
-  news_category: string | null
-  speculative_tag: string | null
+  /** Only speculative stories carry a tag, and 'speculative' itself is no chip.
+   *  A category and a tag never match the same story, so the Topic row holds one. */
+  topic: { param: TopicParam; value: string } | null
 }

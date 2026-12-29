@@ -14,6 +14,13 @@ import {
 import { WindowFrame } from './WindowFrame'
 import { useWindowDragResize } from '../../../hooks/globe/useWindowDragResize'
 
+const MIN_SEA_LEVEL = -150
+const MAX_SEA_LEVEL = -1
+const clampSeaLevel = (level: number) => Math.max(MIN_SEA_LEVEL, Math.min(MAX_SEA_LEVEL, level))
+
+/** The level a typed text stands for. An empty field (also a lone minus sign) is none. */
+const parseSeaLevel = (text: string) => text === '' ? null : clampSeaLevel(Math.trunc(Number(text)))
+
 interface GeologicalLayersPanelProps {
   isOpen: boolean
   onClose: () => void
@@ -66,6 +73,25 @@ export function GeologicalLayersSection({
   showMapbox,
 }: GeologicalLayersPanelProps) {
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
+  // The number field's text until it is committed, null while it shows the slider's level
+  const [typedSeaLevel, setTypedSeaLevel] = useState<string | null>(null)
+
+  const commitSeaLevel = (level: number) => {
+    setTypedSeaLevel(null)
+    onSliderSeaLevelChange(level)
+    onSeaLevelChange(level)
+  }
+
+  const typeSeaLevel = (text: string) => {
+    setTypedSeaLevel(text)
+    const level = parseSeaLevel(text)
+    if (level !== null) onSliderSeaLevelChange(level)
+  }
+
+  // Without a level in the field the drawn one stays
+  const commitTypedSeaLevel = () => {
+    if (typedSeaLevel !== null) commitSeaLevel(parseSeaLevel(typedSeaLevel) ?? seaLevel)
+  }
 
   const { startResize, handlePositionDragStart } = useWindowDragResize({
     position,
@@ -119,51 +145,28 @@ export function GeologicalLayersSection({
             <div className="sea-level-value">
               <button
                 className="sea-level-btn"
-                onClick={() => {
-                  const newVal = Math.max(-150, sliderSeaLevel - 1)
-                  onSliderSeaLevelChange(newVal)
-                  onSeaLevelChange(newVal)
-                }}
-                disabled={sliderSeaLevel <= -150}
+                onClick={() => commitSeaLevel(clampSeaLevel(sliderSeaLevel - 1))}
+                disabled={sliderSeaLevel <= MIN_SEA_LEVEL}
               >
                 −
               </button>
               <input
                 type="number"
                 className="sea-level-input"
-                min={-150}
-                max={-1}
+                min={MIN_SEA_LEVEL}
+                max={MAX_SEA_LEVEL}
                 step={1}
-                value={sliderSeaLevel}
-                onChange={(e) => {
-                  const val = parseInt(e.target.value) || 0
-                  const clamped = Math.max(-150, Math.min(-1, val))
-                  onSliderSeaLevelChange(clamped)
-                }}
-                onBlur={(e) => {
-                  const val = parseInt(e.target.value) || 0
-                  const clamped = Math.max(-150, Math.min(-1, val))
-                  onSliderSeaLevelChange(clamped)
-                  onSeaLevelChange(clamped)
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    const val = parseInt((e.target as HTMLInputElement).value) || 0
-                    const clamped = Math.max(-150, Math.min(-1, val))
-                    onSliderSeaLevelChange(clamped)
-                    onSeaLevelChange(clamped)
-                  }
-                }}
+                // As text: React would leave a typed -1e2 standing next to the number -100
+                value={typedSeaLevel ?? String(sliderSeaLevel)}
+                onChange={(e) => typeSeaLevel(e.target.value)}
+                onBlur={commitTypedSeaLevel}
+                onKeyDown={(e) => { if (e.key === 'Enter') commitTypedSeaLevel() }}
               />
               <span className="sea-level-unit">m</span>
               <button
                 className="sea-level-btn"
-                onClick={() => {
-                  const newVal = Math.min(-1, sliderSeaLevel + 1)
-                  onSliderSeaLevelChange(newVal)
-                  onSeaLevelChange(newVal)
-                }}
-                disabled={sliderSeaLevel >= -1}
+                onClick={() => commitSeaLevel(clampSeaLevel(sliderSeaLevel + 1))}
+                disabled={sliderSeaLevel >= MAX_SEA_LEVEL}
               >
                 +
               </button>
@@ -172,26 +175,28 @@ export function GeologicalLayersSection({
             <input
               type="range"
               className="sea-level-slider"
-              min={-150}
-              max={-1}
+              min={MIN_SEA_LEVEL}
+              max={MAX_SEA_LEVEL}
               step={1}
               value={sliderSeaLevel}
               onChange={(e) => onSliderSeaLevelChange(Number(e.target.value))}
               onMouseUp={(e) => onSeaLevelChange(Number((e.target as HTMLInputElement).value))}
               onTouchEnd={(e) => onSeaLevelChange(Number((e.target as HTMLInputElement).value))}
+              onKeyUp={(e) => onSeaLevelChange(Number((e.target as HTMLInputElement).value))}
+              onBlur={(e) => onSeaLevelChange(Number(e.target.value))}
             />
 
             <div className="sea-level-presets">
               <button
                 className={`preset-btn ${seaLevel === -120 ? 'active' : ''}`}
-                onClick={() => { onSliderSeaLevelChange(-120); onSeaLevelChange(-120) }}
+                onClick={() => commitSeaLevel(-120)}
                 title="Last Glacial Maximum (~20,000 years ago)"
               >
                 LGM
               </button>
               <button
                 className={`preset-btn ${seaLevel === -1 ? 'active' : ''}`}
-                onClick={() => { onSliderSeaLevelChange(-1); onSeaLevelChange(-1) }}
+                onClick={() => commitSeaLevel(-1)}
                 title="Near present day (-1m)"
               >
                 -1m

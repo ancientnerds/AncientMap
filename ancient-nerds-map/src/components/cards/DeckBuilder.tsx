@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
-import type { CardData, DeckData, SynergyDescription } from '../../types/cards'
+import type { CardData, DeckData } from '../../types/cards'
 import { apiFetch } from '../../utils/cardApi'
 import { GameCard } from './GameCard'
 import CollectionBrowser from './CollectionBrowser'
@@ -20,7 +20,8 @@ function DeckEditor({ token }: { token: string }) {
   const [activeDeckIdx, setActiveDeckIdx] = useState(0)
   const [deckName, setDeckName] = useState('')
   const [deckCards, setDeckCards] = useState<CardData[]>([])
-  const [synergies, setSynergies] = useState<SynergyDescription[] | 'failed'>([])
+  /** One sentence per active synergy, as api/cardgame/synergies.py describe_synergies() words it. */
+  const [synergies, setSynergies] = useState<string[] | 'failed'>([])
   const [deckLoad, setDeckLoad] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [ready, setReady] = useState(false)
   const selection = useRef(0)
@@ -100,7 +101,7 @@ function DeckEditor({ token }: { token: string }) {
   const fetchSynergies = useCallback(async (cardIds: string[]) => {
     const request = selection.current
     try {
-      const data = await apiFetch<{ synergies: SynergyDescription[] }>(
+      const data = await apiFetch<{ synergies: string[] }>(
         '/cards/deck-synergies', token, {
           method: 'POST',
           body: JSON.stringify({ name: 'preview', card_ids: cardIds }),
@@ -306,10 +307,7 @@ function DeckEditor({ token }: { token: string }) {
               <h4 className="deck-synergy-title">Synergies</h4>
               {synergies.map((s, i) => (
                 <div key={i} className="deck-synergy-row">
-                  <span className="deck-synergy-label">
-                    {s.count}&times; {s.label}
-                  </span>
-                  <span className="deck-synergy-bonus">{s.bonus}</span>
+                  <span className="deck-synergy-label">{s}</span>
                 </div>
               ))}
             </div>

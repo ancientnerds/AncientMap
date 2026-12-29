@@ -13,7 +13,8 @@ import { useState, useEffect, type ReactNode } from 'react'
 import { track } from '../../analytics'
 
 /**
- * One card starting playback stops every other one. The event name predates
+ * One card starting playback stops every other one, also one of the same
+ * video: several stories can come from it. The event name predates
  * the story page and stays as it is: renaming it would only break the pause
  * between an already-mounted card and a newly mounted player.
  */
@@ -54,16 +55,15 @@ export default function InlineVideo({
 
   useEffect(() => {
     if (!playing) return
-    const handler = (e: Event) => {
-      if ((e as CustomEvent).detail !== videoId) setPlaying(false)
-    }
+    // A running player has no poster to click, so the event is another one's.
+    const handler = () => setPlaying(false)
     window.addEventListener(PLAY_EVENT, handler)
     return () => window.removeEventListener(PLAY_EVENT, handler)
-  }, [playing, videoId])
+  }, [playing])
 
   const play = () => {
     track('media_play', { kind: 'video', media: videoId })
-    window.dispatchEvent(new CustomEvent(PLAY_EVENT, { detail: videoId }))
+    window.dispatchEvent(new Event(PLAY_EVENT))
     setPlaying(true)
   }
 

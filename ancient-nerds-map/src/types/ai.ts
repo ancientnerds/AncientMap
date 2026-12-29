@@ -91,8 +91,9 @@ export interface LyraChatRequest {
   context_type: LyraContextType
   context_id?: string
   context_year?: number
-  turnstile_token: string
   history?: { role: string; content: string }[]
+  /** Ignored by the route, which has one backend. */
+  backend?: string
   web_search?: boolean
 }
 

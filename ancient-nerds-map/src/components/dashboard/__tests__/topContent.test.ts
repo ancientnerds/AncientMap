@@ -51,6 +51,12 @@ describe('TopContent item', () => {
     expect(item(row({})).href).toBeUndefined()
   })
 
+  it('shows a search term that starts with a slash as it was typed', () => {
+    const typed = item(row({ event_name: 'search', label: '/petra-treasury-1', results: 0 }))
+    expect(typed.label).toBe('/petra-treasury-1')
+    expect(typed.href).toBeUndefined()
+  })
+
   it('survives a row without a label', () => {
     expect(item(row({ label: '' })).label).toBe('—')
   })

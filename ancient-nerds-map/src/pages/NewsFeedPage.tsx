@@ -9,7 +9,7 @@ import { useNewsFeed } from '../components/news/useNewsFeed'
 import { useNewsData } from '../components/news/useNewsData'
 import { getCategoryColor, getPeriodColor } from '../data/sites'
 import type { SiteData } from '../data/sites'
-import type { NewsItemData, NewsStats, NewsFilters, ActiveFilters } from '../types/news'
+import type { NewsItemData, NewsStats, NewsFilters, ActiveFilters, TopicParam } from '../types/news'
 import { getCountryFlatFlagUrl } from '../utils/countryFlags'
 import { SitePopupOverlay } from '../components/SitePopupOverlay'
 import PageHeader from '../components/layout/PageHeader'
@@ -37,8 +37,7 @@ const LyraProfileModal = lazy(() => import('../components/LyraProfileModal'))
 const COLLAPSED_MAX = 10
 
 const NO_FILTERS: ActiveFilters = {
-  channel: null, site: null, category: null, period: null, country: null,
-  news_category: null, speculative_tag: null,
+  channel: null, site: null, category: null, period: null, country: null, topic: null,
 }
 
 function ExpandableFilterRow({ label, count, searchable, children }: {
@@ -103,6 +102,7 @@ export default function NewsFeedPage() {
   const [pullY, setPullY] = useState(0)
   const [pullPhase, setPullPhase] = useState<'idle' | 'refreshing' | 'done'>('idle')
   const refreshingRef = useRef(false)
+  const refreshRun = useRef(0)
   const doneTimer = useRef(0)
 
   // Site popup
@@ -155,42 +155,46 @@ export default function NewsFeedPage() {
     if (activeFilters.category) params.set('category', activeFilters.category)
     if (activeFilters.period) params.set('period', activeFilters.period)
     if (activeFilters.country) params.set('country', activeFilters.country)
-    if (activeFilters.news_category) params.set('news_category', activeFilters.news_category)
-    if (activeFilters.speculative_tag) params.set('speculative_tag', activeFilters.speculative_tag)
+    if (activeFilters.topic) params.set(activeFilters.topic.param, activeFilters.topic.value)
     const sigParams = significanceParams(activeSig.sort, activeSig.threshold)
     if (sigParams.min != null) params.set('min_significance', String(sigParams.min))
     if (sigParams.max != null) params.set('max_significance', String(sigParams.max))
     if (activeSig.sort !== 'recent') params.set('sort', activeSig.sort)
     return params.toString()
   }, [activeFilters, activeSig])
-  const { items, page, hasMore, totalCount, loading, error, fetchPage, headlinesOnly, toggleHeadlines, sourceError } = useNewsFeed(50, filterParams)
+  const { items, page, hasMore, totalCount, loading, error, fetchPage, retry, headlinesOnly, toggleHeadlines, sourceError } = useNewsFeed(50, filterParams)
 
   const PULL_THRESHOLD = 70
 
-  const doRefresh = useCallback(async () => {
+  const endRefresh = useCallback(() => {
+    refreshRun.current++
     window.clearTimeout(doneTimer.current)
+    setPullPhase('idle')
+    refreshingRef.current = false
+  }, [])
+
+  const doRefresh = useCallback(async () => {
+    const run = ++refreshRun.current
     setPullPhase('refreshing')
     refreshingRef.current = true
     const t0 = Date.now()
-    if (!await fetchPage(1)) {
-      setPullPhase('idle')
-      refreshingRef.current = false
-      return
-    }
+    const loaded = await fetchPage(1)
+    if (refreshRun.current !== run) return
+    if (!loaded) return endRefresh()
     reloadStats()
     const elapsed = Date.now() - t0
     if (elapsed < 600) await new Promise(r => setTimeout(r, 600 - elapsed))
+    if (refreshRun.current !== run) return
     setPullPhase('done')
-    doneTimer.current = window.setTimeout(() => {
-      setPullPhase('idle')
-      refreshingRef.current = false   // unlock AFTER done phase ends
-    }, 900)
-  }, [fetchPage, reloadStats])
+    doneTimer.current = window.setTimeout(endRefresh, 900)   // unlock AFTER done phase ends
+  }, [fetchPage, reloadStats, endRefresh])
+
+  // A refresh speaks for the stories it loaded. Other filters (a new fetchPage)
+  // or leaving the page end its indicator.
+  useEffect(() => endRefresh, [fetchPage, endRefresh])
 
   const doRefreshRef = useRef(doRefresh)
   doRefreshRef.current = doRefresh
-
-  useEffect(() => () => window.clearTimeout(doneTimer.current), [])
 
   // Infinite scroll — fetch next page from server when sentinel enters viewport.
   // Gated on error so a failed fetch doesn't auto-retry in a loop — the user
@@ -306,12 +310,17 @@ export default function NewsFeedPage() {
   }, [])
 
 
-  const handleFilterToggle = (dimension: keyof ActiveFilters, value: string | null) => {
+  const handleFilterToggle = (dimension: Exclude<keyof ActiveFilters, 'topic'>, value: string | null) => {
     track('filter_toggle', { filter: String(dimension), value: value ?? 'none', context: 'news' })
     setActiveFilters(prev => ({
       ...prev,
       [dimension]: prev[dimension] === value ? null : value,
     }))
+  }
+
+  const handleTopicToggle = (param: TopicParam, value: string) => {
+    track('filter_toggle', { filter: param, value, context: 'news' })
+    setActiveFilters(prev => ({ ...prev, topic: prev.topic?.value === value ? null : { param, value } }))
   }
 
   // Badge on the "Filters" toggle counts only what the toggle hides — the
@@ -570,15 +579,13 @@ export default function NewsFeedPage() {
                     {sortTopics([...filters.news_categories, ...(filters.speculative_tags || [])]).map(topic => {
                       const color = getTopicColor(topic)
                       const isSpecTag = filters.speculative_tags?.includes(topic)
-                      const isActive = isSpecTag
-                        ? activeFilters.speculative_tag === topic
-                        : activeFilters.news_category === topic
+                      const isActive = activeFilters.topic?.value === topic
                       return (
                         <button
                           key={topic}
                           className={`news-page-chip${isActive ? ' active' : ''}`}
                           style={!isActive ? { borderColor: color, color } : undefined}
-                          onClick={() => handleFilterToggle(isSpecTag ? 'speculative_tag' : 'news_category', topic)}
+                          onClick={() => handleTopicToggle(isSpecTag ? 'speculative_tag' : 'news_category', topic)}
                         >
                           {getNewsCategoryLabel(topic)}
                         </button>
@@ -643,7 +650,7 @@ export default function NewsFeedPage() {
       {error && (
         <div className="news-page-error">
           {error}
-          <button onClick={() => fetchPage(1)}>Retry</button>
+          <button onClick={retry}>Retry</button>
         </div>
       )}
 

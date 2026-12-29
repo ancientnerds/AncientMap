@@ -27,6 +27,8 @@ export default function LyraProfileModal({ onClose }: Props) {
   const { data: heartbeat } = useNewsData<{ status: 'online' | 'offline' | 'error' }>('/news/lyra-status')
   const channels = useNewsData<NewsChannel[]>('/news/channels', Array.isArray)
   const channelCount = stats?.total_channels ?? channels.data?.length ?? '—'
+  // Red says offline and green says online. An unread status is neither.
+  const statusKnown = heartbeat?.status === 'online' || heartbeat?.status === 'offline'
   const statusText = heartbeat?.status === 'online'
     ? 'Lyra is online — monitoring YouTube archaeology channels and extracting discoveries'
     : heartbeat?.status === 'offline' ? 'Lyra is offline — pipeline not currently running' : 'Lyra status unavailable'
@@ -131,7 +133,11 @@ export default function LyraProfileModal({ onClose }: Props) {
         </div>
       </div>
 
-      <span className={`lyra-poster-led${heartbeat?.status !== 'online' ? ' offline' : ''}`} title={statusText} />
+      <span
+        className={`lyra-poster-led${heartbeat?.status === 'offline' ? ' offline' : ''}`}
+        style={statusKnown ? undefined : { background: 'var(--text-dimmed)', boxShadow: 'none', animation: 'none' }}
+        title={statusText}
+      />
 
       {/* Three-column body */}
       <div className="lyra-poster-body">

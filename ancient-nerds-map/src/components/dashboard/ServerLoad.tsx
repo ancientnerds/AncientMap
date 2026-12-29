@@ -55,7 +55,9 @@ export function ServerLoad({ state }: { state: Loaded<ServerData> }) {
   const r = d?.report
   const now = r?.now
   const days = r?.days ?? []
-  const today = days[days.length - 1]
+  const lastDay = days[days.length - 1]
+  // A quiet sampler may have stopped days ago: then the newest day carries its date.
+  const peakDay = r?.silent && lastDay ? fmtDay(lastDay.day) : 'today'
   return (
     <Panel question="Is the server keeping up?" wide>
       <Status state={state} />
@@ -67,13 +69,13 @@ export function ServerLoad({ state }: { state: Loaded<ServerData> }) {
             <Tile
               label="CPU, last 5 min"
               value={pct(now.cpu)}
-              sub={`of ${now.cores ?? '?'} cores · peak today ${pct(today?.cpu_peak ?? null)}`}
+              sub={`of ${now.cores ?? '?'} cores · peak ${peakDay} ${pct(lastDay?.cpu_peak ?? null)}`}
               subCls={LEVEL_CLASS[r.levels.cpu]}
             />
             <Tile
               label="Memory in use"
               value={pct(now.mem_used)}
-              sub={`of ${now.mem_total_mb ? `${Math.round(now.mem_total_mb / 1024)} GB` : '?'} · peak today ${pct(today?.mem_peak ?? null)}`}
+              sub={`of ${now.mem_total_mb ? `${Math.round(now.mem_total_mb / 1024)} GB` : '?'} · peak ${peakDay} ${pct(lastDay?.mem_peak ?? null)}`}
               subCls={LEVEL_CLASS[r.levels.memory]}
             />
             <Tile

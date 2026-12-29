@@ -108,6 +108,17 @@ export function WebcamStreamOverlay({ item, onClose }: WebcamStreamOverlayProps)
   useEffect(() => {
     let cancelled = false
 
+    async function startPlayback(video: HTMLVideoElement) {
+      try {
+        await video.play()
+      } catch (reason) {
+        const { name } = reason as DOMException
+        // AbortError: a new load or a pause took over. The stream itself did not fail.
+        if (cancelled || name === 'AbortError') return
+        setError(name === 'NotAllowedError' ? 'Your browser blocked playback' : 'Stream playback failed')
+      }
+    }
+
     async function initStream() {
       try {
         const resp = await fetch(`${PROXY_BASE}/api/extract?url=${encodeURIComponent(pageUrl)}`)
@@ -135,7 +146,7 @@ export function WebcamStreamOverlay({ item, onClose }: WebcamStreamOverlayProps)
         if (!Hls.isSupported()) {
           if (videoRef.current?.canPlayType('application/vnd.apple.mpegurl')) {
             videoRef.current.src = streamUrl
-            videoRef.current.play().catch(() => {})
+            void startPlayback(videoRef.current)
             setLoading(false)
             return
           }
@@ -153,7 +164,7 @@ export function WebcamStreamOverlay({ item, onClose }: WebcamStreamOverlayProps)
 
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
           if (!cancelled && videoRef.current) {
-            videoRef.current.play().catch(() => {})
+            void startPlayback(videoRef.current)
             setLoading(false)
           }
         })

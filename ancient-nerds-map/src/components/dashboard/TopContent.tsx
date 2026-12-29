@@ -21,7 +21,8 @@ export function readablePath(path: string): string {
  *  country, and a search that found nothing says so. */
 export function item(row: ContentRow): BarItem {
   const label = row.label || '—'
-  const isPath = label.startsWith('/')
+  // Visitors type search terms with a slash too.
+  const isPath = row.event_name !== 'search' && label.startsWith('/')
   const shown = isPath ? readablePath(label) : label
   const people = row.visitors ?? row.n
   let hint: string | undefined

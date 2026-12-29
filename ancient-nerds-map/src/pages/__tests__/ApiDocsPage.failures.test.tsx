@@ -57,3 +57,23 @@ it('displays a rejection without leaving either button in the copied state', asy
   expect(host.querySelector('.api-copy-hint')?.textContent).toBe('Copy')
   expect(host.querySelector('.meta-copy-btn.copied')).toBeNull()
 })
+
+it('gives a second copy its own full confirmation time', async () => {
+  vi.useFakeTimers()
+  const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  try {
+    writeText.mockResolvedValue(undefined)
+    await copyBoth()
+    await wait(1400)
+    await copyBoth()
+    // The timers of the first copy end in here.
+    await wait(1400)
+    expect.soft(host.querySelector('.api-copy-hint')?.textContent).toBe('Copied!')
+    expect.soft(host.querySelector('.meta-copy-btn.copied')).not.toBeNull()
+    await wait(600)
+    expect(host.querySelector('.api-copy-hint')?.textContent).toBe('Copy')
+    expect(host.querySelector('.meta-copy-btn.copied')).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
+})

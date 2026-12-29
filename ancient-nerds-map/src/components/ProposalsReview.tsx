@@ -8,7 +8,7 @@
  * Founder-only: the API refuses without a founder token.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { filterReviews, type ReviewCase } from './radarQueue'
 import PageStatsBar from './layout/PageStatsBar'
 import { config } from '../config'
@@ -372,9 +372,11 @@ function ProposalCard({ p, all, canReview, onViewSite, onApprove, onMerge, onSam
   )
 }
 
-export default function ProposalsReview({ token, isFounder, onViewSite, onNavigateRadar }: {
+export default function ProposalsReview({ token, isFounder, radarVersion, onViewSite, onNavigateRadar }: {
   token: string | null
   isFounder: boolean
+  /** Rises with every radar decision, which can change the queue. */
+  radarVersion: number
   onViewSite: (s: SiteData) => void
   onNavigateRadar?: (id: string) => void
   columnCount: number
@@ -382,6 +384,9 @@ export default function ProposalsReview({ token, isFounder, onViewSite, onNaviga
   const [status, setStatus] = useState<ProposalStatus>('review')
   const [cases, setCases] = useState<ReviewCase[] | null>(null)
   const [selected, select] = useState('')
+  // The case on screen when an answer arrives, which can be another one than the decided case.
+  const shown = useRef(selected)
+  shown.current = selected
   const [search, setSearch] = useState('')
   const [limit, setLimit] = useState(50)
   const [detail, setDetail] = useState<Proposal>()
@@ -392,6 +397,8 @@ export default function ProposalsReview({ token, isFounder, onViewSite, onNaviga
   const matches = useMemo(() => cases ? filterReviews(cases, status, search) : [], [cases, status, search])
   const lookup = useMemo(() => new Map(cases?.map(c => [c.id, c])), [cases])
   const active = lookup.get(selected)
+  // A decision reloads the queue on screen. An open case keeps its form; the way back loads the queue.
+  const queueVersion = selected ? 0 : radarVersion + revision
 
   useEffect(() => {
     if (!token || !isFounder) return
@@ -415,12 +422,14 @@ export default function ProposalsReview({ token, isFounder, onViewSite, onNaviga
       .catch(e => { if (!request.signal.aborted) setError(e.message) })
       .finally(() => { if (!request.signal.aborted) setLoading(false) })
     return () => request.abort()
-  }, [selected, revision, token, isFounder, headers])
+  }, [selected, queueVersion, token, isFounder, headers])
 
   const post = async (path: string, body?: unknown, otherId?: string): Promise<string | null> => {
     if (!detail || detail.id !== selected) return 'Reload the case.'
     const query = new URLSearchParams({review_version: detail.review_version})
     if (otherId) query.set('other_version', lookup.get(otherId)?.review_version || '')
+    const fail = (message: string) => setError(shown.current === detail.id ? message : detail.name + ': ' + message)
+    const leave = () => { select(current => current === detail.id ? '' : current); refresh(i => i + 1) }
     try {
       const r = await fetch(config.api.baseUrl + '/proposals/' + path + '?' + query, {
         method: 'POST', headers: { ...headers(), 'Content-Type': 'application/json' },
@@ -429,15 +438,14 @@ export default function ProposalsReview({ token, isFounder, onViewSite, onNaviga
       if (!r.ok) {
         const d = await r.json().catch(() => ({}))
         const msg = String(d.detail?.message || d.detail || r.statusText)
-        setError(msg)
-        if (r.status === 409) { select(''); setDetail(undefined); refresh(i => i + 1) }
+        fail(msg)
+        if (r.status === 409) leave()
         return msg
       }
-      setError('')
-      select('')
-      setDetail(undefined)
+      if (shown.current === detail.id) setError('')
+      leave()
       return null
-    } catch { setError('Decision not confirmed. Reload before retrying.'); return 'Connection lost.' }
+    } catch { fail('Decision not confirmed. Reload before retrying.'); return 'Connection lost.' }
   }
   function open(c: ReviewCase) {
     setError('')

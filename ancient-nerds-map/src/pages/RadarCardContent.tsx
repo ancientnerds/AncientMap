@@ -187,10 +187,14 @@ function ScoreBreakdown({ item, reasoning }: { item: RadarCardData; reasoning?: 
   )
 }
 
+/** The site database files visitors' submissions under the community source. */
+export function siteSource(source: string) {
+  return source === 'user' ? 'ancient_nerds_community' : source
+}
+
 function DbSourceBadge({ source }: { source: string | null }) {
-  const key = source === 'user' ? 'ancient_nerds_community' : source
-  if (!key) return null
-  const cfg = SOURCE_CONFIG[key]
+  if (!source) return null
+  const cfg = SOURCE_CONFIG[siteSource(source)]
   if (!cfg) return null
   return (
     <span

@@ -20,7 +20,7 @@ interface Props {
 }
 
 export default function NewsFeedPanel({ onClose, onSiteHover, onSiteClick }: Props) {
-  const { items, page, hasMore, totalCount, loading, error, fetchPage, headlinesOnly, toggleHeadlines, sourceError } = useNewsFeed(20)
+  const { items, page, hasMore, totalCount, loading, error, fetchPage, retry, headlinesOnly, toggleHeadlines, sourceError } = useNewsFeed(20)
   const [showLyraProfile, setShowLyraProfile] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
 
@@ -106,7 +106,7 @@ export default function NewsFeedPanel({ onClose, onSiteHover, onSiteClick }: Pro
         {error && (
           <div className="news-feed-error">
             {error}
-            <button onClick={() => fetchPage(1)}>Retry</button>
+            <button onClick={retry}>Retry</button>
           </div>
         )}
 

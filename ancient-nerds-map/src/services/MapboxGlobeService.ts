@@ -32,12 +32,19 @@ export class MapboxGlobeService {
   private map: mapboxgl.Map | null = null
   private container: HTMLDivElement | null = null
   private currentStyle: MapboxTileType = 'dark'
+
+  // Style change: mapbox-gl keeps the old style on screen until the new JSON has
+  // arrived, then swaps in a new style object. That one takes no sources or layers
+  // before its own 'style.load'.
+  private drawnStyle: mapboxgl.Map['style']  // the object whose 'style.load' fired last
+  private drawnStyleUrl: string | null | undefined
+  private wantedStyleUrl = ''                // chosen last
+
   private isInitialized = false
   private isInteractive = false
   private isPrimaryMode = false
   private terrainExaggeration: number | null = null
   private currentSites: MapboxSiteData[] = []
-  private pendingSitesAfterStyleLoad: MapboxSiteData[] | null = null
   private currentDotSize: number = 6  // Default dot size (matches Three.js default)
 
   // Store current selection and measurements for restoration after style change
@@ -56,6 +63,7 @@ export class MapboxGlobeService {
     color: string
     snapped: boolean
   }> = []
+  private currentProximity: { center: [number, number]; radiusKm: number } | null = null
 
   // Store empire borders for restoration after style change
   private currentEmpireBorders: Array<{
@@ -104,10 +112,11 @@ export class MapboxGlobeService {
     mapboxgl.accessToken = MAPBOX.ACCESS_TOKEN
     this.container = container
     this.currentStyle = initialStyle
+    this.wantedStyleUrl = MapboxGlobeService.STYLES[initialStyle]
 
     this.map = new mapboxgl.Map({
       container: container,
-      style: MapboxGlobeService.STYLES[initialStyle],
+      style: this.wantedStyleUrl,
       projection: 'globe',
       zoom: 1.5,
       center: [0, 20],
@@ -128,6 +137,7 @@ export class MapboxGlobeService {
       let styleLoaded = false
       this.map!.once('style.load', () => { styleLoaded = true })
       this.map!.on('load', () => {
+        this.rememberDrawnStyle()
         this.setupFog()
         this.applyDarkTealTheme()
         this.setupEventListeners()
@@ -210,6 +220,40 @@ export class MapboxGlobeService {
         this.cameraMoveCallback()
       }
     })
+
+    // Layer listeners belong to the map and outlive a style change, so they are added
+    // here once and not with the layer.
+    // Click handler
+    this.map.on('click', 'sites-circles', (e) => {
+      if (e.features && e.features.length > 0 && this.siteClickCallback) {
+        const siteId = e.features[0].properties?.id
+        if (siteId) {
+          this.siteClickCallback(siteId)
+        }
+      }
+    })
+
+    // Hover handler for tooltips - reports siteId and cursor position
+    this.map.on('mousemove', 'sites-circles', (e) => {
+      if (this.map) this.map.getCanvas().style.cursor = 'pointer'
+      if (e.features && e.features.length > 0 && this.siteHoverCallback) {
+        const siteId = e.features[0].properties?.id
+        if (siteId) {
+          this.siteHoverCallback(siteId, e.point.x, e.point.y)
+        }
+      }
+    })
+
+    this.map.on('mouseleave', 'sites-circles', () => {
+      // Reset to base cursor (grab or crosshair depending on mode)
+      if (this.map) this.map.getCanvas().style.cursor = this.baseCursor
+      // Report null to clear tooltip
+      if (this.siteHoverCallback) {
+        this.siteHoverCallback(null, 0, 0)
+      }
+    })
+
+    this.map.on('style.load', () => this.restoreAfterStyleLoad())
   }
 
   // =========================================================================
@@ -517,59 +561,86 @@ export class MapboxGlobeService {
   }
 
   /**
-   * Load an arbitrary style URL (video recordings use satellite-streets for
+   * Load any mapbox:// style URL (video recordings use satellite-streets for
    * labels). Reported as 'satellite' so the app's style sync leaves it alone.
    */
   setStyleUrl(url: string): void {
     if (!this.map || !this.isInitialized) return
+    // Any other URL is changed by mapbox-gl and would never match drawnStyleUrl.
+    if (!url.startsWith('mapbox://')) throw new Error(`Not a mapbox:// style URL: ${url}`)
     this.currentStyle = 'satellite'
     this.loadStyle(url)
   }
 
   private loadStyle(url: string): void {
     if (!this.map) return
+    this.wantedStyleUrl = url
 
-    // Save current sites to restore after style change
-    if (this.currentSites.length > 0) {
-      this.pendingSitesAfterStyleLoad = [...this.currentSites]
+    const onScreen = this.canDraw()
+    // Switched back while the other style is still under way (restoreAfterStyleLoad
+    // follows up) or after its request failed. Asking for the drawn style makes
+    // mapbox-gl diff it, which drops our layers without a 'style.load'.
+    if (onScreen && url === this.drawnStyleUrl) return
+
+    // Without a diff the map drops a style that is still loading, so it cannot win.
+    // The cast: the typings demand two font options that the map fills in itself.
+    this.map.setStyle(url, { diff: onScreen } as Parameters<mapboxgl.Map['setStyle']>[1])
+  }
+
+  /**
+   * Which style has loaded, asked of the style itself: with several requests under
+   * way it need not be the one asked for last. Read now, because the next setStyle
+   * already writes its own URL into globalId.
+   */
+  private rememberDrawnStyle(): void {
+    this.drawnStyle = this.map?.style
+    this.drawnStyleUrl = this.drawnStyle?.globalId
+  }
+
+  /**
+   * Whether the map takes sources and layers now. While a new style is loading
+   * addSource throws: the set* methods then only store their data, and
+   * restoreAfterStyleLoad draws it.
+   */
+  private canDraw(): boolean {
+    return this.isInitialized && this.map?.style === this.drawnStyle
+  }
+
+  /** A new style starts empty: put fog, theme, terrain and the current layer data back. */
+  private restoreAfterStyleLoad(): void {
+    this.rememberDrawnStyle()
+    this.setupFog()
+    this.applyDarkTealTheme()
+    this.applyTerrain()
+
+    this.setSites(this.currentSites)
+
+    // Restore selection rings if we had any
+    if (this.currentSelectedSites.length > 0) {
+      this.setSelectedSites(this.currentSelectedSites)
     }
 
-    // Selection rings and measurements are already stored in currentSelectedSites/currentMeasurements
+    // Restore measurements if we had any
+    if (this.currentMeasurements.length > 0 || this.currentSinglePoints.length > 0) {
+      this.setMeasurementLines(this.currentMeasurements, this.currentSinglePoints)
+    }
 
-    this.map.setStyle(url)
+    // Restore the search radius if we had one
+    if (this.currentProximity) {
+      this.setProximityCircle(this.currentProximity.center, this.currentProximity.radiusKm)
+    }
 
-    // Restore fog, theme, sites, selection rings, and measurements after style loads
-    this.map.once('style.load', () => {
-      this.setupFog()
-      this.applyDarkTealTheme()
-      this.applyTerrain()
+    // Restore empire borders if we had any
+    if (this.currentEmpireBorders.length > 0) {
+      this.setEmpireBorders(this.currentEmpireBorders)
+    }
 
-      // Restore sites layer if we had one
-      if (this.pendingSitesAfterStyleLoad) {
-        this.addSitesLayerInternal(this.pendingSitesAfterStyleLoad)
-        this.pendingSitesAfterStyleLoad = null
-      }
+    // Restore geological layers if we had any
+    if (this.currentGeologicalLayers.length > 0) {
+      this.setGeologicalLayers(this.currentGeologicalLayers)
+    }
 
-      // Restore selection rings if we had any
-      if (this.currentSelectedSites.length > 0) {
-        this.setSelectedSites(this.currentSelectedSites)
-      }
-
-      // Restore measurements if we had any
-      if (this.currentMeasurements.length > 0 || this.currentSinglePoints.length > 0) {
-        this.setMeasurementLines(this.currentMeasurements, this.currentSinglePoints)
-      }
-
-      // Restore empire borders if we had any
-      if (this.currentEmpireBorders.length > 0) {
-        this.setEmpireBorders(this.currentEmpireBorders)
-      }
-
-      // Restore geological layers if we had any
-      if (this.currentGeologicalLayers.length > 0) {
-        this.setGeologicalLayers(this.currentGeologicalLayers)
-      }
-    })
+    if (this.wantedStyleUrl !== this.drawnStyleUrl) this.loadStyle(this.wantedStyleUrl)
   }
 
   getStyle(): MapboxTileType {
@@ -697,6 +768,7 @@ export class MapboxGlobeService {
     if (!this.map || !this.isInitialized) return
 
     this.currentSites = sites
+    if (!this.canDraw()) return
 
     // Check if source already exists - update in place to avoid flash
     const source = this.map.getSource('sites') as mapboxgl.GeoJSONSource
@@ -744,7 +816,7 @@ export class MapboxGlobeService {
     // Store for restoration after style change
     this.currentSelectedSites = [...sites]
 
-    if (!this.map || !this.isInitialized) return
+    if (!this.map || !this.canDraw()) return
 
     // Create GeoJSON for selection points
     const geojson: GeoJSON.FeatureCollection = {
@@ -832,10 +904,11 @@ export class MapboxGlobeService {
   getScaleBar(): { km: number; pixels: number } | null {
     if (!this.map || !this.isInitialized) return null
 
-    // Get center of the map
+    // Center of the map in CSS pixels, as unproject expects them (canvas.width counts
+    // device pixels and is off by the device pixel ratio)
     const canvas = this.map.getCanvas()
-    const centerX = canvas.width / 2
-    const centerY = canvas.height / 2
+    const centerX = canvas.clientWidth / 2
+    const centerY = canvas.clientHeight / 2
 
     // Test with 100 pixels horizontal distance from center
     const testPixels = 100
@@ -1010,36 +1083,6 @@ export class MapboxGlobeService {
         'circle-blur': 0  // Crisp edges, no stroke
       }
     })
-
-    // Click handler
-    this.map.on('click', 'sites-circles', (e) => {
-      if (e.features && e.features.length > 0 && this.siteClickCallback) {
-        const siteId = e.features[0].properties?.id
-        if (siteId) {
-          this.siteClickCallback(siteId)
-        }
-      }
-    })
-
-    // Hover handler for tooltips - reports siteId and cursor position
-    this.map.on('mousemove', 'sites-circles', (e) => {
-      if (this.map) this.map.getCanvas().style.cursor = 'pointer'
-      if (e.features && e.features.length > 0 && this.siteHoverCallback) {
-        const siteId = e.features[0].properties?.id
-        if (siteId) {
-          this.siteHoverCallback(siteId, e.point.x, e.point.y)
-        }
-      }
-    })
-
-    this.map.on('mouseleave', 'sites-circles', () => {
-      // Reset to base cursor (grab or crosshair depending on mode)
-      if (this.map) this.map.getCanvas().style.cursor = this.baseCursor
-      // Report null to clear tooltip
-      if (this.siteHoverCallback) {
-        this.siteHoverCallback(null, 0, 0)
-      }
-    })
   }
 
   // Legacy compatibility
@@ -1064,7 +1107,7 @@ export class MapboxGlobeService {
     // Store for restoration after style change
     this.currentEmpireBorders = empires.map(e => ({ ...e }))
 
-    if (!this.map || !this.isInitialized) return
+    if (!this.map || !this.canDraw()) return
 
     // Filter to visible empires with valid GeoJSON
     const visibleEmpires = empires.filter(e => e.visible && e.geojson?.features)
@@ -1176,7 +1219,7 @@ export class MapboxGlobeService {
   setGeologicalLayers(layers: Array<{ id: string; geojson: any; color: number }>): void {
     this.currentGeologicalLayers = layers.map(l => ({ ...l }))
 
-    if (!this.map || !this.isInitialized) return
+    if (!this.map || !this.canDraw()) return
 
     if (layers.length === 0) {
       this.clearGeologicalLayers()
@@ -1316,7 +1359,7 @@ export class MapboxGlobeService {
     this.currentMeasurements = measurements.map(m => ({ ...m }))
     this.currentSinglePoints = singlePoints ? singlePoints.map(p => ({ ...p })) : []
 
-    if (!this.map || !this.isInitialized) return
+    if (!this.map || !this.canDraw()) return
 
     // Remove existing layers and source
     if (this.map.getLayer('measurement-labels')) {
@@ -1552,7 +1595,10 @@ export class MapboxGlobeService {
    * Center is [lng, lat], radius is in kilometers
    */
   setProximityCircle(center: [number, number] | null, radiusKm: number = 100): void {
-    if (!this.map || !this.isInitialized) return
+    // Store for restoration after style change
+    this.currentProximity = center && { center, radiusKm }
+
+    if (!this.map || !this.canDraw()) return
 
     // Remove existing layers and source
     if (this.map.getLayer('proximity-circle-fill')) {
@@ -1643,6 +1689,8 @@ export class MapboxGlobeService {
    * Clear proximity circle overlay
    */
   clearProximityCircle(): void {
+    this.currentProximity = null
+
     if (!this.map) return
 
     if (this.map.getLayer('proximity-circle-fill')) {
@@ -1704,7 +1752,7 @@ export class MapboxGlobeService {
   }
 
   private applyTerrain(): void {
-    if (!this.map || !this.isInitialized) return
+    if (!this.map || !this.canDraw()) return
     if (this.terrainExaggeration === null) {
       this.map.setTerrain(null)
       return
@@ -1740,10 +1788,10 @@ export class MapboxGlobeService {
     this.mouseMoveCallback = null
     this.mouseLeaveCallback = null
     this.cameraMoveCallback = null
-    this.pendingSitesAfterStyleLoad = null
     this.currentSelectedSites = []
     this.currentMeasurements = []
     this.currentSinglePoints = []
+    this.currentProximity = null
     this.currentEmpireBorders = []
     document.body.classList.remove('mapbox-primary-mode')
 

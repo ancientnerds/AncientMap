@@ -22,7 +22,7 @@ import { createPortal } from 'react-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { config } from '../config'
-import type { LyraContextType, LyraMessage, SiteHighlight, NewsHighlight, ConversationSummary } from '../types/ai'
+import type { LyraChatRequest, LyraContextType, LyraMessage, SiteHighlight, NewsHighlight, ConversationSummary } from '../types/ai'
 import { getCategoryColor, getPeriodColor } from '../constants/colors'
 import { enrichLyraContent } from '../utils/lyraContentEnricher'
 import { formatRelativeDate } from '../utils/formatters'
@@ -33,6 +33,7 @@ import { MIN_API_QUERY } from '../hooks/useSiteSearch'
 import { fetchSiteDetail, useSiteLookup } from './lyra/useSiteLookup'
 import { readPreference, savePreference } from './lyra/preferences'
 import { copyText } from '../utils/copyText'
+import { useCopyConfirmation } from './news/useCopyConfirmation'
 import type { SiteData } from '../data/sites'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import SiteChip from './lyra/SiteChip'
@@ -40,7 +41,8 @@ import LyraWelcome from './lyra/LyraWelcome'
 import ThumbsFeedback from './feedback/ThumbsFeedback'
 import { questionBefore } from './lyra/answerQuestion'
 import PipelinePanel from './lyra/PipelinePanel'
-import { applyPipelineEvent } from '../types/pipeline'
+import { globeEmpireId } from './lyra/globeEmpire'
+import { applyPipelineEvent, formatMs, pipelineTotalMs } from '../types/pipeline'
 import type { PipelineEvent } from '../types/pipeline'
 import { navigateGlobeToCoords } from '../utils/globeNavigation'
 import { addDiscoveries, getDiscoveryCount } from '../utils/lyraDiscoveries'
@@ -76,14 +78,29 @@ function getToolIcon(s: string): string {
   return '\u2699\uFE0F '
 }
 
+/** The request in flight. It belongs to the chat it was asked in, which need not be the open one. */
+interface ChatRequest {
+  chatId: string
+  messages: LyraMessage[]
+  controller: AbortController
+}
+
+/** Why a chat got no answer. `retry` is the question to ask again, if asking again can help. */
+interface ChatFailure {
+  chatId: string
+  message: React.ReactNode
+  retry?: string
+}
+
 /* ---- Conversation persistence ---- */
 const STORAGE_KEY = 'lyra_conversations'
 const PIPELINE_KEY = 'lyra_pipeline_open'
 
-async function copyWithFeedback(button: HTMLButtonElement, value: string) {
-  if (!await copyText(value)) return
-  button.classList.add('copied')
-  setTimeout(() => button.classList.remove('copied'), 2000)
+function ChatCopyButton({ value, className, title, children }: {
+  value: string; className: string; title: string; children: React.ReactNode
+}) {
+  const { copied, run: copy } = useCopyConfirmation(copyText, 2000)
+  return <button className={className + (copied ? ' copied' : '')} title={title} onClick={() => copy(value)}>{children}</button>
 }
 
 interface StoredConversation {
@@ -151,13 +168,23 @@ function deleteConversation(id: string): boolean {
   }
 }
 
+/** A date that toISOString accepts. Any other one throws while the chat renders or saves. */
+const isDate = (value: string | number) => !Number.isNaN(new Date(value).getTime())
+
+function isStoredConversation(c: StoredConversation | null): c is StoredConversation {
+  return typeof c?.id === 'string' && typeof c.updatedAt === 'number' && isDate(c.updatedAt)
+    && Array.isArray(c.messages) && c.messages.every(m =>
+      (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string'
+      && typeof m.timestamp === 'string' && isDate(m.timestamp))
+}
+
 // An unreadable history must never be replaced with a new empty list.
 function loadAllStored(): StoredConversation[] | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw === null) return []
     const all = JSON.parse(raw)
-    if (Array.isArray(all) && all.every(c => typeof c?.id === 'string' && Array.isArray(c.messages))) return all
+    if (Array.isArray(all) && all.every(isStoredConversation)) return all
   } catch { /* Storage is blocked or unreadable. */ }
   return null
 }
@@ -174,7 +201,8 @@ function lyraUrlTransform(url: string): string {
 
 /* ---- Inline YouTube video embed (thumbnail → iframe) ---- */
 
-function LyraInlineVideo({ news, children }: { news: NewsHighlight; children?: React.ReactNode }) {
+/** `ts` is the moment the answer cites. The story in the preview can have another one. */
+function LyraInlineVideo({ news, ts, children }: { news: NewsHighlight; ts?: number; children?: React.ReactNode }) {
   const [expanded, setExpanded] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [showPreview, setShowPreview] = useState(false)
@@ -182,7 +210,6 @@ function LyraInlineVideo({ news, children }: { news: NewsHighlight; children?: R
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const videoId = news.video_id
-  const ts = news.timestamp_seconds
   const ytUrl = ts != null
     ? `https://www.youtube.com/watch?v=${videoId}&t=${ts}`
     : `https://www.youtube.com/watch?v=${videoId}`
@@ -319,8 +346,7 @@ export default function LyraChatModal({
   const [messages, setMessages] = useState<LyraMessage[]>([])
   const [input, setInput] = useState('')
   const [isStreaming, setIsStreaming] = useState(false)
-  const [error, setError] = useState<React.ReactNode | null>(null)
-  const [sidebarNews, setSidebarNews] = useState<NewsHighlight[]>([])
+  const [lastFailure, setFailure] = useState<ChatFailure | null>(null)
   const [selectedSite, setSelectedSite] = useState<SiteData | null>(null)
   const [showDossier, setShowDossier] = useState(false)
   const [conversationId, setConversationId] = useState<string>(() => crypto.randomUUID())
@@ -379,26 +405,19 @@ export default function LyraChatModal({
   const focusTrapRef = useFocusTrap(isOpen && mode === 'modal')
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
-  const abortRef = useRef<AbortController | null>(null)
-  const lastUserMsgRef = useRef<string>('')
-  // U1: Batch thinking token updates — accumulate in ref, flush every 100ms
-  // (prevents 50-100 re-renders/sec during Ollama streaming)
-  const thinkingBufferRef = useRef<{ content: string; timer: ReturnType<typeof setTimeout> | null; assistantId: string }>({ content: '', timer: null, assistantId: '' })
+  const requestRef = useRef<ChatRequest | null>(null)
+  const stopRequest = useCallback(() => requestRef.current?.controller.abort(), [])
+  // Set together with the state in showChat: a stream event can arrive before the next render.
+  const openChatRef = useRef(conversationId)
+  const failure = lastFailure?.chatId === conversationId ? lastFailure : null
   const [showScrollFab, setShowScrollFab] = useState(false)
   const [lyraStatus, setLyraStatus] = useState<string | null>(null)
   const userScrolledUpRef = useRef(false)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
 
-  // Cancel pending thinking updates on unmount.
-  useEffect(() => {
-    return () => {
-      if (thinkingBufferRef.current.timer) clearTimeout(thinkingBufferRef.current.timer)
-    }
-  }, [])
-
-  // Q3: Use ref for sidebarNews so mdComponents doesn't recreate on every SSE news event
-  const sidebarNewsRef = useRef(sidebarNews)
-  sidebarNewsRef.current = sidebarNews
+  // Q3: The stories behind the answers, as a ref so that mdComponents doesn't recreate on every SSE event
+  const messagesRef = useRef(messages)
+  messagesRef.current = messages
 
   // Custom react-markdown components for interactive content
   const mdComponents = useMemo(() => ({
@@ -460,11 +479,7 @@ export default function LyraChatModal({
               </svg>
               <span>{lat}, {lon}</span>
             </button>
-            <button
-              className="lyra-inline-coord-copy"
-              title="Copy coordinates"
-              onClick={e => copyWithFeedback(e.currentTarget, `${lat}, ${lon}`)}
-            >
+            <ChatCopyButton className="lyra-inline-coord-copy" title="Copy coordinates" value={`${lat}, ${lon}`}>
               <svg className="lyra-inline-coord-copy-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
@@ -472,7 +487,7 @@ export default function LyraChatModal({
               <svg className="lyra-inline-coord-check-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-            </button>
+            </ChatCopyButton>
           </span>
         )
       }
@@ -480,21 +495,23 @@ export default function LyraChatModal({
       if (href?.startsWith('lyra-video:')) {
         const parts = href.slice('lyra-video:'.length).split(':')
         const videoId = parts[0]
-        const timestamp = parseInt(parts[1] || '0', 10) || 0
-        // Look up by video_id — no index mismatch possible
-        const newsItem = sidebarNewsRef.current.find(n => n.video_id === videoId)
-          ?? { video_id: videoId, headline: '', channel: String(children) || '', timestamp_seconds: timestamp }
-        return <LyraInlineVideo news={newsItem}>{children}</LyraInlineVideo>
+        const cited = /^\d+$/.test(parts[1] ?? '') ? Number(parts[1]) : undefined
+        // One video can carry several stories. Prefer the one at the cited moment.
+        const stories = messagesRef.current.flatMap(m => m.news ?? []).filter(n => n.video_id === videoId)
+        const newsItem = stories.find(n => n.timestamp_seconds === cited) ?? stories[0]
+          ?? { video_id: videoId, headline: '', channel: String(children) || '', timestamp_seconds: cited }
+        return <LyraInlineVideo news={newsItem} ts={cited}>{children}</LyraInlineVideo>
       }
-      // Empire link: empire:POLITY_ID — clickable badge that opens empire popup
+      // Empire link: empire:POLITY_ID — clickable badge that opens the empire's popup on the globe
       if (href?.startsWith('empire:')) {
         const polityId = href.slice('empire:'.length)
-        if (!/^[a-z][a-z0-9_]+$/.test(polityId)) return <span>{children}</span>
+        const empireId = globeEmpireId(polityId)
+        if (!empireId || !onOpenEmpirePopup) return <span>{children}</span>
         return (
           <button
             className="lyra-empire-chip"
             title={`View ${polityId}`}
-            onClick={() => onOpenEmpirePopup?.(polityId)}
+            onClick={() => { onOpenEmpirePopup(empireId); onClose() }}
           >
             <svg className="lyra-empire-chip-icon" width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
               <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/>
@@ -524,7 +541,7 @@ export default function LyraChatModal({
         />
       )
     },
-  }), [onHighlightSites, onFlyToSite, onOpenSitePopup, onOpenEmpirePopup, onClose]) // sidebarNews accessed via ref — no re-render on news events
+  }), [onHighlightSites, onFlyToSite, onOpenSitePopup, onOpenEmpirePopup, onClose]) // messages accessed via ref — no re-render on news events
 
   // Auto-scroll: only if user hasn't scrolled up
   const lastMsg = messages[messages.length - 1]
@@ -605,9 +622,9 @@ export default function LyraChatModal({
     return () => {
       controller.abort()
       // The chat request also carries this token. Its reply belongs to this login.
-      abortRef.current?.abort()
+      stopRequest()
     }
-  }, [authToken])
+  }, [authToken, stopRequest])
 
 
   // Close on Escape: pipeline panel → search panel → stop streaming → close modal
@@ -618,7 +635,7 @@ export default function LyraChatModal({
         if (panel) {
           openPanel(null)
         } else if (isStreaming) {
-          abortRef.current?.abort()
+          stopRequest()
         } else if (mode === 'modal') {
           onClose()
         }
@@ -626,7 +643,7 @@ export default function LyraChatModal({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [isOpen, isStreaming, panel, openPanel, onClose, mode])
+  }, [isOpen, isStreaming, stopRequest, panel, openPanel, onClose, mode])
 
   const persistChat = useCallback((id: string, chat: LyraMessage[]) => {
     if (!chat.length) return
@@ -635,28 +652,32 @@ export default function LyraChatModal({
     if (saved) setConversations(listConversations())
   }, [])
 
+  const showChat = useCallback((id: string, chat: LyraMessage[]) => {
+    openChatRef.current = id
+    setConversationId(id)
+    setMessages(chat)
+    setViewingPipelineFor(null)
+    // A refused draft is no part of the chat, an unanswered question is.
+    setFailure(prev => prev?.retry ? prev : null)
+  }, [])
+
   const startNewChat = useCallback(() => {
     persistChat(conversationId, messages)
-    setConversationId(crypto.randomUUID())
-    setMessages([])
-    setSidebarNews([])
-    setError(null)
+    showChat(crypto.randomUUID(), [])
     setShowHistory(false)
-  }, [messages, conversationId, persistChat])
+  }, [messages, conversationId, persistChat, showChat])
 
   const loadChat = useCallback((id: string) => {
     persistChat(conversationId, messages)
-    const loaded = loadConversation(id)
+    // The stored copy of a chat that still waits for its answer ends where the reader left it.
+    const loaded = requestRef.current?.chatId === id ? requestRef.current.messages : loadConversation(id)
     if (!loaded) {
       setHistoryError(true)
       return
     }
-    setConversationId(id)
-    setMessages(loaded)
-    setSidebarNews([])
-    setError(null)
+    showChat(id, loaded)
     setShowHistory(false)
-  }, [messages, conversationId, persistChat])
+  }, [messages, conversationId, persistChat, showChat])
 
   const handleDeleteConversation = useCallback((id: string) => {
     if (!deleteConversation(id)) {
@@ -665,36 +686,37 @@ export default function LyraChatModal({
     }
     setHistoryError(false)
     setConversations(listConversations())
-    // If we deleted the current conversation, start fresh
-    if (id === conversationId) {
-      setConversationId(crypto.randomUUID())
-      setMessages([])
-      setSidebarNews([])
+    // An answer still on its way has no chat left to go to
+    if (requestRef.current?.chatId === id) {
+      stopRequest()
+      requestRef.current = null
+      setIsStreaming(false)
     }
-  }, [conversationId])
+    // If we deleted the current conversation, start fresh
+    if (id === conversationId) showChat(crypto.randomUUID(), [])
+  }, [conversationId, showChat, stopRequest])
 
   const sendMessage = useCallback(async (text?: string) => {
     const messageText = text || input.trim()
     if (!messageText || isStreaming) return
     if (!authToken) return
     if (Array.from(messageText).length > MESSAGE_LIMIT) {
-      lastUserMsgRef.current = ''
-      setError(`Please shorten your question to ${MESSAGE_LIMIT} characters or fewer.`)
+      setFailure({ chatId: conversationId, message: `Please shorten your question to ${MESSAGE_LIMIT} characters or fewer.` })
       return
     }
 
     // Check credits (unlimited users bypass)
     if (!isUnlimited && userCredits !== null && userCredits <= 0) {
-      setError(<>No credits remaining. Visit your <a href="/account.html" style={{ color: '#ff6b6b', textDecoration: 'underline' }}>Account page</a> for details.</>)
+      setFailure({
+        chatId: conversationId,
+        message: <>No credits remaining. Visit your <a href="/account.html" style={{ color: '#ff6b6b', textDecoration: 'underline' }}>Account page</a> for details.</>,
+      })
       return
     }
 
-    setError(null)
+    setFailure(null)
     setInput('')
-    lastUserMsgRef.current = messageText
     if (inputRef.current) inputRef.current.style.height = 'auto'
-    // Reset sidebar for new query
-    setSidebarNews([])
 
     // Add user message + assistant placeholder in one update (U2: avoid double re-render)
     const userMsg: LyraMessage = {
@@ -714,20 +736,33 @@ export default function LyraChatModal({
     if (messages.length === 0) {
       track('lyra_chat', { page: pageType(window.location.pathname), context: contextType ?? 'global' })
     }
-    setMessages(prev => [...prev, userMsg, assistantMsg])
+    const request: ChatRequest = {
+      chatId: conversationId,
+      messages: [...messages, userMsg, assistantMsg],
+      controller: new AbortController(),
+    }
+    requestRef.current = request
+    const isOpenChat = () => openChatRef.current === request.chatId
+    const showMessages = (chat: LyraMessage[]) => {
+      request.messages = chat
+      if (isOpenChat()) setMessages(chat)
+    }
+    const updateAnswer = (change: (m: LyraMessage) => LyraMessage) =>
+      showMessages(request.messages.map(m => m.id === assistantId ? change(m) : m))
+    showMessages(request.messages)
     setIsStreaming(true)
     setLyraStatus(null)
 
     // The panel choice is already reflected in state, including in private browsing.
     setViewingPipelineFor(null) // Switch to latest trace
 
-    // Build request
+    // Build request. The model's API refuses an empty turn, which an interrupted answer can leave.
     const history = messages
-      .filter(m => !m.isStreaming)
+      .filter(m => m.content)
       .slice(-10) // Q4: Match server-side cap (agent takes history[-10:])
       .map(m => ({ role: m.role, content: Array.from(m.content).slice(0, MESSAGE_LIMIT).join('') }))
 
-    const body = {
+    const body: LyraChatRequest = {
       message: messageText,
       context_type: contextType,
       context_id: contextId,
@@ -737,9 +772,19 @@ export default function LyraChatModal({
       web_search: webSearchEnabled,
     }
 
-    const controller = new AbortController()
-    abortRef.current = controller
+    // U1: Batch thinking token updates — accumulate, flush every 100ms
+    // (prevents 50-100 re-renders/sec during Ollama streaming)
+    let thinking = ''
+    let thinkingTimer: ReturnType<typeof setTimeout> | undefined
+    const flushThinking = () => {
+      clearTimeout(thinkingTimer)
+      thinkingTimer = undefined
+      const pending = thinking
+      thinking = ''
+      if (pending) updateAnswer(m => ({ ...m, thinking: (m.thinking || '') + pending }))
+    }
 
+    const { signal } = request.controller
     try {
       const response = await fetch(`${config.api.baseUrl}/lyra/chat`, {
         method: 'POST',
@@ -748,15 +793,15 @@ export default function LyraChatModal({
           'Authorization': `Bearer ${authToken}`,
         },
         body: JSON.stringify(body),
-        signal: controller.signal,
+        signal,
       })
 
-      controller.signal.throwIfAborted()
+      signal.throwIfAborted()
       if (!response.ok) {
         // Handle auth errors — reset auth state
         if (isAuthRejection(response.status)) {
           clearAuthToken(authToken)
-          setMessages([])
+          showMessages([])
           throw new Error('Session expired. Please re-authenticate.')
         }
         const err = await response.json().catch(() => ({ detail: 'Request failed' }))
@@ -779,7 +824,7 @@ export default function LyraChatModal({
 
       while (true) {
         const { done, value } = await reader.read()
-        controller.signal.throwIfAborted()
+        signal.throwIfAborted()
         if (done) break
 
         buffer += decoder.decode(value, { stream: true })
@@ -797,78 +842,26 @@ export default function LyraChatModal({
 
               if (type === 'thinking' && data.content) {
                 setLyraStatus('Thinking...')
-                // U1: Batch thinking tokens — accumulate in ref, flush every 100ms
-                const buf = thinkingBufferRef.current
-                buf.content += data.content
-                buf.assistantId = assistantId
-                if (!buf.timer) {
-                  buf.timer = setTimeout(() => {
-                    const pending = buf.content
-                    buf.content = ''
-                    buf.timer = null
-                    if (pending) {
-                      setMessages(prev => prev.map(m =>
-                        m.id === buf.assistantId
-                          ? { ...m, thinking: (m.thinking || '') + pending }
-                          : m
-                      ))
-                    }
-                  }, 100)
-                }
+                thinking += data.content
+                thinkingTimer ??= setTimeout(flushThinking, 100)
               } else if (type === 'diffusion' && data.content) {
                 setLyraStatus(null)
-                setMessages(prev => prev.map(m =>
-                  m.id === assistantId
-                    ? { ...m, content: data.content }
-                    : m
-                ))
+                updateAnswer(m => ({ ...m, content: data.content }))
               } else if (type === 'status' && data.content) {
                 // Pre-tool-call preamble: move streamed tokens to a status line
                 // and reset content so the real answer starts clean
-                setMessages(prev => prev.map(m =>
-                  m.id === assistantId
-                    ? { ...m, statusLines: [...(m.statusLines || []), data.content], content: '' }
-                    : m
-                ))
+                updateAnswer(m => ({ ...m, statusLines: [...(m.statusLines || []), data.content], content: '' }))
               } else if (type === 'sites' && data.sites) {
                 collectedSites = data.sites
                 const disc = addDiscoveries(data.sites.map((s: { id: string }) => s.id))
                 setTotalDiscoveries(disc?.total ?? null)
-                setMessages(prev => prev.map(m =>
-                  m.id === assistantId
-                    ? { ...m, sites: data.sites, discoveries: disc && disc.newCount > 0 ? disc : undefined }
-                    : m
-                ))
+                updateAnswer(m => ({ ...m, sites: data.sites, discoveries: disc && disc.newCount > 0 ? disc : undefined }))
               } else if (type === 'news' && data.news) {
-                // Merge & deduplicate by video_id+headline
-                setSidebarNews(prev => {
-                  const keys = new Set(prev.map(n => `${n.video_id}::${n.headline}`))
-                  const merged = [...prev]
-                  for (const n of data.news as NewsHighlight[]) {
-                    const key = `${n.video_id}::${n.headline}`
-                    if (!keys.has(key)) { merged.push(n); keys.add(key) }
-                  }
-                  return merged
-                })
-                setMessages(prev => prev.map(m =>
-                  m.id === assistantId
-                    ? { ...m, news: data.news }
-                    : m
-                ))
+                // Each event carries the whole list so far
+                updateAnswer(m => ({ ...m, news: data.news }))
               } else if (type === 'done') {
                 receivedDone = true
-                // U1: Flush any buffered thinking tokens before finalizing
-                const buf = thinkingBufferRef.current
-                if (buf.timer) { clearTimeout(buf.timer); buf.timer = null }
-                if (buf.content) {
-                  const pending = buf.content
-                  buf.content = ''
-                  setMessages(prev => prev.map(m =>
-                    m.id === assistantId
-                      ? { ...m, thinking: (m.thinking || '') + pending }
-                      : m
-                  ))
-                }
+                flushThinking()
                 const tokens = data.metadata?.tokens ?? undefined
                 const structuredOutput = data.metadata?.structured_output ?? undefined
                 // Update credits from done event (Discord auth only)
@@ -879,37 +872,27 @@ export default function LyraChatModal({
                 if (data.metadata?.chat_streak) {
                   setChatStreak(data.metadata.chat_streak)
                 }
-                setMessages(prev => {
-                  // New chat, loading history or deleting this thread can replace
-                  // the conversation before its final stream event arrives.
-                  if (!prev.some(m => m.id === assistantId)) return prev
-                  const updated = prev.map(m =>
-                    m.id === assistantId
-                      ? {
-                          ...m,
-                          isStreaming: false,
-                          tokens,
-                          structuredOutput,
-                          pipelineTrace: m.pipelineTrace
-                            ? { ...m.pipelineTrace, isLive: false }
-                            : undefined,
-                        }
-                      : m
-                  )
-                  persistChat(conversationId, updated)
-                  return updated
-                })
+                updateAnswer(m => ({
+                  ...m,
+                  isStreaming: false,
+                  tokens,
+                  structuredOutput,
+                  pipelineTrace: m.pipelineTrace
+                    ? { ...m.pipelineTrace, isLive: false }
+                    : undefined,
+                }))
+                // Saved to the chat that asked, whichever one is open by now
+                persistChat(request.chatId, request.messages)
               } else if (type === 'achievements' && data.achievements) {
                 notifyAchievements(data.achievements)
               } else if (type === 'pipeline' && data.stage) {
                 // Pipeline events — only update trace, no status narration
                 // (diffusion crystallizing effect IS the visual feedback)
                 const pEvent: PipelineEvent = { stage: data.stage, status: data.status, duration_ms: data.duration_ms ?? null, meta: data.meta ?? null }
-                setMessages(prev => prev.map(m => {
-                  if (m.id !== assistantId) return m
+                updateAnswer(m => {
                   const trace = m.pipelineTrace ?? { nodes: [], isLive: true }
                   return { ...m, pipelineTrace: { ...trace, nodes: applyPipelineEvent(trace.nodes, pEvent) } }
-                }))
+                })
               } else if (type === 'error') {
                 throw new Error(data.error || 'Stream error')
               }
@@ -921,47 +904,39 @@ export default function LyraChatModal({
         }
       }
 
-      // Stream ended without a done event — finalize the message so it doesn't hang
-      if (!receivedDone) {
-        setMessages(prev => prev.map(m =>
-          m.id === assistantId
-            ? { ...m, isStreaming: false, content: m.content || (m.statusLines?.length ? '' : '') }
-            : m
-        ))
-        if (!abortRef.current?.signal.aborted) {
-          setError('Response was interrupted. Try again.')
-        }
-      }
+      // Stream ended without a done event
+      if (!receivedDone) throw new Error('Response was interrupted. Try again.')
 
       // Highlight sites on globe
-      if (collectedSites.length > 0 && onHighlightSites) {
+      if (collectedSites.length > 0 && onHighlightSites && isOpenChat()) {
         onHighlightSites(collectedSites.map(s => s.id).filter(Boolean))
       }
 
     } catch (e) {
+      flushThinking()
+      if (requestRef.current !== request) return // Its chat was deleted.
       if ((e as Error).name === 'AbortError') {
-        setMessages(prev => prev.map(m =>
-          m.id === assistantId
-            ? { ...m, content: m.content + '\n\n*[Stopped]*', isStreaming: false }
-            : m
-        ))
+        updateAnswer(m => ({ ...m, content: m.content + '\n\n*[Stopped]*', isStreaming: false }))
       } else {
-        const errMsg = (e as Error).message || 'An error occurred'
-        setError(errMsg)
-        // Keep the message if it has content/thinking, otherwise remove it
-        setMessages(prev => {
-          const msg = prev.find(m => m.id === assistantId)
-          if (msg && (msg.content || msg.thinking)) {
-            return prev.map(m => m.id === assistantId ? { ...m, isStreaming: false } : m)
-          }
-          return prev.filter(m => m.id !== assistantId)
+        setFailure({
+          chatId: request.chatId,
+          message: (e as Error).message || 'An error occurred',
+          retry: messageText,
         })
+        // Keep the message if it has content/thinking, otherwise remove it
+        const partial = request.messages.find(m => m.id === assistantId)
+        if (partial?.content || partial?.thinking) updateAnswer(m => ({ ...m, isStreaming: false }))
+        else showMessages(request.messages.filter(m => m.id !== assistantId))
       }
+      // The open chat is saved when the reader leaves it. This one has been left already.
+      if (!isOpenChat()) persistChat(request.chatId, request.messages)
     } finally {
-      setIsStreaming(false)
-      abortRef.current = null
-      setLyraStatus(null)
-      setTimeout(() => inputRef.current?.focus(), 50)
+      if (requestRef.current === request) {
+        requestRef.current = null
+        setIsStreaming(false)
+        setLyraStatus(null)
+        setTimeout(() => inputRef.current?.focus(), 50)
+      }
     }
   }, [input, isStreaming, authToken, userCredits, isUnlimited, messages, contextType, contextId, contextYear, onHighlightSites, webSearchEnabled, conversationId, persistChat])
 
@@ -1027,7 +1002,7 @@ export default function LyraChatModal({
             </svg>
           </button>
           {isStreaming && (
-            <button className="lyra-chat-stop-btn" onClick={() => abortRef.current?.abort()}>
+            <button className="lyra-chat-stop-btn" onClick={stopRequest}>
               Stop
             </button>
           )}
@@ -1097,7 +1072,7 @@ export default function LyraChatModal({
           </svg>
         </button>
         {isStreaming && (
-          <button className="lyra-chat-stop-btn" onClick={() => abortRef.current?.abort()}>
+          <button className="lyra-chat-stop-btn" onClick={stopRequest}>
             Stop
           </button>
         )}
@@ -1286,11 +1261,7 @@ export default function LyraChatModal({
                                 </>
                               )}
                               {msg.role === 'assistant' && !msg.isStreaming && msg.content && (
-                                <button
-                                  className="lyra-chat-copy-btn"
-                                  title="Copy message"
-                                  onClick={e => copyWithFeedback(e.currentTarget, msg.content)}
-                                >
+                                <ChatCopyButton className="lyra-chat-copy-btn" title="Copy message" value={msg.content}>
                                   <svg className="lyra-copy-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                     <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
                                     <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
@@ -1298,7 +1269,7 @@ export default function LyraChatModal({
                                   <svg className="lyra-check-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                     <polyline points="20 6 9 17 4 12" />
                                   </svg>
-                                </button>
+                                </ChatCopyButton>
                               )}
                               {msg.role === 'assistant' && !msg.isStreaming && msg.structuredOutput && (
                                 <details className="lyra-structured-output">
@@ -1421,25 +1392,20 @@ export default function LyraChatModal({
                                     {(msg.tokens.voyage ?? 0) > 0 && ` · Embed: ${msg.tokens.voyage}`}
                                     {(msg.tokens.web_search_requests ?? 0) > 0 && ` · Web: ${msg.tokens.web_search_requests}`}
                                   </span>
-                                  {msg.pipelineTrace && (() => {
-                                    const totalMs = msg.pipelineTrace.nodes
-                                      .filter(n => n.stageId !== 'tool_call' && n.stageId !== 'done_credits' && n.duration_ms != null)
-                                      .reduce((s, n) => s + (n.duration_ms ?? 0), 0)
-                                    return (
-                                      <button
-                                        className="lp-msg-badge"
-                                        title="View pipeline trace"
-                                        onClick={() => { setViewingPipelineFor(msg.id); openPanel('pipeline') }}
-                                      >
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                          <circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="6" r="2.5" />
-                                          <circle cx="12" cy="18" r="2.5" />
-                                          <line x1="6" y1="8.5" x2="12" y2="15.5" /><line x1="18" y1="8.5" x2="12" y2="15.5" />
-                                        </svg>
-                                        {totalMs < 1000 ? `${totalMs}ms` : `${(totalMs / 1000).toFixed(1)}s`}
-                                      </button>
-                                    )
-                                  })()}
+                                  {msg.pipelineTrace && (
+                                    <button
+                                      className="lp-msg-badge"
+                                      title="View pipeline trace"
+                                      onClick={() => { setViewingPipelineFor(msg.id); openPanel('pipeline') }}
+                                    >
+                                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                        <circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="6" r="2.5" />
+                                        <circle cx="12" cy="18" r="2.5" />
+                                        <line x1="6" y1="8.5" x2="12" y2="15.5" /><line x1="18" y1="8.5" x2="12" y2="15.5" />
+                                      </svg>
+                                      {formatMs(pipelineTotalMs(msg.pipelineTrace.nodes))}
+                                    </button>
+                                  )}
                                 </div>
                               )}
                               {msg.role === 'assistant' && !msg.isStreaming && msg.content && (
@@ -1482,7 +1448,7 @@ export default function LyraChatModal({
                 </button>
                 {isStreaming && (
                   <div className="lyra-chat-inline-stop">
-                    <button onClick={() => abortRef.current?.abort()}>
+                    <button onClick={stopRequest}>
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
                         <rect x="4" y="4" width="16" height="16" rx="2" />
                       </svg>
@@ -1567,7 +1533,7 @@ export default function LyraChatModal({
                 return (
                   <PipelinePanel
                     trace={activePipelineMsg?.pipelineTrace ?? null}
-                    isLive={isStreaming && viewingPipelineFor === null}
+                    isLive={!!lastMsg?.isStreaming && viewingPipelineFor === null}
                     onClose={() => openPanel(null)}
                   />
                 )
@@ -1582,16 +1548,16 @@ export default function LyraChatModal({
             )}
 
             {/* Error */}
-            {error && (
+            {failure && (
               <div className="lyra-chat-error" role="alert">
-                <span>{error}</span>
+                <span>{failure.message}</span>
                 <div className="lyra-chat-error-actions">
-                  {lastUserMsgRef.current && (
-                    <button className="lyra-chat-retry-btn" onClick={() => { setError(null); sendMessage(lastUserMsgRef.current) }}>
+                  {failure.retry && (
+                    <button className="lyra-chat-retry-btn" onClick={() => sendMessage(failure.retry)}>
                       Retry
                     </button>
                   )}
-                  <button onClick={() => setError(null)}>Dismiss</button>
+                  <button onClick={() => setFailure(null)}>Dismiss</button>
                 </div>
               </div>
             )}

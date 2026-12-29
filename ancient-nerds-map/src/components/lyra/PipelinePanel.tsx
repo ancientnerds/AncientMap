@@ -16,7 +16,7 @@
 
 import { useMemo, useRef, useEffect, useState } from 'react'
 import type { PipelineTrace, PipelineNodeInstance, PipelineNodeStatus, ToolDef } from '../../types/pipeline'
-import { TOOL_REGISTRY } from '../../types/pipeline'
+import { formatMs, pipelineTotalMs, TOOL_REGISTRY } from '../../types/pipeline'
 
 interface PipelinePanelProps {
   trace: PipelineTrace | null
@@ -39,12 +39,6 @@ function statusIcon(status: PipelineNodeStatus): string {
 
 function statusClass(status: PipelineNodeStatus): string {
   return `lp-st-${status}`
-}
-
-function formatMs(ms: number | null): string {
-  if (ms === null) return ''
-  if (ms < 1000) return `${ms}ms`
-  return `${(ms / 1000).toFixed(1)}s`
 }
 
 function activeElapsed(node: PipelineNodeInstance): string {
@@ -205,13 +199,7 @@ export default function PipelinePanel({ trace, isLive, onClose }: PipelinePanelP
   const sourceViews = useMemo(() => buildSourceViews(nodes), [nodes])
 
   // Compute totals
-  const totalMs = useMemo(() => {
-    const durations = nodes.filter(n =>
-      n.stageId !== 'tool_call' && n.stageId !== 'done_credits' && n.stageId !== 'pipeline_init' && n.duration_ms != null
-    )
-    if (durations.length === 0) return null
-    return durations.reduce((sum, n) => sum + (n.duration_ms ?? 0), 0)
-  }, [nodes])
+  const totalMs = useMemo(() => pipelineTotalMs(nodes), [nodes])
 
   const totalTokens = doneNode?.meta?.total_tokens as number | undefined
   const totalToolCalls = rounds.reduce((sum, r) => sum + r.tools.length, 0)

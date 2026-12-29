@@ -149,6 +149,35 @@ it.each(['.popup-title-row .title-action-btn', '.gallery-expanded-header .title-
   },
 )
 
+it.each([
+  ['.hero-share-btn', () => get('.hero-share-btn').classList.contains('active')],
+  ['[title="Share Google Maps"], [title="Copied!"]', () => document.querySelector('[title="Copied!"]') !== null],
+])('confirms the newest shared link alone on %s and names a refusal', async (button, copied) => {
+  const writeText = vi.fn(async () => {})
+  await show()
+  vi.stubGlobal('navigator', { clipboard: { writeText } })
+  vi.stubGlobal('alert', vi.fn())
+  vi.useFakeTimers()
+  try {
+    const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+    await click(button)
+    await wait(1500)
+    await click(button)
+    // The timer of the first copy ends in here.
+    await wait(1999)
+    expect(copied()).toBe(true)
+    await wait(1)
+    expect(copied()).toBe(false)
+    await click(button)
+    writeText.mockRejectedValueOnce(new Error('Denied'))
+    await click(button)
+    expect(copied()).toBe(false)
+    expect(alert).toHaveBeenCalledExactlyOnceWith('Could not copy the link: Denied')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('edits and saves the selected source and keeps the edit on return', async () => {
   const onSiteUpdate = vi.fn()
   await show({ onSiteUpdate })

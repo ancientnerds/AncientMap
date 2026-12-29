@@ -16,6 +16,7 @@ import CommunityCta from '../components/layout/CommunityCta'
 import PageHeader from '../components/layout/PageHeader'
 import StoryArticle from '../components/news/StoryArticle'
 import { PageOpen } from '../components/analytics/PageOpen'
+import { storyPath } from '../seo/meta'
 import { useRoute } from '../seo/RouteContext'
 
 import '../styles/story-page.css'
@@ -29,14 +30,12 @@ export default function StoryPage() {
 
   return (
     <div className="story-page">
-      {/* Der Lesezugriff, nicht der Klick aus dem Feed - siehe PageOpen.
-          StoryRoute traegt keine Slug-Spalte (der Slug ist story_slug(headline,
-          id) und entsteht in Python), deshalb gruppiert die Headline. Die
-          Karten-Klicks senden den Pfad, das Panel versteht beides
-          (components/dashboard/TopContent.tsx readablePath). */}
+      {/* A read page, not a click in the feed, see PageOpen. The key is the path
+          the cards send (NewsCard.storyHrefFor), so the dashboard counts one
+          story once and links it (components/dashboard/TopContent.tsx). */}
       <PageOpen
         event="story_open"
-        story={story.headline}
+        story={storyPath(story.headline, story.id)}
         method="landing"
         context="story"
       />

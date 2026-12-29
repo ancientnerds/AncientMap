@@ -108,8 +108,9 @@ export function Attention({
       {!incomplete && lines.length === 0 && <p className="dash-empty">Nothing needs attention.</p>}
       {lines.length > 0 && (
         <ul className="dash-attention">
+          {/* One dead link has a problem per referrer, so only the text tells its lines apart. */}
           {lines.map(l => (
-            <li key={l.key} className={`dash-attention-item dash-attention-item--${l.tone}`}>
+            <li key={`${l.key}:${l.text}`} className={`dash-attention-item dash-attention-item--${l.tone}`}>
               {l.text}
             </li>
           ))}

@@ -27,6 +27,11 @@ export function positionLine(now: number | null, before: number | null): { text:
   }
 }
 
+/** The API shortens the addresses of the main host to a path and keeps every other one whole. */
+function pageHref(page: string): string {
+  return page.startsWith('/') ? SITE + page : page
+}
+
 function rowHint(r: SearchRow): string {
   return `${fmtInt(r.impressions)} shown · pos ${r.position.toFixed(1)}`
 }
@@ -129,7 +134,7 @@ export function SearchGoogle({ state }: { state: Loaded<SearchData> }) {
             <div>
               <h3>Pages that got the clicks</h3>
               <BarList
-                items={d.pages.map((p): BarItem => ({ key: `p:${p.path}`, label: p.path, value: p.clicks, hint: rowHint(p), href: `${SITE}${p.path}`, path: true }))}
+                items={d.pages.map((p): BarItem => ({ key: `p:${p.path}`, label: p.path, value: p.clicks, hint: rowHint(p), href: pageHref(p.path), path: true }))}
                 empty="No page got a click in these 28 days."
               />
             </div>

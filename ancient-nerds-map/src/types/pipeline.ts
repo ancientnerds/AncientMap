@@ -67,6 +67,25 @@ export const PIPELINE_STAGES: PipelineNodeDef[] = [
   { id: 'fact_check', label: 'Fact Check', sublabel: 'Citation verification' },
 ]
 
+/** Elapsed time of a trace. Stages of one parallelGroup ran at the same time and count
+ *  once. A tool call runs inside its round. Null while no stage has taken any time. */
+export function pipelineTotalMs(nodes: PipelineNodeInstance[]): number | null {
+  const spans = new Map<string, number>()
+  for (const node of nodes) {
+    const stage = PIPELINE_STAGES.find(s => s.id === node.stageId)
+    if (!node.duration_ms || stage?.parentId) continue
+    const span = stage?.parallelGroup ?? node.instanceId
+    spans.set(span, Math.max(spans.get(span) ?? 0, node.duration_ms))
+  }
+  return spans.size ? [...spans.values()].reduce((sum, ms) => sum + ms, 0) : null
+}
+
+export function formatMs(ms: number | null): string {
+  if (ms === null) return ''
+  if (ms < 1000) return `${ms}ms`
+  return `${(ms / 1000).toFixed(1)}s`
+}
+
 export interface ToolDef {
   name: string
   label: string
@@ -83,7 +102,6 @@ export const TOOL_REGISTRY: ToolDef[] = [
   { name: 'get_site_images',  label: 'get_site_images',  backend: 'PostgreSQL' },
   // Qdrant tools
   { name: 'vector_search',       label: 'vector_search',       backend: 'Qdrant' },
-  { name: 'search_transcripts',  label: 'search_transcripts',  backend: 'Qdrant' },
   { name: 'search_articles',     label: 'search_articles',     backend: 'Qdrant' },
   { name: 'search_empires',      label: 'search_empires',      backend: 'Qdrant' },
   // Seshat tools

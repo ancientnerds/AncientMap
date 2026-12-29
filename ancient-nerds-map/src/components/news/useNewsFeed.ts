@@ -4,7 +4,7 @@ import { DataStore } from '../../data/DataStore'
 import { readPreference, savePreference } from '../lyra/preferences'
 import type { NewsFeedResponse } from '../../types/news'
 
-type FeedRequest = { state: 'loading' | 'ready' } | { state: 'failed'; message: string }
+type FeedRequest = { state: 'loading' | 'ready' } | { state: 'failed'; page: number; message: string }
 
 const HEADLINES_KEY = 'stories_headlines_only'
 
@@ -49,7 +49,7 @@ export function useNewsFeed(pageSize: number, filters = '') {
       setRequest({ state: 'ready' })
       return true
     } catch (e) {
-      if (!signal.aborted) setRequest({ state: 'failed', message: e instanceof Error ? e.message : 'Failed to load stories' })
+      if (!signal.aborted) setRequest({ state: 'failed', page: pageNum, message: e instanceof Error ? e.message : 'Failed to load stories' })
       return false
     }
   }, [pageSize, filters])
@@ -60,6 +60,9 @@ export function useNewsFeed(pageSize: number, filters = '') {
     return () => active.current?.abort()
   }, [fetchPage])
 
+  /** Asks for the page that failed. The first page would drop the stories loaded after it. */
+  const retry = () => { if (request.state === 'failed') void fetchPage(request.page) }
+
   const toggleHeadlines = () => {
     savePreference(HEADLINES_KEY, !headlinesOnly)
     setHeadlinesOnly(!headlinesOnly)
@@ -68,6 +71,6 @@ export function useNewsFeed(pageSize: number, filters = '') {
   return {
     items: data?.items ?? [], page: data?.page, hasMore: data?.has_more, totalCount: data?.total_count,
     loading: request.state === 'loading', error: request.state === 'failed' ? request.message : null,
-    fetchPage, headlinesOnly, toggleHeadlines, sourceError,
+    fetchPage, retry, headlinesOnly, toggleHeadlines, sourceError,
   }
 }

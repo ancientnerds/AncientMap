@@ -5,11 +5,12 @@
  * Map zooms to fit empire bounds with 10% buffer
  */
 
-import { useEffect, useRef, useCallback } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import { MAPBOX } from '../config/mapboxConstants'
 import { getEmpireById } from '../config/empireData'
+import { fetchGlobeJson } from '../hooks/globe/globeData'
 import { applyDarkTealTheme, setupDarkFog, hexToRgba } from '../utils/mapboxTheme'
 
 interface EmpireMinimapProps {
@@ -18,80 +19,21 @@ interface EmpireMinimapProps {
   empireColor: number // hex color as number (e.g., 0xFF7777) - same as globe
 }
 
+/** What could not be loaded. The notice covers the map, which has nothing true to show then. */
+const FAILURE_NOTICE = {
+  map: 'Map unavailable',
+  boundaries: 'Boundaries unavailable',
+}
+
 export default function EmpireMinimap({ empireId, year, empireColor }: EmpireMinimapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const mapRef = useRef<mapboxgl.Map | null>(null)
-  const loadingRef = useRef(false)
-  const currentYearRef = useRef<number | null>(null)
+  // Set once the map has loaded, so the effects below start with the current year and color
+  const [map, setMap] = useState<mapboxgl.Map | null>(null)
+  const [failure, setFailure] = useState<keyof typeof FAILURE_NOTICE | null>(MAPBOX.ACCESS_TOKEN ? null : 'map')
 
   // Get empire file path from config (same source as globe)
   const empire = getEmpireById(empireId)
   const empireFile = empire?.file
-
-  /**
-   * Load empire GeoJSON boundaries and display on map
-   * Uses same data source as the 3D globe: /data/historical/{empire}/{year}.geojson
-   */
-  const loadBoundaries = useCallback(async (map: mapboxgl.Map, file: string, yearToLoad: number) => {
-    // Prevent concurrent loads
-    if (loadingRef.current) return
-    if (currentYearRef.current === yearToLoad) return
-
-    loadingRef.current = true
-    currentYearRef.current = yearToLoad
-
-    try {
-      // Same GeoJSON path as empireRenderer.ts
-      const response = await fetch(`/data/historical/${file}/${yearToLoad}.geojson`)
-      if (!response.ok) {
-        console.warn(`[EmpireMinimap] Failed to load ${file}/${yearToLoad}.geojson`)
-        return
-      }
-      const geojson = await response.json()
-
-      // Update or create source
-      const source = map.getSource('empire-boundaries') as mapboxgl.GeoJSONSource
-      if (source) {
-        source.setData(geojson)
-      } else {
-        // First load - create source and layers
-        map.addSource('empire-boundaries', {
-          type: 'geojson',
-          data: geojson
-        })
-
-        // Fill layer - semi-transparent (same 15% opacity as globe fill)
-        map.addLayer({
-          id: 'empire-fill',
-          type: 'fill',
-          source: 'empire-boundaries',
-          paint: {
-            'fill-color': hexToRgba(empireColor, 0.15),
-            'fill-opacity': 1
-          }
-        })
-
-        // Border layer - solid color (same 90% opacity as globe border)
-        map.addLayer({
-          id: 'empire-border',
-          type: 'line',
-          source: 'empire-boundaries',
-          paint: {
-            'line-color': hexToRgba(empireColor, 0.9),
-            'line-width': 2
-          }
-        })
-      }
-
-      // Fit map to empire bounds
-      fitMapToBounds(map, geojson)
-
-    } catch (error) {
-      console.warn('[EmpireMinimap] Error loading boundaries:', error)
-    } finally {
-      loadingRef.current = false
-    }
-  }, [empireColor])
 
   /**
    * Calculate bounding box from GeoJSON and fit map to it with 10% buffer
@@ -165,12 +107,33 @@ export default function EmpireMinimap({ empireId, year, empireColor }: EmpireMin
       setupDarkFog(map)
       applyDarkTealTheme(map)
 
-      mapRef.current = map
+      map.addSource('empire-boundaries', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] }
+      })
+      map.addLayer({
+        id: 'empire-fill',
+        type: 'fill',
+        source: 'empire-boundaries',
+        paint: { 'fill-opacity': 1 }
+      })
+      map.addLayer({
+        id: 'empire-border',
+        type: 'line',
+        source: 'empire-boundaries',
+        paint: { 'line-width': 2 }
+      })
 
-      // Load initial boundaries
-      if (empireFile) {
-        loadBoundaries(map, empireFile, year)
-      }
+      setMap(map)
+    })
+
+    // Same rule as MapboxGlobeService.initialize: before 'style.load', an error
+    // without `sourceId` is the style itself, and the map will never load.
+    let styleLoaded = false
+    map.once('style.load', () => { styleLoaded = true })
+    map.on('error', (e: mapboxgl.ErrorEvent) => {
+      console.error('[EmpireMinimap] Map error:', e)
+      if (!styleLoaded && !('sourceId' in e)) setFailure('map')
     })
 
     // Enable scroll zoom for user interaction
@@ -188,36 +151,50 @@ export default function EmpireMinimap({ empireId, year, empireColor }: EmpireMin
 
     return () => {
       resizeObserver.disconnect()
-      mapRef.current = null
+      setMap(null)
       map.remove()
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Update boundaries when year changes (slider interaction)
+  // Load the boundaries of the current empire and year (same files as the 3D globe).
+  // The next request or closing the popup aborts this one, so only the latest answer is drawn.
   useEffect(() => {
-    const map = mapRef.current
     if (!map || !empireFile) return
-    if (!map.isStyleLoaded()) return
+    const controller = new AbortController()
+    const { signal } = controller
+    setFailure(null)
 
-    loadBoundaries(map, empireFile, year)
-  }, [year, empireFile, loadBoundaries])
+    const loadBoundaries = async () => {
+      try {
+        const geojson = await fetchGlobeJson<GeoJSON.FeatureCollection>(`/data/historical/${empireFile}/${year}.geojson`, signal)
+        if (signal.aborted) return
+        if (!Array.isArray(geojson.features) || !geojson.features.length) {
+          throw new Error('Empire boundaries have no features')
+        }
+        map.getSource<mapboxgl.GeoJSONSource>('empire-boundaries')!.setData(geojson)
+        fitMapToBounds(map, geojson)
+      } catch (error) {
+        if (signal.aborted) return
+        console.warn(`[EmpireMinimap] Failed to load ${empireFile}/${year}.geojson:`, error)
+        setFailure('boundaries')
+      }
+    }
+    loadBoundaries()
 
-  // Update colors if empire color changes
+    return () => controller.abort()
+  }, [map, empireFile, year])
+
+  // Paint the layers in the empire's color (15% fill and 90% border, same as globe)
   useEffect(() => {
-    const map = mapRef.current
-    if (!map || !map.isStyleLoaded()) return
-
-    if (map.getLayer('empire-fill')) {
-      map.setPaintProperty('empire-fill', 'fill-color', hexToRgba(empireColor, 0.15))
-    }
-    if (map.getLayer('empire-border')) {
-      map.setPaintProperty('empire-border', 'line-color', hexToRgba(empireColor, 0.9))
-    }
-  }, [empireColor])
+    if (!map) return
+    map.setPaintProperty('empire-fill', 'fill-color', hexToRgba(empireColor, 0.15))
+    map.setPaintProperty('empire-border', 'line-color', hexToRgba(empireColor, 0.9))
+  }, [map, empireColor])
 
   return (
     <div className="empire-minimap-container">
       <div ref={containerRef} className="empire-minimap" />
+      {failure && <div className="map-no-data" role="alert">{FAILURE_NOTICE[failure]}</div>}
     </div>
   )
 }

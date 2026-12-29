@@ -6,8 +6,9 @@ import { RadarEvidence } from './RadarEvidence'
 import { useOffline } from '../../contexts/OfflineContext'
 import { useBrowserAuthToken } from '../../hooks/useLocalBookmarks'
 import { reportAchievementEvent } from '../../utils/cardApi'
-import { shareOrCopy } from '../../utils/share'
+import { sharePublication } from '../news/sharePublication'
 import { copyText } from '../../utils/copyText'
+import { useCopyConfirmation } from '../news/useCopyConfirmation'
 import { pageType, track } from '../../analytics'
 import { sitePath } from '../../seo/meta'
 
@@ -21,44 +22,32 @@ interface WikipediaSummary {
   thumbnail?: string
 }
 
-async function getEmpireWikipediaSummary(empireName: string): Promise<WikipediaSummary | null> {
-  try {
-    const normalizedTitle = empireName.replace(/ /g, '_')
-    const response = await fetch(
-      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(normalizedTitle)}`,
-      { headers: { 'Accept': 'application/json' } }
-    )
-    if (!response.ok) {
-      // Try with "Empire" suffix
-      if (!empireName.toLowerCase().includes('empire')) {
-        const fallbackResponse = await fetch(
-          `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(empireName + '_Empire')}`,
-          { headers: { 'Accept': 'application/json' } }
-        )
-        if (fallbackResponse.ok) {
-          const data = await fallbackResponse.json()
-          if (data.extract) {
-            return {
-              extract: data.extract,
-              thumbnail: data.thumbnail?.source,
-              url: data.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${empireName}_Empire`
-            }
-          }
-        }
-      }
-      return null
-    }
-    const data = await response.json()
-    if (!data.extract || data.type === 'disambiguation') return null
-    return {
-      extract: data.extract,
-      thumbnail: data.thumbnail?.source,
-      url: data.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${normalizedTitle}`
-    }
-  } catch {
-    return null
-  }
+// Only a 404 says that Wikipedia has no such article. Every other failure is thrown.
+async function fetchWikipediaArticle(title: string) {
+  const response = await fetch(
+    `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
+    { headers: { 'Accept': 'application/json' } }
+  )
+  if (response.status === 404) return null
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  const data = await response.json()
+  return { ...data, url: data.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${title}` }
 }
+
+async function getEmpireWikipediaSummary(empireName: string): Promise<WikipediaSummary | null> {
+  const title = empireName.replace(/ /g, '_')
+  let article = await fetchWikipediaArticle(title)
+  // Try with "Empire" suffix
+  if (!article && !empireName.toLowerCase().includes('empire')) {
+    article = await fetchWikipediaArticle(`${title}_Empire`)
+  }
+  if (!article?.extract || article.type === 'disambiguation') return null
+  return { extract: article.extract, thumbnail: article.thumbnail?.source, url: article.url }
+}
+
+type WikipediaLookup =
+  | { state: 'loading' | 'failed' }
+  | { state: 'ready'; summary: WikipediaSummary | null }
 
 // Seshat data service
 import { getSeshatDataForEmpire, getWikipediaUrl, getSeshatPolityName } from '../../services/seshatService'
@@ -135,26 +124,6 @@ interface PopupRecordProps extends SitePopupProps {
 
 const CONFIRMATION_MS = 2000
 
-function useCopyConfirmation() {
-  const [copied, setCopied] = useState(false)
-  const latest = useRef(0)
-  const reset = useRef<ReturnType<typeof setTimeout>>()
-  useEffect(() => () => {
-    latest.current++
-    clearTimeout(reset.current)
-  }, [])
-
-  const copy = async (value: string) => {
-    const request = ++latest.current
-    clearTimeout(reset.current)
-    setCopied(false)
-    if (!await copyText(value) || request !== latest.current) return
-    setCopied(true)
-    reset.current = setTimeout(() => setCopied(false), CONFIRMATION_MS)
-  }
-  return { copy, copied }
-}
-
 function PopupRecord({
   site,
   baseSite,
@@ -202,8 +171,8 @@ function PopupRecord({
   const isEmpireMode = !!empire
 
   // Wikipedia summary for empire description
-  const [wikiSummary, setWikiSummary] = useState<WikipediaSummary | null>(null)
-  const [wikiLoading, setWikiLoading] = useState(false)
+  const [wiki, setWiki] = useState<WikipediaLookup>({ state: 'loading' })
+  const wikiSummary = wiki.state === 'ready' ? wiki.summary : null
 
   // Active Seshat tab for empire mode
   const [activeSeshatTab, setActiveSeshatTab] = useState<EmpireSeshatTab>('overview')
@@ -226,21 +195,25 @@ function PopupRecord({
 
   // A new period owns its summary, including when Wikipedia has no entry.
   useEffect(() => {
-    setWikiSummary(null)
-    if (!empire || isOffline) {
-      setWikiLoading(false)
+    if (!empire) return
+    if (isOffline) {
+      setWiki({ state: 'failed' })
       return
     }
     let current = true
-    setWikiLoading(true)
+    setWiki({ state: 'loading' })
     const searchName = currentPeriodName || empire.name
     getEmpireWikipediaSummary(searchName)
       .then(summary => {
         if (current && !summary && searchName !== empire.name) return getEmpireWikipediaSummary(empire.name)
         return summary
       })
-      .then(summary => { if (current) setWikiSummary(summary) })
-      .finally(() => { if (current) setWikiLoading(false) })
+      .then(summary => { if (current) setWiki({ state: 'ready', summary }) })
+      .catch(error => {
+        if (!current) return
+        console.warn('Empire summary unavailable:', error)
+        setWiki({ state: 'failed' })
+      })
     return () => { current = false }
   }, [empire?.name, currentPeriodName, isOffline])
 
@@ -369,11 +342,9 @@ function PopupRecord({
   const galleryHook = isEmpireMode ? empireGalleryHook : siteGalleryHook
 
   // UI state
-  const [shareSuccess, setShareSuccess] = useState(false)
-  const [siteShareSuccess, setSiteShareSuccess] = useState(false)
-  const coordsCopy = useCopyConfirmation()
-  const titleCopy = useCopyConfirmation()
-  const copyTitle = () => titleCopy.copy(displaySite.title)
+  const coordsCopy = useCopyConfirmation(copyText, CONFIRMATION_MS)
+  const titleCopy = useCopyConfirmation(copyText, CONFIRMATION_MS)
+  const copyTitle = () => titleCopy.run(displaySite.title)
   const [googleMapsLoaded, setGoogleMapsLoaded] = useState(false)
   const [googleMapsError, setGoogleMapsError] = useState(false)
   const [showStreetView, setShowStreetView] = useState(false)
@@ -489,32 +460,14 @@ function PopupRecord({
     : `/site.html?id=${displaySite.id}`
   const shareUrl = `${window.location.origin}${fullPageUrl}`
 
-  // Share site popup URL. The clipboard gets title + URL (the share sheet
+  // Share the popup or its place on Google Maps. The clipboard gets title + URL (the share sheet
   // shows the title itself, a bare pasted link would not).
-  const shareOptions = {
+  const shareLink = async (url: string) => await sharePublication(displaySite.title, url, {
     text: `${displaySite.title} - Archaeological Site`,
-  }
-
-  const handleShareSite = async () => {
-    const result = await shareOrCopy(displaySite.title, shareUrl, {
-      ...shareOptions,
-      copyText: `${displaySite.title}\n${shareUrl}`,
-    })
-    if (result !== 'copied') return
-    setSiteShareSuccess(true)
-    setTimeout(() => setSiteShareSuccess(false), CONFIRMATION_MS)
-  }
-
-  // Share Google Maps location
-  const handleShareGoogleMaps = async (googleMapsUrl: string) => {
-    const result = await shareOrCopy(displaySite.title, googleMapsUrl, {
-      ...shareOptions,
-      copyText: `${displaySite.title}\n${googleMapsUrl}`,
-    })
-    if (result !== 'copied') return
-    setShareSuccess(true)
-    setTimeout(() => setShareSuccess(false), CONFIRMATION_MS)
-  }
+    copyText: `${displaySite.title}\n${url}`,
+  }) === 'copied'
+  const siteShare = useCopyConfirmation(shareLink, CONFIRMATION_MS)
+  const mapsShare = useCopyConfirmation(shareLink, CONFIRMATION_MS)
 
   // Handle gallery item click
   const handleItemClick = (index: number) => {
@@ -704,8 +657,8 @@ function PopupRecord({
                 onAskLyra('site', site.id)
               }
             } : undefined}
-            onShareSite={handleShareSite}
-            siteShareSuccess={siteShareSuccess}
+            onShareSite={() => siteShare.run(shareUrl)}
+            siteShareSuccess={siteShare.copied}
           />
 
           <div className="popup-body">
@@ -714,7 +667,7 @@ function PopupRecord({
               lat={lat}
               lng={lng}
               coordsCopied={coordsCopy.copied}
-              onCoordsCopy={coordsCopy.copy}
+              onCoordsCopy={coordsCopy.run}
               onSetProximity={onSetProximity}
               onMinimize={() => {
                 windowHook.handleMinimize({ stopPropagation: () => {} } as React.MouseEvent)
@@ -773,7 +726,7 @@ function PopupRecord({
                 <div className="empire-seshat-tab-content">
                   {activeSeshatTab === 'overview' && (
                     <div className="empire-overview-content">
-                      {wikiLoading ? (
+                      {wiki.state === 'loading' ? (
                         <div className="empire-loading">
                           <div className="empire-loading-spinner" />
                           <span>Loading description...</span>
@@ -800,7 +753,7 @@ function PopupRecord({
                         </>
                       ) : (
                         <div className="empire-no-description">
-                          <span>No description available</span>
+                          <span>{wiki.state === 'failed' ? 'Description unavailable' : 'No description available'}</span>
                         </div>
                       )}
                     </div>
@@ -909,7 +862,7 @@ function PopupRecord({
             googleMapsError={googleMapsError}
             showStreetView={showStreetView}
             isMapFullscreen={isMapFullscreen}
-            shareSuccess={shareSuccess}
+            shareSuccess={mapsShare.copied}
             onGoogleMapsLoad={() => setGoogleMapsLoaded(true)}
             onGoogleMapsError={() => setGoogleMapsError(true)}
             onStreetViewToggle={() => {
@@ -920,7 +873,7 @@ function PopupRecord({
               setShowStreetView(!showStreetView)
             }}
             onFullscreenToggle={toggleMapFullscreen}
-            onShareGoogleMaps={handleShareGoogleMaps}
+            onShareGoogleMaps={mapsShare.run}
             mapSectionRef={mapSectionRef}
           />
         </div>

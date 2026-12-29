@@ -120,6 +120,33 @@ function editChanges(original: AuditSite, edited: AuditSite) {
   })
 }
 
+// Fields listed together are one value. Sent alone, one coordinate would join a live one nobody
+// reviewed, a period would take its first year, a hero image would lose its credit, and a credit
+// without its image would not be saved.
+const UPLOAD_VALUES: (keyof ParsedSite)[][] = [
+  ['name'], ['lat', 'lon'], ['site_type'], ['period_name', 'period_start'], ['country'], ['description'],
+  ['source_url'], ['thumbnail_url'], ['card_description'], ['confidence_score'],
+  ['hero_url', 'hero_attribution_url'],
+]
+
+// The server keeps every live value an update leaves out. The table may show a snapshot, which is
+// older and cuts long descriptions, so a value that is unchanged here must not reach the live row.
+function uploadRow(row: ParsedSite) {
+  const values = row._status === 'insert'
+    ? UPLOAD_VALUES
+    : UPLOAD_VALUES.filter(fields => fields.some(field => row._changedFields?.includes(field)))
+  const sent = values.flat()
+  return {
+    ...Object.fromEntries(sent.map(field => [field, row[field]])),
+    // The numbers in a new description refer to the citations of the same file.
+    description_citations: sent.includes('description')
+      ? row.description_citations
+      : uploadMetadata(row, 'description_citations'),
+    reference_links: uploadMetadata(row, 'reference_links'),
+    existing_id: row._matchedId,
+  }
+}
+
 function hasPeriodIssue(s: AuditSite) { return !s.pn && s.p == null }
 function hasTypeIssue(s: AuditSite) { return !s.t }
 function hasCountryIssue(s: AuditSite) { return !s.c }
@@ -354,6 +381,8 @@ export default function DbAuditPage() {
   })
   const [activePins, setActivePins] = useState<Record<string, string> | null>()
   const publicPin = activePins?.[sourceFilter]
+  // The API answers the 'latest' version of a pinned source from its snapshot file.
+  const showsLiveDatabase = !!activePins && Object.entries(sourceVersions).every(([id, version]) => version === 'latest' && !activePins[id])
   const [pinLoading, setPinLoading] = useState<string | null>(null)
 
   // DB Snapshots (from API)
@@ -635,13 +664,11 @@ export default function DbAuditPage() {
         // Replace only live-source sites, keep snapshot-sourced sites intact
         const liveSet = new Set(liveSources)
         setSites(prev => {
-          const snapshotSites = prev.filter(s => !liveSet.has(s.s))
-          const merged = [...snapshotSites, ...freshLive]
-          // Check if anything actually changed
-          if (merged.length !== prev.length) return merged
-          const maxEa = (arr: AuditSite[]) => arr.reduce((max, s) => s.ea && s.ea > max ? s.ea : max, '')
-          if (maxEa(freshLive) !== maxEa(prev.filter(s => liveSet.has(s.s)))) return merged
-          return prev
+          // Compare whole rows: card texts, images, audit marks and links change without the edit
+          // time. Equal data keeps the list, because a new one closes the opened table pages.
+          const shown = prev.filter(s => liveSet.has(s.s))
+          if (JSON.stringify(shown) === JSON.stringify(freshLive)) return prev
+          return [...prev.filter(s => !liveSet.has(s.s)), ...freshLive]
         })
       } catch { /* silent — next poll will retry */ }
     }, 30_000)
@@ -1016,14 +1043,19 @@ export default function DbAuditPage() {
       try {
         const parsed = parse(reader.result as string)
         if (!parsed.length) throw new Error('No sites found in the file')
-        setUploadParsed(previewUpload(parsed, storedSites))
+        const rows = previewUpload(parsed, storedSites, uploadTarget)
+        // An older version cannot show whether a site without a match exists by now.
+        const version = sourceVersions[uploadTarget]
+        setUploadParsed(version === 'latest' ? rows : rows.map(row => row._status !== 'insert' ? row : {
+          ...row, _status: 'error', _error: `Not in the version of ${version}. Open the current version to add new sites.`,
+        }))
         uploadReader.current = null
       } catch (error) {
         failed(error instanceof Error ? error.message : String(error))
       }
     }
     reader.readAsText(file)
-  }, [storedSites])
+  }, [storedSites, sourceVersions, uploadTarget])
 
   const handleUploadFile = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -1046,25 +1078,7 @@ export default function DbAuditPage() {
     if (!token || uploadParsed.length === 0) return
     setUploading(true)
     try {
-      const allSites = uploadParsed
-        .filter(hasUploadChanges)
-        .map(p => ({
-          name: p.name, lat: p.lat, lon: p.lon,
-          site_type: p.site_type || null,
-          period_name: p.period_name || null,
-          period_start: p.period_start ?? null,
-          country: p.country || null,
-          description: p.description || null,
-          source_url: p.source_url || null,
-          thumbnail_url: p.thumbnail_url || null,
-          card_description: p.card_description || null,
-          confidence_score: p.confidence_score ?? null,
-          description_citations: uploadMetadata(p, 'description_citations'),
-          reference_links: uploadMetadata(p, 'reference_links'),
-          hero_url: p.hero_url || null,
-          hero_attribution_url: p.hero_attribution_url || null,
-          existing_id: p._matchedId ?? null,
-        }))
+      const allSites = uploadParsed.filter(hasUploadChanges).map(uploadRow)
 
       const total = allSites.length
       const conflicts = allSites.some(site => site.existing_id && pendingEdits.has(site.existing_id))
@@ -2352,7 +2366,7 @@ export default function DbAuditPage() {
                         </div>
                       ))}
                     {!uploadParsed.some(p => p._status === 'error' || hasUploadChanges(p)) && (
-                      <div className="db-diff-empty">No changes detected &mdash; all uploaded sites match the current database.</div>
+                      <div className="db-diff-empty">No changes detected &mdash; all uploaded sites match the {showsLiveDatabase ? 'current database' : 'version on screen'}.</div>
                     )}
                   </div>
                 </>

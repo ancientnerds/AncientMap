@@ -364,11 +364,13 @@ function metadataChanged(incoming?: Record<string, unknown>[], current?: Record<
   })
 }
 
-/** Match the preview to the same ID the API will update. Name-only matches must be unique. */
-export function previewUpload(rows: ParsedSite[], sites: AuditSite[]): ParsedSite[] {
+/** Match the preview to the same ID the API will update. A row without an ID belongs to the target
+ *  source: its name must be unique there, and the same name elsewhere is another record. */
+export function previewUpload(rows: ParsedSite[], sites: AuditSite[], target: string): ParsedSite[] {
   const byId = new Map(sites.map(site => [site.id, site]))
   const byName = new Map<string, AuditSite | null>()
   for (const site of sites) {
+    if (site.s !== target) continue
     const name = site.n.toLowerCase()
     byName.set(name, byName.has(name) ? null : site)
   }

@@ -16,7 +16,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import ArticleBody from '../ArticleBody'
-import { markPopoverLinks } from '../JournalCitations'
+import { markPopoverLinks, SourcesAttribution } from '../JournalCitations'
 import type { NewsItemData } from '../../../types/news'
 
 // React only flushes effects inside act() when this flag is set.
@@ -203,5 +203,23 @@ describe('the client', () => {
     })
     expect(link('V2').getAttribute('href')).toBe('#sources')
     expect(link('V2').className).not.toContain('has-popover')
+  })
+})
+
+describe('the creators panel', () => {
+  const cited = (channel: string) =>
+    ({ ...ITEM, video: { ...ITEM.video, channel_id: channel, channel_name: channel } }) as NewsItemData
+
+  it('orders channels and their citations by number, not by text', () => {
+    // The citations route lists them as the issue does, here the later ones first.
+    const cards = new Map([
+      ['V10', cited('Late')], ['V2', cited('Early')], ['V11', cited('Early')], ['12', cited('Page')], ['3', cited('Page')],
+    ])
+    const host = document.createElement('div')
+    host.innerHTML = renderToStaticMarkup(<SourcesAttribution cards={cards} />)
+    const text = (parent: Element, selector: string) => [...parent.querySelectorAll(selector)].map(e => e.textContent)
+    expect([...host.querySelectorAll('.articles-attribution-channel')].map(channel =>
+      [...text(channel, '.articles-attribution-channel-name'), ...text(channel, '.articles-attribution-num')],
+    )).toEqual([['Page', '[3]', '[12]'], ['Early', '[V2]', '[V11]'], ['Late', '[V10]']])
   })
 })

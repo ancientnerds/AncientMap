@@ -15,7 +15,7 @@
  * Share URLs use the canonical SEO path: /articles/{slug}
  */
 
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useIsFounder } from '../hooks/useIsFounder'
 import Breadcrumbs from '../components/layout/Breadcrumbs'
 import ThumbsFeedback from '../components/feedback/ThumbsFeedback'
@@ -33,6 +33,7 @@ import '../styles/story-page.css'
 import { slugify } from '../seo/meta'
 import { copyText } from '../utils/copyText'
 import { sharePublication } from '../components/news/sharePublication'
+import { useCopyConfirmation } from '../components/news/useCopyConfirmation'
 
 // Share/copy/Medium need only the title; both payload views carry it.
 function articlePath(article: { title: string }): string {
@@ -125,27 +126,6 @@ function TableOfContents({ headings, activeSlug }: {
   )
 }
 
-
-function useCopyConfirmation(write: () => Promise<boolean>) {
-  const [copied, setCopied] = useState(false)
-  const timer = useRef<number>()
-  const attempt = useRef(0)
-  useEffect(() => () => {
-    attempt.current++
-    window.clearTimeout(timer.current)
-  }, [])
-
-  async function run() {
-    const current = ++attempt.current
-    window.clearTimeout(timer.current)
-    setCopied(false)
-    if (!await write() || attempt.current !== current) return
-    setCopied(true)
-    timer.current = window.setTimeout(() => setCopied(false), 1500)
-  }
-
-  return { copied, run }
-}
 
 function ShareButton({ article }: { article: { title: string } }) {
   const { copied, run: handleShare } = useCopyConfirmation(async () =>

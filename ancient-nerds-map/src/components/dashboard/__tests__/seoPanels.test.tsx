@@ -99,6 +99,13 @@ describe('the panels with data', () => {
     expect(html).toContain('href="https://ancientnerds.com/"')
   })
 
+  it('links a page of another host to its own address', () => {
+    // search_console._path keeps the full address of a page outside https://ancientnerds.com.
+    const page = 'https://www.ancientnerds.com/globe.html'
+    const html = renderToString(<SearchGoogle state={ok({ ...SEARCH, pages: [{ ...SEARCH.pages[0], path: page }] })} />)
+    expect(html).toContain(`href="${page}"`)
+  })
+
   it('says so when Search Console has nothing', () => {
     const empty: SearchData = { days: [], current: null, previous: null, queries: [], pages: [], pages_shown: null }
     expect(text(renderToString(<SearchGoogle state={ok(empty)} />))).toContain('Search Console has no data')

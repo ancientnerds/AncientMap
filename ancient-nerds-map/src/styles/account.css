@@ -1101,11 +1101,6 @@
   color: var(--text-body);
 }
 
-.deck-synergy-bonus {
-  color: #4caf50;
-  font-weight: 500;
-}
-
 /* Deck action buttons */
 .deck-error {
   background: rgba(192, 32, 35, 0.15);
