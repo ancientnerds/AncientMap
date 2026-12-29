@@ -141,7 +141,7 @@ def site_type_from_labels(labels: Iterable[str]) -> str | None:
 
     normalize_site_type() passes a label it does not know through unchanged, so only a
     member of CANONICAL_TYPES counts. The first specific type wins, a generic one is taken
-    only when the item names no specific one. scripts/backfill_parent_sites.py uses it too.
+    only when the item names no specific one.
     """
     named = [normalize_site_type(label) for label in labels]
     types = [t for t in named if t in CANONICAL_TYPES and t != "Unknown"]
@@ -440,88 +440,41 @@ def _process_single(
         contribution.corrected_name = corrected_name
         record_fields(contribution, "identification", ["corrected_name"])
 
-    # Step 2: Code searches DB with corrected name
+    # Step 2: Code searches DB with the corrected name, then with the original one if it differs
     search_name = corrected_name or contribution.name
-    db_candidates = _fetch_db_candidates(session, search_name, threshold=settings.pg_trgm_threshold)
-    if db_candidates:
+    db_names = [search_name]
+    if search_name.lower().strip() != contribution.name.lower().strip():
+        db_names.append(contribution.name)
+    for db_name in db_names:
+        db_candidates = _fetch_db_candidates(session, db_name, threshold=settings.pg_trgm_threshold)
+        if not db_candidates:
+            continue
         top3 = ", ".join(f"{c['name']}({c['similarity']})" for c in db_candidates[:3])
         logger.info(
-            f"  [{contribution.name}] DB candidates for '{search_name}': {len(db_candidates)} (top: {top3})"
+            f"  [{contribution.name}] DB candidates for '{db_name}': {len(db_candidates)} (top: {top3})"
         )
-
         best = db_candidates[0]
-        if best["similarity"] >= settings.pg_trgm_threshold:
-            name_sim = best["name_similarity"]
-            alias_used = best["matched_alias"]
-            tier = _alias_tier(search_name, name_sim)
-            if tier == "different":
-                logger.info(
-                    f"  [{contribution.name}] Rejecting alias match: "
-                    f"'{search_name}' matched alias '{alias_used}' of "
-                    f"'{best['name']}' (name_similarity={name_sim})"
-                )
-            elif tier == "unclear":
-                verified = _verify_alias_match(
-                    settings,
-                    search_name,
-                    best["name"],
-                    alias_used,
-                    facts,
-                    db_country=best.get("country"),
-                )
-                if not verified:
-                    logger.info(
-                        f"  [{contribution.name}] LLM rejected alias match: "
-                        f"'{search_name}' ≠ '{best['name']}' "
-                        f"(via '{alias_used}', name_similarity={name_sim})"
-                    )
-                else:
-                    return _handle_db_match(
-                        session,
-                        contribution,
-                        best,
-                        identification,
-                        settings,
-                        facts,
-                        video_contexts,
-                        all_candidates=db_candidates,
-                        promoted_ids=promoted_ids,
-                    )
-            else:
-                return _handle_db_match(
-                    session,
-                    contribution,
-                    _preferred_candidate(
-                        settings, search_name, db_candidates, facts, video_contexts, promoted_ids
-                    ),
-                    identification,
-                    settings,
-                    facts,
-                    video_contexts,
-                    all_candidates=db_candidates,
-                    promoted_ids=promoted_ids,
-                )
-
-    # Also try with original name if different
-    if corrected_name and corrected_name.lower().strip() != contribution.name.lower().strip():
-        orig_candidates = _fetch_db_candidates(
-            session, contribution.name, threshold=settings.pg_trgm_threshold
+        if best["similarity"] < settings.pg_trgm_threshold:
+            continue
+        support = _alias_support(settings, contribution, db_name, best, facts)
+        if support == "rejected":
+            continue
+        return _handle_db_match(
+            session,
+            contribution,
+            # A confirmation holds only for the site the LLM was asked about.
+            best
+            if support == "confirmed"
+            else _preferred_candidate(
+                settings, db_name, db_candidates, facts, video_contexts, promoted_ids
+            ),
+            identification,
+            settings,
+            facts,
+            video_contexts,
+            all_candidates=db_candidates,
+            promoted_ids=promoted_ids,
         )
-        if orig_candidates and orig_candidates[0]["similarity"] >= settings.pg_trgm_threshold:
-            logger.info(
-                f"  [{contribution.name}] DB match via original name: {orig_candidates[0]['name']}"
-            )
-            return _handle_db_match(
-                session,
-                contribution,
-                orig_candidates[0],
-                identification,
-                settings,
-                facts,
-                video_contexts,
-                all_candidates=orig_candidates,
-                promoted_ids=promoted_ids,
-            )
 
     # Step 3: Full research protocol (replaces simple Wikidata-only path)
     logger.info(f"  [{contribution.name}] No DB match — starting deep research for '{search_name}'")
@@ -536,45 +489,23 @@ def _process_single(
     # The pre-research may have generated better spellings (e.g. "Seab Birch" → "Sayburç")
     # that match records in our 20,000+ site DB from 25+ academic sources.
     if research.pre_research and research.pre_research.get("alternative_names"):
+        # Step 2 already decided on these names. Asking the LLM again could undo its refusal.
+        searched = {name.lower().strip() for name in db_names}
         for alt_name in research.pre_research["alternative_names"]:
             alt_name = usable_name(alt_name)
-            if not alt_name or alt_name.lower().strip() == search_name.lower().strip():
+            if not alt_name or alt_name.lower().strip() in searched:
                 continue
             alt_candidates = _fetch_db_candidates(
                 session, alt_name, threshold=settings.pg_trgm_threshold
             )
             if alt_candidates and alt_candidates[0]["similarity"] >= settings.pg_trgm_threshold:
                 best = alt_candidates[0]
-                name_sim = best["name_similarity"]
-                alias_used = best["matched_alias"]
-                tier = _alias_tier(alt_name, name_sim)
-                if tier == "different":
-                    logger.info(
-                        f"  [{contribution.name}] Rejecting alt-name alias match: "
-                        f"'{alt_name}' matched alias '{alias_used}' of "
-                        f"'{best['name']}' (name_similarity={name_sim})"
-                    )
+                if _alias_support(settings, contribution, alt_name, best, facts) == "rejected":
                     continue
-                elif tier == "unclear":
-                    verified = _verify_alias_match(
-                        settings,
-                        alt_name,
-                        best["name"],
-                        alias_used,
-                        facts,
-                        db_country=best.get("country"),
-                    )
-                    if not verified:
-                        logger.info(
-                            f"  [{contribution.name}] LLM rejected alt-name alias match: "
-                            f"'{alt_name}' ≠ '{best['name']}' "
-                            f"(via '{alias_used}', name_similarity={name_sim})"
-                        )
-                        continue
 
                 logger.info(
                     f"  [{contribution.name}] DB match via alternative name '{alt_name}': "
-                    f"{best['name']} (sim={best['similarity']}, name_sim={name_sim})"
+                    f"{best['name']} (sim={best['similarity']}, name_sim={best['name_similarity']})"
                 )
                 result = _handle_db_match(
                     session,
@@ -777,6 +708,41 @@ def _alias_tier(name: str, name_similarity: float) -> Literal["trusted", "unclea
     if name_similarity < 0.3:
         return "different"
     return "trusted" if name_similarity >= 0.8 else "unclear"
+
+
+def _alias_support(
+    settings: LyraSettings,
+    contribution: UserContribution,
+    name: str,
+    best: dict,
+    facts: list[str],
+) -> Literal["trusted", "confirmed", "rejected"]:
+    """The alias guard for every search by name: may `name` stand for its best match?
+
+    "confirmed" is an unclear match that the LLM accepted.
+    """
+    name_sim = best["name_similarity"]
+    alias_used = best["matched_alias"]
+    tier = _alias_tier(name, name_sim)
+    if tier == "trusted":
+        return "trusted"
+    if tier == "different":
+        logger.info(
+            f"  [{contribution.name}] Rejecting alias match: "
+            f"'{name}' matched alias '{alias_used}' of "
+            f"'{best['name']}' (name_similarity={name_sim})"
+        )
+        return "rejected"
+    if _verify_alias_match(
+        settings, name, best["name"], alias_used, facts, db_country=best.get("country")
+    ):
+        return "confirmed"
+    logger.info(
+        f"  [{contribution.name}] LLM rejected alias match: "
+        f"'{name}' ≠ '{best['name']}' "
+        f"(via '{alias_used}', name_similarity={name_sim})"
+    )
+    return "rejected"
 
 
 def _preferred_candidate(

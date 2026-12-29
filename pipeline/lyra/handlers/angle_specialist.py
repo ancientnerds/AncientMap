@@ -64,7 +64,7 @@ class SpecialistHandler(BaseHandler):
         panel_lookup = {s.specialist_id: s for s in self.state.panel}
         pruned_ids = [s.specialist_id for s in self.state.panel if not s.active]
         active_spec_ids = [i for i in angle.assigned_specialists if i not in pruned_ids]
-        if not active_spec_ids:
+        if angle.has_new_sources and not active_spec_ids:
             # New angle, or all its specialists were pruned: select by its domains
             specs = select_specialists(
                 domain_tags=angle.specialist_domains,
@@ -76,13 +76,31 @@ class SpecialistHandler(BaseHandler):
             active_spec_ids = [s.id for s in specs]
             angle.assigned_specialists.extend(active_spec_ids)
 
-        if not active_spec_ids:
-            # An unrecorded round would only stall the run without naming why.
-            raise RuntimeError(f"No active specialist available for angle '{angle.topic}'")
+            if not active_spec_ids:
+                # An unrecorded round would only stall the run without naming why.
+                raise RuntimeError(f"No active specialist available for angle '{angle.topic}'")
+
+        # Every source is analysed once, so only specialists with an unread one are asked.
+        unread = {i: sids for i in active_spec_ids if (sids := angle.unread_sources(i))}
+        if not unread:
+            self.state.log(
+                "specialist", f"No unread source for angle '{angle.topic}', skipping analysis"
+            )
+            angle.recent_claim_counts.append(0)
+            await self._check_saturation(angle)
+            await self.bus.emit(
+                FindingsProduced(
+                    angle_id=angle.id,
+                    new_claims=0,
+                    total_claims=len(angle.findings),
+                )
+            )
+            await self._start_next_round(angle, [])
+            return
 
         # Build ActiveSpecialist wrappers for tracking (reuse from panel if exists)
         active_panel: list[ActiveSpecialist] = []
-        for spec_id in active_spec_ids:
+        for spec_id in unread:
             if spec_id not in panel_lookup:
                 spec = _SPECIALIST_BY_ID[spec_id]
                 panel_lookup[spec_id] = ActiveSpecialist(
@@ -115,40 +133,12 @@ class SpecialistHandler(BaseHandler):
             }
         )
 
-        # Build sources_context with only NEW sources (not yet analyzed).
-        # Previous rounds' findings are passed as context summary instead of
-        # re-sending all old sources. This keeps specialist input bounded
-        # without throwing away any research.
-        analyzed_sids = {sid for f in angle.findings for sid in f.get("_source_ids", [])}
-        new_source_ids = [sid for sid in angle.source_ids if sid not in analyzed_sids]
-        sources_context = self._build_angle_sources_context(angle, source_ids=new_source_ids)
-
-        # Add previous findings as context summary
-        if angle.findings:
-            prev_summary = "\n".join(f"- {f.get('claim', '')}" for f in angle.findings[:30])
-            sources_context = (
-                f"## Previously established findings ({len(angle.findings)} claims)\n\n"
-                f"{prev_summary}\n\n"
-                f"## New sources to analyze ({len(new_source_ids)} sources)\n\n"
-                f"{sources_context}"
-            )
-        if not sources_context.strip():
-            self.state.log(
-                "specialist", f"No source content for angle '{angle.topic}', skipping analysis"
-            )
-            angle.recent_claim_counts.append(0)
-            await self._check_saturation(angle)
-            await self.bus.emit(
-                FindingsProduced(
-                    angle_id=angle.id,
-                    new_claims=0,
-                    total_claims=len(angle.findings),
-                )
-            )
-            return
-
-        # Run all active specialists in parallel
-        analyses = await self._run_specialists_parallel(active_panel, angle, sources_context)
+        # Run these specialists in parallel
+        analyses = await self._run_specialists_parallel(active_panel, angle, unread)
+        for sid in angle.source_ids:
+            readers = [spec_id for spec_id, sids in unread.items() if sid in sids]
+            if readers:
+                angle.analyzed_sources[sid] = [i for i in readers if i not in analyses]
 
         # Process results: count new claims, update scores, register claims
         new_claims_total = 0
@@ -193,15 +183,14 @@ class SpecialistHandler(BaseHandler):
                     continue
                 # A repeated claim is not new, but its sources still support it.
                 # The registry's claim shares the source_ids list.
-                for key in ("source_ids", "_source_ids"):
-                    if key in known:
-                        known[key].extend(
-                            [
-                                sid
-                                for sid in dict.fromkeys(finding.get("source_ids", []))
-                                if sid not in known[key]
-                            ]
-                        )
+                if "source_ids" in known:
+                    known["source_ids"].extend(
+                        [
+                            sid
+                            for sid in dict.fromkeys(finding.get("source_ids", []))
+                            if sid not in known["source_ids"]
+                        ]
+                    )
 
             new_count = len(new_findings)
             new_claims_total += new_count
@@ -230,7 +219,6 @@ class SpecialistHandler(BaseHandler):
             # Add new findings to angle
             for finding in new_findings:
                 finding["specialist_id"] = panel_spec.specialist_id
-                finding["_source_ids"] = list(finding.get("source_ids", []))
                 angle.findings.append(finding)
                 # Register in citation registry
                 self.state.registry.add_claim(
@@ -275,14 +263,16 @@ class SpecialistHandler(BaseHandler):
                 # has been raised instead (api/services/theo_worker.py).
                 angle_max = self.state.config.max_search_rounds_per_angle
                 bonus = min(len(rabbit_holes_found), angle_max)
-                # Store effective max on the angle so saturation checks use it
+                # Store effective max on the angle so saturation checks use it.
+                # A later round with fewer holes takes no granted round back.
                 effective_max = angle_max + bonus
-                angle.effective_max_rounds = effective_max
-                if angle.search_rounds < effective_max:
-                    self.state.log(
-                        "specialist",
-                        f"Angle '{angle.topic}' granted {bonus} bonus rounds (max now {effective_max})",
-                    )
+                if effective_max > angle.effective_max_rounds:
+                    angle.effective_max_rounds = effective_max
+                    if angle.search_rounds < effective_max:
+                        self.state.log(
+                            "specialist",
+                            f"Angle '{angle.topic}' granted {bonus} bonus rounds (max now {effective_max})",
+                        )
         else:
             # First round --- all claims are novel by definition
             genuine_novelty = new_claims_total
@@ -341,11 +331,17 @@ class SpecialistHandler(BaseHandler):
             )
         )
 
-        # After round 1: wait for cross-pollination before triggering round 2.
-        # After cross-pollination: trigger subsequent rounds for convergence verification.
-        # Skip round 2 trigger here --- the orchestrator handles it via AngleCreated
-        # after cross-pollination completes. Only trigger for round 3+.
-        # A failure further down the cascade has already ended the run.
+        await self._start_next_round(angle, specialist_gaps if new_claims_total > 0 else [])
+
+    async def _start_next_round(self, angle: ResearchAngle, gaps: list[str]):
+        """Search again, for the gaps the specialists named if there are any.
+
+        After round 1: wait for cross-pollination before triggering round 2.
+        After cross-pollination: trigger subsequent rounds for convergence verification.
+        Skip round 2 trigger here --- the orchestrator handles it via AngleCreated
+        after cross-pollination completes. Only trigger for round 3+.
+        A failure further down the cascade has already ended the run.
+        """
         if (
             not angle.saturated
             and not self.state.error
@@ -356,8 +352,8 @@ class SpecialistHandler(BaseHandler):
 
             search_handler = self.bus.get_handler(SearchHandler)
             if search_handler:
-                if specialist_gaps and new_claims_total > 0:
-                    await search_handler.refine_and_search(angle.id, specialist_gaps)
+                if gaps:
+                    await search_handler.refine_and_search(angle.id, gaps)
                 else:
                     await search_handler.search_angle(angle.id)
         # Round 1 done but not yet cross-pollinated --- convergence checker will handle it
@@ -366,17 +362,15 @@ class SpecialistHandler(BaseHandler):
     # Sources context (per-angle, not full registry)
     # ------------------------------------------------------------------
 
-    def _build_angle_sources_context(
-        self, angle: ResearchAngle, source_ids: list[str] | None = None
-    ) -> str:
-        """Format sources into a text block for specialist prompts.
+    def _build_angle_sources_context(self, angle: ResearchAngle, source_ids: list[str]) -> str:
+        """Format one specialist's unread sources into a text block for the prompt.
 
-        If source_ids is provided, only those sources are included (for new-only mode).
-        Otherwise falls back to all angle sources (round 1).
+        Previous rounds' findings are passed as context summary instead of
+        re-sending all old sources. This keeps specialist input bounded
+        without throwing away any research.
         """
-        ids_to_use = source_ids if source_ids is not None else angle.source_ids
         lines: list[str] = []
-        for sid in ids_to_use:
+        for sid in source_ids:
             source = self.state.registry.get_reference(sid)
             if not source:
                 continue
@@ -394,7 +388,16 @@ class SpecialistHandler(BaseHandler):
                 f"URL: {source.url}\n"
                 f"Snippet: {source.snippet}\n"
             )
-        return "\n".join(lines)
+        sources_context = "\n".join(lines)
+        if not angle.findings:
+            return sources_context
+        prev_summary = "\n".join(f"- {f.get('claim', '')}" for f in angle.findings[:30])
+        return (
+            f"## Previously established findings ({len(angle.findings)} claims)\n\n"
+            f"{prev_summary}\n\n"
+            f"## New sources to analyze ({len(source_ids)} sources)\n\n"
+            f"{sources_context}"
+        )
 
     # ------------------------------------------------------------------
     # Parallel specialist execution
@@ -404,23 +407,28 @@ class SpecialistHandler(BaseHandler):
         self,
         panel: list[ActiveSpecialist],
         angle: ResearchAngle,
-        sources_context: str,
+        unread: dict[str, list[str]],
     ) -> dict[str, dict]:
-        """Run all active specialists in parallel via ThreadPoolExecutor.
+        """Run the panel's specialists in parallel via ThreadPoolExecutor.
 
-        Returns {specialist_id: parsed_analysis_dict}. A specialist without a
-        usable answer is missing there: one malformed answer must not end a run
-        of many hours. Raises when no specialist gave a usable answer.
+        Each specialist reads its own `unread` source IDs. Returns
+        {specialist_id: parsed_analysis_dict}. A specialist without a usable
+        answer is missing there: one malformed answer must not end a run of many
+        hours. Raises when that leaves a source which no specialist analysed.
         """
         settings = _get_settings()
         max_tokens = self.state.config.max_tokens_per_call
         question = self.state.question
+        contexts = {
+            spec_id: self._build_angle_sources_context(angle, source_ids)
+            for spec_id, source_ids in unread.items()
+        }
 
         def _run_one(panel_spec: ActiveSpecialist) -> tuple[str, dict]:
             system_prompt, user_prompt = build_specialist_prompt(
                 _SPECIALIST_BY_ID[panel_spec.specialist_id],
                 question,
-                sources_context,
+                contexts[panel_spec.specialist_id],
             )
 
             for _ in range(2):
@@ -476,7 +484,7 @@ class SpecialistHandler(BaseHandler):
             spec_id, parsed = result
             analyses[spec_id] = parsed
 
-        if not analyses:
+        if angle.has_new_sources and not analyses:
             raise unusable[0]
         return analyses
 

@@ -77,6 +77,9 @@ class ResearchAngle:
     specialist_domains: list[str] = field(default_factory=list)  # suggested domains
     assigned_specialists: list[str] = field(default_factory=list)  # specialist IDs for this angle
     source_ids: list[str] = field(default_factory=list)  # registry source IDs
+    # Sources the specialists analysed, by source ID. The value names the
+    # specialists whose call failed: only they still have to read the source.
+    analyzed_sources: dict[str, list[str]] = field(default_factory=dict)
     findings: list[dict] = field(default_factory=list)  # accumulated claims
     search_rounds: int = 0
     # New claims of each finished round. None: the round found none, but a
@@ -89,6 +92,19 @@ class ResearchAngle:
     # Holes that never spawn an angle become frontier nodes in the research
     # knowledge graph at run end (research_graph.persist_state_graph).
     rabbit_holes: list[str] = field(default_factory=list)
+
+    @property
+    def has_new_sources(self) -> bool:
+        """Whether there is a source that no specialist analysed yet."""
+        return any(sid not in self.analyzed_sources for sid in self.source_ids)
+
+    def unread_sources(self, specialist_id: str) -> list[str]:
+        """The new sources, and those this specialist's call failed on."""
+        return [
+            sid
+            for sid in self.source_ids
+            if specialist_id in self.analyzed_sources.get(sid, [specialist_id])
+        ]
 
 
 @dataclass

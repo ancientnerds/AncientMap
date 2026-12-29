@@ -138,7 +138,43 @@ def _candidate(name_similarity, similarity=0.9, source="osm_historic", name="Mat
     }
 
 
-@pytest.mark.parametrize("path", ["identified name", "alternative name"])
+SEARCH_PATHS = ["identified name", "original name", "alternative name"]
+
+
+def _processed(monkeypatch, path, name, candidates):
+    """Process a find where only the search on `path`, for `name`, returns `candidates`.
+
+    The research returns `name` on every path: its prompt asks for the original name too.
+    Returns the mocks for the match handling and the research step.
+    """
+    found = UserContribution(
+        name=name if path != "alternative name" else "Garbled",
+        status="pending",
+        source="lyra",
+        enrichment_data={"news_item_ids": [1]},
+    )
+    identified = {"original name": "Corrected"}.get(path, found.name)
+    result = ResearchResult()
+    result.pre_research = {"alternative_names": [name]}
+    handle, research = Mock(return_value=True), Mock(return_value=result)
+    monkeypatch.setattr(site_identifier, "_aggregate_facts", lambda *a: ([], [], []))
+    monkeypatch.setattr(
+        site_identifier,
+        "_call_ai",
+        lambda *a, **k: {"is_site": True, "site_name": identified, "confidence": "high"},
+    )
+    monkeypatch.setattr(
+        site_identifier,
+        "_fetch_db_candidates",
+        lambda session, asked_name, threshold: candidates if asked_name == name else [],
+    )
+    monkeypatch.setattr(site_identifier, "_handle_db_match", handle)
+    monkeypatch.setattr(site_identifier, "research_site", research)
+    assert site_identifier._process_single(None, found, "", LyraSettings())
+    return handle, research
+
+
+@pytest.mark.parametrize("path", SEARCH_PATHS)
 @pytest.mark.parametrize(
     ("name", "name_similarity", "same_site", "asked", "matched"),
     [
@@ -150,40 +186,28 @@ def _candidate(name_similarity, similarity=0.9, source="osm_historic", name="Mat
         ("Kis", 1.0, False, True, False),
     ],
 )
-def test_both_search_paths_share_the_alias_guard(
+def test_every_search_path_shares_the_alias_guard(
     monkeypatch, path, name, name_similarity, same_site, asked, matched
 ):
-    """Passed before the guard got its single definition too: the rule itself did not change."""
-    alternative = path == "alternative name"
-    first = "Garbled" if alternative else name
-    found = UserContribution(
-        name=first, status="pending", source="lyra", enrichment_data={"news_item_ids": [1]}
-    )
-    research = ResearchResult()
-    research.pre_research = {"alternative_names": [name]} if alternative else None
-    verify, handle = Mock(return_value=same_site), Mock(return_value=True)
-    monkeypatch.setattr(site_identifier, "_aggregate_facts", lambda *a: ([], [], []))
-    monkeypatch.setattr(
-        site_identifier,
-        "_call_ai",
-        lambda *a, **k: {"is_site": True, "site_name": first, "confidence": "high"},
-    )
-    monkeypatch.setattr(
-        site_identifier,
-        "_fetch_db_candidates",
-        lambda session, asked_name, threshold: (
-            [_candidate(name_similarity)] if asked_name == name else []
-        ),
-    )
+    verify = Mock(return_value=same_site)
     monkeypatch.setattr(site_identifier, "_verify_alias_match", verify)
-    monkeypatch.setattr(site_identifier, "_handle_db_match", handle)
-    monkeypatch.setattr(site_identifier, "research_site", lambda *a, **k: research)
-    done = site_identifier._process_single(None, found, "", LyraSettings())
-    assert done
+    handle, research = _processed(monkeypatch, path, name, [_candidate(name_similarity)])
     assert (verify.called, handle.called) == (asked, matched)
+    assert [call.args[1] for call in verify.call_args_list] == [name] * asked
+    # A rejected match goes on to the research, which is where alternative names come from.
+    assert research.called is (path == "alternative name" or not matched)
 
 
-@pytest.mark.parametrize("path", ["identified name", "alternative name"])
+@pytest.mark.parametrize("path", ["identified name", "original name"])
+def test_a_refusal_stands_when_the_research_repeats_the_name(monkeypatch, path):
+    verify = Mock(side_effect=[False, True])
+    monkeypatch.setattr(site_identifier, "_verify_alias_match", verify)
+    handle, research = _processed(monkeypatch, path, "Hattusa", [_candidate(0.5)])
+    assert research.called
+    assert (verify.call_count, handle.called) == (1, False)
+
+
+@pytest.mark.parametrize("path", SEARCH_PATHS)
 @pytest.mark.parametrize(
     ("second", "expected", "asked"),
     [
@@ -192,38 +216,25 @@ def test_both_search_paths_share_the_alias_guard(
         (_candidate(0.9, 0.79, name="Far"), "Match", False),
     ],
 )
-def test_both_search_paths_share_the_candidate_preference(
+def test_every_search_path_shares_the_candidate_preference(
     monkeypatch, path, second, expected, asked
 ):
-    """Passed before the preference got its single definition too."""
-    alternative = path == "alternative name"
-    first = "Garbled" if alternative else "Hattusa"
-    found = UserContribution(
-        name=first, status="pending", source="lyra", enrichment_data={"news_item_ids": [1]}
-    )
-    research = ResearchResult()
-    research.pre_research = {"alternative_names": ["Hattusa"]} if alternative else None
-    choose, handle = Mock(return_value=second), Mock(return_value=True)
-    monkeypatch.setattr(site_identifier, "_aggregate_facts", lambda *a: ([], [], []))
-    monkeypatch.setattr(
-        site_identifier,
-        "_call_ai",
-        lambda *a, **k: {"is_site": True, "site_name": first, "confidence": "high"},
-    )
-    monkeypatch.setattr(
-        site_identifier,
-        "_fetch_db_candidates",
-        lambda session, asked_name, threshold: (
-            [_candidate(0.9), second] if asked_name == "Hattusa" else []
-        ),
-    )
+    choose = Mock(return_value=second)
     monkeypatch.setattr(site_identifier, "_disambiguate_db_candidates", choose)
-    monkeypatch.setattr(site_identifier, "_handle_db_match", handle)
-    monkeypatch.setattr(site_identifier, "research_site", lambda *a, **k: research)
-    done = site_identifier._process_single(None, found, "", LyraSettings())
-    assert done
+    handle, _ = _processed(monkeypatch, path, "Hattusa", [_candidate(0.9), second])
     assert handle.call_args.args[2]["name"] == expected
     assert choose.called is asked
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [("identified name", "Match"), ("original name", "Match"), ("alternative name", "Curated")],
+)
+def test_which_candidate_a_confirmed_unclear_match_stands_for(monkeypatch, path, expected):
+    monkeypatch.setattr(site_identifier, "_verify_alias_match", Mock(return_value=True))
+    curated = _candidate(0.9, 0.9, "ancient_nerds", "Curated")
+    handle, _ = _processed(monkeypatch, path, "Hattusa", [_candidate(0.5), curated])
+    assert handle.call_args.args[2]["name"] == expected
 
 
 @pytest.mark.parametrize(("setting", "floor"), [(50, 100), (100, 100), (120, 120)])
