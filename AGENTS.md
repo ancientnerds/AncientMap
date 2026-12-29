@@ -53,8 +53,8 @@ the security scans, private PostgreSQL tests and deployment checks.
   behavior. Check both story views when a change affects their shared behavior.
 - Edit the Python sources of generated data, then run `pipeline/generate_shared_data.py`.
   Use `scripts/build_globe_layers.py` for the globe manifest and coast/border tiers instead.
-  Export only to repository-root `public/data/`. Never add anything to
-  `ancient-nerds-map/public/data/`. Its legacy LFS snapshots may only shrink.
+  Export only to repository-root `public/data/`. `ancient-nerds-map/public/data/`
+  must not exist.
   `enabled` controls active sources. Only `ancient_nerds` is visible by default.
 
 ## Data, safety and deployment

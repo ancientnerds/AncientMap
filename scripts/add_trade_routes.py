@@ -776,7 +776,7 @@ def create_routes():
 def main():
     script_dir = os.path.dirname(os.path.abspath(__file__))
     project_root = os.path.dirname(script_dir)
-    path = os.path.join(project_root, 'ancient-nerds-map', 'public', 'data', 'layers', 'trade_routes.geojson')
+    path = os.path.join(project_root, 'public', 'data', 'layers', 'trade_routes.geojson')
 
     with open(path) as f:
         data = json.load(f)

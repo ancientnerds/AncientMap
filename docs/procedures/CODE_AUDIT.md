@@ -177,7 +177,6 @@ Step 1 mechanical scans run on ALL files in these directories. Step 2 deep revie
 | `pipeline/content_linker.py` | grep |
 | `pipeline/static_exporter.py` | grep |
 | `pipeline/article_html_renderer.py` | deep |
-| `pipeline/video/asset_collector.py` | grep |
 | `pipeline/site_images/batch_updater.py` | grep |
 | `pipeline/lyra/prompts/*.txt` (all) | deep |
 | `api/routes/library.py` | deep |

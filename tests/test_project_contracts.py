@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Contracts at the boundaries between the data pipeline, API and frontend."""
 
-import hashlib
 import json
 import os
 import re
@@ -26,33 +25,10 @@ def test_database_context_keeps_orm_calls_visible_to_mypy():
 
 
 def test_frontend_has_no_private_copy_of_public_data():
-    # These LFS objects predate the repo-root-only rule. Remove their entries as
-    # the snapshots are retired. Compare the filesystem, including ignored files.
-    manifest = ROOT / "tests/frontend/legacy_snapshots.json"
-    legacy = json.loads(manifest.read_text(encoding="utf-8"))
-    public = ROOT / "ancient-nerds-map/public"
-    data = public / "data"
-    if not legacy:
-        assert data not in public.iterdir()
-        return
-
-    snapshots = data / "snapshots"
-    assert data.resolve(strict=True) == data
-    assert set(data.iterdir()) == {snapshots}, "New exports belong in repo-root public/data/"
-    assert snapshots.resolve(strict=True) == snapshots
-    assert {path.name for path in snapshots.iterdir()} == set(legacy)
-    for name, (size, oid) in legacy.items():
-        path = snapshots / name
-        assert path.resolve(strict=True) == path and path.is_file(), name
-        # CI checks out pointers. A developer may have the full objects.
-        pointer = f"version https://git-lfs.github.com/spec/v1\noid sha256:{oid}\nsize {size}\n"
-        length = path.stat().st_size
-        with path.open("rb") as stream:
-            if length == len(pointer):
-                assert stream.read() == pointer.encode(), name
-            else:
-                assert length == size, name
-                assert hashlib.file_digest(stream, "sha256").hexdigest() == oid, name
+    # The browser reads repo-root public/data/. Look at the filesystem: Git ignores this folder,
+    # so a stray export in it never shows up in a status. lexists also sees a dead link.
+    data = ROOT / "ancient-nerds-map/public/data"
+    assert not os.path.lexists(data), "Exports belong in repo-root public/data/"
 
 
 def test_lyra_imports_without_api_image_dependencies(tmp_path):

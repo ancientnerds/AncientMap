@@ -880,7 +880,7 @@ def parse_json_response(text: str) -> dict:
     """Parse JSON from an LLM response, stripping markdown fences if present.
 
     Thin delegate kept for the existing import surface (article_generator,
-    video/script_adapter, tests) — the canonical implementation lives in
+    tests) — the canonical implementation lives in
     minimax_shared.parse_fenced_json (audit P7-17).
     """
     return parse_fenced_json(text)  # type: ignore[return-value]

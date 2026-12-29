@@ -21,7 +21,7 @@ COPY data/boundaries/countries.geojson ./data/boundaries/
 COPY scripts/ ./scripts/
 
 # Create empty data dirs (mount points)
-RUN mkdir -p /app/data/raw /app/public/data /app/ancient-nerds-map/public/data
+RUN mkdir -p /app/data/raw /app/public/data
 
 # Non-root user (DS-0002, container-scan gate 2026-08-06). uid 1000 matches
 # the api/lyra containers AND the VPS deploy user that owns the mounted

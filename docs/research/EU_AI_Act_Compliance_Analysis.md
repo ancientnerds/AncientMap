@@ -11,6 +11,8 @@
 >   apply 2026-08-02 without grace.
 > - Correction to §10: the platform DOES generate synthetic audio (MiniMax speech-2.8-hd
 >   paper narration, ElevenLabs video voiceover) — Art. 50(2) marking applies to it.
+>   Update 2026-12-29: the ElevenLabs voiceover never ran in production and its code is
+>   deleted. All synthetic audio (papers, site shorts, studio episodes) is MiniMax speech.
 > - The Art. 50(4) editorial-review exception is NOT available: Lyra news, weekly
 >   journals, and batch Theo papers publish fully automatically (LLM-only gates).
 >   Compliance route is labeling (Option A), implemented via
