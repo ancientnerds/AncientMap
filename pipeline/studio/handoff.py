@@ -112,6 +112,21 @@ def load_accepted(out_dir: Path) -> dict[str, dict[str, Any]]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def current_answers(out_dir: Path, rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """A cached answer must still name this task and its full prompt hash.
+
+    A stale entry is pending again, just like a task with no answer yet.
+    """
+    cached = load_accepted(out_dir)
+    return {
+        row["task_id"]: answer
+        for row in rows
+        if (answer := cached.get(row["task_id"])) is not None
+        and answer.get("task_id") == row["task_id"]
+        and answer.get("prompt_sha256") == row["prompt_sha256"]
+    }
+
+
 def task_rows(tasks: list[Task]) -> list[dict[str, Any]]:
     rows = []
     for task in tasks:
@@ -142,7 +157,7 @@ def export_tasks(out_dir: Path, tasks: list[Task]) -> dict[str, int]:
     for task in tasks:
         (prompts / f"{task.task_id}.txt").write_bytes(task.prompt.encode("utf-8"))
     rows = task_rows(tasks)
-    accepted = load_accepted(out_dir)
+    accepted = current_answers(out_dir, rows)
     pending = [r for r in rows if r["task_id"] not in accepted]
     write_jsonl(out_dir / TASKS_FILE, rows)
     write_jsonl(out_dir / PENDING_FILE, pending)
@@ -217,7 +232,7 @@ def import_answers(
         )
     rows = read_jsonl(tasks_file)
     tasks = {r["task_id"]: r for r in rows}
-    accepted = {k: v for k, v in load_accepted(out_dir).items() if k in tasks}
+    accepted = current_answers(out_dir, rows)
     has_round = verdicts.exists()
     if has_round:
         accepted.update(validate_answers(read_jsonl(verdicts), tasks, spec, extra_check))

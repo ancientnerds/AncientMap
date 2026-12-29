@@ -87,6 +87,14 @@ describe('GlobeShot and MapboxFlyover', () => {
     const none = capture({ kind: 'globe', credits: [], duration_s: 4, events: [place] })
     expect(checkGlobeShot({ clip: none }, ctx)).toEqual(['place p1 has no track (re-capture the take)'])
   })
+  it.each(['target', 'x', 'y'] as const)('refuses a place missing %s instead of silently dropping it', (key) => {
+    const place = { t: 3, name: 'place', target: 'p1', x: 0, y: 0, track: track(60, [0, 0]) }
+    const clip = capture({ kind: 'globe', credits: [], duration_s: 4, events: [place] })
+    expect(checkGlobeShot({ clip }, ctx)).toEqual([])
+    clip.events = [{ ...place, [key]: undefined }]
+    expect(checkGlobeShot({ clip }, ctx)).toEqual(['capture pf1: a place event lacks target, x or y'])
+    expect(() => globeDots(clip)).toThrow(/a place event lacks target, x or y/)
+  })
   it('keeps Mapbox takes out of GlobeShot and our globe out of MapboxFlyover', () => {
     const mapboxTake = capture({ id: 'm1', kind: 'globe', width: 1920, height: 1080 })
     expect(checkGlobeShot({ clip: mapboxTake }, ctx)).toEqual(['capture m1 carries map credits: a Mapbox take belongs in MapboxFlyover'])

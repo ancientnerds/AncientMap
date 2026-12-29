@@ -43,6 +43,7 @@ from pipeline.studio.episode import EpisodeWorkspace, capture_spec_sha256
 from pipeline.studio.errors import StudioError
 from pipeline.studio.glyphs import capture_strings, glyph_problem
 from pipeline.studio.sites import resolve_capture_spec
+from pipeline.studio.validation import is_number
 
 Recorder = Callable[[Path, dict[str, Any]], dict[str, Any]]
 KIND_FUNCTIONS = {
@@ -63,7 +64,7 @@ def default_recorders() -> dict[str, Recorder]:
 
 
 def _number_or_null(value: Any) -> bool:
-    return value is None or (isinstance(value, (int, float)) and not isinstance(value, bool))
+    return value is None or is_number(value)
 
 
 def manifest_problems(manifest: Any, spec: dict[str, Any], episode_root: Path) -> list[str]:
@@ -93,10 +94,7 @@ def manifest_problems(manifest: Any, spec: dict[str, Any], episode_root: Path) -
             problems.append(f"{key} must be a positive integer")
     events = manifest["events"]
     if not isinstance(events, list) or not all(
-        isinstance(e, dict)
-        and _number_or_null(e.get("t"))
-        and e.get("t") is not None
-        and isinstance(e.get("name"), str)
+        isinstance(e, dict) and is_number(e.get("t")) and isinstance(e.get("name"), str)
         for e in events
     ):
         problems.append("events must be [{t: seconds, name: str, ...}]")

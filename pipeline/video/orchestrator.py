@@ -28,15 +28,22 @@ import queue
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from pipeline.video.shorts_render import FPS
 
 logger = logging.getLogger(__name__)
 
 PREP_STEPS = "export,images,select,tts"
 RENDER_STEPS = "render"
+RECORD_SCENES = "short-opening,short-return"
+COMPLETED = "completed"
 PREP_WORKERS = 3  # Commons downloads and MiniMax calls, not CPU
 RENDER_WORKERS = 2  # ffmpeg; more would starve the recorder's browser
 RECORD_MAX_SESSION = 8  # sites per browser session; a crash costs at most this many
@@ -93,23 +100,34 @@ def _step(name: str, steps: str, log: Path) -> bool:
     return ok
 
 
+def install_clips(recorded: Path, destination: Path, scenes: str = RECORD_SCENES) -> bool:
+    """Keep earlier clips until this attempt produced every requested scene."""
+    clips = [recorded / f"{scene.strip()}.mp4" for scene in scenes.split(",")]
+    if not all(clip.is_file() and clip.stat().st_size for clip in clips):
+        return False
+    destination.mkdir(parents=True, exist_ok=True)
+    for path in recorded.glob("*.mp4"):  # includes the recorder's fast previews
+        path.replace(destination / path.name)
+    return True
+
+
 def record_session(
     targets: list[tuple[Path, Path]], log: Path, recorder_dir: Path, api_target: str
 ) -> bool:
-    """One browser session for several sites: a manifest of {input, out} pairs
-    goes to the recorder, which keeps Vite and Chrome up across all of them."""
+    """The recorder writes the input path to completed after both encodes succeed."""
     npm = shutil.which("npm")
     if not npm:
         raise RuntimeError("npm not found on PATH; the recorder needs Node")
     manifest = log.parent / "record-batch.json"
-    manifest.write_text(
-        json.dumps([{"input": i.as_posix(), "out": o.as_posix()} for i, o in targets], indent=1),
-        encoding="utf-8",
-    )
+    rows = [
+        {"input": i.as_posix(), "out": o.as_posix(), "completed": (o / COMPLETED).as_posix()}
+        for i, o in targets
+    ]
+    manifest.write_text(json.dumps(rows, indent=1), encoding="utf-8")
     cmd = [
         npm, "run", "video:record", "--",
-        "short-opening,short-return",
-        "--portrait", "--fps", "60",
+        RECORD_SCENES,
+        "--portrait", "--fps", str(FPS),
         "--batch", manifest.as_posix(),
     ]  # fmt: skip
     env = {**os.environ, "VITE_DEV_API_TARGET": api_target}
@@ -119,6 +137,18 @@ def record_session(
         proc = subprocess.run(cmd, cwd=recorder_dir, env=env, stdout=fh, stderr=subprocess.STDOUT)
     logger.info("record session of %d site(s): rc=%s", len(targets), proc.returncode)
     return proc.returncode == 0
+
+
+@contextmanager
+def _stage(jobs: list[SiteJob], name: str) -> Iterator[None]:
+    """An exception in a worker must fail its jobs and leave the queue running."""
+    try:
+        yield
+    except Exception as exc:
+        logger.exception("%s failed for %s", name, [job.name for job in jobs])
+        for job in jobs:
+            job.failed_stage = name
+            job.notes.append(str(exc))
 
 
 def run_pipeline(
@@ -133,20 +163,42 @@ def run_pipeline(
 ) -> dict[str, SiteJob]:
     """Prepare, record and render `names` with the three stages overlapping.
     `site_dir_for(name)` gives the site's asset directory. One SiteJob per name."""
+    if prep_workers < 1 or render_workers < 1:
+        raise ValueError("the pipeline needs preparation and render workers")
+    log.parent.mkdir(parents=True, exist_ok=True)
     jobs = {name: SiteJob(name) for name in names}
     prep_q: queue.Queue = queue.Queue()
     rec_q: queue.Queue = queue.Queue()
     ren_q: queue.Queue = queue.Queue()
-    for name in names:
+    for name in jobs:  # repeated names share one workspace and must run only once
         prep_q.put(name)
 
     def prep_worker() -> None:
         while (name := prep_q.get()) is not None:
-            if _step(name, PREP_STEPS, log):
-                jobs[name].site_dir = site_dir_for(name)
-                rec_q.put(name)
-            else:
-                jobs[name].failed_stage = "prepare"
+            with _stage([jobs[name]], "prepare"):
+                if _step(name, PREP_STEPS, log):
+                    jobs[name].site_dir = site_dir_for(name)
+                    rec_q.put(name)
+                else:
+                    jobs[name].failed_stage = "prepare"
+
+    def record_batch(batch: list[SiteJob]) -> None:
+        # A previous take in clips/ or a partial MP4 left by a failed encoder
+        # proves nothing about this run. Keep each session's output separate.
+        with tempfile.TemporaryDirectory(dir=log.parent) as tmp:
+            targets = [
+                (job.site_dir / "site.json", Path(tmp) / str(i)) for i, job in enumerate(batch)
+            ]
+            ok = record_session(targets, log, recorder_dir, api_target)
+            for job, (src, out) in zip(batch, targets, strict=True):
+                with _stage([job], "record"):
+                    marker = out / COMPLETED
+                    complete = ok or (
+                        marker.is_file() and marker.read_text(encoding="utf-8") == src.as_posix()
+                    )
+                    if not complete or not install_clips(out, src.parent / "clips"):
+                        job.failed_stage = "record"
+                        job.notes.append("recorder did not finish both clips")
 
     def record_worker() -> None:
         pending: list[str] = []
@@ -166,25 +218,25 @@ def run_pipeline(
             if not pending:
                 continue
             batch, pending = next_batch(pending)
-            targets = [(jobs[n].site_dir / "site.json", jobs[n].site_dir / "clips") for n in batch]
-            ok = record_session(targets, log, recorder_dir, api_target)
+            sites = [jobs[name] for name in batch]
+            with _stage(sites, "record"):
+                record_batch(sites)
             for name in batch:
-                clips = jobs[name].site_dir / "clips"
-                if (clips / "short-opening.mp4").exists() and (clips / "short-return.mp4").exists():
+                if jobs[name].ok:
                     ren_q.put(name)
-                else:
-                    jobs[name].failed_stage = "record"
-                    if not ok:
-                        jobs[name].notes.append("recorder session reported an error")
         for _ in range(render_workers):
             ren_q.put(None)
 
     def render_worker() -> None:
         while (name := ren_q.get()) is not None:
-            if not _step(name, RENDER_STEPS, log):
-                jobs[name].failed_stage = "render"
-            elif not _run_module(["audit", "--name", name], log):
-                jobs[name].failed_stage = "audit"
+            job = jobs[name]
+            with _stage([job], "render"):
+                if not _step(name, RENDER_STEPS, log):
+                    job.failed_stage = "render"
+            if job.ok:
+                with _stage([job], "audit"):
+                    if not _run_module(["audit", "--name", name], log):
+                        job.failed_stage = "audit"
 
     preps = [threading.Thread(target=prep_worker, daemon=True) for _ in range(prep_workers)]
     recorder = threading.Thread(target=record_worker, daemon=True)

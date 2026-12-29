@@ -13,10 +13,12 @@ inside the API container with the payload on stdin (the backfill-images.yml patt
 
 from __future__ import annotations
 
+import json
 import shlex
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from pipeline.studio.config import check_request_id
 from pipeline.studio.errors import StudioError
@@ -49,7 +51,7 @@ class RemoteError(StudioError):
 
 
 class RemoteOutcomeUnknown(StudioError):
-    """No answer within the timeout: whether the remote write happened is UNKNOWN."""
+    """No reliable answer about whether the remote write happened."""
 
 
 @dataclass(frozen=True)
@@ -57,6 +59,24 @@ class RemoteResult:
     returncode: int
     stdout: bytes
     stderr: str
+
+
+def read_outcome(result: RemoteResult, command: str, *, journal: str | None) -> dict[str, Any]:
+    """Read the boolean status. A write without a usable reply may have committed."""
+    error = RemoteOutcomeUnknown if journal else RemoteError
+    advice = (
+        f" The write may have committed. Read {journal} before running it again." if journal else ""
+    )
+    try:
+        outcome = json.loads(result.stdout.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise error(
+            f"{command} printed no JSON outcome (exit {result.returncode}): "
+            f"{result.stderr[-800:]}{advice}"
+        ) from exc
+    if not isinstance(outcome, dict) or not isinstance(outcome.get("ok"), bool):
+        raise error(f"{command} outcome has no boolean 'ok' (exit {result.returncode}).{advice}")
+    return outcome
 
 
 def module_command(module: str, args: list[str]) -> list[str]:

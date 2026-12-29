@@ -12,17 +12,18 @@ does the probing.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import logging
 import re
 import subprocess
+import tempfile
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageFont, ImageStat
 
+from pipeline.utils.card_provenance import text_sha256
 from pipeline.video.media import FFMPEG_BIN, FFPROBE_BIN, probe_duration
 from pipeline.video.shorts_brand import font_cmap, heading_font, missing_glyphs
 from pipeline.video.shorts_captions import display_text
@@ -34,6 +35,7 @@ from pipeline.video.shorts_render import (
     MIN_STILL_S,
     NAME_AUDIO_DELAY_S,
     NAME_END_GAP_S,
+    NAME_MAX_LINES,
     NARRATION_TAIL_S,
     TARGET_LUFS,
     H,
@@ -41,6 +43,7 @@ from pipeline.video.shorts_render import (
     W,
     caption_font,
     caption_px,
+    integrated_lufs,
     name_audio_at,
     name_layout,
     word_face,
@@ -59,7 +62,7 @@ SILENCE_MAX_DB = -45.0  # the loop point must be below this
 FROZEN_DIFF = 0.05  # mean abs luma difference below which two frames count as identical
 MAX_FROZEN_FRAMES = 10  # the return flight holds its end pose ~6 frames; more is a stall
 MIN_STILLS = 2
-MAX_NAME_LINES = 3
+MAX_NAME_LINES = NAME_MAX_LINES
 
 
 @dataclass(frozen=True)
@@ -298,7 +301,7 @@ def _widest_caption(captions: list[dict], font_path: Path) -> tuple[str, int]:
 def card_sha256(card_text: str) -> str:
     """sha256 of the card's UTF-8 bytes, lowercase hex: the form of
     the card provenance's `text_sha256` (S13)."""
-    return hashlib.sha256(card_text.encode("utf-8")).hexdigest()
+    return text_sha256(card_text)
 
 
 def card_trace(site: dict) -> dict:
@@ -334,12 +337,15 @@ def _luma_samples(video: Path, step_s: float = 0.25) -> list[tuple[float, float]
             "null",
             "-",
         ],
+        check=True,
         capture_output=True,
         text=True,
     ).stdout
     times = re.findall(r"pts_time:([\d.]+)", out)
     yavgs = re.findall(r"YAVG=([\d.]+)", out)
-    return [(round(float(t), 2), float(y)) for t, y in zip(times, yavgs, strict=False)]
+    if not times or len(times) != len(yavgs):
+        raise RuntimeError(f"incomplete ffmpeg luma samples for {video}")
+    return [(round(float(t), 2), float(y)) for t, y in zip(times, yavgs, strict=True)]
 
 
 def longest_frozen_run(diffs: list[float], threshold: float = FROZEN_DIFF) -> int:
@@ -373,9 +379,12 @@ def _frame_diffs(video: Path) -> list[float]:
             "rawvideo",
             "-",
         ],
+        check=True,
         capture_output=True,
     ).stdout
     frames = np.frombuffer(raw, np.uint8).reshape(-1, height, width).astype(np.int16)
+    if len(frames) < 2:
+        raise RuntimeError(f"ffmpeg decoded fewer than two frames of {video}")
     return [float(np.abs(frames[i + 1] - frames[i]).mean()) for i in range(len(frames) - 1)]
 
 
@@ -387,7 +396,13 @@ def _frame(video: Path, at: str, out: Path) -> Path:
         args = ["-sseof", "-0.25", "-i", str(video), "-vf", "scale=540:-1", "-update", "1"]
     else:
         args = ["-ss", at, "-i", str(video), "-frames:v", "1", "-vf", "scale=540:-1"]
-    subprocess.run([FFMPEG_BIN, "-v", "error", "-y", *args, str(out)], check=True)
+    # ffmpeg can exit successfully without writing a frame at the requested time.
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+        frame = Path(tmp) / out.name
+        subprocess.run([FFMPEG_BIN, "-v", "error", "-y", *args, str(frame)], check=True)
+        if not frame.is_file() or not frame.stat().st_size:
+            raise RuntimeError(f"ffmpeg decoded no frame of {video} at {at}")
+        frame.replace(out)
     return out
 
 
@@ -412,12 +427,15 @@ def _loudness(video: Path) -> tuple[float, float]:
             "null",
             "-",
         ],
+        check=True,
         capture_output=True,
         text=True,
     ).stderr
-    lufs = re.findall(r"I:\s*(-?[\d.]+) LUFS", err)
+    lufs = integrated_lufs(err, video)
     peak = re.findall(r"Peak:\s*(-?[\d.]+) dBFS", err)
-    return float(lufs[-1]), float(peak[-1])
+    if not peak:
+        raise RuntimeError(f"ebur128 gave no true peak for {video}")
+    return lufs, float(peak[-1])
 
 
 def _max_volume(video: Path, start: float, length: float) -> float:
@@ -439,11 +457,14 @@ def _max_volume(video: Path, start: float, length: float) -> float:
             "null",
             "-",
         ],
+        check=True,
         capture_output=True,
         text=True,
     ).stderr
     m = re.search(r"max_volume:\s*(-?[\d.]+) dB", err)
-    return float(m.group(1)) if m else -91.0
+    if not m:
+        raise RuntimeError(f"ffmpeg gave no max_volume for {video} at {start:.3f}s")
+    return float(m.group(1))
 
 
 def _credit_failures(site_dir: Path, site: dict, selection: dict, timeline: list) -> int:
@@ -514,27 +535,48 @@ def measure_site(site_dir: Path) -> dict:
 
 
 def read_audit(path: Path) -> dict:
-    """Recheck the stills behind cached results without changing the historical audit."""
+    """Recheck the evidence behind cached results without rewriting historical audits."""
     audit = json.loads(path.read_text(encoding="utf-8"))
+    measurements = audit["measurements"]
+
+    def fail(name: str, reason: str) -> None:
+        audit["ok"] = False
+        if not any(c["name"] == name and c["ok"] is False for c in audit["checks"]):
+            audit["checks"].append(asdict(Check(name, False, reason)))
+
+    if not isinstance(audit.get("ok"), bool):
+        fail("audit", "missing or invalid audit status")
+    if any(c.get("ok") is not True for c in audit["checks"]):
+        audit["ok"] = False
+    # Older reports carry no video digest. A missing or newer MP4 cannot
+    # inherit a pass from an earlier render, even if its credits are unchanged.
+    if "video" in measurements:
+        video = path.parent / f"{measurements['slug']}.mp4"
+        if not video.is_file() or video.stat().st_mtime_ns > path.stat().st_mtime_ns:
+            fail("video_format", "missing video or video newer than the audit")
     selection = path.parent / "selection.json"
     timeline = path.parent / "render" / "timeline.json"
     export = path.parent / "site.json"
     if not selection.is_file() or not timeline.is_file() or not export.is_file():
-        reason = "missing selection, export or timeline"
+        fail("image_credits", "missing selection, export or timeline")
     else:
         site = json.loads(export.read_text(encoding="utf-8"))
         selected = json.loads(selection.read_text(encoding="utf-8"))
         segments = json.loads(timeline.read_text(encoding="utf-8"))
         count = sum(s["kind"] == "still" for s in segments)
-        if count != audit["measurements"]["stills_used"]:
-            reason = "timeline differs from audit"
+        if count != measurements["stills_used"]:
+            fail("image_credits", "timeline differs from audit")
         elif _credit_failures(path.parent, site, selected, segments):
-            reason = "incomplete image credit"
-        else:
-            return audit
-    audit["ok"] = False
-    if not any(c["name"] == "image_credits" and not c["ok"] for c in audit["checks"]):
-        audit["checks"].append(asdict(Check("image_credits", False, reason)))
+            fail("image_credits", "incomplete image credit")
+        if "card_sha256" in measurements:
+            pinned = measurements["card_sha256"]
+            if not (
+                isinstance(site.get("card_text"), str)
+                and card_sha256(site["card_text"]) == pinned
+                and site.get("card_text_sha256") == pinned
+                and measurements.get("card_provenance_sha256") == pinned
+            ):
+                fail("card_traced", "card or provenance differs from audit")
     return audit
 
 

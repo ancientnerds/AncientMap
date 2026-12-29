@@ -27,7 +27,6 @@ timeline.py share).
 from __future__ import annotations
 
 import json
-import math
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -36,6 +35,7 @@ from typing import Any
 from pipeline.lyra.theo_publishing import EVIDENCE_ID_RE
 from pipeline.studio.config import CAPTURE_ID_RE, REQUEST_ID_RE, SHA256_RE
 from pipeline.studio.errors import StudioError
+from pipeline.studio.validation import is_number
 
 TOPIC_TYPES = ("A", "B", "C", "D")
 CLAIM_STATUSES = ("pending", "supported", "weakened", "refuted", "open")
@@ -345,15 +345,10 @@ def from_dict(data: Any) -> CaseFile:
     )
 
 
-def _finite(value: int | float) -> bool:
-    """json.loads accepts NaN and Infinity; neither is a quantity."""
-    return not isinstance(value, bool) and math.isfinite(value)
-
-
 def _box_ok(box: list[Any]) -> bool:
     return (
         len(box) == 4
-        and all(isinstance(v, _NUM) and not isinstance(v, bool) and 0 <= v <= 1 for v in box)
+        and all(is_number(v) and 0 <= v <= 1 for v in box)
         and box[2] > 0
         and box[3] > 0
         and box[0] + box[2] <= 1
@@ -414,7 +409,7 @@ def validate(cf: CaseFile, *, icons: Sequence[str], allow_ai_imagery: bool = Fal
             problems.append(f"{p.id}: coord_source is required")
     for q in cf.quantities:
         values = q.value if isinstance(q.value, list) else [q.value]
-        if not all(_finite(v) for v in values if isinstance(v, _NUM)):
+        if not all(is_number(v) for v in values if isinstance(v, _NUM)):
             problems.append(f"{q.id}: value must be a finite number or a range [low, high]")
         elif isinstance(q.value, list):
             if not (

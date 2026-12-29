@@ -736,9 +736,16 @@ def premix(
     )
 
 
+def integrated_lufs(stderr: str, audio: Path) -> float:
+    """Read the final EBU R128 summary, which excludes interim values in the log."""
+    match = re.search(r"Integrated loudness:\s*I:\s*(-?[\d.]+) LUFS", stderr)
+    if not match:
+        raise RuntimeError(f"ebur128 gave no integrated loudness for {audio}: {stderr[-400:]}")
+    return float(match.group(1))
+
+
 def measure_lufs(audio: Path) -> float:
     """Integrated loudness (EBU R128) of a file, from ffmpeg's ebur128 summary."""
-    import re
     import subprocess
 
     from pipeline.video.media import FFMPEG_BIN
@@ -756,13 +763,11 @@ def measure_lufs(audio: Path) -> float:
             "null",
             "-",
         ],
+        check=True,
         capture_output=True,
         text=True,
     )
-    match = re.search(r"Integrated loudness:\s*I:\s*(-?[\d.]+) LUFS", proc.stderr)
-    if not match:
-        raise RuntimeError(f"ebur128 gave no integrated loudness for {audio}: {proc.stderr[-400:]}")
-    return float(match.group(1))
+    return integrated_lufs(proc.stderr, audio)
 
 
 def gain_db(measured_lufs: float, target_lufs: float = TARGET_LUFS) -> float:

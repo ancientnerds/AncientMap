@@ -266,7 +266,11 @@ def _require_audit(ws: EpisodeWorkspace) -> None:
         reasons.append("render/audit.json is missing")
     else:
         report = json.loads(path.read_text(encoding="utf-8"))
-        reasons = [f"{c['name']}: {c['value']}" for c in report["checks"] if not c["ok"]]
+        reasons = [
+            f"{c['name']}: {c['value']}" for c in report["checks"] if c.get("ok") is not True
+        ]
+        if report.get("ok") is not True and not reasons:
+            reasons.append("render/audit.json does not confirm a passing audit")
     if reasons:
         ws.package_dir.mkdir(parents=True, exist_ok=True)
         (ws.package_dir / "FAILED.json").write_text(

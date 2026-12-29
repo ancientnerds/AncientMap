@@ -22,7 +22,7 @@ export function parseFlags(argv: readonly string[], spec: FlagSpec): Flags {
     const def = spec[name]
     if (!def) throw new Error(`unknown flag --${name} (known: ${Object.keys(spec).map((k) => `--${k}`).join(', ')})`)
     const value = argv[++i]
-    if (value === undefined || value.startsWith('--')) throw new Error(`--${name} needs a value`)
+    if (!value?.trim() || value.startsWith('--')) throw new Error(`--${name} needs a value`)
     if (def.kind === 'int') {
       const n = Number(value)
       if (!Number.isInteger(n) || n < 0) throw new Error(`--${name} must be a non-negative integer, got "${value}"`)
@@ -71,16 +71,7 @@ export function progressPrinter(label: string, step = 10, write: (line: string) 
   }
 }
 
-/** Renderer strings that are not the NVIDIA: the integrated AMD, software rasterisers, the fallback adapter. */
-const NOT_NVIDIA = /AMD|Radeon|SwiftShader|Basic Render|llvmpipe|Intel/i
-
-/** Why a WebGL renderer string (src/gpu.ts) is not the NVIDIA, or null when it is. */
-export function nvidiaProblem(renderer: string): string | null {
-  if (!/NVIDIA/.test(renderer) || NOT_NVIDIA.test(renderer)) {
-    return `the render browser draws on "${renderer || 'no renderer'}", not the NVIDIA GPU (spec 4.11); run \`python -m pipeline.studio doctor\``
-  }
-  return null
-}
+export { nvidiaProblem } from '../src/gpu'
 
 export type FfmpegStep = { type: 'pre-stitcher' | 'stitcher'; args: string[] }
 

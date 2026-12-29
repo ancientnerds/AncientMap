@@ -36,6 +36,7 @@ counted at all.
 from __future__ import annotations
 
 import json
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -150,18 +151,23 @@ def _trace_path(answer: Path) -> Path:
     return answer.with_suffix(".exec.json")
 
 
-def _ask(repo: Path, prompt: str, *, trace: Path | None = None) -> tuple[mcode.Run | None, str]:
+def _ask(repo: Path, prompt: str, *, answer: Path) -> tuple[mcode.Run | None, str]:
     """One run; a failure is a reason, never an exception the pool would not see.
 
-    `trace` is where the run's own `exec.result` is kept, so the stamp this run's answer will
-    carry can be checked against the run later. A run that never got that far has no result to
-    write, and no answer either, so nothing is traced.
+    Preserve the previous answer and trace together. A successful process that
+    writes no answer must leave this task pending, even on a retry.
     """
+    trace = _trace_path(answer)
+    if answer.exists() or trace.exists():
+        previous = Path(tempfile.mkdtemp(prefix="previous-", dir=answer.parent))
+        for path in (answer, trace):
+            if path.exists():
+                path.rename(previous / path.name)
     try:
         run = mcode.exec(prompt, cwd=repo)
     except StudioError as exc:
         return None, str(exc)
-    if trace is not None and run.result:
+    if run.result:
         trace.parent.mkdir(parents=True, exist_ok=True)
         trace.write_text(
             json.dumps(run.result, ensure_ascii=False, indent=2) + "\n",
@@ -175,10 +181,17 @@ def _quota_stop() -> mcode.Outcome | None:
     """The pool's stop signal when the weekly plan is at 10 % or less (owner decision O20).
 
     Every run asks, so a batch that runs for hours stops at the line instead of at its
-    end; Lyra's probe caches the plan for a minute, so this is one HTTP call a minute.
+    end. Even the independent skeptic starts with a fresh quota check.
     """
     stop = mcode.weekly_stop()
     return mcode.Outcome(item=None, stop=stop) if stop else None
+
+
+def _limited(items: list[dict[str, Any]], limit: int | None) -> list[dict[str, Any]]:
+    """Omitting --limit is the only way to request all pending tasks."""
+    if limit is not None and limit < 0:
+        raise StudioError("--limit must be non-negative")
+    return items[:limit]
 
 
 def _pending(handoff_dir: Path) -> list[dict[str, Any]]:
@@ -639,12 +652,12 @@ def answer_claims(
     validates and merges them.
     """
     _require_export(ws.claims_dir, f"paper claims-export {ws.request_id}")
-    rows = _pending(ws.claims_dir)
+    rows = _limited(_pending(ws.claims_dir), limit)
     result = CheckResult(
         workspace=ws.root.as_posix(), next=f"{VENV_STUDIO} paper claims-import {ws.request_id}"
     )
-    if limit:
-        rows = rows[:limit]
+    if not rows:
+        return result
     live = _live_reads(ws, rows, live_read)
     result.live_reads = [
         {"source_id": sid, "saved": saved, "detail": detail}
@@ -669,7 +682,7 @@ def answer_claims(
         answer = _answer_path(ws.claims_dir, row["task_id"])
         unread = [(sid, live[sid][1]) for sid in _tdm_ids(row) if not live[sid][0]]
         prompt = _verifier_prompt(ws, row, unread)
-        run, why = _ask(repo, prompt, trace=_trace_path(answer))
+        run, why = _ask(repo, prompt, answer=answer)
         if run is None:
             return _skipped(mcode.Outcome(item=None, reason=why), row["task_id"], row["ref"])
         if run.rate_limited:
@@ -693,8 +706,10 @@ def answer_claims(
         line = _claim_line(row, verdict, run, None, None)
         srun: mcode.Run | None = None
         if verdict["verdict"] == "supported":
+            if (quota := _quota_stop()) is not None:
+                return quota
             spath = _answer_path(ws.claims_dir, f"{row['task_id']}.skeptic")
-            srun, swhy = _ask(repo, _skeptic_prompt(ws, row, verdict), trace=_trace_path(spath))
+            srun, swhy = _ask(repo, _skeptic_prompt(ws, row, verdict), answer=spath)
             if srun is None or srun.rate_limited:
                 return _skipped(
                     mcode.Outcome(
@@ -706,7 +721,6 @@ def answer_claims(
                     row["task_id"],
                     row["ref"],
                 )
-            spath = _answer_path(ws.claims_dir, f"{row['task_id']}.skeptic")
             skeptic = _read_answer(spath)
             sproblems = validate_answer_file(
                 "claims", spath, task_id=row["task_id"], ws=ws, stage="skeptic"
@@ -795,12 +809,12 @@ def _image_prompt(ws: PaperWorkspace, row: dict[str, Any]) -> str:
 def answer_images(ws: PaperWorkspace, *, repo: Path, limit: int | None = None) -> CheckResult:
     """Answer `images/pending.jsonl`: one run per candidate picture."""
     _require_export(ws.images_dir, f"paper images-export {ws.request_id}")
-    rows = _pending(ws.images_dir)
-    if limit:
-        rows = rows[:limit]
+    rows = _limited(_pending(ws.images_dir), limit)
     result = CheckResult(
         workspace=ws.root.as_posix(), next=f"{VENV_STUDIO} paper images-import {ws.request_id}"
     )
+    if not rows:
+        return result
     stop = mcode.weekly_stop()
     if stop:
         result.stopped = stop
@@ -816,11 +830,8 @@ def answer_images(ws: PaperWorkspace, *, repo: Path, limit: int | None = None) -
     def one(row: dict[str, Any]) -> mcode.Outcome:
         if (quota := _quota_stop()) is not None:
             return quota
-        run, why = _ask(
-            repo,
-            _image_prompt(ws, row),
-            trace=_trace_path(_answer_path(ws.images_dir, row["task_id"])),
-        )
+        answer = _answer_path(ws.images_dir, row["task_id"])
+        run, why = _ask(repo, _image_prompt(ws, row), answer=answer)
         if run is None:
             return _skipped(
                 mcode.Outcome(item=None, reason=why), row["task_id"], row.get("ref", "")
@@ -831,7 +842,6 @@ def answer_images(ws: PaperWorkspace, *, repo: Path, limit: int | None = None) -
                 row["task_id"],
                 row.get("ref", ""),
             )
-        answer = _answer_path(ws.images_dir, row["task_id"])
         obj = _read_answer(answer)
         problems = validate_answer_file("images", answer, task_id=row["task_id"], ws=ws)
         if obj is None or problems:
@@ -936,13 +946,13 @@ def answer_markers(ep_root: Path, *, repo: Path, limit: int | None = None) -> Ch
 
     directory = ep_root / CHECK_DIR
     _require_export(directory, f"episode markers-export {ep_root.name}")
-    rows = _pending(directory)
-    if limit:
-        rows = rows[:limit]
+    rows = _limited(_pending(directory), limit)
     slug = ep_root.name
     result = CheckResult(
         workspace=ep_root.as_posix(), next=f"{VENV_STUDIO} episode markers-import {slug}"
     )
+    if not rows:
+        return result
     stop = mcode.weekly_stop()
     if stop:
         result.stopped = stop
@@ -958,11 +968,8 @@ def answer_markers(ep_root: Path, *, repo: Path, limit: int | None = None) -> Ch
     def one(row: dict[str, Any]) -> mcode.Outcome:
         if (quota := _quota_stop()) is not None:
             return quota
-        run, why = _ask(
-            repo,
-            _marker_prompt(ep_root, row),
-            trace=_trace_path(_answer_path(directory, row["task_id"])),
-        )
+        answer = _answer_path(directory, row["task_id"])
+        run, why = _ask(repo, _marker_prompt(ep_root, row), answer=answer)
         if run is None:
             return _skipped(
                 mcode.Outcome(item=None, reason=why), row["task_id"], row.get("ref", "")
@@ -973,7 +980,6 @@ def answer_markers(ep_root: Path, *, repo: Path, limit: int | None = None) -> Ch
                 row["task_id"],
                 row.get("ref", ""),
             )
-        answer = _answer_path(directory, row["task_id"])
         obj = _read_answer(answer)
         problems = validate_answer_file("markers", answer, task_id=row["task_id"], ep_root=ep_root)
         if obj is None or problems:
@@ -1168,8 +1174,7 @@ def verify_casefile(
         for e in from_dict(data).evidence
         if e.verification.status != "verified"
     ]
-    if limit:
-        items = items[:limit]
+    items = _limited(items, limit)
     if not items:
         return result
     read_probe = probe or default_casefile_probe
@@ -1189,16 +1194,12 @@ def verify_casefile(
         except Exception as exc:  # noqa: BLE001 - an unreadable source is an answer
             return mcode.Outcome(item=item["id"], reason=f"the probe failed: {exc}")
         probe_cmd = f'The route is "{found.get("route", "web page")}"; found: {found.get("found")}.'
-        run, why = _ask(
-            repo,
-            _casefile_prompt(ep_root, item, probe_cmd),
-            trace=_trace_path(ep_root / ANSWER_DIR / f"{item['id']}.json"),
-        )
+        answer = _answer_path(ep_root, item["id"])
+        run, why = _ask(repo, _casefile_prompt(ep_root, item, probe_cmd), answer=answer)
         if run is None:
             return mcode.Outcome(item=item["id"], reason=why)
         if run.rate_limited:
             return mcode.Outcome(item=item["id"], reason=run.error, rate_limited=True)
-        answer = ep_root / ANSWER_DIR / f"{item['id']}.json"
         problems = validate_answer_file("casefile", answer, task_id=item["id"])
         obj = _read_answer(answer)
         if obj is None or problems:

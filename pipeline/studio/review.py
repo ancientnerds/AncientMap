@@ -87,7 +87,12 @@ def render_review(
             f"review.html needs a well-formed script; cannot lay out {unusable}. "
             f"Fix what `episode check` reports: {report.errors}"
         )
-    timing = "measured" if words is not None else "estimated"
+    # Use the same current beats as the script check. A stale duration in
+    # words.json would shift every subsequent chapter and the final total.
+    if words is not None and report.unmeasured:
+        words = {bid: entry for bid, entry in words.items() if bid not in report.unmeasured}
+    measured = words is not None and all(beat["id"] in words for beat in script["beats"])
+    timing = "measured" if measured else "estimated"
     rows = []
     t = 0.0
     for beat in script["beats"]:

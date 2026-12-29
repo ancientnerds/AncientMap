@@ -351,7 +351,7 @@ def claim_status(
 ) -> ClaimStatus:
     """Gate 7: every current task has an accepted answer and every answer is `supported`."""
     tasks = build_tasks(ws, built, dossier, evidence)
-    accepted = handoff.load_accepted(ws.claims_dir)
+    accepted = handoff.current_answers(ws.claims_dir, handoff.task_rows(tasks))
     missing: list[str] = []
     not_supported: list[dict[str, str]] = []
     conflicts = 0

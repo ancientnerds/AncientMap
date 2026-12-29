@@ -31,7 +31,6 @@ against what the block will actually receive.
 from __future__ import annotations
 
 import json
-import math
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -39,6 +38,7 @@ from typing import Any
 from pipeline.studio.capture.sources import ascii_host
 from pipeline.studio.config import REPO
 from pipeline.studio.errors import StudioError
+from pipeline.studio.validation import is_number
 
 REGISTRY_PATH = REPO / "video" / "src" / "blocks" / "registry.json"
 FORBIDDEN_BLOCKS = frozenset({"TitleCard", "Agent", "Character", "Avatar", "Presenter", "Host"})
@@ -194,10 +194,7 @@ def _type_ok(value: Any, t: str) -> bool:
     if t == "integer":
         return isinstance(value, int) and not isinstance(value, bool)
     if t == "number":
-        # json.loads reads NaN and Infinity; the renderer's JSON.parse of the timeline does not.
-        return (
-            isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
-        )
+        return is_number(value)
     if t == "string":
         return isinstance(value, str)
     if t == "array":

@@ -18,6 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from pipeline.studio.config import REQUEST_ID_RE, SHA256_RE
+from pipeline.studio.validation import is_number
 
 STATUSES = ("rendered", "published", "withdrawn")
 TOPIC_TYPES = ("A", "B", "C", "D")
@@ -84,7 +85,7 @@ def row_from_json(data: Any) -> LedgerRow:
         if not isinstance(data[key], str) or not data[key].strip():
             raise LedgerError(f"{key} must be a non-empty string")
     duration = data["duration_s"]
-    if not isinstance(duration, (int, float)) or isinstance(duration, bool) or duration <= 0:
+    if not is_number(duration) or duration <= 0:
         raise LedgerError("duration_s must be a positive number")
     if not isinstance(data["renderer"], str) or "NVIDIA" not in data["renderer"]:
         raise LedgerError("renderer must name the NVIDIA GPU")

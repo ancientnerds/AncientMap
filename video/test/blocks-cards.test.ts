@@ -67,6 +67,12 @@ describe('SourceViewer', () => {
     expect(keys[0].y).toBeCloseTo(2000 - viewport * 0.8)
     expect(scrollAt(keys, 1)).toBeCloseTo(2000 - viewport * 0.35)
   })
+  it.each([[-1, 0, 10, 10], [0, -1, 10, 10], [0, 0, 0, 10], [0, 0, 10, -1]])(
+    'refuses a clipped or empty highlight at [%i, %i, %i, %i]', (x, y, w, h) => {
+      const shot: Capture = { ...page, events: [page.events[0], { ...page.events[1], box: [x, y, w, h] }] }
+      expect(checkSourceViewer({ page: shot, evidence })).toEqual([expect.stringContaining('highlight of src1')])
+    },
+  )
 })
 
 describe('ClaimBoard', () => {

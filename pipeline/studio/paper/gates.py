@@ -76,6 +76,7 @@ from pipeline.studio.paper.workspace import (
     write_json,
 )
 from pipeline.utils.card_provenance import text_sha256 as sha256_text
+from pipeline.video.shorts_ledger import sha256_file
 
 WORD_MIN = 5000
 WORD_MAX = 7500
@@ -121,6 +122,10 @@ def gate_artifact(report: str) -> Gate:
     return Gate("artifact", bool(audit["passed"]), {"audit": audit})
 
 
+def _investigation_count_ok(count: int) -> bool:
+    return INVESTIGATIONS[0] <= count <= INVESTIGATIONS[1]
+
+
 def gate_structure(report: str) -> Gate:
     prose, _heading, _refs = split_artifact(report)
     h2 = _H2_LINE_RE.findall(report)
@@ -128,12 +133,13 @@ def gate_structure(report: str) -> Gate:
     if not h2 or h2[-1] != "References":
         problems.append("the last h2 must be 'References'")
     body = h2[:-1] if h2 and h2[-1] == "References" else h2
-    if tuple(body[-3:]) != FIXED_SECTIONS:
-        problems.append(f"the last three sections must be {list(FIXED_SECTIONS)}, got {body[-3:]}")
-    investigations = body[:-3]
+    fixed = body[-len(FIXED_SECTIONS) :]
+    if tuple(fixed) != FIXED_SECTIONS:
+        problems.append(f"the last three sections must be {list(FIXED_SECTIONS)}, got {fixed}")
+    investigations = body[: -len(FIXED_SECTIONS)]
     if any(t in FIXED_SECTIONS or t == "References" for t in investigations):
         problems.append("a fixed section appears twice or out of order")
-    if not INVESTIGATIONS[0] <= len(investigations) <= INVESTIGATIONS[1]:
+    if not _investigation_count_ok(len(investigations)):
         problems.append(
             f"need {INVESTIGATIONS[0]} to {INVESTIGATIONS[1]} investigation sections, "
             f"got {len(investigations)}"
@@ -283,8 +289,11 @@ def gate_images(ws: PaperWorkspace, report: str, placed: list[dict[str, Any]]) -
     problems: list[str] = []
     for entry in placed:
         name = entry["file"]
-        if not (ws.images_dir / "selected" / name).exists():
+        path = ws.images_dir / "selected" / name
+        if not path.is_file():
             problems.append(f"{name}: file missing from images/selected/")
+        elif sha256_file(path) != entry.get("sha256"):
+            problems.append(f"{name}: image changed after images-import or has no recorded hash")
         if not entry["license"].strip() or not entry["source_url"].strip():
             problems.append(f"{name}: licence or source URL missing")
         if not entry["artist"].strip() and not entry["source_name"].strip():
@@ -432,7 +441,8 @@ def quality_score(
         "reference_integrity": reference_integrity_score(audit),
         "section_completeness": 20
         if structure.passed
-        else round(15 * fixed_present / 3) + (5 if 2 <= investigations <= 4 else 0),
+        else round(15 * fixed_present / len(FIXED_SECTIONS))
+        + (5 if _investigation_count_ok(investigations) else 0),
         "source_diversity": 15
         if n_sources >= 20
         else 12

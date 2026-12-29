@@ -66,6 +66,7 @@ from pipeline.studio.paper.workspace import (
     read_json,
     write_json,
 )
+from pipeline.studio.validation import is_number
 
 Search = Callable[[str], Awaitable[list[ImageCandidate]]]
 Download = Callable[[ImageCandidate, Path], Awaitable[bool]]
@@ -360,7 +361,7 @@ def answer_check(answer: dict[str, Any], _task: dict[str, Any]) -> list[str]:
     box = answer["subject_box"]
     if box is not None and (
         len(box) != 4
-        or not all(isinstance(v, (int, float)) and 0 <= v <= 1 for v in box)
+        or not all(is_number(v) and 0 <= v <= 1 for v in box)
         or box[0] + box[2] > 1.0001
         or box[1] + box[3] > 1.0001
     ):
@@ -468,7 +469,12 @@ def import_images(ws: PaperWorkspace) -> dict[str, Any]:
             attributed = cand["artist"].strip() or cand["source"].strip()
             if not cand["license"].strip() or not cand["url"].strip() or not attributed:
                 continue
-            jpeg = _to_jpeg((ws.root / row["image_path"]).read_bytes())
+            data = (ws.root / row["image_path"]).read_bytes()
+            if hashlib.sha256(data).hexdigest() != row["image_sha256"]:
+                raise StudioError(
+                    f"{row['image_path']} changed after export. Run paper images-export again."
+                )
+            jpeg = _to_jpeg(data)
             if not _claim_image_content(paper_state, jpeg):
                 continue
             picked = _entry(ws, op, row, accepted[row["task_id"]], jpeg)

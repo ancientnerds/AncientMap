@@ -78,6 +78,7 @@ from pipeline.studio.errors import StudioError
 from pipeline.studio.glyphs import capture_strings, drawn_strings, glyph_problem
 from pipeline.studio.render_audit import FROZEN_MAX_S, frozen_max_frames
 from pipeline.studio.spoken import spelling_mismatch
+from pipeline.studio.validation import is_number
 from pipeline.video.shorts_captions import display_text
 
 WORDS_PER_S = 2.6
@@ -198,6 +199,7 @@ LOCAL_CUES: dict[str, dict[str, Targets]] = {
 class ScriptReport:
     errors: list[str] = field(default_factory=list)
     deferred: list[str] = field(default_factory=list)
+    unmeasured: set[str] = field(default_factory=set)
 
     @property
     def passed(self) -> bool:
@@ -257,11 +259,6 @@ def scene_frames(beat: dict[str, Any], speech_s: float) -> int:
     count timeline.py emits and _clip_length checks a clip against. The rounding to 6 places
     keeps float noise from adding a frame (8.3 s * 60 is 498.00000000000006, the scene 498)."""
     return math.ceil(round(scene_seconds(beat, speech_s) * FPS, 6))
-
-
-def is_number(value: Any) -> bool:
-    """A JSON number: int or float, never a bool (episode.music_problems uses it too)."""
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
 def _is_ref(value: Any) -> bool:
@@ -847,6 +844,7 @@ def validate_script(
                 timed = True
             else:
                 report.deferred.append(unusable)
+                report.unmeasured.add(bid)
         speech = speech_seconds(beat, measured)
         seconds = scene_seconds(beat, speech)
         # hook: a leading run of beats, at most HOOK_MAX_S of screen time

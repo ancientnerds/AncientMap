@@ -45,7 +45,11 @@ export function checkSourceViewer(p: SourceViewerProps): string[] {
   const errors: string[] = []
   if (!meta?.url) errors.push(`capture ${p.page.id} has no page event with a url`)
   if (!hl?.box) errors.push(`capture ${p.page.id} has no highlight event with a box`)
-  else if (hl.box[0] + hl.box[2] > p.page.width || hl.box[1] + hl.box[3] > p.page.height) errors.push(`the highlight of ${p.page.id} lies outside the page image`)
+  else {
+    const [x, y, w, h] = hl.box
+    if (w <= 0 || h <= 0) errors.push(`the highlight of ${p.page.id} has no area`)
+    else if (x < 0 || y < 0 || x + w > p.page.width || y + h > p.page.height) errors.push(`the highlight of ${p.page.id} lies outside the page image`)
+  }
   return errors
 }
 

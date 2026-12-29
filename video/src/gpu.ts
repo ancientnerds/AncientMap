@@ -15,3 +15,14 @@ export function webglRenderer(): string {
   if (!info) throw new Error('the render browser hides its WebGL renderer (no WEBGL_debug_renderer_info)')
   return String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))
 }
+
+/** Shared by the render scripts and the stream recorder. Mirrors pipeline/studio/capture/gpu.py. */
+const NOT_NVIDIA = /AMD|Radeon|SwiftShader|Basic Render|llvmpipe|Intel/i
+
+/** Why a WebGL renderer string is not the NVIDIA, or null when it is. */
+export function nvidiaProblem(renderer: string): string | null {
+  if (!/NVIDIA/.test(renderer) || NOT_NVIDIA.test(renderer)) {
+    return `the render browser draws on "${renderer || 'no renderer'}", not the NVIDIA GPU (spec 4.11); run \`python -m pipeline.studio doctor\``
+  }
+  return null
+}

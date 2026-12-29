@@ -21,11 +21,11 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 from pathlib import Path
 from typing import Any
 
 from pipeline.studio import config, mcode, mcode_checks
+from pipeline.studio.doctor import run_probe
 from pipeline.studio.errors import StudioError
 from pipeline.studio.paper.workspace import PaperWorkspace, workspace
 
@@ -97,9 +97,9 @@ def cmd_validate(args: argparse.Namespace) -> int:
 def cmd_probe(args: argparse.Namespace) -> int:
     """What the checks will run on: the CLI, its version, the model, the weekly quota."""
     exe = mcode.exe()
-    version = subprocess.run(  # noqa: S603 - a fixed argv
-        [str(exe), "--version"], capture_output=True, text=True, check=False
-    ).stdout.strip()
+    version = run_probe("mcode --version", [str(exe), "--version"]).stdout.strip()
+    if not version:
+        raise StudioError("mcode --version returned no version")
     percent = mcode.weekly_remaining_percent()
     _print(
         {
@@ -109,7 +109,7 @@ def cmd_probe(args: argparse.Namespace) -> int:
             "effort": mcode.EFFORT,
             "weekly_remaining_percent": percent,
             "weekly_stop": mcode.WEEKLY_STOP_PERCENT,
-            "quota_stopped": mcode.weekly_stop(),
+            "quota_stopped": mcode.weekly_stop_at(percent),
             "concurrency": {"start": mcode.START_CONCURRENCY, "cap": mcode.MAX_CONCURRENCY},
             "repo": str(config.REPO),
             "tracked_changes": mcode.tree_state(config.REPO),

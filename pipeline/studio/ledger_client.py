@@ -16,13 +16,8 @@ def _send(flag: str, payload: dict[str, Any]) -> dict[str, Any]:
     result = remote.run_module(
         MODULE, [flag], stdin=json.dumps(payload).encode("utf-8"), timeout=TIMEOUT_S
     )
-    try:
-        out = json.loads(result.stdout.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise remote.RemoteError(
-            f"ledger_cli {flag} printed no JSON (exit {result.returncode}): {result.stderr[-800:]}"
-        ) from exc
-    if result.returncode != 0 or not out.get("ok"):
+    out = remote.read_outcome(result, f"ledger_cli {flag}", journal="studio_episodes")
+    if result.returncode != 0 or not out["ok"]:
         raise StudioError(f"ledger_cli {flag} refused: {out.get('error', out)}")
     return out
 

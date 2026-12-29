@@ -187,9 +187,10 @@ def marker_problems(ep_root: Path, cf: CaseFile) -> list[str]:
     missing = [m for m in cf.media if m.markers and not (ep_root / m.path).exists()]
     if missing:
         return [f"{m.id}: {m.path} does not exist" for m in missing]
-    accepted = handoff.load_accepted(ep_root / CHECK_DIR)
+    tasks = current_tasks(ep_root, cf)
+    accepted = handoff.current_answers(ep_root / CHECK_DIR, handoff.task_rows(list(tasks.values())))
     problems = _rotated(ep_root, cf)
-    for mk_id, task in current_tasks(ep_root, cf).items():
+    for mk_id, task in tasks.items():
         answer = accepted.get(task.task_id)
         if answer is None:
             problems.append(f"{mk_id}: no accepted crop check hits for the current image and box")

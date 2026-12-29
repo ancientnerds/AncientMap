@@ -35,6 +35,7 @@ from pipeline.studio.errors import StudioError
 from pipeline.studio.render import FONTS_DIR, VIDEO_DIR
 
 GPU_NAME = "RTX 3080"
+PROBE_TIMEOUT_S = 30
 
 
 @dataclass(frozen=True)
@@ -63,19 +64,28 @@ def _registry() -> Probe:
     return Probe("block registry", True, f"{len(blocks)} blocks")
 
 
-def _ssh() -> Probe:
+def run_probe(name: str, command: list[str]) -> subprocess.CompletedProcess[str]:
+    """Only a successful process can confirm the result of a setup probe."""
     try:
-        proc = subprocess.run(
-            ["ssh", *remote.SSH_OPTIONS, remote.SSH_HOST, "true"],
-            capture_output=True,
-            text=True,
-            timeout=30,
+        proc = subprocess.run(command, capture_output=True, text=True, timeout=PROBE_TIMEOUT_S)
+    except subprocess.TimeoutExpired as exc:
+        raise StudioError(f"{name} gave no answer within {PROBE_TIMEOUT_S} s") from exc
+    except OSError as exc:
+        raise StudioError(f"{name} could not run: {exc}") from exc
+    if proc.returncode:
+        raise StudioError(
+            f"{name} failed (exit {proc.returncode}) {proc.stderr.strip()[-200:]}".strip()
         )
-    except subprocess.TimeoutExpired:
-        return Probe("ssh ancientnerds", False, "no answer within 30 s")
-    return Probe(
-        "ssh ancientnerds", proc.returncode == 0, proc.stderr.strip()[-200:] or "reachable"
-    )
+    return proc
+
+
+def _ssh() -> Probe:
+    name = f"ssh {remote.SSH_HOST}"
+    try:
+        proc = run_probe(name, ["ssh", *remote.SSH_OPTIONS, remote.SSH_HOST, "true"])
+    except StudioError as exc:
+        return Probe(name, False, str(exc))
+    return Probe(name, True, proc.stderr.strip()[-200:] or "reachable")
 
 
 def _node_modules() -> Probe:
@@ -113,14 +123,9 @@ def _nvidia_smi() -> Probe:
     if exe is None:
         return Probe("nvidia-smi", False, "not on PATH: no NVIDIA driver")
     try:
-        proc = subprocess.run(
-            [exe, "--query-gpu=name", "--format=csv,noheader"],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-    except subprocess.TimeoutExpired:
-        return Probe("nvidia-smi", False, "no answer within 30 s")
+        proc = run_probe("nvidia-smi", [exe, "--query-gpu=name", "--format=csv,noheader"])
+    except StudioError as exc:
+        return Probe("nvidia-smi", False, str(exc))
     names = proc.stdout.strip()
     return Probe("nvidia-smi", GPU_NAME in names, names or "no GPU listed")
 

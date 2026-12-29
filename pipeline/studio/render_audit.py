@@ -132,8 +132,7 @@ def measure(video: Path, timeline: dict[str, Any]) -> dict[str, Any]:
     samples = _luma_samples(video, LUMA_STEP_S)
     diffs = _frame_diffs(video)
     if not samples or not diffs:
-        # The shorts' probes return [] when ffmpeg fails: nothing measured would read as a
-        # video without black frames or frozen runs.
+        # A video without measurements is not evidence that there were no stalls.
         raise StudioError(
             f"ffmpeg decoded no frames of {video.name} for the black and frozen checks"
         )

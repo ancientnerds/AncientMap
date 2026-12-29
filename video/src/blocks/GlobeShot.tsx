@@ -35,24 +35,35 @@ export type GlobeDot = { id: string; frame: number; track: Track }
 
 const DOT = 12
 
-type PlaceEvent = CaptureEvent & { target: string; x: number; y: number }
+type PlaceEvent = CaptureEvent & { target: string; x: number; y: number; track: Track }
 
-function placeEvents(clip: Capture): PlaceEvent[] {
-  return clip.events.filter((e): e is PlaceEvent => e.name === 'place' && e.target !== undefined && e.x !== undefined && e.y !== undefined)
+function placeEvents(clip: Capture, errors?: string[]): PlaceEvent[] {
+  return clip.events.filter((e): e is PlaceEvent => {
+    if (e.name !== 'place') return false
+    let problem: string
+    if (e.target === undefined || e.x === undefined || e.y === undefined) {
+      problem = `capture ${clip.id}: a place event lacks target, x or y`
+    } else if (e.track === undefined) {
+      problem = `place ${e.target} has no track (re-capture the take)`
+    } else return true
+    if (!errors) throw new Error(problem)
+    errors.push(problem)
+    return false
+  })
 }
 
 /** The labelled places: pins with their label. */
 export function globePins(clip: Capture): GlobePin[] {
   return placeEvents(clip)
     .filter((e) => e.label !== undefined)
-    .map((e) => ({ id: e.target, frame: Math.round(e.t * FPS), x: e.x, y: e.y, label: e.label as string, track: e.track ?? [] }))
+    .map((e) => ({ id: e.target, frame: Math.round(e.t * FPS), x: e.x, y: e.y, label: e.label as string, track: e.track }))
 }
 
 /** The unlabelled places of a world distribution: dots without a label. */
 export function globeDots(clip: Capture): GlobeDot[] {
   return placeEvents(clip)
     .filter((e) => e.label === undefined)
-    .map((e) => ({ id: e.target, frame: Math.round(e.t * FPS), track: e.track ?? [] }))
+    .map((e) => ({ id: e.target, frame: Math.round(e.t * FPS), track: e.track }))
 }
 
 /** Where a place sits at capture frame `clipFrame`: its track entry; null before its event frame and while hidden. */
@@ -67,10 +78,9 @@ export function checkGlobeShot(p: GlobeShotProps, ctx: CheckContext): string[] {
   if (p.clip.credits.length > 0) errors.push(`capture ${p.clip.id} carries map credits: a Mapbox take belongs in MapboxFlyover`)
   if (p.clip.duration_s === null) return errors
   const frames = Math.round(p.clip.duration_s * FPS)
-  for (const e of placeEvents(p.clip)) {
+  for (const e of placeEvents(p.clip, errors)) {
     const rest = frames - Math.round(e.t * FPS)
-    if (!e.track) errors.push(`place ${e.target} has no track (re-capture the take)`)
-    else if (e.track.length !== rest) errors.push(`place ${e.target}: the track holds ${e.track.length} points, the take has ${rest} frames from the event on`)
+    if (e.track.length !== rest) errors.push(`place ${e.target}: the track holds ${e.track.length} points, the take has ${rest} frames from the event on`)
     else if (e.track.some((pt) => pt !== null && (pt[0] < 0 || pt[1] < 0 || pt[0] > p.clip.width || pt[1] > p.clip.height))) {
       errors.push(`place ${e.target} leaves the ${p.clip.width}x${p.clip.height} capture`)
     }

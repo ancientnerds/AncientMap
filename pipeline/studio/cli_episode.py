@@ -179,17 +179,19 @@ def register_youtube(
     if not thumb.is_file():
         raise StudioError(f"package/{thumb.name} does not exist: run `episode package`")
     episode = load_json(ws.config, "")
+    paper = episode["paper"]
+    request_id = paper["request_id"] if paper is not None else None
+    row = ledger["row"]
+    if "paper_request_id" not in row or row["paper_request_id"] != request_id:
+        raise StudioError("episode.json and render/ledger.json do not identify the same paper")
     payload = None
     stamps_path = ws.package_dir / "evidence_timestamps.json"
-    if episode["paper"] is not None:
+    if request_id is not None:
         stamps = load_json(stamps_path, "run `episode package` first")
-        request_id = episode["paper"]["request_id"]
         payload = prepare_video(
             request_id, youtube_id, check_title(title), published_at, stamps, thumb
         )
-    out: dict[str, Any] = {
-        "ledger": publish_remote(ledger["row"]["video_sha256"], youtube_id, published_at)
-    }
+    out: dict[str, Any] = {"ledger": publish_remote(row["video_sha256"], youtube_id, published_at)}
     if payload is not None:
         try:
             out["paper"] = register_video(payload, dry_run=False)

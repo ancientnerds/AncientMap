@@ -21,6 +21,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -39,12 +40,14 @@ from pipeline.video import (
     shorts_select,
     shorts_tts,
 )
+from pipeline.video.orchestrator import RECORD_SCENES, install_clips, run_pipeline
 
 ALL_STEPS = ("export", "images", "select", "tts", "record", "render")
 RECORDER_DIR = Path(__file__).resolve().parents[2] / "ancient-nerds-map"
 RECORDER_API_TARGET = "https://ancientnerds.com"  # site dots + labels from prod, no local DB
 RECORD_ATTEMPTS = 2  # the globe-ready poll times out now and then (DNS/proxy hiccup)
 RECORD_TIMEOUT_S = 30 * 60  # both takes normally finish in 13–20 min (a 9-s return is the longest)
+RECORD_STOP_TIMEOUT_S = 60
 MIN_SITE_IMAGES = 6  # fewer Commons images cannot yield MIN_STILLS good stills
 QUOTA_PROBE_RETRIES = 30  # x QUOTA_PROBE_RETRY_S = half an hour of network trouble
 QUOTA_PROBE_RETRY_S = 60
@@ -210,7 +213,6 @@ def _select(site: dict, site_dir: Path, use_vlm: bool) -> None:
     logging.info("%d stills selected, %d rejected", len(kept), len(rejected))
 
 
-RECORD_SCENES = "short-opening,short-return"
 ASSETS = Path(__file__).resolve().parents[2] / "video-assets"
 AUDIO_SUFFIXES = {".wav", ".mp3", ".m4a", ".flac"}
 
@@ -263,38 +265,39 @@ def record_clips(site_dir: Path, scenes: str = RECORD_SCENES) -> None:
         scenes,
         "--portrait",
         "--fps",
-        "60",
+        str(shorts_render.FPS),
         "--input",
         (site_dir / "site.json").as_posix(),
-        "--out",
-        (site_dir / "clips").as_posix(),
     ]
     env = {**os.environ, "VITE_DEV_API_TARGET": RECORDER_API_TARGET}
-    clips = [site_dir / "clips" / f"{scene.strip()}.mp4" for scene in scenes.split(",")]
     for attempt in range(1, RECORD_ATTEMPTS + 1):
-        for clip in clips:
-            clip.unlink(missing_ok=True)
-        logging.info("recording clips (attempt %d/%d)…", attempt, RECORD_ATTEMPTS)
-        proc = subprocess.Popen(
-            cmd,
-            cwd=RECORDER_DIR,
-            env=env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
-        try:
-            stdout, _ = proc.communicate(timeout=RECORD_TIMEOUT_S)
-        except subprocess.TimeoutExpired:
-            # a take that waits on tiles forever (DNS blip at the wrong moment) sat for
-            # 41 min without a clip on 17.09.; kill the whole tree (npm → node → Chrome)
-            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
-            stdout, _ = proc.communicate()
-            logging.warning("recorder killed after %d s without finishing", RECORD_TIMEOUT_S)
-        if all(c.exists() for c in clips):
-            return
-        tail = "\n".join((stdout or "").splitlines()[-6:])
-        logging.warning("recorder did not produce both clips (rc=%s):\n%s", proc.returncode, tail)
+        with tempfile.TemporaryDirectory(dir=site_dir) as tmp:
+            logging.info("recording clips (attempt %d/%d)…", attempt, RECORD_ATTEMPTS)
+            proc = subprocess.Popen(
+                [*cmd, "--out", Path(tmp).as_posix()],
+                cwd=RECORDER_DIR,
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
+            try:
+                stdout, _ = proc.communicate(timeout=RECORD_TIMEOUT_S)
+            except subprocess.TimeoutExpired:
+                # Kill the whole tree (npm → node → Chrome), then bound the pipe drain.
+                subprocess.run(
+                    ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                    capture_output=True,
+                    check=True,
+                    timeout=RECORD_STOP_TIMEOUT_S,
+                )
+                proc.communicate(timeout=RECORD_STOP_TIMEOUT_S)
+                logging.warning("recorder killed after %d s without finishing", RECORD_TIMEOUT_S)
+                continue
+            if proc.returncode == 0 and install_clips(Path(tmp), site_dir / "clips", scenes):
+                return
+            tail = "\n".join((stdout or "").splitlines()[-6:])
+            logging.warning("recorder failed or missed a clip (rc=%s):\n%s", proc.returncode, tail)
     raise RuntimeError(f"recording failed after {RECORD_ATTEMPTS} attempts for {site_dir.name}")
 
 
@@ -419,6 +422,10 @@ def batch_candidates(tier_min: int, limit: int) -> list[dict]:
     (E4, migration 0020) is never planned: a short would advertise a page that is gone."""
     from sqlalchemy import text
 
+    if limit < 0:
+        raise ValueError("--limit must be non-negative")
+    if limit == 0:
+        return []
     with get_session() as session:
         rows = (
             session.execute(
@@ -521,8 +528,6 @@ def run_batch(args: argparse.Namespace) -> int:
 def run_pipeline_cmd(args: argparse.Namespace) -> int:
     """Overlapping stages (orchestrator.py): preparation and rendering run while
     the one browser records. Sites come from a file or from the batch plan."""
-    from pipeline.video.orchestrator import run_pipeline
-
     if args.names_file:
         names = [
             line.strip()

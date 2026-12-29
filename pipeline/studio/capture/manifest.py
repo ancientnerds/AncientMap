@@ -29,6 +29,7 @@ from typing import Any
 
 from pipeline.studio.config import CAPTURE_ID_RE, CAPTURE_KINDS
 from pipeline.studio.errors import StudioError
+from pipeline.studio.validation import is_number
 from pipeline.utils.geo import is_valid_coordinates
 from pipeline.video.shorts_render import MAPBOX_CREDIT
 
@@ -48,7 +49,7 @@ class CaptureError(StudioError):
 
 def as_number(value: Any, where: str) -> float:
     """A spec value as a float; a string, a bool, None or a non-finite number is a CaptureError."""
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+    if not is_number(value):
         raise CaptureError(f"{where} must be a number, got {value!r}")
     return float(value)
 
@@ -190,7 +191,7 @@ def build_manifest(
     if (fps is None) != (duration_s is None):
         raise CaptureError(f"{path}: a clip has fps and duration_s, a still neither")
     if fps is not None and duration_s is not None:
-        if fps <= 0 or duration_s <= 0:
+        if not is_number(fps) or not is_number(duration_s) or fps <= 0 or duration_s <= 0:
             raise CaptureError(f"{path}: fps {fps} and duration {duration_s} must be positive")
         if width % 2 or height % 2:
             raise CaptureError(f"{path}: video size {width}x{height} must be even")

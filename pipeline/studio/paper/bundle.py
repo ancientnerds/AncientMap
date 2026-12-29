@@ -36,7 +36,7 @@ from pipeline.studio import mcode
 from pipeline.studio.errors import StudioError
 from pipeline.studio.paper.claims import source_texts
 from pipeline.studio.paper.evidence_card import build_evidence_card
-from pipeline.studio.paper.gates import sha256_text, texts_by_number
+from pipeline.studio.paper.gates import gate_images, sha256_text, texts_by_number
 from pipeline.studio.paper.numbering import BuiltPaper, build_paper
 from pipeline.studio.paper.workspace import (
     PaperWorkspace,
@@ -105,9 +105,13 @@ def require_fresh_check(ws: PaperWorkspace) -> tuple[dict[str, Any], BuiltPaper]
     report = read_json(
         ws.check_report, f"run `python -m pipeline.studio paper check {ws.request_id}`"
     )
-    if not report["passed"]:
-        failing = [g["name"] for g in report["gates"] if not g["passed"]]
+    if report.get("request_id") != ws.request_id or not report.get("gates"):
+        raise StudioError("check_report.json has no gates for this paper. Run paper check again.")
+    failing = [g["name"] for g in report["gates"] if g.get("passed") is not True]
+    if failing:
         raise StudioError(f"check_report.json has failing gates {failing}; fix and re-run check")
+    if report.get("passed") is not True:
+        raise StudioError("check_report.json did not pass. Run paper check again.")
     built = build_paper(ws)
     if sha256_text(built.markdown) != report["paper_sha256"]:
         raise StudioError("the paper changed after the last check; run `paper check` again")
@@ -116,6 +120,11 @@ def require_fresh_check(ws: PaperWorkspace) -> tuple[dict[str, Any], BuiltPaper]
         raise StudioError("evidence.json changed after the last check; run `paper check` again")
     if sha256_text(ws.meta.read_text(encoding="utf-8")) != report["meta_sha256"]:
         raise StudioError("paper_meta.json changed after the last check; run `paper check` again")
+    images = gate_images(ws, built.markdown, built.probative_images)
+    if not images.passed:
+        raise StudioError(
+            f"selected images changed after the last check: {images.details['problems']}"
+        )
     return report, built
 
 

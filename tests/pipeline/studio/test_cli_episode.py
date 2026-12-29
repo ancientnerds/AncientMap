@@ -267,8 +267,12 @@ def _published_package(tmp_path, monkeypatch):
     (ws.package_dir / "baalbek-c5.mp4").write_bytes(b"final")
     from pipeline.video.shorts_ledger import sha256_file
 
+    row = {
+        "video_sha256": sha256_file(ws.package_dir / "baalbek-c5.mp4"),
+        "paper_request_id": ef.REQ,
+    }
     (ws.render_dir / "ledger.json").write_text(
-        json.dumps({"row": {"video_sha256": sha256_file(ws.package_dir / "baalbek-c5.mp4")}}),
+        json.dumps({"row": row}),
         encoding="utf-8",
     )
     (ws.package_dir / "evidence_timestamps.json").write_text(

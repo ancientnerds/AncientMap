@@ -35,6 +35,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from pipeline.utils import git_env
+from pipeline.utils.card_provenance import text_sha256
 from pipeline.utils.public_sites import RETIRED
 
 REPO = Path(__file__).resolve().parents[2]
@@ -59,7 +60,7 @@ class LedgerRow:
 
 
 def sha256_text(value: str) -> str:
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+    return text_sha256(value)
 
 
 def sha256_file(path: Path) -> str:
@@ -79,7 +80,12 @@ def used_image_ids(site_dir: Path) -> list[int]:
     """
     timeline = json.loads((site_dir / "render" / "timeline.json").read_text(encoding="utf-8"))
     stills = json.loads((site_dir / "selection.json").read_text(encoding="utf-8"))["stills"]
-    id_by_path = {still["local_path"]: int(still["id"]) for still in stills}
+    id_by_path = {}
+    for still in stills:
+        path, image_id = still["local_path"], int(still["id"])
+        if path in id_by_path and id_by_path[path] != image_id:
+            raise LookupError(f"{site_dir.name}: multiple image ids for {path}")
+        id_by_path[path] = image_id
     on_screen = [seg["source"] for seg in timeline if seg["kind"] == "still"]
     missing = [path for path in on_screen if path not in id_by_path]
     if missing:

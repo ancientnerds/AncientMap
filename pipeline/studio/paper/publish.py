@@ -51,11 +51,10 @@ from pipeline.lyra.theo_citations import validate_paper_artifact
 from pipeline.lyra.theo_publishing import EVIDENCE_ID_RE, YOUTUBE_ID_RE, poster_web_path
 from pipeline.studio import config, remote
 from pipeline.studio.errors import StudioError
-from pipeline.studio.paper.bundle import WRITER, require_fresh_check, upload_names
+from pipeline.studio.paper.bundle import WRITER, build_bundle, require_fresh_check, upload_names
 from pipeline.studio.paper.claims import source_texts
 from pipeline.studio.paper.evidence import added_entry_problems
 from pipeline.studio.paper.gates import card_problems
-from pipeline.studio.paper.numbering import build_paper
 from pipeline.studio.paper.workspace import (
     PaperWorkspace,
     dossier_request_id,
@@ -80,22 +79,9 @@ _PATCH_KEYS = frozenset(
 
 def outcome_of(result: remote.RemoteResult, *, write: bool) -> dict[str, Any]:
     """The JSON outcome; none from a write mode means the write may or may not have happened."""
-    error: type[StudioError] = remote.RemoteOutcomeUnknown if write else remote.RemoteError
-    unknown = (
-        "; the write may have committed: read theo_paper_publications before running it again"
-        if write
-        else ""
+    return remote.read_outcome(
+        result, "theo_publish", journal="theo_paper_publications" if write else None
     )
-    try:
-        outcome = json.loads(result.stdout.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise error(
-            f"theo_publish printed no JSON outcome (exit {result.returncode}): "
-            f"{result.stderr[-800:]}{unknown}"
-        ) from exc
-    if not isinstance(outcome, dict) or "ok" not in outcome:
-        raise error(f"theo_publish outcome has no 'ok': {outcome!r}{unknown}")
-    return outcome
 
 
 def _run(args: list[str], payload: bytes, timeout: int) -> tuple[int, dict[str, Any]]:
@@ -211,8 +197,14 @@ def _fresh_bundle(ws: PaperWorkspace) -> tuple[bytes, dict[str, Any]]:
     raw = ws.require(ws.bundle, f"run `python -m pipeline.studio paper bundle {ws.request_id}`")
     payload = raw.read_bytes()
     bundle = json.loads(payload)
-    if bundle["result"]["report"] != build_paper(ws).markdown:
-        raise StudioError("bundle.json is stale (the paper changed); run `paper bundle` again")
+    # The markdown alone cannot identify the target, quotes or card. Compare the
+    # checked bundle, but keep the exact saved bytes for the publication journal.
+    try:
+        current = build_bundle(ws)
+    except StudioError as exc:
+        raise StudioError(f"bundle.json is stale: {exc}") from exc
+    if bundle != current:
+        raise StudioError("bundle.json is stale. Run paper bundle again.")
     return payload, bundle
 
 
@@ -559,15 +551,17 @@ def patch_images(
     the corrections log's, and carries the sha256 of the exact bytes sent.
     """
     files = patch_image_files(patch, images_dir)
+    uploaded = []
     if not dry_run:
         remote.upload_research_images(ws.request_id, files)
+        uploaded = [file.name for file in files]
     body = json.dumps(patch, ensure_ascii=False).encode("utf-8")
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     path = ws.root / "image_patches" / f"{stamp}.json"
     record: dict[str, Any] = {
         "payload": patch,
         "body_sha256": hashlib.sha256(body).hexdigest(),
-        "uploaded": [file.name for file in files],
+        "uploaded": uploaded,
         "dry_run": None,
         "apply": None,
     }

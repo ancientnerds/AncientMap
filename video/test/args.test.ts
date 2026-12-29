@@ -22,6 +22,8 @@ describe('parseFlags', () => {
   it.each([
     [['--every', '6'], /missing required flag --timeline/],
     [['--timeline'], /--timeline needs a value/],
+    [['--timeline', '  '], /--timeline needs a value/],
+    [['--timeline', 't.json', '--every', ''], /--every needs a value/],
     [['--timeline', 't.json', '--bogus', '1'], /unknown flag --bogus/],
     [['--timeline', 't.json', '--every', '1.5'], /--every must be a non-negative integer/],
     [['--timeline', 't.json', '--scale', '0'], /--scale must be a positive number/],

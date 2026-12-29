@@ -165,8 +165,11 @@ class Run:
     result: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if not self.model and not self.rate_limited:
-            raise StudioError(f"run {self.run_id} named no model; its stamp would be a guess")
+        if self.rate_limited:
+            return
+        for field_name, value in (("runId", self.run_id), ("modelId", self.model)):
+            if not isinstance(value, str) or not value.strip():
+                raise StudioError(f"mcode returned no valid {field_name} for the run stamp")
 
 
 def _await(proc: subprocess.Popen[Any], timeout: str) -> int:
@@ -326,11 +329,12 @@ def exec(prompt: str, *, cwd: Path, timeout: str = TIMEOUT) -> Run:
             f"mcode exec status {data.get('status')!r}: {_tail(str(data.get('output', '')))}"
         )
     usage = data.get("usage") or {}
+    model = data.get("model")
     return Run(
-        run_id=str(data.get("runId", "")),
+        run_id=data.get("runId", ""),
         session_id=str(data.get("sessionId", "")),
         status=str(data.get("status", "")),
-        model=str((data.get("model") or {}).get("modelId", "")),
+        model=model.get("modelId", "") if isinstance(model, dict) else "",
         output=str(data.get("output", "")),
         duration_ms=int(data.get("durationMs", 0) or 0),
         input_tokens=int(usage.get("inputTokens", 0) or 0),
@@ -355,7 +359,11 @@ def weekly_remaining_percent() -> float | None:
 
 def weekly_stop() -> str:
     """Empty while the plan has more than 10 % left, else the sentence that names the stop."""
-    percent = weekly_remaining_percent()
+    return weekly_stop_at(weekly_remaining_percent())
+
+
+def weekly_stop_at(percent: float | None) -> str:
+    """Apply the stop rule to a single quota reading."""
     if percent is None or percent > WEEKLY_STOP_PERCENT:
         return ""
     return (
