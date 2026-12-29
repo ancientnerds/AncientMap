@@ -185,6 +185,12 @@ def test_daily_tag_requires_success_and_allows_skipped_optional_ancestors():
     assert "ref: ${{ github.sha }}" in job
 
 
+@pytest.fixture(params=["UTC-14", "UTC+12"])
+def far_zone(request, monkeypatch):
+    """14 hours ahead of UTC and 12 behind: at every moment one of them has another date."""
+    monkeypatch.setenv("TZ", request.param)
+
+
 @pytest.fixture
 def release_job(tmp_path):
     """Run the actual daily job with a local remote and an offline gh stand-in."""
@@ -242,7 +248,9 @@ def release_job(tmp_path):
     return git, run
 
 
-def test_tag_is_bound_to_commit_and_can_resume_after_interrupted_publication(tmp_path, release_job):
+def test_tag_is_bound_to_commit_and_can_resume_after_interrupted_publication(
+    far_zone, tmp_path, release_job
+):
     git, run = release_job
     sha = git("rev-parse", "HEAD")
     assert run("0" * 40).returncode != 0

@@ -774,8 +774,9 @@ jobs:
             NEW_TAG="v${PKG_VERSION}"
             echo "No existing tags, creating initial tag $NEW_TAG"
           else
-            # Use tag creation date (not commit date) to correctly handle same-day multi-push
-            TAG_DATE=$(git for-each-ref --format='%(creatordate:short)' "refs/tags/$LATEST")
+            # Use tag creation date (not commit date) to correctly handle same-day multi-push.
+            # In UTC like TODAY: a tag keeps the time zone of the machine that made it.
+            TAG_DATE=$(TZ=UTC git for-each-ref --format='%(creatordate:short-local)' "refs/tags/$LATEST")
             if [ "$TAG_DATE" = "$TODAY" ]; then
               # Only a successful lookup can establish that publication is missing.
               RELEASED=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[].tag_name')
