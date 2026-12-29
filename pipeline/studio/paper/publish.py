@@ -16,12 +16,15 @@ theo_publish prints one JSON outcome (stream A's C8) and exits 0 ok, 1 a gate fa
 unusable input, 3 the row changed between read and write (nothing committed), 4 committed but
 the re-read differs (side effects not run). Every write is preceded by its dry run; a write
 mode that answers without JSON, times out or exits 4 is `RemoteOutcomeUnknown`: read the
-journal before running it again. For an --apply and a --correct the error names the one
-adoption procedure (`unknown_outcome_steps`): the newest theo_paper_publications row carries
-the sha256 of the bytes theo_publish read, which publish_outcome.json (`bundle_sha256`) and
-every corrections/<stamp>.json (`body_sha256`) record before the write; a committed publish or
-republish is adopted by copying bundle.json to published_bundle.json by hand, never by
-running the write again. The images a result references are uploaded (and verified
+journal before running it again. For an --apply, a --correct and a --patch-images the error
+names the one adoption procedure (`unknown_outcome_steps`): the theo_paper_publications row of a
+committed write carries the sha256 of the bytes theo_publish read, which publish_outcome.json
+(`bundle_sha256`) and every corrections/<stamp>.json and image_patches/<stamp>.json
+(`body_sha256`) record before the write. That row need not be the newest one: a later write may
+have followed. A committed publish or republish is adopted by copying bundle.json to
+published_bundle.json by hand, never by running the write again: theo_publish recognises only
+the newest row as already applied (docs/procedures/THEO_PUBLISHING.md), so the bytes of an
+older row would be written a second time. The images a result references are uploaded (and verified
 byte for byte) before the dry run, because the gate checks that they exist on the VPS; so is a
 video's poster (owner decision 13), after a dry run without it has shown the video is new.
 
@@ -115,11 +118,13 @@ def require_ok(step: str, code: int, outcome: dict[str, Any]) -> None:
     raise remote.RemoteOutcomeUnknown(f"{step}: theo_publish exited {code}: {outcome}")
 
 
-def journal_query(request_id: str) -> str:
-    """The read-only command that prints the newest theo_paper_publications row of a paper."""
+def journal_query(request_id: str, sha256: str | None = None) -> str:
+    """The read-only command that prints the newest theo_paper_publications row of a paper, or
+    with `sha256` the newest one of the writes that sent exactly those bytes."""
+    sent = f" AND bundle_sha256 = '{sha256}'" if sha256 is not None else ""
     sql = (
         "SELECT id, action, slug, bundle_sha256, side_effects FROM theo_paper_publications "
-        f"WHERE request_id = '{request_id}' ORDER BY id DESC LIMIT 1"
+        f"WHERE request_id = '{request_id}'{sent} ORDER BY id DESC LIMIT 1"
     )
     return (
         f'ssh {remote.SSH_HOST} "docker exec ancient_nerds_db psql -U ancient_map '
@@ -134,8 +139,10 @@ def unknown_outcome_steps(
     no JSON, an unexpected exit). theo_publish journals every committed write with the sha256
     of the exact bytes it read (theo_paper_publications.bundle_sha256, stream A; dry runs are
     not journalled), and the studio records that hash before the write (publish_outcome.json
-    `bundle_sha256`, corrections/<stamp>.json `body_sha256`), so the newest journal row tells
-    whether this write committed. `sent_bundle`: the write sent bundle.json's result (a
+    `bundle_sha256`, corrections/<stamp>.json and image_patches/<stamp>.json `body_sha256`), so
+    the paper's journal tells whether this write committed. The newest row alone proves only
+    that it did: another newest row can also be a later write on top of this one, and running
+    this one again would then write it twice. `sent_bundle`: the write sent bundle.json's result (a
     publish or a --republish), whose published baseline is then copied by hand;
     `first_publish`: the episode needs the slug the row recorded."""
     steps = [
@@ -154,7 +161,10 @@ def unknown_outcome_steps(
         "nightly reindex covers Qdrant, report the missing notice to the owner"
     )
     steps.append(
-        "if the newest row carries another sha256, nothing committed: run it again from the dry run"
+        "if the newest row carries another sha256, look for this write behind it: "
+        f"{journal_query(request_id, sha256)}: a row means this write committed before another "
+        "one: the steps above hold, and running it again would write it a second time; no row "
+        "means nothing committed: run it again from the dry run"
     )
     return "; ".join(steps)
 
@@ -382,8 +392,8 @@ def correct(
     - report: the full markdown (`# Title` ... `## References`) of a paper that has no studio
       workspace check (a legacy M3 paper, starting from the `content` field of
       GET /api/v1/research/{slug}); evidence stays untouched. `rewrite` (only here) marks a
-      full Claude rewrite: theo_publish then stores this correction's writer, so the page
-      shows the Claude disclosure line, and sends the `paper_published` owner notice of a
+      full rewrite by the session's model: theo_publish then stores this correction's writer,
+      so the page shows the AI disclosure line, and sends the `paper_published` owner notice of a
       republish (side effect `notify`, owner decisions 18 and 21); a small fix such as the
       Roswell date goes without it and sends no notice.
     The small kinds of owner decision D60 go alone or with `report`, never with

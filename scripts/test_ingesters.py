@@ -36,13 +36,10 @@ from pipeline.ingesters.unesco import UNESCOIngester
 from pipeline.ingesters.geonames import GeoNamesIngester
 from pipeline.ingesters.open_context import OpenContextIngester
 from pipeline.ingesters.wikidata import WikidataIngester
-from pipeline.ingesters.p3k14c import P3k14cIngester
 from pipeline.ingesters.historic_england import HistoricEnglandIngester
-from pipeline.ingesters.pastmap_scotland import PastMapScotlandIngester
 from pipeline.ingesters.ireland_nms import IrelandNMSIngester
 from pipeline.ingesters.arachne import ArachneIngester
 from pipeline.ingesters.eamena import EAMENAIngester
-from pipeline.ingesters.maeasam import MAEASaMIngester
 
 INGESTERS = {
     "pleiades": (PleiadesIngester, "Pleiades - Mediterranean (38K sites)"),
@@ -50,17 +47,14 @@ INGESTERS = {
     "geonames": (GeoNamesIngester, "GeoNames Archaeological (~50K sites) - LARGE DOWNLOAD"),
     "open_context": (OpenContextIngester, "Open Context (5M+ records) - SLOW"),
     "wikidata": (WikidataIngester, "Wikidata Archaeological (~500K sites) - SLOW"),
-    "p3k14c": (P3k14cIngester, "P3k14c Radiocarbon (180K dates)"),
     "historic_england": (HistoricEnglandIngester, "Historic England (~20K monuments)"),
-    "pastmap_scotland": (PastMapScotlandIngester, "PastMap Scotland (~8K sites)"),
     "ireland_nms": (IrelandNMSIngester, "Ireland NMS (~140K monuments)"),
     "arachne": (ArachneIngester, "Arachne/iDAI German (~200K records)"),
     "eamena": (EAMENAIngester, "EAMENA Middle East (338K sites) - MAY NEED API KEY"),
-    "maeasam": (MAEASaMIngester, "MAEASaM Africa (~10K sites)"),
 }
 
 # Quick test sources (smaller, faster)
-QUICK_SOURCES = ["pleiades", "unesco", "historic_england", "pastmap_scotland"]
+QUICK_SOURCES = ["pleiades", "unesco", "historic_england"]
 
 
 def test_ingester(source_id: str, max_records: int = 100) -> dict:
@@ -87,6 +81,8 @@ def test_ingester(source_id: str, max_records: int = 100) -> dict:
     try:
         # Create ingester without database session
         ingester = ingester_class(session=None)
+        if not ingester.available:
+            raise RuntimeError(ingester.unavailable_reason)
 
         # Test fetch
         console.print(f"  [cyan]Fetching {source_id}...[/cyan]")
@@ -165,11 +161,11 @@ def main():
 
     # Determine which sources to test
     if args.source == "all":
-        sources = list(INGESTERS.keys())
+        sources = [name for name, (cls, _) in INGESTERS.items() if cls.available]
         console.print("[yellow]WARNING: Testing ALL sources - this may take a long time![/yellow]\n")
     elif args.source == "quick":
         sources = QUICK_SOURCES
-        console.print("[cyan]Testing quick sources only (pleiades, unesco, historic_england, pastmap_scotland)[/cyan]\n")
+        console.print(f"[cyan]Testing quick sources only ({', '.join(QUICK_SOURCES)})[/cyan]\n")
     else:
         sources = [args.source]
 
@@ -240,6 +236,7 @@ def main():
         console.print("[green]All ingesters passed! Ready for database ingestion.[/green]")
     else:
         console.print("[yellow]Some ingesters failed. Check errors above.[/yellow]")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

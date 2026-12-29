@@ -9,9 +9,10 @@ Run weekly to keep data up to date:
 import sys
 import os
 import argparse
+import importlib
 from pathlib import Path
 from datetime import datetime, timedelta
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import threading
@@ -46,56 +47,59 @@ signal.signal(signal.SIGTERM, handle_signal)
 # All working ingesters (cleaned up - broken sources removed)
 SOURCES = {
     # Priority 1: Fast, reliable sources with unique data
-    "pleiades": {"enabled": True, "priority": 1, "est": "38K", "module": "pipeline.ingesters.pleiades", "class": "PleiadesIngester"},
-    "unesco": {"enabled": True, "priority": 1, "est": "1.2K", "module": "pipeline.ingesters.unesco", "class": "UNESCOIngester"},
-    "geonames": {"enabled": True, "priority": 1, "est": "50K", "module": "pipeline.ingesters.geonames", "class": "GeoNamesIngester"},
-    "rock_art": {"enabled": True, "priority": 1, "est": "50+", "module": "pipeline.ingesters.rock_art", "class": "RockArtIngester"},
+    "pleiades": {"priority": 1, "est": "38K", "module": "pipeline.ingesters.pleiades", "class": "PleiadesIngester"},
+    "unesco": {"priority": 1, "est": "1.2K", "module": "pipeline.ingesters.unesco", "class": "UNESCOIngester"},
+    "geonames": {"priority": 1, "est": "50K", "module": "pipeline.ingesters.geonames", "class": "GeoNamesIngester"},
+    "rock_art": {"priority": 1, "est": "50+", "module": "pipeline.ingesters.rock_art", "class": "RockArtIngester"},
 
     # Priority 2: Regional databases with good APIs
-    "historic_england": {"enabled": True, "priority": 2, "est": "20K", "module": "pipeline.ingesters.historic_england", "class": "HistoricEnglandIngester"},
-    "ireland_nms": {"enabled": True, "priority": 2, "est": "140K", "module": "pipeline.ingesters.ireland_nms", "class": "IrelandNMSIngester"},
-    "arachne": {"enabled": True, "priority": 2, "est": "60K", "module": "pipeline.ingesters.arachne", "class": "ArachneIngester"},
-    "dare": {"enabled": True, "priority": 2, "est": "27K", "module": "pipeline.ingesters.dare", "class": "DAREIngester"},
+    "historic_england": {"priority": 2, "est": "20K", "module": "pipeline.ingesters.historic_england", "class": "HistoricEnglandIngester"},
+    "ireland_nms": {"priority": 2, "est": "140K", "module": "pipeline.ingesters.ireland_nms", "class": "IrelandNMSIngester"},
+    "arachne": {"priority": 2, "est": "60K", "module": "pipeline.ingesters.arachne", "class": "ArachneIngester"},
+    "dare": {"priority": 2, "est": "27K", "module": "pipeline.ingesters.dare", "class": "DAREIngester"},
 
     # Priority 3: Large datasets
-    "wikidata": {"enabled": True, "priority": 3, "est": "177K", "module": "pipeline.ingesters.wikidata", "class": "WikidataIngester"},
-    "open_context": {"enabled": True, "priority": 3, "est": "500K", "module": "pipeline.ingesters.open_context", "class": "OpenContextIngester", "max_records": 500000},
-    "eamena": {"enabled": True, "priority": 3, "est": "50K", "module": "pipeline.ingesters.eamena", "class": "EAMENAIngester", "max_records": 50000},
+    "wikidata": {"priority": 3, "est": "177K", "module": "pipeline.ingesters.wikidata", "class": "WikidataIngester"},
+    "open_context": {"priority": 3, "est": "500K", "module": "pipeline.ingesters.open_context", "class": "OpenContextIngester", "max_records": 500000},
+    "eamena": {"priority": 3, "est": "50K", "module": "pipeline.ingesters.eamena", "class": "EAMENAIngester", "max_records": 50000},
 
     # Priority 4: OSM Historic (parallel download, ~500K sites)
-    "osm_historic": {"enabled": True, "priority": 4, "est": "577K", "module": "pipeline.ingesters.osm_historic", "class": "OSMHistoricIngester"},
+    "osm_historic": {"priority": 4, "est": "577K", "module": "pipeline.ingesters.osm_historic", "class": "OSMHistoricIngester"},
 
     # Priority 5: Shipwrecks & Coins
-    "shipwrecks_oxrep": {"enabled": True, "priority": 5, "est": "1.8K", "module": "pipeline.ingesters.shipwrecks_oxrep", "class": "OXREPShipwrecksIngester"},
-    "coins_nomisma": {"enabled": True, "priority": 5, "est": "50K+", "module": "pipeline.ingesters.coins_nomisma", "class": "NomismaIngester"},
+    "shipwrecks_oxrep": {"priority": 5, "est": "1.8K", "module": "pipeline.ingesters.shipwrecks_oxrep", "class": "OXREPShipwrecksIngester"},
+    "coins_nomisma": {"priority": 5, "est": "50K+", "module": "pipeline.ingesters.coins_nomisma", "class": "NomismaIngester"},
 
     # Priority 6: UK & Regional heritage
-    "vici_org": {"enabled": True, "priority": 6, "est": "95K", "module": "pipeline.ingesters.vici_org", "class": "ViciOrgIngester"},
-    "canmore_scotland": {"enabled": True, "priority": 6, "est": "312K", "module": "pipeline.ingesters.canmore_scotland", "class": "CanmoreScotlandIngester"},
-    "coflein_wales": {"enabled": True, "priority": 6, "est": "25K", "module": "pipeline.ingesters.coflein_wales", "class": "CofleinWalesIngester"},
-    "mycenaean_atlas": {"enabled": True, "priority": 6, "est": "5.6K", "module": "pipeline.ingesters.mycenaean_atlas", "class": "MycenaeanAtlasIngester"},
-    "luwian_atlas": {"enabled": True, "priority": 6, "est": "500", "module": "pipeline.ingesters.luwian_atlas", "class": "LuwianAtlasIngester"},
-    "peru_amazon": {"enabled": True, "priority": 6, "est": "1K", "module": "pipeline.ingesters.peru_amazon", "class": "PeruAmazonIngester"},
+    "vici_org": {"priority": 6, "est": "95K", "module": "pipeline.ingesters.vici_org", "class": "ViciOrgIngester"},
+    "canmore_scotland": {"priority": 6, "est": "312K", "module": "pipeline.ingesters.canmore_scotland", "class": "CanmoreScotlandIngester"},
+    "coflein_wales": {"priority": 6, "est": "25K", "module": "pipeline.ingesters.coflein_wales", "class": "CofleinWalesIngester"},
+    "mycenaean_atlas": {"priority": 6, "est": "5.6K", "module": "pipeline.ingesters.mycenaean_atlas", "class": "MycenaeanAtlasIngester"},
+    "luwian_atlas": {"priority": 6, "est": "500", "module": "pipeline.ingesters.luwian_atlas", "class": "LuwianAtlasIngester"},
+    "peru_amazon": {"priority": 6, "est": "1K", "module": "pipeline.ingesters.peru_amazon", "class": "PeruAmazonIngester"},
 
     # Priority 7: Inscriptions & Texts
-    "list_inscriptions": {"enabled": True, "priority": 7, "est": "507K", "module": "pipeline.ingesters.list_inscriptions", "class": "LISTInscriptionsIngester"},
-    "topostext": {"enabled": True, "priority": 7, "est": "21K+", "module": "pipeline.ingesters.topostext", "class": "ToposTextIngester"},
+    "list_inscriptions": {"priority": 7, "est": "507K", "module": "pipeline.ingesters.list_inscriptions", "class": "LISTInscriptionsIngester"},
+    "topostext": {"priority": 7, "est": "21K+", "module": "pipeline.ingesters.topostext", "class": "ToposTextIngester"},
 
     # Priority 8: Environmental & Geological
-    "volcanic_holvol": {"enabled": True, "priority": 8, "est": "850+", "module": "pipeline.ingesters.volcanic_holvol", "class": "HolVolIngester"},
-    "earth_impacts": {"enabled": True, "priority": 8, "est": "190", "module": "pipeline.ingesters.earth_impacts", "class": "EarthImpactsIngester"},
-    "ncei_earthquakes": {"enabled": True, "priority": 8, "est": "150", "module": "pipeline.ingesters.ncei_earthquakes", "class": "NCEIEarthquakesIngester"},
-    "ncei_tsunamis": {"enabled": True, "priority": 8, "est": "53", "module": "pipeline.ingesters.ncei_tsunamis", "class": "NCEITsunamisIngester"},
-    "ncei_tsunami_obs": {"enabled": True, "priority": 8, "est": "19", "module": "pipeline.ingesters.ncei_tsunami_observations", "class": "NCEITsunamiObservationsIngester"},
-    "ncei_volcanoes": {"enabled": True, "priority": 8, "est": "42", "module": "pipeline.ingesters.ncei_volcanoes", "class": "NCEIVolcanoesIngester"},
-    "radiocarbon_paleo": {"enabled": True, "priority": 8, "est": "2.2K", "module": "pipeline.ingesters.radiocarbon_paleo", "class": "RadiocarbonPaleoIngester"},
+    "volcanic_holvol": {"priority": 8, "est": "850+", "module": "pipeline.ingesters.volcanic_holvol", "class": "HolVolIngester"},
+    "earth_impacts": {"priority": 8, "est": "190", "module": "pipeline.ingesters.earth_impacts", "class": "EarthImpactsIngester"},
+    "ncei_earthquakes": {"priority": 8, "est": "150", "module": "pipeline.ingesters.ncei_earthquakes", "class": "NCEIEarthquakesIngester"},
+    "ncei_tsunamis": {"priority": 8, "est": "53", "module": "pipeline.ingesters.ncei_tsunamis", "class": "NCEITsunamisIngester"},
+    "ncei_tsunami_obs": {"priority": 8, "est": "19", "module": "pipeline.ingesters.ncei_tsunami_observations", "class": "NCEITsunamiObservationsIngester"},
+    "ncei_volcanoes": {"priority": 8, "est": "42", "module": "pipeline.ingesters.ncei_volcanoes", "class": "NCEIVolcanoesIngester"},
+    "radiocarbon_paleo": {"priority": 8, "est": "2.2K", "module": "pipeline.ingesters.radiocarbon_paleo", "class": "RadiocarbonPaleoIngester"},
 }
 
 FRESHNESS_DAYS = 7
 MIN_VALID_SIZE = 1024
 
-# Pre-loaded ingester classes
-_ingester_classes: Dict[str, Any] = {}
+# Loaded before the download threads start, which would deadlock on the imports.
+# The class says whether its source is switched off (available, unavailable_reason).
+INGESTERS: Dict[str, Any] = {
+    sid: getattr(importlib.import_module(cfg["module"]), cfg["class"]) for sid, cfg in SOURCES.items()
+}
 
 
 def cleanup_old_files() -> int:
@@ -154,18 +158,6 @@ def get_file_size(path: Path) -> str:
     return f"{size:.1f}TB"
 
 
-def preload_ingesters(source_ids: List[str]) -> None:
-    """Pre-load ingester classes to avoid thread deadlocks."""
-    import importlib
-    for sid in source_ids:
-        if sid in SOURCES and SOURCES[sid].get("enabled"):
-            try:
-                mod = importlib.import_module(SOURCES[sid]["module"])
-                _ingester_classes[sid] = getattr(mod, SOURCES[sid]["class"])
-            except Exception as e:
-                console.print(f"[red]Failed to load {sid}: {e}[/red]")
-
-
 def download_source(source_id: str, config: dict, progress: Progress, task_id) -> dict:
     """Download a single source."""
     result = {"source": source_id, "success": False, "error": None, "size": None}
@@ -186,12 +178,8 @@ def download_source(source_id: str, config: dict, progress: Progress, task_id) -
     progress.update(task_id, description=f"[cyan]{source_id}: starting...[/cyan]")
 
     try:
-        ingester_class = _ingester_classes.get(source_id)
-        if not ingester_class:
-            raise ValueError("Not loaded")
-
         # Pass progress callback to ingester
-        with ingester_class(progress_callback=on_progress) as ingester:
+        with INGESTERS[source_id](progress_callback=on_progress) as ingester:
             if "max_records" in config:
                 ingester.MAX_RECORDS = config["max_records"]
 
@@ -225,8 +213,8 @@ def print_final_status():
     for sid, cfg in sorted(SOURCES.items(), key=lambda x: x[1]["priority"]):
         f = get_data_file(sid)
 
-        if not cfg.get("enabled"):
-            table.add_row(sid, "[dim]DISABLED[/dim]", cfg.get("reason", "-"), "-")
+        if not INGESTERS[sid].available:
+            table.add_row(sid, "[dim]DISABLED[/dim]", INGESTERS[sid].unavailable_reason, "-")
         elif f:
             size = f.stat().st_size
             age = datetime.now() - datetime.fromtimestamp(f.stat().st_mtime)
@@ -273,9 +261,12 @@ def main():
         if args.source not in SOURCES:
             console.print(f"[red]Unknown: {args.source}[/red]")
             return 1
+        if not INGESTERS[args.source].available:
+            console.print(f"[red]{args.source} is switched off: {INGESTERS[args.source].unavailable_reason}[/red]")
+            return 1
         sources = {args.source: SOURCES[args.source]}
     else:
-        sources = {k: v for k, v in SOURCES.items() if v.get("enabled")}
+        sources = {k: v for k, v in SOURCES.items() if INGESTERS[k].available}
 
     # Filter fresh
     to_download = []
@@ -295,9 +286,6 @@ def main():
         return 0
 
     console.print(f"\n[bold]Downloading {len(to_download)} sources in parallel...[/bold]\n")
-
-    # Pre-load ingesters
-    preload_ingesters([s[0] for s in to_download])
 
     # Download with progress bars
     results = []

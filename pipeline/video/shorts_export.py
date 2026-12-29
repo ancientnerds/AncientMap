@@ -328,8 +328,26 @@ def site_dir(site: dict) -> Path:
     return ASSETS_ROOT / site["slug"]
 
 
+class OccupiedDirectory(RuntimeError):
+    """Another site's short already lives in the directory this site's name gives."""
+
+
+def directory_owner(directory: Path) -> str | None:
+    """Id of the site a short's directory was exported for; None before its first export."""
+    export = directory / "site.json"
+    return load_site_json(export)["id"] if export.exists() else None
+
+
 def write_site_json(site: dict) -> Path:
+    """Write the export every later step reads. The directory is named after the slug, which
+    several sites can share: another site's short is refused, never overwritten."""
     out = site_dir(site) / "site.json"
+    owner = directory_owner(out.parent)
+    if owner not in (None, site["id"]):
+        raise OccupiedDirectory(
+            f"{out.parent} holds the short of site {owner}, and {site['name']} ({site['id']}) "
+            "gives the same directory name; move that directory away before building this site"
+        )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(site, indent=2, ensure_ascii=False), encoding="utf-8")
     return out

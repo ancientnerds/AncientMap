@@ -411,7 +411,8 @@ sent. Migration 0028 must have run: the journal's action vocabulary is a CHECK c
 
 For `publish`, `correct`, `patch_images` and `register_video`, the server compares the action and
 the hash of the exact input bytes with the **newest journal row for this paper**. A match
-returns `already_applied: true` and the existing journal ID. An intervening write can make
+returns `already_applied: true` and the existing journal ID while the paper is public. After a
+withdrawal the same bytes are refused with exit 1 (gate `status`). An intervening write can make
 a replay append a correction twice. After an uncertain outcome use the adoption procedure
 in section 7 before retrying. See the [publication contract](THEO_PUBLISHING.md).
 
@@ -581,7 +582,9 @@ Rules the checks enforce (script, case file, captures):
      After a publish, `episode init --paper` takes the row's slug as `--paper-slug`.
   4. `side_effects` NULL: IndexNow, Qdrant and the owner notice did not run. The nightly reindex
      covers Qdrant; report the missing notice to the owner.
-  5. Another hash: nothing committed; run the step again from its dry run.
+  5. Another hash: ask step 1's query once more with `AND bundle_sha256 = '<recorded hash>'`; a row
+     means this write committed before a later one, so steps 3 and 4 hold and it never runs again, no
+     row means nothing committed, so run the step again from its dry run.
 - **`register-youtube` failed after the ledger write:** the error prints the `paper register-video`
   command that finishes the registration. Run it, with `./.venv/Scripts/python.exe` for the printed
   `python`; its first dry run refuses a registration that did commit (`duplicate` gate).

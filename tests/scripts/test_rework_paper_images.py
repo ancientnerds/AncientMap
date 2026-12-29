@@ -1,14 +1,20 @@
 """The shell driver must honor the reserve after every wait and the CLI exit status."""
 
+import json
+import logging
 import subprocess
+import traceback
 from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock, Mock
 
 import pytest
 
+from pipeline.lyra import backfill_probative_images as backfill
 from tests.scripts.test_ci_deploy import BASH
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "rework_paper_images.sh"
 STUBS = """
+PATH="/usr/bin:/bin:$PATH"
 PROGRESS=./progress
 MIN_WEEKLY=45
 MIN_5H=25
@@ -19,17 +25,17 @@ date() { echo now; }
 touch() { : > "$1"; }
 tail() { while IFS= read -r line; do echo "$line"; done; }
 tr() { tail; }
-sed() { echo "Images added"; }
 docker() {
     case "$3" in
-        psql) echo sample; return "$LIST_EXIT" ;;
+        psql) echo sample; echo next; return "$LIST_EXIT" ;;
         python)
             if [ "$4" = "-c" ]; then
                 if [ -f probed ]; then echo "$SECOND"; else touch probed; echo "$FIRST"; fi
                 return "$PROBE_EXIT"
             fi
-            touch attempted
-            echo "Images added"
+            echo "$7" >> attempted
+            if [ "$7" = next ]; then echo "INFO:   Images added: 1"; return 0; fi
+            cat backfill.log
             return "$BACKFILL_EXIT" ;;
         *) return 93 ;;
     esac
@@ -37,7 +43,15 @@ docker() {
 """
 
 
-def _run(tmp_path, *, first="90 70", second="90 70", probe=0, backfill=0, listing=0):
+REPORT = "# Paper\n\nDetails of the dig."
+EMPTY = {"report": REPORT}
+CURATED = {**EMPTY, "published_report": "# Paper\n\nReviewed text."}
+
+
+def _run(
+    tmp_path, *, first="90 70", second="90 70", probe=0, backfill=0, listing=0, log="Images added"
+):
+    (tmp_path / "backfill.log").write_text(log + "\n", encoding="utf-8", newline="\n")
     source = SCRIPT.read_text(encoding="utf-8").replace('log="/tmp/rework_', 'log="./rework_')
     assert 'log="./rework_' in source
     values = (
@@ -53,10 +67,15 @@ def _run(tmp_path, *, first="90 70", second="90 70", probe=0, backfill=0, listin
     return run.returncode, (tmp_path / "progress").read_text(encoding="utf-8")
 
 
+def _attempted(tmp_path):
+    return (tmp_path / "attempted").read_text(encoding="utf-8").split()
+
+
 def test_failed_backfill_is_not_logged_as_done(tmp_path):
     code, progress = _run(tmp_path, backfill=2)
     assert code == 2
     assert "DONE" not in progress and "FAILED" in progress
+    assert _attempted(tmp_path) == ["sample"]
 
 
 @pytest.mark.parametrize(
@@ -79,3 +98,69 @@ def test_valid_recovery_runs_one_backfill(tmp_path):
     code, progress = _run(tmp_path, first="80 0")
     assert code == 0
     assert progress.count("DONE sample") == 1
+    assert _attempted(tmp_path) == ["sample", "next"]
+
+
+@pytest.fixture
+def command(monkeypatch, caplog):
+    """Exit status and log of the real backfill command for one stored paper, no model call."""
+
+    async def run(stored=None, journalled=False):
+        connection = MagicMock()
+        rows = connection.connect.return_value.__enter__.return_value.execute.return_value
+        rows.fetchone.return_value = (1,) if journalled else None
+        rows.fetchall.return_value = [
+            Mock(id="1", slug="sample", question="Where?", result_json=json.dumps(stored))
+        ]
+        monkeypatch.setattr(backfill, "engine", connection)
+        images = AsyncMock(return_value=(REPORT, [], {}, {}, {}))
+        monkeypatch.setattr(backfill, "embed_probative_images", images)
+        try:
+            with caplog.at_level(logging.INFO):
+                code = await backfill.backfill("sample", True, process_all=False, replace=True)
+            crash = ""
+        except Exception:
+            code, crash = 1, traceback.format_exc()
+        lines = [f"{r.levelname}: {r.getMessage()}" for r in caplog.records]
+        return {"backfill": code, "log": "\n".join([*lines, crash])}
+
+    return run
+
+
+@pytest.mark.parametrize(
+    ("paper", "reason"),
+    [
+        ({"stored": EMPTY}, "NO IMAGES EMBEDDED"),
+        ({"stored": CURATED}, "DIVERGES FROM REPORT"),
+        ({"journalled": True}, "a journalled paper changes only through theo_publish"),
+    ],
+    ids=["no candidate", "curated", "journalled"],
+)
+async def test_a_valid_paper_without_a_new_image_does_not_end_the_run(
+    tmp_path, command, paper, reason
+):
+    outcome = await command(**paper)
+    assert outcome["backfill"] == 1
+    code, progress = _run(tmp_path, **outcome)
+    assert code == 0
+    assert _attempted(tmp_path) == ["sample", "next"]
+    [line] = [line for line in progress.splitlines() if "UNCHANGED sample" in line]
+    assert reason in line
+    assert "DONE sample" not in progress
+    assert "DONE next :: INFO:   Images added: 1" in progress
+
+
+async def test_a_damaged_paper_ends_the_run(tmp_path, command):
+    outcome = await command(stored={"report": 1})
+    assert outcome["backfill"] == 1
+    code, progress = _run(tmp_path, **outcome)
+    assert code == 1
+    assert "FAILED sample (exit 1)" in progress
+    assert _attempted(tmp_path) == ["sample"]
+
+
+def test_a_crash_with_the_same_exit_status_ends_the_run(tmp_path):
+    code, progress = _run(tmp_path, backfill=1, log="sqlalchemy.exc.OperationalError: refused")
+    assert code == 1
+    assert "FAILED sample (exit 1)" in progress
+    assert _attempted(tmp_path) == ["sample"]

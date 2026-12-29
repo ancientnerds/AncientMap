@@ -53,6 +53,11 @@ SKIP_SLUGS="${SKIP_SLUGS:-}"
 PROGRESS=${PROGRESS:-/tmp/rework_progress.log}
 percent='([0-9]{1,2}|100)'
 quota_format="^$percent $percent$"
+# The backfill exits 1 for a damaged stored paper and for a crash, and those end
+# the run. It exits 1 as well for a sound paper that keeps the images it has: no
+# safe candidate, a curated text, or a paper only theo_publish may change. The
+# log tells them apart, and the run goes on with the next paper.
+no_new_image='Left without new images: 1$|JournalledPaperError: '
 : > "$PROGRESS"
 
 # ONE probe, both numbers, echoed as "<weekly> <5h>". Two forced probes
@@ -107,13 +112,18 @@ while IFS= read -r slug; do
     done
 
     log="/tmp/rework_${slug:0:40}.log"
+    rc=0
     docker exec ancient_nerds_theo_worker python -m pipeline.lyra.backfill_probative_images \
-        --slug "$slug" --replace --apply > "$log" 2>&1 || {
-            rc=$?
-            echo "[$(date -Is)] FAILED $slug (exit $rc) :: see $log" >> "$PROGRESS"
-            exit "$rc"
-        }
-    result=$(sed -nE '/Images added|no images embedded|diverges from report/p' "$log" | tail -2 | tr '\n' ' ')
-    echo "[$(date -Is)] DONE $slug :: ${result:-see $log}" >> "$PROGRESS"
+        --slug "$slug" --replace --apply > "$log" 2>&1 || rc=$?
+    result=$(sed -nE '/Images added|no images embedded|diverges from report|journalled paper/Ip' "$log" | tail -2 | tr '\n' ' ')
+    if [ "$rc" -eq 0 ]; then
+        state=DONE
+    elif [ "$rc" -eq 1 ] && grep -qE "$no_new_image" "$log"; then
+        state=UNCHANGED
+    else
+        echo "[$(date -Is)] FAILED $slug (exit $rc) :: see $log" >> "$PROGRESS"
+        exit "$rc"
+    fi
+    echo "[$(date -Is)] $state $slug :: ${result:-see $log}" >> "$PROGRESS"
 done <<< "$slugs"
 echo "[$(date -Is)] RUN COMPLETE" >> "$PROGRESS"

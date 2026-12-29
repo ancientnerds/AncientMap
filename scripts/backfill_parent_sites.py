@@ -371,7 +371,7 @@ def _run_metadata_validation(conn, rows, site_qids, claims_map, labels: dict, ap
 
     Returns the list of fixes (for the gaps report to account for).
     """
-    from pipeline.normalizers.site_type import normalize_site_type
+    from pipeline.lyra.site_identifier import site_type_from_labels
     from pipeline.utils.text import categorize_period
 
     print("\n" + "=" * 60)
@@ -418,16 +418,9 @@ def _run_metadata_validation(conn, rows, site_qids, claims_map, labels: dict, ap
 
         # ── Site type ────────────────────────────────────────────
         instance_ids = data.get("instance_of", [])
-        if instance_ids:
-            for inst_qid in instance_ids:
-                label = labels.get(inst_qid)
-                if label:
-                    resolved = normalize_site_type(label)
-                    # normalize_site_type returns title-cased original if unmapped
-                    if resolved != label.replace("_", " ").title():
-                        if resolved != row.site_type:
-                            fixes.append((site_id_str, "site_type", row.site_type, resolved, name))
-                        break
+        resolved = site_type_from_labels(labels[q] for q in instance_ids if q in labels)
+        if resolved and resolved != row.site_type:
+            fixes.append((site_id_str, "site_type", row.site_type, resolved, name))
 
     # ── Report ───────────────────────────────────────────────────
     # Group fixes by type

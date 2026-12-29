@@ -42,6 +42,7 @@ except Exception:
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
+from pipeline.lyra.angle_image_queries import parse_queries  # noqa: E402
 from pipeline.lyra.meaningful_images import (  # noqa: E402
     SourceMetadata,
     build_deterministic_caption,
@@ -81,42 +82,6 @@ Examples of good queries for an Anunnaki paragraph:
 # ---------------------------------------------------------------------------
 
 
-def _parse_queries(raw: str) -> list[str]:
-    if not raw:
-        return []
-    cleaned = raw.strip()
-    if cleaned.startswith("```"):
-        cleaned = cleaned.split("\n", 1)[1] if "\n" in cleaned else cleaned[3:]
-        cleaned = cleaned.rsplit("```", 1)[0].strip()
-    try:
-        data = json.loads(cleaned)
-    except Exception:
-        m = re.search(r"\{[\s\S]*\}", cleaned)
-        if not m:
-            return []
-        try:
-            data = json.loads(m.group(0))
-        except Exception:
-            return []
-    qs = data.get("queries") or []
-    seen: set[str] = set()
-    out: list[str] = []
-    for q in qs:
-        if not isinstance(q, str):
-            continue
-        q = q.strip()
-        if not q or len(q) > 80:
-            continue
-        lo = q.lower()
-        if lo in seen:
-            continue
-        seen.add(lo)
-        out.append(q)
-        if len(out) >= 7:
-            break
-    return out
-
-
 def generate_queries(paragraph: str, section: str, settings) -> list[str]:
     """Synchronous wrapper — MiniMax SDK is sync-friendly and this is small."""
     from pipeline.lyra.minimax_shared import minimax_chat_anthropic
@@ -127,7 +92,7 @@ def generate_queries(paragraph: str, section: str, settings) -> list[str]:
     except Exception as e:
         print(f"    ! query LLM failed: {e!r}")
         return []
-    return _parse_queries(raw)
+    return parse_queries(raw, limit=7)  # QUERY_PROMPT asks for 5 to 7
 
 
 # ---------------------------------------------------------------------------

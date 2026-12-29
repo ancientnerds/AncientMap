@@ -15,6 +15,7 @@ Usage:
     # Checklist-only (just check existing articles, don't regenerate)
     python scripts/backtest_journals.py --all --checklist-only
 
+Exits 1 when a week could not be generated or checked.
 Requires Bitvise tunnel: localhost:15432 -> VPS PostgreSQL.
 """
 
@@ -132,7 +133,7 @@ def run_backtest_week(
         "assessment_score": None,
         "checklist": None,
         "source_counts": {},
-        "content_length": 0,
+        "content_length": None,
         "error": None,
     }
 
@@ -196,6 +197,11 @@ def run_backtest_week(
     return result
 
 
+def _measured(value: int | None) -> str:
+    """A number of the report; a failed week has none, which is not the same as zero."""
+    return "?" if value is None else str(value)
+
+
 def print_report(results: list[dict]) -> None:
     """Print a formatted table of backtest results."""
     print()
@@ -206,24 +212,24 @@ def print_report(results: list[dict]) -> None:
     print("-" * 100)
 
     for r in results:
-        checklist = r.get("checklist") or {}
+        checklist = r["checklist"] or {}
         cl_summary = checklist.get("summary", "N/A")[:28]
-        sc = r.get("source_counts", {})
+        sc = r["source_counts"]
 
         print(
             f"{r['week']:<12} "
-            f"{str(r.get('assessment_score') or '?'):>5} "
+            f"{_measured(r['assessment_score']):>5} "
             f"{cl_summary:<30} "
-            f"{sc.get('total', 0):>10} "
-            f"{sc.get('youtube', 0):>4} "
-            f"{r.get('content_length', 0):>7} "
+            f"{_measured(sc.get('total')):>10} "
+            f"{_measured(sc.get('youtube')):>4} "
+            f"{_measured(r['content_length']):>7} "
             f"{r.get('elapsed_seconds', 0):>6.0f}s "
             f"{r.get('error', '') or ''}"
         )
 
     print("=" * 100)
 
-    passed = sum(1 for r in results if r.get("checklist", {}).get("passed"))
+    passed = sum(1 for r in results if r["checklist"] and r["checklist"].get("passed"))
     total = len(results)
     print(f"\nChecklist: {passed}/{total} weeks passed")
 
@@ -300,6 +306,8 @@ def main():
         )
 
     print_report(results)
+    if not all(r["success"] for r in results):
+        sys.exit(1)
 
 
 if __name__ == "__main__":

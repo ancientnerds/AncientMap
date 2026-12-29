@@ -31,7 +31,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -94,8 +94,10 @@ def _run_module(args: list[str], log: Path) -> bool:
     return proc.returncode == 0
 
 
-def _step(name: str, steps: str, log: Path) -> bool:
-    ok = _run_module(["short", "--name", name, "--steps", steps], log)
+def _step(name: str, steps: str, log: Path, site_id: str | None = None) -> bool:
+    """`--name` takes the best card of that name; a planned site is exported by its id."""
+    who = ["--site-id", site_id] if site_id else ["--name", name]
+    ok = _run_module(["short", *who, "--steps", steps], log)
     logger.info("%-22s %-28s %s", steps, name[:28], "ok" if ok else "FAILED")
     return ok
 
@@ -158,15 +160,23 @@ def run_pipeline(
     api_target: str,
     site_dir_for,
     *,
+    site_ids: Mapping[str, str] | None = None,
     prep_workers: int = PREP_WORKERS,
     render_workers: int = RENDER_WORKERS,
 ) -> dict[str, SiteJob]:
     """Prepare, record and render `names` with the three stages overlapping.
-    `site_dir_for(name)` gives the site's asset directory. One SiteJob per name."""
+    `site_dir_for(name)` gives the site's asset directory. One SiteJob per name.
+    `site_ids` maps the names of a plan to the sites it means; the export selects by it, and
+    every later step reads the directory that export wrote."""
     if prep_workers < 1 or render_workers < 1:
         raise ValueError("the pipeline needs preparation and render workers")
-    log.parent.mkdir(parents=True, exist_ok=True)
     jobs = {name: SiteJob(name) for name in names}
+    first_in: dict[Path, str] = {}
+    for name in jobs:
+        first = first_in.setdefault(site_dir_for(name), name)
+        if first != name:
+            raise ValueError(f"{first!r} and {name!r} share {site_dir_for(name)}: run only one")
+    log.parent.mkdir(parents=True, exist_ok=True)
     prep_q: queue.Queue = queue.Queue()
     rec_q: queue.Queue = queue.Queue()
     ren_q: queue.Queue = queue.Queue()
@@ -176,7 +186,8 @@ def run_pipeline(
     def prep_worker() -> None:
         while (name := prep_q.get()) is not None:
             with _stage([jobs[name]], "prepare"):
-                if _step(name, PREP_STEPS, log):
+                planned = {"site_id": site_ids[name]} if site_ids else {}
+                if _step(name, PREP_STEPS, log, **planned):
                     jobs[name].site_dir = site_dir_for(name)
                     rec_q.put(name)
                 else:

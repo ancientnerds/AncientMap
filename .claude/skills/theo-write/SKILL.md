@@ -177,7 +177,9 @@ sha256 of the exact bytes it sends (`publish_outcome.json` `bundle_sha256`,
    row's slug>`.
 3. `side_effects` NULL: IndexNow, Qdrant and the owner notice did not run. The nightly reindex
    covers Qdrant; report the missing notice to the owner.
-4. Another hash: nothing committed. Run the write again from its dry run.
+4. Another hash: ask step 1's query once more with `AND bundle_sha256 = '<recorded hash>'`; a row
+   means this write committed before a later one, so steps 2 and 3 hold and it never runs again, no
+   row means nothing committed, so run the write again from its dry run.
 
 ## Registering a video on its paper
 

@@ -6,9 +6,10 @@
     python -m pipeline.video batch --limit 10 --go       # run, guarded by MiniMax quota
 
 Steps run in order export → images → select → tts → record → render; each reads
-what the previous one wrote into `video-assets/shorts/<slug>/`. Only `export`
-(and `batch`) need the database. `record` drives the Puppeteer recorder
-(`npm run video:record`, headed Chrome, ~10 min) for the two globe clips.
+what the previous one wrote into `video-assets/shorts/<slug>/`. `export` (and the
+plan of `batch` and `pipeline`) reads the database, `render` writes its ledger row
+there. `record` drives the Puppeteer recorder (`npm run video:record`, headless
+Chrome on the NVIDIA, 13–20 min) for the two globe clips.
 """
 
 from __future__ import annotations
@@ -155,18 +156,31 @@ def _site_dir_from_id_or_name(args: argparse.Namespace) -> tuple[dict, Path]:
 
 
 def _exported_site_dir(args: argparse.Namespace) -> Path:
-    """Locate a previous export by name (slug) or by site id (scan site.json files)."""
+    """Locate a previous export by name (slug) or by site id (scan site.json files). Names
+    can share a slug and a renamed site leaves its old directory behind: neither is guessed."""
     if args.name:
         site_dir = shorts_export.ASSETS_ROOT / slugify(args.name)
         if not (site_dir / "site.json").exists():
             raise SystemExit(
                 f"no export for {args.name!r} at {site_dir}; run the export step first"
             )
+        held = shorts_export.load_site_json(site_dir / "site.json")["name"]
+        if held != args.name:
+            raise SystemExit(f"{site_dir} holds {held!r}, not {args.name!r}; run the export step")
         return site_dir
-    for candidate in shorts_export.ASSETS_ROOT.glob("*/site.json"):
-        if shorts_export.load_site_json(candidate)["id"] == args.site_id:
-            return candidate.parent
-    raise SystemExit(f"no export for site id {args.site_id}; run the export step first")
+    found = [
+        export.parent
+        for export in sorted(shorts_export.ASSETS_ROOT.glob("*/site.json"))
+        if shorts_export.directory_owner(export.parent) == args.site_id
+    ]
+    if not found:
+        raise SystemExit(f"no export for site id {args.site_id}; run the export step first")
+    if len(found) > 1:
+        raise SystemExit(
+            f"site id {args.site_id} has several exports: {', '.join(d.name for d in found)}; "
+            "move the outdated ones away"
+        )
+    return found[0]
 
 
 def _select(site: dict, site_dir: Path, use_vlm: bool) -> None:
@@ -419,7 +433,8 @@ def quota_percentages() -> tuple[int, int]:
 def batch_candidates(tier_min: int, limit: int) -> list[dict]:
     """Card-bearing sites of at least `tier_min` with at least MIN_SITE_IMAGES
     Commons images, best rarity first, that have no passing audit yet. A retired site
-    (E4, migration 0020) is never planned: a short would advertise a page that is gone."""
+    (E4, migration 0020) is never planned: a short would advertise a page that is gone.
+    A site whose directory belongs to another site is named in a warning and left out."""
     from sqlalchemy import text
 
     if limit < 0:
@@ -445,8 +460,21 @@ def batch_candidates(tier_min: int, limit: int) -> list[dict]:
             .all()
         )
     out: list[dict] = []
+    owners: dict[Path, str] = {}
     for row in rows:
-        audit = shorts_export.ASSETS_ROOT / slugify(row["name"]) / "audit.json"
+        directory = shorts_export.ASSETS_ROOT / slugify(row["name"])
+        if directory not in owners:
+            owners[directory] = shorts_export.directory_owner(directory) or row["id"]
+        if owners[directory] != row["id"]:
+            logging.warning(
+                "not planned: %s (%s), its directory %s belongs to site %s",
+                row["name"],
+                row["id"],
+                directory,
+                owners[directory],
+            )
+            continue
+        audit = directory / "audit.json"
         if audit.exists() and shorts_audit.read_audit(audit)["ok"]:
             continue
         out.append(dict(row))
@@ -528,6 +556,7 @@ def run_batch(args: argparse.Namespace) -> int:
 def run_pipeline_cmd(args: argparse.Namespace) -> int:
     """Overlapping stages (orchestrator.py): preparation and rendering run while
     the one browser records. Sites come from a file or from the batch plan."""
+    site_ids = None
     if args.names_file:
         names = [
             line.strip()
@@ -535,7 +564,8 @@ def run_pipeline_cmd(args: argparse.Namespace) -> int:
             if line.strip()
         ]
     else:
-        names = [site["name"] for site in batch_candidates(args.tier_min, args.limit)]
+        site_ids = {s["name"]: s["id"] for s in batch_candidates(args.tier_min, args.limit)}
+        names = list(site_ids)
     if not names:
         logging.info("nothing to do")
         return 0
@@ -546,6 +576,7 @@ def run_pipeline_cmd(args: argparse.Namespace) -> int:
         recorder_dir=RECORDER_DIR,
         api_target=RECORDER_API_TARGET,
         site_dir_for=lambda name: shorts_export.ASSETS_ROOT / slugify(name),
+        site_ids=site_ids,
     )
     return 0 if all(job.ok for job in jobs.values()) else 1
 
