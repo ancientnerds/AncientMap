@@ -881,13 +881,17 @@ async def logout():
 # --- Founder Admin ---
 
 
+# The most one founder request changes per user. The bulk grant preview reads it.
+MAX_CREDIT_AMOUNT = 10_000_000
+
+
 class _CreditRequest(BaseModel):
     amount: int
 
     @field_validator("amount")
     @classmethod
     def cap_amount(cls, v: int) -> int:
-        return min(v, 10_000_000)
+        return min(v, MAX_CREDIT_AMOUNT)
 
 
 class CreditAdjustRequest(_CreditRequest):
@@ -1015,7 +1019,7 @@ async def admin_count_by_role(
     role_id: str = Query(..., max_length=50),
     _founder: DiscordUser = Depends(require_founder),
 ):
-    """Count users that have a specific role. Used for bulk grant preview."""
+    """Count users that have a specific role and name the grant limit, for the bulk preview."""
     with get_session() as session:
         count = (
             session.query(DiscordUser)
@@ -1024,7 +1028,7 @@ async def admin_count_by_role(
             )
             .count()
         )
-    return {"count": count}
+    return {"count": count, "max_amount": MAX_CREDIT_AMOUNT}
 
 
 @router.post("/admin/credits/bulk")

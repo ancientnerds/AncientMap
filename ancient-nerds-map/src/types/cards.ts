@@ -35,16 +35,6 @@ export interface DeckData {
   created_at: string | null
 }
 
-export interface EmpireCardData {
-  empire_id: string
-  name: string
-  region: string
-  thematic_stat: string
-  description: string
-  acquired_via?: string
-  acquired_at?: string
-}
-
 export interface PlayerStats {
   total_cards: number
   wins: number

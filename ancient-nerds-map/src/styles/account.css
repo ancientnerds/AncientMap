@@ -1341,24 +1341,6 @@
     font-size: 11px;
     border-radius: 6px;
   }
-
-  .empire-grid {
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  }
-}
-
-/* ---------------------------------------------------------------------------
-   Empire Collection Tab
-   --------------------------------------------------------------------------- */
-
-.empire-collection {
-  padding: 0.5rem 0;
-}
-
-.empire-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
 }
 
 /* ============ ACHIEVEMENTS TAB ============ */

@@ -10,10 +10,9 @@ import { config } from '../config'
 import { useAuth } from '../contexts/AuthContext'
 import { getCountryFlatFlagUrl } from '../utils/countryFlags'
 import { apiFetch } from '../utils/cardApi'
-import type { PlayerStats, CardData, AchievementData, DailyReward, EmpireCardData, StarterReward } from '../types/cards'
+import type { PlayerStats, CardData, AchievementData, DailyReward, StarterReward } from '../types/cards'
 import { RARITY_TIERS } from '../constants/rarity'
 import AchievementToast, { handleAchievementResponse } from '../components/AchievementToast'
-import { EmpireCard } from '../components/cards/GameCard'
 import CollectionBrowser from '../components/cards/CollectionBrowser'
 import DeckBuilder from '../components/cards/DeckBuilder'
 import { dailyRewardText, starterRewardText } from '../components/cards/rewardText'
@@ -84,7 +83,6 @@ const validCredits = (data: CreditHistory) => validBalance(data.credits, data.is
   && Array.isArray(data.usage) && Array.isArray(data.grants)
 const validStats = (data: PlayerStats) => Number.isInteger(data.total_cards)
   && typeof data.has_claimed_starter === 'boolean'
-const validEmpires = (data: { empires: EmpireCardData[] }) => Array.isArray(data.empires)
 const validAchievements = (data: { achievements: AchievementData[] }) => Array.isArray(data.achievements)
 
 interface AdminUser {
@@ -263,42 +261,6 @@ function getTabFromHash(): AccountTab {
   if (hash === 'decks') return 'deckbuilder'
   if (hash && hash in TAB_LABELS) return hash as AccountTab
   return 'profile'
-}
-
-// ---------------------------------------------------------------------------
-// Empire Collection Tab
-// ---------------------------------------------------------------------------
-function EmpireCollectionTab({ token }: { token: string | null }) {
-  const result = useAccountData('/cards/empires', token, validEmpires)
-  if (result.status === 'failed') return <div role="alert">Could not load your empire cards.</div>
-  if (!result.data) return <div className="cards-loading">Loading empire cards...</div>
-  const { empires } = result.data
-  if (empires.length === 0) {
-    return (
-      <div className="deck-empty">
-        No empire cards yet! Complete expeditions to earn them.
-      </div>
-    )
-  }
-
-  return (
-    <div className="empire-collection">
-      <div className="empire-grid">
-        {empires.map(e => (
-          <EmpireCard
-            key={e.empire_id}
-            empire={{
-              name: e.name,
-              region: e.region,
-              thematicStat: e.thematic_stat,
-              desc: e.description,
-              acquiredVia: e.acquired_via ?? undefined,
-            }}
-          />
-        ))}
-      </div>
-    </div>
-  )
 }
 
 // ---------------------------------------------------------------------------
@@ -625,14 +587,14 @@ export default function AccountPage() {
     setBulk(pending)
     setNotice(null)
     try {
-      const { count } = await apiFetch<{ count: number }>(
+      const { count, max_amount } = await apiFetch<{ count: number; max_amount: number }>(
         `/auth/admin/users/count-by-role?role_id=${encodeURIComponent(bulkRole)}`, token,
       )
-      if (!validCount(count)) throw new Error('Invalid recipient count')
+      if (!validCount(count) || !validCount(max_amount)) throw new Error('Invalid bulk grant preview')
       // Editing either input discards this request, even if the user later
       // changes back to the original values and requests a new preview.
       setBulk(current => current === pending
-        ? { status: 'ready', role: bulkRole, amount: bulkAmount, count }
+        ? { status: 'ready', role: bulkRole, amount: Math.min(bulkAmount, max_amount), count }
         : current)
     } catch {
       setBulk(current => current === pending ? { status: 'failed' } : current)
@@ -1046,15 +1008,9 @@ export default function AccountPage() {
               </>
             )}
 
-            {/* ============ COLLECTION TAB (includes empire cards) ============ */}
+            {/* ============ COLLECTION TAB ============ */}
             {tab === 'collection' && (
-              <>
-                <CollectionBrowser key={playerStats?.total_cards ?? 0} token={token} />
-                <div className="account-section" style={{ marginTop: '2rem' }}>
-                  <h3 className="account-section-title">Empire Cards</h3>
-                  <EmpireCollectionTab token={token} />
-                </div>
-              </>
+              <CollectionBrowser key={playerStats?.total_cards ?? 0} token={token} />
             )}
 
             {/* ============ DECKBUILDER TAB ============ */}

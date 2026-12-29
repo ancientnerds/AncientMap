@@ -257,6 +257,15 @@ def test_bulk_and_individual_credit_limits_match():
     assert single.amount == bulk.amount == 10_000_000
 
 
+def test_bulk_preview_names_the_limit_the_grant_applies(account):
+    account.users.count.return_value = 1
+    account.users.all.return_value = [account.user]
+    preview = asyncio.run(auth.admin_count_by_role(role_id=EXPLORER))
+    body = auth.BulkCreditRequest(role_id=EXPLORER, amount=preview["max_amount"] + 1)
+    assert asyncio.run(auth.admin_bulk_credits(body))["affected"] == preview["count"]
+    assert account.user.credits == account.grants.one().amount == preview["max_amount"]
+
+
 @pytest.mark.parametrize(
     ("input_tokens", "searches", "charged"), [(0, 0, 1), (90, 0, 1), (91, 0, 2), (91, 2, 6)]
 )

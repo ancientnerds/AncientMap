@@ -48,7 +48,7 @@ beforeEach(() => {
       { id: 'B', username: 'Bob', credits: 22, is_unlimited: false, roles: [] },
     ] }),
     [creditsPath]: () => Response.json({ credits: 12, is_unlimited: false, usage: [], grants: [] }),
-    [countPath]: () => Response.json({ count: 2 }),
+    [countPath]: () => Response.json({ count: 2, max_amount: 5000 }),
     '/api/interactions/me/likes': () => Response.json([]),
     '/api/interactions/me/bookmarks': () => Response.json([]),
     '/api/cards/player-stats': () => Response.json({ total_cards: 1, has_claimed_starter: true }),
@@ -127,7 +127,7 @@ it.each(['role', 'amount'])('discards a delayed preview after editing the %s', a
   await preview()
   if (field === 'amount') await input('.admin-bulk-controls input', '15')
   else await input('.admin-bulk-select', host.querySelector<HTMLSelectElement>('.admin-bulk-select')!.options[2].value)
-  await finish({ count: 99 })
+  await finish({ count: 99, max_amount: 5000 })
   expect(host.querySelector('.admin-bulk-preview')).toBeNull()
 })
 
@@ -141,6 +141,17 @@ it('only enables Apply for a valid preview and refreshes the selected balance af
   const post = request.mock.calls.find(([url]) => url.endsWith('/bulk'))
   expect(JSON.parse(String(post?.[1]?.body))).toEqual({ role_id: role, amount: 100 })
   expect(host.querySelector('.admin-credit-form-current')?.textContent).toContain('110')
+})
+
+it('previews and requests no more than the server grants to each user', async () => {
+  await preview()
+  await input('.admin-bulk-controls input', '5001')
+  await click('.admin-bulk-controls button')
+  expect(host.querySelector('.admin-bulk-preview')?.textContent).toContain(`+${(5000).toLocaleString()} credits`)
+  routes[grantsPath + '/bulk'] = () => Response.json({ affected: 2 })
+  await click('.admin-bulk-preview button')
+  const post = request.mock.calls.find(([url]) => url.endsWith('/bulk'))
+  expect(JSON.parse(String(post?.[1]?.body)).amount).toBe(5000)
 })
 
 it('does not confirm a requested bulk amount when the server only confirms a recipient count', async () => {
@@ -169,7 +180,11 @@ it.each(['individual', 'bulk'])('does not report success for an incomplete %s gr
   expect(host.querySelector('.admin-error')?.textContent).toMatch(/confirm/i)
 })
 
-it.each([() => new Response(null, { status: 503 }), () => Response.json({})])(
+it.each([
+  () => new Response(null, { status: 503 }),
+  () => Response.json({}),
+  () => Response.json({ count: 2 }),
+])(
   'shows a failed or incomplete preview and never enables a grant', async response => {
     routes[countPath] = response
     await preview()
@@ -221,7 +236,7 @@ it('never describes failed user and account requests as empty data', async () =>
   routes['/api/cards/player-stats'] = unavailable
   routes['/api/interactions/me/likes'] = unavailable
   routes['/api/interactions/me/bookmarks'] = () => Promise.reject(new Error('offline'))
-  routes['/api/cards/empires'] = () => new Response(null, { status: 404 })
+  routes['/api/cards/collection'] = unavailable
   await render()
   expect.soft(host.textContent).not.toContain('No users found')
   await click('.account-tab')
@@ -230,8 +245,17 @@ it('never describes failed user and account requests as empty data', async () =>
   for (const tab of [1, 2, 4]) {
     await click('.account-tab', tab)
     expect.soft(host.querySelector('[role=alert]')?.textContent ?? '').toMatch(/could not load/i)
-    expect.soft(host.textContent).not.toMatch(/No (liked sites|bookmarked sites|empire cards) yet/)
+    expect.soft(host.textContent).not.toMatch(/No (liked sites|bookmarked sites|cards) yet/)
   }
+})
+
+it.each(['collection', 'empires'])('opens the site cards without an empire card section at #%s', async hash => {
+  await render(hash)
+  expect(host.querySelector('.account-tab.active')?.textContent).toContain('Collection')
+  expect(host.querySelector('.collection-search')).not.toBeNull()
+  expect(host.textContent).not.toMatch(/empire card/i)
+  expect(request.mock.calls.some(([url]) => url.includes('/cards/empires'))).toBe(false)
+  expect(host.querySelector('[role=alert]')).toBeNull()
 })
 
 it('keeps true empty results distinct from loading and failed requests', async () => {

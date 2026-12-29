@@ -360,8 +360,6 @@ interface EmpireCardProps {
     color?: string
     /** Empire glow color — if omitted, derived from thematicStat */
     colorGlow?: string
-    /** "via expedition" etc. — shown in footer if provided */
-    acquiredVia?: string
   }
 }
 
@@ -392,14 +390,8 @@ export function EmpireCard({ empire }: EmpireCardProps) {
         <span className="gc-empire-stat-value" style={{ color: statColor }}>{statLabel}</span>
       </div>
       <div className="gc-empire-footer">
-        {empire.acquiredVia ? (
-          <span className="gc-empire-commander-bonus">Earned via {empire.acquiredVia}</span>
-        ) : (
-          <>
-            <span className="gc-empire-commander-label">Commander Bonus</span>
-            <span className="gc-empire-commander-bonus">+1 {statLabel} to 3 homeland sites</span>
-          </>
-        )}
+        <span className="gc-empire-commander-label">Commander Bonus</span>
+        <span className="gc-empire-commander-bonus">+1 {statLabel} to 3 homeland sites</span>
       </div>
     </div>
   )
