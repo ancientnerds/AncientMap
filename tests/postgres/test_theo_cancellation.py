@@ -7,6 +7,7 @@ import asyncio
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -22,10 +23,14 @@ from api.services.theo_config import DEFERRED_MAX_AGE_HOURS
 from api.services.theo_config import THEO_RESEARCH_COST as COST
 from pipeline import database
 from pipeline.lyra.minimax_limiter import QuotaExhaustedError
+from pipeline.lyra.research_state import ResearchState
 
 pytestmark = pytest.mark.integration
 REQ = "11111111-2222-3333-4444-555555555555"
 OWNER = "test-owner"
+CORPUS_TABLES = Path(__file__).resolve().parents[2] / "migrations/0014_training_corpus.sql"
+# The research fixture replaces it: most tests here look at the row and the credits only.
+PERSIST_CORPUS = worker._persist_training_corpus
 
 
 @pytest.fixture
@@ -140,6 +145,47 @@ async def test_cancellation_wins_over_the_in_flight_outcome(research, monkeypatc
     worker._notify_dossier_ready.assert_not_called()
 
 
+async def test_a_run_whose_row_was_deleted_still_saves_what_it_found(research, monkeypatch):
+    """Cancel, then Delete, before the run's 30 s cancellation check: its material is in RAM only."""
+    with research.begin() as conn:
+        conn.exec_driver_sql(CORPUS_TABLES.read_text(encoding="utf-8"))
+    monkeypatch.setattr(worker, "_persist_training_corpus", PERSIST_CORPUS)
+
+    class Orchestrator:
+        async def run(self, question, emit, **kwargs):
+            await theo.delete_research(REQ, None)  # cancels
+            await theo.delete_research(REQ, None)  # deletes
+            state = ResearchState(question=question, synthesis={"thesis": "Quarried on site"})
+            state.registry.register_source(
+                "https://example.org/baalbek", "Baalbek", "A quarry report", search_query="quarry"
+            )
+            state.error = f"Cancelled by user: Research request {REQ} no longer exists"
+            return state
+
+    monkeypatch.setattr(
+        "pipeline.lyra.convergence_orchestrator.ConvergenceOrchestrator", Orchestrator
+    )
+    await worker._process_request(REQ, "Why?")
+
+    with research.connect() as conn:
+        assert conn.exec_driver_sql("SELECT count(*) FROM research_requests").scalar_one() == 0
+        artifact = conn.exec_driver_sql(
+            "SELECT request_id, kind, payload->>'status', payload->'synthesis' "
+            "FROM research_artifacts"
+        ).one()
+        link = conn.exec_driver_sql(
+            "SELECT r.request_id, r.search_query, a.full_text FROM theo_source_archive_runs r "
+            "JOIN theo_source_archive a USING (source_id)"
+        ).one()
+    assert tuple(artifact) == (
+        REQ,
+        "failure_snapshot",
+        "cancelled",
+        {"thesis": "Quarried on site"},
+    )
+    assert tuple(link) == (REQ, "quarry", "A quarry report")
+
+
 @pytest.mark.parametrize(
     "outcome, status", [("success", "researched"), ("defer", "deferred"), ("crash", "failed")]
 )
@@ -153,7 +199,7 @@ async def test_terminal_event_follows_the_status_and_credit_commit(
     assert visible == [(status, final)]
 
 
-async def test_rejected_dossier_write_rolls_back_the_charge(research, monkeypatch):
+async def test_rejected_dossier_write_rolls_back_the_charge(research, monkeypatch, caplog):
     # Simulate the final database write failing after research has succeeded.
     with research.begin() as conn:
         conn.exec_driver_sql("ALTER TABLE research_requests ADD CHECK (status <> 'researched')")
@@ -162,6 +208,13 @@ async def test_rejected_dossier_write_rolls_back_the_charge(research, monkeypatc
     failed = ("failed", True, 3 * COST, COST)
     assert tuple(_state(research)) == failed
     assert visible == [("failed", failed)]
+    with research.connect() as conn:
+        message = conn.exec_driver_sql("SELECT error_message FROM research_requests").scalar_one()
+    # PostgreSQL quotes the refused row and SQLAlchemy the statement's parameters.
+    for reported in (message, caplog.text):
+        assert "IntegrityError (CheckViolation)" in reported
+        assert "Failing row contains" not in reported
+        assert "[parameters:" not in reported
 
 
 @pytest.mark.parametrize("current", ["queued", "running"])
@@ -187,7 +240,7 @@ def test_stall_guard_cannot_release_a_hold_if_its_write_fails(research):
 
 @pytest.mark.parametrize("current", ["running", "cancelled"])
 async def test_a_run_whose_log_the_database_refuses_does_not_stay_running(
-    research, monkeypatch, current
+    research, monkeypatch, caplog, current
 ):
     """jsonb takes no NUL character. A source title with one refused the dossier write and the
     failure write alike: the row stayed 'running' with its hold until the worker restarted."""
@@ -213,6 +266,9 @@ async def test_a_run_whose_log_the_database_refuses_does_not_stay_running(
 
     status = "failed" if current == "running" else "cancelled"
     assert tuple(_state(research)) == (status, True, 3 * COST, COST)
+    # The dossier write and the failure write were refused. The log says why, not with what.
+    assert "UntranslatableCharacter" in caplog.text
+    assert "Stele" not in caplog.text
 
 
 async def test_a_failure_write_is_repeated_until_the_database_takes_it(research, monkeypatch):
@@ -288,6 +344,35 @@ async def test_retry_cannot_spend_another_requests_hold(research, monkeypatch):
     with research.connect() as conn:
         message = conn.exec_driver_sql("SELECT error_message FROM research_requests").scalar_one()
         assert "Not enough credits" in message
+
+
+@pytest.mark.parametrize("credits, starts", [(COST, False), (2 * COST, True)])
+async def test_only_a_run_that_starts_moves_the_batch_pacing_clock(
+    research, monkeypatch, credits, starts
+):
+    with research.begin() as conn:
+        conn.exec_driver_sql(
+            "UPDATE research_requests SET status='deferred', reservation_released=TRUE, "
+            "started_at=NOW() - INTERVAL '20 hours'"
+        )
+        conn.execute(
+            text("UPDATE discord_users SET credits=:credits, reserved_credits=:cost"),
+            {"credits": credits, "cost": COST},
+        )
+
+    def last_start():
+        with research.connect() as conn:
+            return conn.exec_driver_sql("SELECT started_at FROM research_requests").scalar_one()
+
+    before = last_start()
+    assert worker._batch_pacing_open()
+
+    started = []
+    await _run(monkeypatch, research, started=started)
+
+    assert bool(started) is starts
+    assert (last_start() > before) is starts
+    assert worker._batch_pacing_open() is not starts
 
 
 async def test_unlimited_retry_needs_no_balance(research, monkeypatch):

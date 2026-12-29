@@ -63,7 +63,18 @@ _ERA_ABBREV_RE = re.compile(r"\b(?:av|apr|v|n|a|d)\.(?=\s(?:J\.-C\.|Chr\.|C\.))|
 # sentence opens the way a sentence does - capital, digit, quote or bracket.
 # A lowercase continuation means the period almost certainly belonged to an
 # abbreviation we did not list.
-_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[\"'(\[«]?[A-Z0-9])")
+_NEXT_SENTENCE = r"\s+(?=[\"'(\[«]?[A-Z0-9])"
+_SPLIT_RE = re.compile(r"(?<=[.!?])" + _NEXT_SENTENCE)
+
+# The same boundary in journal prose, where a citation stands after the full stop of the sentence
+# it supports: "Fact one. [1] Fact two." The citation counts to the sentence before it. Only on the
+# same line, because a reference list opens its lines with the number, and never the label of a
+# link ("[1](https://...)").
+_CITATION = r"[ \t]+\[V?\d+\](?!\()"
+_TRAILING_CITATIONS_RE = re.compile(rf"(?:{_CITATION})+\Z")
+_CITED_SPLIT_RE = re.compile(
+    rf"(?<=[.!?])(?P<citations>(?:{_CITATION})*)(?!{_CITATION})" + _NEXT_SENTENCE
+)
 
 
 def _protect(text: str) -> str:
@@ -97,6 +108,21 @@ def split_sentences(text: str, *, maxsplit: int = 0) -> list[str]:
     return [p.replace(_DOT, ".") for p in parts]
 
 
+def split_cited_sentences(text: str) -> list[str]:
+    """:func:`split_sentences` for journal prose: each sentence keeps the citations after its stop.
+
+    :func:`split_sentences` reads such a citation as the opening of the next sentence, or as a
+    sentence of its own at the end of a paragraph. The journal steps that check or drop single
+    sentences then judged a citation by the wrong claim, or left it behind at another one.
+    """
+    sentences = []
+    position = 0
+    for m in _CITED_SPLIT_RE.finditer(_protect(text)):
+        sentences.append(text[position : m.end("citations")])
+        position = m.end()
+    return [*sentences, text[position:]] if text else []
+
+
 def sentence_span(text: str, index: int) -> tuple[int, int]:
     """Return the ``(start, end)`` offsets of the sentence containing ``index``.
 
@@ -127,8 +153,8 @@ def ends_like_a_sentence(text: str) -> bool:
     """True when ``text`` ends on a real terminator - ``.``, ``!`` or ``?``, before any closing
     quotation mark or bracket - and not on an abbreviation ("... and Kevin C."). :func:`_protect`
     is what tells those apart: it masks exactly the periods that are not sentence ends, so a masked
-    final period means the unit was cut mid-sentence."""
-    stripped = text.strip()
+    final period means the unit was cut mid-sentence. Citations after the terminator count to it."""
+    stripped = _TRAILING_CITATIONS_RE.sub("", text.strip())
     return bool(stripped) and _protect(stripped).rstrip("\"')]»").endswith((".", "!", "?"))
 
 

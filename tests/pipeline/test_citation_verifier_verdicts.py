@@ -50,6 +50,19 @@ async def test_a_structured_verdict_still_confirms_the_marker(monkeypatch):
     assert call.call_count == 1
 
 
+@pytest.mark.parametrize("supported", [True, False])
+@pytest.mark.parametrize("reason", ["null", "7"])
+async def test_a_missing_explanation_does_not_void_a_clear_verdict(monkeypatch, supported, reason):
+    verdict = f'{{"supported": {str(supported).lower()}, "reason": {reason}}}'
+    state = SimpleNamespace(log=Mock())
+    result, call = await _verify(
+        monkeypatch, {**SOURCE, "snippet": TEXT}, [verdict, "", ""], state=state
+    )
+    assert result == (BODY if supported else TEXT) + REFERENCES
+    assert call.call_count == 1
+    assert state.log.call_count == (0 if supported else 1)
+
+
 async def test_the_explicit_plain_boolean_requested_on_the_last_attempt_is_accepted(monkeypatch):
     result, call = await _verify(monkeypatch, {**SOURCE, "snippet": TEXT}, ["", "", "true"])
     assert result == BODY + REFERENCES

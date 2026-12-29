@@ -1,6 +1,7 @@
 """An empty round is a result. A failed call is not a completed round."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -22,7 +23,7 @@ from pipeline.lyra.research_events import (
     FindingsProduced,
     ModeratorComplete,
 )
-from pipeline.lyra.research_state import ResearchAngle, ResearchState
+from pipeline.lyra.research_state import ActiveSpecialist, ResearchAngle, ResearchState
 
 
 @pytest.mark.parametrize(
@@ -135,6 +136,95 @@ async def test_only_an_explicit_findings_list_can_complete_a_round(monkeypatch, 
     else:
         assert "findings" in state.error
         assert not angle.recent_claim_counts
+
+
+MALFORMED = ["{}", "[]", '{"findings": "none"}', '{"uncertainties": ["no dates"]}']
+
+
+def _specialist_round(monkeypatch, replies, *, earlier_rounds=()):
+    """One round of three specialists. `replies` holds the raw answers of the first one."""
+    specs = angle_specialist.SPECIALIST_POOL[:3]
+    angle = ResearchAngle("a", "Ur", "", search_rounds=len(earlier_rounds) + 1)
+    angle.assigned_specialists = [s.id for s in specs]
+    angle.recent_claim_counts = list(earlier_rounds)
+    panel = [ActiveSpecialist(s.id, s.name, s.domain) for s in specs]
+    state = ResearchState(question="q", angles=[angle], panel=panel)
+    angle.source_ids.append(state.registry.register_source("https://example.org", "title", "text"))
+    bus = EventBus(state)
+    angle_specialist.SpecialistHandler(state, bus, asyncio.Semaphore(1)).register()
+    first = iter(replies)
+
+    def answer(system):
+        if system.startswith(f"You are {specs[0].name}, "):
+            return next(first)
+        return others(system)
+
+    def others(system):
+        spec = next(s for s in specs if system.startswith(f"You are {s.name}, "))
+        return json.dumps({"findings": [{"claim": f"Seen by {spec.id}", "source_ids": []}]})
+
+    def call_api(*, system, **kwargs):
+        reply = SimpleNamespace(text=answer(system))
+        return SimpleNamespace(content=[reply], stop_reason="end_turn", usage={})
+
+    monkeypatch.setattr(config, "call_api", call_api)
+    monkeypatch.setattr(
+        minimax_shared, "minimax_chat_anthropic", lambda system, *a, **k: answer(system)
+    )
+    return SimpleNamespace(specs=specs, angle=angle, panel=panel, state=state, bus=bus)
+
+
+@pytest.mark.parametrize("reply", MALFORMED)
+async def test_a_malformed_answer_costs_the_round_only_that_specialist(monkeypatch, reply):
+    run = _specialist_round(monkeypatch, [reply] * 4)
+    await run.bus.emit(ContentFetched("a"))
+    assert not run.state.error
+    assert [f["claim"] for f in run.angle.findings] == [f"Seen by {s.id}" for s in run.specs[1:]]
+    assert [e.new_claims for e in run.bus.history if isinstance(e, FindingsProduced)] == [2]
+    assert run.angle.recent_claim_counts == [2]
+    # No answer is neither participation nor a round without a contribution.
+    silent = run.panel[0]
+    assert (silent.rounds_participated, silent.consecutive_zero_rounds) == (0, 0)
+    assert any(run.specs[0].id in entry["msg"] for entry in run.state.debug_log)
+
+
+@pytest.mark.parametrize("reply", MALFORMED)
+async def test_a_specialist_is_asked_again_after_a_malformed_answer(monkeypatch, reply):
+    good = '{"findings": [{"claim": "Ur was walled", "source_ids": []}]}'
+    run = _specialist_round(monkeypatch, [reply, good])
+    await run.bus.emit(ContentFetched("a"))
+    assert not run.state.error
+    assert run.angle.findings[0]["claim"] == "Ur was walled"
+    assert run.angle.recent_claim_counts == [3]
+
+
+@pytest.mark.parametrize(
+    ("replies", "saturated"), [(["{}"] * 2, False), (['{"findings": []}'], True)]
+)
+async def test_a_round_with_a_missing_answer_cannot_saturate_the_angle(
+    monkeypatch, replies, saturated
+):
+    run = _specialist_round(monkeypatch, replies, earlier_rounds=[0])
+    # The other two repeat what the angle already knows.
+    run.angle.findings = [{"claim": f"Seen by {s.id}"} for s in run.specs[1:]]
+    await run.bus.emit(ContentFetched("a"))
+    assert not run.state.error
+    assert [e.new_claims for e in run.bus.history if isinstance(e, FindingsProduced)] == [0]
+    assert run.angle.saturated is saturated
+    # The round is over either way, so the convergence checker does not wait for it.
+    assert len(run.angle.recent_claim_counts) == 2
+
+
+async def test_a_quota_failure_ends_the_round_despite_valid_answers(monkeypatch):
+    def out_of_quota():
+        raise QuotaExhaustedError("plan is spent")
+        yield
+
+    run = _specialist_round(monkeypatch, out_of_quota())
+    await run.bus.emit(ContentFetched("a"))
+    assert run.state.quota_exhausted
+    assert not run.angle.findings
+    assert not run.angle.recent_claim_counts
 
 
 async def test_image_pool_is_complete_when_nested_search_persists_the_dossier(monkeypatch):

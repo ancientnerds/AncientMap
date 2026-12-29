@@ -9,6 +9,7 @@ so instead the bus sets state.quota_exhausted for the worker to route on.
 """
 
 import pytest
+from sqlalchemy.exc import DataError
 
 from pipeline.lyra.minimax_limiter import QuotaExhaustedError
 from pipeline.lyra.research_events import ContentFetched, EventBus
@@ -60,3 +61,21 @@ async def test_plain_handler_error_does_not_set_flag():
 
     assert state.quota_exhausted is False
     assert "Handler failed on ContentFetched" in state.error
+
+
+@pytest.mark.asyncio
+async def test_a_refused_database_write_reports_its_kind_without_the_private_values(caplog):
+    # The worker stores this text as the run's error_message.
+    state = ResearchState(question="test")
+    bus = EventBus(state=state)
+    quoted = "a private finding"
+
+    async def refused_write(event):
+        raise DataError("INSERT", {"payload": quoted}, ValueError(quoted))
+
+    bus.on(ContentFetched, refused_write)
+    await bus.emit(ContentFetched(angle_id="a1"))
+
+    assert "DataError (ValueError)" in state.error
+    assert "DataError (ValueError)" in caplog.text
+    assert quoted not in state.error + caplog.text

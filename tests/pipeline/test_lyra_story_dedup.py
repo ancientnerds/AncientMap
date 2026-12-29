@@ -23,12 +23,12 @@ def recent(monkeypatch):
     return query, posts
 
 
-def test_newest_matching_story_retains_its_text(recent):
+def test_first_published_story_keeps_its_page(recent):
     query, posts = recent
     assert tweet_deduplicator.deduplicate_posts(config.LyraSettings()) == 2
     assert "DESC" in str(query.filter.return_value.order_by.call_args.args[0])
-    assert posts[0].post_text == "Found 312 coins in Egypt."
-    for duplicate in posts[1:]:
+    assert posts[-1].post_text == "Found 312 coins in Egypt."
+    for duplicate in posts[:-1]:
         assert duplicate.post_text is None
         assert duplicate.news_category == "duplicate"
 

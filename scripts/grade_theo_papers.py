@@ -9,7 +9,8 @@ Verdict per paper:
   TOP   — judge Platinum/score>=90 OR (>=15k chars, References present,
           >=20 inline citations, no structural defects)
   OK    — complete and cited but below the TOP bar
-  FLAG  — empty / short (<4000) / no References / duplicate H1 / no citations
+  FLAG  — empty / short (<4000) / no References / duplicate H1 / no citations /
+          the research run did not complete
 
 Usage:
   python scripts/grade_theo_papers.py
@@ -60,8 +61,13 @@ def _grade_text(body: str, meta: dict) -> dict:
         raise ValueError("Invalid quality score")
     if badge is not None and not isinstance(badge, str):
         raise ValueError("Invalid badge")
+    # Sidecars written before the status was recorded have none.
+    if "status" in meta and not isinstance(meta["status"], str):
+        raise ValueError("Invalid research status")
 
     flags = []
+    if "status" in meta and meta["status"] != "completed":
+        flags.append(f"not-completed({meta['status']})")
     if chars < MIN_CHARS:
         flags.append(f"short({chars}c)")
     if not has_refs:
@@ -117,8 +123,6 @@ def grade_reports(reports: Path) -> list[dict]:
             raise ValueError(f"{sidecar}: invalid JSON") from exc
         if not isinstance(meta, dict) or ("slug" in meta and meta["slug"] != md.stem):
             raise ValueError(f"{sidecar}: expected metadata for {md.stem}")
-        if "status" in meta and meta["status"] != "completed":
-            raise ValueError(f"{sidecar}: research did not complete")
         try:
             grade = _grade_text(body, meta)
         except ValueError as exc:

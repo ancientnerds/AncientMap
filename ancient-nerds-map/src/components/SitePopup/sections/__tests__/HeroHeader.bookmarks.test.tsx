@@ -92,18 +92,21 @@ it('ignores status replies from another account after a login change', async () 
   expect(request.mock.calls[1][1]?.headers).toHaveProperty('Authorization', 'Bearer second')
 })
 
-it.each(['like', 'bookmark'])('keeps the other interaction when %s finishes before status', async action => {
+it.each(['like', 'bookmark'])('sends no %s before the status and keeps the other interaction afterwards', async action => {
   storeAuthToken('current')
   let delayed!: (response: Response) => void
   request.mockImplementationOnce(() => new Promise(resolve => { delayed = resolve }))
   await render()
-  request.mockResolvedValueOnce(Response.json(action === 'like'
-    ? { liked: true, like_count: 8 } : { bookmarked: true }))
   const like = container.querySelector<HTMLButtonElement>('.hero-like-btn')!
-  await act(async () => (action === 'like' ? like : bookmark()).click())
+  const click = () => act(async () => (action === 'like' ? like : bookmark()).click())
+  await click()
+  expect(request).toHaveBeenCalledTimes(1)
   await act(async () => delayed(Response.json({
     liked: action === 'bookmark', like_count: 7, bookmarked: action === 'like',
   })))
+  request.mockResolvedValueOnce(Response.json(action === 'like'
+    ? { liked: true, like_count: 8 } : { bookmarked: true }))
+  await click()
   expect(bookmark().getAttribute('aria-pressed')).toBe('true')
   expect(like.getAttribute('aria-pressed')).toBe('true')
   expect(like.textContent).toBe(action === 'like' ? '8' : '7')

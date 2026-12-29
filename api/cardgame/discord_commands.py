@@ -1635,10 +1635,6 @@ class SnapView(discord.ui.View):
             color=0xFF0000,
         )
 
-        # Disable snap buttons
-        _disable_buttons(self)
-        await _component_message(interaction).edit(view=self)
-
         response_view = SnapResponseView(
             battle_id=self.battle_id,
             challenger_id=self.challenger_id,
@@ -1648,7 +1644,18 @@ class SnapView(discord.ui.View):
             opponent_id=opponent_id,
             new_stake=self.original_stake * 2,
         )
-        await interaction.followup.send(embed=snap_embed, view=response_view)
+        try:
+            # Disable snap buttons
+            _disable_buttons(self)
+            await _component_message(interaction).edit(view=self)
+            await interaction.followup.send(embed=snap_embed, view=response_view)
+        except Exception:
+            # Only a delivered offer can settle the snap. The preview takes the duel back.
+            self._withdraw_snap()
+            if self.is_finished():
+                # Its timer ran out during the delivery and does not fire again.
+                await self.on_timeout()
+            raise
         self.stop()
 
     @discord.ui.button(label="Continue", style=discord.ButtonStyle.secondary)
@@ -1688,6 +1695,21 @@ class SnapView(discord.ui.View):
         await _component_message(interaction).edit(view=self)
         await interaction.followup.send(embed=embed)
         self.stop()
+
+    def _withdraw_snap(self) -> None:
+        """Return the duel to its original stake after the offer failed to reach Discord."""
+        from api.cardgame.models import CardBattle
+        from pipeline.database import get_session
+
+        with get_session() as session:
+            battle = (
+                session.query(CardBattle)
+                .filter(CardBattle.id == uuid.UUID(self.battle_id))
+                .with_for_update()
+                .one()
+            )
+            battle.snapped_by = []
+            battle.snap_multiplier = 1
 
     def _settle_preview(self) -> bool:
         """The preview expires once either player asks to double the stake."""

@@ -25,7 +25,7 @@ class ClockSession(RecordingSession):
     def __init__(self, lost_write: str) -> None:
         super().__init__(
             {
-                "SET status = 'running'": [
+                "status IN ('queued', 'deferred')": [
                     SimpleNamespace(user_id="owner", reservation_released=False)
                 ],
                 "SET status = 'researched'": [object()],
@@ -78,7 +78,7 @@ async def test_a_lost_clock_write_does_not_decide_the_run(monkeypatch, caplog, c
     assert session.statement_with(write)
     assert runs == [REQ]
     assert session.statement_with("SET status = 'researched'")
-    assert not any("error_message" in sql for sql in session.statements())
+    assert not any("error_message = :msg" in sql for sql in session.statements())
     assert charged == [REQ]
     assert tw._live_events[REQ] == [{"type": "done", "status": "researched"}]
     # One log line names the run and the error type, never the row a statement error can quote.

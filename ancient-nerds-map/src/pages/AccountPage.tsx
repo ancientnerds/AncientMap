@@ -45,23 +45,28 @@ interface CreditHistory {
   grants: GrantEntry[]
 }
 
-type Load<T> = { status: 'loading' | 'failed'; data?: never } | { status: 'ready'; data: T }
+/** While a refresh is loading, and after it failed, `data` is what the last read returned. */
+type Load<T> = { status: 'loading' | 'failed'; data?: T } | { status: 'ready'; data: T }
 
 /** A new query or refresh supersedes the previous read, including a late JSON body. */
 function useAccountData<T>(path: string, token: string | null, valid: (data: T) => boolean, delay = 0) {
   const [state, setState] = useState<Load<T>>({ status: 'loading' })
   const [revision, refresh] = useReducer((n: number) => n + 1, 0)
+  // Another query or login starts without data. Only a refresh keeps it, below.
+  useEffect(() => setState({ status: 'loading' }), [path, token])
   useEffect(() => {
     if (!token) return
     const controller = new AbortController()
     const { signal } = controller
-    setState({ status: 'loading' })
+    const pending = (status: 'loading' | 'failed') => setState(({ data }) => ({ status, data }))
+    pending('loading')
     const load = () => {
       apiFetch<T>(path, token, { signal }).then(data => {
         if (signal.aborted) return
-        setState(valid(data) ? { status: 'ready', data } : { status: 'failed' })
+        if (valid(data)) setState({ status: 'ready', data })
+        else pending('failed')
       }).catch(() => {
-        if (!signal.aborted) setState({ status: 'failed' })
+        if (!signal.aborted) pending('failed')
       })
     }
     const timer = delay ? setTimeout(load, delay) : undefined
@@ -462,7 +467,7 @@ export default function AccountPage() {
   const [openedAchievements, setOpenedAchievements] = useState(tab === 'achievements')
   const achievementToken = openedAchievements ? token : null
   const achievements = useAccountData('/cards/achievements', achievementToken, validAchievements)
-  const { refresh: refreshAchievements } = achievements
+  const { refresh: refreshAchievements, setState: setAchievements } = achievements
   const unclaimed = achievements.data?.achievements.filter(a => a.unlocked && !a.claimed).length
   const [achievementFilter, setAchievementFilter] = useState<string>('all')
   const [checkFailed, setCheckFailed] = useState(false)
@@ -477,8 +482,10 @@ export default function AccountPage() {
   if (filters.roles.size) params.set('role', [...filters.roles].join(','))
   const usersPath = '/auth/admin/users' + (params.size ? '?' + params : '')
   const admin = useAccountData(usersPath, user?.is_founder ? token : null, validUsers, filters.delay)
+  // Balances being read again are no basis for an adjustment.
+  const users = admin.status === 'ready' ? admin.data.users : undefined
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const selectedUser = admin.data?.users.find(u => u.id === selectedId)
+  const selectedUser = users?.find(u => u.id === selectedId)
   const [creditAction, setCreditAction] = useState<CreditAction>('add')
   const [creditInput, setCreditInput] = useState(DEFAULT_CREDIT_AMOUNT)
   const creditAmount = readCreditAmount(creditInput)
@@ -552,6 +559,9 @@ export default function AccountPage() {
       await apiFetch<{ credits: number; xp: number; cards: CardData[] | null; credits_remaining: number }>(
         `/cards/achievements/${achievementId}/claim`, token, { method: 'POST' }
       )
+      setAchievements(current => current.data ? { ...current, data: {
+        achievements: current.data.achievements.map(a => a.id === achievementId ? { ...a, claimed: true } : a),
+      } } : current)
       refreshAchievements()
       stats.refresh()
       credits.refresh()
@@ -672,7 +682,7 @@ export default function AccountPage() {
         kind: 'success',
         text: `${selectedUser.username}: credits updated \u2192 now ${creditsDisplay}`,
       })
-      admin.setState(current => current.data ? {
+      admin.setState(current => current.status === 'ready' ? {
         status: 'ready',
         data: { users: current.data.users.map(u =>
           u.id === selectedUser.id ? { ...u, credits: new_credits, is_unlimited } : u,
@@ -875,7 +885,7 @@ export default function AccountPage() {
                       <button
                         className="account-action-btn starter"
                         onClick={claimStarter}
-                        disabled={claimingStarter}
+                        disabled={claimingStarter || stats.status !== 'ready'}
                       >
                         {claimingStarter ? 'Claiming...' : 'Claim Starter Deck'}
                       </button>
@@ -1021,10 +1031,9 @@ export default function AccountPage() {
               <>
                 {checkFailed && <div role="alert">Could not check for newly unlocked achievements.</div>}
                 {claimError && <div role="alert">{claimError}</div>}
-                {achievements.status === 'failed' ? (
-                  <div role="alert">Could not load achievements.</div>
-                ) : !achievements.data ? (
-                  <div className="account-loading">Loading achievements...</div>
+                {achievements.status === 'failed' && <div role="alert">Could not load achievements.</div>}
+                {!achievements.data ? (
+                  achievements.status === 'loading' && <div className="account-loading">Loading achievements...</div>
                 ) : (
                   <AchievementsTab
                     achievements={achievements.data.achievements}
@@ -1154,11 +1163,11 @@ export default function AccountPage() {
 
                 {admin.status === 'failed' ? (
                   <div className="admin-error" role="alert">Failed to load users</div>
-                ) : !admin.data ? (
+                ) : !users ? (
                   <div className="admin-loading">Loading users...</div>
                 ) : (
                   <div className="admin-user-list">
-                    {admin.data.users.map(u => (
+                    {users.map(u => (
                       <div
                         key={u.id}
                         className={`admin-user-row ${selectedUser?.id === u.id ? 'selected' : ''}`}
@@ -1197,7 +1206,7 @@ export default function AccountPage() {
                         </span>
                       </div>
                     ))}
-                    {admin.data.users.length === 0 && (
+                    {users.length === 0 && (
                       <div className="admin-loading">No users found</div>
                     )}
                   </div>

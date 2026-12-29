@@ -59,7 +59,7 @@ def test_index_projects_only_public_card_fields_in_one_batch(monkeypatch):
     items = radar.get_index(Response(), db)["items"]
     assert len(items) == 120
     assert db.execute.call_count == 4  # revision, local setting, candidates, publications
-    assert str(db.execute.call_args_list[1].args[0]) == "SET LOCAL jit = off"
+    assert str(db.execute.call_args_list[1].args[0]) == "SELECT set_config('jit', 'off', true)"
     assert "secret" not in str(items)
     card = items[0]
     assert card["source"] == "lyra" and card["wikidata_id"] == "Q17"
@@ -133,6 +133,6 @@ def test_globe_avoids_card_media_join_and_only_sets_jit_locally(monkeypatch):
     monkeypatch.setenv("RADAR_GLOBE_ENABLED", "1")
     radar.get_globe(Response(), db)
     assert db.execute.call_count == 3
-    assert str(db.execute.call_args_list[1].args[0]) == "SET LOCAL jit = off"
+    assert str(db.execute.call_args_list[1].args[0]) == "SELECT set_config('jit', 'off', true)"
     assert "screenshot_url" not in str(db.execute.call_args.args[0])
     db.commit.assert_not_called()

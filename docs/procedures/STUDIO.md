@@ -52,8 +52,9 @@ file and the code disagree, the code is right and this file is stale: fix it.
   integrated AMD Radeon that the studio never uses (spec 4.11, section 8).
 - Node 22 on `PATH`; `ffmpeg` and `ffprobe` with `hevc_nvenc` and `h264_nvenc` on `PATH` (or named by
   `FFMPEG_BIN` / `FFPROBE_BIN`).
-- The repo venv `.venv` (in a worktree a junction into the main checkout) with the local-only
-  packages: Playwright (in no requirements file: `pip install playwright`; 1.58.0 is installed),
+- The repo venv `.venv` (a worktree uses the main checkout's interpreter by its path, never through
+  a junction: removing the worktree would empty the shared venv) with the local-only packages:
+  Playwright (in no requirements file: `pip install playwright`; 1.58.0 is installed),
   faster-whisper, mutagen, Pillow, python-dotenv.
 - `ssh ancientnerds` with key authentication: the studio runs ssh with `BatchMode=yes`
   (`pipeline/studio/remote.py`), so a password prompt fails instead of waiting.
@@ -631,8 +632,8 @@ Rules the checks enforce (script, case file, captures):
   cut to a card or record again) and render again. A still picture the script plans (a fly-to's hold
   after its arrival, a fixed pose, an orbit that does not turn) never gets this far: `episode check`
   refuses it first (owner Q16, section 6). What reaches the audit is a live platform take that stalls.
-  An audit whose black-frame or frozen-run probe decoded no frames fails too (`ffmpeg decoded no frames
-  of ...`) instead of passing unmeasured.
+  An audit whose probe fails or measures nothing stops too (`render audit of <video>: ...` with the
+  reason) instead of passing unmeasured.
 - **"timeline.json changed since the render"** or **"render/<slug>.mp4 is not the audited render":**
   run `episode render` again; `episode package` builds only from the audited render of the current
   timeline, and refuses a script, case file, word timings or music file edited after the render

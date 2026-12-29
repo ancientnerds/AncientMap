@@ -297,7 +297,7 @@ describe('links inside an answer', () => {
     chatRequest.mockResolvedValueOnce(answer(`The [empire](empire:${polity}) grew.`))
     await send('Who ruled?')
     await click('.lyra-empire-chip')
-    expect(onOpenEmpirePopup).toHaveBeenCalledExactlyOnceWith(empire)
+    expect(onOpenEmpirePopup).toHaveBeenCalledExactlyOnceWith(empire, polity)
     // The popup opens on the globe, which the chat covers, as with a site.
     expect(onClose).toHaveBeenCalledOnce()
   })

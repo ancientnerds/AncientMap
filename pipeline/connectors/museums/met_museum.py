@@ -7,6 +7,7 @@ One of the best museum APIs with high rate limits (80 req/s).
 API docs: https://metmuseum.github.io/
 """
 
+import httpx
 from loguru import logger
 
 from pipeline.connectors.base import BaseConnector
@@ -224,7 +225,9 @@ class MetMuseumConnector(BaseConnector):
                     item = self._parse_object(await self.rest.get(f"objects/{object_id}"))
                 except Exception as e:
                     logger.warning(f"Met: Failed to fetch object {object_id}: {e}")
-                    failure = e
+                    # 404 is an answer: the search index still lists an object that is gone.
+                    if not isinstance(e, httpx.HTTPStatusError) or e.response.status_code != 404:
+                        failure = e
                     continue
                 if item and content_type in (None, item.content_type):
                     items.append(item)

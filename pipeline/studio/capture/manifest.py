@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from pipeline.studio.config import CAPTURE_ID_RE, CAPTURE_KINDS
-from pipeline.studio.errors import StudioError
+from pipeline.studio.errors import StudioError, tool_reason
 from pipeline.studio.validation import is_number
 from pipeline.utils.geo import is_valid_coordinates
 from pipeline.video.shorts_render import MAPBOX_CREDIT
@@ -73,15 +73,8 @@ def as_int(value: Any, where: str) -> int:
 
 
 def tool_failure(cid: str, exc: subprocess.CalledProcessError) -> CaptureError:
-    """ffmpeg or ffprobe failed: the tool, its exit code and the end of its stderr.
-
-    pipeline.video.media runs them with capture_output, so without this the reason (for
-    example "No NVENC capable devices found") would be lost behind a bare exit code.
-    """
-    tool = Path(str(exc.cmd[0])).name
-    return CaptureError(
-        f"{cid}: {tool} failed (exit {exc.returncode}): {(exc.stderr or '').strip()[-2000:]}"
-    )
+    """ffmpeg or ffprobe failed on the capture `cid`: `tool_reason` as a CaptureError."""
+    return CaptureError(f"{cid}: {tool_reason(exc)}")
 
 
 def capture_id(spec: dict[str, Any]) -> str:

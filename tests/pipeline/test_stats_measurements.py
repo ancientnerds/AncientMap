@@ -48,6 +48,9 @@ def test_scroll_event_without_a_depth_is_not_a_zero_depth_bounce():
         "data": {"page": "story"},
     }
     page = {**row, "event_type": 1, "event_name": None, "data": None}
-    for fold in (stats.reading_funnel, stats.sessions_from_rows):
-        with pytest.raises(KeyError, match="depth"):
-            fold([page, row])
+    with pytest.raises(KeyError, match="depth"):
+        stats.reading_funnel([page, row])
+    # The other panels fold the same rows. They keep the session, its depth stays unknown.
+    (session,) = sessions = stats.sessions_from_rows([page, row])
+    assert session.human and session.depth is None
+    assert stats.problems(sessions, not_found=[], vitals=[], errors=[]) == []

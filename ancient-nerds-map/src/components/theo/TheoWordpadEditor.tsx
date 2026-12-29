@@ -107,18 +107,23 @@ export default function TheoWordpadEditor({
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const [focusedEditor, setFocusedEditor] = useState<Editor | null>(null)
 
+  // A renewed login keeps the loaded blocks. Loading them again would discard an open edit.
+  const loadedIdRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!token) return
+    if (!token || loadedIdRef.current === requestId) return
     let cancelled = false
     ;(async () => {
       setLoading(true)
+      setLoadError(null)
       try {
         const resp = await fetch(`/api/theo/research/${requestId}/blocks`, {
           headers: { Authorization: `Bearer ${token}` },
         })
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
         const data: BlockListResponse = await resp.json()
-        if (!cancelled) setResponse(data)
+        if (cancelled) return
+        loadedIdRef.current = requestId
+        setResponse(data)
       } catch (e) {
         if (!cancelled) setLoadError(e instanceof Error ? e.message : 'load failed')
       } finally {

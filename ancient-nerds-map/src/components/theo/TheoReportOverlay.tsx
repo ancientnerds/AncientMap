@@ -251,9 +251,10 @@ export default function TheoReportOverlay({
           </a>
         )
       }
-      // Citation links — render as superscript
+      // Citation links — render as superscript. Their text is the number alone;
+      // a title or an address may contain one too.
       const text = String(children).trim()
-      const numMatch = text.match(/[［\[]*(\d+)[］\]]*/)
+      const numMatch = text.match(/^[［\[]*(\d+)[］\]]*$/)
       if (numMatch && (href === '#references' || refCites.has(parseInt(numMatch[1], 10)))) {
         const num = parseInt(numMatch[1], 10)
         return (

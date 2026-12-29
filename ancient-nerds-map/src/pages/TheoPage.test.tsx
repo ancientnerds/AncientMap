@@ -212,6 +212,33 @@ it('keeps an own unpublished paper editable and without a public address', async
   expect(await sharedLink()).not.toContain('/research/')
 })
 
+it('keeps an open edit while the login expires and the same account signs in again', async () => {
+  answer('GET auth/me', { id: 'account', username: 'visitor' })
+  answerPaper({ is_public: false })
+  await renderWithReports()
+  await click('.theo-btn-review')
+  const editor = document.querySelector('#save-edit')
+  expect(editor).not.toBeNull()
+  for (const token of [null, 'renewed']) {
+    await act(async () => storeAuthToken(token))
+    // The same element: what is typed in it is still there.
+    expect(document.querySelector('#save-edit')).toBe(editor)
+    expect(document.querySelector('.theo-check-btn') !== null).toBe(token !== null)
+  }
+})
+
+it('closes the open report of the previous account when another one signs in', async () => {
+  answer('GET auth/me', { id: 'account', username: 'visitor' })
+  answerPaper({ is_public: false })
+  await renderWithReports()
+  await click('.theo-btn-review')
+  answer('GET auth/me', { id: 'other', username: 'other' })
+  answer('GET theo/research', [])
+  await act(async () => storeAuthToken('other'))
+  expect(document.querySelector('#save-edit')).toBeNull()
+  expect(document.querySelector('.theo-btn-review')).toBeNull()
+})
+
 it('shares the public page of a suggested duplicate', async () => {
   answer('POST theo/check-duplicates', { matches: [{ paper_slug: 'petra-trade', paper_title: 'Petra', score: 0.8 }] })
   answer('GET public/petra-trade', { slug: 'petra-trade', question, result: { report: 'Their text.' } })

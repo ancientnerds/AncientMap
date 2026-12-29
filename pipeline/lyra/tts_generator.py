@@ -373,38 +373,38 @@ def generate_paper_audio(tts_request_id: str, settings) -> tuple[str, int]:
 
 
 def process_pending_tts(settings) -> int:
-    """Orchestrator step: process the FIFO TTS queue.
+    """Orchestrator step: narrate one paper of the FIFO TTS queue.
 
-    Picks the oldest pending/no_quota TtsRequest, generates audio for it,
-    and updates the status. Respects daily token budget.
+    Takes the oldest pending/no_quota request whose paper fits the daily token
+    budget. A paper that does not fit waits as no_quota and lets the next one
+    through.
 
-    Returns the number of requests processed.
+    Returns the number of requests processed, those left waiting included.
     """
     with get_session() as session:
-        # Pick oldest request
-        tts_req = (
+        waiting = (
             session.query(TtsRequest)
             .filter(TtsRequest.status.in_(["pending", "no_quota"]))
             .order_by(TtsRequest.requested_at.asc())
-            .first()
+            .all()
         )
-        if not tts_req:
-            logger.debug("[TTS] No pending requests in queue")
-            return 0
+        # get_session expires mapped attributes at commit.
+        request_ids = [tts_req.id for tts_req in waiting]
+    if not request_ids:
+        logger.debug("[TTS] No pending requests in queue")
 
-        request_id = tts_req.id
-        logger.info(
-            "[TTS] Processing TtsRequest %s (paper=%s, user=%s, status=%s, queued_at=%s)",
-            request_id,
-            tts_req.paper_id,
-            tts_req.user_id,
-            tts_req.status,
-            tts_req.requested_at,
-        )
-
-    try:
-        url, chars = generate_paper_audio(str(request_id), settings)
-        if not url:
+    for processed, request_id in enumerate(request_ids, start=1):
+        logger.info("[TTS] Processing TtsRequest %s", request_id)
+        try:
+            url, chars = generate_paper_audio(str(request_id), settings)
+            if url:
+                logger.info(
+                    "[TTS] Successfully generated audio for %s: %s (%d chars)",
+                    request_id,
+                    url,
+                    chars,
+                )
+                return processed
             # Quota exhausted — re-queue
             with get_session() as session:
                 row = session.query(TtsRequest).filter(TtsRequest.id == request_id).first()
@@ -413,18 +413,14 @@ def process_pending_tts(settings) -> int:
                     row.error_message = "Quota exhausted, will retry next cycle"
                     session.commit()
             logger.info("[TTS] Quota exhausted for %s, set to no_quota", request_id)
-        else:
-            logger.info(
-                "[TTS] Successfully generated audio for %s: %s (%d chars)", request_id, url, chars
-            )
-        return 1
 
-    except Exception as exc:
-        logger.warning("[TTS] Failed to generate audio for %s: %s", request_id, exc)
-        with get_session() as session:
-            row = session.query(TtsRequest).filter(TtsRequest.id == request_id).first()
-            if row:
-                row.status = "failed"
-                row.error_message = str(exc)[:500]
-                session.commit()
-        return 0
+        except Exception as exc:
+            logger.warning("[TTS] Failed to generate audio for %s: %s", request_id, exc)
+            with get_session() as session:
+                row = session.query(TtsRequest).filter(TtsRequest.id == request_id).first()
+                if row:
+                    row.status = "failed"
+                    row.error_message = str(exc)[:500]
+                    session.commit()
+            return processed - 1
+    return len(request_ids)

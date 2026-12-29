@@ -18,7 +18,14 @@ from pathlib import Path
 import httpx
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
+from pipeline.ingesters.base import (
+    BaseIngester,
+    ParsedSite,
+    atomic_write_json,
+    reject_failed_fetch,
+    required_records,
+)
+from pipeline.utils.http import HTTPError, fetch_with_retry
 
 
 class MetMuseumIngester(BaseIngester):
@@ -96,12 +103,10 @@ class MetMuseumIngester(BaseIngester):
 
     def _fetch_json(self, url: str, timeout: int) -> dict:
         """Only a complete Met response can contribute to the next raw file."""
-        with httpx.Client(timeout=timeout) as client:
-            response = client.get(url, headers=self.HEADERS)
-            response.raise_for_status()
-            if response.status_code != 200:
-                raise ValueError(f"Expected HTTP 200 from {url}, got {response.status_code}")
-            data = response.json()
+        response = fetch_with_retry(url, headers=self.HEADERS, timeout=timeout)
+        if response.status_code != 200:
+            raise ValueError(f"Expected HTTP 200 from {url}, got {response.status_code}")
+        data = response.json()
         if not isinstance(data, dict):
             raise ValueError(f"Expected a JSON object from {url}")
         return data
@@ -143,15 +148,26 @@ class MetMuseumIngester(BaseIngester):
         object_ids = list(all_object_ids)[:MAX_OBJECTS]
         logger.info(f"Fetching details for {len(object_ids):,} objects...")
 
-        # Step 2: Fetch object details in parallel
+        # Step 2: Fetch object details in parallel. A crawl of thousands of single requests goes
+        # on after a failed one and names the object in the metadata.
         all_objects = []
+        failures: dict[int, str] = {}
 
         self.report_progress(0, len(object_ids), "fetching object details...")
 
         with ThreadPoolExecutor(max_workers=self.MAX_PARALLEL) as executor:
-            for completed, obj in enumerate(executor.map(self._fetch_object, object_ids), 1):
-                if self._has_location(obj):
-                    all_objects.append(obj)
+            requests = [executor.submit(self._fetch_object, object_id) for object_id in object_ids]
+            for completed, (object_id, request) in enumerate(
+                zip(object_ids, requests, strict=True), 1
+            ):
+                try:
+                    obj = request.result()
+                except (httpx.HTTPError, HTTPError, ValueError) as e:
+                    logger.warning(f"Met object {object_id} failed: {e}")
+                    failures[object_id] = f"object {object_id}: {e}"
+                else:
+                    if self._has_location(obj):
+                        all_objects.append(obj)
 
                 if completed % 1000 == 0:
                     self.report_progress(
@@ -163,7 +179,9 @@ class MetMuseumIngester(BaseIngester):
 
         logger.info("=" * 60)
         logger.info(f"COMPLETED: {len(all_objects):,} objects with location data")
+        logger.info(f"Failed requests: {len(failures)}")
         logger.info("=" * 60)
+        reject_failed_fetch(all_objects, list(failures.values()))
 
         # Save results
         output = {
@@ -174,6 +192,7 @@ class MetMuseumIngester(BaseIngester):
                 "api_url": "https://metmuseum.github.io/",
                 "fetched_at": datetime.now(UTC).isoformat(),
                 "total_objects": len(all_objects),
+                "failed_object_ids": list(failures),
                 "departments": list(self.DEPARTMENTS.values()),
                 "license": "CC0 (Public Domain)",
             },

@@ -22,7 +22,7 @@ from pipeline.ingesters.base import (
     BaseIngester,
     ParsedSite,
     atomic_write_json,
-    reject_failed_fetch,
+    reject_partial_fetch,
     required_records,
 )
 from pipeline.utils.http import fetch_with_retry
@@ -182,7 +182,7 @@ class EAMENAIngester(BaseIngester):
             f"Total EAMENA records with geometry: {len(all_results):,}, "
             f"failed requests: {len(failures)}"
         )
-        reject_failed_fetch(all_results, failures)
+        reject_partial_fetch(failures)
 
         # Save to file
         output = {
@@ -191,7 +191,6 @@ class EAMENAIngester(BaseIngester):
                 "source": "EAMENA",
                 "fetched_at": datetime.now(UTC).isoformat(),
                 "total_fetched": len(all_results),
-                "failed_queries": len(failures),
             },
         }
 

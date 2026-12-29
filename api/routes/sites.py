@@ -24,7 +24,15 @@ from typing import Annotated, Literal, NamedTuple
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 from sqlalchemy import text
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
@@ -37,6 +45,7 @@ from api.cache import (
     cache_set,
     cache_set_bytes,
 )
+from api.routes.wiki_images import SELECTABLE_HERO
 from api.services.background_jobs import JobAlreadyRunning, read_status, start_job
 from api.services.description_provenance import card_ai, description_disclosure, provenance_of
 from api.services.jwt_auth import require_founder
@@ -80,7 +89,13 @@ STATIC_SITES_PATH = (
 )
 PUBLIC_SITES_PATH = Path(__file__).parent.parent.parent / "public" / "data" / "sites" / "index.json"
 
-_Country = Annotated[str, Field(max_length=100)]
+
+def _blank_is_missing(value: object) -> object:
+    return None if isinstance(value, str) and not value.strip() else value
+
+
+# The editors show a missing country as "" and send that back. Only NULL means missing.
+_Country = Annotated[str | None, Field(max_length=100), BeforeValidator(_blank_is_missing)]
 _SourceId = Annotated[str, Field(max_length=50)]
 _EditId = Annotated[str, Field(max_length=100)]
 _Title = Annotated[str, Field(max_length=500)]
@@ -108,7 +123,7 @@ class SiteUpdateRequest(BaseModel):
     """Request model for updating a site."""
 
     title: _Title
-    location: _Country | None = None
+    location: _Country = None
     category: _Category
     period: _Period
     description: _Description | None = None
@@ -121,11 +136,11 @@ class SiteChanges(TypedDict, total=False):
 
     title: _Title
     category: _Category
-    period: _Period
+    period: Annotated[_Period, Field(pattern=r"\S")]
     coordinates: _Coordinates
     description: _Description | None
     sourceUrl: _SourceUrl | None
-    country: _Country | None
+    country: _Country
 
 
 class BatchSitePatch(BaseModel):
@@ -175,8 +190,10 @@ def _update_single_json_file(
                 site["la"] = site_update.coordinates[1]  # lat
                 site["lo"] = site_update.coordinates[0]  # lon
                 site["t"] = site_update.category
-                # Store period name in 'pn' field
-                site["pn"] = site_update.period
+                if saved.period_name:
+                    site["pn"] = saved.period_name
+                else:
+                    site.pop("pn", None)
                 if saved.period_start is not None or saved.period_end is not None:
                     site["p"] = [saved.period_start, saved.period_end]
                 else:
@@ -1330,6 +1347,9 @@ def restore_all_upload_snapshots(
     per row, thousands of round trips). As in restore_snapshot, existing rows
     keep their separately journaled spoken_name and parent_site_id (D23).
     Use this to undo a broken bulk upload split across many chunked snapshots.
+
+    A site deleted since its snapshot has no row to update. It is counted as missing
+    and comes back through the restore of that one snapshot.
     """
     # Each snapshot must cover its complete header count. A site may still
     # occur in several snapshots throughout the day, so only restore it once.
@@ -1355,6 +1375,15 @@ def restore_all_upload_snapshots(
         raise HTTPException(status_code=404, detail="No upload snapshots found today")
 
     with _site_transaction(db, "Upload restore"):
+        existing = db.execute(
+            text(f"""
+                SELECT COUNT(DISTINCT sr.site_id)
+                FROM snapshot_rows sr
+                JOIN db_snapshots ds ON ds.id = sr.snapshot_id
+                JOIN unified_sites us ON us.id = sr.site_id
+                WHERE {_TODAYS_UPLOADS}
+            """)
+        ).scalar_one()
         result = db.execute(
             text(f"""
                 UPDATE unified_sites us SET
@@ -1396,16 +1425,19 @@ def restore_all_upload_snapshots(
             """)
         )
         count = affected_rows(result)
-        if count != snap_count:
+        # The completeness check above did not cover an upload that committed since then.
+        if existing > snap_count or count != existing:
             raise HTTPException(409, "Could not restore every site from today's uploads")
     cache_delete_pattern("sites:*")
 
+    missing = snap_count - existing
     logger.info(
-        "Bulk-restored %d sites from today's upload snapshots (by %s)",
+        "Bulk-restored %d sites from today's upload snapshots, %d no longer exist (by %s)",
         count,
+        missing,
         _user.username,
     )
-    return {"restored": count}
+    return {"restored": count, "missing": missing}
 
 
 @router.get("/{site_id}/history")
@@ -1686,11 +1718,14 @@ def _write_site_edit(
         changes = SiteChanges(
             title=site_update.title,
             category=site_update.category,
-            period=site_update.period,
             coordinates=site_update.coordinates,
             description=site_update.description,
             sourceUrl=site_update.sourceUrl,
         )
+        # A form without a stored label can send a blank. It names no band, so it is
+        # no period edit. "Unknown" is the choice that clears the year.
+        if site_update.period.strip():
+            changes["period"] = site_update.period
         if country_field in site_update.model_fields_set:
             changes["country"] = getattr(site_update, country_field)
 
@@ -1725,7 +1760,7 @@ def _write_site_edit(
     update_query = text(f"""
         UPDATE unified_sites SET {", ".join(assignments)}
         WHERE id::text = :site_id
-        RETURNING period_start, period_end, country
+        RETURNING period_start, period_end, period_name, country
     """)
 
     saved = db.execute(update_query, params).fetchone()
@@ -1783,7 +1818,7 @@ class BatchSiteUpdate(SiteUpdateRequest):
     """Single site update within a batch."""
 
     id: _EditId
-    country: _Country | None = None
+    country: _Country = None
 
     @model_validator(mode="before")
     @classmethod
@@ -1897,7 +1932,7 @@ class ParsedSitePayload(BaseModel):
     site_type: str | None = Field(default=None, max_length=100)
     period_name: str | None = Field(default=None, max_length=100)
     period_start: int | None = None
-    country: _Country | None = None
+    country: _Country = None
     description: str | None = Field(default=None, max_length=5000)
     source_url: str | None = Field(default=None, max_length=2000)
     thumbnail_url: str | None = Field(default=None, max_length=2000)
@@ -2182,10 +2217,11 @@ def _write_upload_heroes(db: Session, sites: list[ParsedSitePayload], ids: list[
              true, false, 0, 'user_upload')
         ON CONFLICT (site_id, original_url) DO UPDATE SET
             is_hero = true,
+            is_excluded = false,
             commons_page_url = EXCLUDED.commons_page_url,
             filename = EXCLUDED.filename
-        WHERE wiki_images.is_excluded IS NOT TRUE
-    """,
+        WHERE """
+        + SELECTABLE_HERO,
         heroes,
         "Hero image write",
     )

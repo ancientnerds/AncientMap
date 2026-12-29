@@ -4,9 +4,8 @@
  * Uses /api/rest_v1/page/media-list/{title} - returns ALL article images
  * in a single fast API call (~200-500ms), replacing three slow Action API calls.
  *
- * For own curated sites (ancient_nerds, lyra, community), checks locally
- * cached images via the /api/wiki-images/{siteId} endpoint first, falling
- * back to live Wikipedia API only if no local images exist.
+ * A site's own images come from the /api/wiki-images/{siteId} endpoint
+ * (fetchLocalImages). The gallery asks Wikipedia only when there are none.
  */
 
 // =============================================================================
@@ -27,10 +26,10 @@ export interface ImageResult {
   isLeadImage?: boolean
 }
 
-export interface FetchSiteImagesResult {
-  wikipedia: ImageResult[]
-  europeana: ImageResult[]
-  excludedUrls: string[]
+/** The pictures a site has of its own and the ones that were removed from it. */
+export interface LocalImages {
+  images: ImageResult[]
+  excluded: string[]
 }
 
 // =============================================================================
@@ -48,8 +47,14 @@ function requireImagesResponse(response: Response) {
   if (!response.ok) throw new Error(`Image request failed: HTTP ${response.status}`)
 }
 
-/** Fetch locally cached wiki images for a site from the API. */
-async function fetchLocalImages(siteId: string): Promise<{ images: ImageResult[]; excluded: string[] } | null> {
+const leadImageFirst = (images: ImageResult[]) =>
+  images.sort((a, b) => (b.isLeadImage ? 1 : 0) - (a.isLeadImage ? 1 : 0))
+
+/**
+ * Fetch locally cached wiki images for a site from the API. Null means that the site has
+ * neither pictures nor exclusions: only then may the live Wikipedia pictures stand in.
+ */
+export async function fetchLocalImages(siteId: string): Promise<LocalImages | null> {
   const response = await fetch(`/api/wiki-images/${siteId}`)
   requireImagesResponse(response)
   const data = await response.json()
@@ -86,41 +91,19 @@ async function fetchLocalImages(siteId: string): Promise<{ images: ImageResult[]
     source: 'local' as const,
     isLeadImage: img.isLead || img.isHero || false,
   }))
-  return { images, excluded }
+  return { images: leadImageFirst(images), excluded }
 }
 
 // =============================================================================
 // Public API
 // =============================================================================
 
-/**
- * Fetch images from a Wikipedia article about this site/empire.
- *
- * For own curated sites: checks local cached images via API first (fast).
- * Falls back to live Wikipedia API only if no local images are available.
- *
- * Total time: ~50-100ms (API) or ~200-700ms (1-2 Wikipedia API calls).
- */
-export async function fetchSiteImages(
-  name: string,
-  options: { wikipediaUrl?: string; location?: string; limit?: number; siteId?: string } = {}
-): Promise<FetchSiteImagesResult> {
-  const local = options.siteId ? await fetchLocalImages(options.siteId) : null
-  let images: ImageResult[]
-  if (local) {
-    images = local.images
-  } else if (options.wikipediaUrl) {
-    const parsed = extractTitleFromUrl(options.wikipediaUrl)
-    images = parsed ? await fetchArticleImages(parsed.title, parsed.lang) : []
-  } else {
-    images = await searchAndFetchImages(name)
-  }
-  images.sort((a, b) => (b.isLeadImage ? 1 : 0) - (a.isLeadImage ? 1 : 0))
-  return { wikipedia: images, europeana: [], excludedUrls: local?.excluded ?? [] }
+/** Fetch the images of the Wikipedia article about this site or empire (~200-700ms). */
+export async function fetchWikipediaImages(name: string, wikipediaUrl?: string): Promise<ImageResult[]> {
+  if (!wikipediaUrl) return leadImageFirst(await searchAndFetchImages(name))
+  const parsed = extractTitleFromUrl(wikipediaUrl)
+  return parsed ? leadImageFirst(await fetchArticleImages(parsed.title, parsed.lang)) : []
 }
-
-/** Alias for callers that imported the progressive version */
-export const fetchSiteImagesProgressive = fetchSiteImages
 
 /**
  * Fetch metadata (author, license) for a specific image on demand.

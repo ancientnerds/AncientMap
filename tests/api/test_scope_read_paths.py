@@ -85,6 +85,9 @@ EXEMPT: dict[str, str] = {
     "api/routes/sites.py::replace_source": (
         "founder bulk replace of one non-protected source; snapshots every row first"
     ),
+    "api/routes/sites.py::restore_all_upload_snapshots": (
+        "founder undo of today's uploads: counts every row it writes back, retired included"
+    ),
     "api/services/snapshots.py::create_snapshot": (
         "counts the rows a restore point will hold - retired rows are captured too"
     ),

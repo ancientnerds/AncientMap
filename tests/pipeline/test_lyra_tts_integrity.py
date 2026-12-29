@@ -9,7 +9,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.orm import Session, make_transient_to_detached
 
-from pipeline.database import TtsRequest
+from pipeline.database import ResearchRequest, TtsRequest
 from pipeline.lyra import tts_generator as tts
 
 
@@ -67,7 +67,9 @@ def test_queue_reads_the_request_id_before_its_session_expires(monkeypatch):
         with Session() as identity_map:
             identity_map.add(item)
             session = MagicMock()
-            session.query.return_value.filter.return_value.order_by.return_value.first.return_value = item
+            queue = session.query.return_value.filter.return_value.order_by.return_value
+            queue.first.return_value = item
+            queue.all.return_value = [item]
             yield session
             identity_map.commit()
 
@@ -78,29 +80,47 @@ def test_queue_reads_the_request_id_before_its_session_expires(monkeypatch):
     generate.assert_called_once_with(str(request_id), None)
 
 
+PARAGRAPH = "A paragraph about the excavation. " * 4
+
+
 @pytest.fixture
-def narration(monkeypatch, tmp_path):
-    row = SimpleNamespace(
-        id="one",
-        paper_id="paper",
-        user_id="test",
-        status="pending",
-        requested_at=None,
-        audio_url=None,
-        error_message="Quota exhausted",
-    )
-    text = "A paragraph about the excavation. " * 4
-    paper = SimpleNamespace(
-        id="paper", slug="paper", result_json=json.dumps({"report": text + "\n\n" + text})
-    )
-    session = MagicMock()
-    request = MagicMock()
-    request.first.return_value = row
-    request.order_by.return_value.first.return_value = row
-    report = MagicMock()
-    report.first.return_value = paper
-    session.query.side_effect = lambda cls: SimpleNamespace(
-        filter=lambda *args: request if cls is TtsRequest else report
+def enqueue(monkeypatch, tmp_path):
+    """Add a request for a paper of `paragraphs` paragraphs to the end of the queue."""
+    rows, papers = [], {}
+
+    def add(name, paragraphs):
+        row = SimpleNamespace(
+            id=name,
+            paper_id=name,
+            status="pending",
+            user_id="test",
+            requested_at=None,
+            audio_url=None,
+            error_message="Quota exhausted",
+        )
+        report = "\n\n".join([PARAGRAPH] * paragraphs)
+        rows.append(row)
+        papers[name] = SimpleNamespace(
+            id=name, slug=name, result_json=json.dumps({"report": report})
+        )
+        return row
+
+    def select(entity, criterion):
+        wanted = criterion.right.value
+        if isinstance(wanted, list):  # the waiting requests: status IN (...)
+            waiting = [row for row in rows if row.status in wanted]
+            ordered = SimpleNamespace(all=lambda: waiting, first=lambda: next(iter(waiting), None))
+            return SimpleNamespace(order_by=lambda *_: ordered)
+        found = (
+            papers[wanted]
+            if entity is ResearchRequest
+            else next(row for row in rows if row.id == wanted)
+        )
+        return SimpleNamespace(first=lambda: found)
+
+    session = SimpleNamespace(
+        query=lambda entity: SimpleNamespace(filter=lambda criterion: select(entity, criterion)),
+        commit=lambda: None,
     )
     monkeypatch.setattr(tts, "get_session", lambda: nullcontext(session))
     monkeypatch.setattr(tts, "check_speech_quota", Mock(return_value=9000))
@@ -108,7 +128,12 @@ def narration(monkeypatch, tmp_path):
     monkeypatch.setattr(tts, "tag_mp3_ai_generated", Mock())
     monkeypatch.setattr(tts, "call_minimax_tts", Mock(return_value=b"test"))
     monkeypatch.setattr(tts.time, "sleep", Mock())
-    return row
+    return add
+
+
+@pytest.fixture
+def narration(enqueue):
+    return enqueue("one", paragraphs=2)
 
 
 @pytest.mark.parametrize("failure_index", [0, 1])
@@ -135,6 +160,31 @@ def test_insufficient_budget_for_the_full_paper_spends_no_partial_request(narrat
     tts.call_minimax_tts.assert_not_called()
 
 
+def test_a_paper_over_the_daily_allowance_does_not_block_the_queue(enqueue):
+    long = enqueue("long", paragraphs=100)
+    short = enqueue("short", paragraphs=2)
+    assert len(PARAGRAPH) * 100 > tts.check_speech_quota.return_value
+    tts.process_pending_tts(None)
+    assert (short.status, short.audio_url) == ("done", "/data/audio/short.mp3")
+    assert (long.status, long.audio_url) == ("no_quota", None)
+    assert tts.call_minimax_tts.call_count == 2  # nothing spent on the paper that cannot fit
+
+
+def test_one_cycle_narrates_only_the_oldest_paper_that_fits(enqueue):
+    first = enqueue("first", paragraphs=2)
+    second = enqueue("second", paragraphs=2)
+    assert tts.process_pending_tts(None) == 1
+    assert (first.status, second.status) == ("done", "pending")
+
+
+def test_a_failed_narration_ends_the_cycle(enqueue):
+    first = enqueue("first", paragraphs=2)
+    second = enqueue("second", paragraphs=2)
+    tts.call_minimax_tts.side_effect = RuntimeError("bad response")
+    assert tts.process_pending_tts(None) == 0
+    assert (first.status, second.status) == ("failed", "pending")
+
+
 def test_successful_retry_clears_the_previous_quota_error(narration):
     assert tts.process_pending_tts(None) == 1
     assert narration.status == "done"
@@ -143,8 +193,6 @@ def test_successful_retry_clears_the_previous_quota_error(narration):
 
 
 def test_audio_job_copies_attributes_before_marking_the_request_generating(monkeypatch, tmp_path):
-    from pipeline.database import ResearchRequest
-
     request_id, paper_id = uuid4(), uuid4()
     request = TtsRequest(id=request_id, paper_id=paper_id, status="pending", user_id="test")
     paper = ResearchRequest(

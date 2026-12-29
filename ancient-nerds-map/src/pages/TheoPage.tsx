@@ -296,8 +296,7 @@ function AuthLoading() {
 export default function TheoPage() {
   const { token, isLoading } = useAuth()
   if (isLoading && !token) return <AuthLoading />
-  // Private lists and open reports belong to this session only.
-  return <TheoSession key={token} token={token} />
+  return <TheoSession token={token} />
 }
 
 function TheoSession({ token }: { token: string | null }) {
@@ -380,8 +379,10 @@ function TheoSession({ token }: { token: string | null }) {
     return () => clearTimeout(t)
   }, [toast])
 
-  // Theo refreshes Discord roles separately from the shared user profile.
+  // Theo refreshes Discord roles separately from the shared user profile. AuthProvider replaces
+  // the page for another account, so an open edit survives only a new login of its own account.
   useEffect(() => {
+    setProfile(token ? 'loading' : null)
     if (!token) return
     const controller = new AbortController()
     const { signal } = controller
@@ -776,7 +777,7 @@ function TheoSession({ token }: { token: string | null }) {
   const totalAdapters = adapterData ? Object.keys(adapterData).length : 0
   const enabledAdapters = totalAdapters - disabledAdapters.size
 
-  if (profile === 'loading') return <AuthLoading />
+  if (profile === 'loading' && !viewingId) return <AuthLoading />
 
   return (
     <div className="theo-page">

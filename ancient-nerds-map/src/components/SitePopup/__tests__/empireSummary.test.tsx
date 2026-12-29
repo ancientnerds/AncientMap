@@ -7,7 +7,7 @@ import SitePopup from '../SitePopup'
 const popup = vi.hoisted(() => ({ isOffline: false, period: null as string | null }))
 vi.mock('../../../contexts/OfflineContext', () => ({ useOffline: () => ({ isOffline: popup.isOffline }) }))
 vi.mock('../../../services/imageService', () => ({
-  fetchSiteImages: async () => ({ wikipedia: [], excludedUrls: [], europeana: [] }),
+  fetchWikipediaImages: async () => [],
   isWikipediaUrl: () => false,
 }))
 vi.mock('../../EmpireMinimap', () => ({ default: () => null }))
@@ -29,9 +29,9 @@ let root: Root
 let articles: Record<string, () => Promise<Response>>
 const text = () => document.querySelector('.empire-overview-content')?.textContent
 
-async function showEmpire(name: string) {
+async function showEmpire(name: string, year = 1) {
   await act(async () => root.render(
-    <SitePopup isStandalone empire={{ id: 'example', name, region: 'Europe', color: 0 }} empireYear={1} onClose={() => {}} />,
+    <SitePopup isStandalone empire={{ id: 'example', name, region: 'Europe', color: 0 }} empireYear={year} onClose={() => {}} />,
   ))
 }
 
@@ -104,5 +104,44 @@ it('finds the article under the title with "Empire", but not a disambiguation pa
 it('does not claim a missing description while offline', async () => {
   popup.isOffline = true
   await showEmpire('Kushan')
+  expect(text()).toBe(FAILED)
+  articles.Kushan = article('A realm in Bactria.')
+  popup.isOffline = false
+  await showEmpire('Kushan')
+  expect(text()).toBe('A realm in Bactria.')
+})
+
+it('keeps the loaded description, its link and its picture when the connection drops', async () => {
+  const extract = 'A realm in Bactria.'
+  const thumbnail = { source: 'https://upload.example/coin.jpg' }
+  articles.Kushan = async () => Response.json({
+    extract, type: 'standard', thumbnail, content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Kushan' } },
+  })
+  const shown = () => ({
+    text: text(),
+    link: document.querySelector('.popup-link-item.wikipedia')?.getAttribute('href'),
+    hero: document.querySelector('.popup-hero-bg')?.getAttribute('src'),
+  })
+  await showEmpire('Kushan')
+  const loaded = shown()
+  expect(loaded).toEqual({ text: extract, link: 'https://en.wikipedia.org/wiki/Kushan', hero: thumbnail.source })
+  const sent = vi.mocked(fetch).mock.calls.length
+  popup.isOffline = true
+  await showEmpire('Kushan')
+  expect(shown()).toEqual(loaded)
+  popup.isOffline = false
+  await showEmpire('Kushan')
+  expect(shown()).toEqual(loaded)
+  expect(fetch).toHaveBeenCalledTimes(sent)
+})
+
+it('does not keep the description of another period while offline', async () => {
+  popup.period = 'Western Han'
+  articles.Western_Han = article('The first half.')
+  await showEmpire('Han Empire')
+  expect(text()).toBe('The first half.')
+  popup.isOffline = true
+  popup.period = 'Eastern Han'
+  await showEmpire('Han Empire', 100)
   expect(text()).toBe(FAILED)
 })

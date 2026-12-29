@@ -21,6 +21,7 @@ from pipeline.lyra.text_sentences import (
     is_complete_sentence,
     opens_like_a_sentence,
     sentence_span,
+    split_cited_sentences,
     split_sentences,
 )
 
@@ -234,6 +235,36 @@ def test_the_span_of_a_dated_sentence_is_the_whole_sentence():
 def test_a_dated_sentence_is_complete():
     assert is_complete_sentence("The temple was built c. 2500 BC by Khufu.")
     assert is_complete_sentence("It was raised by Ramesses II (r. 1279-1213 BC) at the river.")
+
+
+def test_a_citation_after_the_full_stop_belongs_to_the_sentence_before_it():
+    # The journal's own form (prompts/article_body.txt: "after the last sentence that draws from
+    # that source"), and the one the assessor's D2 step inserts.
+    text = "Fact one. [1] Fact two. [V2] [3] Fact three. Fact four. [4]"
+    assert split_cited_sentences(text) == [
+        "Fact one. [1]",
+        "Fact two. [V2] [3]",
+        "Fact three.",
+        "Fact four. [4]",
+    ]
+
+
+def test_only_a_citation_on_the_same_line_belongs_to_the_sentence_before_it():
+    # A reference list opens each line with its number, a bracket can open a sentence, and a
+    # link that is labelled with a number is text.
+    for first, second in (
+        ("[1] Smith dug the wall.", "\n[2] Jones dug the gate."),
+        ("The wall fell.", " [The gate] stood."),
+        ("The wall fell.", " [2](https://example.org) stood."),
+    ):
+        assert split_cited_sentences(first + second) == [first, second.strip()]
+
+
+@pytest.mark.parametrize(
+    "text", ["", "No stop", HOPEWELL, "Built c. 2500 BC [1]. It stands. Why? Nobody knows [2]."]
+)
+def test_prose_without_a_citation_after_the_stop_splits_alike(text):
+    assert split_cited_sentences(text) == split_sentences(text)
 
 
 #: The Phase-3 mass run's stored Wikipedia extracts (gitignored, local only): the 366-article probe

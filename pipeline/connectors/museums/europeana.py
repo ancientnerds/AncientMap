@@ -94,11 +94,8 @@ class EuropeanaConnector(BaseConnector):
 
             response = await self.rest.get("/search.json", params=params)
 
-            if not response or "items" not in response:
-                return []
-
             items = []
-            for item in response.get("items", []):
+            for item in self._records(response):
                 try:
                     content_item = self._parse_item(item)
                     if content_item:
@@ -110,7 +107,12 @@ class EuropeanaConnector(BaseConnector):
 
         except Exception as e:
             logger.error(f"Europeana search failed: {self._without_key(e)}")
-            return []
+            raise
+
+    @staticmethod
+    def _records(response: dict) -> list[dict]:
+        """An answer without `items` is unreadable, unless it reports that nothing matched."""
+        return [] if response.get("totalResults") == 0 else response["items"]
 
     def _parse_item(self, item: dict) -> ContentItem | None:
         """Parse Europeana item to ContentItem."""

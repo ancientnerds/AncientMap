@@ -67,6 +67,53 @@ def test_missing_contributions_stops_a_combined_restore_before_pg_restore():
     assert subprocess.run.call_count == 0
 
 
+@pytest.fixture
+def postgres(monkeypatch):
+    """pg_dump writes an archive, pg_restore succeeds. Lists the tools called."""
+    tools = []
+
+    def run(command, *, stdout=None, **kwargs):
+        tools.append(command[0])
+        if stdout is not None:
+            stdout.write(b"archive")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return tools
+
+
+@pytest.mark.parametrize("include", [True, False], ids=["new-install", "left-out"])
+def test_default_restore_accepts_a_backup_that_never_held_contributions(postgres, include):
+    result = backup.create_backup(include_contributions=include)
+    assert result.success and result.contributions_path is None
+    assert backup.restore_backup(result.backup_id)
+    assert postgres == ["pg_dump", "pg_restore"]
+
+
+def test_default_restore_refuses_a_backup_that_lost_its_contributions(postgres):
+    backup.DATA_DIR.mkdir()
+    (backup.DATA_DIR / "contributions.json").write_bytes(b"[]")
+    result = backup.create_backup()
+    result.contributions_path.unlink()
+    assert not backup.restore_backup(result.backup_id)
+    assert postgres == ["pg_dump"]
+
+
+def test_contributions_alone_cannot_be_restored_from_a_backup_without_them(postgres):
+    result = backup.create_backup()
+    assert not backup.restore_backup(result.backup_id, restore_db=False)
+
+
+def test_cleanup_removes_the_record_of_a_backup_with_its_last_file(monkeypatch, postgres):
+    clock = iter(datetime(2026, 12, 29, hour) for hour in (10, 11))
+    monkeypatch.setattr(backup, "datetime", Mock(now=lambda: next(clock)))
+    backup.create_backup()
+    kept = backup.create_backup()
+    backup.cleanup_old_backups(keep_count=1)
+    assert [timestamp for timestamp, _ in backup.list_backups()] == [kept.backup_id]
+    assert all(kept.backup_id in path.name for path in backup.BACKUP_DIR.iterdir())
+    assert backup.restore_backup(kept.backup_id)
+
+
 def test_dump_and_restore_use_the_same_database_as_the_loader(monkeypatch):
     commands = []
 

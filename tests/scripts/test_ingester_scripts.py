@@ -9,6 +9,7 @@ from unittest.mock import Mock
 import pytest
 from loguru import logger
 
+from pipeline import unified_loader
 from pipeline.config import settings
 from pipeline.ingesters import ArachneIngester, DAREIngester
 
@@ -85,3 +86,20 @@ def test_ingester_check_respects_a_switched_off_source(
     else:
         script.main()
     assert fetched == contacted
+
+
+def test_a_full_load_asks_for_no_file_the_downloader_leaves_out(load, monkeypatch):
+    script = load("download_all")
+    for source, ingester in script.INGESTERS.items():
+        if ingester.available:
+            folder = settings.pipeline.data_raw_dir / source
+            folder.mkdir(parents=True)
+            pattern = unified_loader.SOURCE_CONFIG[source].get("file_pattern", "*.json")
+            (folder / pattern.replace("*", "data")).write_text("downloaded", encoding="utf-8")
+
+    class ReachedDatabase(Exception):
+        pass
+
+    monkeypatch.setattr(unified_loader, "get_session", Mock(side_effect=ReachedDatabase))
+    with pytest.raises(ReachedDatabase):
+        unified_loader.UnifiedLoader(skip_backup=True).load_all()

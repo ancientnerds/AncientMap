@@ -611,9 +611,9 @@ def test_cmd_probe_reports_the_tracked_tree_without_guessing_a_function_name(tmp
 
     monkeypatch.setattr(mcode, "exe", lambda: tmp_path / "mcode.cmd")
     monkeypatch.setattr(
-        mcode.subprocess,
-        "run",
-        lambda args, **kw: subprocess.CompletedProcess(args, 0, "1.2.3\n", ""),
+        cli_mcode,
+        "run_probe",
+        lambda _name, command: subprocess.CompletedProcess(command, 0, "1.2.3\n", ""),
     )
     monkeypatch.setattr(mcode, "weekly_remaining_percent", lambda: 44.0)
     monkeypatch.setattr(mcode, "tree_state", lambda repo: [" M pipeline/studio/mcode.py"])

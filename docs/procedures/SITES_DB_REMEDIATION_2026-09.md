@@ -25,7 +25,7 @@ Working rules:
 5. **No `DELETE`.** Out-of-scope sites are flagged and hidden, never deleted.
 
 Related documents: `docs/procedures/ENRICHMENT_AUDIT.md` (procedure, anti-patterns, canonical types),
-`docs/procedures/CARD_DESCRIPTIONS.md` (card-text generation spec), `CLAUDE.md` (project rules).
+`docs/procedures/CARD_DESCRIPTIONS.md` (card-text generation spec), `AGENTS.md` (project rules).
 
 ---
 

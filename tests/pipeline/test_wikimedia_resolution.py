@@ -83,6 +83,51 @@ async def test_empire_one_result_does_not_send_zero_limits(monkeypatch, kind):
             assert call.kwargs["content_type"] == kind
 
 
+@pytest.fixture
+def commons(monkeypatch):
+    """Answer every Commons search without a hit and record it."""
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        return httpx.Response(200, json={"query": {"pages": []}})
+
+    connector = WikimediaConnector()
+    client = httpx.AsyncClient(transport=httpx.MockTransport(respond))
+    connector.mediawiki = MediaWikiProtocol(rate_limit=0, http_client=client)
+    monkeypatch.setattr(ConnectorRegistry, "_connector_instances", {"wikimedia": connector})
+    monkeypatch.setattr(ConnectorRegistry, "_connector_classes", {"wikimedia": WikimediaConnector})
+    return requests
+
+
+@pytest.mark.parametrize(
+    ("kind", "searches"),
+    [
+        (ContentType.PHOTO, 1),
+        (ContentType.MAP, 1),
+        (ContentType.VIDEO, 0),
+        (ContentType.ARTWORK, 0),
+    ],
+)
+async def test_empire_name_finds_photos_and_maps_only(commons, kind, searches):
+    result = await ConnectorRegistry.get_for_empire("Roman Empire", content_types=[kind])
+    assert [r.url.params["gsrsearch"].split()[0] for r in commons] == ["filetype:bitmap"] * searches
+    assert (result.sources_searched, result.sources_failed) == (["wikimedia"], [])
+
+
+@pytest.mark.parametrize("kinds", [[ContentType.VIDEO], [ContentType.VIDEO, ContentType.PHOTO]])
+async def test_site_videos_keep_their_share_of_the_limit(monkeypatch, commons, kinds):
+    entity = ResolvedEntity("Q1", from_url=True, commons_category="Dara")
+    monkeypatch.setattr(wikimedia_resolver._resolver, "resolve", AsyncMock(return_value=entity))
+    await ConnectorRegistry.get_for_site("Dara", content_types=kinds, limit_per_source=40)
+    videos = {
+        r.url.params["gsrsearch"]: r.url.params["gsrlimit"]
+        for r in commons
+        if "filetype:video" in r.url.params.get("gsrsearch", "")
+    }
+    assert videos == {'filetype:video incategory:"Dara"': "10", 'filetype:video "Dara"': "10"}
+
+
 def test_commons_webm_prefers_vp9_even_at_lower_resolution():
     assert (
         mediawiki.pick_best_webm(

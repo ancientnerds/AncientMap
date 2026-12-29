@@ -52,6 +52,11 @@ function placeEvents(clip: Capture, errors?: string[]): PlaceEvent[] {
   })
 }
 
+/** The places a show cue may name. A malformed one counts too: checkGlobeShot says what it lacks. */
+export function globePinIds(clip: Capture): string[] {
+  return clip.events.flatMap((e) => (e.name === 'place' && e.label !== undefined && e.target !== undefined ? [e.target] : []))
+}
+
 /** The labelled places: pins with their label. */
 export function globePins(clip: Capture): GlobePin[] {
   return placeEvents(clip)

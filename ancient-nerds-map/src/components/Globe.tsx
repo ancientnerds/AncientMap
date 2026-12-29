@@ -132,7 +132,7 @@ interface GlobeProps {
   onSiteClick?: (site: SiteData | null) => void  // Opens popup
   onTooltipClick?: (site: SiteData) => void  // Opens popup or restores minimized popup
   onSiteSelect?: (siteId: string | null, ctrlKey: boolean) => void  // Selects site (shows ring + tooltip), null = deselect all
-  onEmpireClick?: (empireId: string, defaultYear?: number, yearOptions?: number[]) => void  // Opens empire popup when clicking on empire borders
+  onEmpireClick?: (empireId: string, defaultYear: number, yearOptions: number[]) => void  // Opens empire popup when clicking on empire borders
   flyTo?: [number, number] | null  // [lng, lat] coordinates to fly to
   isLoading?: boolean  // Show loading state (disables clicks)
   splashDone?: boolean  // True once the loading overlay starts to fade: the warp starts then (with this globe's layers ready)
@@ -1799,6 +1799,19 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
     const empire = EMPIRES.find(e => e.id === empireId)
     if (!empire) return
 
+    const pending = pendingBordersRef.current[empireId]
+    if (pending?.year === year && !pending.controller.signal.aborted) return
+    // Show the chosen year at once. A failed load puts the drawn one back.
+    setEmpireYears(prev => prev[empireId] === year ? prev : { ...prev, [empireId]: year })
+    if (empireLoadedYearsRef.current[empireId] === year) {
+      // Back at the drawn year before the request for another one finished.
+      if (pending) {
+        pending.controller.abort()
+        onEmpireYearsChange?.({ [empireId]: year })
+      }
+      return
+    }
+
     if (!await loadEmpireBordersForYear(empireId, year, empire.color, false)) return
 
     // Update label text immediately (without changing position)
@@ -1822,7 +1835,7 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
 
     // Update region labels for the new year
     loadRegionLabels(empireId, year)
-  }, [empireCentroids, loadEmpireBordersForYear, updateEmpireLabelText, animateEmpireLabelPosition, loadAncientCities, loadRegionLabels])
+  }, [empireCentroids, loadEmpireBordersForYear, updateEmpireLabelText, animateEmpireLabelPosition, loadAncientCities, loadRegionLabels, onEmpireYearsChange])
 
   // Selection button handlers for Empire Borders window
   const handleSelectAllEmpires = () => {
@@ -2100,19 +2113,7 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
       if (!existsAtYear) return
 
       const options = empireYearOptions[empireId] || []
-      if (options.length > 0) {
-        const closestYear = timelineBoundaryYear(options, year)
-        const pending = pendingBordersRef.current[empireId]
-        if (pending?.year === closestYear) return
-        // Compare against actually loaded GeoJSON year, not display year
-        // (visibility handler already updates empireYears, so that comparison always fails)
-        if (closestYear !== empireLoadedYearsRef.current[empireId]) {
-          changeEmpireYear(empireId, closestYear)
-        } else {
-          // The slider returned to the loaded year before the previous request finished.
-          pending?.controller.abort()
-        }
-      }
+      if (options.length > 0) changeEmpireYear(empireId, timelineBoundaryYear(options, year))
     })
   }, [visibleEmpires, empireMetadata, empireYearOptions, changeEmpireYear])
 
@@ -2131,35 +2132,19 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
     }
   }, [])
 
-  // Handle external empire year requests (from popup period buttons)
+  // The year chosen in an empire's popup. The popup also opens for an empire that is not switched on
+  // and for a period without borders: the globe has nothing to draw then.
   useEffect(() => {
-    if (externalEmpireYearRequest) {
-      const { empireId, year } = externalEmpireYearRequest
-
-      // Find the closest available year from metadata
-      // This ensures we show actual data (e.g., 472 instead of 476 for Roman Empire)
-      const options = empireYearOptions[empireId] || []
-      let targetYear = year
-      if (options.length > 0) {
-        targetYear = options.reduce((prev, curr) =>
-          Math.abs(curr - year) < Math.abs(prev - year) ? curr : prev
-        , options[0])
-      }
-
-      // Always sync the year back to App.tsx for the popup slider
-      // Even if globe already has this year, the popup might not know about it yet
-      if (empireLoadedYearsRef.current[empireId] !== targetYear) {
-        // Year is different - update globe and sync back
-        changeEmpireYear(empireId, targetYear)
-      } else {
-        // Year is the same but still sync back to ensure popup slider updates
-        pendingBordersRef.current[empireId]?.controller.abort()
-        onEmpireYearsChange?.({ [empireId]: targetYear })
-      }
-      // Clear the request after handling to prevent re-triggering
-      onExternalEmpireYearRequestHandled?.()
+    if (!externalEmpireYearRequest) return
+    const { empireId, year } = externalEmpireYearRequest
+    if (visibleEmpires.has(empireId)) {
+      const options = empireYearOptions[empireId]
+      if (!options) return // The first load is still fetching the years. The request waits for them.
+      if (options.includes(year)) changeEmpireYear(empireId, year)
     }
-  }, [externalEmpireYearRequest, empireYearOptions, changeEmpireYear, onExternalEmpireYearRequestHandled, onEmpireYearsChange])
+    // Clear the request after handling to prevent re-triggering
+    onExternalEmpireYearRequestHandled?.()
+  }, [externalEmpireYearRequest, visibleEmpires, empireYearOptions, changeEmpireYear, onExternalEmpireYearRequestHandled])
 
   // Track previous values to detect actual changes
   const prevSeaLevel = refs.prevSeaLevel

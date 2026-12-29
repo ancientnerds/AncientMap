@@ -10,6 +10,7 @@ API Key: Not required
 """
 
 import json
+import re
 import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -20,6 +21,9 @@ from loguru import logger
 
 from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
 from pipeline.utils.http import RateLimitError, fetch_with_retry
+
+#: A geo-record reply has no totalResults. Its record IDs name the total: "#record-1-of-2151847".
+_RECORD_ID = re.compile(r"#record-\d+-of-(\d+)")
 
 
 class OpenContextIngester(BaseIngester):
@@ -109,19 +113,22 @@ class OpenContextIngester(BaseIngester):
                 logger.error(f"Error fetching page at start={start}: {e}")
                 raise
 
-            # Get total count on first request
-            if total_count is None:
-                total_count = data["totalResults"]
-                logger.info(f"Total records available: {total_count:,}")
-
             # Extract features from GeoJSON
             features = required_records(data, "features")
             if not features:
-                if total_count:
-                    raise ValueError(
-                        f"Open Context sent no records at {start:,} of {total_count:,}"
-                    )
-                break
+                # The loop stops at the total, and an empty first page does not name one.
+                raise ValueError(
+                    f"Open Context sent no records at {start:,} (total: {total_count})"
+                )
+
+            # Get total count on first request
+            if total_count is None:
+                record_id = features[0]["id"]
+                match = _RECORD_ID.fullmatch(record_id)
+                if match is None:
+                    raise ValueError(f"No total in the Open Context record ID {record_id!r}")
+                total_count = int(match[1])
+                logger.info(f"Total records available: {total_count:,}")
 
             all_features.extend(features)
             logger.info(

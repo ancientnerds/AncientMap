@@ -171,7 +171,7 @@ def test_busy_source_aborts_without_disrupting_the_other_session(pg_engine, job)
 
         @event.listens_for(pg_engine, "begin")
         def short_fixture_timeout(conn):
-            conn.exec_driver_sql("SET LOCAL lock_timeout = '200ms'")
+            conn.exec_driver_sql("SET LOCAL statement_timeout = '200ms'")
 
         with pytest.raises(RuntimeError, match="first"):
             job.run.load_all("first")

@@ -163,17 +163,23 @@ def test_every_image_phase_respects_source_and_limit(wiki, source_id):
     session, _fetch = wiki
     images.run_wikimedia_fallback(limit=5, source_id=source_id)
     queries = [(sql, p) for sql, p in session.log if "FROM unified_sites" in sql]
-    assert len(queries) == 3
-    for sql, params in queries:
-        assert "source_id = :source_id" in sql
-        assert params == {"limit": 5, "source_id": source_id}
+    assert all("source_id = :source_id" in sql for sql, _ in queries)
+    # Wikidata compares its items with every site of the source and cuts the matches instead.
+    everything = images.DEFAULT_IMAGE_SITE_LIMIT
+    assert [params for _, params in queries] == [
+        {"limit": limit, "source_id": source_id} for limit in (5, everything, 5)
+    ]
 
 
 def test_completed_sites_reduce_the_budget_of_later_phases(wiki, monkeypatch):
     session, _fetch = wiki
     monkeypatch.setattr(images, "search_wikipedia_thumbnails", Mock(return_value=2))
+    monkeypatch.setattr(images, "match_wikidata_to_sites", lambda *_, **__: ["first", "second"])
+    store = Mock(return_value=0)
+    monkeypatch.setattr(images, "update_site_thumbnails", store)
     images.run_wikimedia_fallback(limit=3)
-    assert [params["limit"] for _, params in session.log] == [1, 1]
+    store.assert_called_once_with(session, ["first"])
+    assert [params["limit"] for _, params in session.log] == [1]
 
 
 @pytest.mark.parametrize(("lat", "lon"), [(0, 31), (51, 0)])

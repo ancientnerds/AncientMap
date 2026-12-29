@@ -7,7 +7,14 @@ import { discordSignInUrl } from '../utils/discordSignIn'
 import { setLocalBookmark, useBrowserAuthToken, useLocalBookmarks, type LocalBookmark } from './useLocalBookmarks'
 import { track } from '../analytics'
 
-const EMPTY = { likeCount: 0, liked: false, bookmarked: false, unavailable: false }
+interface Status {
+  answer: 'pending' | 'known' | 'failed'
+  likeCount: number
+  liked: boolean
+  bookmarked: boolean
+}
+
+const EMPTY: Status = { answer: 'pending', likeCount: 0, liked: false, bookmarked: false }
 const STATUS_ERROR = { error: true, message: 'Could not load your likes and bookmarks. Reopen this site to try again.' }
 
 function hasLikeStatus(data: { liked?: unknown; like_count?: unknown } | null) {
@@ -19,20 +26,21 @@ export function useSiteInteractions(siteId: string | undefined, site?: Omit<Loca
   const saved = useLocalBookmarks()
   const [status, setStatus] = useState(EMPTY)
   const [posting, setPosting] = useState(false)
-  const busy = posting || status.unavailable
+  // The server only toggles: before the account's own state is known, a click could remove an
+  // existing bookmark or like. Device bookmarks never depend on the public like count.
+  const busy = posting || (!!token && status.answer !== 'known')
   const [notice, setNotice] = useState<{ error: boolean; message: string }>()
-  const session = useRef<{ like: boolean; bookmark: boolean; posting: boolean }>()
+  const session = useRef<{ posting: boolean }>()
   const endpoint = `${config.api.baseUrl}/interactions/sites/${siteId}`
   const bookmarked = token ? status.bookmarked : saved.some(item => item.id === siteId)
 
-  // A POST returns only the toggled fields. A slower initial status response
-  // can still fill in the other fields, but only for the same site and login.
+  // The answer counts only for the site and login it was asked for.
   useEffect(() => {
     setStatus(EMPTY)
     setNotice(undefined)
     setPosting(false)
     if (!siteId) return
-    const current = { like: false, bookmark: false, posting: false }
+    const current = { posting: false }
     session.current = current
     const headers: Record<string, string> = {}
     if (token) headers.Authorization = `Bearer ${token}`
@@ -46,19 +54,17 @@ export function useSiteInteractions(siteId: string | undefined, site?: Omit<Loca
           throw new Error('Missing interaction status')
         }
         if (current === session.current && token === getAuthToken()) {
-          setStatus(previous => ({
-            unavailable: false,
-            likeCount: current.like ? previous.likeCount : data.like_count,
-            liked: current.like ? previous.liked : !!token && data.liked,
-            bookmarked: current.bookmark ? previous.bookmarked : !!token && data.bookmarked,
-          }))
+          setStatus({
+            answer: 'known',
+            likeCount: data.like_count,
+            liked: !!token && data.liked,
+            bookmarked: !!token && data.bookmarked,
+          })
         }
       })
       .catch(() => {
-        // A server toggle could remove an existing bookmark or like.
-        // Device bookmarks never depend on the public like count.
-        if (token && current === session.current && token === getAuthToken()) {
-          setStatus(previous => ({ ...previous, unavailable: true }))
+        if (current === session.current && token === getAuthToken()) {
+          setStatus({ ...EMPTY, answer: 'failed' })
         }
       })
     return () => { session.current = undefined }
@@ -97,10 +103,8 @@ export function useSiteInteractions(siteId: string | undefined, site?: Omit<Loca
       const data = await response.json()
       if (current !== session.current || token !== getAuthToken()) return
       if (action === 'like' && hasLikeStatus(data)) {
-        current.like = true
         setStatus(previous => ({ ...previous, liked: data.liked, likeCount: data.like_count }))
       } else if (action === 'bookmark' && typeof data.bookmarked === 'boolean') {
-        current.bookmark = true
         setStatus(previous => ({ ...previous, bookmarked: data.bookmarked }))
       } else throw new Error('Missing interaction confirmation')
       handleAchievementResponse(data)
@@ -116,7 +120,7 @@ export function useSiteInteractions(siteId: string | undefined, site?: Omit<Loca
 
   return {
     likeCount: status.likeCount, liked: status.liked, bookmarked, busy, local: !token,
-    notice: notice ?? (status.unavailable ? STATUS_ERROR : undefined),
+    notice: notice ?? (token && status.answer === 'failed' ? STATUS_ERROR : undefined),
     toggleLike: () => toggle('like'),
     toggleBookmark: () => toggle('bookmark'),
   }

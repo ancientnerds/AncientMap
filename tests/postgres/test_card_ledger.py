@@ -10,6 +10,7 @@ from time import monotonic, sleep
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import discord
 import pytest
 from sqlalchemy import Column, LargeBinary, MetaData, Table, func, text
 from sqlalchemy import event as sql_event
@@ -437,6 +438,56 @@ def test_stale_preview_cannot_replace_or_settle_an_outstanding_snap(game, pg_eng
         for uid in players:
             _balance(session, uid, 100, -20)
     assert "no longer" in stale.followup.send.await_args.args[0]
+
+
+@pytest.mark.parametrize("failed_call", ["edit", "send"])
+@pytest.mark.parametrize("ending", ["timeout", "timeout during delivery", "continue"])
+def test_an_undelivered_snap_leaves_the_duel_to_settle_at_the_original_stake(
+    game, failed_call, ending
+):
+    bid, players = _invitation(game)
+
+    async def expire(view):
+        # What discord.py's timer runs. It fires once per view.
+        view._dispatch_timeout()
+        await asyncio.gather(*asyncio.all_tasks() - {asyncio.current_task()})
+
+    async def callback():
+        accept = _click()
+        await dc.DuelView(str(bid), "1", "2").accept_button.callback(accept)
+        snap = accept.followup.send.await_args.kwargs["view"]
+        snap.result["winner"] = "challenger"
+        snap.message = AsyncMock()
+
+        async def fail(**kwargs):
+            # discord.py retries a 5xx for up to 25 s per call, the preview lasts 30 s.
+            if ending == "timeout during delivery":
+                await expire(snap)
+            raise discord.DiscordServerError(SimpleNamespace(status=503, reason="down"), "down")
+
+        click = _click(1)
+        (click.message.edit if failed_call == "edit" else click.followup.send).side_effect = fail
+        with pytest.raises(discord.DiscordServerError):
+            await snap.snap_button.callback(click)
+
+        if ending == "continue":
+            last = _click(2)
+            await snap.continue_button.callback(_click(1))
+            await snap.continue_button.callback(last)
+            announced = last.followup.send
+        else:
+            announced = snap.message.reply
+        await expire(snap)
+        return announced
+
+    announced = asyncio.run(callback())
+    with db.get_session() as session:
+        row = session.get(CardBattle, bid)
+        assert (row.status, row.snap_multiplier, row.snapped_by) == ("resolved", 1, [])
+        _balance(session, players[0], 100, 20 + battle.BATTLE_WIN_CREDITS)
+        _balance(session, players[1], 100, -20)
+    announced.assert_awaited_once()
+    assert announced.await_args.kwargs["embed"].title == "Battle Results!"
 
 
 def test_pack_does_not_spend_credits_reserved_for_research(game):

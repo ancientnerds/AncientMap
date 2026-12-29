@@ -32,7 +32,7 @@ export interface EventHandlerRefs {
   highlightFrozenRef: React.MutableRefObject<boolean>
   cameraAnimationRef: React.MutableRefObject<number | null>
   onSiteSelectRef: React.MutableRefObject<((siteId: string | null, ctrlKey: boolean) => void) | undefined>
-  onEmpireClickRef: React.MutableRefObject<((empireId: string, defaultYear?: number, yearOptions?: number[]) => void) | undefined>
+  onEmpireClickRef: React.MutableRefObject<((empireId: string, defaultYear: number, yearOptions: number[]) => void) | undefined>
   isContributePickerActiveRef: React.MutableRefObject<boolean>
   onContributeMapConfirmRef: React.MutableRefObject<(() => void) | undefined>
   measureModeRef: React.MutableRefObject<boolean | undefined>
@@ -359,7 +359,7 @@ export function createSingleClickHandler(
     measurementsRef: React.MutableRefObject<Array<{ id: string; points: [[number, number], [number, number]]; snapped: [boolean, boolean]; color: string }>>
     currentMeasurePointsRef: React.MutableRefObject<Array<{ coords: [number, number]; snapped: boolean }>>
     onSiteSelectRef: React.MutableRefObject<((siteId: string | null, ctrlKey: boolean) => void) | undefined>
-    onEmpireClickRef: React.MutableRefObject<((empireId: string, defaultYear?: number, yearOptions?: number[]) => void) | undefined>
+    onEmpireClickRef: React.MutableRefObject<((empireId: string, defaultYear: number, yearOptions: number[]) => void) | undefined>
     empireDefaultYearsRef: React.MutableRefObject<Record<string, number>>
     empireYearOptionsRef: React.MutableRefObject<Record<string, number[]>>
   },

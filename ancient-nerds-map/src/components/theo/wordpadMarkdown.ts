@@ -89,9 +89,10 @@ function inlineToHtml(text: string): string {
     .replace(/\n/g, '<br>')
 }
 
-/** The markdown of what the editor holds (`editor.getHTML()`). */
+/** The markdown of what the editor holds (`editor.getHTML()`), without the outer
+ *  whitespace: the server keeps the gaps around a block (theo_blocks.apply_block_edit). */
 export function htmlToMarkdown(html: string): string {
-  return blocksToMarkdown(new DOMParser().parseFromString(html, 'text/html').body)
+  return blocksToMarkdown(new DOMParser().parseFromString(html, 'text/html').body).trim()
 }
 
 function blocksToMarkdown(parent: Element): string {

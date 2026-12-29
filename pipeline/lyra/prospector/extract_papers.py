@@ -74,7 +74,8 @@ def extract_window(system: str, text: str, *, budget: Budget, temperature: float
     """Only an explicit empty list means the model found no places.
 
     Completing a slice marks its stories read. A partial paper with evidence
-    in another window would also be skipped by the next run.
+    in another window would also be skipped by the next run. The entries are
+    returned as the model wrote them: ground_mentions counts the unusable ones.
     """
     budget.check()
     usage: dict = {}
@@ -89,11 +90,7 @@ def extract_window(system: str, text: str, *, budget: Budget, temperature: float
     )
     budget.charge(usage)
     raw = parsed.get("mentions")
-    required = MENTION_SCHEMA["properties"]["mentions"]["items"]["required"]
-    if not isinstance(raw, list) or not all(
-        isinstance(item, dict) and all(isinstance(item.get(key), str) for key in required)
-        for item in raw
-    ):
+    if not isinstance(raw, list):
         raise RuntimeError("Prospector received a missing or invalid mentions list")
     return raw
 

@@ -117,6 +117,10 @@ class BaseConnector(HttpContext, ABC):
     available: bool = True
     unavailable_reason: str = None  # Reason why connector is unavailable
 
+    # A name also finds namesakes ("Dara" is a first name too), and a popup without another
+    # picture makes its first photo the hero. False keeps this source's photos out of popups.
+    photos_by_name: bool = True
+
     async def ping(self) -> bool:
         """
         Quick connectivity check - just verify the API is reachable.
@@ -283,6 +287,14 @@ class BaseConnector(HttpContext, ABC):
         """
         return []
 
+    async def _search_by_name(
+        self, query: str, content_type: ContentType | None, limit: int, **kwargs
+    ) -> list[ContentItem]:
+        """Search for a popup, which knows a site or an empire only by its name."""
+        if content_type == ContentType.PHOTO and not self.photos_by_name:
+            return []
+        return await self.search(query=query, content_type=content_type, limit=limit, **kwargs)
+
     async def get_by_empire(
         self,
         empire_name: str,
@@ -294,7 +306,7 @@ class BaseConnector(HttpContext, ABC):
         """
         Get content related to an empire or civilization.
 
-        Default implementation calls search() with empire name.
+        Default implementation searches for the empire name.
 
         Args:
             empire_name: Name of the empire (e.g., "Roman Empire")
@@ -306,12 +318,7 @@ class BaseConnector(HttpContext, ABC):
             List of ContentItem objects
         """
         search_term = period_name or empire_name
-        return await self.search(
-            query=f"{search_term} ancient",
-            content_type=content_type,
-            limit=limit,
-            **kwargs,
-        )
+        return await self._search_by_name(f"{search_term} ancient", content_type, limit, **kwargs)
 
     async def get_by_site(
         self,
@@ -326,7 +333,7 @@ class BaseConnector(HttpContext, ABC):
         """
         Get content related to an archaeological site.
 
-        Default implementation calls search() with site name.
+        Default implementation searches for the site name.
 
         Args:
             site_name: Name of the site (e.g., "Pompeii")
@@ -339,12 +346,7 @@ class BaseConnector(HttpContext, ABC):
         Returns:
             List of ContentItem objects
         """
-        return await self.search(
-            query=site_name,
-            content_type=content_type,
-            limit=limit,
-            **kwargs,
-        )
+        return await self._search_by_name(site_name, content_type, limit, **kwargs)
 
     async def batch_fetch(
         self,

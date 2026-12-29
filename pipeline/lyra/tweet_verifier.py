@@ -20,6 +20,7 @@ from pipeline.lyra.config import (
 )
 from pipeline.lyra.minimax_shared import parse_fenced_json
 from pipeline.lyra.story_language import story_script_bleed
+from pipeline.lyra.theo_citations import source_domain
 from pipeline.lyra.transcript_fetcher import extract_transcript_segment, parse_timestamp_to_seconds
 
 logger = logging.getLogger(__name__)
@@ -368,11 +369,9 @@ def verify_video_posts(
 
             # Save description source URLs (filtered + deduped + validated)
             if desc_source_urls:
-                from urllib.parse import urlparse
-
                 import httpx
 
-                from pipeline.lyra.blocked_domains import BLOCKED_DOMAINS, is_public_http_url
+                from pipeline.lyra.blocked_domains import is_public_http_url, listed_domain_of
 
                 # Fresh list, NOT the tracked JSONB value — mutating the same
                 # object in place and reassigning it is invisible to
@@ -380,8 +379,8 @@ def verify_video_posts(
                 existing = list(item.web_sources or [])
                 seen = {s["url"] for s in existing if isinstance(s, dict)}
                 for url in desc_source_urls:
-                    domain = urlparse(url).netloc.replace("www.", "")
-                    if url in seen or domain in BLOCKED_DOMAINS:
+                    domain = source_domain(url)
+                    if url in seen or listed_domain_of(domain):
                         continue
                     # SSRF guard: these URLs are LLM-extracted from untrusted
                     # video descriptions — never HEAD non-http(s) schemes or
@@ -568,13 +567,9 @@ def web_verify_item(
         return "no_results", None, "the searches returned nothing"
 
     # Filter blocked domains
-    from urllib.parse import urlparse
+    from pipeline.lyra.blocked_domains import listed_domain_of
 
-    from pipeline.lyra.blocked_domains import BLOCKED_DOMAINS
-
-    all_results = [
-        r for r in all_results if urlparse(r.url).netloc.replace("www.", "") not in BLOCKED_DOMAINS
-    ]
+    all_results = [r for r in all_results if not listed_domain_of(source_domain(r.url))]
     if not all_results:
         return "no_results", None, "every search result is on the blocked-domains list"
 

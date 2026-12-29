@@ -33,8 +33,8 @@ def _story(seconds, approved=False, item_id=1):
         video=video,
         video_id=video.id,
         timestamp_seconds=seconds,
-        verified_at=datetime(2026, 12, 1),
-        created_at=datetime(2026, 11, 30),
+        verified_at=datetime(2026, 12, 20),
+        created_at=datetime(2026, 12, 19),
         radar_verified=approved,
     )
 
@@ -99,6 +99,16 @@ def test_a_verification_attempt_alone_is_not_approval(approved):
     for obj in [detail.model_dump(), feed_item]:
         assert obj["verified_at"] == item.verified_at.isoformat()
         assert obj["verified"] is approved
+
+
+def test_a_story_checked_before_outcomes_were_recorded_keeps_its_label():
+    item = _story(30)
+    item.verified_at = datetime(2026, 11, 3)
+    detail = news.get_news_item(item.id, db=OrmSession([[item]]))
+    (feed_item,) = _feed(OrmSession([[item], [item]]))
+    assert detail.verified is feed_item["verified"] is True
+    item.verified_at = None
+    assert news.get_news_item(item.id, db=OrmSession([[item]])).verified is False
 
 
 def _citations(seconds, items):

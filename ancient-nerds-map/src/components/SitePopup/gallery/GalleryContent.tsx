@@ -27,25 +27,48 @@ export function GalleryContent(props: GalleryContentProps) {
   return (
     <>
       <div role="status" className="gallery-empty">Some sources are unavailable.</div>
-      {!!available?.length && <GalleryItems {...props} />}
+      {available?.length ? <GalleryItems {...props} /> : <SketchfabFilter {...props} />}
     </>
   )
 }
 
-function GalleryItems({
+/** Stays in reach without any models, or the visitor could not take the filter off again. */
+function SketchfabFilter({
   activeTab,
-  items,
-  isLoading,
   isOffline,
-  onItemClick,
-  isExpanded,
   sketchfabCategoryFilter,
   onSketchfabCategoryFilterChange,
-  storiesItems,
-  isLoadingStories,
-  referenceItems,
-  isLoadingReferences,
 }: GalleryContentProps) {
+  if (activeTab !== '3dmodels' || isOffline || !onSketchfabCategoryFilterChange) return null
+  return (
+    <div className="gallery-3d-filter-bar">
+      <button
+        className={`gallery-3d-filter-btn${sketchfabCategoryFilter ? ' active' : ''}`}
+        onClick={() => onSketchfabCategoryFilterChange(!sketchfabCategoryFilter)}
+        title={sketchfabCategoryFilter ? 'Remove Cultural Heritage filter' : 'Apply Cultural Heritage filter for more relevant results'}
+      >
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+          <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+        </svg>
+        Cultural Heritage only
+      </button>
+    </div>
+  )
+}
+
+function GalleryItems(props: GalleryContentProps) {
+  const {
+    activeTab,
+    items,
+    isLoading,
+    isOffline,
+    onItemClick,
+    isExpanded,
+    storiesItems,
+    isLoadingStories,
+    referenceItems,
+    isLoadingReferences,
+  } = props
 
   // Webcams tab - custom rendering with WebcamGallery
   if (activeTab === 'webcams') {
@@ -407,22 +430,6 @@ function GalleryItems({
     )
   }
 
-  // 3D Models tab - category filter toggle (shown when online, above content)
-  const sketchfabFilterToggle = activeTab === '3dmodels' && !isOffline && onSketchfabCategoryFilterChange && (
-    <div className="gallery-3d-filter-bar">
-      <button
-        className={`gallery-3d-filter-btn${sketchfabCategoryFilter ? ' active' : ''}`}
-        onClick={() => onSketchfabCategoryFilterChange(!sketchfabCategoryFilter)}
-        title={sketchfabCategoryFilter ? 'Remove Cultural Heritage filter' : 'Apply Cultural Heritage filter for more relevant results'}
-      >
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-          <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
-        </svg>
-        Cultural Heritage only
-      </button>
-    </div>
-  )
-
   // Artifacts tab - show offline notice when offline
   if (activeTab === 'artifacts' && isOffline) {
     return (
@@ -444,7 +451,7 @@ function GalleryItems({
   if (isLoading && items.length === 0) {
     return (
       <div className="gallery-grid-container">
-        {sketchfabFilterToggle}
+        <SketchfabFilter {...props} />
         <div className="gallery-loading">
           <div className="map-loading-spinner" />
         </div>
@@ -455,7 +462,7 @@ function GalleryItems({
   if (!isLoading && items.length === 0) {
     return (
       <div className="gallery-grid-container">
-        {sketchfabFilterToggle}
+        <SketchfabFilter {...props} />
         <div className="gallery-empty">
           <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.5">
             <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
@@ -470,7 +477,7 @@ function GalleryItems({
 
   return (
     <>
-      {sketchfabFilterToggle}
+      <SketchfabFilter {...props} />
       <GalleryGrid items={items} onItemClick={onItemClick} isExpanded={isExpanded} />
     </>
   )

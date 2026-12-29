@@ -42,10 +42,16 @@ def required_records(data: dict, field: str) -> list:
     return records
 
 
+def reject_partial_fetch(failures: list[str]) -> None:
+    """For requests that do not cover each other: one failure leaves a gap in the source."""
+    if failures:
+        raise RuntimeError(f"{len(failures)} requests failed, first: {failures[0]}")
+
+
 def reject_failed_fetch(records: list, failures: list[str]) -> None:
-    """Without a single record, failed requests cannot be told apart from an empty source."""
-    if failures and not records:
-        raise RuntimeError(f"No records, {len(failures)} requests failed, first: {failures[0]}")
+    """For overlapping samples: only without a single record is the source unknown."""
+    if not records:
+        reject_partial_fetch(failures)
 
 
 @dataclass

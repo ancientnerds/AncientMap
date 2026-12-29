@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback } from 'react'
 import type { GalleryImage } from '../../ImageGallery'
 import type { GalleryTab, UnifiedGalleryItem } from '../types'
 import { contentService, type ContentTier } from '../../../services/connectors'
-import { fetchSiteImages } from '../../../services/imageService'
+import { fetchLocalImages, fetchWikipediaImages } from '../../../services/imageService'
 import { config } from '../../../config'
 import { validCoordinatePair } from '../../../utils/coordinateParser'
 import { useTieredFetch } from './useTieredFetch'
@@ -57,12 +57,14 @@ export function useGalleryData({
     setHeroImageOverride(null)
     setImageRevision(version => version + 1)
   }, [])
-  const enabled = !!siteId && !isOffline
-  const loadImages = useCallback(() => fetchSiteImages(title, {
-    location, siteId, wikipediaUrl: sourceUrl,
-  }), [title, location, siteId, sourceUrl, imageRevision])
-  const wiki = useGalleryRequest(enabled ? loadImages : null)
-  const wikiImages = useMemo<GalleryImage[]>(() => wiki.data?.wikipedia.map(img => ({
+  const loadLocalImages = useCallback(() => fetchLocalImages(siteId!), [siteId, imageRevision])
+  const local = useGalleryRequest(siteId ? loadLocalImages : null, isOffline)
+  // Wikipedia supplies the pictures only of a site without own ones and exclusions.
+  const needsWikipedia = local.status === 'ready' && !local.data
+  const loadWikipediaImages = useCallback(() => fetchWikipediaImages(title, sourceUrl), [title, sourceUrl])
+  const wikipedia = useGalleryRequest(needsWikipedia ? loadWikipediaImages : null, isOffline)
+  const siteImages = local.data ? local.data.images : wikipedia.data
+  const wikiImages = useMemo<GalleryImage[]>(() => siteImages?.map(img => ({
     thumb: img.thumb,
     full: img.full,
     title: img.title,
@@ -72,7 +74,7 @@ export function useGalleryData({
     originalUrl: img.originalUrl,
     license: img.license,
     source: 'wikipedia' as const,
-  })) ?? [], [wiki.data])
+  })) ?? [], [siteImages])
 
   const hasCoordinates = validCoordinatePair(lat, lng)
   const fetchFn = useCallback(
@@ -88,7 +90,7 @@ export function useGalleryData({
     [title, location, lat, lng, hasCoordinates, sourceUrl, sketchfabCategoryFilter]
   )
 
-  const tiered = useTieredFetch(fetchFn, enabled, wiki.status)
+  const tiered = useTieredFetch(siteId ? fetchFn : null, isOffline, needsWikipedia ? wikipedia.status : local.status)
   const webcams = useWebcamData({ lat, lng, isOffline })
   const webcamItems = webcams.data ?? []
 
@@ -99,7 +101,7 @@ export function useGalleryData({
     if (!Array.isArray(data.items)) throw new Error('Invalid story response')
     return data.items
   }, [siteId])
-  const stories = useGalleryRequest(enabled ? loadStories : null)
+  const stories = useGalleryRequest(siteId ? loadStories : null, isOffline)
 
   // Merge Wikipedia images with backend photos (deduped)
   const wikiItems: UnifiedGalleryItem[] = useMemo(() =>
@@ -116,8 +118,8 @@ export function useGalleryData({
 
   // Don't display connector photos until soft-deleted URLs can be excluded.
   const photoItems = useMemo(
-    () => wiki.data ? dedupePhotos(wikiItems, tiered.grouped.photos, wiki.data.excludedUrls) : [],
-    [wikiItems, tiered.grouped.photos, wiki.data]
+    () => local.status === 'ready' ? dedupePhotos(wikiItems, tiered.grouped.photos, local.data?.excluded) : [],
+    [wikiItems, tiered.grouped.photos, local]
   )
 
   const videoItems = tiered.grouped.videos
@@ -139,7 +141,7 @@ export function useGalleryData({
       kind: s.source_types?.join(', ') || undefined,
     }))
   }, [siteId])
-  const libraryRefs = useGalleryRequest(enabled ? loadReferences : null)
+  const libraryRefs = useGalleryRequest(siteId ? loadReferences : null, isOffline)
 
   // Merge library results with site's own referenceLinks, deduped by URL
   const referenceItems: ReferenceSource[] = useMemo(() => {

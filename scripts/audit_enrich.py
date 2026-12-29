@@ -681,16 +681,16 @@ def run_enrichment_pipeline(card_sites: list[dict] | None = None) -> dict:
             text=True,
         )
         if result.returncode != 0:
-            print(f"  ERROR: {label} failed (exit code {result.returncode})", flush=True)
-            if result.stderr:
-                print(f"  stderr: {result.stderr[:500]}", flush=True)
-            stats[label] = "FAILED"
-        else:
-            stats[label] = "OK"
-            # Print last few lines of output
-            lines = result.stdout.strip().split("\n")
-            for line in lines[-3:]:
-                print(f"  {line}", flush=True)
+            # The next steps would read the files that an earlier run left behind.
+            raise RuntimeError(
+                f"[WAVE 1] {label} failed (exit code {result.returncode}), nothing after it ran. "
+                f"stderr: {result.stderr.strip()[-500:]}"
+            )
+        stats[label] = "OK"
+        # Print last few lines of output
+        lines = result.stdout.strip().split("\n")
+        for line in lines[-3:]:
+            print(f"  {line}", flush=True)
 
     # Load enrichment stats
     for fname in ["enrichment_qids.json", "enrichment_claims.json", "enrichment_wiki.json"]:

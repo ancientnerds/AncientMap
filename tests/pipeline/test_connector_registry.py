@@ -134,10 +134,10 @@ def test_unimplemented_search_is_not_a_healthy_source(source):
     assert not connector.get_source_info().enabled
 
 
-@pytest.mark.parametrize("source", ["core", "europeana", "nara"])
+@pytest.mark.parametrize("source", ["core", "europeana", "geonames", "nara"])
 def test_missing_required_key_cannot_advertise_an_enabled_source(source, monkeypatch):
-    monkeypatch.delenv("NARA_API_KEY", raising=False)
-    monkeypatch.delenv("THEO_EUROPEANA_KEY", raising=False)
+    for name in ("GEONAMES_USERNAME", "NARA_API_KEY", "THEO_EUROPEANA_KEY"):
+        monkeypatch.delenv(name, raising=False)
     cls = ConnectorRegistry._connector_classes[source]
     without_key = cls()
     assert not without_key.available
@@ -153,6 +153,7 @@ def test_missing_required_key_cannot_advertise_an_enabled_source(source, monkeyp
         "core",
         "david_rumsey",
         "europe_pmc",
+        "europeana",
         "geonames",
         "getty_aat",
         "getty_tgn",
@@ -188,6 +189,16 @@ async def test_failed_search_request_reaches_registry(monkeypatch, source):
     assert len(requests) == 1
     assert result.sources_failed == [source]
     assert not result.sources_searched
+
+
+async def test_geonames_searches_as_the_configured_user(monkeypatch):
+    monkeypatch.setenv("GEONAMES_USERNAME", "fixture-user")
+    connector = ConnectorRegistry._connector_classes["geonames"]()
+    get = AsyncMock(return_value={"geonames": []})
+    monkeypatch.setattr(connector.rest, "get", get)
+    assert connector.available
+    assert await connector.search("Rome") == []
+    assert get.await_args.kwargs["params"]["username"] == "fixture-user"
 
 
 @pytest.mark.parametrize("method", ["search", "get_by_location", "get_item"])

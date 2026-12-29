@@ -11,6 +11,7 @@ import {
 vi.mock('../../../../services/OfflineFetch', () => ({ offlineFetch: vi.fn() }))
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   vi.mocked(offlineFetch).mockReset()
 })
 
@@ -33,7 +34,8 @@ function context() {
     visibleEmpiresRef: { current: new Set([empire]) },
     onEmpireYearsChangeRef: { current: vi.fn() },
     empireYearsRef: { current: {} }, empireLoadedYearsRef: { current: {} },
-    empireLabelsRef: { current: {} },
+    empireLabelsRef: { current: {} }, empireYearOptions: {}, showEmpireLabels: false,
+    labelVisibilityStateRef: { current: new Map() }, kmPerPixelRef: { current: 0 }, updateGeoLabelsRef: { current: null },
     pendingBordersRef: { current: {} }, empireLoadAbortRef: { current: {} },
     empireGeoJSONRef: { current: {} }, empirePolygonFeaturesRef: { current: {} },
     empireBorderLinesRef: { current: {} }, empireFillMeshesRef: { current: {} },
@@ -95,7 +97,8 @@ it('keeps the previous boundaries and date when changing the year fails', async 
   await loadEmpireBorders(empire, ctx)
   expect(await loadEmpireBordersForYear(empire, -400, 0, false, ctx)).toBe(false)
   expect(ctx.empireGeoJSONRef.current[empire].date).toBe(year)
-  expect(ctx.onEmpireYearsChangeRef.current).toHaveBeenCalledTimes(1)
+  // The popup already shows the requested year, so it is told which one is still drawn.
+  expect(vi.mocked(ctx.onEmpireYearsChangeRef.current!).mock.calls).toEqual([[{ [empire]: year }], [{ [empire]: year }]])
   expect(warn).toHaveBeenCalledOnce()
 })
 
@@ -124,6 +127,27 @@ it('does not replace the current boundaries with an earlier, slower request', as
   await first
   expect(ctx.empireGeoJSONRef.current[empire].date).toBe(-400)
   expect(ctx.onEmpirePolygonsLoaded).toHaveBeenCalledTimes(1)
+})
+
+it('names the empire although its year changed before the first boundaries arrived', async () => {
+  const ink = new Proxy({}, { get: () => () => ({ width: 10 }), set: () => true })
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => ink }) })
+  const placed = async (date: number) => Response.json({ ...await borders(date).json(), properties: { centroid: [30, 31] } })
+  vi.mocked(offlineFetch).mockResolvedValueOnce(metadata())
+    .mockImplementationOnce((_, init) => new Promise((_, reject) => {
+      init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason))
+    }))
+    .mockResolvedValueOnce(await placed(-400)).mockResolvedValueOnce(await placed(-300))
+  const ctx = context()
+  const first = loadEmpireBorders(empire, ctx)
+  await vi.waitFor(() => expect(offlineFetch).toHaveBeenCalledTimes(2))
+  await loadEmpireBordersForYear(empire, -400, 0, false, ctx)
+  expect(await first).toBeUndefined()
+  const label = ctx.empireLabelsRef.current[empire]
+  expect(label).toBeDefined()
+  // Later years keep this label. It moves on its own once the slider rests.
+  await loadEmpireBordersForYear(empire, -300, 0, false, ctx)
+  expect(ctx.empireLabelsRef.current[empire]).toBe(label)
 })
 
 it('does not draw a hidden empire when metadata arrives late', async () => {

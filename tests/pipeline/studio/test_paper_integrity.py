@@ -64,6 +64,41 @@ def test_stale_bundle_stops_before_upload(checked, offline, change):
     assert not offline
 
 
+@pytest.mark.parametrize("republish", [False, True])
+def test_a_bundle_keeps_the_model_that_wrote_it(checked, offline, monkeypatch, republish):
+    """The studio's model changes between the bundle and its publish (it did on 2026-10-20): the
+    paper did not, and a new bundle would name a model that never wrote it."""
+    written = _read(checked.bundle)["writer"]
+    monkeypatch.setattr(bundle, "WRITER", {**bundle.WRITER, "model": "MiniMax-M9"})
+    if republish:
+        entries = publish.correction_entries([{"text": "Rewritten."}])
+        record = publish.correct(checked, entries, republish=True)
+        assert record["payload"]["writer"] == record["payload"]["result"]["writer"] == written
+    else:
+        publish.publish(checked, dry_run=True)
+    assert "upload" in offline
+    assert _read(checked.bundle)["writer"] == written
+
+
+@pytest.mark.parametrize("change", ["researcher", "envelope", "missing"])
+def test_a_writer_the_paper_contradicts_stops_before_upload(tmp_path, offline, change):
+    data = fx.dossier_dict()
+    data["manifest"]["research"]["researcher"] = "MiniMax-M3"
+    ws = fx.complete_workspace(tmp_path, dossier=data)
+    assert gates.run_check(ws)["passed"]
+    sent = bundle.write_bundle(ws)
+    if change == "researcher":
+        sent["writer"]["research_model"] = sent["result"]["writer"]["research_model"] = "Claude"
+    elif change == "envelope":
+        sent["writer"] = {**sent["writer"], "model": "Claude"}
+    else:
+        del sent["writer"]
+    write_json(ws.bundle, sent)
+    with pytest.raises(StudioError, match="stale"):
+        publish.publish(ws, dry_run=True)
+    assert not offline
+
+
 def test_selected_image_no_longer_matches_the_import(tmp_path):
     ws = fx.complete_workspace(tmp_path)
     image = next((ws.images_dir / "selected").glob("*.jpg"))

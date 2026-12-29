@@ -43,6 +43,8 @@ function expectedDownload(key: VectorLayerKey): string[] {
 let stored: Map<string, Response>
 let fetched: string[]
 let deleted: string[]
+const match = vi.fn(async (url: string) => stored.get(url))
+const keys = vi.fn(async () => [...stored.keys()].map(url => new Request('https://example.org' + url)))
 
 beforeEach(() => {
   stored = new Map()
@@ -56,7 +58,8 @@ beforeEach(() => {
     open: async () => ({
       put: async (url: string, res: Response) => { stored.set(url, res) },
       delete: async (url: string) => { deleted.push(url); return true },
-      match: async (url: string) => stored.get(url),
+      match,
+      keys,
     }),
   })
 })
@@ -130,9 +133,17 @@ describe('VectorLayerCache', () => {
     expect(await VectorLayerCache.getCachedLayers(await OfflineStorage.getDownloadState())).toEqual([])
   })
 
-  it('keeps the download mark of the paleoshorelines, which are not globe layer files', async () => {
+  it('reads the stored files once for the 157 sea levels, and only for a marked download', async () => {
+    await VectorLayerCache.downloadLayer('paleoshorelines')
+    keys.mockClear()
+    match.mockClear()
     markDownloaded(['paleoshorelines'])
     expect(await VectorLayerCache.getCachedLayers(await OfflineStorage.getDownloadState())).toEqual(['paleoshorelines'])
+    expect(keys).toHaveBeenCalledTimes(1)
+    expect(match).not.toHaveBeenCalled()
+    markDownloaded([])
+    expect(await VectorLayerCache.getCachedLayers(await OfflineStorage.getDownloadState())).toEqual([])
+    expect(keys).toHaveBeenCalledTimes(1)
   })
 
   it('does not mark a layer downloaded when a file failed', async () => {

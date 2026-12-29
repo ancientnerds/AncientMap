@@ -1072,7 +1072,8 @@ def _parse_structured_output(text: str, schema: dict, *, coerce: bool) -> dict:
     parsed = parse_fenced_json(text)
     if not coerce:
         if not isinstance(parsed, dict):
-            raise MiniMaxTerminalError("Structured LLM answer is not a JSON object")
+            # Like broken JSON: structured_llm_call asks once more, then gives up.
+            raise ValueError("Structured LLM answer is not a JSON object")
         return parsed
     coerced = _coerce_to_schema(parsed, schema)
     return coerced if coerced is not _SCHEMA_DROP else {}

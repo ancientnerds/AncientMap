@@ -29,6 +29,7 @@ from pipeline.utils.boot_ddl import (
     create_extension,
     create_index,
     create_table,
+    drop_index,
     ensure,
     is_contention_error,
     pgcode_of,
@@ -1550,7 +1551,10 @@ def _run_migrations(engine) -> None:
 
         # Never rewrite NULL periods. Multiple purchases and rewards per player
         # are valid, and the role grant writer handles legacy one-time records.
-        # Migration 0033 removes the old partial index from existing installations.
+        # Migration 0033 removes the old partial index from existing installations. It runs
+        # once, while the old Lyra still serves: a restart of that container creates the index
+        # again, and every second purchase of a player would then fail.
+        ensure(conn, drop_index("uq_credit_grants_one_time"))
 
         # Card descriptions column for Forgotten Worlds card game.
         # Guarded (audit 2026-08-05): card_stats is created by the API

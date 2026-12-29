@@ -8,10 +8,13 @@ never ran in any production run since 2026-08-20.
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
+from sqlalchemy.exc import DataError
 
 from pipeline.lyra import convergence_orchestrator as co
+from pipeline.lyra import minimax_shared
 from pipeline.lyra.minimax_limiter import QuotaExhaustedError
 from pipeline.lyra.research_state import ResearchState
 
@@ -187,3 +190,21 @@ async def test_a_cancelled_watch_never_leaves_the_cascade_running(flushes):
         await watch
     await asyncio.sleep(0)
     assert cancelled == [True]
+
+
+async def test_a_database_error_ends_the_run_without_the_private_values(monkeypatch, caplog):
+    """The worker stores state.error as the run's error_message."""
+    quoted = "a private finding"
+
+    async def refused_write(state, cascade, *args, **kwargs):
+        cascade.close()
+        raise DataError("INSERT", {"payload": quoted}, ValueError(quoted))
+
+    monkeypatch.setattr(co, "_drive_cascade", refused_write)
+    monkeypatch.setattr(minimax_shared, "probe_minimax_quota", lambda: {"ok": False})
+    state = await co.ConvergenceOrchestrator(SimpleNamespace(theo_low_priority=True)).run(
+        "q", lambda event: None
+    )
+    assert state.error == "Pipeline error: database error: DataError (ValueError)"
+    assert "DataError (ValueError)" in caplog.text
+    assert quoted not in caplog.text

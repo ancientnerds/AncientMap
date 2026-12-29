@@ -23,41 +23,48 @@ type Tab = 'collection' | 'decks' | 'leaderboard' | 'packs'
 // Sections
 // ---------------------------------------------------------------------------
 
-type CardResponse<T> = { data: T; error: null } | { data: null; error: string }
+/** `data` is the last answer for this path and token. It stays through a reload, also through a failed one. */
+type CardQuery<T> =
+  | { status: 'loading'; data: T | null }
+  | { status: 'ready'; data: T }
+  | { status: 'failed'; data: T | null; error: string }
 
 function useCardQuery<T>(path: string | null, token: string | null) {
   const [revision, reload] = useReducer((current: number) => current + 1, 0)
-  const [response, setResponse] = useState<CardResponse<T> | null>(null)
+  const [query, setQuery] = useState<CardQuery<T>>({ status: 'loading', data: null })
+
+  useEffect(() => setQuery({ status: 'loading', data: null }), [path, token])
 
   useEffect(() => {
-    setResponse(null)
+    setQuery(({ data }) => ({ status: 'loading', data }))
     if (!path) return
     const controller = new AbortController()
     const { signal } = controller
     apiFetch<T>(path, token, { signal })
       .then(data => {
-        if (!signal.aborted) setResponse({ data, error: null })
+        if (!signal.aborted) setQuery({ status: 'ready', data })
       })
       .catch(error => {
-        if (!signal.aborted) setResponse({ data: null, error: error instanceof Error ? error.message : String(error) })
+        if (signal.aborted) return
+        const message = error instanceof Error ? error.message : String(error)
+        setQuery(({ data }) => ({ status: 'failed', data, error: message }))
       })
     return () => controller.abort()
   }, [path, token, revision])
 
-  return { data: response?.data, error: response?.error, reload }
+  return { ...query, reload }
 }
 
 function DecksSection({ token }: { token: string | null }) {
-  const { data, error, reload } = useCardQuery<{ decks: DeckData[] }>(token ? '/cards/decks' : null, token)
+  const decks = useCardQuery<{ decks: DeckData[] }>(token ? '/cards/decks' : null, token)
   const [activationError, setActivationError] = useState<string | null>(null)
-  const decks = data?.decks
 
   const activateDeck = async (deckId: string) => {
     if (!token) return
     setActivationError(null)
     try {
       await apiFetch(`/cards/decks/${deckId}/activate`, token, { method: 'PUT' })
-      reload()
+      decks.reload()
     } catch (e) {
       setActivationError(e instanceof Error ? e.message : 'Failed to activate deck')
     }
@@ -66,15 +73,15 @@ function DecksSection({ token }: { token: string | null }) {
   return (
     <div className="cards-section">
       {activationError && <div role="alert">{activationError}</div>}
-      {error ? (
-        <div role="alert">Failed to load decks: {error}</div>
-      ) : !decks ? (
+      {decks.status === 'failed' ? (
+        <div role="alert">Failed to load decks: {decks.error}</div>
+      ) : decks.status === 'loading' ? (
         <div className="cards-loading">Loading...</div>
-      ) : decks.length === 0 ? (
+      ) : decks.data.decks.length === 0 ? (
         <div className="cards-empty">No decks yet.</div>
       ) : (
         <div className="decks-list">
-          {decks.map(d => (
+          {decks.data.decks.map(d => (
             <div key={d.id} className={`deck-card ${d.is_active ? 'deck-active' : ''}`}>
               <div className="deck-name">{d.name}</div>
               <div className="deck-info">{d.card_ids.length} / 10 cards</div>
@@ -95,10 +102,9 @@ function DecksSection({ token }: { token: string | null }) {
 
 function LeaderboardSection() {
   const [sort, setSort] = useState('wins')
-  const { data, error } = useCardQuery<{ leaderboard: LeaderboardEntry[] }>(
+  const board = useCardQuery<{ leaderboard: LeaderboardEntry[] }>(
     `/cards/leaderboard?sort=${sort}&limit=20`, null,
   )
-  const entries = data?.leaderboard
 
   return (
     <div className="cards-section">
@@ -110,11 +116,11 @@ function LeaderboardSection() {
           <option value="streak">Best Streak</option>
         </select>
       </div>
-      {error ? (
-        <div role="alert">Failed to load leaderboard: {error}</div>
-      ) : !entries ? (
+      {board.status === 'failed' ? (
+        <div role="alert">Failed to load leaderboard: {board.error}</div>
+      ) : board.status === 'loading' ? (
         <div className="cards-loading">Loading...</div>
-      ) : entries.length === 0 ? (
+      ) : board.data.leaderboard.length === 0 ? (
         <div className="cards-empty">No players yet. Be the first!</div>
       ) : (
         <table className="leaderboard-table">
@@ -129,7 +135,7 @@ function LeaderboardSection() {
             </tr>
           </thead>
           <tbody>
-            {entries.map((e, i) => (
+            {board.data.leaderboard.map((e, i) => (
               <tr key={`${e.username}-${i}`}>
                 <td>{i + 1}</td>
                 <td>{e.username}</td>
@@ -147,7 +153,7 @@ function LeaderboardSection() {
 }
 
 function PacksSection({ token, onOpen }: { token: string | null; onOpen: () => void }) {
-  const { data, error: loadError } = useCardQuery<{ packs: Record<string, PackInfo> }>('/cards/packs', null)
+  const packs = useCardQuery<{ packs: Record<string, PackInfo> }>('/cards/packs', null)
   const [opening, setOpening] = useState(false)
   const [result, setResult] = useState<CardData[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -174,9 +180,9 @@ function PacksSection({ token, onOpen }: { token: string | null; onOpen: () => v
 
   return (
     <div className="cards-section">
-      {loadError && <div role="alert">Failed to load packs: {loadError}</div>}
+      {packs.status === 'failed' && <div role="alert">Failed to load packs: {packs.error}</div>}
       <div className="packs-grid">
-        {data && Object.entries(data.packs).map(([name, info]) => (
+        {packs.data && Object.entries(packs.data.packs).map(([name, info]) => (
           <div key={name} className={`pack-card pack-${name}`}>
             <div className="pack-name">{name.charAt(0).toUpperCase() + name.slice(1)} Pack</div>
             <div className="pack-cost">{info.cost.toLocaleString()} credits</div>
@@ -218,9 +224,8 @@ function PacksSection({ token, onOpen }: { token: string | null; onOpen: () => v
 export default function CardsPage() {
   const { user, token } = useAuth()
   const [tab, setTab] = useState<Tab>('collection')
-  const { data: stats, error: statsError, reload: loadStats } = useCardQuery<PlayerStats>(
-    token ? '/cards/player-stats' : null, token,
-  )
+  const statsQuery = useCardQuery<PlayerStats>(token ? '/cards/player-stats' : null, token)
+  const { data: stats, reload: loadStats } = statsQuery
   const [starterError, setStarterError] = useState<string | null>(null)
   const [claimingStarter, setClaimingStarter] = useState(false)
   const [claimingDaily, setClaimingDaily] = useState(false)
@@ -281,7 +286,7 @@ export default function CardsPage() {
           <>
             {/* Player summary bar */}
             <div className="player-bar">
-              {statsError ? <span role="alert">Failed to load player stats: {statsError}</span> : stats ? (
+              {statsQuery.status === 'failed' ? <span role="alert">Failed to load player stats: {statsQuery.error}</span> : stats ? (
                 <>
                   <span className="player-stat">Cards: {stats.total_cards}</span>
                   <span className="player-stat">W/L: {stats.wins}/{stats.losses}</span>
@@ -300,7 +305,8 @@ export default function CardsPage() {
                 <button
                   className="starter-btn"
                   onClick={claimStarter}
-                  disabled={claimingStarter}
+                  // Only current stats say that the starter deck is still unclaimed.
+                  disabled={claimingStarter || statsQuery.status !== 'ready'}
                 >
                   {claimingStarter ? 'Claiming...' : 'Claim Starter Deck'}
                 </button>

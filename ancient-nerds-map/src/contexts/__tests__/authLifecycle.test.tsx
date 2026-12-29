@@ -13,6 +13,7 @@ const signedOut = { user: null, token: null, isLoggedIn: false, isLoading: false
 const request = vi.fn<typeof fetch>()
 let auth: ReturnType<typeof useAuth>
 let initialUser: string | null
+let mounts: number
 let root: Root
 
 function Probe() {
@@ -23,6 +24,7 @@ function Probe() {
   useEffect(() => {
     if (user) setFirst(current => current ?? user.id)
   }, [user])
+  useEffect(() => { mounts++ }, [])
   initialUser = first
   return null
 }
@@ -47,6 +49,7 @@ function replaceInOtherTab(token: string | null) {
 }
 
 beforeEach(() => {
+  mounts = 0
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('fetch', request)
   request.mockImplementation(async () => Response.json({ id: 'alice', credits: 10 }))
@@ -158,6 +161,41 @@ describe('AuthProvider session lifetime', () => {
     await finish(Response.json({ id: 'bob' }))
     expect(auth).toMatchObject({ token: 'second', user: { id: 'bob' }, isLoggedIn: true })
     expect(initialUser).toBe('bob')
+  })
+
+  it.each([false, true])('keeps the page when the same account signs in again in another tab (logout first: %s)', async logoutFirst => {
+    storeAuthToken('first')
+    await mount()
+    if (logoutFirst) replaceInOtherTab(null)
+    const finish = delayResponse()
+    replaceInOtherTab('renewed')
+    await finish(Response.json({ id: 'alice' }))
+    expect(auth).toMatchObject({ token: 'renewed', user: { id: 'alice' }, isLoggedIn: true })
+    expect(mounts).toBe(1)
+  })
+
+  it('keeps the page when another tab renews a login that had expired before the visit', async () => {
+    storeAuthToken('first')
+    request.mockResolvedValueOnce(new Response(null, { status: 401 }))
+    await mount()
+    expect(auth).toMatchObject(signedOut)
+    const finish = delayResponse()
+    replaceInOtherTab('renewed')
+    await finish(Response.json({ id: 'alice' }))
+    expect(auth.isLoggedIn).toBe(true)
+    expect(mounts).toBe(1)
+  })
+
+  it.each(['unconfirmed', 'superseded'])('replaces what children loaded with an %s token of an unknown account', async kind => {
+    storeAuthToken('first')
+    if (kind === 'unconfirmed') request.mockResolvedValueOnce(new Response(null, { status: 503 }))
+    else delayResponse()
+    await mount()
+    const finish = delayResponse()
+    replaceInOtherTab('second')
+    await finish(Response.json({ id: 'bob' }))
+    expect(auth.user?.id).toBe('bob')
+    expect(mounts).toBe(2)
   })
 
   it('does not finish a newer check when the previous check fails', async () => {

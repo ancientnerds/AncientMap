@@ -11,23 +11,23 @@ import { useGalleryRequest, type GalleryStatus } from './useGalleryRequest'
 
 type FetchTier = (tier: ContentTier) => Promise<ContentSearchResponse>
 
-function useTier(fetchFn: FetchTier, tier: ContentTier, enabled: boolean) {
+function useTier(fetchFn: FetchTier | null, tier: ContentTier, isOffline: boolean) {
   const request = useCallback(async () => {
-    const response = await fetchFn(tier)
+    const response = await fetchFn!(tier)
     if (!Array.isArray(response.items) || !Array.isArray(response.sources_searched)
       || !Array.isArray(response.sources_failed) || !response.items_by_source
       || !Number.isFinite(response.search_time_ms)) throw new Error('Invalid connector response')
     return response
   }, [tier, fetchFn])
-  return useGalleryRequest(enabled ? request : null)
+  return useGalleryRequest(fetchFn && request, isOffline)
 }
 
 // A tier can supply several tabs. Use the same content mapping for sites and empires.
-export function useTieredFetch(fetchFn: FetchTier, enabled: boolean, wikiStatus: GalleryStatus) {
-  const tier1 = useTier(fetchFn, 'tier1', enabled)
-  const tier2 = useTier(fetchFn, 'tier2', enabled)
-  const tier3 = useTier(fetchFn, 'tier3', enabled)
-  const tier4 = useTier(fetchFn, 'tier4', enabled)
+export function useTieredFetch(fetchFn: FetchTier | null, isOffline: boolean, wikiStatus: GalleryStatus) {
+  const tier1 = useTier(fetchFn, 'tier1', isOffline)
+  const tier2 = useTier(fetchFn, 'tier2', isOffline)
+  const tier3 = useTier(fetchFn, 'tier3', isOffline)
+  const tier4 = useTier(fetchFn, 'tier4', isOffline)
 
   return useMemo(() => {
     const tiers = { tier1, tier2, tier3, tier4 }

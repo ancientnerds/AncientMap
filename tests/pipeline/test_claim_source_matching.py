@@ -54,4 +54,4 @@ def test_a_marker_only_line_does_not_break_sentence_checks():
 
 
 def test_sentence_check_does_not_trim_the_final_letters_of_a_function_word():
-    assert sentence_defects("The wall ran across.")[0].kind == "ends_on_function_word"
+    assert sentence_defects("The wall stood unless.")[0].kind == "ends_on_function_word"

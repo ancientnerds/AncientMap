@@ -3,6 +3,7 @@
  * Uses Service Worker cache for GeoJSON data
  */
 
+import { cachedPaths } from './cachedPaths'
 import { globeStartLayerUrls } from './GlobeStartCache'
 import { OfflineFetch } from './OfflineFetch'
 import { OfflineStorage, type DownloadState } from './OfflineStorage'
@@ -65,6 +66,12 @@ const VECTOR_LAYERS: VectorLayerInfo[] = [
 
 const CACHE_NAME = VECTOR_LAYER_CACHE
 
+/** The sea levels an offline download still has to fetch. Only downloads store them. */
+async function missingContours(): Promise<string[]> {
+  const stored = await cachedPaths(await caches.open(CACHE_NAME))
+  return CONTOUR_FILES.filter(url => !stored.has(url))
+}
+
 class VectorLayerCacheClass {
   /**
    * Get list of available vector layers
@@ -88,7 +95,9 @@ class VectorLayerCacheClass {
   }
 
   /**
-   * Download and cache a vector layer
+   * Download and cache a vector layer. Paleoshorelines (157 files, ~2.3 GB) go on where a
+   * failed download stopped: a stored sea level never changes, and the globe reads it from
+   * the cache first anyway.
    */
   async downloadLayer(
     layerId: string,
@@ -98,12 +107,12 @@ class VectorLayerCacheClass {
     if (!layer) throw new Error(`Unknown layer: ${layerId}`)
 
     const cache = await caches.open(CACHE_NAME)
-    const total = layer.estimatedSize
-    let loadedBytes = 0
-
     // Exactly the URLs the globe fetches. One failed fetch or cache write
     // fails the layer, including the sea-level contours.
-    const files = downloadFiles(layerId)
+    const files = layerId === 'paleoshorelines' ? await missingContours() : downloadFiles(layerId)
+    const total = layer.estimatedSize * files.length / layer.fileCount
+    let loadedBytes = 0
+
     for (const [index, url] of files.entries()) {
       const response = await fetch(url)
       if (!response.ok) throw new Error(`Failed to download ${url}: HTTP ${response.status}`)
@@ -123,14 +132,16 @@ class VectorLayerCacheClass {
    * The layers whose offline download is complete: marked downloaded, and for a globe layer
    * every file of getLayerFiles in the cache where offline mode reads it (OfflineFetch, exact
    * URL). A download from before the coastline/border tiers holds coast_hires only, so it is
-   * not complete and the Download Manager offers the download again. Paleoshorelines are no
-   * globe layer files; they keep their download mark. `state` is the caller's read of the
-   * download state (OfflineContext polls this every 5 s: no second read).
+   * not complete and the Download Manager offers the download again. The same holds for
+   * paleoshorelines marked by an earlier download that skipped failed sea levels. `state` is
+   * the caller's read of the download state (OfflineContext polls this every 5 s: no second
+   * read).
    */
   async getCachedLayers(state: DownloadState): Promise<string[]> {
     const marked = state.layers || []
     const complete = await Promise.all(marked.map(async id => {
-      if (!isVectorLayerKey(id)) return id === 'paleoshorelines'
+      if (id === 'paleoshorelines') return (await missingContours()).length === 0
+      if (!isVectorLayerKey(id)) return false
       const cached = await Promise.all(getLayerFiles(id).map(url => OfflineFetch.isCached(url)))
       return cached.every(Boolean)
     }))

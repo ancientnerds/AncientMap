@@ -4,13 +4,15 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { storeAuthToken } from '../../../contexts/authToken'
 import type { SiteData } from '../../../data/sites'
-import { fetchSiteImages } from '../../../services/imageService'
+import { apiDetailToSiteData } from '../../../utils/siteApi'
+import { fetchLocalImages, fetchWikipediaImages } from '../../../services/imageService'
 import SitePopup from '../SitePopup'
 import type { SitePopupProps } from '../types'
 
 vi.mock('../../../contexts/OfflineContext', () => ({ useOffline: () => ({ isOffline: false }) }))
 vi.mock('../../../services/imageService', () => ({
-  fetchSiteImages: vi.fn(),
+  fetchLocalImages: vi.fn(),
+  fetchWikipediaImages: vi.fn(),
   isWikipediaUrl: () => false,
 }))
 vi.mock('../../../data/webcams', async importOriginal => ({
@@ -79,7 +81,8 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   storeAuthToken('test')
-  vi.mocked(fetchSiteImages).mockReset().mockResolvedValue({ wikipedia: [], excludedUrls: [], europeana: [] })
+  vi.mocked(fetchLocalImages).mockReset().mockResolvedValue(null)
+  vi.mocked(fetchWikipediaImages).mockReset().mockResolvedValue([])
   overrides = {}
   request.mockImplementation(async (url, init) => {
     const path = new URL(url, location.origin).pathname.replace(/^\/api/, '')
@@ -252,7 +255,7 @@ it.each([NaN, 91])('does not embed, share or save a site with invalid latitude %
 })
 
 it('keeps site image writes out of empire galleries', async () => {
-  vi.mocked(fetchSiteImages).mockResolvedValue({ wikipedia: photos, excludedUrls: [], europeana: [] })
+  vi.mocked(fetchWikipediaImages).mockResolvedValue(photos)
   await show({ site: undefined, empire, empireYear: 1 })
   await click('.gallery-item')
   expect(document.querySelector('.lightbox-set-hero')).toBeNull()
@@ -262,9 +265,9 @@ it('keeps site image writes out of empire galleries', async () => {
 it('uses the original URL and removes an excluded photo from the gallery, hero and lightbox', async () => {
   const onSiteUpdate = vi.fn()
   vi.stubGlobal('confirm', vi.fn(() => true))
-  vi.mocked(fetchSiteImages)
-    .mockResolvedValueOnce({ wikipedia: photos, excludedUrls: [], europeana: [] })
-    .mockResolvedValue({ wikipedia: photos.slice(1), excludedUrls: [photos[0].originalUrl], europeana: [] })
+  vi.mocked(fetchLocalImages)
+    .mockResolvedValueOnce({ images: photos, excluded: [] })
+    .mockResolvedValue({ images: photos.slice(1), excluded: [photos[0].originalUrl] })
   overrides['/wiki-images/primary/remove-image'] = async () => Response.json({ success: true })
   await show({ site: { ...site, image: photos[0].full }, onSiteUpdate })
   await click('.gallery-item')
@@ -278,7 +281,7 @@ it('uses the original URL and removes an excluded photo from the gallery, hero a
 })
 
 it('does not confirm a hero write without the new path', async () => {
-  vi.mocked(fetchSiteImages).mockResolvedValue({ wikipedia: photos, excludedUrls: [], europeana: [] })
+  vi.mocked(fetchLocalImages).mockResolvedValue({ images: photos, excluded: [] })
   overrides['/wiki-images/primary/set-hero'] = async () => Response.json({})
   await show()
   await click('.gallery-item')
@@ -288,7 +291,7 @@ it('does not confirm a hero write without the new path', async () => {
 
 it('keeps a late hero confirmation off the next photo', async () => {
   let finish!: (r: Response) => void
-  vi.mocked(fetchSiteImages).mockResolvedValue({ wikipedia: photos, excludedUrls: [], europeana: [] })
+  vi.mocked(fetchLocalImages).mockResolvedValue({ images: photos, excluded: [] })
   overrides['/wiki-images/primary/set-hero'] = () => new Promise(resolve => { finish = resolve })
   await show()
   await click('.gallery-item')
@@ -327,11 +330,37 @@ it('refreshes alternate records on reopen after an edit', async () => {
   expect(get('.popup-title-overlay').textContent).toBe('Updated')
 })
 
-it('does not assign a previous text’s citations to a new description', async () => {
-  await show({ site: { ...site, descriptionCitations: [{ n: 1, title: 'Source', domain: 'old.example', url: 'https://old.example/' }] } })
-  await click('.admin')
-  act(() => change(get<HTMLTextAreaElement>('.popup-admin-edit textarea'), 'Replacement'))
-  await click('.admin-btn.save')
-  expect(get('.popup-description').textContent).toBe('Replacement')
-  expect(document.querySelector('.cite-source')).toBeNull()
-})
+it.each(['First descriptions [1].', 'Replacement'])(
+  'shows after saving the description "%s" what opening the site again shows', async description => {
+    // What the server answers after the edit: it keeps the citations and the source article,
+    // and names no disclosure for a text that its provenance does not hash.
+    const served = {
+      id: site.id, name: site.title, sourceId: site.sourceId, lon: 33.5, lat: 23.2,
+      type: site.category, country: site.location, description,
+      descriptionCitations: [{ n: 1, title: 'Source', domain: 'cited.example', url: 'https://cited.example/' }],
+      bestWikiUrl: 'https://de.wikipedia.org/wiki/Primary', sourceLanguage: 'de',
+    }
+    const shown = () => get('.popup-body').innerHTML
+    await show({
+      fullPage: true,
+      site: {
+        ...apiDetailToSiteData({ ...served, description: 'First description [1].' }),
+        descriptionAi: 'selected',
+        descriptionAttribution: {
+          title: 'Primary', url: 'https://en.wikipedia.org/wiki/Primary', licence: 'CC BY-SA 4.0',
+          licenceUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', changes: 'shortened', revisionDate: '2026-09-01',
+        },
+      },
+    })
+    expect(document.querySelector('[data-description-attribution]')).not.toBeNull()
+    await click('.admin')
+    act(() => change(get<HTMLTextAreaElement>('.popup-admin-edit textarea'), description))
+    await click('.admin-btn.save')
+    const saved = shown()
+    expect(document.querySelector('[data-description-attribution]')).toBeNull()
+    await act(async () => root.render(null))
+    await show({ fullPage: true, site: apiDetailToSiteData(served) })
+    expect(get('.cite-source').getAttribute('href')).toBe('https://cited.example/')
+    expect(saved).toBe(shown())
+  },
+)

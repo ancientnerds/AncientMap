@@ -19,6 +19,7 @@ import httpx
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from scripts.merge_rewrites import write_json_atomic
+from scripts.remediation.web_queue import retry_after
 
 _HEADERS = {
     "User-Agent": "AncientNerdsMap/1.0 (https://ancientnerds.com; contact@ancientnerds.com)",
@@ -29,6 +30,9 @@ OUTPUT_DIR = Path(__file__).parent.parent / "output"
 
 # Minimum article size to be considered useful
 MIN_ARTICLE_BYTES = 2000
+
+# Seconds before each new attempt while Wikipedia throttles, fails or does not answer
+RETRY_PAUSES = (5.0, 10.0, 15.0, 20.0)
 
 # Country -> preferred local Wikipedia language
 COUNTRY_LANG = {
@@ -92,13 +96,29 @@ def _wiki_data(response: httpx.Response) -> dict:
     return data
 
 
+def _wiki_get(client: httpx.Client, url: str, params: dict | None = None) -> dict:
+    """Ask Wikipedia. A throttle, a server error and a lost connection are asked again."""
+    for pause in RETRY_PAUSES:
+        try:
+            response = client.get(url, params=params)
+        except httpx.TransportError as exc:
+            problem, asked = type(exc).__name__, None
+        else:
+            if response.status_code != 429 and response.status_code < 500:
+                return _wiki_data(response)
+            problem = f"HTTP {response.status_code}"
+            asked = retry_after(response.headers.get("Retry-After"), time.time())
+        wait = max(pause, asked or 0)
+        print(f"  Wikipedia: {problem}, next attempt in {wait:.0f}s", flush=True)
+        time.sleep(wait)
+    return _wiki_data(client.get(url, params=params))
+
+
 def _get_article_size(client: httpx.Client, lang: str, title: str) -> int:
     """Get article byte size via Wikipedia API prop=info."""
     api_url = f"https://{lang}.wikipedia.org/w/api.php"
-    data = _wiki_data(
-        client.get(
-            api_url, params={"action": "query", "titles": title, "prop": "info", "format": "json"}
-        )
+    data = _wiki_get(
+        client, api_url, {"action": "query", "titles": title, "prop": "info", "format": "json"}
     )
     query = data.get("query")
     pages = query.get("pages") if isinstance(query, dict) else None
@@ -120,7 +140,7 @@ def _get_article_extract(client: httpx.Client, lang: str, title: str) -> dict | 
     from urllib.parse import quote
 
     rest_url = f"https://{lang}.wikipedia.org/api/rest_v1/page/summary/{quote(title.replace(' ', '_'), safe='')}"
-    data = _wiki_data(client.get(rest_url))
+    data = _wiki_get(client, rest_url)
     if data.get("type") == "disambiguation":
         return None
     extract = data.get("extract")
@@ -229,21 +249,42 @@ def main() -> None:
     total = len(sites_with_sitelinks)
     print(f"[WIKI] Selecting best articles for {total} sites with sitelinks", flush=True)
 
-    articles: dict[str, dict] = {}
+    # A stopped run leaves what it asked. An answer counts for the same links and country only.
+    progress_path = OUTPUT_DIR / "enrichment_wiki_progress.json"
+    asked: dict[str, dict] = {}
+    if progress_path.exists():
+        for site_id, entry in json.loads(progress_path.read_text(encoding="utf-8")).items():
+            question = (sites_with_sitelinks.get(site_id), site_countries.get(site_id))
+            if question == (entry["links"], entry["country"]):
+                asked[site_id] = entry
+        print(f"  Continuing a stopped run: {len(asked)} sites were already asked", flush=True)
 
     with httpx.Client(headers=_HEADERS, timeout=30.0, follow_redirects=True) as client:
-        for i, (site_id, links) in enumerate(sites_with_sitelinks.items()):
-            result = select_best_article(client, links, site_countries.get(site_id))
-            if result:
-                articles[site_id] = result
-
-            if (i + 1) % 100 == 0:
-                print(
-                    f"  Processed {i + 1}/{total} sites ({len(articles)} articles selected)...",
-                    flush=True,
+        for site_id, links in sites_with_sitelinks.items():
+            if site_id in asked:
+                continue
+            country = site_countries.get(site_id)
+            try:
+                article = select_best_article(client, links, country)
+            except BaseException as exc:
+                write_json_atomic(progress_path, asked)
+                exc.add_note(
+                    f"Stopped at site {site_id}. {len(asked)} of {total} sites are saved in "
+                    f"{progress_path}. The next start goes on from there."
                 )
+                raise
+            asked[site_id] = {"links": links, "country": country, "article": article}
+
+            if len(asked) % 100 == 0:
+                print(f"  Processed {len(asked)}/{total} sites...", flush=True)
 
             time.sleep(0.3)
+
+    articles: dict[str, dict] = {
+        site_id: asked[site_id]["article"]
+        for site_id in sites_with_sitelinks
+        if asked[site_id]["article"]
+    }
 
     # Stats
     lang_counts: dict[str, int] = {}
@@ -262,6 +303,7 @@ def main() -> None:
 
     output_path = OUTPUT_DIR / "enrichment_wiki.json"
     write_json_atomic(output_path, output)
+    progress_path.unlink(missing_ok=True)
 
     print(f"\n[WIKI] Results saved to {output_path}", flush=True)
     print(f"  Articles selected: {len(articles)} / {total}", flush=True)

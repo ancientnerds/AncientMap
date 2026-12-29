@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { BLOCKS, checkBlocks, imagesToMeasure } from '../src/blocks'
 import { REGISTRY_BLOCKS } from '../src/blocks/schemas'
@@ -106,6 +106,25 @@ describe('checkBlocks', () => {
     const d: Json = JSON.parse(JSON.stringify(DEMO_TIMELINE))
     delete d.scenes[8].props.elements[1].r
     expect(() => checkBlocks(parseTimeline(d))).toThrow(/element d2 \(circle\) needs "r"/)
+  })
+  it.each([
+    ['track', 'place p1 has no track (re-capture the take)'],
+    ['x', 'capture g1: a place event lacks target, x or y'],
+  ])('lists every defect of every scene when a show cue targets a place without its %s', (key, problem) => {
+    const t = withScene('GlobeShot', { clip: { ...clip, kind: 'globe', duration_s: 3 } })
+    const { from, durationInFrames } = t.scenes[10]
+    const place: Json = { t: 0, name: 'place', target: 'p1', label: 'Baalbek', x: 960, y: 540, track: Array(durationInFrames).fill([960, 540]) }
+    const take = (event: Json) => ({ ...clip, id: 'g1', kind: 'globe' as const, duration_s: durationInFrames / 60, credits: [], events: [event] })
+    const errorsWith = (event: Json) => {
+      t.scenes[10] = { id: 'b11', from, durationInFrames, block: 'GlobeShot', props: { clip: take(event) }, cues: [{ frame: from, do: 'show', target: 'p1' }] } as Timeline['scenes'][number]
+      const thrown = vi.fn(() => checkBlocks(t))
+      expect(thrown).toThrow()
+      return (thrown.mock.results[0].value as Error).message.split('\n  ')
+    }
+    const head = 'timeline.json block checks failed:'
+    const next = 'scene b12 (GlobeShot): capture pf1 carries map credits: a Mapbox take belongs in MapboxFlyover'
+    expect(errorsWith(place)).toEqual([head, next])
+    expect(errorsWith({ ...place, [key]: undefined })).toEqual([head, `scene b11 (GlobeShot): ${problem}`, next])
   })
   it('refuses text the brand fonts cannot draw, naming the scene, the path and the character', () => {
     const t: Json = JSON.parse(JSON.stringify(DEMO_TIMELINE))

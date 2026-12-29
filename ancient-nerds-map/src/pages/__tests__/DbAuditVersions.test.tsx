@@ -37,7 +37,10 @@ const exported = {
 
 let root: Root
 let current: object[]
-let pins: Record<string, { snapshot_date: string }>
+/** null: the pin request fails. */
+let pins: Record<string, { snapshot_date: string }> | null
+/** A held answer of /sites/all. */
+let sitesAnswer: Promise<Response> | null
 let uploads: Record<string, unknown>[]
 let readFile: (text: string) => void
 
@@ -75,6 +78,7 @@ async function apply() {
 beforeEach(() => {
   uploads = []
   pins = {}
+  sitesAnswer = null
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   vi.stubGlobal('alert', vi.fn())
@@ -86,9 +90,9 @@ beforeEach(() => {
   })
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const path = new URL(url, location.origin).pathname.replace(/^\/api/, '')
-    if (path === '/sites/all') return Response.json({ sites: current })
+    if (path === '/sites/all') return sitesAnswer ?? Response.json({ sites: current })
     if (path === `/snapshots/${SNAPSHOT}.json`) return Response.json({ sites: [archived] })
-    if (path === '/snapshots/pins') return Response.json({ pins })
+    if (path === '/snapshots/pins') return pins ? Response.json({ pins }) : new Response(null, { status: 503 })
     if (path === '/snapshots/') return Response.json({ snapshots: [{ date: SNAPSHOT, sites: 1 }] })
     if (path === '/sites/snapshots/create') return Response.json({ snapshot_id: 'check', row_count: 1 })
     if (path === '/sites/batch-upload') {
@@ -178,6 +182,59 @@ describe('a row without an ID that the version on screen does not know', () => {
     await showPage([live])
     await choose(later)
     expect(await apply()).toEqual([later])
+  })
+
+  it('is refused while the public version is pinned: /sites/all then answers from that snapshot', async () => {
+    pins = { ancient_nerds: { snapshot_date: SNAPSHOT } }
+    await showPage([archived])
+    await choose(later, { ...exported, country: 'Sudan' })
+    expect(get('.db-diff-error').textContent).toContain('Found later')
+    expect(get('.db-diff-error').textContent).toContain(SNAPSHOT)
+    expect(await apply()).toEqual([{ existing_id: 'one', country: 'Sudan' }])
+  })
+
+  it('is a new site while only another source is pinned', async () => {
+    pins = { lyra: { snapshot_date: SNAPSHOT } }
+    await showPage([live])
+    await choose(later)
+    expect(await apply()).toEqual([later])
+  })
+
+  it('is refused while the pin status is unavailable', async () => {
+    pins = null
+    await showPage([live])
+    await choose(later)
+    expect(get('.db-diff-error').textContent).toMatch(/pin status/i)
+    expect(get<HTMLButtonElement>('.db-modal-upload .db-btn-commit').disabled).toBe(true)
+  })
+
+  it('is not inserted twice while the table still lacks the first upload', async () => {
+    await showPage([live])
+    await choose(later)
+    let answer!: (response: Response) => void
+    sitesAnswer = new Promise(resolve => { answer = resolve })
+    expect(await apply()).toEqual([later])
+    await choose(later)
+    expect(get('.db-diff-error').textContent).toMatch(/reloading/i)
+    expect(get<HTMLButtonElement>('.db-modal-upload .db-btn-commit').disabled).toBe(true)
+    // Without the new rows the table must not stay in use.
+    await act(async () => answer(new Response(null, { status: 503 })))
+    expect(get('.db-error').textContent).toBe('HTTP 503')
+  })
+
+  it('is refused until the current version has replaced the older one on screen', async () => {
+    const twin = { ...live, id: 'two', n: 'Found later' }
+    await showPage([live, twin])
+    await showSnapshot()
+    let answer!: (response: Response) => void
+    sitesAnswer = new Promise(resolve => { answer = resolve })
+    await click('.db-version-card:first-child')
+    await choose(later)
+    expect(get('.db-diff-error').textContent).toContain(SNAPSHOT)
+    await click('.db-modal-upload .db-btn-cancel')
+    await act(async () => answer(Response.json({ sites: [live, twin] })))
+    await choose({ ...later, country: 'Sudan' })
+    expect(await apply()).toEqual([expect.objectContaining({ existing_id: 'two', country: 'Sudan' })])
   })
 })
 

@@ -1,5 +1,6 @@
 """A failed window must not look like a completed extraction with no places."""
 
+import json
 from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -39,8 +40,7 @@ def _story_batch(monkeypatch):
     [
         "{}",
         '{"mentions": null}',
-        '{"mentions": ["a name"]}',
-        '{"mentions": [{"name_as_written": "A story", "place_class": "site"}]}',
+        '{"mentions": "none"}',
     ],
 )
 def test_unanswered_story_window_keeps_the_entire_slice_unread(monkeypatch, reply):
@@ -50,6 +50,41 @@ def test_unanswered_story_window_keeps_the_entire_slice_unread(monkeypatch, repl
         prospector.run_stories(items=7, max_calls=2, dry_run=False)
     prospector.write.assert_not_called()
     prospector.mark_prospected.assert_not_called()
+
+
+@pytest.mark.parametrize("country", [{}, {"country_as_written": None}, {"country_as_written": []}])
+def test_a_place_without_a_country_phrase_keeps_its_window(monkeypatch, country):
+    place = {"name_as_written": "Ur", "place_class": "site", "period_as_written": "2100 BC"}
+    other = {"name_as_written": "Uruk", "place_class": "site", "country_as_written": "Iraq"}
+    _model(monkeypatch, json.dumps({"mentions": [{**place, **country}, other]}))
+    unit = PaperUnit("paper", "sample", "Ur flourished in 2100 BC in Iraq.\n\nUruk lies in Iraq.")
+    found = extract_paper(unit, budget=Budget(5000, 1), temperature=0.1)
+    assert [(m.name, m.country_in_text, m.period_phrase) for m in found.mentions] == [
+        ("Ur", None, "2100 BC"),
+        ("Uruk", "Iraq", None),
+    ]
+    assert (found.stats.emitted, found.stats.rejected) == (2, 0)
+
+
+@pytest.mark.parametrize(
+    "entry",
+    ["Ur", None, {"place_class": "site"}, {"name_as_written": "Ur"}, {"name_as_written": 7}],
+)
+def test_an_unusable_entry_is_counted_not_dropped(monkeypatch, entry):
+    names = [f"Tell {letter}" for letter in "ABCDEFG"]
+    places = [{"name_as_written": n, "place_class": "site"} for n in names]
+    text = ", ".join(names) + " and Ur."
+    _model(monkeypatch, json.dumps({"mentions": [entry, *places]}))
+    found = extract_paper(
+        PaperUnit("paper", "sample", text), budget=Budget(5000, 1), temperature=0.1
+    )
+    assert [m.name for m in found.mentions] == names
+    assert (found.stats.emitted, found.stats.rejected) == (8, 1)
+
+    # The grounding alarm sees the entry too: one of two is above its limit.
+    _model(monkeypatch, json.dumps({"mentions": [entry, places[0]]}))
+    with pytest.raises(RuntimeError, match="reject rate"):
+        extract_paper(PaperUnit("paper", "s", text), budget=Budget(5000, 1), temperature=0.1)
 
 
 def test_explicit_empty_lists_still_mark_stories_read(monkeypatch):

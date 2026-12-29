@@ -740,10 +740,10 @@ _TAIL_RE = re.compile(r"([\w'’\-]+)([.!?])([\"'”’)\]]*)\s*\Z")
 # ("...the person whom."), because a relative clause cannot end a sentence.
 _FUNCTION_WORDS = frozenset(
     {
-        # prepositions, without the six particles that read as adverbs
-        # (above, below, over, out, up, down): real sentences end on those
+        # prepositions, without the seven particles that read as adverbs
+        # (above, below, over, out, up, down, across): real sentences end on
+        # those ("... measures about 110 metres across.")
         "about",
-        "across",
         "after",
         "against",
         "along",
@@ -879,7 +879,7 @@ def sentence_defects(text: str) -> tuple[SentenceDefect, ...]:
         A sentence whose last word is a preposition, a conjunction, an article
         or a relativizer (``... a pattern of colonial violence that.``).
         The word list is closed and documented above; the
-        six particles that read as adverbs are excluded.
+        seven particles that read as adverbs are excluded.
     ``double_stop``
         Two full stops in a row that are not an ellipsis (``... roughly 16
         months..``).

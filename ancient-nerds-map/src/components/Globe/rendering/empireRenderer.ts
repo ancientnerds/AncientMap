@@ -271,6 +271,17 @@ export function timelineBoundaryYear(years: number[], target: number): number {
   return past.length > 0 ? Math.max(...past) : Math.min(...years)
 }
 
+/** The years an empire has borders for, also for an empire that is not on the globe. */
+export async function loadEmpireMetadata(file: string, signal?: AbortSignal) {
+  const metadata = await fetchGlobeJson<{ centroids: Record<string, [number, number]> }>(
+    `/data/historical/${file}/metadata.json`, signal,
+  )
+  if (!hasBoundaryYears(metadata)) {
+    throw new Error('Empire metadata has no valid default boundary year')
+  }
+  return metadata
+}
+
 /**
  * loadEmpireBorders - Load empire metadata and default year borders.
  * Fetches metadata.json, then loads default year boundaries, cities, and region labels.
@@ -289,16 +300,10 @@ export async function loadEmpireBorders(
 
   try {
     // First load metadata to get available years
-    const metadataUrl = `/data/historical/${empire.file}/metadata.json`
-    const metadata = await fetchGlobeJson<{ centroids: Record<string, [number, number]> }>(metadataUrl, signal)
+    const { years, defaultYear, centroids } = await loadEmpireMetadata(empire.file, signal)
     if (signal.aborted || !ctx.sceneRef.current) return
 
     // Store year options, centroids, and default year
-    const centroids = metadata?.centroids
-    if (!hasBoundaryYears(metadata)) {
-      throw new Error('Empire metadata has no valid default boundary year')
-    }
-    const { years, defaultYear } = metadata
     ctx.setEmpireYearOptions(prev => ({ ...prev, [empireId]: years }))
     ctx.setEmpireCentroids(prev => ({ ...prev, [empireId]: centroids }))
     ctx.setEmpireDefaultYears(prev => ({ ...prev, [empireId]: defaultYear }))
@@ -567,8 +572,9 @@ export async function loadEmpireBordersForYear(
     if (lines.length) ctx.shaderMaterialsRef.current.push(material, backMaterial)
     if (perPolygonFillPositions.length) ctx.shaderMaterialsRef.current.push(stencilMaterial_, fillMaterial)
 
-    // Create label (pass yearOptions for initial load before state updates)
-    if (createLabel && data.properties?.centroid) {
+    // Create label (pass yearOptions for initial load before state updates). A change of the year
+    // cancels a first load that is still running, so the new year brings the label then.
+    if ((createLabel || !ctx.empireLabelsRef.current[empireId]) && data.properties?.centroid) {
       const [lat, lng] = data.properties.centroid
       createEmpireLabel(empireId, empire.name, lat, lng, undefined, undefined, year, ctx, yearOptions)
       // Re-run collision detection to block geo labels near empire labels
@@ -586,9 +592,11 @@ export async function loadEmpireBordersForYear(
   } catch (error) {
     if (signal.aborted) return false
     console.warn(`Failed to load ${empire.name} year ${year}:`, error)
+    const loaded = ctx.empireLoadedYearsRef.current[empireId]
+    // The popup already shows the requested year: tell it which one is still drawn.
+    if (loaded !== undefined) ctx.onEmpireYearsChangeRef.current?.({ [empireId]: loaded })
     // Revert a failed preview without touching a newer slider position.
     if (ctx.empireYearsRef.current[empireId] === year) {
-      const loaded = ctx.empireLoadedYearsRef.current[empireId]
       ctx.setEmpireYears(prev => {
         if (prev[empireId] !== year) return prev
         const next = { ...prev }

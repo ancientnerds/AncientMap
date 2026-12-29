@@ -38,6 +38,17 @@ _SITE_NOT_RETIRED = (
 _VISIBLE_IMAGE = "(is_excluded = false OR is_excluded IS NULL) AND " + _SITE_NOT_RETIRED
 _EXCLUDED_IMAGE = "This image is excluded for this site"
 
+#: The file name set_hero gives an external hero it replaces. hero.webp was its only local file
+#: and holds the new picture now, so the row is hidden like a removed image. Unlike one it can
+#: become the hero again. remove_image takes the name away.
+_REPLACED_HERO = "'replaced-hero'"
+#: The images a founder may set as the hero: every one nobody removed. A hidden row that still
+#: is the hero was not removed either, because remove_image clears is_hero.
+SELECTABLE_HERO = (
+    "(wiki_images.is_excluded IS NOT TRUE OR wiki_images.is_hero "
+    "OR wiki_images.filename = " + _REPLACED_HERO + ")"
+)
+
 _HERO_STATUS_SQL = text(
     "SELECT DISTINCT ON (site_id) site_id::text, original_url, commons_page_url, filename "
     "FROM wiki_images WHERE is_hero = true AND " + _VISIBLE_IMAGE + " "
@@ -115,15 +126,17 @@ async def set_hero(
         if not site_row:
             raise HTTPException(status_code=404, detail="Site not found")
 
-        # Exclusions apply to both the gallery and the site's thumbnail. Check before
+        # A removal applies to both the gallery and the site's thumbnail. Check before
         # fetching or replacing hero.webp, which is also served directly by nginx.
-        excluded = db.execute(
+        selectable = db.execute(
             text(
-                "SELECT is_excluded FROM wiki_images WHERE site_id = :sid AND original_url = :orig"
+                "SELECT "
+                + SELECTABLE_HERO
+                + " FROM wiki_images WHERE site_id = :sid AND original_url = :orig"
             ),
             {"sid": site_id, "orig": body.image_url},
         ).scalar()
-        if excluded:
+        if selectable is False:
             raise HTTPException(status_code=409, detail=_EXCLUDED_IMAGE)
 
         # Load the image: local path or remote URL
@@ -160,20 +173,23 @@ async def set_hero(
         # A removal can commit during the download. Recheck under the row lock
         # of the upsert before changing either the previous hero or its files.
         current_hero_id = db.execute(
-            text("""
+            text(
+                """
                 INSERT INTO wiki_images (site_id, filename, original_url, commons_page_url,
                     is_hero, is_lead, sort_order, source_type, width, height)
                 VALUES (:sid, 'hero.webp', :orig, :attr, true, false, 0, 'manual', :w, :h)
                 ON CONFLICT (site_id, original_url) DO UPDATE SET
                     filename = EXCLUDED.filename,
                     is_hero = EXCLUDED.is_hero,
+                    is_excluded = false,
                     source_type = EXCLUDED.source_type,
                     commons_page_url = EXCLUDED.commons_page_url,
                     width = EXCLUDED.width,
                     height = EXCLUDED.height
-                WHERE wiki_images.is_excluded IS NOT TRUE
-                RETURNING id
-            """),
+                WHERE """
+                + SELECTABLE_HERO
+                + " RETURNING id"
+            ),
             {
                 "sid": site_id,
                 "orig": body.image_url,
@@ -198,12 +214,17 @@ async def set_hero(
         # - Local-path originals: restore filename to the real basename so the
         #   row remains a valid gallery entry (the source file still exists).
         # - External originals: no standalone local file exists, so hide them.
+        #   One a founder removed while it was the hero stays a removed image.
         db.execute(
-            text("""
+            text(
+                """
                 UPDATE wiki_images
                 SET filename = CASE
                         WHEN original_url LIKE '/data/%' THEN regexp_replace(original_url, '^.*/', '')
-                        ELSE filename
+                        WHEN is_excluded THEN filename
+                        ELSE """
+                + _REPLACED_HERO
+                + """
                     END,
                     is_excluded = CASE
                         WHEN original_url LIKE '/data/%' THEN is_excluded
@@ -212,7 +233,8 @@ async def set_hero(
                 WHERE site_id = :sid
                   AND filename = 'hero.webp'
                   AND id != :current_hero_id
-            """),
+            """
+            ),
             {"sid": site_id, "current_hero_id": current_hero_id},
         )
 
@@ -286,7 +308,12 @@ async def remove_image(
         else:
             # Mark as excluded
             db.execute(
-                text("UPDATE wiki_images SET is_excluded = true, is_hero = false WHERE id = :id"),
+                text(
+                    "UPDATE wiki_images SET is_excluded = true, is_hero = false, "
+                    "filename = CASE WHEN filename = "
+                    + _REPLACED_HERO
+                    + " THEN 'excluded' ELSE filename END WHERE id = :id"
+                ),
                 {"id": row[0]},
             )
         # A previous hero can share hero.webp with its replacement. Keep that

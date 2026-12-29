@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback } from 'react'
 import type { GalleryTab, UnifiedGalleryItem } from '../types'
 import { contentService, type ContentTier } from '../../../services/connectors'
-import { fetchSiteImages } from '../../../services/imageService'
+import { fetchWikipediaImages } from '../../../services/imageService'
 import { useTieredFetch } from './useTieredFetch'
 import { useGalleryRequest } from './useGalleryRequest'
 import { dedupePhotos, selectCurrentItems, toSketchfabModel } from './galleryUtils'
@@ -26,11 +26,11 @@ export function useEmpireGalleryData({
   const [isGalleryExpanded, setIsGalleryExpanded] = useState(false)
 
   const loadImages = useCallback(async (signal: AbortSignal) => {
-    const { wikipedia } = await fetchSiteImages(empireName)
-    if (wikipedia.length || !periodName || periodName === empireName || signal.aborted) return wikipedia
-    return (await fetchSiteImages(periodName)).wikipedia
+    const images = await fetchWikipediaImages(empireName)
+    if (images.length || !periodName || periodName === empireName || signal.aborted) return images
+    return fetchWikipediaImages(periodName)
   }, [empireName, periodName])
-  const wiki = useGalleryRequest(empireName && !isOffline ? loadImages : null)
+  const wiki = useGalleryRequest(empireName ? loadImages : null, isOffline)
   const wikiImages = wiki.data ?? []
 
   const fetchFn = useCallback(
@@ -40,7 +40,7 @@ export function useEmpireGalleryData({
     [empireId, empireName, periodName]
   )
 
-  const tiered = useTieredFetch(fetchFn, !!empireId && !!empireName && !isOffline, wiki.status)
+  const tiered = useTieredFetch(empireId && empireName ? fetchFn : null, isOffline, wiki.status)
 
   // Wikipedia images as UnifiedGalleryItems
   const wikiGallery: UnifiedGalleryItem[] = useMemo(() =>

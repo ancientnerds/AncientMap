@@ -289,6 +289,69 @@ it('does not let an old achievement list overwrite the refreshed one', async () 
   expect(host.textContent).toContain(achievement.name)
 })
 
+it('keeps the achievements in place while a claim re-reads them, also when that fails', async () => {
+  const other = { ...achievement, id: 'two', name: 'Mapped' }
+  routes[achievementsPath] = () => Response.json({ achievements: [achievement, other] })
+  routes[achievementsPath + '/one/claim'] = () => Response.json({ credits: 5 })
+  routes[achievementsPath + '/two/claim'] = routes[achievementsPath + '/one/claim']
+  await render('achievements')
+  const finish = hold(achievementsPath)
+  await click('.achievement-claim-btn')
+  // The stored claim cannot be sent again, and the next one stays where it was.
+  expect(host.querySelectorAll('.achievement-card')).toHaveLength(2)
+  expect(host.querySelectorAll('.achievement-claim-btn')).toHaveLength(1)
+  expect(host.querySelector('.claimed')?.textContent).toContain('Discovered')
+  await finish({ achievements: [{ ...achievement, claimed: true }, other, { ...other, id: 'three', name: 'Rewarded' }] })
+  expect(host.textContent).toContain('Rewarded')
+
+  routes[achievementsPath] = () => new Response(null, { status: 503 })
+  await click('.achievement-claim-btn')
+  expect(host.querySelector('[role=alert]')?.textContent).toMatch(/could not load achievements/i)
+  expect(host.querySelectorAll('.achievement-card')).toHaveLength(3)
+  expect(host.querySelectorAll('.claimed')).toHaveLength(2)
+})
+
+it('keeps balance, history and stats in view while a daily reward re-reads them, also when that fails', async () => {
+  routes[creditsPath] = () => Response.json({
+    credits: 12, is_unlimited: false, usage: [], grants: [{ amount: 5, reason: 'card_daily', created_at: '2026-10-09' }],
+  })
+  routes['/api/cards/player-stats'] = () => Response.json({ total_cards: 1, has_claimed_starter: false })
+  routes['/api/cards/daily'] = () => Response.json({ credits: 5, daily_streak: 1 })
+  await render('profile')
+  const expectValues = () => {
+    expect(host.querySelector('.account-credits-value')?.textContent).toBe('12')
+    expect(host.querySelector('.account-table')).not.toBeNull()
+    expect(host.querySelector('.account-card-stats-grid')).not.toBeNull()
+  }
+  const starter = () => host.querySelector<HTMLButtonElement>('.starter')!
+  expect(starter().disabled).toBe(false)
+
+  hold(creditsPath)
+  hold('/api/cards/player-stats')
+  await click('.daily')
+  expectValues()
+  expect(starter().disabled).toBe(true)
+
+  routes[creditsPath] = () => new Response(null, { status: 503 })
+  routes['/api/cards/player-stats'] = routes[creditsPath]
+  await click('.daily')
+  expectValues()
+  expect(host.textContent).toMatch(/could not load credits/i)
+  expect(host.textContent).toMatch(/could not load card game stats/i)
+})
+
+it('offers no credit adjustment while the balances are read again', async () => {
+  await preview()
+  await click('.admin-user-row')
+  routes[grantsPath + '/bulk'] = () => Response.json({ affected: 2 })
+  const finish = hold(usersPath)
+  await click('.admin-bulk-preview button')
+  expect(host.querySelector('.admin-credit-form')).toBeNull()
+  expect(host.querySelector('.admin-user-row')).toBeNull()
+  await finish({ users: [{ id: 'A', username: 'Alice', credits: 110, roles: [] }] })
+  expect(host.querySelector('.admin-credit-form-current')?.textContent).toContain('110')
+})
+
 it('does not silently convert an incomplete credit history to no activity', async () => {
   routes[creditsPath] = () => Response.json({ credits: 5, is_unlimited: false })
   await render('profile')

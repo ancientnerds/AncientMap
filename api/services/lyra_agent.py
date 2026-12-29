@@ -27,6 +27,7 @@ from langchain_core.messages import (
     SystemMessage,
     ToolMessage,
 )
+from langchain_core.tools import BaseTool
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
@@ -67,6 +68,7 @@ from api.services.lyra_tools import (
 )
 from pipeline.database import get_session
 from pipeline.lyra.config import get_max_tokens
+from pipeline.lyra.text_sentences import sentence_span
 from pipeline.lyra.theo_publishing import YOUTUBE_ID_RE
 
 logger = logging.getLogger(__name__)
@@ -631,6 +633,51 @@ def _parse_structured_output(
     return cleaned, structured, False
 
 
+# A sentence of nothing but these words only points to its video ("Watch [▶ ...] for more.").
+# Any other word can carry a fact, so that sentence stays and loses only the link.
+_VIDEO_POINTER_WORDS = frozenset(
+    "a about also an and at by can check clip closer coverage deeper details discussion documentary "
+    "explore for from full further great here if in introduction is it learn look more of on or out "
+    "overview quick s see short take the there this to tour video videos view visual want watch "
+    "with you youtube".split()
+)
+# Stands in for a link that goes, so that no channel name is read as the end of a sentence.
+_CUT = "\ufffc"
+# "[gone] and [▶ real]", then "[▶ real](...) and [gone]"
+_CUT_LIST_RE = re.compile(
+    rf"{_CUT}\s*(?:,\s*)?(?:and|or|&|,)\s+(?=\[▶|{_CUT})"
+    rf"|(?<=\))(?:\s*(?:,\s*)?(?:(?:and|or|&)\s+)?{_CUT})+"
+)
+# " (see [gone])", then a link behind its sentence ("It fell. [gone]."), then any other
+_CUT_RE = re.compile(
+    rf"\s*\(\s*(?:[Ss]ee\s+)?{_CUT}\s*\)"
+    rf"|(?<=[.!?])\s*{_CUT}[.!?]?"
+    rf"|\s*(?:\b[Ss]ee\s+)?{_CUT}"
+)
+
+
+def _remove_video_links(text: str, video_ids: set[str]) -> str:
+    """Take the links to these videos out, and the sentences and lines that held nothing else."""
+    ids = "|".join(re.escape(video_id) for video_id in video_ids)
+    text = re.sub(rf"\[▶[^\]]*\]\(lyra-video:(?:{ids}):\d+\)", _CUT, text)
+    lines = []
+    for line in text.split("\n"):
+        if _CUT not in line:
+            lines.append(line)
+            continue
+        while _CUT in line:
+            start, end = sentence_span(line, line.index(_CUT))
+            sentence = line[start:end]
+            if {word.lower() for word in re.findall(r"\w+", sentence)} <= _VIDEO_POINTER_WORDS:
+                line = line[:start] + line[end:].lstrip()
+            else:
+                sentence = _CUT_RE.sub("", _CUT_LIST_RE.sub("", sentence))
+                line = line[:start] + sentence + line[end:]
+        if not re.fullmatch(r"\s*(?:[-*]|\d+\.)?\s*", line):
+            lines.append(line.rstrip())
+    return "\n".join(lines)
+
+
 def _filter_hallucinated_videos(
     text: str,
     structured: dict,
@@ -657,22 +704,12 @@ def _filter_hallucinated_videos(
 
     structured["videos"] = kept
 
-    # Remove expanded video links AND surrounding connective text
-    for v in removed:
-        vid = v.get("video_id", "")
-        if not vid:
-            continue
-        vid_pat = rf"\[▶[^\]]*\]\(lyra-video:{re.escape(vid)}:\d+\)"
-        # Full sentences that only exist to reference the video:
-        #    "For a short documentary, [▶ ...]. " or "Watch [▶ ...] for more."
-        text = re.sub(rf"[^.!?\n]*{vid_pat}[^.!?\n]*[.!?]\s*", "", text)
-        # A link can also end a line or bullet without any punctuation.
-        text = re.sub(rf"(?:\b[Ss]ee\s+)?{vid_pat}", "", text)
+    invented = {v["video_id"] for v in removed if v.get("video_id")}
+    if invented:
+        text = _remove_video_links(text, invented)
     # Clean up leftover whitespace
     text = re.sub(r"  +", " ", text).strip()
     text = re.sub(r"\n\n\n+", "\n\n", text)
-    # Clean dangling list items (e.g. "- \n" left after removal)
-    text = re.sub(r"^-\s*$", "", text, flags=re.MULTILINE)
 
     logger.info(
         f"Filtered {len(removed)} hallucinated video(s): {[v.get('video_id') for v in removed]}"
@@ -1355,6 +1392,43 @@ def _build_messages(
 # ---------------------------------------------------------------------------
 
 
+def _tool_arguments(raw: str, tool: BaseTool | None) -> tuple[dict[str, Any], str | None]:
+    """The arguments of a tool call and, if it must not run, what the model has to correct."""
+    try:
+        args = json.loads(raw)
+        if isinstance(args, str):  # Some backends serialize the object twice.
+            args = json.loads(args)
+    except ValueError:
+        args = None
+    if not isinstance(args, dict):
+        return {}, "Invalid tool arguments: send one JSON object. The tool did not run."
+    unknown = sorted(args.keys() - tool.args.keys()) if tool else []
+    if tool and unknown:
+        return args, (
+            f"Invalid tool arguments: {tool.name} has no {', '.join(unknown)}. "
+            f"It accepts {', '.join(tool.args) or 'no arguments'}. The tool did not run."
+        )
+    return args, None
+
+
+def _without_tool_turns(messages: list) -> list:
+    """The conversation for a call that offers no tools.
+
+    A tool that answered leads to the synthesis instead, so the results left here are errors.
+    They stay as a note: the answer must not read as if nothing had been found.
+    """
+    errors = [f"- {m.content}" for m in messages if isinstance(m, ToolMessage)]
+    kept = [
+        m
+        for m in messages
+        if not isinstance(m, ToolMessage) and not (isinstance(m, AIMessage) and m.tool_calls)
+    ]
+    if errors:
+        note = "\n".join(["<tool_errors>", "(No tool returned data.)", *errors, "</tool_errors>"])
+        kept.append(HumanMessage(content=note))
+    return kept
+
+
 async def run_agent_stream(
     message: str,
     images: list[dict] | None = None,
@@ -1913,7 +1987,7 @@ async def run_agent_stream(
                 # model can't skip them in favor of web_search again.
                 _pass_web = web_search and _round == 0
                 result = await backend_impl.generate(
-                    messages,
+                    messages if _offer_tools else _without_tool_turns(messages),
                     tools=TOOLS if (_offer_tools and not _ws_only) else None,
                     response_format=_p1_rformat,
                     max_tokens=16384,
@@ -2161,20 +2235,16 @@ async def run_agent_stream(
         # is never a request to search with the tool's defaults.
         tool_map = {t.name: t for t in TOOLS}
         parsed_tool_calls: list[dict[str, Any]] = []
+        refused_calls: dict[str, str] = {}
         for tc in tool_calls:
             if not tc.get("id") or not tc.get("name"):
                 continue
             name = str(tc["name"])
-            try:
-                args = json.loads(str(tc["args"]))
-                if isinstance(args, str):  # Some backends serialize the object twice.
-                    args = json.loads(args)
-                if not isinstance(args, dict) or (
-                    name in tool_map and args.keys() - tool_map[name].args.keys()
-                ):
-                    raise ValueError("Invalid tool arguments")
-            except ValueError:
+            call_id = str(tc["id"])
+            args, problem = _tool_arguments(str(tc["args"]), tool_map.get(name))
+            if problem:
                 logger.warning("Invalid tool arguments for %s", name)
+                refused_calls[call_id] = problem
                 yield {
                     "type": "pipeline",
                     "stage": "tool_call",
@@ -2182,14 +2252,16 @@ async def run_agent_stream(
                     "duration_ms": 0,
                     "meta": {"tool": name, "error": "Invalid tool arguments"},
                 }
-                continue
-            parsed_tool_calls.append({"id": str(tc["id"]), "name": name, "args": args})
+            parsed_tool_calls.append({"id": call_id, "name": name, "args": args})
         if parsed_tool_calls:
             messages.append(AIMessage(content=collected_content, tool_calls=parsed_tool_calls))
 
         # Execute each tool using already-parsed args
         news_before = len(all_news)
         for tc in parsed_tool_calls:
+            if tc["id"] in refused_calls:
+                messages.append(ToolMessage(content=refused_calls[tc["id"]], tool_call_id=tc["id"]))
+                continue
             tool_fn = tool_map.get(str(tc["name"]))
             if not tool_fn:
                 messages.append(

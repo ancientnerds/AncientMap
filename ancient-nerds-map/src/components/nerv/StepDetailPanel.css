@@ -57,6 +57,7 @@
   padding: 2px 8px;
   border-radius: 0;
 }
+.sdp-badge-run,
 .sdp-badge-done { background: var(--nerv-g); color: #000; }
 .sdp-badge-fail { background: var(--nerv-o); color: #000; }
 .sdp-badge-skip { background: var(--nerv-c); color: #000; }

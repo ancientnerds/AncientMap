@@ -12,6 +12,8 @@ from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
+from pipeline.utils.db_errors import without_parameters
+
 logger = logging.getLogger(__name__)
 
 # Minimum wall-time between DB progress flushes triggered from inside
@@ -197,7 +199,8 @@ class EventBus:
             try:
                 await handler(event)
             except Exception as exc:
-                logger.exception("Handler failed for %s", event_type.__name__)
+                error = without_parameters(exc)
+                logger.error("Handler failed for %s", event_type.__name__, exc_info=error)
                 if self._state is not None:
                     # Quota deaths must be distinguishable from real failures:
                     # the worker routes quota_exhausted runs to 'deferred'
@@ -218,7 +221,7 @@ class EventBus:
                     # loop, which only checks state.error — otherwise
                     # done_event.wait() blocks until the 12h hard timeout.
                     if not getattr(self._state, "error", None):
-                        self._state.error = f"Handler failed on {event_type.__name__}: {exc!r}"
+                        self._state.error = f"Handler failed on {event_type.__name__}: {error!r}"
 
         # Piggyback a DB progress flush on event emissions. The
         # orchestrator's own deadline-loop flush sits dormant during

@@ -602,6 +602,23 @@ def _check_site_foreign_keys(session) -> None:
         )
 
 
+def _file_pattern(config: dict) -> str:
+    return config.get("file_pattern", "*.json")
+
+
+def _switched_off_sources() -> dict[str, str]:
+    """Every source whose ingester is switched off, with the reason. Nothing downloads its file."""
+    # Imported here: only a full load needs the ingesters and their packages.
+    from pipeline import ingesters
+
+    exported = [getattr(ingesters, name) for name in ingesters.__all__]
+    return {
+        cls.source_id: cls.unavailable_reason
+        for cls in exported
+        if issubclass(cls, ingesters.BaseIngester) and not cls.available
+    }
+
+
 class UnifiedLoader:
     """Loads all raw data sources into the unified_sites table."""
 
@@ -616,7 +633,18 @@ class UnifiedLoader:
         """Load all ingestable sources or a specific unprotected source."""
         self.stats.clear()
         if source_filter is None:
-            sources_to_load = [s for s in SOURCE_CONFIG if s not in PROTECTED_SOURCES]
+            switched_off = _switched_off_sources()
+            sources_to_load = []
+            for source_id, config in SOURCE_CONFIG.items():
+                if source_id in PROTECTED_SOURCES:
+                    continue
+                if source_id in switched_off and self._raw_file(source_id, config) is None:
+                    logger.warning(
+                        f"Left out, stored records stay: {source_id} is switched off and has no "
+                        f"raw file ({switched_off[source_id]})"
+                    )
+                    continue
+                sources_to_load.append(source_id)
         elif source_filter in PROTECTED_SOURCES:
             raise ValueError(f"Cannot reload protected source: {source_filter}")
         elif source_filter not in SOURCE_CONFIG:
@@ -745,15 +773,19 @@ class UnifiedLoader:
             )
             session.execute(stmt)
 
+    def _raw_file(self, source_id: str, config: dict) -> Path | None:
+        """The downloaded file of a source."""
+        files = (self.raw_dir / source_id).glob(_file_pattern(config))
+        return next((path for path in files if path.is_file()), None)
+
     def _source_input(
         self, source_id: str, config: dict
     ) -> tuple[Path, Callable[[Path, str, dict], Iterator[dict]]]:
         """Resolve the input file and parser before deleting any stored records."""
-        source_dir = self.raw_dir / source_id
-        pattern = config.get("file_pattern", "*.json")
-        data_file = next((path for path in source_dir.glob(pattern) if path.is_file()), None)
+        data_file = self._raw_file(source_id, config)
         if data_file is None:
-            raise FileNotFoundError(f"No files matching {pattern} in {source_dir}")
+            source_dir = self.raw_dir / source_id
+            raise FileNotFoundError(f"No files matching {_file_pattern(config)} in {source_dir}")
         if data_file.stat().st_size == 0:
             raise ValueError(f"Empty source file: {data_file}")
         format_type = config.get("format", "json_sites")
@@ -767,8 +799,14 @@ class UnifiedLoader:
         data_file, parser = self._source_input(source_id, config)
         logger.info(f"Reading {data_file}")
 
-        # Respect the connection's timeout. A blocked delete, parser error or
+        # Deleting a large source takes longer than the connection's statement limit: every row
+        # is checked against each foreign key onto unified_sites. Until the commit that limit
+        # bounds only the wait for another session's lock. A blocked delete, parser error or
         # failed metadata update rolls back the entire replacement.
+        session.execute(
+            text("SELECT set_config('lock_timeout', current_setting('statement_timeout'), true)")
+        )
+        session.execute(text("SET LOCAL statement_timeout = 0"))
         session.execute(
             text(
                 "UPDATE unified_sites SET parent_site_id = NULL WHERE source_id = :sid AND parent_site_id IS NOT NULL"

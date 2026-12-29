@@ -1,13 +1,16 @@
 """An unavailable wiki must not overwrite previously selected summaries."""
 
 import json
+from types import SimpleNamespace
 from unittest.mock import Mock
+from urllib.parse import unquote
 
 import httpx
 import pytest
 
 from scripts import enrich_wiki_select as wiki
 
+RealClient = httpx.Client  # The fixtures replace httpx.Client, which the script opens.
 INFO = {"query": {"pages": {"1": {"length": 3200}}}}
 
 
@@ -20,11 +23,12 @@ def selection(tmp_path, monkeypatch):
     responses = []
 
     def respond(request):
-        item = responses.pop(0)
+        # The last reply stays: a wiki that is down is down for the next attempt too.
+        item = responses.pop(0) if len(responses) > 1 else responses[0]
         if isinstance(item, Exception):
             raise item
-        status, data = item
-        return httpx.Response(status, json=data)
+        status, data, *headers = item
+        return httpx.Response(status, json=data, headers=dict(*headers))
 
     client = httpx.Client(transport=httpx.MockTransport(respond))
     monkeypatch.setattr(wiki, "OUTPUT_DIR", tmp_path)
@@ -103,3 +107,80 @@ def test_real_summary_writes_the_existing_output_format(selection):
         "by_language": {"en": 1},
     }
     assert client.is_closed
+
+
+@pytest.fixture
+def wave(selection, monkeypatch):
+    """Three sites. `faults` holds what a page answers before it answers properly."""
+    target, _, _ = selection
+    job = SimpleNamespace(target=target, faults={}, asked=[])
+    job.links = {f"site{n}": {"en": f"Page {n}"} for n in (1, 2, 3)}
+
+    def respond(request):
+        title = request.url.params.get("titles")
+        info = title is not None
+        title = title or unquote(request.url.path.rsplit("/", 1)[1]).replace("_", " ")
+        job.asked.append(title)
+        if job.faults.get(title):
+            fault = job.faults[title].pop(0)
+            if isinstance(fault, Exception):
+                raise fault
+            return fault
+        return httpx.Response(200, json=INFO if info else {"extract": f"About {title}."})
+
+    def start():
+        claims = {"claims": {site: {"sitelinks": links} for site, links in job.links.items()}}
+        target.with_name("enrichment_claims.json").write_text(json.dumps(claims), encoding="utf-8")
+        client = RealClient(transport=httpx.MockTransport(respond))
+        monkeypatch.setattr(wiki.httpx, "Client", Mock(return_value=client))
+        job.asked.clear()
+        wiki.main()
+        return json.loads(target.read_text(encoding="utf-8"))["articles"]
+
+    job.start = start
+    return job
+
+
+@pytest.mark.parametrize(
+    "fault", [httpx.Response(429), httpx.Response(503), httpx.ReadTimeout("timeout")]
+)
+def test_one_short_fault_costs_neither_the_run_nor_the_site(wave, fault):
+    wave.faults["Page 3"] = [fault]
+    assert set(wave.start()) == {"site1", "site2", "site3"}
+
+
+def test_a_throttled_request_waits_as_long_as_wikipedia_asks(wave):
+    wave.faults["Page 2"] = [httpx.Response(429, headers={"Retry-After": "77"})]
+    wave.start()
+    assert 77 in [call.args[0] for call in wiki.time.sleep.call_args_list]
+
+
+def test_a_page_that_does_not_exist_is_not_asked_again(wave):
+    wave.faults["Page 1"] = [httpx.Response(404)]
+    with pytest.raises(httpx.HTTPStatusError):
+        wave.start()
+    assert wave.asked == ["Page 1"]
+
+
+def test_a_stopped_run_keeps_its_selection_and_the_next_start_goes_on(wave):
+    wave.faults["Page 3"] = [httpx.Response(429)] * 20
+    with pytest.raises(httpx.HTTPStatusError):
+        wave.start()
+    # The result file holds only complete selections: the import reads it without asking.
+    assert wave.target.read_text(encoding="utf-8") == "original"
+    wave.faults.clear()
+    assert set(wave.start()) == {"site1", "site2", "site3"}
+    assert set(wave.asked) == {"Page 3"}
+    # A finished run starts the next one from zero.
+    wave.start()
+    assert set(wave.asked) == {"Page 1", "Page 2", "Page 3"}
+
+
+def test_a_site_with_another_article_is_asked_again_after_a_stop(wave):
+    wave.faults["Page 3"] = [httpx.Response(503)] * 20
+    with pytest.raises(httpx.HTTPStatusError):
+        wave.start()
+    wave.faults.clear()
+    wave.links["site1"] = {"en": "Page 9"}
+    assert wave.start()["site1"]["title"] == "Page 9"
+    assert set(wave.asked) == {"Page 9", "Page 3"}

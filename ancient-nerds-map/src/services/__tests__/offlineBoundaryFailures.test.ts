@@ -120,6 +120,42 @@ describe('downloaded boundaries', () => {
     expect(OfflineStorage.addDownloadedLayer).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['a missing file', async () => new Response(null, { status: 503 })],
+    ['a lost connection', async () => { throw new TypeError('Failed to fetch') }],
+  ])('fetches only the missing sea level again after %s', async (_, failure) => {
+    const last = '/data/sea-levels/6m/contour_50m.json'
+    const layer = VectorLayerCache.getLayerInfo('paleoshorelines')!
+    const reachable = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation(async url => url === last ? failure() : reachable(url))
+    await expect(VectorLayerCache.downloadLayer('paleoshorelines')).rejects.toThrow()
+    expect(stored.size).toBe(layer.fileCount - 1)
+    expect(OfflineStorage.addDownloadedLayer).not.toHaveBeenCalled()
+
+    vi.mocked(fetch).mockClear().mockImplementation(reachable)
+    const progress = vi.fn()
+    await VectorLayerCache.downloadLayer('paleoshorelines', progress)
+    expect(vi.mocked(fetch).mock.calls).toEqual([[last]])
+    expect(stored.size).toBe(layer.fileCount)
+    expect(OfflineStorage.addDownloadedLayer).toHaveBeenCalledWith('paleoshorelines')
+    // The bar covers what is left to fetch, not the files an earlier attempt stored.
+    const share = layer.estimatedSize / layer.fileCount
+    expect(progress.mock.calls).toEqual([[share, share]])
+  })
+
+  it('only treats older paleoshorelines as complete with every sea level', async () => {
+    const state = {
+      sources: {}, basemapQualities: [], basemapQuality: 'none' as const, layers: ['paleoshorelines'], empires: [], lastUpdated: '',
+    }
+    expect(await VectorLayerCache.getCachedLayers(state)).toEqual([])
+    await VectorLayerCache.downloadLayer('paleoshorelines')
+    expect(await VectorLayerCache.getCachedLayers(state)).toEqual(['paleoshorelines'])
+    stored.delete(contour)
+    expect(await VectorLayerCache.getCachedLayers(state)).toEqual([])
+    await VectorLayerCache.downloadLayer('paleoshorelines')
+    expect(await VectorLayerCache.getCachedLayers(state)).toEqual(['paleoshorelines'])
+  })
+
   it('downloads the advertised sea levels and stores the URLs the globe loads', async () => {
     await VectorLayerCache.downloadLayer('paleoshorelines')
     expect(stored.has(contour)).toBe(true)

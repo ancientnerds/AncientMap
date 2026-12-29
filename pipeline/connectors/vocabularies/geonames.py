@@ -10,6 +10,8 @@ Priority: P1
 API: https://www.geonames.org/export/web-services.html
 """
 
+import os
+
 from loguru import logger
 
 from pipeline.connectors.base import BaseConnector
@@ -40,8 +42,7 @@ class GeoNamesConnector(BaseConnector):
 
     def __init__(self, api_key: str | None = None, **kwargs):
         """Initialize with API key (GeoNames username)."""
-        # GeoNames accepts a public demo username with a restricted quota.
-        super().__init__(api_key=api_key or "demo", **kwargs)
+        super().__init__(api_key=api_key or os.getenv("GEONAMES_USERNAME"), **kwargs)
         self.rest = RestProtocol(base_url=self.base_url, rate_limit=self.rate_limit)
         self.username = self.api_key
 

@@ -27,7 +27,7 @@ import { BarChart, type BarChartProps, checkBarChart } from './BarChart'
 import { ClaimBoard, type ClaimBoardProps } from './ClaimBoard'
 import { Diagram, type DiagramProps, checkDiagram } from './Diagram'
 import { EvidenceCard, type EvidenceCardProps, checkEvidenceCard } from './EvidenceCard'
-import { GlobeShot, type GlobeShotProps, checkGlobeShot, globePins } from './GlobeShot'
+import { GlobeShot, type GlobeShotProps, checkGlobeShot, globePinIds } from './GlobeShot'
 import { ListCard, type ListCardProps } from './ListCard'
 import { MapboxFlyover, checkMapboxFlyover } from './MapboxFlyover'
 import { MapboxTopdown, type MapboxTopdownProps, checkMapboxTopdown, pinsOf } from './MapboxTopdown'
@@ -75,7 +75,7 @@ export const BLOCKS: Record<string, BlockDef> = {
   PhotoPlate: block(PhotoPlate, { check: checkPhotoPlate, cues: { show: markers, hide: markers, highlight: markers }, images: (p) => [p.image.src] }),
   MapboxTopdown: block(MapboxTopdown, { check: checkMapboxTopdown, cues: { show: pins, highlight: pins } }),
   PlatformClip: block(PlatformClip, { check: checkPlatformClip }),
-  GlobeShot: block(GlobeShot, { check: checkGlobeShot, cues: { show: (p: GlobeShotProps) => globePins(p.clip).map((pin) => pin.id) } }),
+  GlobeShot: block(GlobeShot, { check: checkGlobeShot, cues: { show: (p: GlobeShotProps) => globePinIds(p.clip) } }),
   MapboxFlyover: block(MapboxFlyover, { check: checkMapboxFlyover }),
   SourceViewer: block(SourceViewer, { check: checkSourceViewer, cues: { highlight: (p: SourceViewerProps) => evidence(p) } }),
   EvidenceCard: block(EvidenceCard, { check: checkEvidenceCard, cues: { highlight: (p: EvidenceCardProps) => evidence(p), stamp: (p: EvidenceCardProps) => evidence(p) } }),

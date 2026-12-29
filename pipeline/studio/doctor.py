@@ -26,10 +26,11 @@ import importlib.util
 import os
 import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from pipeline.studio import config, remote, sites
+from pipeline.studio import config, mcode, remote, sites
 from pipeline.studio.blocks import load_registry
 from pipeline.studio.errors import StudioError
 from pipeline.studio.render import FONTS_DIR, VIDEO_DIR
@@ -65,18 +66,35 @@ def _registry() -> Probe:
 
 
 def run_probe(name: str, command: list[str]) -> subprocess.CompletedProcess[str]:
-    """Only a successful process can confirm the result of a setup probe."""
-    try:
-        proc = subprocess.run(command, capture_output=True, text=True, timeout=PROBE_TIMEOUT_S)
-    except subprocess.TimeoutExpired as exc:
-        raise StudioError(f"{name} gave no answer within {PROBE_TIMEOUT_S} s") from exc
-    except OSError as exc:
-        raise StudioError(f"{name} could not run: {exc}") from exc
-    if proc.returncode:
+    """Only a successful process can confirm the result of a setup probe.
+
+    The bound holds the way it does in `mcode.exec`: output on files, and the whole tree goes at
+    the end of it. The installed CLI is a batch wrapper, and the node child it starts would
+    outlive it and hold a pipe open.
+    """
+    with (
+        tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as out,
+        tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as err,
+    ):
+        try:
+            proc = subprocess.Popen(command, stdout=out, stderr=err, **mcode._POPEN_KWARGS)
+        except OSError as exc:
+            raise StudioError(f"{name} could not run: {exc}") from exc
+        try:
+            returncode = proc.wait(timeout=PROBE_TIMEOUT_S)
+        except subprocess.TimeoutExpired as exc:
+            raise StudioError(f"{name} gave no answer within {PROBE_TIMEOUT_S} s") from exc
+        finally:
+            if proc.poll() is None:  # the bound, or a Ctrl-C the run's own group does not get
+                mcode._kill_tree(proc)
+        out.seek(0)
+        err.seek(0)
+        done = subprocess.CompletedProcess(command, returncode, out.read(), err.read())
+    if done.returncode:
         raise StudioError(
-            f"{name} failed (exit {proc.returncode}) {proc.stderr.strip()[-200:]}".strip()
+            f"{name} failed (exit {done.returncode}) {done.stderr.strip()[-200:]}".strip()
         )
-    return proc
+    return done
 
 
 def _ssh() -> Probe:

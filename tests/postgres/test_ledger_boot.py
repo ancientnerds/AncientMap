@@ -10,6 +10,10 @@ from tests.pipeline.test_boot_ddl import _boot_lyra, _lyra_bare
 
 pytestmark = pytest.mark.integration
 MIGRATION = Path(__file__).resolve().parents[2] / "migrations/0033_repeatable_credit_grants.sql"
+OBSOLETE_INDEX = (
+    "CREATE UNIQUE INDEX uq_credit_grants_one_time ON credit_grants (user_id,reason) "
+    "WHERE grant_period IS NULL"
+)
 
 
 def _boot_credit_sql(conn, catalog):
@@ -88,10 +92,7 @@ def test_upgrade_removes_only_the_obsolete_blanket_index(pg_engine):
             "ALTER TABLE credit_grants ADD CONSTRAINT uq_credit_grants_user_reason_period "
             "UNIQUE(user_id,reason,grant_period)"
         )
-        conn.exec_driver_sql(
-            "CREATE UNIQUE INDEX uq_credit_grants_one_time ON credit_grants (user_id,reason) "
-            "WHERE grant_period IS NULL"
-        )
+        conn.exec_driver_sql(OBSOLETE_INDEX)
         purchase = (
             "INSERT INTO credit_grants (user_id,reason,amount) VALUES (1,'card_pack_common',-20)"
         )
@@ -109,3 +110,19 @@ def test_upgrade_removes_only_the_obsolete_blanket_index(pg_engine):
             conn.begin_nested(),
         ):
             conn.exec_driver_sql(grant)
+
+
+def test_a_start_of_the_old_lyra_after_the_migration_does_not_block_later_purchases(pg_engine):
+    # The deploy applies 0033 while the old Lyra still serves. When that container restarts, its
+    # boot creates the index again, and a migration never runs twice.
+    with pg_engine.begin() as conn:
+        _credit_table(conn)
+        conn.exec_driver_sql(MIGRATION.read_text(encoding="utf-8"))
+        conn.exec_driver_sql(OBSOLETE_INDEX)
+        catalog = _lyra_bare()
+        catalog.indexes["uq_credit_grants_one_time"] = "credit_grants"
+        _boot_credit_sql(conn, _boot_credit_sql(conn, catalog))
+        for _ in range(2):
+            conn.exec_driver_sql(
+                "INSERT INTO credit_grants (user_id,reason,amount) VALUES (1,'card_pack_common',-20)"
+            )

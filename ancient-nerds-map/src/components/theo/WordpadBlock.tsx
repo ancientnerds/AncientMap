@@ -119,12 +119,14 @@ interface WordpadBlockProps {
 }
 
 /**
- * Shared PATCH helper hook. Returns `{patch, saving, error, clearError}`.
+ * Shared PATCH helper hook. Returns `{patch, saving, error, clearError, edits}`;
+ * `edits` counts the stored edits.
  */
 function usePatch(block: Block, version: number, requestId: string, onResponse: (r: BlockListResponse) => void) {
   const { token } = useAuth()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [edits, setEdits] = useState(0)
 
   const patch = useCallback(
     async (state: DecisionState, content?: string) => {
@@ -151,6 +153,7 @@ function usePatch(block: Block, version: number, requestId: string, onResponse: 
         }
         const data: BlockListResponse = await resp.json()
         onResponse(data)
+        if (state === 'edited') setEdits(n => n + 1)
       } catch (e) {
         setError(e instanceof Error ? e.message : 'save failed')
       } finally {
@@ -161,7 +164,7 @@ function usePatch(block: Block, version: number, requestId: string, onResponse: 
   )
 
   const clearError = useCallback(() => setError(null), [])
-  return { patch, saving, error, clearError }
+  return { patch, saving, error, clearError, edits }
 }
 
 /** Tell the editor about unsaved work, until it is stored or the block is gone. */
@@ -199,7 +202,7 @@ function TextBlock({
   locked = false,
   onUnsavedWork,
 }: WordpadBlockProps) {
-  const { patch, saving, error, clearError } = usePatch(block, version, requestId, onResponse)
+  const { patch, saving, error, clearError, edits } = usePatch(block, version, requestId, onResponse)
   const [dirty, setDirty] = useState(false)
   useUnsavedWork(block.block_id, saving ? 'saving' : error ? 'failed' : dirty ? 'edited' : null, onUnsavedWork)
 
@@ -236,12 +239,16 @@ function TextBlock({
         }
       },
     },
-    [block.block_id],
+    // The id is a hash of the text: changed text arrives as a new block. An edit can
+    // also leave the stored text as it was (citations are renumbered). A new editor
+    // then shows what is stored.
+    [block.block_id, edits],
   )
 
-  // The id is a hash of the text: changed text arrives as a new block and editor.
   useEffect(() => {
-    if (editor) loadedHtmlRef.current = editor.getHTML()
+    if (!editor) return
+    loadedHtmlRef.current = editor.getHTML()
+    setDirty(false)
   }, [editor])
 
   // The answer to a save replaces the block list. Text typed meanwhile, here or

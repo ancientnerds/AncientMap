@@ -69,12 +69,29 @@ def ssh_run(cmd: str, timeout: int = 60) -> str:
     return out.stdout
 
 
+class StatusUnavailable(Exception):
+    """The API answered without the status. The next poll may get it."""
+
+
+class StatusRefused(Exception):
+    """The API will not answer this request on the next poll either."""
+
+
 def fetch_status() -> dict:
+    # curl exits 0 for every HTTP answer, so it prints the code behind the body.
     cmd = (
-        f'curl -s -H "Authorization: Bearer {TOKEN}" '
+        f"curl -s -w '\\n%{{http_code}}' -H \"Authorization: Bearer {TOKEN}\" "
         f"http://localhost:8000/api/theo/research/{REQUEST_ID}"
     )
-    return json.loads(ssh_run(cmd))
+    body, _, code = ssh_run(cmd).rpartition("\n")
+    if code.startswith("4") and code != "429":
+        raise StatusRefused(f"HTTP {code}")
+    if code != "200":
+        raise StatusUnavailable(f"HTTP {code}")
+    try:
+        return json.loads(body)
+    except ValueError:
+        raise StatusUnavailable("the reply is not JSON") from None
 
 
 def fetch_recent_logs(since: str = "2m") -> str:
@@ -154,9 +171,13 @@ def main() -> int:
     while True:
         try:
             data = fetch_status()
-        except (OSError, subprocess.SubprocessError) as exc:
+        except StatusRefused as exc:
+            write_progress(f"status request refused: {exc}")
+            return 1
+        except (OSError, subprocess.SubprocessError, StatusUnavailable) as exc:
             # A subprocess exception includes the full authenticated command.
-            write_progress(f"status fetch error: {type(exc).__name__}")
+            cause = exc if isinstance(exc, StatusUnavailable) else type(exc).__name__
+            write_progress(f"status fetch error: {cause}")
             time.sleep(30)
             continue
 

@@ -1,5 +1,6 @@
 """A broken provider response must not become negative evidence about a place."""
 
+import urllib.parse
 from types import SimpleNamespace
 
 import pytest
@@ -23,6 +24,64 @@ def test_incomplete_title_batch_is_not_a_set_of_missing_articles(monkeypatch, re
     )
     with pytest.raises(RuntimeError, match="Wikipedia"):
         wiki.resolve_titles(["Ur", "Uruk"])
+
+
+NFD = "Chupi\u0301cuaro"  # decomposed, as a story can spell it
+NFC = "Chup\u00edcuaro"  # composed, the only form MediaWiki names a page in
+
+
+@pytest.mark.parametrize(
+    "normalized",
+    [[{"fromencoded": True, "from": urllib.parse.quote(NFD), "to": NFC}], []],
+)
+@pytest.mark.parametrize("missing", [False, True])
+def test_a_decomposed_title_is_found_under_its_composed_page(normalized, missing):
+    page = {"title": NFC, "missing": True} if missing else {"title": NFC}
+    query = {"normalized": normalized, "pages": [page]}
+    result = wiki._parse_query([NFD], query)[NFD]
+    assert (result.input_title, result.exists) == (NFD, not missing)
+
+
+def test_a_decomposed_title_still_follows_title_normalization_and_redirects():
+    title = NFD.lower() + "_culture"
+    composed = NFC.lower() + "_culture"
+    query = {
+        "normalized": [
+            {"fromencoded": True, "from": urllib.parse.quote(title), "to": composed},
+            {"fromencoded": False, "from": composed, "to": f"{NFC} culture"},
+        ],
+        "redirects": [{"from": f"{NFC} culture", "to": NFC}],
+        "pages": [{"title": NFC, "pageprops": {"wikibase_item": "Q1"}}],
+    }
+    result = wiki._parse_query([title], query)[title]
+    assert (result.canonical_title, result.qid, result.redirected) == (NFC, "Q1", True)
+
+
+@pytest.mark.parametrize(
+    ("title", "query"),
+    [
+        ("fr:Ur", {"interwiki": [{"title": "fr:Ur", "iw": "fr"}]}),
+        (
+            "FR:Ur",
+            {
+                "normalized": [{"fromencoded": False, "from": "FR:Ur", "to": "fr:Ur"}],
+                "interwiki": [{"title": "fr:Ur", "iw": "fr"}],
+            },
+        ),
+        # The request joins its titles with this character.
+        ("Ur | Tell", {"pages": [{"title": "Tell", "missing": True}]}),
+        # MediaWiki reads the control character as U+FFFD and refuses that title.
+        ("Ur\x08", {"pages": [{"title": "Ur\ufffd", "invalid": True}]}),
+    ],
+)
+def test_a_name_no_page_can_carry_does_not_stop_the_batch(monkeypatch, title, query):
+    query = {**query, "pages": [*query.get("pages", []), {"title": "Ur"}]}
+    monkeypatch.setattr(
+        wiki, "fetch_with_retry", lambda *a, **k: SimpleNamespace(json=lambda: {"query": query})
+    )
+    result = wiki.resolve_titles([title, "Ur"])
+    assert not result[title].exists
+    assert result["Ur"].exists
 
 
 def _entity_response(monkeypatch, entities):

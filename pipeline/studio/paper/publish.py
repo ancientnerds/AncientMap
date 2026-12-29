@@ -51,7 +51,12 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from pipeline.lyra.theo_citations import validate_paper_artifact
-from pipeline.lyra.theo_publishing import EVIDENCE_ID_RE, YOUTUBE_ID_RE, poster_web_path
+from pipeline.lyra.theo_publishing import (
+    EVIDENCE_ID_RE,
+    YOUTUBE_ID_RE,
+    check_writer,
+    poster_web_path,
+)
 from pipeline.studio import config, remote
 from pipeline.studio.errors import StudioError
 from pipeline.studio.paper.bundle import WRITER, build_bundle, require_fresh_check, upload_names
@@ -207,10 +212,15 @@ def _fresh_bundle(ws: PaperWorkspace) -> tuple[bytes, dict[str, Any]]:
     raw = ws.require(ws.bundle, f"run `python -m pipeline.studio paper bundle {ws.request_id}`")
     payload = raw.read_bytes()
     bundle = json.loads(payload)
+    issues = check_writer(bundle.get("writer"))
+    if issues:
+        raise StudioError(f"bundle.json is stale: {issues}. Run paper bundle again.")
     # The markdown alone cannot identify the target, quotes or card. Compare the
     # checked bundle, but keep the exact saved bytes for the publication journal.
+    # The session that wrote the paper stays the bundle's own: the studio's model may have
+    # changed since, and a new bundle would name one that never wrote this text.
     try:
-        current = build_bundle(ws)
+        current = build_bundle(ws, written_by=bundle["writer"])
     except StudioError as exc:
         raise StudioError(f"bundle.json is stale: {exc}") from exc
     if bundle != current:

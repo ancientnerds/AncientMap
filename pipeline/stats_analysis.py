@@ -37,6 +37,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+from loguru import logger
+
 from pipeline.visitor_class import HUMAN_CLASSES, cluster_ids, machine_marks, session_class
 
 #: Events only a visitor can raise. A session with one of them and a page view
@@ -210,7 +212,9 @@ class Session:
     #: "search" is both an event name and the type of /search.html.
     page_steps: list[str] = field(default_factory=list)
     events: Counter[str] = field(default_factory=Counter)
-    depth: int = 0  # deepest scroll_depth seen, percent
+    #: Deepest scroll_depth seen, percent. None when one of them came without
+    #: its depth: the visitor scrolled, how far is not known.
+    depth: int | None = 0
     #: Time of the session's last event. The flag row slices one fetch into
     #: four windows with it — "in the last five minutes" is about the last
     #: sign of life, not about when the visitor arrived.
@@ -312,7 +316,7 @@ def human_ids(sessions: list[Session]) -> list[str]:
 
 
 def _scroll_depth(data: dict[str, Any]) -> int:
-    """Every scroll event carries the depth crossed, including the first one."""
+    """The depth crossed. boot.ts sends it with every scroll event, including the first one."""
     return int(float(data["depth"]))
 
 
@@ -326,6 +330,7 @@ def sessions_from_rows(
     None computes them over these same rows.
     """
     by_id: dict[str, Session] = {}
+    unknown_depths = 0
     for r in rows:
         s = by_id.get(r["session_id"])
         if s is None:
@@ -367,9 +372,17 @@ def sessions_from_rows(
             if name in LANDING_OPEN_EVENTS and data.get("method") == AUTO_OPEN_METHOD:
                 s.auto_opens += 1
             if name == "scroll_depth":
-                s.depth = max(s.depth, _scroll_depth(data))
+                # The tracker endpoint is public. An event without its depth
+                # costs this session its depth, not every panel its figures.
+                if data.get("depth") in (None, ""):
+                    s.depth = None
+                    unknown_depths += 1
+                elif s.depth is not None:
+                    s.depth = max(s.depth, _scroll_depth(data))
             if name in JOURNEY_EVENTS:
                 s.steps.append(name)
+    if unknown_depths:
+        logger.warning(f"{unknown_depths} scroll_depth event(s) without a depth")
     for i in cluster_ids(rows):
         by_id[i].cluster = True
     if marks is None:
@@ -630,7 +643,7 @@ def problems(
         if any(s.events[name] for name in ENGAGEMENTS):
             continue
         page = next((p for p in s.steps if p in SHALLOW_PAGES), None)
-        if page and s.pages == 1 and s.depth < SHALLOW_DEPTH:
+        if page and s.pages == 1 and s.depth is not None and s.depth < SHALLOW_DEPTH:
             bounces[page] += 1
             seen = last_bounce.get(page)
             if seen is None or (s.last_seen or s.started) > (seen.last_seen or seen.started):

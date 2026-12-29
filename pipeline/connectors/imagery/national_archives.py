@@ -44,6 +44,7 @@ class NationalArchivesConnector(BaseConnector):
     description = "Documents and images from the U.S. National Archives"
 
     content_types = [ContentType.PHOTO, ContentType.DOCUMENT]
+    photos_by_name = False
 
     base_url = "https://catalog.archives.gov/api/v2"
     website_url = "https://www.archives.gov"

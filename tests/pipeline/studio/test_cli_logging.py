@@ -79,7 +79,9 @@ def _europeana(status: int) -> EuropeanaConnector:
 
 
 def test_a_failed_europeana_search_does_not_log_the_key(loguru_lines):
-    assert asyncio.run(_europeana(500).search("baalbek")) == []
+    with pytest.raises(httpx.HTTPStatusError, match="500") as failure:
+        asyncio.run(_europeana(500).search("baalbek"))
+    assert KEY not in str(failure.value)
     failures = [m for m in loguru_lines if "Europeana search failed" in m]
     assert len(failures) == 1 and "500" in failures[0]
     assert KEY not in "".join(loguru_lines)

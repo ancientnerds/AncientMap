@@ -347,16 +347,18 @@ def test_osm_without_any_answer_preserves_previous_file(monkeypatch, osm, reply)
     assert raw.read_bytes() == b"previous"
 
 
-def test_osm_counts_a_query_that_every_endpoint_refused(monkeypatch, osm):
+def test_osm_query_that_every_endpoint_refused_preserves_previous_file(monkeypatch, osm):
+    ingester, raw = osm
+
     def respond(request):
         if b"castle" in request.content:
             return httpx.Response(200, json=TIMED_OUT)
         return httpx.Response(200, json={"elements": [{"type": "node", "id": 1}]})
 
     _serve(monkeypatch, respond)
-    data = _saved(osm[0].fetch())
-    assert [e["id"] for e in data["elements"]] == [1]
-    assert data["metadata"]["failed_queries"] == 1
+    with pytest.raises(RuntimeError, match="1 requests failed, first: castle/here"):
+        ingester.fetch()
+    assert raw.read_bytes() == b"previous"
 
 
 def test_osm_asks_the_next_endpoint_after_a_timeout(monkeypatch, osm):
@@ -368,7 +370,6 @@ def test_osm_asks_the_next_endpoint_after_a_timeout(monkeypatch, osm):
     _serve(monkeypatch, respond)
     data = _saved(osm[0].fetch())
     assert [e["id"] for e in data["elements"]] == [1]
-    assert data["metadata"]["failed_queries"] == 0
 
 
 @pytest.fixture
@@ -423,7 +424,7 @@ def test_search_import_without_any_answer_preserves_previous_file(
     assert raw.read_bytes() == b"previous"
 
 
-@pytest.mark.parametrize("source", GOOD)
+@pytest.mark.parametrize("source", [s for s in GOOD if s is not EAMENAIngester])
 def test_partial_search_import_counts_its_failures(monkeypatch, searches, source):
     _search_replies(
         monkeypatch, source, httpx.Response(200, json=GOOD[source]), httpx.Response(503)
@@ -431,6 +432,16 @@ def test_partial_search_import_counts_its_failures(monkeypatch, searches, source
     data = _saved(source(session=Mock()).fetch())
     assert len(data[RECORDS[source]]) == 1
     assert data["metadata"]["failed_queries"] == 1
+
+
+def test_eamena_with_one_unread_resource_preserves_previous_file(monkeypatch):
+    # Every resource has its own request. No other answer covers a failed one.
+    ingester, raw = _with_previous_file(EAMENAIngester)
+    good = httpx.Response(200, json=GOOD[EAMENAIngester])
+    _search_replies(monkeypatch, EAMENAIngester, good, httpx.Response(503))
+    with pytest.raises(RuntimeError, match="1 requests failed, first: .*/bad"):
+        ingester.fetch()
+    assert raw.read_bytes() == b"previous"
 
 
 def test_eamena_error_payload_is_not_an_empty_catalogue(monkeypatch):
@@ -492,15 +503,52 @@ def test_eruption_detail_may_send_its_id_as_text(monkeypatch):
     assert [r["comments"] for r in records] == ["text"]
 
 
-def test_open_context_empty_page_before_the_end_preserves_previous_file(monkeypatch):
-    ingester, raw = _with_previous_file(OpenContextIngester)
+def _open_context(monkeypatch, total, pages):
+    """Serve the reply recorded on 2026-03-03 for response=geo-record, one record per page.
+
+    It has no totalResults. Only the record IDs name the total.
+    """
+    monkeypatch.setattr(OpenContextIngester, "PAGE_SIZE", 1)
 
     def respond(request):
-        features = [{"id": "1"}] if request.url.params["start"] == "0" else []
-        return httpx.Response(200, json={"features": features, "totalResults": 250})
+        start = int(request.url.params["start"])
+        record = {
+            "id": f"#record-{start + 1}{total}",
+            "label": f"Locus {start}",
+            "type": "Feature",
+            "category": "oc-api:geo-record",
+            "geometry": {"type": "Point", "coordinates": [40.813539, 37.830333]},
+            "properties": {
+                "id": f"#rec-{start + 1}{total}",
+                "feature-type": "item record",
+                "uri": f"http://opencontext.org/subjects/{start}",
+                "project label": "Kenan Tepe",
+            },
+        }
+        return httpx.Response(200, json={"features": [record] if start < pages else []})
 
     _serve(monkeypatch, respond)
-    with pytest.raises(ValueError, match="250"):
+
+
+def test_open_context_reads_every_page_of_the_total_in_its_record_ids(monkeypatch):
+    _open_context(monkeypatch, "-of-3", pages=3)
+    ingester = OpenContextIngester(session=Mock())
+    path = ingester.fetch()
+    assert [site.source_id for site in ingester.parse(path)] == ["0", "1", "2"]
+    assert _saved(path)["metadata"]["total_available"] == 3
+
+
+@pytest.mark.parametrize(
+    ("total", "pages", "message"),
+    [("-of-250", 1, "250"), ("-of-250", 0, "no records"), ("", 1, "#record-1")],
+    ids=["empty-second-page", "empty-first-page", "id-without-total"],
+)
+def test_open_context_without_its_total_or_a_page_preserves_previous_file(
+    monkeypatch, total, pages, message
+):
+    ingester, raw = _with_previous_file(OpenContextIngester)
+    _open_context(monkeypatch, total, pages)
+    with pytest.raises(ValueError, match=message):
         ingester.fetch()
     assert raw.read_bytes() == b"previous"
 

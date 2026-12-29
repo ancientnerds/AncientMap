@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import PageHeader from '../layout/PageHeader'
 import PipelineHexGraph from './PipelineHexGraph'
+import StepDetailPanel from './StepDetailPanel'
 
 vi.mock('../layout/HamburgerNav', () => ({ default: () => null }))
 
@@ -28,6 +32,8 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount())
+  host.remove()
+  document.head.replaceChildren()
   vi.unstubAllGlobals()
   vi.useRealTimers()
   request.mockReset()
@@ -63,6 +69,17 @@ it('reports an active step as running in the detail view', async () => {
   await act(async () => root.render(<PipelineHexGraph pipeline="news" />))
   act(() => click('.hx.run'))
   expect(text('.sdp-badge')).toBe('RUN')
+})
+
+it.each(['run', 'done', 'fail', 'skip'] as const)('gives the detail badge of a step with status %s a filled background', status => {
+  const style = document.head.appendChild(document.createElement('style'))
+  style.textContent = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'StepDetailPanel.css'), 'utf8')
+  document.body.appendChild(host)
+  act(() => root.render(
+    <StepDetailPanel stepId="fetch" label="Fetch" icon="F" stepData={{ status, elapsed: 3, count: 8 }} onClose={vi.fn()} />,
+  ))
+  const badge = getComputedStyle(host.querySelector('.sdp-badge')!)
+  expect(badge.background).toMatch(/^var\(--nerv-/)
 })
 
 it('sends the logs credential only through the API header and clears logs on a step change', async () => {

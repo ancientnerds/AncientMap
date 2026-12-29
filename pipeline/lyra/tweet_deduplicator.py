@@ -66,8 +66,10 @@ def _similarity(feat1: dict, feat2: dict) -> float:
 def deduplicate_posts(settings: LyraSettings | None = None) -> int:
     """Soft-delete duplicate posts from the queue.
 
-    Keeps newer posts, marks older duplicates by clearing post_text and
-    setting news_category to "duplicate" for audit trail.
+    Keeps the oldest public story, whose page readers and search engines
+    already know: clearing it would answer 410 on an indexed URL (owner decision
+    2026-10-09, pipeline/news_visibility.py). A newer duplicate loses its
+    post_text and gets news_category "duplicate" for the audit trail.
     Returns number of duplicates removed.
     """
     threshold = (settings if settings is not None else _get_settings()).dedup_similarity_threshold
@@ -89,16 +91,16 @@ def deduplicate_posts(settings: LyraSettings | None = None) -> int:
         # Extract features for all items
         features = {item.id: _extract_features(item.post_text) for item in items}
 
-        # The query is newest first. Only earlier survivors can displace
-        # this item, and a duplicate cannot displace another story.
-        to_clear: dict[int, tuple[int, float]] = {}  # older_id -> (kept_id, similarity)
+        # The query is newest first, so walk it from the oldest story. Only a
+        # kept story can displace this one: a duplicate displaces nothing.
+        to_clear: dict[int, tuple[int, float]] = {}  # newer_id -> (kept_id, similarity)
         kept = []
 
-        for item in items:
-            for newer_id in kept:
-                sim = _similarity(features[item.id], features[newer_id])
+        for item in reversed(items):
+            for older_id in kept:
+                sim = _similarity(features[item.id], features[older_id])
                 if sim > threshold:
-                    to_clear[item.id] = (newer_id, sim)
+                    to_clear[item.id] = (older_id, sim)
                     break
             else:
                 kept.append(item.id)

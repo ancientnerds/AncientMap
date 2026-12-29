@@ -7,7 +7,7 @@
  * @vitest-environment jsdom
  */
 
-import { StrictMode, act } from 'react'
+import { StrictMode, act, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -33,14 +33,14 @@ function response(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status })
 }
 
-async function renderModal(): Promise<void> {
+async function renderModal(props: Partial<ComponentProps<typeof LyraChatModal>> = {}): Promise<void> {
   const container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
   await act(async () => {
     root!.render(
       <StrictMode>
-        <LyraChatModal isOpen onClose={() => {}} />
+        <LyraChatModal isOpen onClose={() => {}} {...props} />
       </StrictMode>,
     )
   })
@@ -301,5 +301,22 @@ describe('Lyra chat requests', () => {
     await send('Tell me about Petra')
     await click('.lyra-site-chip')
     expect(document.querySelector('.lyra-site-chip-wrap [role=alert]')?.textContent).toMatch(/site/i)
+  })
+
+  it('stays open and says so when a linked empire cannot be loaded', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const onClose = vi.fn()
+    const onOpenEmpirePopup = vi.fn().mockRejectedValueOnce(new Error('HTTP 503')).mockResolvedValueOnce(undefined)
+    await act(async () => root!.unmount())
+    await renderModal({ onClose, onOpenEmpirePopup })
+    fetchMock.mockResolvedValueOnce(answer('The [Old Kingdom](empire:eg_old_kingdom) grew.'))
+    await send('Who ruled?')
+    await click('.lyra-empire-chip')
+    expect(document.querySelector('.lyra-chat-error[role=alert]')?.textContent).toMatch(/empire/i)
+    expect(onClose).not.toHaveBeenCalled()
+    await click('.lyra-empire-chip')
+    expect(document.querySelector('.lyra-chat-error')).toBeNull()
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(onOpenEmpirePopup).toHaveBeenLastCalledWith('egyptian', 'eg_old_kingdom')
   })
 })

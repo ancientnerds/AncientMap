@@ -22,6 +22,7 @@ def monitor(tmp_path, monkeypatch):
     for name in ("RESULT_PATH", "ISSUES_PATH", "PROGRESS_LOG"):
         module[name] = tmp_path / module[name].name
     module["RESULT_PATH"].write_text("previous", encoding="utf-8")
+    module["real_fetch_status"] = module["fetch_status"]
     module["fetch_status"] = Mock(
         return_value={
             "id": module["REQUEST_ID"],
@@ -130,3 +131,42 @@ def test_issue_write_error_is_not_swallowed_as_a_network_problem(monitor, monkey
     with pytest.raises(MergeInputError, match="disk full"):
         monitor["main"]()
     assert history.read_text(encoding="utf-8") == "{}"
+
+
+def _answer(monitor, *replies):
+    """Run the real status request. Like curl, print the HTTP code only when asked for it."""
+    waiting = iter(replies)
+
+    def curl(cmd):
+        code, body = next(waiting)
+        return f"{body}\n{code}" if r"-w '\n%{http_code}'" in cmd else body
+
+    monitor["fetch_status"] = monitor["real_fetch_status"]
+    monitor["ssh_run"] = curl
+    monitor["time"].sleep.side_effect = None
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        (500, '{"detail":"Internal server error"}'),
+        (503, "upstream connect error"),
+        (429, '{"detail":"Too many requests"}'),
+        (200, "not json"),
+    ],
+)
+def test_a_short_api_fault_does_not_end_the_watch(monitor, fault):
+    ready = monitor["fetch_status"].return_value
+    running = json.dumps({**ready, "status": "running", "result": None})
+    _answer(monitor, (200, running), fault, (200, running), (200, json.dumps(ready)))
+    assert monitor["main"]() == 0
+    assert json.loads(monitor["RESULT_PATH"].read_text(encoding="utf-8")) == ready
+    assert "status fetch error" in monitor["PROGRESS_LOG"].read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("code", [401, 403, 404])
+def test_a_refused_status_request_ends_the_watch_and_says_why(monitor, code):
+    _answer(monitor, (code, '{"detail":"refused"}'))
+    assert monitor["main"]() == 1
+    assert f"HTTP {code}" in monitor["PROGRESS_LOG"].read_text(encoding="utf-8")
+    assert monitor["RESULT_PATH"].read_text(encoding="utf-8") == "previous"

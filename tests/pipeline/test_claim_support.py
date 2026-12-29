@@ -433,6 +433,18 @@ def test_sentence_defects_handles_unicode_prose():
     assert found[0].text == "the."
 
 
+@pytest.mark.parametrize("word", ["as", "unless", "versus"])
+def test_a_function_word_keeps_its_own_final_s(word):
+    found = sentence_defects(f"The outer ring was older {word}.")
+    assert [(defect.kind, defect.text) for defect in found] == [
+        ("ends_on_function_word", f"{word}.")
+    ]
+
+
+def test_a_size_that_ends_on_across_is_a_whole_sentence():
+    assert sentence_defects("The outer ring of stones measures about 110 metres across.") == ()
+
+
 # ---------------------------------------------------------------------------
 # The dataclasses are the published interface
 # ---------------------------------------------------------------------------

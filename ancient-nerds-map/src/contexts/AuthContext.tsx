@@ -73,6 +73,9 @@ async function validateToken(token: string, signal: AbortSignal): Promise<Sessio
 function watchSession(publish: (session: Session) => void, resetChildren: () => void) {
   let check: AbortController | undefined
   let stored: string | null
+  // Whose data the mounted children may hold: nobody's (null), a confirmed account's,
+  // or unknown (undefined) once they had a token that /auth/me did not judge.
+  let holder: AuthUser['id'] | null | undefined = null
 
   // A write in another tab can precede its storage event. Compare with
   // what was persisted at the start, even if storage refused our write.
@@ -88,14 +91,21 @@ function watchSession(publish: (session: Session) => void, resetChildren: () => 
     stored = getAuthToken()
     if (!token) return publish(signedOut)
 
-    // Children may hold data fetched with the previous token. Give a new
-    // login a fresh tree, without remounting on the first check or hydration.
-    if (check) resetChildren()
+    const previous = holder
+    holder = undefined
     check = new AbortController()
     const { signal } = check
     publish({ status: 'checking', token, user: null })
     void validateToken(token, signal).then(session => {
-      if (signal.aborted || syncStorage()) return
+      if (signal.aborted) return
+      if (session.status === 'signedOut') holder = previous // a rejected token fetched nothing
+      if (syncStorage()) return
+      if (session.status === 'authenticated') {
+        // Give another account a fresh tree. The same account signing in again
+        // keeps the page, with whatever is typed and not saved yet.
+        if (previous !== null && previous !== session.user.id) resetChildren()
+        holder = session.user.id
+      }
       publish(session)
       if (session.status === 'signedOut') clearAuthToken(token)
       if (handoff) reportLyraLoginSuccess(session.status === 'authenticated')

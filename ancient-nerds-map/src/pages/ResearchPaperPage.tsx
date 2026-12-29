@@ -38,7 +38,9 @@ interface TtsStatus {
 export default function ResearchPaperPage() {
   const isFounder = useIsFounder()
   const [ttsStatus, setTtsStatus] = useState<TtsStatus | null>(null)
-  const [isPlaying, setIsPlaying] = useState(false)
+  // 'starting' lasts from the click until the browser confirms playback: a click then cancels the start.
+  const [playback, setPlayback] = useState<'idle' | 'starting' | 'playing'>('idle')
+  const canPause = playback !== 'idle'
   const [audioProgress, setAudioProgress] = useState(0)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const playAttempt = useRef(0)
@@ -66,6 +68,7 @@ export default function ResearchPaperPage() {
   const playNarration = useCallback(async () => {
     if (!ttsStatus?.has_audio || !ttsStatus.audio_url) return
     const attempt = ++playAttempt.current
+    setPlayback('starting')
     try {
       if (!audioRef.current) {
         // Create the element only in response to a play action.
@@ -77,7 +80,7 @@ export default function ResearchPaperPage() {
         const stopped = () => {
           if (audio !== audioRef.current) return
           playAttempt.current++
-          setIsPlaying(false)
+          setPlayback('idle')
         }
         audio.addEventListener('pause', stopped)
         audio.addEventListener('ended', () => {
@@ -92,10 +95,10 @@ export default function ResearchPaperPage() {
       }
 
       await audioRef.current.play()
-      if (attempt === playAttempt.current) setIsPlaying(true)
+      if (attempt === playAttempt.current) setPlayback('playing')
     } catch (error) {
       if (attempt !== playAttempt.current) return
-      setIsPlaying(false)
+      setPlayback('idle')
       alert(`Narration failed: ${error instanceof Error ? error.message : String(error)}`)
     }
   }, [ttsStatus])
@@ -116,7 +119,7 @@ export default function ResearchPaperPage() {
       title,
       artist: 'Ancient Nerds / English Expressive Narrator',
     })
-    session.playbackState = isPlaying ? 'playing' : 'none'
+    session.playbackState = playback === 'playing' ? 'playing' : 'none'
     session.setActionHandler('play', playNarration)
     session.setActionHandler('pause', () => audioRef.current?.pause())
     return () => {
@@ -124,7 +127,7 @@ export default function ResearchPaperPage() {
       session.setActionHandler('pause', null)
       session.playbackState = 'none'
     }
-  }, [ttsStatus, title, isPlaying, playNarration])
+  }, [ttsStatus, title, playback, playNarration])
 
   const handleShare = useCallback(() => {
     void sharePublication(title || 'Research Paper', window.location.href)
@@ -178,18 +181,18 @@ export default function ResearchPaperPage() {
                 <div className="tts-audio-player">
                   <button
                     className="theo-report-share"
-                    onClick={isPlaying ? () => audioRef.current?.pause() : playNarration}
-                    title={isPlaying ? 'Pause narration' : 'Play narration'}
-                    aria-label={isPlaying ? 'Pause narration' : 'Play narration'}
-                    style={{ color: isPlaying ? 'var(--brand-primary)' : undefined }}
+                    onClick={canPause ? () => audioRef.current?.pause() : playNarration}
+                    title={canPause ? 'Pause narration' : 'Play narration'}
+                    aria-label={canPause ? 'Pause narration' : 'Play narration'}
+                    style={{ color: canPause ? 'var(--brand-primary)' : undefined }}
                   >
-                    {isPlaying ? (
+                    {canPause ? (
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
                     ) : (
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
                     )}
                   </button>
-                  {isPlaying && audioProgress > 0 && (
+                  {canPause && audioProgress > 0 && (
                     <div className="tts-progress-bar">
                       <div className="tts-progress-fill" style={{ width: `${audioProgress}%` }} />
                     </div>

@@ -93,14 +93,14 @@ async def test_pleiades_gis_does_not_request_a_location_search_it_cannot_answer(
 
 
 def _met(objects):
-    """Object ID to classification. None is a failed detail request."""
+    """Object ID to classification, or to the status of a refused detail request."""
 
     def respond(request):
         if request.url.path.endswith("/search"):
             return httpx.Response(200, json={"total": len(objects), "objectIDs": list(objects)})
         object_id = int(request.url.path.rpartition("/")[2])
-        if objects[object_id] is None:
-            return httpx.Response(503)
+        if isinstance(objects[object_id], int):
+            return httpx.Response(objects[object_id])
         return httpx.Response(
             200,
             json={
@@ -121,8 +121,10 @@ def _met(objects):
         ({1: "Vases", 2: "Paintings"}, ContentType.ARTWORK, ["2"]),
         ({1: "Paintings", 2: "Vases"}, ContentType.ARTIFACT, ["2"]),
         ({1: "Vases", 2: "Paintings"}, None, ["1"]),
-        ({1: None, 2: "Paintings"}, ContentType.ARTWORK, ["2"]),
+        ({1: 503, 2: "Paintings"}, ContentType.ARTWORK, ["2"]),
         ({1: "Vases", 2: "Vases"}, ContentType.ARTWORK, []),
+        ({1: "Vases", 2: 404}, ContentType.ARTWORK, []),
+        ({1: 404, 2: 404}, None, []),
     ],
 )
 async def test_met_counts_only_the_requested_type_toward_the_limit(
@@ -136,7 +138,10 @@ async def test_met_counts_only_the_requested_type_toward_the_limit(
     assert _outcome(result) == (["met_museum"], [], titles)
 
 
-@pytest.mark.parametrize("objects", [{1: None, 2: None}, {1: "Vases", 2: None}])
+@pytest.mark.parametrize(
+    "objects",
+    [{1: 503, 2: 503}, {1: "Vases", 2: 503}, {1: 429, 2: 404}, {1: 404, 2: 403}],
+)
 async def test_met_failed_details_without_a_result_are_a_failed_search(remote, connect, objects):
     requests = remote(_met(objects))
     connect("met_museum")
@@ -350,6 +355,57 @@ async def test_europeana_fills_a_mixed_request_with_what_it_has(remote, connect)
     )
     assert requests[0].url.params.get("qf") == "TYPE:TEXT"
     assert _outcome(result) == (["europeana"], [], ["TEXT"])
+
+
+@pytest.mark.parametrize(
+    ("answer", "readable"),
+    [
+        ({"success": True, "totalResults": 0, "items": []}, True),
+        ({"success": True, "totalResults": 0}, True),
+        ({"success": False, "error": "Invalid API key"}, False),
+        ({"success": True, "totalResults": 3}, False),
+    ],
+)
+async def test_europeana_answer_without_items_is_not_an_empty_search(
+    remote, connect, answer, readable
+):
+    remote(lambda request: httpx.Response(200, json=answer))
+    connect("europeana")
+    result = await ConnectorRegistry.search_all("Rome", sources=["europeana"])
+    assert _outcome(result) == ((["europeana"], [], []) if readable else ([], ["europeana"], []))
+
+
+def _namesake(request):
+    """Internet Archive and NARA find a photo and a text whose title holds the name."""
+    record = {"naId": 1, "title": "Dara", "generalRecordsTypes": _NARA_MATERIALS[1:]}
+    if material := request.url.params.get("typeOfMaterials"):
+        record["generalRecordsTypes"] = [material]
+    mediatype = request.url.params["q"].rpartition(":")[2]
+    doc = {"identifier": "1", "title": "Dara", "mediatype": mediatype}
+    return httpx.Response(
+        200,
+        json={
+            "response": {"docs": [doc]},
+            "body": {"hits": {"hits": [{"_source": {"record": record}}]}},
+        },
+    )
+
+
+@pytest.mark.parametrize("source", ["internet_archive", "nara"])
+@pytest.mark.parametrize("lookup", ["get_for_site", "get_for_empire"])
+async def test_a_name_alone_brings_no_photos_into_a_popup(
+    monkeypatch, remote, connect, source, lookup
+):
+    """The first photo becomes the hero, and "Dara" is also a first name."""
+    requests = remote(_namesake)
+    classes = {source: type(connect(source))}
+    monkeypatch.setattr(ConnectorRegistry, "_connector_classes", classes)
+    find = getattr(ConnectorRegistry, lookup)
+    photos = await find("Dara", content_types=[ContentType.PHOTO, ContentType.AUDIO])
+    assert _outcome(photos) == ([source], [], [])
+    assert not requests
+    texts = await find("Dara", content_types=[ContentType.MAP, ContentType.DOCUMENT])
+    assert _outcome(texts) == ([source], [], ["Dara"])
 
 
 @pytest.mark.parametrize(

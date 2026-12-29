@@ -347,6 +347,18 @@ export function getSeshatPolityIdForYear(empireId: string, year?: number): strin
 }
 
 /**
+ * The year that shows a polity: the last one with borders in its period (its maximum extent, like the
+ * popup's period buttons). A period without borders keeps its own last year, so that its map says they
+ * are missing instead of showing another period. Undefined for an ID that names the whole empire.
+ */
+export function getYearForSeshatPolity(empireId: string, polityId: string, boundaryYears: number[]): number | undefined {
+  const period = getAvailablePeriodsForEmpire(empireId).find(p => p.seshatId === polityId)
+  if (!period) return undefined
+  const years = boundaryYears.filter(year => year >= period.yearStart && year <= period.yearEnd)
+  return years.length > 0 ? years[years.length - 1] : period.yearEnd
+}
+
+/**
  * Get all empire IDs that have Seshat mappings
  */
 export function getEmpiresWithSeshatData(): string[] {

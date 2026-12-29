@@ -544,6 +544,30 @@ def _generate_headline_tldr(
     return result["headline"].strip(), result["tldr"].strip()
 
 
+#: The headline is the last model call of a run that took hours, and nothing is
+#: stored before it: one empty or incomplete answer must not discard the finished
+#: body.
+HEADLINE_ATTEMPTS = 3
+HEADLINE_RETRY_PAUSE_S = 60
+
+
+def _headline_tldr_with_retries(
+    body: str,
+    settings: LyraSettings,
+    week_start: datetime | None = None,
+) -> tuple[str, str]:
+    """Ask for headline and TLDR again on the same body; the last failure is raised."""
+    for attempt in range(1, HEADLINE_ATTEMPTS):
+        try:
+            return _generate_headline_tldr(body, settings, week_start=week_start)
+        except LyraAPIError as exc:
+            logger.warning(
+                "Journal headline attempt %d/%d failed: %s", attempt, HEADLINE_ATTEMPTS, exc
+            )
+        time.sleep(HEADLINE_RETRY_PAUSE_S)
+    return _generate_headline_tldr(body, settings, week_start=week_start)
+
+
 # ---------------------------------------------------------------------------
 # Step 5: Clean up uncited sources, format, and assemble
 # ---------------------------------------------------------------------------
@@ -1421,7 +1445,7 @@ def _generate_weekly_article(
     # ── 10. HEADLINE + TLDR ──────────────────────────────────────
     with _step(step_data, "headline", t0_total) as s:
         logger.info("Generating headline and TLDR")
-        headline, tldr = _generate_headline_tldr(polished_body, settings, week_start=week_start)
+        headline, tldr = _headline_tldr_with_retries(polished_body, settings, week_start=week_start)
         s["count"] = 1
 
     # ── 11. CHECKLIST (programmatic quality gate) ────────────────

@@ -304,7 +304,7 @@ export function useSiteSearch(options: UseSiteSearchOptions): UseSiteSearchRetur
   const settled = input === debouncedInput
   const localQuery = quickLocalSearch
     ? (query.length >= MIN_LOCAL_PREVIEW ? previewQuery.trim() : '')
-    : (settled ? debouncedQuery : '')
+    : (query ? debouncedQuery : '')
 
   const detailsPending = !detailsReady && query.length > 0 && debouncedQuery.trim().length > 0
   useEffect(() => {
@@ -430,7 +430,17 @@ export function useSiteSearch(options: UseSiteSearchOptions): UseSiteSearchRetur
 
   // A local preview is never a final answer to a failed all-sources query.
   const localSites = allSourcesActive ? matches.all : matches.selected
-  const resultSites = apiFailed ? NO_SITES : (apiSearchResults.length ? apiSearchResults : localSites)
+  // The API cuts its answer before the filters run here. When they drop rows, the rest is
+  // incomplete and must not replace the loaded matches: both are listed, described sites first.
+  const answerFiltered = answer?.status === 'answered' && apiSearchResults.length < answer.sites.length
+  const resultSites = useMemo(() => {
+    if (apiFailed) return NO_SITES
+    if (!apiSearchResults.length) return localSites
+    if (!answerFiltered) return apiSearchResults
+    const answered = new Set(apiSearchResults.map(site => site.id))
+    return [...apiSearchResults, ...localSites.filter(site => !answered.has(site.id))]
+      .sort((a, b) => Number(hasText(b)) - Number(hasText(a)))
+  }, [apiFailed, apiSearchResults, answerFiltered, localSites])
   const searchResults = useMemo(() => (
     resultSites.slice(0, MAX_DISPLAYED_RESULTS).map(site => toSearchResult(site, sourceNameMap))
   ), [resultSites, sourceNameMap])

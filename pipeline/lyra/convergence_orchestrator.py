@@ -38,6 +38,7 @@ from pipeline.lyra.research_state import (
     ResearchState,
     findings_by_specialist,
 )
+from pipeline.utils.db_errors import without_parameters
 
 logger = logging.getLogger(__name__)
 
@@ -327,8 +328,9 @@ class ConvergenceOrchestrator:
                 # _flush_progress_to_db is best-effort and never raises.
                 _flush_progress_to_db(state, request_id)
                 raise
-            state.error = f"Pipeline error: {exc}"
-            logger.exception("Convergence pipeline failed")
+            error = without_parameters(exc)
+            state.error = f"Pipeline error: {error}"
+            logger.error("Convergence pipeline failed", exc_info=error)
 
         duration_ms = int((time.monotonic() - t0) * 1000)
         state.log(

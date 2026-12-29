@@ -20,7 +20,7 @@ PAPER = f"{PROSE}[1]\n\n## References\n\n{REF}"
         "{",
         "[]",
         '{"slug":"other","quality_score":98}',
-        '{"status":"failed","quality_score":98}',
+        '{"status":null,"quality_score":98}',
         '{"quality_score":101}',
         '{"quality_score":"invalid","badge":"Platinum"}',
     ],
@@ -86,3 +86,19 @@ def test_query_failure_is_distinct_from_an_empty_result(monkeypatch, code, paylo
 def test_explicit_empty_database_result(monkeypatch):
     monkeypatch.setattr(grader.subprocess, "run", Mock(return_value=Mock(stdout="[]")))
     assert grader.grade_db() == []
+
+
+@pytest.mark.parametrize("status", ["failed", "cancelled", "expired"])
+def test_one_failed_run_does_not_hide_the_other_grades(monkeypatch, tmp_path, capsys, status):
+    # The queue runner before 2026-12 left both files for a run that failed.
+    (tmp_path / "bad.md").write_text(PAPER, encoding="utf-8")
+    (tmp_path / "bad.json").write_text(
+        json.dumps({"slug": "bad", "status": status, "quality_score": 98}), encoding="utf-8"
+    )
+    (tmp_path / "good.md").write_text(PAPER, encoding="utf-8")
+    (tmp_path / "good.json").write_text(json.dumps({"status": "completed"}), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["grade", "--reports", str(tmp_path)])
+    grader.main()
+    good, bad = (line.split() for line in capsys.readouterr().out.splitlines()[2:4])
+    assert good[:2] == ["OK", "good"]
+    assert (bad[:2], bad[-1]) == (["FLAG", "bad"], f"not-completed({status})")

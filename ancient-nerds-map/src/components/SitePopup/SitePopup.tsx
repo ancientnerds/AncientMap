@@ -45,10 +45,6 @@ async function getEmpireWikipediaSummary(empireName: string): Promise<WikipediaS
   return { extract: article.extract, thumbnail: article.thumbnail?.source, url: article.url }
 }
 
-type WikipediaLookup =
-  | { state: 'loading' | 'failed' }
-  | { state: 'ready'; summary: WikipediaSummary | null }
-
 // Seshat data service
 import { getSeshatDataForEmpire, getWikipediaUrl, getSeshatPolityName } from '../../services/seshatService'
 import { getAvailablePeriodsForEmpire, getSeshatPolityIdForYear } from '../../config/seshatMapping'
@@ -61,6 +57,7 @@ import ModelViewer from '../ModelViewer'
 // Extracted components
 import { usePopupWindow, WindowControls, ResizeHandles, MinimizedBar } from './window'
 import { useGalleryData, useEmpireGalleryData, GalleryTabs, GalleryContent, ConnectorStatus } from './gallery'
+import { useGalleryRequest } from './gallery/useGalleryRequest'
 import { useAdminMode, AdminEditPanel } from './admin'
 import { servedHeroSrcSet } from './servedHeroSrcSet'
 import {
@@ -170,10 +167,6 @@ function PopupRecord({
   // Empire mode detection
   const isEmpireMode = !!empire
 
-  // Wikipedia summary for empire description
-  const [wiki, setWiki] = useState<WikipediaLookup>({ state: 'loading' })
-  const wikiSummary = wiki.state === 'ready' ? wiki.summary : null
-
   // Active Seshat tab for empire mode
   const [activeSeshatTab, setActiveSeshatTab] = useState<EmpireSeshatTab>('overview')
 
@@ -193,29 +186,17 @@ function PopupRecord({
     return empire.name
   }, [empire?.name, currentPeriodName])
 
-  // A new period owns its summary, including when Wikipedia has no entry.
-  useEffect(() => {
-    if (!empire) return
-    if (isOffline) {
-      setWiki({ state: 'failed' })
-      return
-    }
-    let current = true
-    setWiki({ state: 'loading' })
-    const searchName = currentPeriodName || empire.name
-    getEmpireWikipediaSummary(searchName)
-      .then(summary => {
-        if (current && !summary && searchName !== empire.name) return getEmpireWikipediaSummary(empire.name)
-        return summary
-      })
-      .then(summary => { if (current) setWiki({ state: 'ready', summary }) })
-      .catch(error => {
-        if (!current) return
-        console.warn('Empire summary unavailable:', error)
-        setWiki({ state: 'failed' })
-      })
-    return () => { current = false }
-  }, [empire?.name, currentPeriodName, isOffline])
+  // Wikipedia summary for the empire description. A new period owns its summary,
+  // including when Wikipedia has no entry.
+  const empireName = empire?.name
+  const loadSummary = useCallback(async (signal: AbortSignal) => {
+    const searchName = currentPeriodName || empireName!
+    const summary = await getEmpireWikipediaSummary(searchName)
+    if (summary || searchName === empireName || signal.aborted) return summary
+    return getEmpireWikipediaSummary(empireName!)
+  }, [empireName, currentPeriodName])
+  const wiki = useGalleryRequest(empireName ? loadSummary : null, isOffline)
+  const wikiSummary = wiki.data ?? null
 
   // Seshat data for empire - loaded synchronously from bundled data
   const seshatData: SeshatPolityData | null = useMemo(() => {
@@ -726,7 +707,7 @@ function PopupRecord({
                 <div className="empire-seshat-tab-content">
                   {activeSeshatTab === 'overview' && (
                     <div className="empire-overview-content">
-                      {wiki.state === 'loading' ? (
+                      {wiki.status === 'loading' ? (
                         <div className="empire-loading">
                           <div className="empire-loading-spinner" />
                           <span>Loading description...</span>
@@ -753,7 +734,7 @@ function PopupRecord({
                         </>
                       ) : (
                         <div className="empire-no-description">
-                          <span>{wiki.state === 'failed' ? 'Description unavailable' : 'No description available'}</span>
+                          <span>{wiki.status === 'ready' ? 'No description available' : 'Description unavailable'}</span>
                         </div>
                       )}
                     </div>

@@ -379,10 +379,22 @@ export default function DbAuditPage() {
   const [sourceVersions, setSourceVersions] = useState<Record<string, string>>({
     ancient_nerds: 'latest', lyra: 'latest', ancient_nerds_community: 'latest',
   })
+  // The versions the rows on screen come from. They differ from sourceVersions until a switch has
+  // loaded, and are empty while the rows of an upload are missing.
+  const [shownVersions, setShownVersions] = useState<Record<string, string>>({})
   const [activePins, setActivePins] = useState<Record<string, string> | null>()
   const publicPin = activePins?.[sourceFilter]
+  // Why the rows on screen cannot show whether a site exists by now, or null for the live database.
   // The API answers the 'latest' version of a pinned source from its snapshot file.
-  const showsLiveDatabase = !!activePins && Object.entries(sourceVersions).every(([id, version]) => version === 'latest' && !activePins[id])
+  const notLive = useCallback((source: string) => {
+    const version = shownVersions[source]
+    if (!version) return 'The table is reloading after an upload. Choose the file again once it is up to date.'
+    if (version !== 'latest') return `Not in the version of ${version}. Open the current version to add new sites.`
+    if (!activePins) return 'Not on screen, and the pin status is unknown. Reload the page to add new sites.'
+    if (activePins[source]) return `Not in the public version, pinned to ${activePins[source]}. Unpin it to add new sites.`
+    return null
+  }, [shownVersions, activePins])
+  const showsLiveDatabase = Object.keys(sourceVersions).every(source => !notLive(source))
   const [pinLoading, setPinLoading] = useState<string | null>(null)
 
   // DB Snapshots (from API)
@@ -632,9 +644,17 @@ export default function DbAuditPage() {
           }
         }
 
-        if (!signal.aborted) setSites(allSites)
+        if (!signal.aborted) {
+          setSites(allSites)
+          setShownVersions(sourceVersions)
+        }
       } catch (e: unknown) {
-        if (!signal.aborted) setError(e instanceof Error ? e.message : 'Failed to load sites')
+        if (signal.aborted) return
+        const message = e instanceof Error ? e.message : 'Failed to load sites'
+        // Rows of the version asked for stay usable. Rows of another version would be mislabelled.
+        const reloading = Object.entries(sourceVersions).every(([source, version]) => shownVersions[source] === version)
+        if (reloading) alert(`Could not reload the sites (${message}). The table keeps the rows it had.`)
+        else setError(message)
       } finally {
         if (!signal.aborted) {
           if (!hasFetched.current) setLoading(false)
@@ -991,6 +1011,8 @@ export default function DbAuditPage() {
         throw new Error('Commit not confirmed. Check the undo history before trying again.')
       }
       // Reload the authoritative editor and timestamp, respecting pinned sources.
+      // The committed values stay on screen until that answer is in.
+      setSites(prev => prev.map(site => pendingEdits.get(site.id)?.edited ?? site))
       setSourceVersions(prev => ({ ...prev }))
       setPendingEdits(new Map())
       setShowReviewModal(false)
@@ -1044,18 +1066,15 @@ export default function DbAuditPage() {
         const parsed = parse(reader.result as string)
         if (!parsed.length) throw new Error('No sites found in the file')
         const rows = previewUpload(parsed, storedSites, uploadTarget)
-        // An older version cannot show whether a site without a match exists by now.
-        const version = sourceVersions[uploadTarget]
-        setUploadParsed(version === 'latest' ? rows : rows.map(row => row._status !== 'insert' ? row : {
-          ...row, _status: 'error', _error: `Not in the version of ${version}. Open the current version to add new sites.`,
-        }))
+        const refused = notLive(uploadTarget)
+        setUploadParsed(rows.map(row => refused && row._status === 'insert' ? { ...row, _status: 'error', _error: refused } : row))
         uploadReader.current = null
       } catch (error) {
         failed(error instanceof Error ? error.message : String(error))
       }
     }
     reader.readAsText(file)
-  }, [storedSites, sourceVersions, uploadTarget])
+  }, [storedSites, notLive, uploadTarget])
 
   const handleUploadFile = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -1192,6 +1211,8 @@ export default function DbAuditPage() {
       else showToast(msg)
       // Only confirmed updates can supersede an unsaved edit.
       if (remainingEdits.size !== pendingEdits.size) setPendingEdits(remainingEdits)
+      // Until the reload answers, the table lacks the new rows and could offer them again.
+      setShownVersions({})
       setSourceVersions(v => ({ ...v }))
     } catch (e: unknown) {
       alert(e instanceof Error ? e.message : 'Upload failed')
@@ -1314,7 +1335,7 @@ export default function DbAuditPage() {
       title: s.n,
       location: s.c || '',
       category: s.t || '',
-      period: s.pn || '',
+      period: resolvePeriod(s.pn, s.p),
       periodStart: s.p ?? null,
       description: s.d || '',
       image: s.i || undefined,

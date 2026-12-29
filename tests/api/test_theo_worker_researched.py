@@ -6,11 +6,14 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy.exc import DataError
 
 from api.services import theo_worker as tw
 from tests.fake_sql import RecordingSession
 
 REQ = "11111111-2222-3333-4444-555555555555"
+# The statement that reads a claimable row and locks it, and its answer.
+CLAIMABLE = "status IN ('queued', 'deferred')"
 CLAIM = SimpleNamespace(user_id="owner", reservation_released=False)
 SUMMARY = {
     "artifact_id": 8812,
@@ -35,7 +38,7 @@ SUMMARY = {
 }
 
 
-def _run(monkeypatch, session: RecordingSession) -> dict[str, list]:
+def _run(monkeypatch, session: RecordingSession, *, error: str = "") -> dict[str, list]:
     calls: dict[str, list] = {
         "credits": [],
         "corpus": [],
@@ -44,8 +47,10 @@ def _run(monkeypatch, session: RecordingSession) -> dict[str, list]:
         "webhook": [],
     }
     ctx = SimpleNamespace(
-        error="",
+        error=error,
         quota_exhausted=False,
+        phase="synthesizing",
+        synthesis={"thesis": "Quarried on site"},
         dossier_summary=SUMMARY,
         debug_log=[{"msg": "x"}],
         total_tokens=1234,
@@ -89,9 +94,7 @@ def _run(monkeypatch, session: RecordingSession) -> dict[str, list]:
 
 
 async def test_success_ends_researched_with_the_dossier_and_no_publish(monkeypatch):
-    session = RecordingSession(
-        {"SET status = 'running'": [CLAIM], "SET status = 'researched'": [object()]}
-    )
+    session = RecordingSession({CLAIMABLE: [CLAIM], "SET status = 'researched'": [object()]})
     calls = _run(monkeypatch, session)
 
     await tw._process_request(REQ, "Who cut the Baalbek monoliths?", None, is_batch=True)
@@ -112,9 +115,7 @@ async def test_success_ends_researched_with_the_dossier_and_no_publish(monkeypat
 
 
 async def test_a_ui_run_is_researched_too_but_touches_no_graph_node(monkeypatch):
-    session = RecordingSession(
-        {"SET status = 'running'": [CLAIM], "SET status = 'researched'": [object()]}
-    )
+    session = RecordingSession({CLAIMABLE: [CLAIM], "SET status = 'researched'": [object()]})
     calls = _run(monkeypatch, session)
 
     await tw._process_request(REQ, "A website question", None, is_batch=False)
@@ -129,7 +130,7 @@ async def test_a_run_cancelled_mid_flight_is_not_announced(monkeypatch):
     # The researched UPDATE is guarded on status='running'; a DELETE flipped the row.
     session = RecordingSession(
         {
-            "SET status = 'running'": [CLAIM],
+            CLAIMABLE: [CLAIM],
             "SELECT status FROM research_requests": [("cancelled",)],
         }
     )
@@ -146,10 +147,87 @@ async def test_a_run_cancelled_mid_flight_is_not_announced(monkeypatch):
     assert tw._live_events[REQ] == [{"type": "done", "status": "cancelled"}]
 
 
+@pytest.mark.parametrize(
+    "row, announced",
+    [
+        ([], ["cancelled"]),  # cancelled, then deleted
+        ([("cancelled",)], ["cancelled"]),
+        ([("queued",)], []),  # a restarted worker owns the row now
+    ],
+)
+async def test_a_stopped_run_keeps_its_material_whatever_became_of_its_row(
+    monkeypatch, row, announced
+):
+    session = RecordingSession({CLAIMABLE: [CLAIM], "SELECT status FROM research_requests": row})
+    calls = _run(monkeypatch, session, error="Cancelled by user: the row is no longer 'running'")
+    resets: list[str] = []
+    monkeypatch.setattr("pipeline.lyra.research_graph.reset_node_for_failed_request", resets.append)
+
+    await tw._process_request(REQ, "q", None, is_batch=True)
+
+    ((request_id, (kind, snapshot)),) = calls["corpus"]
+    assert (request_id, kind, snapshot["status"]) == (REQ, "failure_snapshot", "cancelled")
+    assert snapshot["synthesis"] == {"thesis": "Quarried on site"}
+    assert [event["status"] for event in tw._live_events[REQ]] == announced
+    # A node left 'researching' by a dead run can never be researched again.
+    assert resets == [REQ] * len(announced)
+
+
+QUOTED = "DETAIL: a private finding"
+
+
+class RefusingSession(RecordingSession):
+    """Refuses the write that contains `refused`. Driver and SQLAlchemy quote what it carried."""
+
+    def __init__(self, refused: str, answers: dict[str, list]) -> None:
+        super().__init__(answers)
+        self.refused = refused
+
+    def execute(self, stmt, params=None):
+        result = super().execute(stmt, params)
+        if self.refused in str(stmt):
+            raise DataError(str(stmt), params, ValueError(QUOTED))
+        return result
+
+
+@pytest.mark.parametrize("error", ["", "Handler failed"])
+async def test_a_refused_outcome_write_is_reported_without_its_parameters(
+    monkeypatch, caplog, error
+):
+    # The failure write carries the run's log, so the database can refuse both writes alike.
+    refused = "debug_log = COALESCE" if error else "SET status = 'researched'"
+    session = RefusingSession(refused, {CLAIMABLE: [CLAIM], "error_message = :msg": [object()]})
+    _run(monkeypatch, session, error=error)
+    monkeypatch.setattr(
+        "pipeline.lyra.research_graph.reset_node_for_failed_request", lambda rid: None
+    )
+
+    await tw._supervise(REQ, "q", None, False)
+
+    messages = [params["msg"] for sql, params in session.log if "error_message = :msg" in sql]
+    assert "DataError" in messages[-1]
+    assert "DataError (ValueError)" in caplog.text
+    for reported in (*messages, caplog.text):
+        assert QUOTED not in reported
+        assert "[parameters:" not in reported
+
+
+async def test_a_refused_corpus_write_is_logged_without_the_findings(monkeypatch, caplog):
+    def refuse(_request_id, _kind, payload, _ref):
+        raise DataError("INSERT INTO research_artifacts", payload, ValueError(QUOTED))
+
+    monkeypatch.setattr("pipeline.lyra.training_corpus.save_artifact", refuse)
+
+    await tw._persist_training_corpus(None, REQ, ("failure_snapshot", {"claim": "a private claim"}))
+
+    assert "DataError (ValueError)" in caplog.text
+    assert "private" not in caplog.text
+
+
 async def test_a_retry_with_no_available_credits_never_starts_research(monkeypatch):
     session = RecordingSession(
         {
-            "SET status = 'running'": [SimpleNamespace(user_id="owner", reservation_released=True)],
+            CLAIMABLE: [SimpleNamespace(user_id="owner", reservation_released=True)],
             "FROM discord_users": [SimpleNamespace(available=0, is_unlimited=False)],
             "SET status = 'researched'": [object()],
         }
@@ -203,9 +281,7 @@ async def test_a_failing_close_out_never_turns_a_researched_run_into_a_failure(m
     """The dossier and the researched status are committed: a failure in what follows (the
     corpus snippets, the graph node, the owner notice) is raised loudly, but it must not
     rewrite the row to 'failed' or hand the node back to the frontier."""
-    session = RecordingSession(
-        {"SET status = 'running'": [CLAIM], "SET status = 'researched'": [object()]}
-    )
+    session = RecordingSession({CLAIMABLE: [CLAIM], "SET status = 'researched'": [object()]})
     calls = _run(monkeypatch, session)
     resets: list[str] = []
     monkeypatch.setattr("pipeline.lyra.research_graph.reset_node_for_failed_request", resets.append)
@@ -226,7 +302,7 @@ async def test_a_failing_close_out_never_turns_a_researched_run_into_a_failure(m
     with pytest.raises(RuntimeError, match=f"{breaks} is down"):
         await tw._process_request(REQ, "Who cut the Baalbek monoliths?", None, is_batch=True)
 
-    assert not [sql for sql in session.statements() if "error_message" in sql]
+    assert not [sql for sql in session.statements() if "error_message = :msg" in sql]
     assert resets == []
     assert calls["credits"] == [REQ]
     assert tw._live_events[REQ][-1] == {"type": "done", "status": "researched"}

@@ -53,6 +53,7 @@ WIKIPEDIA_DELAY = 0.2  # Wikipedia allows ~5 req/s
 WIKIDATA_BATCH_SIZE = 5000  # SPARQL results per query
 DB_UPDATE_BATCH_SIZE = 500  # Database updates per commit
 MAX_COMMONS_SEARCHES = 10_000
+MAX_WIKIDATA_ITEMS = 100_000
 
 # Coordinate matching threshold (degrees, ~5km)
 COORD_THRESHOLD = 0.05
@@ -513,7 +514,6 @@ def match_wikidata_to_sites(
     wikidata_results: list[WikidataResult],
     coord_threshold: float = COORD_THRESHOLD,
     *,
-    limit: int | None = None,
     source_id: str | None = None,
 ) -> list[SiteMatch]:
     """
@@ -535,7 +535,7 @@ def match_wikidata_to_sites(
     logger.info(f"Built index with {len(wikidata_by_cell)} cells")
 
     # Get all sites without images
-    sites = get_sites_without_images(session, limit=limit, source_id=source_id)
+    sites = get_sites_without_images(session, source_id=source_id)
     logger.info(f"Matching against {len(sites)} sites without images...")
 
     matched_count = 0
@@ -723,7 +723,8 @@ def run_wikimedia_fallback(
     Run the Wikimedia image fallback pipeline.
 
     Args:
-        limit: Maximum number of sites to process
+        limit: Maximum number of sites to process. Wikidata is compared with every site at once
+            and gives an image to at most this many
         wikidata_only: Only use Wikidata SPARQL (faster)
         commons_only: Only use Commons search (slower but finds more)
         wikipedia_only: Only use Wikipedia opensearch + pageimages
@@ -757,14 +758,13 @@ def run_wikimedia_fallback(
         # Phase 2: Wikidata SPARQL matching
         if not (commons_only or wikipedia_only) and remaining() != 0:
             logger.info("Phase 2: Wikidata SPARQL matching...")
-            wikidata_results = list(
-                fetch_wikidata_images(failures, limit=row_limit(limit, 100_000))
-            )
+            # The limit counts sites, and only the comparison shows which of them have an item.
+            # So the whole catalogue meets every site, and the limit cuts the matches.
+            wikidata_results = list(fetch_wikidata_images(failures, limit=MAX_WIKIDATA_ITEMS))
 
             if wikidata_results:
-                matches = match_wikidata_to_sites(
-                    session, wikidata_results, limit=remaining(), source_id=source_id
-                )
+                matches = match_wikidata_to_sites(session, wikidata_results, source_id=source_id)
+                matches = matches[: remaining()]
                 if matches:
                     updated = update_site_thumbnails(session, matches)
                     total_updated += updated

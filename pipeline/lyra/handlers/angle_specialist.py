@@ -156,7 +156,10 @@ class SpecialistHandler(BaseHandler):
         cross_angle_topics: list[tuple[str, str]] = []  # (topic, source_angle_id)
 
         for panel_spec in active_panel:
-            analysis = analyses[panel_spec.specialist_id]
+            analysis = analyses.get(panel_spec.specialist_id)
+            if analysis is None:
+                # No usable answer is not a round without a contribution.
+                continue
             panel_spec.rounds_participated += 1
 
             findings = analysis.get("findings", [])
@@ -285,7 +288,10 @@ class SpecialistHandler(BaseHandler):
             genuine_novelty = new_claims_total
 
         # Track GENUINE novelty for convergence (not raw claim count)
-        angle.recent_claim_counts.append(genuine_novelty)
+        incomplete = len(analyses) < len(active_panel)
+        angle.recent_claim_counts.append(
+            None if incomplete and genuine_novelty == 0 else genuine_novelty
+        )
 
         self.emit_sse(
             {
@@ -402,7 +408,9 @@ class SpecialistHandler(BaseHandler):
     ) -> dict[str, dict]:
         """Run all active specialists in parallel via ThreadPoolExecutor.
 
-        Returns {specialist_id: parsed_analysis_dict}.
+        Returns {specialist_id: parsed_analysis_dict}. A specialist without a
+        usable answer is missing there: one malformed answer must not end a run
+        of many hours. Raises when no specialist gave a usable answer.
         """
         settings = _get_settings()
         max_tokens = self.state.config.max_tokens_per_call
@@ -415,26 +423,25 @@ class SpecialistHandler(BaseHandler):
                 sources_context,
             )
 
-            raw = structured_llm_call(
-                system_prompt,
-                user_prompt,
-                SPECIALIST_FINDINGS_SCHEMA,
-                max_tokens,
-                settings=settings,
-                temperature=settings.temperature_research,
-                coerce=False,
-            )
-            self.state.llm_call_count += 1
-            # Validate the round signal before schema recovery can supply [].
-            # Inside an actual list, keep the established per-item recovery.
-            if not isinstance(raw.get("findings"), list):
-                raise MiniMaxTerminalError(
-                    f"Specialist {panel_spec.specialist_id} returned no findings list"
+            for _ in range(2):
+                raw = structured_llm_call(
+                    system_prompt,
+                    user_prompt,
+                    SPECIALIST_FINDINGS_SCHEMA,
+                    max_tokens,
+                    settings=settings,
+                    temperature=settings.temperature_research,
+                    coerce=False,
                 )
-            parsed = _coerce_to_schema(raw, SPECIALIST_FINDINGS_SCHEMA)
-            if not isinstance(parsed, dict):
-                raise MiniMaxTerminalError(f"Invalid findings from {panel_spec.specialist_id}")
-            return panel_spec.specialist_id, parsed
+                self.state.llm_call_count += 1
+                # Validate the round signal before schema recovery can supply [].
+                # Inside an actual list, keep the established per-item recovery.
+                # The model drops required fields at times: ask it once more.
+                if isinstance(raw.get("findings"), list):
+                    return panel_spec.specialist_id, _coerce_to_schema(
+                        raw, SPECIALIST_FINDINGS_SCHEMA
+                    )
+            raise MiniMaxTerminalError("Two answers in a row had no findings list")
 
         loop = asyncio.get_running_loop()
         worker_count = min(len(panel), self.state.config.max_concurrent_llm_calls)
@@ -454,7 +461,14 @@ class SpecialistHandler(BaseHandler):
             }
             results = await asyncio.gather(*futures.keys(), return_exceptions=True)
 
-        for result in results:
+        unusable: list[MiniMaxTerminalError] = []
+        for panel_spec, result in zip(panel, results, strict=True):
+            if isinstance(result, MiniMaxTerminalError):
+                unusable.append(result)
+                message = f"No usable answer from specialist {panel_spec.specialist_id}: {result}"
+                logger.warning(message)
+                self.state.log("specialist", message)
+                continue
             if isinstance(result, BaseException):
                 # The event bus records failures and routes quota exhaustion
                 # to the worker. A failed round conveys no novelty signal.
@@ -462,6 +476,8 @@ class SpecialistHandler(BaseHandler):
             spec_id, parsed = result
             analyses[spec_id] = parsed
 
+        if not analyses:
+            raise unusable[0]
         return analyses
 
     # ------------------------------------------------------------------

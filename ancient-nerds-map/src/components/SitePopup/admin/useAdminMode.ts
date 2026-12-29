@@ -72,14 +72,12 @@ export function useAdminMode({
             console.warn('[Admin] Could not clear SW cache:', e)
           }
         }
-        // Credits and citation markers belong to the previous description.
+        // Like the server: a disclosure describes one exact text, while the stored
+        // citations and the source article stay with the site.
         const updated = editedSite.description === site.description ? editedSite : {
           ...editedSite,
-          descriptionCitations: undefined,
           descriptionAi: undefined,
           descriptionAttribution: undefined,
-          bestWikiUrl: undefined,
-          sourceLanguage: undefined,
         }
         onSiteUpdate?.(updated.id, updated)
         setEditedSite(null)

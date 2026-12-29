@@ -63,7 +63,7 @@ interface Props {
   onHighlightSites?: (siteIds: string[]) => void
   onFlyToSite?: (coords: [number, number]) => void
   onOpenSitePopup?: (site: SiteData) => void
-  onOpenEmpirePopup?: (empireId: string) => void
+  onOpenEmpirePopup?: (empireId: string, polityId: string) => Promise<void>
   mode?: 'modal' | 'page'
 }
 
@@ -352,6 +352,7 @@ export default function LyraChatModal({
   const [conversationId, setConversationId] = useState<string>(() => crypto.randomUUID())
   const [conversations, setConversations] = useState(listConversations)
   const [historyError, setHistoryError] = useState(false)
+  const [empireError, setEmpireError] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
   const [panel, setPanel] = useState<'pipeline' | 'search' | null>(() =>
     readPreference(PIPELINE_KEY, true) ? 'pipeline' : null)
@@ -511,7 +512,17 @@ export default function LyraChatModal({
           <button
             className="lyra-empire-chip"
             title={`View ${polityId}`}
-            onClick={() => { onOpenEmpirePopup(empireId); onClose() }}
+            onClick={async () => {
+              setEmpireError(false)
+              try {
+                await onOpenEmpirePopup(empireId, polityId)
+              } catch (error) {
+                console.warn(`Failed to open ${polityId}:`, error)
+                setEmpireError(true)
+                return
+              }
+              onClose()
+            }}
           >
             <svg className="lyra-empire-chip-icon" width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
               <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/>
@@ -1544,6 +1555,13 @@ export default function LyraChatModal({
               <div className="lyra-chat-error" role="alert">
                 Chat history unavailable. Changes could not be saved.
                 <button onClick={() => setHistoryError(false)}>Dismiss</button>
+              </div>
+            )}
+
+            {empireError && (
+              <div className="lyra-chat-error" role="alert">
+                Could not load this empire. Try again.
+                <button onClick={() => setEmpireError(false)}>Dismiss</button>
               </div>
             )}
 

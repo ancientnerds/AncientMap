@@ -53,16 +53,33 @@ def test_a_single_source_audit_cannot_change_another_source(monkeypatch, action,
     assert first in caplog.text
 
 
-@pytest.mark.parametrize("case", ["missing_id", "boolean_tier", "both"])
+@pytest.mark.parametrize("identity", [{}, {"id": None}, {"id": ""}])
+@pytest.mark.parametrize("action", ["scored_sources", "rejected_sources"])
+def test_a_verdict_without_an_id_means_the_one_audited_source(monkeypatch, action, identity):
+    registry = CitationRegistry()
+    sid = registry.register_source("https://example.org/a", "First", "A")
+    assert registry.get_reference(sid).reliability_tier != 2
+    entry = {**identity, "reason": "Off-topic"}
+    if action == "scored_sources":
+        entry["reliability_tier"] = 2
+    monkeypatch.setattr(
+        stages, "minimax_chat_anthropic", lambda *a, **k: json.dumps({action: [entry]})
+    )
+    stages._stage_audit("q", registry, LyraSettings())
+    if action == "rejected_sources":
+        assert sid not in registry.sources
+    else:
+        assert registry.get_reference(sid).reliability_tier == 2
+
+
+@pytest.mark.parametrize("case", ["boolean_tier", "both"])
 def test_an_incomplete_or_conflicting_audit_is_not_a_verdict(monkeypatch, caplog, case):
     registry = CitationRegistry()
     sid = registry.register_source("https://example.org/a", "First", "A")
     original_tier = registry.get_reference(sid).reliability_tier
     score = {"id": sid, "reliability_tier": 1}
     reply = {"scored_sources": [score], "rejected_sources": []}
-    if case == "missing_id":
-        del score["id"]
-    elif case == "boolean_tier":
+    if case == "boolean_tier":
         score["reliability_tier"] = True
     else:
         reply["rejected_sources"].append({"id": sid})

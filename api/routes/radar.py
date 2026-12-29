@@ -45,6 +45,7 @@ from api.services.radar_feed import (
     require_no_hold,
     summaries,
 )
+from api.services.radar_public_list import prepare_radar_read as _prepare_radar_read
 from api.services.rate_limiter import RateLimiter, get_client_ip
 from api.services.site_promotion import insert_alias, insert_promoted_site
 from pipeline.database import DiscordUser, get_db
@@ -249,12 +250,6 @@ def _find_nearest_an_sites_batch(
                 "distance_km": round(row.dist_km, 1),
             }
     return result
-
-
-def _prepare_radar_read(db: Session) -> None:
-    # PostgreSQL overestimates the expanded visibility views and spends seconds
-    # compiling plans for small feeds. Keep the change local to this transaction.
-    db.execute(text("SET LOCAL jit = off"))
 
 
 @router.get("/map")

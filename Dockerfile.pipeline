@@ -15,8 +15,9 @@ COPY requirements-pipeline.txt .
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements-pipeline.txt
 
-# Copy code only — data dirs are mounted as volumes
+# Copy the code and the reverse geocoder's countries — the other data dirs are mounted as volumes
 COPY pipeline/ ./pipeline/
+COPY data/boundaries/countries.geojson ./data/boundaries/
 COPY scripts/ ./scripts/
 
 # Create empty data dirs (mount points)

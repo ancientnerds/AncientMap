@@ -5,6 +5,7 @@
 
 import { EMPIRES, getEmpireById, type EmpireConfig } from '../config/empireData'
 import { hasBoundaryYears } from '../data/empireBoundaries'
+import { cachedPaths } from './cachedPaths'
 import { OfflineStorage, type DownloadState } from './OfflineStorage'
 
 const CACHE_NAME = 'historical-data'
@@ -109,10 +110,7 @@ class EmpireCacheClass {
     const { empires } = state ?? await OfflineStorage.getDownloadState()
     if (!empires?.length) return []
     const cache = await caches.open(CACHE_NAME)
-    const paths = new Set((await cache.keys()).map(request => {
-      const { pathname, search } = new URL(request.url)
-      return pathname + search
-    }))
+    const paths = await cachedPaths(cache)
     if (!SHARED_FILES.every(url => paths.has(url))) return []
     const complete = await Promise.all(empires.map(async id => {
       const response = await cache.match(metadataUrl(id))

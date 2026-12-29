@@ -67,13 +67,8 @@ from api.schemas.public_v1 import (
 )
 from api.services.description_provenance import description_disclosure
 from api.services.lyra_tools import _escape_ilike, load_seshat_polities
-from api.services.radar_feed import (
-    LOCATION_HOLD,
-    PUBLIC_RADAR,
-    approved_field,
-    current_revision,
-    public_position,
-)
+from api.services.radar_feed import current_revision, public_position
+from api.services.radar_public_list import count_finds, list_finds
 from api.services.rate_limiter import RateLimiter, get_client_ip
 from api.services.site_periods import PERIOD_LABEL_SQL
 from api.services.theo_blocks import PUBLISHED_HERO_SQL
@@ -247,24 +242,6 @@ def _make_rate_limit_dependency(limiter: RateLimiter):
 
 rate_limit_dependency = _make_rate_limit_dependency(_limiter)
 knowledge_rate_limit_dependency = _make_rate_limit_dependency(_knowledge_limiter)
-
-
-# Project the approved fields before filtering. The count, search and page must
-# all see the same public candidates, including a reviewer's explicit removals.
-_RADAR_ROWS = f"""
-    FROM (
-        SELECT uc.id::text, {approved_field("name")},
-               COALESCE(approved.name, uc.corrected_name) AS corrected_name,
-               {approved_field("country")}, {approved_field("site_type")},
-               {approved_field("period_name")}, {approved_field("lat")},
-               {approved_field("lon")}, {approved_field("description")},
-               uc.enrichment_status, uc.mention_count, uc.score, uc.wikipedia_url,
-               {approved_field("thumbnail_url")}, {LOCATION_HOLD} AS location_hold
-        FROM user_contributions uc
-        LEFT JOIN radar_visible_sites approved ON approved.id=uc.promoted_site_id
-        WHERE {PUBLIC_RADAR}
-    ) visible
-"""
 
 
 def _activity_items(rows) -> list[dict]:
@@ -1372,52 +1349,30 @@ def create_public_api() -> FastAPI:
         if cached:
             return cached
 
-        conditions = []
-        params: dict = {"limit": page_size, "offset": (page - 1) * page_size}
-
-        if status in ("enriched", "promoted", "pending"):
-            conditions.append("enrichment_status = :status")
-            params["status"] = status
-
-        if q:
-            q_escaped = _escape_ilike(q.strip())
-            conditions.append("(name ILIKE :q OR corrected_name ILIKE :q)")
-            params["q"] = f"%{q_escaped}%"
-        if country:
-            c_escaped = _escape_ilike(country.strip())
-            conditions.append("country ILIKE :country")
-            params["country"] = f"%{c_escaped}%"
-
-        rows = _RADAR_ROWS
-        if conditions:
-            rows += " WHERE " + " AND ".join(conditions)
-
-        total = db.execute(text("SELECT COUNT(*) " + rows), params).scalar_one()
-        query = text(
-            "SELECT * "
-            + rows
-            + " ORDER BY mention_count DESC, score DESC NULLS LAST, id LIMIT :limit OFFSET :offset"
-        )
-        result = db.execute(query, params)
-
+        filters = {
+            "query": q,
+            "country": country,
+            "status": status if status in ("enriched", "promoted", "pending") else None,
+        }
+        total = count_finds(db, **filters)
         items = []
-        for row in result:
-            lat, lon, _ = public_position(row._mapping)
+        for row in list_finds(db, **filters, limit=page_size, offset=(page - 1) * page_size):
+            lat, lon, _ = public_position(row)
             items.append(
                 RadarItemOut(
-                    id=row.id,
-                    name=row.corrected_name or row.name,
-                    country=row.country,
-                    site_type=row.site_type,
-                    period_name=row.period_name,
+                    id=row["id"],
+                    name=row["corrected_name"] or row["name"],
+                    country=row["country"],
+                    site_type=row["site_type"],
+                    period_name=row["period_name"],
                     latitude=lat,
                     longitude=lon,
-                    description=(row.description or "")[:200] or None,
-                    status=row.enrichment_status,
-                    mention_count=row.mention_count,
-                    score=row.score,
-                    wikipedia_url=row.wikipedia_url,
-                    thumbnail_url=row.thumbnail_url,
+                    description=(row["description"] or "")[:200] or None,
+                    status=row["enrichment_status"],
+                    mention_count=row["mention_count"],
+                    score=row["score"],
+                    wikipedia_url=row["wikipedia_url"],
+                    thumbnail_url=row["thumbnail_url"],
                 )
             )
 

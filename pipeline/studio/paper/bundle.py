@@ -63,21 +63,25 @@ WRITER = {
 _MODEL_RE = re.compile(r"MiniMax-[A-Za-z0-9.]+(?:-[A-Za-z0-9.]+)*")
 
 
-def writer_for(dossier: Any) -> dict[str, Any]:
+def writer_for(dossier: Any, written_by: dict[str, Any] | None = None) -> dict[str, Any]:
     """The writer record with `research_model` naming who actually did the research.
+
+    `written_by` is the record of the session that wrote the paper; None is the present
+    session (WRITER).
 
     A stamp that is wrong is worse than no stamp: the four papers of the current
     campaign were researched and written in the writing session, and the constant
     still named the pipeline's model. The dossier says who researched it, in
-    `manifest.research.researcher`; a dossier that does not name a model keeps the
-    constant, which is never invented.
+    `manifest.research.researcher`; a dossier that does not name a model keeps the one
+    of that record, which is never invented.
     """
+    writer = WRITER if written_by is None else written_by
     data = getattr(dossier, "data", dossier) or {}
     research = (data.get("manifest") or {}).get("research") or {}
     named = _MODEL_RE.search(str(research.get("researcher") or ""))
     if named is None:
-        return dict(WRITER)
-    return {**WRITER, "research_model": named.group(0)}
+        return dict(writer)
+    return {**writer, "research_model": named.group(0)}
 
 
 #: The probative_images keys every stored paper carries (theo-worker-api map, 415 items).
@@ -137,13 +141,14 @@ def upload_names(result: dict[str, Any]) -> list[str]:
     return sorted({PurePosixPath(p).name for p in paths})
 
 
-def build_bundle(ws: PaperWorkspace) -> dict[str, Any]:
+def build_bundle(ws: PaperWorkspace, written_by: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The bundle of the checked paper; `written_by` as in `writer_for`."""
     report, built = require_fresh_check(ws)
     meta = read_meta(ws)
     evidence = read_json(ws.evidence, "")
     hero = report["hero_image"]
     dossier = load_dossier(ws)
-    writer = writer_for(dossier)
+    writer = writer_for(dossier, written_by)
     texts = texts_by_number(built, source_texts(ws, dossier))
     result = {
         "report": built.markdown,

@@ -5,7 +5,7 @@ import type { Editor } from '@tiptap/core'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { AuthProvider } from '../../../contexts/AuthContext'
-import { storeAuthToken } from '../../../contexts/authToken'
+import { AUTH_TOKEN_KEY, storeAuthToken } from '../../../contexts/authToken'
 import TheoReportOverlay from '../TheoReportOverlay'
 import TheoWordpadEditor from '../TheoWordpadEditor'
 import type { Block } from '../WordpadBlock'
@@ -13,6 +13,7 @@ import type { Block } from '../WordpadBlock'
 let root: Root
 const send = vi.fn<(url: string, opts: RequestInit) => Promise<Response>>()
 let review: { version: number; blocks: Block[] }
+let loadBlocks: (opts: RequestInit) => Response
 
 function block(id: string, content: string, state: Block['state'] = 'approved'): Block {
   return {
@@ -28,10 +29,11 @@ beforeEach(() => {
   Range.prototype.getBoundingClientRect = () => new DOMRect()
   vi.stubGlobal('fetch', async (url: string, opts: RequestInit = {}) => {
     if (url.endsWith('/auth/me')) return Response.json({ username: 'owner' })
-    if (url.endsWith('/blocks')) return Response.json(review)
+    if (url.endsWith('/blocks')) return loadBlocks(opts)
     return send(url, opts)
   })
   review = { version: 3, blocks: [block('a', 'First paragraph [1].\n\n'), block('b', 'Second paragraph [2].\n\n')] }
+  loadBlocks = () => Response.json(review)
   storeAuthToken('test')
   root = createRoot(document.body.appendChild(document.createElement('div')))
 })
@@ -241,6 +243,90 @@ it.each([
   })
   expect(send).not.toHaveBeenCalled()
   expect(publishButton().disabled).toBe(false)
+})
+
+it.each([
+  ['space', ' '],
+  ['line break', { type: 'hardBreak' }],
+])('neither saves nor locks for a %s left at the end', async (_name, added) => {
+  await open()
+  const { editor } = surface('First')
+  await act(async () => { editor.commands.insertContentAt(editor.state.doc.child(0).nodeSize - 1, added) })
+  await leave('First')
+
+  expect(send).not.toHaveBeenCalled()
+  expect(publishButton().disabled).toBe(false)
+  expect(surface('Second').editor.isEditable).toBe(true)
+})
+
+it('shows the stored text and frees the paper when a save leaves the block as it was', async () => {
+  await open()
+  await act(async () => {
+    const { editor } = surface('First')
+    editor.commands.insertContentAt({ from: 18, to: 19 }, '2')
+  })
+  expect(surface('First').textContent).toBe('First paragraph [2].')
+  // The other reference is cited first now, so the server numbers it 1.
+  send.mockResolvedValueOnce(Response.json({
+    version: 4,
+    blocks: [block('a', 'First paragraph [1].\n\n', 'edited'), block('b2', 'Second paragraph [1].\n\n')],
+  }))
+  await leave('First')
+  expect(sent().content).toBe('First paragraph [2].')
+
+  expect(surface('First').textContent).toBe('First paragraph [1].')
+  expect(publishButton().disabled).toBe(false)
+  expect(surface('Second').editor.isEditable).toBe(true)
+  await leave('First')
+  expect(send).toHaveBeenCalledOnce()
+})
+
+it('leaves the text of an identical paragraph alone when the first of the two is edited', async () => {
+  review.blocks = [block('same', 'Same words.\n\n'), block('same-1', 'Same words.\n\n')]
+  await open()
+  await type('Same', 'New ')
+  // The id of the edited paragraph passes to its twin.
+  send.mockResolvedValueOnce(Response.json({
+    version: 4, blocks: [block('new', 'New Same words.\n\n', 'edited'), block('same', 'Same words.\n\n')],
+  }))
+  await leave('Same')
+  expect([...document.querySelectorAll('.tiptap')].map(el => el.textContent)).toEqual(['New Same words.', 'Same words.'])
+  expect(publishButton().disabled).toBe(false)
+})
+
+/** Another tab drops the expired login, then the same reviewer signs in there. */
+async function renewLogin() {
+  for (const token of [null, 'renewed']) {
+    await act(async () => {
+      if (token) localStorage.setItem(AUTH_TOKEN_KEY, token)
+      else localStorage.removeItem(AUTH_TOKEN_KEY)
+      window.dispatchEvent(new StorageEvent('storage', { key: AUTH_TOKEN_KEY }))
+    })
+  }
+}
+
+it('keeps an edit refused for an expired login until the reviewer has signed in again', async () => {
+  await open()
+  await type('First', 'New ')
+  send.mockResolvedValueOnce(new Response('Token expired', { status: 401 }))
+  await leave('First')
+  await renewLogin()
+  expect(surface('First').textContent).toBe('New First paragraph [1].')
+
+  send.mockResolvedValueOnce(renumbered())
+  await leave('First')
+  expect(send.mock.calls[1][1].headers).toMatchObject({ Authorization: 'Bearer renewed' })
+  expect(sent(1).content).toBe('New First paragraph [1].')
+  expect(publishButton().disabled).toBe(false)
+})
+
+it('loads the blocks once an expired login is renewed', async () => {
+  loadBlocks = opts => new Headers(opts.headers).get('Authorization') === 'Bearer renewed'
+    ? Response.json(review) : new Response(null, { status: 401 })
+  await open()
+  expect(document.body.textContent).toContain('Failed to load blocks')
+  await renewLogin()
+  expect(surface('First').textContent).toBe('First paragraph [1].')
 })
 
 it('keeps the links to sites and videos when a word changes', async () => {

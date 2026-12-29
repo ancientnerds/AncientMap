@@ -1,7 +1,8 @@
 /** @vitest-environment jsdom */
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { categorizePeriod } from '../../data/sites'
 import DbAuditPage from '../DbAuditPage'
 
 vi.mock('../../contexts/AuthContext', () => ({
@@ -10,7 +11,9 @@ vi.mock('../../contexts/AuthContext', () => ({
 vi.mock('../../components/layout/PageHeader', () => ({
   default: ({ children, rightSection }: { children: ReactNode; rightSection: ReactNode }) => <>{children}{rightSection}</>,
 }))
-vi.mock('../../components/SitePopupOverlay', () => ({ SitePopupOverlay: () => null }))
+vi.mock('../../components/SitePopupOverlay', () => ({
+  SitePopupOverlay: ({ site }: { site: { period: string } }) => <output>{site.period}</output>,
+}))
 vi.mock('../../components/SiteCard', () => ({ viewOnGlobe: vi.fn() }))
 
 let root: Root
@@ -104,6 +107,12 @@ it('does not report OK when one collection has missing and another has extra poi
   })
   expect(get('.db-qdrant-pill').textContent).not.toContain('OK')
   expect(get('.db-qdrant-pill').classList.contains('db-qdrant-stale')).toBe(true)
+})
+
+it('opens the popup of a site without a stored label with the period its row shows', async () => {
+  await showPage({ '/sites/all': async () => Response.json({ sites: [{ ...site, p: -300 }] }) })
+  await click('.db-name-link')
+  expect(get('output').textContent).toBe(categorizePeriod(-300))
 })
 
 it('distinguishes an unreadable hero inventory from sites known to have no hero', async () => {
@@ -428,4 +437,52 @@ it('preserves pending edits when the server does not confirm the entire batch', 
   expect(document.querySelector('.db-review-list')).not.toBeNull()
   expect(document.querySelector('.db-toast')).toBeNull()
   expect(alert).toHaveBeenCalledOnce()
+})
+
+describe('reloading the rows after a confirmed commit', () => {
+  const country = () => get('.db-td-country').textContent
+  let reload: () => Promise<Response>
+  const commit = async () => {
+    let committed = false
+    await showPage({
+      '/sites/all': async () => committed ? reload() : Response.json({ sites: [site] }),
+      '/snapshots/2026-01-01.json': async () => new Response(null, { status: 503 }),
+      '/sites/batch-update': async () => {
+        committed = true
+        return Response.json({ updated: 1, snapshot_id: 'check' })
+      },
+    })
+    await commitCountry()
+  }
+
+  it('shows the committed value until the reload answers, then the row of the server', async () => {
+    let finish!: (response: Response) => void
+    reload = () => new Promise(resolve => { finish = resolve })
+    await commit()
+    expect(get('.db-toast').textContent).toContain('Committed 1 edits')
+    expect(document.querySelector('.db-pending-bar')).toBeNull()
+    expect(country()).toContain('Italy')
+    await act(async () => finish(Response.json({ sites: [{ ...site, c: 'Greece', eb: 'editor' }] })))
+    expect(country()).toContain('Greece')
+    expect(get('.db-td-edited').textContent).toBe('editor')
+  })
+
+  it('keeps the table and the committed value when the reload fails, and says so', async () => {
+    reload = async () => new Response(null, { status: 503 })
+    await commit()
+    expect(document.querySelector('.db-error')).toBeNull()
+    expect(country()).toContain('Italy')
+    expect(get('.db-toast').textContent).toContain('Committed 1 edits')
+    expect(alert).toHaveBeenCalledOnce()
+    expect(alert).toHaveBeenCalledWith(expect.stringMatching(/reload.*HTTP 503/i))
+  })
+
+  it('does not present the rows of one version as another one that failed to load', async () => {
+    reload = async () => new Response(null, { status: 503 })
+    await commit()
+    await act(async () => change(get<HTMLSelectElement>('.db-source-badge select'), site.s))
+    await click('.db-version-card[title^="Snapshot from"]')
+    expect(get('.db-error').textContent).toBe('HTTP 503')
+    expect(document.querySelector('.db-name-link')).toBeNull()
+  })
 })

@@ -194,6 +194,18 @@ def youtube_urls(video_id: str, seconds: int | None) -> tuple[str, str | None]:
     return url, f"{url}&t={seconds}s" if seconds is not None else None
 
 
+# The deploy that brought migration 0032 ended here (UTC, like verified_at). The migration has
+# no backfill: on a story checked earlier, radar_verified=false only means "not recorded".
+_OUTCOME_RECORDED_SINCE = datetime(2026, 12, 18, 22, 2)
+
+
+def _is_verified(item: NewsItem) -> bool:
+    """verified_at alone is a processing checkpoint. SKIP and REJECT also set it."""
+    if item.verified_at is None:
+        return False
+    return item.radar_verified or item.verified_at < _OUTCOME_RECORDED_SINCE
+
+
 def _story_response(item: NewsItem, *, citation: bool = False) -> NewsItemResponse:
     """A journal card carries the story fields without the verification metadata."""
     video = item.video
@@ -234,8 +246,7 @@ def _story_response(item: NewsItem, *, citation: bool = False) -> NewsItemRespon
         significance=item.significance,
         news_category=item.news_category,
         speculative_tag=item.speculative_tag,
-        # verified_at is a processing checkpoint. SKIP and REJECT also set it.
-        verified=not citation and item.radar_verified,
+        verified=not citation and _is_verified(item),
         verified_at=item.verified_at.isoformat() if not citation and item.verified_at else None,
         web_sources=None if citation else item.web_sources,
     )

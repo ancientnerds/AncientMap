@@ -1,29 +1,49 @@
-"""Rebuild must propagate failures before touching dependent stages."""
+"""A rebuild ends with an error when one of its steps failed, and says how many went well."""
 
 import sys
-from unittest.mock import Mock
-
-import pytest
 
 from scripts import rebuild_all
 
+DOWNLOAD, INGEST, EXPORT = (
+    "scripts/download_all.py",
+    "pipeline.unified_loader",
+    "pipeline.static_exporter",
+)
 
-@pytest.mark.parametrize("options", [[], ["--skip-ingest", "--skip-export"]])
-def test_download_failure_stops_rebuild(monkeypatch, options):
-    run = Mock(side_effect=[False, True, True])
+
+def _rebuild(monkeypatch, *options, failing=()):
+    """Run the rebuild. Returns its exit code and the steps it started."""
+    started = []
+
+    def run(cmd, _description):
+        step = next(part for part in cmd if part in (DOWNLOAD, INGEST, EXPORT))
+        started.append(step)
+        return step not in failing
+
     monkeypatch.setattr(rebuild_all, "run", run)
     monkeypatch.setattr(sys, "argv", ["rebuild_all.py", *options])
-    assert rebuild_all.main() == 1
-    run.assert_called_once()
-    assert run.call_args.args[0][1] == "scripts/download_all.py"
+    return rebuild_all.main(), started
+
+
+def test_one_unavailable_server_does_not_block_the_other_sources(monkeypatch, capsys):
+    code, started = _rebuild(monkeypatch, failing=[DOWNLOAD])
+    assert started == [DOWNLOAD, INGEST, EXPORT]
+    assert code == 1
+    assert "2/3 steps OK" in capsys.readouterr().out
+
+
+def test_a_failed_download_alone_is_an_error(monkeypatch):
+    code, started = _rebuild(monkeypatch, "--skip-ingest", "--skip-export", failing=[DOWNLOAD])
+    assert (code, started) == (1, [DOWNLOAD])
+
+
+def test_a_failed_ingestion_stops_before_the_export(monkeypatch):
+    assert _rebuild(monkeypatch, failing=[INGEST]) == (1, [DOWNLOAD, INGEST])
+
+
+def test_a_rebuild_without_a_failure_succeeds(monkeypatch):
+    assert _rebuild(monkeypatch) == (0, [DOWNLOAD, INGEST, EXPORT])
 
 
 def test_existing_inputs_can_still_be_selected_explicitly(monkeypatch):
-    run = Mock(return_value=True)
-    monkeypatch.setattr(rebuild_all, "run", run)
-    monkeypatch.setattr(sys, "argv", ["rebuild_all.py", "--skip-download"])
-    assert rebuild_all.main() == 0
-    assert [call.args[0][2] for call in run.call_args_list] == [
-        "pipeline.unified_loader",
-        "pipeline.static_exporter",
-    ]
+    assert _rebuild(monkeypatch, "--skip-download") == (0, [INGEST, EXPORT])

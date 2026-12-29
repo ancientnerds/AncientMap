@@ -221,7 +221,9 @@ def test_second_page_failure_cannot_replace_previous_dataset(monkeypatch, source
     monkeypatch.setattr(ingester, "REQUEST_DELAY", 0, raising=False)
     raw = ingester.raw_data_dir / f"{ingester.source_id}.json"
     raw.write_bytes(b"previous")
-    _responses(monkeypatch, {"features": [{}], "totalResults": 2}, OSError("page 2 failed"))
+    # Open Context names its total only in the record IDs.
+    first = {"features": [{"id": "#record-1-of-2"}]}
+    _responses(monkeypatch, first, OSError("page 2 failed"))
     with pytest.raises(OSError, match="page 2 failed"):
         ingester.fetch()
     assert raw.read_bytes() == b"previous"

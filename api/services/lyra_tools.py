@@ -16,6 +16,8 @@ from langchain_core.tools import tool
 from sqlalchemy import text
 
 from api.services.lyra_backends import CHAT_EFFORT, CHAT_THINKING, raise_on_refusal
+from api.services.radar_feed import public_position
+from api.services.radar_public_list import list_finds
 from pipeline.database import get_session
 from pipeline.lyra.site_search import escape_ilike
 from pipeline.lyra.site_search import search_sites as _search_sites
@@ -1087,63 +1089,41 @@ def search_radar(
     Args:
         query: Search by site name (optional).
         country: Filter by country (optional).
-        status: Filter by status: 'enriched' (identified), 'promoted' (added to map), 'pending' (awaiting identification). Default: all visible.
+        status: Filter by status: 'enriched' (identified) or 'promoted' (added to map). Default: both.
         limit: Max results (default 10, max 20).
     """
     query = (query or "")[:500]
     limit = max(1, min(limit, 20))
-    conditions = ["uc.source = 'lyra'"]
-    params: dict = {"limit": limit}
+    published = ("enriched", "promoted")
+    if status is not None and status not in published:
+        return f"Invalid status. Must be one of: {', '.join(published)}"
 
-    visible = ("enriched", "promoted", "pending")
-    if status is not None and status not in visible:
-        return f"Invalid status. Must be one of: {', '.join(visible)}"
-    conditions.append("uc.enrichment_status = ANY(:statuses)")
-    params["statuses"] = list(visible) if status is None else [status]
-
-    if query:
-        conditions.append("(uc.name ILIKE :q OR uc.corrected_name ILIKE :q)")
-        params["q"] = f"%{_escape_ilike(query)}%"
-    if country:
-        conditions.append("uc.country ILIKE :country")
-        params["country"] = f"%{_escape_ilike(country)}%"
-
-    where = " AND ".join(conditions)
-    sql = f"""
-        SELECT uc.id, uc.name, uc.corrected_name, uc.country, uc.site_type,
-               uc.period_name, uc.lat, uc.lon, uc.description,
-               uc.enrichment_status, uc.mention_count, uc.score,
-               uc.wikipedia_url, uc.thumbnail_url
-        FROM user_contributions uc
-        WHERE {where}
-        ORDER BY uc.mention_count DESC, uc.score DESC NULLS LAST
-        LIMIT :limit
-    """
     with get_session() as session:
-        result = session.execute(text(sql), params)
-        rows = result.fetchall()
+        rows = list_finds(session, query=query, country=country, status=status, limit=limit)
 
     if not rows:
         return "No Lyra discoveries found matching the search."
 
     items = []
     for r in rows:
+        name = r["corrected_name"] or r["name"]
         item = {
-            "name": r.corrected_name or r.name,
-            "original_name": r.name if r.corrected_name else None,
-            "status": r.enrichment_status,
-            "mentions": r.mention_count,
-            "score": r.score,
-            "country": r.country,
-            "type": r.site_type,
-            "period": r.period_name,
-            "description": (r.description or "")[:200],
+            "name": name,
+            "original_name": r["name"] if r["name"] != name else None,
+            "status": r["enrichment_status"],
+            "mentions": r["mention_count"],
+            "score": r["score"],
+            "country": r["country"],
+            "type": r["site_type"],
+            "period": r["period_name"],
+            "description": (r["description"] or "")[:200],
         }
-        if r.lat is not None and r.lon is not None:
-            item["lat"] = r.lat
-            item["lon"] = r.lon
-        if r.wikipedia_url:
-            item["wikipedia"] = r.wikipedia_url
+        lat, lon, _ = public_position(r)
+        if lat is not None:
+            item["lat"] = lat
+            item["lon"] = lon
+        if r["wikipedia_url"]:
+            item["wikipedia"] = r["wikipedia_url"]
         items.append(item)
 
     return json.dumps(items, ensure_ascii=False)

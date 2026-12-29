@@ -30,6 +30,23 @@ it('rejects broken quoting instead of treating the next row as a new site', () =
   expect(() => parseCSV('name,lat,lon,description\nHill,1,2,"line\nTemple,3,4,more')).toThrow(/quote/i)
 })
 
+it('keeps every row and character when unquoted fields hold an inch mark', () => {
+  const rows = [
+    ['Hill', 'a 5" blade'], ['Temple', 'plain'], ['Tomb', 'a 7" spear'], ['Fort', 'the "lower" gate'],
+  ]
+  const csv = (lines: string[][]) => ['name,description', ...lines.map(line => line.join(','))].join('\n')
+  expect(parseCSV(csv(rows))).toEqual(rows.map(([name, description]) => ({ name, description })))
+  expect(parseCSV(csv(rows.slice(0, 2)))).toEqual([
+    { name: 'Hill', description: 'a 5" blade' }, { name: 'Temple', description: 'plain' },
+  ])
+})
+
+it('reads a quoted field behind a space, with its comma, line break and inch mark', () => {
+  expect(parseCSV('name, "description"\nHill, "a 5"" blade,\nbroken" \nTomb,""')).toEqual([
+    { name: 'Hill', description: 'a 5" blade,\nbroken' }, { name: 'Tomb' },
+  ])
+})
+
 it('distinguishes unchanged links and citations from actual metadata edits', () => {
   const citation = { n: 1, title: 'Source', url: 'https://example.org/b', domain: 'example.org' }
   const site = { id: 'a', n: 'Hill', la: 0, lo: 0, s: 'ancient_nerds', dc: [citation],

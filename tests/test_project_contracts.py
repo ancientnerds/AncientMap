@@ -66,6 +66,22 @@ def test_lyra_imports_without_api_image_dependencies(tmp_path):
     )
 
 
+def test_every_image_with_the_pipeline_includes_the_country_polygons():
+    # The country lookup raises without them. One record without a country then fails its
+    # whole source, and `docker compose run --rm pipeline` stops before the export.
+    from pipeline.utils.country_lookup import COUNTRIES_FILE
+
+    polygons = COUNTRIES_FILE.relative_to(ROOT)
+    copy = f"COPY {polygons.as_posix()} ./{polygons.parent.as_posix()}/"
+    images = {p.name: p.read_text(encoding="utf-8").splitlines() for p in ROOT.glob("Dockerfile*")}
+    with_pipeline = {
+        name for name, lines in images.items() if "COPY pipeline/ ./pipeline/" in lines
+    }
+    assert with_pipeline >= {"Dockerfile", "Dockerfile.lyra", "Dockerfile.pipeline"}
+    missing = {name for name in with_pipeline if copy not in images[name]}
+    assert not missing, f"Images without {polygons.as_posix()}: {missing}"
+
+
 def test_lyra_prompts_reject_instructions_in_external_content():
     # LLM01: an IMPORTANT line about brevity or scoring alone is not a guard.
     prompts = sorted((ROOT / "pipeline/lyra/prompts").glob("*.txt"))
@@ -150,3 +166,25 @@ if __name__ == "__main__":
             with_api = MultiSourceSearch(settings)._adapters.keys()
             assert api_only <= with_api, api_only - with_api
         assert "api" not in sys.modules, "Probe only the top-level api package with find_spec"
+
+
+def test_the_check_command_keeps_the_tests_away_from_a_running_redis(monkeypatch):
+    # The network guard allows loopback, so another project's Redis on 6379 would answer.
+    from api import cache
+    from api.services import rate_limiter
+
+    script = (ROOT / "scripts/check.sh").read_text(encoding="utf-8")
+    monkeypatch.delenv("REDIS_URL", raising=False)
+    for name, value in re.findall(r"\b(REDIS_\w+)=(\S+)", script):
+        monkeypatch.setenv(name, value)
+    asked = Mock(side_effect=ConnectionError)
+    monkeypatch.setattr("redis.from_url", asked)
+    for module, connect in (
+        (cache, cache.get_redis_client),
+        (rate_limiter, rate_limiter._get_redis),
+    ):
+        monkeypatch.setattr(module, "_redis_client", None)
+        monkeypatch.setattr(module, "_redis_failed_at", None)
+        monkeypatch.setattr(module, "_redis_state", "lost")
+        assert connect() is None
+    assert [call.args[0] for call in asked.call_args_list] == ["redis://127.0.0.1:1/0"] * 2

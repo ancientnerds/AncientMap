@@ -33,6 +33,7 @@ from pipeline.database import affected_rows, get_session
 
 # One spelling of the weekly reset, shared with the phase-3 search stage's quota gate.
 from pipeline.lyra.minimax_shared import hours_until_weekly_reset as _hours_until_weekly_reset
+from pipeline.utils.db_errors import without_parameters
 
 logger = logging.getLogger(__name__)
 
@@ -61,15 +62,14 @@ def _save_plan_time(request_id: str, update: TextClause, values: dict[str, int])
     """Write one optional clock snapshot in a transaction of its own.
 
     The run, its status and its charge never depend on it: a refused write is logged and
-    the columns stay empty. Only the error type is logged, because a statement error may
-    include the whole private research row.
+    the columns stay empty.
     """
     try:
         with get_session() as session:
             session.execute(update, {**values, "id": request_id})
             session.commit()
     except SQLAlchemyError as exc:
-        logger.error("[THEO] %s plan clock not saved: %s", request_id, type(exc).__name__)
+        logger.error("[THEO] %s plan clock not saved: %s", request_id, without_parameters(exc))
 
 
 def _record_plan_time(request_id: str, plan_start: tuple[int, int] | None) -> None:
@@ -183,7 +183,8 @@ def _commit_outcome(session, request_id: str, written, status: str) -> str | Non
             text("SELECT status FROM research_requests WHERE id = :id"),
             {"id": request_id},
         ).scalar()
-        if current != "cancelled":
+        # DELETE cancels a running request first and removes it only on the next call.
+        if current not in ("cancelled", None):
             logger.warning("[THEO] %s no longer running (status=%s)", request_id, current)
             return None
         status = "cancelled"
@@ -366,7 +367,9 @@ async def _persist_training_corpus(ctx, request_id: str, artifact: tuple[str, di
             stats["links"],
         )
     except Exception as exc:
-        logger.error("[THEO] %s training-corpus write failed: %s", request_id, exc)
+        logger.error(
+            "[THEO] %s training-corpus write failed: %s", request_id, without_parameters(exc)
+        )
 
 
 def _notify_dossier_ready(request_id: str, question: str, summary: dict) -> None:
@@ -415,15 +418,12 @@ def _claim_request(request_id: str) -> Literal["running", "failed"] | None:
     """Claim the request and restore a deferred attempt's hold in one transaction."""
     with get_session() as session:
         # A DELETE or another worker may have won since the poll loop's SELECT.
-        # The conditional UPDATE owns this row until the credit decision commits.
+        # The lock owns this row until the credit decision commits.
         row = session.execute(
             text("""
-                UPDATE research_requests SET status = 'running', started_at = NOW(),
-                    -- The clocks measure one attempt. A reading this one misses stays missing.
-                    plan_weekly_remains_start = NULL, plan_week_start_ms = NULL,
-                    plan_weekly_remains_end = NULL
+                SELECT user_id, reservation_released FROM research_requests
                 WHERE id = :id AND status IN ('queued', 'deferred')
-                RETURNING user_id, reservation_released
+                FOR UPDATE
             """),
             {"id": request_id},
         ).fetchone()
@@ -443,14 +443,18 @@ def _claim_request(request_id: str) -> Literal["running", "failed"] | None:
                 session.commit()
                 logger.warning("[THEO] Retry refused for %s: %s", request_id, denial)
                 return "failed"
-            session.execute(
-                text("""
-                    UPDATE research_requests SET reservation_released = FALSE,
-                        error_message = NULL, completed_at = NULL
-                    WHERE id = :id
-                """),
-                {"id": request_id},
-            )
+        # started_at is the batch pacing clock: only a run that starts may move it.
+        session.execute(
+            text("""
+                UPDATE research_requests SET status = 'running', started_at = NOW(),
+                    reservation_released = FALSE, error_message = NULL, completed_at = NULL,
+                    -- The clocks measure one attempt. A reading this one misses stays missing.
+                    plan_weekly_remains_start = NULL, plan_week_start_ms = NULL,
+                    plan_weekly_remains_end = NULL
+                WHERE id = :id
+            """),
+            {"id": request_id},
+        )
         session.commit()
         return "running"
 
@@ -614,12 +618,13 @@ async def _process_request(
 
         is_quota_error = isinstance(exc, (InsufficientQuotaError, QuotaExhaustedError))
         duration_ms = int((time.monotonic() - start) * 1000)
+        error = without_parameters(exc)
         if is_quota_error:
-            logger.warning("[THEO] Quota hit on request %s: %s", request_id, exc)
+            logger.warning("[THEO] Quota hit on request %s: %s", request_id, error)
         else:
-            logger.exception("[THEO] Unexpected error for request %s", request_id)
+            logger.error("[THEO] Unexpected error for request %s", request_id, exc_info=error)
         status = _finish_failed_run(
-            request_id, "deferred" if is_quota_error else "failed", str(exc), duration_ms, ctx
+            request_id, "deferred" if is_quota_error else "failed", str(error), duration_ms, ctx
         )
 
     finally:
@@ -627,16 +632,16 @@ async def _process_request(
 
     if status is not None:
         _announce_outcome(request_id, status, batch_question)
-        if status != "researched":
-            if status == "cancelled":
-                logger.info("[THEO] Request %s cancelled by user", request_id)
-            elif ctx is not None and ctx.error:
-                log = logger.warning if status == "deferred" else logger.error
-                log("[THEO] Request %s %s: %s", request_id, status, ctx.error)
-            if ctx is not None and ctx.error:
-                await _persist_training_corpus(
-                    ctx, request_id, ("failure_snapshot", _failure_snapshot(ctx, status))
-                )
+        if status == "cancelled":
+            logger.info("[THEO] Request %s cancelled by user", request_id)
+        elif ctx is not None and ctx.error:
+            log = logger.warning if status == "deferred" else logger.error
+            log("[THEO] Request %s %s: %s", request_id, status, ctx.error)
+
+    if ctx is not None and ctx.error:
+        # Only this process holds the run's material. It is saved even if the row is gone.
+        snapshot = _failure_snapshot(ctx, _terminal_status_for_error(ctx))
+        await _persist_training_corpus(ctx, request_id, ("failure_snapshot", snapshot))
 
     if researched is not None:
         await _close_out_researched(request_id, question, is_batch, *researched)
@@ -768,9 +773,8 @@ def _mark_failed_running(request_id: str, msg: str) -> bool:
             )
             status = _commit_outcome(session, request_id, written, "failed")
     except Exception as exc:
-        # A statement error may include the whole private research row.
         logger.warning(
-            "[THEO] Failed to mark request %s as failed: %s", request_id, type(exc).__name__
+            "[THEO] Failed to mark request %s as failed: %s", request_id, without_parameters(exc)
         )
         return False
     if status is not None:
@@ -1142,7 +1146,9 @@ async def _supervise(
                 "(stalled) and was cancelled.",
             )
         except Exception as exc:
-            logger.exception("[THEO] Supervisor for %s crashed", request_id)
+            logger.error(
+                "[THEO] Supervisor for %s crashed", request_id, exc_info=without_parameters(exc)
+            )
             # The run may have ended without an outcome, because the database refused the write
             # with its log and result. This one carries neither.
             await _settle_failed_run(

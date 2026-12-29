@@ -34,5 +34,5 @@ export function useWebcamData({ lat, lng, isOffline }: UseWebcamDataOptions) {
     }))
   }, [lat, lng])
 
-  return useGalleryRequest(!isOffline && validCoordinatePair(lat, lng) ? load : null)
+  return useGalleryRequest(validCoordinatePair(lat, lng) ? load : null, isOffline)
 }

@@ -40,11 +40,12 @@ within the limit.
 from __future__ import annotations
 
 import json
+import subprocess
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from pipeline.studio.errors import StudioError
+from pipeline.studio.errors import StudioError, tool_reason
 from pipeline.video.shorts_audit import (
     FROZEN_DIFF,
     LOUDNESS_TOL,
@@ -127,15 +128,17 @@ def evaluate(m: dict[str, Any], timeline: dict[str, Any]) -> list[Check]:
 
 
 def measure(video: Path, timeline: dict[str, Any]) -> dict[str, Any]:
-    stream = _ffprobe_stream(video)
-    lufs, peak = _loudness(video)
-    samples = _luma_samples(video, LUMA_STEP_S)
-    diffs = _frame_diffs(video)
-    if not samples or not diffs:
-        # A video without measurements is not evidence that there were no stalls.
-        raise StudioError(
-            f"ffmpeg decoded no frames of {video.name} for the black and frozen checks"
-        )
+    """The six measurements. A probe raises when its tool failed (CalledProcessError) or measured
+    nothing (RuntimeError): that video was never looked at, so there is no audit of it."""
+    try:
+        stream = _ffprobe_stream(video)
+        lufs, peak = _loudness(video)
+        samples = _luma_samples(video, LUMA_STEP_S)
+        diffs = _frame_diffs(video)
+    except subprocess.CalledProcessError as exc:
+        raise StudioError(f"render audit of {video.name}: {tool_reason(exc)}") from exc
+    except RuntimeError as exc:
+        raise StudioError(f"render audit of {video.name}: {exc}") from exc
     return {
         **stream,
         "longest_black_s": longest_black_s(samples),

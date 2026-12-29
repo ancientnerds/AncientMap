@@ -252,7 +252,6 @@ def _rescore_item(
     score = result.get("significance")
     category = result.get("news_category")
     reason = result.get("reason")
-    tag = result.get("speculative_tag")
     if (
         type(score) is not int
         or not 1 <= score <= 10
@@ -260,8 +259,16 @@ def _rescore_item(
         or category not in VALID_CATEGORIES
         or not isinstance(reason, str)
         or not reason.strip()
-        or (tag is not None and (not isinstance(tag, str) or tag not in VALID_SPECULATIVE_TAGS))
     ):
         logger.warning("Invalid rescore fields for item %s, leaving for retry", item.id)
         return None
+
+    # The tag is optional and decides nothing about visibility, so an unlisted one
+    # does not hold the score back. It is stored as missing, never as sent.
+    # apply_rescore reads it for the speculative category only.
+    tag = result.get("speculative_tag")
+    if tag is not None and not (isinstance(tag, str) and tag in VALID_SPECULATIVE_TAGS):
+        if category == "speculative":
+            logger.warning("Unlisted speculative_tag %r for item %s, not stored", tag, item.id)
+        result["speculative_tag"] = None
     return result

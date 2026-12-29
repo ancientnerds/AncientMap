@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from pipeline import backup
+from pipeline import backup, ingesters
 from pipeline import unified_loader as loader
 from pipeline.config import settings
 from tests.fake_sql import RecordingSession
@@ -84,9 +84,13 @@ def test_unknown_batch_size_cannot_be_credited_as_a_success(job, monkeypatch):
     assert job.session.rollbacks == 1
 
 
-def test_loader_respects_the_connection_statement_timeout(job):
+def test_a_replacement_bounds_the_wait_for_a_lock_and_not_its_own_work(job):
+    # tests/postgres/test_loader_statement_limit.py shows both on a database.
     job.run.load_all("pleiades")
-    assert not any("statement_timeout" in sql for sql in job.session.statements())
+    statements = job.session.statements()
+    work = next(i for i, sql in enumerate(statements) if "SET parent_site_id = NULL" in sql)
+    assert "set_config('lock_timeout', current_setting('statement_timeout')" in statements[work - 2]
+    assert statements[work - 1] == "SET LOCAL statement_timeout = 0"
 
 
 @pytest.mark.parametrize("source", [None, "pleiades"])
@@ -101,6 +105,24 @@ def test_invalid_input_never_starts_a_reload(job, source, problem):
     with pytest.raises((FileNotFoundError, ValueError), match="pleiades"):
         job.run.load_all(source_filter=source)
     assert not job.session.log
+
+
+def test_full_load_needs_only_files_that_can_be_downloaded(tmp_path, monkeypatch):
+    """The real source list with a raw file for every source that has a working ingester."""
+    classes = [getattr(ingesters, name) for name in ingesters.__all__]
+    working = {c.source_id for c in classes if getattr(c, "available", False)}
+    downloaded = working & set(loader.SOURCE_CONFIG) - loader.PROTECTED_SOURCES
+    for source in downloaded:
+        name = loader.SOURCE_CONFIG[source]["file_pattern"].replace("*", "")
+        (tmp_path / source).mkdir()
+        (tmp_path / source / name).write_text("raw", encoding="utf-8")
+    session = RecordingSession({"UPDATE source_meta": [("source",)]})
+    monkeypatch.setattr(loader, "get_session", lambda: session)
+    run = loader.UnifiedLoader(skip_backup=True)
+    run.raw_dir = tmp_path
+    monkeypatch.setattr(run, "_load_source", lambda *_args: 1)
+    run.load_all()
+    assert set(run.stats) == downloaded
 
 
 def test_an_already_loaded_source_needs_no_raw_file(job):

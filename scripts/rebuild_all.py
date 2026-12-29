@@ -63,8 +63,9 @@ def main():
         if run(cmd, "Step 1: Download all raw data"):
             steps_ok += 1
         else:
-            print("\n  ERROR: Download failed. Rebuild stopped before ingestion.")
-            return 1
+            # Non-fatal: one unavailable server must not block the refresh of the other sources.
+            # The step stays a failure, so the rebuild still ends with exit 1.
+            print("\n  WARNING: Some downloads failed. Continuing with available data.\n")
 
     # Step 2: Ingest
     if not args.skip_ingest:

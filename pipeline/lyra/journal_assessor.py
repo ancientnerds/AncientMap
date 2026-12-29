@@ -23,7 +23,7 @@ from pipeline.lyra.blocked_domains import BLOCKED_DOMAINS as QUALITY_BLOCKED_DOM
 from pipeline.lyra.blocked_domains import listed_domain_of
 from pipeline.lyra.config import LyraAPIError, LyraSettings, _get_settings, call_api
 from pipeline.lyra.minimax_shared import parse_fenced_json
-from pipeline.lyra.text_sentences import split_sentences
+from pipeline.lyra.text_sentences import split_cited_sentences, split_sentences
 from pipeline.lyra.theo_citations import source_domain
 
 logger = logging.getLogger(__name__)
@@ -625,7 +625,7 @@ def _check_d10_section_balance(body: str) -> dict:
 def _section_blocks(content: str) -> list[tuple[str, list[str]]]:
     """The paragraphs of a section with their sentences. An image or a rule has none."""
     return [
-        (block, [] if block.startswith(("![", "---")) else split_sentences(block))
+        (block, [] if block.startswith(("![", "---")) else split_cited_sentences(block))
         for block in re.split(r"\n\s*\n", content)
     ]
 

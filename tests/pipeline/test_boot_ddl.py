@@ -64,6 +64,7 @@ from pipeline.utils.boot_ddl import (
     create_extension,
     create_index,
     create_table,
+    drop_index,
     ensure,
     is_contention_error,
     pgcode_of,
@@ -143,6 +144,7 @@ class Catalog:
 _ADD_COLUMN = re.compile(r"ALTER TABLE (\w+) ADD COLUMN IF NOT EXISTS (\w+) (.+)")
 _SET_TYPE = re.compile(r"ALTER TABLE (\w+) ALTER COLUMN (\w+) TYPE VARCHAR\((\d+)\)")
 _CREATE_INDEX = re.compile(r"CREATE (?:UNIQUE )?INDEX IF NOT EXISTS (\w+) ON (\w+) .+")
+_DROP_INDEX = re.compile(r"DROP INDEX IF EXISTS (\w+)")
 _CREATE_TABLE = re.compile(r"CREATE TABLE IF NOT EXISTS (\w+) \((.+)\)")
 _ADD_CONSTRAINT = re.compile(
     r"DO \$\$ BEGIN ALTER TABLE (\w+) ADD CONSTRAINT (\w+) (CHECK|UNIQUE) .+; "
@@ -246,6 +248,8 @@ class Database:
             return p["relation_name"] in cat.relations()
         if head == "SELECT to_regclass(:relation_name) IS NOT NULL":
             return p["relation_name"] in cat.relations()
+        if head == "SELECT to_regclass(:relation_name) IS NULL":
+            return p["relation_name"] not in cat.relations()
         if head.startswith("SELECT NOT EXISTS (") and "referential_constraints" in head:
             return not self._cascade_fks_found_by(head)
         return None
@@ -291,6 +295,9 @@ class Database:
             if name not in cat.relations():  # IF NOT EXISTS: any relation of that name
                 cat.indexes[name] = table
                 self.created.append(("index", name, sql))
+        elif m := _DROP_INDEX.fullmatch(head):
+            if cat.indexes.pop(m.group(1), None) is not None:  # IF EXISTS
+                self.created.append(("drop", m.group(1), sql))
         elif m := _CREATE_TABLE.fullmatch(head):
             name, body = m.groups()
             if name not in cat.relations():
@@ -623,6 +630,13 @@ def test_lyra_never_rewrites_repeatable_credit_events_at_boot():
                 sql = " ".join(event[1].lower().split())
                 assert "uq_credit_grants_one_time" not in sql
                 assert not re.search(r"(?:delete from|update) credit_grants\b", sql)
+
+
+def test_lyra_drops_the_index_an_old_start_created_again_after_migration_0033():
+    catalog = _boot_lyra(_lyra_bare()).catalog
+    catalog.indexes["uq_credit_grants_one_time"] = "credit_grants"
+    assert _boot_lyra(catalog).ddl() == ["DROP INDEX IF EXISTS uq_credit_grants_one_time"]
+    assert _boot_lyra(catalog).ddl() == []
 
 
 def test_lyra_boot_adds_exactly_a_missing_column():

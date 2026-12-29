@@ -241,6 +241,9 @@ def main() -> int:
                     del prog["in_flight"][slug]
                     write_json_atomic(progress_path, prog)
                 print(f"  [submit] {slug}: {exc}", flush=True)
+                if exc.code == 422:
+                    # The API rejects this question. Any other error would meet the next one too.
+                    continue
                 return 1
             except Exception as exc:
                 print(f"  [submit] {slug}: outcome unknown: {exc}", flush=True)

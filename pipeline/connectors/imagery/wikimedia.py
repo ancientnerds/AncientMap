@@ -145,10 +145,10 @@ class WikimediaConnector(BaseConnector):
         limit: int = 20,
         **kwargs,
     ) -> list[ContentItem]:
-        """Get images for an empire/civilization."""
+        """Get photos and maps for an empire. Its name is too vague to search videos or artworks."""
         search_term = period_name or empire_name
 
-        kinds = [content_type] if content_type else [ContentType.PHOTO, ContentType.MAP]
+        kinds = [k for k in (ContentType.PHOTO, ContentType.MAP) if content_type in (None, k)]
         lookups = [
             partial(
                 self.search,
@@ -225,7 +225,7 @@ class WikimediaConnector(BaseConnector):
         # No filter: category images (photos) + precise video search
         return await collect_media(
             partial(self.get_category_images, commons_category, limit=limit),
-            partial(self._search_videos_precise, commons_category, site_name, max(limit // 4, 5)),
+            partial(self._search_videos_precise, commons_category, site_name, limit),
         )
 
     async def _search_videos_precise(
@@ -237,8 +237,11 @@ class WikimediaConnector(BaseConnector):
         """Search for videos with category constraint, falling back to quoted search.
 
         Avoids broad fuzzy matching that returns irrelevant results for
-        ambiguous names (e.g. "Sphinx" → Sphinx moth videos).
+        ambiguous names (e.g. "Sphinx" → Sphinx moth videos). Videos get a
+        quarter of the source's limit.
         """
+        limit = max(limit // 4, 5)
+
         # Step 1: category-constrained search (most precise)
         videos = await self.search(
             query=f'incategory:"{commons_category}"',

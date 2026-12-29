@@ -481,7 +481,7 @@ def test_the_nvenc_probe_is_the_capture_gpu_encode_proof(monkeypatch):
     def own_encode(cmd, **_k):
         raise AssertionError(f"the doctor ran its own encode: {cmd}")
 
-    monkeypatch.setattr(doctor.subprocess, "run", own_encode)
+    monkeypatch.setattr(doctor.subprocess, "Popen", own_encode)  # subprocess.run starts one too
     calls = []
 
     def encodes():
@@ -502,9 +502,9 @@ def test_nvidia_smi_must_name_the_rtx_3080(monkeypatch):
     monkeypatch.setattr(doctor.shutil, "which", lambda name: "C:/Windows/nvidia-smi.exe")
     for names, ok in (("NVIDIA GeForce RTX 3080 Laptop GPU\n", True), ("AMD Radeon\n", False)):
         monkeypatch.setattr(
-            doctor.subprocess,
-            "run",
-            lambda *a, out=names, **k: subprocess.CompletedProcess(a, 0, out, ""),
+            doctor,
+            "run_probe",
+            lambda _name, cmd, out=names: subprocess.CompletedProcess(cmd, 0, out, ""),
         )
         assert doctor._nvidia_smi().ok is ok
 

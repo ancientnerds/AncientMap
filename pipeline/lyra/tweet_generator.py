@@ -14,6 +14,7 @@ from pipeline.lyra.config import (
     has_llm_key,
 )
 from pipeline.lyra.story_language import story_script_bleed
+from pipeline.utils.text import normalize_name
 
 logger = logging.getLogger(__name__)
 
@@ -157,33 +158,55 @@ def generate_posts_for_video(
             db_video.status = "posted"
             return 0
 
-        # A retry prompts with all original topics but selects only the
-        # unfinished stories. Positions cannot identify the matching story.
         headline_to_item: dict[str, NewsItem] = {}
         for item in items:
             if item.headline:
                 headline_to_item[item.headline.strip().lower()] = item
 
         def _normalize_headline(h: str) -> str:
-            """Strip punctuation and extra spaces for fuzzy headline matching."""
-            return re.sub(r"[^a-z0-9 ]", "", h.lower()).strip()
+            """Fold accents and strip punctuation for fuzzy headline matching."""
+            folded = normalize_name(h, remove_parentheses=False, remove_brackets=False)
+            return re.sub(r"[^a-z0-9 ]", "", folded).strip()
 
-        unmatched = 0
-        count = 0
-        for post_data in posts_data:
+        def _take(headline: object) -> NewsItem | None:
+            """The pending story with this headline. Each story gets one post."""
+            if not isinstance(headline, str):
+                return None
+            # Primary: exact headline match
+            item = headline_to_item.pop(headline.strip().lower(), None)
+            if item is not None:
+                return item
+            # Secondary: normalized headline match (accents, punctuation)
+            norm_key = _normalize_headline(headline)
+            for db_key in headline_to_item:
+                if _normalize_headline(db_key) == norm_key:
+                    return headline_to_item.pop(db_key)
+            return None
+
+        topics = [topic.get("headline") for topic in video.summary_json.get("key_topics") or []]
+        topic_names = {_normalize_headline(name) for name in topics if isinstance(name, str)}
+
+        def _take_by_place(place: int, headline: object) -> NewsItem | None:
+            """The story of a headline the model altered: its topic has the same place.
+
+            Only in a complete answer, one post per topic as the prompt asks, and only
+            for a headline that names no topic. The place counts topics, never pending
+            stories: a retry prompts with all topics but selects the unfinished stories.
+            """
+            if len(posts_data) != len(topics):
+                return None
+            if isinstance(headline, str) and _normalize_headline(headline) in topic_names:
+                return None
+            return _take(topics[place])
+
+        usable: list[tuple[int, dict, str]] = []  # (place in the answer, post, cleaned text)
+        for place, post_data in enumerate(posts_data):
             if not isinstance(post_data, dict):
                 logger.warning(f"Malformed post data: {type(post_data).__name__}, skipping")
                 continue
             post_text = post_data.get("tweet")
-            headline = post_data.get("headline")
-            ts_range = post_data.get("timestamp_range")
-
-            if (
-                not isinstance(post_text, str)
-                or not isinstance(headline, str)
-                or not headline.strip()
-            ):
-                logger.warning("Invalid tweet or headline for video %s", video.id)
+            if not isinstance(post_text, str):
+                logger.warning("Invalid tweet for video %s", video.id)
                 continue
             # Strip hashtags and parenthesized timestamp ranges before
             # consuming a matching headline. They can be the entire answer.
@@ -205,24 +228,23 @@ def generate_posts_for_video(
                 )
                 continue
 
-            # Primary: exact headline match
-            key = headline.strip().lower()
-            item = headline_to_item.pop(key, None)
+            usable.append((place, post_data, post_text))
 
-            # Secondary: normalized headline match (strip punctuation)
-            if item is None and headline:
-                norm_key = _normalize_headline(headline)
-                for db_key, _db_item in list(headline_to_item.items()):
-                    if _normalize_headline(db_key) == norm_key:
-                        item = headline_to_item.pop(db_key)
-                        break
+        # Every headline first: a place must not take the story another post names.
+        by_headline = [_take(post_data.get("headline")) for _place, post_data, _text in usable]
 
+        unmatched = 0
+        count = 0
+        for (place, post_data, post_text), named_item in zip(usable, by_headline, strict=True):
+            headline = post_data.get("headline")
+            item = named_item if named_item is not None else _take_by_place(place, headline)
             if item is None:
                 unmatched += 1
                 logger.warning(f"No matching pending item for headline: {headline!r}")
                 continue
 
             item.post_text = post_text
+            ts_range = post_data.get("timestamp_range")
             if ts_range:
                 item.timestamp_range = ts_range
             # NULL significance signals "not yet scored" — the rescorer

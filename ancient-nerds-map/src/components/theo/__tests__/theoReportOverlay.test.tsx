@@ -62,6 +62,19 @@ it('keeps the site and video links of a paper alive, and no script link', async 
   }
 })
 
+it('shortens only citation markers to their number', async () => {
+  const references = Array.from({ length: 10 }, (_, i) => `[${i + 1}] Survey ${i + 1} \u2014 https://doi.org/10.1000/${i + 1}`)
+  await open(`Cited [10], see [Tomb 5](https://a.example/tomb).\n\n## References\n\n${references.join('\n\n')}`)
+  const links = (part: string) =>
+    [...document.querySelectorAll(`${part} a`)].map(a => [a.textContent, a.getAttribute('href')])
+  expect(links('.theo-report-body')).toEqual([
+    ['[10]', 'https://doi.org/10.1000/10'], ['Tomb 5', 'https://a.example/tomb'],
+  ])
+  expect(links('.theo-references-body')).toEqual(
+    references.map((_, i) => Array(2).fill(`https://doi.org/10.1000/${i + 1}`)),
+  )
+})
+
 it('shares the public page of a public paper', async () => {
   await open('Review', { publicSlug: 'the-trilithon' })
   await act(async () => document.querySelector<HTMLElement>('.theo-report-share')!.click())

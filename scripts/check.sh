@@ -49,8 +49,9 @@ run "$python" -m mypy api/
     # Same dummy values as CI. A unit test must not need a developer's credentials.
     export LYRA_ANTHROPIC_API_KEY=ci-dummy LYRA_MINIMAX_API_KEY=ci-dummy
     export ANTHROPIC_API_KEY=ci-dummy MINIMAX_API_KEY=ci-dummy LYRA_THEO_LOW_PRIORITY=0
-    # Native database drivers need their own isolation from the checkout's .env.
-    export POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=1 REDIS_HOST=127.0.0.1 REDIS_PORT=1
+    # Native database drivers need their own isolation from the checkout's .env. Redis is
+    # read from REDIS_URL alone, and without it the default port of the machine.
+    export POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=1 REDIS_URL=redis://127.0.0.1:1/0
     run "$python" -m pytest -p tests.local_only -q -rs --timeout 90 -m "not integration and not live_llm" --tb=short
 )
 (

@@ -23,7 +23,7 @@ from pipeline.ingesters.base import (
     BaseIngester,
     ParsedSite,
     atomic_write_json,
-    reject_failed_fetch,
+    reject_partial_fetch,
     required_records,
 )
 from pipeline.normalizers.dates import _BC_AD_RE, parse_year
@@ -201,7 +201,7 @@ class OSMHistoricIngester(BaseIngester):
         logger.info(f"COMPLETED: {len(all_elements):,} total sites")
         logger.info(f"Failed queries: {len(failures)}")
         logger.info("=" * 60)
-        reject_failed_fetch(all_elements, failures)
+        reject_partial_fetch(failures)
 
         output = {
             "elements": all_elements,
@@ -213,7 +213,6 @@ class OSMHistoricIngester(BaseIngester):
                 "license": "ODbL (Open Database License)",
                 "tags_queried": self.HISTORIC_TAGS,
                 "regions_queried": list(self.REGIONS.keys()),
-                "failed_queries": len(failures),
             },
         }
 

@@ -13,12 +13,15 @@ Endpoint contract (verified live, formatversion=2):
 returns `normalized` (underscore/encoding fixes), `redirects` (from→to
 chains) and `pages` with `missing`, `invalid` (a title MediaWiki refuses,
 with `invalidreason`), `pageprops.wikibase_item`, `pageprops.disambiguation`
-and `coordinates[0].{lat,lon}` when present.
+and `coordinates[0].{lat,lon}` when present. A title of another wiki ("fr:Ur")
+is listed under `interwiki` and has no page entry (MediaWiki's documented
+behaviour, not measured live).
 """
 
 from __future__ import annotations
 
 import re
+import unicodedata
 import urllib.parse
 from dataclasses import dataclass
 
@@ -112,16 +115,25 @@ def _parse_query(chunk: list[str], query: dict) -> dict[str, TitleResolution]:
     normalized = {n["from"]: n["to"] for n in query.get("normalized", [])}
     redirects = {r["from"]: r["to"] for r in query.get("redirects", [])}
     pages = {p["title"]: p for p in query.get("pages", [])}
+    interwiki = {i["title"] for i in query.get("interwiki", [])}
 
     result: dict[str, TitleResolution] = {}
     for title in chunk:
-        current = normalized.get(title, title)
+        # MediaWiki composes every title it reads (NFC). Its own entry for that
+        # step names the decomposed form percent-encoded, so it is not looked up.
+        composed = unicodedata.normalize("NFC", title)
+        current = normalized.get(composed, composed)
         redirected = False
         seen = set()
         while current in redirects and current not in seen:
             seen.add(current)
             current = redirects[current]
             redirected = True
+        # No page can carry a control character or the "|" that separates the
+        # titles of the request, so the answer has no entry for such a name.
+        if current in interwiki or "|" in title or CONTROL_RE.search(title):
+            result[title] = TitleResolution(title, None, None, None, None, False, redirected)
+            continue
         page = pages.get(current)
         if page is None:
             raise RuntimeError(f"Wikipedia response omitted the result for {current!r}")

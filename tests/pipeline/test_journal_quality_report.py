@@ -127,6 +127,15 @@ class TestStripUnsupportedClaims:
         assert removed == 1
         assert out == "First para sentence one.\n\nSecond para stays intact."
 
+    def test_a_removed_claim_takes_its_citation_along(self):
+        prose = "The wall is granite. [1] The roof has collapsed. [2] The gate stands. [3]"
+        out, removed = _strip_unsupported_claims(prose, [{"claim": "The roof has collapsed"}])
+        assert removed == 1
+        assert out == "The wall is granite. [1] The gate stands. [3]"
+        out, removed = _strip_unsupported_claims(prose, [{"claim": "The gate stands."}])
+        assert removed == 1
+        assert out == "The wall is granite. [1] The roof has collapsed. [2]"
+
     def test_no_problems_is_a_noop(self):
         prose = "Nothing to remove here."
         assert _strip_unsupported_claims(prose, []) == (prose, 0)

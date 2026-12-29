@@ -103,8 +103,14 @@ def phrase_pattern(phrase: str) -> str:
     return r"(?<!\w)" + re.escape(phrase) + r"(?!\w)"
 
 
+def _written(entry: object, key: str) -> str | None:
+    """The string the model wrote under `key`, or None. MiniMax drops required fields."""
+    value = entry.get(key) if isinstance(entry, dict) else None
+    return value if isinstance(value, str) else None
+
+
 def ground_mentions(
-    raw_mentions: list[dict],
+    raw_mentions: list,
     window_text: str,
     window_abs_start: int,
     source_text: str,
@@ -123,9 +129,9 @@ def ground_mentions(
     seen_starts: set[int] = set()
     for raw in raw_mentions:
         stats.emitted += 1
-        name = clean_llm_name(raw.get("name_as_written"))
-        place_class = raw.get("place_class") if raw.get("place_class") in PLACE_CLASSES else None
-        if not name or not place_class:
+        name = clean_llm_name(_written(raw, "name_as_written"))
+        place_class = _written(raw, "place_class")
+        if not name or place_class not in PLACE_CLASSES:
             stats.rejected += 1
             continue
         pattern = phrase_pattern(name)
@@ -174,9 +180,9 @@ def ground_mentions(
                     quote_start=q_start,
                     footnotes=[int(n) for n in _FOOTNOTE_RE.findall(paragraph)],
                     country_in_text=_verbatim_in(
-                        paragraph, raw.get("country_as_written"), country=True
+                        paragraph, _written(raw, "country_as_written"), country=True
                     ),
-                    period_phrase=_verbatim_in(paragraph, raw.get("period_as_written")),
+                    period_phrase=_verbatim_in(paragraph, _written(raw, "period_as_written")),
                 )
             )
     return grounded

@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 from loguru import logger
 
 from pipeline.config import settings
+from pipeline.utils.files import atomic_write_json
 
 
 @dataclass
@@ -53,6 +54,11 @@ def _read_contributions(path: Path) -> bytes:
     if not isinstance(submissions, list) or not all(isinstance(s, dict) for s in submissions):
         raise ValueError(f"Expected a list of contributions in {path}")
     return data
+
+
+def _parts_record(timestamp: str) -> Path:
+    """Names the parts a complete backup holds. Backups from before 2026-12-29 have none."""
+    return BACKUP_DIR / f"parts_{timestamp}.json"
 
 
 def create_backup(include_db: bool = True, include_contributions: bool = True) -> BackupResult:
@@ -106,6 +112,9 @@ def create_backup(include_db: bool = True, include_contributions: bool = True) -
                 contrib_dst.hardlink_to(pending_contrib)
                 result.contributions_path = contrib_dst
                 logger.info(f"Backed up contributions.json -> {contrib_dst}")
+            operation = "backup record"
+            parts = {"database": include_db, "contributions": include_contributions}
+            atomic_write_json(_parts_record(timestamp), parts)
     except (OSError, ValueError, subprocess.CalledProcessError) as e:
         result.success = False
         result.error = f"{operation} failed: {e}"
@@ -159,8 +168,16 @@ def restore_backup(
     if restore_db and (not db_src.is_file() or not db_src.stat().st_size):
         logger.error(f"Missing or empty database backup for {timestamp}")
         return False
+    if restore_db and restore_contributions and _parts_record(timestamp).is_file():
+        held = json.loads(_parts_record(timestamp).read_text(encoding="utf-8"))
+        if not held["contributions"]:
+            logger.info(f"Backup {timestamp} was made without contributions.json")
+            restore_contributions = False
     if restore_contributions and not contrib_src.is_file():
-        logger.error(f"No contributions backup found for {timestamp}")
+        logger.error(
+            f"No contributions backup found for {timestamp}. "
+            "Use --no-contributions to restore the database alone."
+        )
         return False
 
     try:
@@ -207,3 +224,8 @@ def cleanup_old_backups(keep_count: int = 10):
     for f in contrib_files[keep_count:]:
         f.unlink()
         logger.info(f"Removed old backup: {f}")
+
+    remaining = {_parts_record(timestamp) for timestamp, _ in list_backups()}
+    for f in BACKUP_DIR.glob("parts_*.json"):
+        if f not in remaining:
+            f.unlink()

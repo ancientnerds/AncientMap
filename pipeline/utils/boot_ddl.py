@@ -20,7 +20,7 @@ user table; the statement runs only when the answer is no. The statement keeps i
 Every catalog query resolves a name the way its statement does:
 
 * a column or a constraint through ``to_regclass`` - the search_path lookup ``ALTER TABLE``
-  performs on an unqualified table name;
+  performs on an unqualified table name - and an index to drop the same way, as ``DROP INDEX``;
 * a new table in ``current_schema()`` - where ``CREATE TABLE`` creates it and where
   ``IF NOT EXISTS`` looks;
 * a new index in its table's schema - where ``CREATE INDEX`` creates it and where
@@ -99,6 +99,7 @@ _EXTENSION_PRESENT = """
 """
 
 _RELATION_RESOLVES = "SELECT to_regclass(:relation_name) IS NOT NULL"
+_RELATION_ABSENT = "SELECT to_regclass(:relation_name) IS NULL"
 
 
 def _identifier(name: str) -> str:
@@ -115,7 +116,7 @@ class BootDDL:
 
     label: str
     ddl: str
-    #: One row, one boolean: true when the catalog already holds what ``ddl`` would create.
+    #: One row, one boolean: true when the catalog already is what ``ddl`` would make of it.
     satisfied_sql: str
     params: Mapping[str, str] = field(default_factory=dict)
 
@@ -210,6 +211,16 @@ def create_index(name: str, table: str, spec: str, *, unique: bool = False) -> B
         ddl=f"CREATE {kind} IF NOT EXISTS {_identifier(name)} ON {_identifier(table)} {spec}",
         satisfied_sql=_INDEX_PRESENT,
         params={"index_name": name, "table_name": table},
+    )
+
+
+def drop_index(name: str) -> BootDDL:
+    """``DROP INDEX IF EXISTS name``, run while ``name`` exists."""
+    return BootDDL(
+        label=f"drop index {name}",
+        ddl=f"DROP INDEX IF EXISTS {_identifier(name)}",
+        satisfied_sql=_RELATION_ABSENT,
+        params={"relation_name": name},
     )
 
 

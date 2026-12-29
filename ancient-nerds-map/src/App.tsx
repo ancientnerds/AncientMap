@@ -22,7 +22,8 @@ import FilterPanel, { type SourceInfo } from './components/FilterPanel'
 import { type EmpirePolygonData, computeBoundingBox } from './utils/geometry'
 import SitePopup, { EmpirePopupData } from './components/SitePopup'
 import LazyErrorBoundary from './components/LazyErrorBoundary'
-import { EMPIRES } from './config/empireData'
+import { getEmpireById } from './config/empireData'
+import { getYearForSeshatPolity } from './config/seshatMapping'
 import { isPhoneOrSmallScreen } from './utils/deviceTier'
 import { checkGlobeSupport } from './utils/globeSupport'
 import { LIVE_PHASE, boundaryFailure } from './utils/globeStartError'
@@ -42,6 +43,7 @@ import { SourceLoader, type SourceLoads } from './services/SourceLoader'
 import { radarDefaults, rememberRadar, watchRadar } from './services/radarGlobe'
 import { loadGlobeSite } from './hooks/globe/globeData'
 import { isRenderableSite } from './components/Globe/rendering/sitesRenderer'
+import { loadEmpireMetadata } from './components/Globe/rendering/empireRenderer'
 import { BRAND_ASSETS } from './constants/brand'
 import { OfflineProvider, useOffline } from './contexts/OfflineContext'
 import { AuthProvider } from './contexts/AuthContext'
@@ -85,6 +87,11 @@ function getCountryColor(country: string): string {
   else { r = c; g = 0; b = x }
   const toHex = (n: number) => Math.round((n + m) * 255).toString(16).padStart(2, '0')
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`
+}
+
+/** A period button may ask for a year without borders (e.g., 476 for the Roman Empire, whose last file is 472). */
+function nearestYear(years: number[], target: number): number {
+  return years.reduce((best, year) => Math.abs(year - target) < Math.abs(best - target) ? year : best)
 }
 
 interface SourceMeta {
@@ -337,8 +344,8 @@ function AppContent() {
   interface OpenEmpirePopup {
     empire: EmpirePopupData
     yearOptions: number[]
-    currentYear: number
-    defaultYear?: number
+    defaultYear: number
+    chosenYear?: number  // Set until the globe reports the year it draws
     isMinimized: boolean
   }
   const [openEmpirePopups, setOpenEmpirePopups] = useState<Map<string, OpenEmpirePopup>>(new Map())
@@ -365,7 +372,7 @@ function AppContent() {
   const [searchWithinEmpires, setSearchWithinEmpires] = useState(false)
   const [empirePolygons, setEmpirePolygons] = useState<Map<string, EmpirePolygonData>>(new Map())
   const [visibleEmpireIds, setVisibleEmpireIds] = useState<Set<string>>(new Set())
-  const [empireSliderYears, setEmpireSliderYears] = useState<Record<string, number>>({})
+  const [empireSliderYears, setEmpireSliderYears] = useState<Record<string, number>>({}) // The years drawn on the globe
   // External empire year request (to sync popup period changes to globe)
   const [externalEmpireYearRequest, setExternalEmpireYearRequest] = useState<{ empireId: string; year: number } | null>(null)
 
@@ -599,22 +606,13 @@ function AppContent() {
   // ========== Empire Popup Functions ==========
 
   // Open empire popup - takes empire ID and looks up config
-  const openEmpirePopup = useCallback((empireId: string, defaultYear?: number, realYearOptions?: number[]) => {
-    // Don't open if already open
-    if (openEmpirePopups.has(empireId)) return
-
+  const openEmpirePopup = useCallback((empireId: string, defaultYear: number, yearOptions: number[]) => {
     // Find empire config
-    const empireConfig = EMPIRES.find(e => e.id === empireId)
+    const empireConfig = getEmpireById(empireId)
     if (!empireConfig) {
       console.warn('Empire not found:', empireId)
       return
     }
-
-    // Use real year options from Globe metadata (always available when empire is loaded)
-    const yearOptions = realYearOptions && realYearOptions.length > 0
-      ? realYearOptions
-      : []
-    const currentYear = empireSliderYears[empireId] ?? defaultYear ?? yearOptions[0] ?? 0
 
     // Create empire popup data
     const empireData: EmpirePopupData = {
@@ -624,18 +622,10 @@ function AppContent() {
       color: empireConfig.color,
     }
 
-    setOpenEmpirePopups(prev => {
-      const next = new Map(prev)
-      next.set(empireId, {
-        empire: empireData,
-        yearOptions,
-        currentYear,
-        defaultYear,
-        isMinimized: false
-      })
-      return next
-    })
-  }, [openEmpirePopups, empireSliderYears])
+    setOpenEmpirePopups(prev => prev.has(empireId)
+      ? prev // Don't open if already open
+      : new Map(prev).set(empireId, { empire: empireData, yearOptions, defaultYear, isMinimized: false }))
+  }, [])
 
   // Close empire popup
   const closeEmpirePopup = useCallback((empireId: string) => {
@@ -646,13 +636,24 @@ function AppContent() {
     })
   }, [])
 
-  // Update empire popup year - tells globe to update, which syncs back via onEmpireYearsChange
+  // Update empire popup year. The popup shows it at once and the globe loads its borders. The globe
+  // answers through onEmpireYearsChange with the year it draws, the previous one if the load failed.
   const setEmpirePopupYear = useCallback((empireId: string, year: number) => {
-    // Tell the globe to update its borders for this year
-    // Globe will find closest available year and sync back via onEmpireYearsChange
-    // which updates empireSliderYears - this keeps slider in sync with actual data
+    setOpenEmpirePopups(prev => {
+      const popup = prev.get(empireId)
+      return popup ? new Map(prev).set(empireId, { ...popup, chosenYear: year }) : prev
+    })
     setExternalEmpireYearRequest({ empireId, year })
   }, [])
+
+  // Open the empire behind a polity that Lyra links to, at the polity's period. The globe may never
+  // have loaded this empire, so its years are fetched here.
+  const openPolityPopup = useCallback(async (empireId: string, polityId: string) => {
+    const { years, defaultYear } = await loadEmpireMetadata(getEmpireById(empireId)!.file)
+    openEmpirePopup(empireId, defaultYear, years)
+    const year = getYearForSeshatPolity(empireId, polityId, years)
+    if (year !== undefined) setEmpirePopupYear(empireId, year)
+  }, [openEmpirePopup, setEmpirePopupYear])
 
   // Update minimized state for empire popup
   const setEmpirePopupMinimized = useCallback((empireId: string, isMinimized: boolean) => {
@@ -1369,14 +1370,13 @@ function AppContent() {
   const handleEmpireYearsChange = useCallback((years: Record<string, number>) => {
     // Merge incoming years with existing to preserve any directly-set values
     setEmpireSliderYears(prev => ({ ...prev, ...years }))
-    // Sync year to any open empire popups
+    // Open popups follow the drawn year again
     setOpenEmpirePopups(prev => {
       let changed = false
       const next = new Map(prev)
       for (const [empireId, popup] of next) {
-        const newYear = years[empireId]
-        if (newYear !== undefined && newYear !== popup.currentYear) {
-          next.set(empireId, { ...popup, currentYear: newYear })
+        if (years[empireId] !== undefined && popup.chosenYear !== undefined) {
+          next.set(empireId, { ...popup, chosenYear: undefined })
           changed = true
         }
       }
@@ -2054,10 +2054,10 @@ function AppContent() {
           <SitePopup
             key={`empire-${empireId}`}
             empire={popup.empire}
-            empireYear={empireSliderYears[empireId] ?? popup.currentYear}
+            empireYear={popup.chosenYear ?? empireSliderYears[empireId] ?? popup.defaultYear}
             empireYearOptions={popup.yearOptions}
             empireDefaultYear={popup.defaultYear}
-            onEmpireYearChange={(year) => setEmpirePopupYear(empireId, year)}
+            onEmpireYearChange={(year) => setEmpirePopupYear(empireId, nearestYear(popup.yearOptions, year))}
             onClose={() => closeEmpirePopup(empireId)}
             onMinimizedChange={(isMin) => setEmpirePopupMinimized(empireId, isMin)}
             minimizedStackIndex={stackIndex}
@@ -2142,7 +2142,7 @@ function AppContent() {
             setTimeout(() => setFlyToCoords(coords), 10)
           }}
           onOpenSitePopup={openSitePopup}
-          onOpenEmpirePopup={openEmpirePopup}
+          onOpenEmpirePopup={openPolityPopup}
         />
       </Suspense></LazyErrorBoundary>
     </>

@@ -7,6 +7,7 @@ import NewsFeedPage from '../../../pages/NewsFeedPage'
 import NewsFeedPanel from '../../NewsFeedPanel'
 import LyraProfileModal from '../../LyraProfileModal'
 import { DataStore } from '../../../data/DataStore'
+import { useNewsData } from '../useNewsData'
 
 vi.mock('../../../data/DataStore', () => ({ DataStore: { loadSources: vi.fn(async () => {}) } }))
 vi.mock('../../layout/PageHeader', () => ({ default: () => null }))
@@ -185,4 +186,53 @@ it('retries a failed refresh from the first page', async () => {
   await click('.news-page-error button')
   expect(document.body.textContent).toContain('Story 3')
   expect(document.body.textContent).not.toContain('Story 2')
+})
+
+it('keeps the loaded totals in the ticker when only their refresh fails', async () => {
+  const original = globalThis.fetch
+  const totals = (count: number) => Response.json({
+    total_items: count, total_videos: 1, total_articles: 0, total_channels: 1,
+    total_duration_hours: 1, latest_item_date: null,
+  })
+  const stats = vi.fn().mockResolvedValueOnce(totals(41))
+    .mockResolvedValueOnce(new Response(null, { status: 502 })).mockResolvedValueOnce(totals(43))
+  vi.stubGlobal('fetch', (url: string, opts?: RequestInit) =>
+    url.includes('/news/stats') ? stats() : original(url, opts))
+  feed.mockResolvedValueOnce(page(2)).mockResolvedValueOnce(page(3))
+  const refresh = async () => {
+    await act(async () => pullToRefresh())
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000) })
+  }
+  const ticker = () => document.querySelector('.news-ticker')?.textContent
+
+  await act(async () => root.render(<NewsFeedPage />))
+  expect(ticker()).toContain('41 stories')
+  await refresh()
+  expect(stats).toHaveBeenCalledTimes(2)
+  expect(document.body.textContent).toContain('Story 2')
+  expect(ticker()).toContain('41 stories')
+  await refresh()
+  expect(ticker()).toContain('43 stories')
+})
+
+it('reports a failed reload beside the earlier data, and never shows it for another path', async () => {
+  const answers = vi.fn().mockResolvedValueOnce(Response.json('first'))
+    .mockResolvedValueOnce(new Response(null, { status: 502 }))
+  vi.stubGlobal('fetch', answers)
+  let current!: ReturnType<typeof useNewsData<string>>
+  const Probe = ({ path }: { path: string }) => {
+    current = useNewsData<string>(path)
+    return null
+  }
+  await act(async () => root.render(<Probe path="/a" />))
+  expect(current).toMatchObject({ state: 'ready', data: 'first' })
+  await act(async () => current.reload())
+  expect(current).toMatchObject({ state: 'failed', data: 'first' })
+
+  let finish!: (r: Response) => void
+  answers.mockReturnValueOnce(new Promise<Response>(resolve => { finish = resolve }))
+  await act(async () => root.render(<Probe path="/b" />))
+  expect(current).toMatchObject({ state: 'loading', data: null })
+  await act(async () => finish(new Response(null, { status: 502 })))
+  expect(current).toMatchObject({ state: 'failed', data: null })
 })

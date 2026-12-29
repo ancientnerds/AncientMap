@@ -278,13 +278,14 @@ function mapRow(raw: Record<string, unknown>): ParsedSite {
 }
 
 // Inverse of csvEscape: doubled quotes are literal, and only unquoted newlines end a row.
+// A quote opens a quoted field only at its start. Later in an unquoted field it is text (5" blade).
 function* csvRecords(text: string): Generator<string[]> {
   let row: string[] = []
   let field = ''
   let quoted = false
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]
-    if (ch === '"') {
+    if (ch === '"' && (quoted || !field.trim())) {
       if (quoted && text[i + 1] === '"') {
         field += '"'
         i++

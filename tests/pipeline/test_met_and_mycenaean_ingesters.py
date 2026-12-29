@@ -9,6 +9,7 @@ import pytest
 
 from pipeline.config import settings
 from pipeline.ingesters import MetMuseumIngester, MycenaeanAtlasIngester
+from pipeline.utils.http import HTTPError, fetch_with_retry
 
 
 @pytest.fixture(autouse=True)
@@ -18,6 +19,7 @@ def isolate_data(monkeypatch, tmp_path):
 
 @pytest.fixture
 def met(monkeypatch):
+    monkeypatch.setattr(fetch_with_retry.retry, "sleep", lambda _seconds: None)
     ingester = MetMuseumIngester(session=Mock())
     ingester.DEPARTMENTS = {10: "Egyptian Art", 13: "Greek and Roman Art"}
     replies = {
@@ -45,32 +47,26 @@ def met(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("key", "reply", "error"),
+    ("reply", "error"),
     [
-        ("13", httpx.Response(503), httpx.HTTPStatusError),
-        ("2", httpx.Response(429), httpx.HTTPStatusError),
-        ("13", httpx.Response(206, json={"objectIDs": [2]}), ValueError),
-        ("2", httpx.Response(206, json={"objectID": 2}), ValueError),
-        ("13", httpx.ReadTimeout("department"), httpx.ReadTimeout),
-        ("2", httpx.ReadTimeout("object"), httpx.ReadTimeout),
-        ("13", httpx.Response(200, text="{"), json.JSONDecodeError),
-        ("2", httpx.Response(200, text="{"), json.JSONDecodeError),
-        ("13", [], ValueError),
-        ("2", [], ValueError),
-        ("13", {"error": "failed"}, (KeyError, ValueError)),
-        ("13", {"objectIDs": "2"}, ValueError),
-        ("13", {"objectIDs": [None]}, ValueError),
-        ("13", {"objectIDs": None, "total": 1}, ValueError),
-        ("13", {"objectIDs": [2], "total": 2}, ValueError),
-        ("2", {"error": "failed"}, (KeyError, ValueError)),
-        ("2", {"objectID": 1}, ValueError),
+        (httpx.Response(503), HTTPError),
+        (httpx.Response(206, json={"objectIDs": [2]}), ValueError),
+        (httpx.ReadTimeout("department"), httpx.ReadTimeout),
+        (httpx.Response(200, text="{"), json.JSONDecodeError),
+        ([], ValueError),
+        ({"error": "failed"}, (KeyError, ValueError)),
+        ({"objectIDs": "2"}, ValueError),
+        ({"objectIDs": [None]}, ValueError),
+        ({"objectIDs": None, "total": 1}, ValueError),
+        ({"objectIDs": [2], "total": 2}, ValueError),
     ],
 )
-def test_failed_met_request_preserves_previous_file(met, key, reply, error):
+def test_failed_met_department_preserves_previous_file(met, reply, error):
+    # A single object that fails: test_met_object_failures.py.
     ingester, replies = met
     raw = ingester.raw_data_dir / "met_museum.json"
     raw.write_bytes(b"previous")
-    replies[key] = reply
+    replies["13"] = reply
     with pytest.raises(error):
         ingester.fetch()
     assert raw.read_bytes() == b"previous"

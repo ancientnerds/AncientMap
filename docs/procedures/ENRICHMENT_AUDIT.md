@@ -224,6 +224,9 @@ python scripts/enrich_wiki_select.py     # Select best Wikipedia articles
 python scripts/enrich_import.py          # Import enrichment data → card_stats
 ```
 
+A failed step stops the run before the import, because the next steps would read the files of an
+earlier run.
+
 **Outputs:**
 - `output/enrichment_qids.json` — QID matches (expect >80% match rate)
 - `output/enrichment_claims.json` — Wikidata claims (inception dates, heritage, images)
@@ -729,6 +732,10 @@ For each site, selects the best Wikipedia article:
 2. Otherwise check priority languages: local language, de, fr, it, es, etc.
 3. Pick longest article exceeding 2000 bytes
 4. Fetch article extract via REST API
+
+A throttled or failed request is repeated with a pause. When Wikipedia still does not answer, the
+script stops with an error and keeps what it asked in `output/enrichment_wiki_progress.json`. The
+next start goes on from there. The output file is written only after the last site.
 
 **Output:** `output/enrichment_wiki.json`
 

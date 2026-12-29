@@ -79,7 +79,9 @@ class ResearchAngle:
     source_ids: list[str] = field(default_factory=list)  # registry source IDs
     findings: list[dict] = field(default_factory=list)  # accumulated claims
     search_rounds: int = 0
-    recent_claim_counts: list[int] = field(default_factory=list)  # last N rounds' new claims
+    # New claims of each finished round. None: the round found none, but a
+    # specialist's answer is missing, so it says nothing about saturation.
+    recent_claim_counts: list[int | None] = field(default_factory=list)
     saturated: bool = False
     spawned_from: str | None = None  # parent angle ID if rabbit hole
     effective_max_rounds: int = 0  # bonus rounds from rabbit holes (0 = use config default)

@@ -35,7 +35,7 @@ from pipeline.lyra.minimax_shared import (
     minimax_chat_anthropic,
     parse_fenced_json,
 )
-from pipeline.lyra.text_sentences import is_complete_sentence, split_sentences
+from pipeline.lyra.text_sentences import is_complete_sentence, split_cited_sentences
 from pipeline.lyra.theo_citations import CitationRegistry, audit_citations
 from pipeline.lyra.theo_quality_judge import get_restart_stage, judge_paper
 from pipeline.lyra.theo_sources import MultiSourceSearch
@@ -286,8 +286,10 @@ def _stage_audit(
         ):
             raise ValueError("Expected exactly one score or rejection")
         entry = (scored or rejected)[0]
-        if not isinstance(entry, dict) or entry.get("id") != sid:
-            raise ValueError("Verdict does not identify the audited source")
+        # The call holds one source: a verdict without an id can only mean that
+        # one, a verdict with another id is about something else.
+        if not isinstance(entry, dict) or entry.get("id") not in (None, "", sid):
+            raise ValueError("Verdict names another source than the audited one")
         if rejected:
             return None
         tier = entry.get("reliability_tier")
@@ -629,7 +631,7 @@ def _strip_unsupported_claims(prose: str, problems: list[dict]) -> tuple[str, in
 
     Two guards keep a removal from mangling the surrounding prose:
 
-    * Sentences come from :func:`split_sentences`, which does not treat the
+    * Sentences come from :func:`split_cited_sentences`, which does not treat the
       period in "Kevin C. Nolan" as a boundary. The old inline splitter did,
       and journal 75 shipped a sentence whose second half had been cut away.
     * A unit that does not look like a whole sentence is left in place. Deleting
@@ -656,7 +658,7 @@ def _strip_unsupported_claims(prose: str, problems: list[dict]) -> tuple[str, in
     removed = 0
 
     for para in paragraphs:
-        sentences = split_sentences(para)
+        sentences = split_cited_sentences(para)
         kept = []
         for sentence in sentences:
             sent_lower = sentence.lower()

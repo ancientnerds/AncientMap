@@ -20,7 +20,7 @@ import logging
 import re
 
 from pipeline.lyra.config import LyraSettings, _get_settings, call_api
-from pipeline.lyra.text_sentences import split_sentences
+from pipeline.lyra.text_sentences import split_cited_sentences
 from pipeline.lyra.theo_citations import (
     _PLACEHOLDER_MARKER_RE,
     CITATION_MARKER_RE,
@@ -47,7 +47,7 @@ _VERIFY_SCHEMA = {
 def _sentences_by_citation(text: str) -> dict[int, list[str]]:
     """Group sentences by the same numeric id the source map uses, including [01]."""
     grouped: dict[int, list[str]] = {}
-    for sentence in split_sentences(text):
+    for sentence in split_cited_sentences(text):
         for number in {int(n) for n in CITATION_MARKER_RE.findall(sentence)}:
             grouped.setdefault(number, []).append(sentence)
     return grouped
@@ -141,9 +141,10 @@ async def _verify_one_citation(
                 if not isinstance(result, dict) or not isinstance(result.get("supported"), bool):
                     raise ValueError("citation verdict needs a boolean supported field")
                 supported = result["supported"]
-                reason = result.get("reason", "")
+                # Only the log reads the reason. It cannot void a clear verdict.
+                reason = result.get("reason")
                 if not isinstance(reason, str):
-                    raise ValueError("citation verdict reason must be text")
+                    reason = ""
             else:
                 if text.lower() not in ("true", "false"):
                     raise ValueError("citation verdict must be exactly true or false")

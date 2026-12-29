@@ -27,6 +27,7 @@ class InternetArchiveConnector(BaseConnector):
     description = "Digital library of books, movies, music, and more"
 
     content_types = [ContentType.BOOK, ContentType.DOCUMENT, ContentType.PHOTO]
+    photos_by_name = False
 
     base_url = "https://archive.org"
     protocol = ProtocolType.REST

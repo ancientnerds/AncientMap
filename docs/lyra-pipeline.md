@@ -140,18 +140,18 @@ Fact-checks posts against the transcript using Opus 4.6 with adaptive thinking a
 
 ### 7. Rescore (`significance_scorer.py`)
 
-Independent re-scoring of each verified item's significance (1-10) and category assignment using Haiku 4.5 with structured output. Items scored 1 (not archaeology) have their post_text set to NULL, removing them from the feed. This step was separated from post generation to avoid wasting tokens on scores the LLM generates poorly alongside creative writing.
+Independent re-scoring of each verified item's significance (1-10) and category assignment using Haiku 4.5 with structured output. Items scored 1 (not archaeology) keep their post_text and leave the feed through the shared visibility rule (`pipeline/news_visibility.py`). This step was separated from post generation to avoid wasting tokens on scores the LLM generates poorly alongside creative writing.
 
 - **Reads:** `news_items` (verified videos), `news_videos`
-- **Writes:** `news_items.significance`, `news_items.news_category`, `news_items.speculative_tag`, `news_items.post_text` (NULL for score=1)
+- **Writes:** `news_items.significance`, `news_items.news_category`, `news_items.speculative_tag`
 - **Video status:** `verified` → `rescored`
 - **Model:** Haiku 4.5 (`prompts/rescore_significance.txt`)
 
 ### 8. Dedup (`tweet_deduplicator.py`)
 
-Soft-deletes semantic duplicates. Feature extraction: numbers, words > 3 chars, URLs, timestamps. Weighted similarity: 40% numbers + 40% words + 20% metadata. Threshold configurable (default: 0.25). Keeps newest. Query bounded to 500 most recent items.
+Soft-deletes semantic duplicates. Feature extraction: numbers, words > 3 chars, URLs, timestamps. Weighted similarity: 40% numbers + 40% words + 20% metadata. Threshold configurable (`dedup_similarity_threshold`, default: 0.40). Keeps the oldest public story, because its page is already indexed, and clears the newer duplicate. Query bounded to the 500 most recent public stories.
 
-- **Reads:** `news_items` (with post_text, limit 500)
+- **Reads:** `news_items` (public stories, `pipeline/news_visibility.py`, limit 500)
 - **Soft-deletes:** `news_items.post_text` → NULL, `news_items.news_category` → "duplicate"
 
 ### 9. Screenshots (`screenshot_extractor.py`)
