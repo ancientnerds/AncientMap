@@ -164,6 +164,26 @@ _EDIT_YEAR_SQL = f"""CASE
     WHEN :period_name = COALESCE(NULLIF(period_name, ''), {PERIOD_LABEL_SQL})
     THEN period_start ELSE :period_edge END"""
 
+# A new text keeps only the citations it still names, because the popup lists every stored
+# one as a source of the text. A marker is what CitationText.tsx links: [n], never [1, 2].
+# As in scripts/remediation/mechanical/citations.py, no cited entry leaves no key and the
+# numbers stay. The assignment reads the row it updates, so a concurrent write is not lost.
+# The popup sends "" for a description the site does not have. That is no new text.
+_EDIT_CITATIONS_SQL = r"""CASE
+    WHEN COALESCE(description, '') <> COALESCE(:description, '')
+        AND jsonb_typeof(raw_data->'description_citations') = 'array'
+    THEN (raw_data - 'description_citations') || COALESCE((
+        SELECT jsonb_build_object('description_citations', jsonb_agg(entry ORDER BY place))
+        FROM jsonb_array_elements(raw_data->'description_citations')
+            WITH ORDINALITY AS stored(entry, place)
+        WHERE entry->'n' IN (
+            SELECT to_jsonb(marker[1]::numeric)
+            FROM regexp_matches(:description, '\[([0-9]+)\]', 'g') AS marker
+        )
+        HAVING COUNT(*) > 0
+    ), '{}')
+    ELSE raw_data END"""
+
 
 def _update_single_json_file(
     file_path: Path, site_id: str, site_update: "SiteUpdateRequest", saved
@@ -202,10 +222,14 @@ def _update_single_json_file(
                     site["c"] = saved.country
                 else:
                     site.pop("c", None)
-                if site_update.description:
-                    site["d"] = site_update.description[:500]  # Truncate to match export
+                if saved.description:
+                    site["d"] = saved.description[:500]  # Truncate to match export
                 else:
                     site.pop("d", None)
+                if saved.description_citations:
+                    site["dc"] = saved.description_citations
+                else:
+                    site.pop("dc", None)
                 if site_update.sourceUrl:
                     site["u"] = site_update.sourceUrl
                 else:
@@ -1709,7 +1733,7 @@ def _write_site_edit(
     *,
     country_field: Literal["country", "location"],
 ):
-    """Derive a key, geometry or year only for a field the editor submitted."""
+    """Derive a key, geometry, year or citation list only for a field the editor submitted."""
     if isinstance(site_update, BatchSitePatch):
         changes = site_update.changes
     else:
@@ -1719,9 +1743,11 @@ def _write_site_edit(
             title=site_update.title,
             category=site_update.category,
             coordinates=site_update.coordinates,
-            description=site_update.description,
             sourceUrl=site_update.sourceUrl,
         )
+        # The popup leaves an unchanged text out: it can show the shortened text of an old version.
+        if country_field == "country" or "description" in site_update.model_fields_set:
+            changes["description"] = site_update.description
         # A form without a stored label can send a blank. It names no band, so it is
         # no period edit. "Unknown" is the choice that clears the year.
         if site_update.period.strip():
@@ -1748,7 +1774,7 @@ def _write_site_edit(
         )
         params["lon"], params["lat"] = changes["coordinates"]
     if "description" in changes:
-        assignments.append("description = :description")
+        assignments.extend(["description = :description", f"raw_data = {_EDIT_CITATIONS_SQL}"])
         params["description"] = changes["description"]
     if "sourceUrl" in changes:
         assignments.append("source_url = :source_url")
@@ -1760,7 +1786,8 @@ def _write_site_edit(
     update_query = text(f"""
         UPDATE unified_sites SET {", ".join(assignments)}
         WHERE id::text = :site_id
-        RETURNING period_start, period_end, period_name, country
+        RETURNING period_start, period_end, period_name, country, description,
+                  raw_data->'description_citations' AS description_citations
     """)
 
     saved = db.execute(update_query, params).fetchone()
@@ -2370,8 +2397,8 @@ def replace_source(
         if existing_ids:
             src_filter = "SELECT id FROM unified_sites WHERE source_id = :src"
             # CASCADE tables: delete explicitly to avoid slow cascades
-            # NOTE: wiki_images is NOT included — images are independently downloaded
-            # and must survive re-ingestion. Files live on disk at /data/images/wiki/.
+            # wiki_images is not listed, but its rows do not survive: their foreign key
+            # deletes them with the sites below. Curated sources are refused above.
             for tbl in (
                 "site_content_links",
                 "card_stats",

@@ -332,19 +332,21 @@ it('refreshes alternate records on reopen after an edit', async () => {
 
 it.each(['First descriptions [1].', 'Replacement'])(
   'shows after saving the description "%s" what opening the site again shows', async description => {
-    // What the server answers after the edit: it keeps the citations and the source article,
-    // and names no disclosure for a text that its provenance does not hash.
+    // What the server answers after the edit: it keeps the citations that the text names and
+    // the source article, and names no disclosure for a text that its provenance does not hash.
+    const cited = description.includes('[1]')
+    const citations = [{ n: 1, title: 'Source', domain: 'cited.example', url: 'https://cited.example/' }]
     const served = {
       id: site.id, name: site.title, sourceId: site.sourceId, lon: 33.5, lat: 23.2,
       type: site.category, country: site.location, description,
-      descriptionCitations: [{ n: 1, title: 'Source', domain: 'cited.example', url: 'https://cited.example/' }],
+      descriptionCitations: cited ? citations : undefined,
       bestWikiUrl: 'https://de.wikipedia.org/wiki/Primary', sourceLanguage: 'de',
     }
     const shown = () => get('.popup-body').innerHTML
     await show({
       fullPage: true,
       site: {
-        ...apiDetailToSiteData({ ...served, description: 'First description [1].' }),
+        ...apiDetailToSiteData({ ...served, description: 'First description [1].', descriptionCitations: citations }),
         descriptionAi: 'selected',
         descriptionAttribution: {
           title: 'Primary', url: 'https://en.wikipedia.org/wiki/Primary', licence: 'CC BY-SA 4.0',
@@ -360,7 +362,7 @@ it.each(['First descriptions [1].', 'Replacement'])(
     expect(document.querySelector('[data-description-attribution]')).toBeNull()
     await act(async () => root.render(null))
     await show({ fullPage: true, site: apiDetailToSiteData(served) })
-    expect(get('.cite-source').getAttribute('href')).toBe('https://cited.example/')
+    expect(document.querySelector('.cite-source')?.getAttribute('href')).toBe(cited ? 'https://cited.example/' : undefined)
     expect(saved).toBe(shown())
   },
 )

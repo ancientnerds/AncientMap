@@ -517,3 +517,16 @@ def test_full_payload_preserves_its_linked_fields_and_zero_confidence(client, up
             text("SELECT original_url, commons_page_url FROM wiki_images WHERE is_hero")
         ).one()
     ) == (hero, "owner")
+
+
+@pytest.mark.parametrize("source", [SOURCE, "ancient_nerds"])
+def test_replacing_a_source_deletes_its_image_rows_and_a_curated_source_keeps_them(
+    client, upload_db, source
+):
+    sid = _seed(upload_db, source=source)
+    upload_db.add(database.WikiImage(site_id=sid, original_url="gate", filename="gate.jpg"))
+    upload_db.commit()
+    response = client.post("/replace-source", json={"sites": [SITE], "target_source": source})
+    curated = source == "ancient_nerds"
+    assert response.status_code == (400 if curated else 200), response.text
+    assert upload_db.scalar(text("SELECT count(*) FROM wiki_images")) == (1 if curated else 0)

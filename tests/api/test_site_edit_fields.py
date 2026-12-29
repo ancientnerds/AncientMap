@@ -47,6 +47,8 @@ def editor(monkeypatch, tmp_path):
     monkeypatch.setattr(sites, "STATIC_SITES_PATH", tmp_path / "absent.json")
     monkeypatch.setattr(sites, "cache_delete_pattern", MagicMock())
     monkeypatch.setattr(sites, "site_key_sql", lambda expr: expr)
+    # PostgreSQL JSON. tests/postgres/test_edit_citations.py runs the real expression.
+    monkeypatch.setattr(sites, "_EDIT_CITATIONS_SQL", "raw_data")
     monkeypatch.setattr(snapshots, "create_snapshot", MagicMock(return_value="snapshot"))
     monkeypatch.setattr(snapshots, "export_file_snapshot", MagicMock(return_value="file"))
     with create_engine("sqlite://").connect() as conn:
@@ -58,7 +60,7 @@ def editor(monkeypatch, tmp_path):
             CREATE TABLE unified_sites (
                 id, source_id, name, name_normalized, description, lat, lon, geom, site_type, period_name,
                 period_start, period_end, country, source_url, thumbnail_url, edited_by,
-                updated_at, last_audited
+                updated_at, last_audited, raw_data
             )
         """)
         )

@@ -34,6 +34,15 @@ export function hasCitationMarkers(text: string | null | undefined): boolean {
   return /\[\d+\]/.test(text || '')
 }
 
+/** Die Belege, deren Marker der Text noch nennt. Nur sie behält der Server beim Speichern. */
+export function citationsNamedIn(
+  text: string | null | undefined,
+  citations?: DescriptionCitation[] | null,
+): DescriptionCitation[] {
+  const named = new Set([...(text ?? '').matchAll(/\[(\d+)\]/g)].map(m => Number(m[1])))
+  return (citations ?? []).filter(c => named.has(c.n))
+}
+
 export function citationNodes(
   text: string,
   citationMap: Map<number, DescriptionCitation>,
