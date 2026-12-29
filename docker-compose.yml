@@ -109,7 +109,7 @@ services:
     env_file:
       - path: .env
         required: false
-    environment:
+    environment: &api-environment
       POSTGRES_HOST: db
       REDIS_HOST: redis
       # api/cache.py connects via REDIS_URL, not REDIS_HOST — without this
@@ -156,10 +156,15 @@ services:
 
   # Second API instance for zero-downtime deploys: nginx balances an upstream
   # of 8000+8001 and the deploy restarts one instance at a time. Identical to
-  # api except name and host port.
+  # api except name, host port and the Discord bot.
   api2:
     <<: *api-service
     container_name: ancient_nerds_api2
+    environment:
+      <<: *api-environment
+      # The Discord bot runs in api only. Discord delivers every message to each
+      # gateway session, so a second bot here answered and charged it again.
+      DISCORD_BOT_EXTERNAL: "1"
     ports:
       - "127.0.0.1:8001:8000"
 

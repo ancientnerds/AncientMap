@@ -10,6 +10,7 @@ import logging
 import os
 import re
 import time
+from collections import deque
 
 import discord
 from discord import app_commands
@@ -253,8 +254,9 @@ class LyraBot(discord.Client):
         # permissions (audit 2026-08-05).
         super().__init__(intents=intents, allowed_mentions=discord.AllowedMentions.none())
         self.tree = app_commands.CommandTree(self)
-        # Dedup set: prevents double-processing the same message on gateway reconnects
-        self._processed_ids: set[int] = set()
+        # Latest message IDs, oldest dropped first: prevents double-processing the
+        # same message on gateway reconnects
+        self._processed_ids: deque[int] = deque(maxlen=500)
 
     @property
     def own_id(self) -> int:
@@ -263,6 +265,20 @@ class LyraBot(discord.Client):
         if self.user is None:
             raise RuntimeError("the Discord bot is not logged in")
         return self.user.id
+
+    async def _guild_member(self, user_id: int) -> discord.Member | None:
+        """The member with the roles a first question registers, None for a confirmed non-member.
+
+        Every other failure is raised. Read as "not in the guild", it would register a member
+        without roles or grants.
+        """
+        guild = self.get_guild(int(DISCORD_GUILD_ID))
+        if guild is None:
+            raise RuntimeError(f"guild {DISCORD_GUILD_ID} is not available")
+        try:
+            return guild.get_member(user_id) or await guild.fetch_member(user_id)
+        except discord.NotFound:
+            return None
 
     async def setup_hook(self):
         """Register slash commands on startup."""
@@ -313,9 +329,7 @@ class LyraBot(discord.Client):
         # Deduplicate: discord.py can replay events on gateway reconnects
         if message.id in self._processed_ids:
             return
-        self._processed_ids.add(message.id)
-        if len(self._processed_ids) > 500:
-            self._processed_ids.clear()
+        self._processed_ids.append(message.id)
 
         # --- Thread follow-ups (threads created by /ask) ---
         if isinstance(message.channel, discord.Thread):
@@ -333,19 +347,9 @@ class LyraBot(discord.Client):
         """Handle a DM with conversation history."""
         discord_id = str(message.author.id)
 
-        # Look up guild membership to get roles for auto-registration
-        member: discord.Member | None = None
-        guild = self.get_guild(int(DISCORD_GUILD_ID))
-        if guild:
-            try:
-                member = guild.get_member(message.author.id) or await guild.fetch_member(
-                    message.author.id
-                )
-            except (discord.NotFound, discord.HTTPException):
-                pass
-
         async with message.channel.typing():
             try:
+                member = await self._guild_member(message.author.id)
                 history = await _build_history(message.channel, current_msg=message)
                 text, sites = await _handle_ask(
                     discord_id,
@@ -367,25 +371,17 @@ class LyraBot(discord.Client):
         """Handle a follow-up message in a bot-created thread."""
         discord_id = str(message.author.id)
 
-        # Resolve to Member (needed for auto-registration role lookup).
-        # message.author may be a plain User if the member isn't in cache.
-        member: discord.Member | None = (
-            message.author if isinstance(message.author, discord.Member) else None
-        )
-        if member is None:
-            guild = self.get_guild(int(DISCORD_GUILD_ID))
-            if guild:
-                try:
-                    member = guild.get_member(message.author.id) or await guild.fetch_member(
-                        message.author.id
-                    )
-                except (discord.NotFound, discord.HTTPException):
-                    pass
-
         # Purge stale sign-in errors before responding so users never see them
         await _purge_signin_errors(message.channel)
         async with message.channel.typing():
             try:
+                # message.author may be a plain User if the member isn't in cache.
+                author = message.author
+                member = (
+                    author
+                    if isinstance(author, discord.Member)
+                    else await self._guild_member(author.id)
+                )
                 history = await _build_history(message.channel, current_msg=message)
                 text, sites = await _handle_ask(
                     discord_id,

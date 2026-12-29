@@ -112,9 +112,11 @@ class RateLimiter:
         self.max_requests = max_requests
         self.window_seconds = window_seconds
         self.namespace = namespace
-        # In-memory fallback state
+        # In-memory fallback state. Synchronous endpoints share one limiter across
+        # worker threads, so every access holds the lock.
         self._store: dict[str, list[float]] = {}
         self._last_cleanup = 0.0
+        self._memory_lock = threading.Lock()
 
     def check(self, ip: str) -> bool:
         """Return True if the request is allowed, False if rate limited."""
@@ -130,7 +132,8 @@ class RateLimiter:
             except Exception as e:
                 _mark_redis_lost(e)
 
-        return self._check_memory_with_info(ip)
+        with self._memory_lock:
+            return self._check_memory_with_info(ip)
 
     # -- Redis path --------------------------------------------------------
 
@@ -153,7 +156,7 @@ class RateLimiter:
         remaining = max(0, self.max_requests - count)
         return (count <= self.max_requests, remaining, ttl)
 
-    # -- In-memory path ----------------------------------------------------
+    # -- In-memory path, under self._memory_lock ---------------------------
 
     def _check_memory_with_info(self, ip: str) -> tuple[bool, int, int]:
         now = time.time()

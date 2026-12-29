@@ -3,8 +3,6 @@ FastAPI Backend for Ancient Nerds Map.
 
 High-performance API for serving 1.7M+ archaeological site records
 with spatial clustering and viewport filtering.
-
-Updated: BitNet LLM optimized for faster responses
 """
 
 import logging
@@ -36,7 +34,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from api.build_info import BUILD_HASH
-from api.cache import cache_get, cache_set, get_redis_client
+from api.cache import get_redis_client
 from api.cardgame.routes import router as cardgame_router
 from api.routes import (
     app_gate,
@@ -226,18 +224,24 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             logger.warning(f"[STARTUP] Theo worker startup failed (non-fatal): {e}")
 
-    # Start Discord bot (if token is configured)
-    try:
-        bot_token = os.environ.get("DISCORD_BOT_TOKEN", "")
-        if bot_token:
-            from api.services.discord_bot import start_bot
+    # Start Discord bot (if token is configured) — unless the other API container owns it.
+    # DISCORD_BOT_EXTERNAL=1 is set on the api2 service in docker-compose. Both services
+    # have the token (the login reads roles with it), but every gateway session gets every
+    # direct message: two bots would answer and charge it twice.
+    if os.environ.get("DISCORD_BOT_EXTERNAL") == "1":
+        print("[STARTUP] Discord bot runs in the other API container, not started here", flush=True)
+    else:
+        try:
+            bot_token = os.environ.get("DISCORD_BOT_TOKEN", "")
+            if bot_token:
+                from api.services.discord_bot import start_bot
 
-            _create_background_task(start_bot())
-            print("[STARTUP] Discord bot task created", flush=True)
-        else:
-            print("[STARTUP] DISCORD_BOT_TOKEN not set, skipping bot", flush=True)
-    except Exception as e:
-        print(f"[STARTUP] Discord bot startup failed (non-fatal): {e}", flush=True)
+                _create_background_task(start_bot())
+                print("[STARTUP] Discord bot task created", flush=True)
+            else:
+                print("[STARTUP] DISCORD_BOT_TOKEN not set, skipping bot", flush=True)
+        except Exception as e:
+            print(f"[STARTUP] Discord bot startup failed (non-fatal): {e}", flush=True)
 
     # Start nightly vector reindex scheduler
     from api.routes.vector_sync import start_nightly_scheduler
@@ -395,6 +399,9 @@ async def root():
 
 
 @app.get("/api/stats")
-async def stats():
-    """Get database statistics (cached for 5 minutes)."""
+def stats():
+    """Get database statistics (cached for 5 minutes).
+
+    Not async: Redis and both counts block, so FastAPI runs this in a worker thread.
+    """
     return get_site_stats()

@@ -17,6 +17,7 @@ import os
 import re
 import secrets
 import uuid
+from collections.abc import Awaitable
 from datetime import UTC, datetime, timedelta
 from typing import TypeGuard
 
@@ -551,6 +552,61 @@ async def discord_oauth_redirect(req: Request, return_to: str | None = None):
     return response
 
 
+class _DiscordAnswerError(Exception):
+    """Discord gave no usable answer. The text names the cause, never the answer's body."""
+
+    def __init__(self, cause: str, status: int | None = None):
+        super().__init__(cause)
+        self.status = status
+
+
+async def _discord_object(request: Awaitable[httpx.Response]) -> dict:
+    """Return the JSON object of a 200 answer. Raise _DiscordAnswerError for anything else."""
+    try:
+        resp = await request
+        if resp.status_code != 200:
+            raise _DiscordAnswerError(f"status {resp.status_code}", resp.status_code)
+        data = resp.json()
+    except (httpx.HTTPError, ValueError) as exc:  # ValueError: neither JSON nor UTF-8
+        raise _DiscordAnswerError(type(exc).__name__) from exc
+    if not isinstance(data, dict):
+        raise _DiscordAnswerError("not a JSON object")
+    return data
+
+
+async def _guild_member(client: httpx.AsyncClient, auth_headers: dict[str, str]) -> dict | None:
+    """Return the user's member record, or None when Discord confirms there is none.
+
+    Only a 404 is that confirmation. A rate limit or an outage says nothing about the
+    membership and raises _DiscordAnswerError.
+    """
+    url = f"https://discord.com/api/v10/users/@me/guilds/{DISCORD_GUILD_ID}/member"
+    try:
+        return await _discord_object(client.get(url, headers=auth_headers))
+    except _DiscordAnswerError as exc:
+        if exc.status == 404:
+            return None
+        raise
+
+
+async def _join_guild(client: httpx.AsyncClient, discord_id: str, access_token: str) -> bool:
+    """Add the user to the guild via the bot token. False when Discord did not confirm it."""
+    try:
+        resp = await client.put(
+            f"https://discord.com/api/v10/guilds/{DISCORD_GUILD_ID}/members/{discord_id}",
+            headers={"Authorization": f"Bot {DISCORD_BOT_TOKEN}"},
+            json={"access_token": access_token},
+        )
+    except httpx.HTTPError as exc:
+        logger.warning("Auto-join failed for %s: %s", discord_id, type(exc).__name__)
+        return False
+    if resp.status_code not in (201, 204):
+        logger.warning("Auto-join failed for %s: %s", discord_id, resp.status_code)
+        return False
+    logger.info("Auto-joined user %s to guild", discord_id)
+    return True
+
+
 @router.get("/discord/callback")
 async def discord_oauth_callback(
     req: Request, code: str | None = None, state: str | None = None, error: str | None = None
@@ -579,22 +635,24 @@ async def discord_oauth_callback(
 
     async with httpx.AsyncClient() as client:
         # Exchange code for access token
-        token_resp = await client.post(
-            "https://discord.com/api/v10/oauth2/token",
-            data={
-                "grant_type": "authorization_code",
-                "code": code,
-                "redirect_uri": DISCORD_REDIRECT_URI,
-                "client_id": DISCORD_CLIENT_ID,
-                "client_secret": DISCORD_CLIENT_SECRET,
-            },
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
-        )
-        if token_resp.status_code != 200:
-            logger.error("Discord token exchange failed: %s", token_resp.status_code)
+        try:
+            token_data = await _discord_object(
+                client.post(
+                    "https://discord.com/api/v10/oauth2/token",
+                    data={
+                        "grant_type": "authorization_code",
+                        "code": code,
+                        "redirect_uri": DISCORD_REDIRECT_URI,
+                        "client_id": DISCORD_CLIENT_ID,
+                        "client_secret": DISCORD_CLIENT_SECRET,
+                    },
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                )
+            )
+        except _DiscordAnswerError as exc:
+            logger.error("Discord token exchange failed: %s", exc)
             return RedirectResponse(url="/account.html?error=token_exchange_failed")
 
-        token_data = token_resp.json()
         access_token = token_data.get("access_token")
         if not access_token:
             return RedirectResponse(url="/account.html?error=no_access_token")
@@ -602,12 +660,14 @@ async def discord_oauth_callback(
         auth_headers = {"Authorization": f"Bearer {access_token}"}
 
         # Fetch user info
-        user_resp = await client.get("https://discord.com/api/v10/users/@me", headers=auth_headers)
-        if user_resp.status_code != 200:
-            logger.error(f"Discord user fetch failed: {user_resp.status_code}")
+        try:
+            user_data = await _discord_object(
+                client.get("https://discord.com/api/v10/users/@me", headers=auth_headers)
+            )
+        except _DiscordAnswerError as exc:
+            logger.error("Discord user fetch failed: %s", exc)
             return RedirectResponse(url="/account.html?error=user_fetch_failed")
 
-        user_data = user_resp.json()
         discord_id = user_data.get("id")
         username = user_data.get("global_name") or user_data.get("username")
         if (
@@ -621,31 +681,23 @@ async def discord_oauth_callback(
         avatar_hash = user_data.get("avatar")
 
         # Fetch guild member info for roles
-        member_url = f"https://discord.com/api/v10/users/@me/guilds/{DISCORD_GUILD_ID}/member"
-        member_resp = await client.get(member_url, headers=auth_headers)
-        if member_resp.status_code != 200:
-            # Not in guild — attempt auto-join via bot token
-            if DISCORD_BOT_TOKEN:
-                join_resp = await client.put(
-                    f"https://discord.com/api/v10/guilds/{DISCORD_GUILD_ID}/members/{discord_id}",
-                    headers={"Authorization": f"Bot {DISCORD_BOT_TOKEN}"},
-                    json={"access_token": access_token},
-                )
-                if join_resp.status_code in (201, 204):
-                    logger.info(f"Auto-joined user {username} ({discord_id}) to guild")
-                    member_resp = await client.get(member_url, headers=auth_headers)
-                else:
-                    logger.warning(f"Auto-join failed for {discord_id}: {join_resp.status_code}")
-
-            # If still not in guild after auto-join attempt, gate login
-            if member_resp.status_code != 200:
-                member_resp = await client.get(member_url, headers=auth_headers)
-                if member_resp.status_code != 200:
-                    return RedirectResponse(url="/account.html?error=not_in_guild")
+        try:
+            member = await _guild_member(client, auth_headers)
+            if member is None and DISCORD_BOT_TOKEN:
+                if await _join_guild(client, discord_id, access_token):
+                    member = await _guild_member(client, auth_headers)
+            # Look once more before gating the login on the membership.
+            if member is None:
+                member = await _guild_member(client, auth_headers)
+        except _DiscordAnswerError as exc:
+            logger.error("Discord member lookup failed: %s", exc)
+            return RedirectResponse(url="/account.html?error=user_fetch_failed")
+        if member is None:
+            return RedirectResponse(url="/account.html?error=not_in_guild")
 
         # An empty list confirms a member with no roles. A missing list
         # cannot establish cancellation or reset the next paid cycle.
-        roles = member_resp.json().get("roles")
+        roles = member.get("roles")
         if not jwt_auth.valid_discord_roles(roles):
             logger.error("Discord member response lacks a valid role list")
             return RedirectResponse(url="/account.html?error=user_fetch_failed")
