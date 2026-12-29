@@ -13,6 +13,7 @@ import { applyPipelineEvent, PIPELINE_STAGES } from '../../types/pipeline'
 import { apiDate, formatDurationMs, formatTokenCount } from '../../utils/formatters'
 import { useAuth } from '../../contexts/AuthContext'
 import { NervLoadingBar } from '../NervLoadingBar'
+import { paperUrlTransform } from './wordpadMarkdown'
 
 // ---------------------------------------------------------------------------
 // Theo pipeline progress — weighted stages
@@ -166,7 +167,7 @@ export default function TheoResearchLive({ requestId, question, startedAt, onClo
   const [displayText, setDisplayText] = useState('')
   const [displayThinking, setDisplayThinking] = useState('')
   const [statusMsg, setStatusMsg] = useState('')
-  const [elapsedMs, setElapsedMs] = useState(0)
+  const [elapsedMs, setElapsedMs] = useState<number | null>(null)
   const { token } = useAuth()
   const [end, setEnd] = useState<{ status: string | null } | { error: string } | null>(null)
   const done = end !== null
@@ -186,7 +187,7 @@ export default function TheoResearchLive({ requestId, question, startedAt, onClo
   const [angles, setAngles] = useState<Record<string, { topic: string; status: string; claims: number; sources: number; round: number; saturated: boolean; consecutiveZeros: number; rabbitHoles: number; spawnedFrom: string | null }>>({})
   const [researchPhase, setResearchPhase] = useState<string>('connecting')
   const [totalRabbitHoles, setTotalRabbitHoles] = useState(0)
-  const [rabbitHoleFlash, setRabbitHoleFlash] = useState<string | null>(null)
+  const [rabbitHoleFlash, setRabbitHoleFlash] = useState<{ count: number; angle: string } | null>(null)
   const [selectedPhase, setSelectedPhase] = useState<string | null>(null)
 
   // Which search connectors the run has sourced from (adapter -> count).
@@ -208,6 +209,12 @@ export default function TheoResearchLive({ requestId, question, startedAt, onClo
     }, 500)
     return () => clearInterval(iv)
   }, [done, startEpoch])
+
+  useEffect(() => {
+    if (!rabbitHoleFlash) return
+    const t = setTimeout(() => setRabbitHoleFlash(null), 5000)
+    return () => clearTimeout(t)
+  }, [rabbitHoleFlash])
 
   // Throttled display sync — max 5 renders/sec
   useEffect(() => {
@@ -312,12 +319,7 @@ export default function TheoResearchLive({ requestId, question, startedAt, onClo
                 if (rh > 0) {
                   updated.rabbitHoles = base.rabbitHoles + rh
                   setTotalRabbitHoles(prev => prev + rh)
-                  // Flash notification
-                  const topics = (meta.rabbit_hole_topics as string[]) || []
-                  if (topics.length > 0) {
-                    setRabbitHoleFlash(topics[0])
-                    setTimeout(() => setRabbitHoleFlash(null), 5000)
-                  }
+                  setRabbitHoleFlash({ count: rh, angle: base.topic })
                 }
               }
 
@@ -515,14 +517,6 @@ export default function TheoResearchLive({ requestId, question, startedAt, onClo
     },
   }), [])
 
-  const urlTransform = useCallback((url: string) => {
-    const colonIndex = url.indexOf(':')
-    if (colonIndex === -1) return url
-    const protocol = url.trim().slice(0, colonIndex)
-    if (['http', 'https', 'mailto', 'lyra-video', 'lyra-site', 'lyra-coord', 'site', 'youtube'].includes(protocol.toLowerCase())) return url
-    return ''
-  }, [])
-
   const doneNodes = nodes.filter(n => n.status === 'done')
   // An error or timeout event, or a terminal 'done' of a run that produced no dossier.
   const halted = !!streamError || (done && endedWithoutDossier(doneStatus))
@@ -560,7 +554,7 @@ export default function TheoResearchLive({ requestId, question, startedAt, onClo
                     />
                   ))}
                 </span>
-                {Number.isFinite(startEpoch) ? formatDurationMs(elapsedMs) : '—'}
+                {Number.isFinite(startEpoch) && elapsedMs !== null ? formatDurationMs(elapsedMs) : '—'}
               </span>
               {llmCalls > 0 && (
                 <span className="theo-live-counter theo-live-counter--nerv">{llmCalls} LLM calls</span>
@@ -634,12 +628,13 @@ export default function TheoResearchLive({ requestId, question, startedAt, onClo
           </div>
         )}
 
-        {/* Rabbit hole flash — surfaced when a specialist finds an
-            unexpected research direction worth exploring. */}
+        {/* Rabbit hole flash — surfaced when a specialist finds unexpected
+            research directions worth exploring. The event carries their count
+            and angle. The total grows with each one, so it restarts the fade. */}
         {rabbitHoleFlash && (
-          <div className="theo-rabbit-flash">
+          <div key={totalRabbitHoles} className="theo-rabbit-flash">
             <span aria-hidden="true" className="theo-rabbit-flash-icon">&#x25C6;</span>
-            <span> New direction: {rabbitHoleFlash}</span>
+            <span> {rabbitHoleFlash.count} new direction{rabbitHoleFlash.count === 1 ? '' : 's'} from {rabbitHoleFlash.angle}</span>
           </div>
         )}
 
@@ -730,7 +725,7 @@ export default function TheoResearchLive({ requestId, question, startedAt, onClo
         <div className="theo-live-body theo-md-body" ref={bodyRef}>
           {streamError && <div className="theo-live-status" role="alert">{streamError}</div>}
           {displayText ? (
-            <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents} urlTransform={urlTransform}>
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents} urlTransform={paperUrlTransform}>
               {displayText}
             </ReactMarkdown>
           ) : done ? (

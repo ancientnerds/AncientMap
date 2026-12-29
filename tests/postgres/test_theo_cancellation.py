@@ -185,6 +185,58 @@ def test_stall_guard_cannot_release_a_hold_if_its_write_fails(research):
     assert tuple(_state(research)) == ("running", False, 3 * COST, 2 * COST)
 
 
+@pytest.mark.parametrize("current", ["running", "cancelled"])
+async def test_a_run_whose_log_the_database_refuses_does_not_stay_running(
+    research, monkeypatch, current
+):
+    """jsonb takes no NUL character. A source title with one refused the dossier write and the
+    failure write alike: the row stayed 'running' with its hold until the worker restarted."""
+
+    class Orchestrator:
+        async def run(self, *args, **kwargs):
+            if current == "cancelled":
+                await theo.delete_research(REQ, None)
+            return SimpleNamespace(
+                error="",
+                dossier_summary={"artifact_id": 1},
+                debug_log=[{"msg": "Stele \x00 of Ur"}],
+                total_tokens=12,
+                llm_call_count=1,
+                registry=SimpleNamespace(sources={}),
+                specialist_analyses={},
+            )
+
+    monkeypatch.setattr(
+        "pipeline.lyra.convergence_orchestrator.ConvergenceOrchestrator", Orchestrator
+    )
+    await worker._supervise(REQ, "Why?", None, False)
+
+    status = "failed" if current == "running" else "cancelled"
+    assert tuple(_state(research)) == (status, True, 3 * COST, COST)
+
+
+async def test_a_failure_write_is_repeated_until_the_database_takes_it(research, monkeypatch):
+    with research.begin() as conn:
+        conn.exec_driver_sql("UPDATE research_requests SET status='running'")
+        conn.exec_driver_sql(
+            "ALTER TABLE research_requests ADD CONSTRAINT refuse CHECK (status <> 'failed')"
+        )
+
+    async def stalled(*_args):
+        raise worker._StallDetected
+
+    async def recovers(_seconds):
+        assert tuple(_state(research)) == ("running", False, 3 * COST, 2 * COST)
+        with research.begin() as conn:
+            conn.exec_driver_sql("ALTER TABLE research_requests DROP CONSTRAINT refuse")
+
+    monkeypatch.setattr(worker, "_run_with_stall_guard", stalled)
+    monkeypatch.setattr(worker.asyncio, "sleep", recovers)
+    await worker._supervise(REQ, "Why?", None, False)
+
+    assert tuple(_state(research)) == ("failed", True, 3 * COST, COST)
+
+
 async def test_quota_exception_preserves_the_last_progress(research, monkeypatch):
     await _run(monkeypatch, research, outcome="quota")
 

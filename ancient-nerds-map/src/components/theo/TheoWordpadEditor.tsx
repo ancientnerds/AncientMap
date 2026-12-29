@@ -10,7 +10,8 @@
  * Paragraph-level editing uses block-level PATCHes to
  * `/api/theo/research/{id}/section`. The server re-audits citations on every
  * edit and returns the fresh block list, which becomes the new source of
- * truth for the UI.
+ * truth for the UI. That list may renumber any block, so only one block at a
+ * time holds unsaved work, and publication waits for it.
  */
 
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
@@ -21,15 +22,19 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import ImageLightbox, { type LightboxImage } from '../ImageLightbox'
 import { inferSourceType } from '../../utils/sourceType'
-import WordpadBlock, { type Block, type BlockListResponse } from './WordpadBlock'
+import WordpadBlock, { type Block, type BlockListResponse, type UnsavedWork } from './WordpadBlock'
 import WordpadToolbar from './WordpadToolbar'
+import { paperUrlTransform } from './wordpadMarkdown'
 import { useAuth } from '../../contexts/AuthContext'
 
 interface TheoWordpadEditorProps {
   requestId: string
   mdComponents: Components
   onDiscard: () => void
+  /** The report as the server holds it, after loading and after each change. */
   onReportChange?: (newReport: string) => void
+  /** A request is unanswered. Closing now would hide its failure. */
+  onBusyChange?: (busy: boolean) => void
 }
 
 function isReferencesStart(block: Block): boolean {
@@ -89,16 +94,18 @@ export default function TheoWordpadEditor({
   mdComponents,
   onDiscard,
   onReportChange,
+  onBusyChange,
 }: TheoWordpadEditorProps) {
   const { token } = useAuth()
   const [response, setResponse] = useState<BlockListResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [publishing, setPublishing] = useState(false)
+  const [approvingDividers, setApprovingDividers] = useState(false)
+  const [unsaved, setUnsaved] = useState<{ blockId: string; work: UnsavedWork } | null>(null)
   const [publishError, setPublishError] = useState<string | null>(null)
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const [focusedEditor, setFocusedEditor] = useState<Editor | null>(null)
-  const didSyncReport = useRef(false)
 
   useEffect(() => {
     if (!token) return
@@ -141,6 +148,14 @@ export default function TheoWordpadEditor({
   // The publish API counts pending dividers too, even though we hide them.
   const allDecided = reviewableCount > 0 && allReviewable.every(block => block.state !== 'pending')
 
+  const busy = publishing || approvingDividers || unsaved?.work === 'saving'
+  const canPublish = allDecided && !busy && !unsaved
+  useEffect(() => {
+    if (!busy) return
+    onBusyChange?.(true)
+    return () => onBusyChange?.(false)
+  }, [busy, onBusyChange])
+
   // Silently approve any empty/hr blocks the server still considers "pending"
   // so the publish gate doesn't block on invisible content. Runs once per load,
   // serialized to avoid version conflicts.
@@ -153,6 +168,7 @@ export default function TheoWordpadEditor({
       return
     }
     autoApprovedRef.current = true
+    setApprovingDividers(true)
     ;(async () => {
       let version = response.version
       for (const block of pending) {
@@ -179,21 +195,22 @@ export default function TheoWordpadEditor({
           break
         }
       }
+      setApprovingDividers(false)
     })()
   }, [response, allReviewable, requestId, token])
 
-  // Sync once on load so the parent overlay can re-derive reading time etc.
+  // The blocks are slices of the report (api/services/theo_blocks.py).
   useEffect(() => {
-    if (!response || !onReportChange || didSyncReport.current) return
-    didSyncReport.current = true
-    const parts = response.blocks
-      .filter(b => b.kind !== 'hero')
-      .map(b => (b.state === 'edited' && b.edited_content != null ? b.edited_content : b.content))
-    onReportChange(parts.join(''))
+    if (!response) return
+    onReportChange?.(response.blocks.filter(b => b.kind !== 'hero').map(b => b.content).join(''))
   }, [response, onReportChange])
 
   const handleResponse = useCallback((resp: BlockListResponse) => {
     setResponse(resp)
+  }, [])
+
+  const handleUnsavedWork = useCallback((blockId: string, work: UnsavedWork | null) => {
+    setUnsaved(prev => (work ? { blockId, work } : prev?.blockId === blockId ? null : prev))
   }, [])
 
   const handleFocusEditor = useCallback((editor: Editor | null) => {
@@ -206,12 +223,12 @@ export default function TheoWordpadEditor({
     })
   }, [])
 
-  const publish = async () => {
+  const publish = async (reviewed: BlockListResponse) => {
     setPublishing(true)
     setPublishError(null)
     try {
       if (!token) throw new Error('Sign in to publish.')
-      const resp = await fetch(`/api/theo/research/${requestId}/publish`, {
+      const resp = await fetch(`/api/theo/research/${requestId}/publish?expected_version=${reviewed.version}`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       })
@@ -219,11 +236,11 @@ export default function TheoWordpadEditor({
         const detail = await resp.text().catch(() => '')
         throw new Error(`HTTP ${resp.status}: ${detail.slice(0, 160)}`)
       }
-      const data = await resp.json()
-      if (data.slug) window.location.href = `/research/${data.slug}`
+      const data: { slug: string } = await resp.json()
+      // Stay locked while the browser leaves: the paper is public now.
+      window.location.href = `/research/${data.slug}`
     } catch (e) {
       setPublishError(e instanceof Error ? e.message : 'publish failed')
-    } finally {
       setPublishing(false)
     }
   }
@@ -261,6 +278,8 @@ export default function TheoWordpadEditor({
             onResponse={handleResponse}
             onImageClick={setLightboxIndex}
             lightboxStart={lightbox.start.get(block.block_id) ?? 0}
+            locked={publishing || approvingDividers || (!!unsaved && unsaved.blockId !== block.block_id)}
+            onUnsavedWork={handleUnsavedWork}
           />
         ))}
 
@@ -268,7 +287,7 @@ export default function TheoWordpadEditor({
           <div className="theo-wordpad-references">
             {references.map(block => (
               <div key={block.block_id}>
-                <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
+                <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents} urlTransform={paperUrlTransform}>
                   {block.content}
                 </ReactMarkdown>
               </div>
@@ -289,6 +308,7 @@ export default function TheoWordpadEditor({
         </div>
         <button
           onClick={onDiscard}
+          disabled={busy}
           style={{
             background: 'transparent',
             border: '1px solid rgba(160, 160, 168, 0.30)',
@@ -303,9 +323,9 @@ export default function TheoWordpadEditor({
         </button>
         <button
           className="theo-approval-publish-btn"
-          disabled={!allDecided || publishing}
-          onClick={publish}
-          title={allDecided ? 'Publish reviewed paper' : 'Decide on every block first'}
+          disabled={!canPublish}
+          onClick={() => publish(response)}
+          title={unsaved ? 'Save or undo the open change first' : allDecided ? 'Publish reviewed paper' : 'Decide on every block first'}
         >
           {publishing ? 'Publishing…' : 'Publish paper'}
         </button>

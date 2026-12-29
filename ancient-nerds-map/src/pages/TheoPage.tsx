@@ -116,6 +116,22 @@ const ADAPTER_GROUP_LABELS: Record<string, string> = {
   web: 'Web',
 }
 
+// The bounds of ResearchSubmitRequest.question in api/routes/theo.py. The 200
+// characters of the topic check are a separate, stricter request to the writer.
+const PROMPT_MIN = 10
+const PROMPT_MAX = 4000
+const TOPIC_MIN = 200
+
+/** The length the API sees: trimmed, in code points and not in UTF-16 units. */
+function promptLength(prompt: string): number {
+  return [...prompt.trim()].length
+}
+
+function isValidPrompt(prompt: string): boolean {
+  const length = promptLength(prompt)
+  return length >= PROMPT_MIN && length <= PROMPT_MAX
+}
+
 interface AuthUser {
   username: string
   discord_id: string
@@ -163,7 +179,8 @@ interface ResearchItem {
 }
 
 interface FullResearch extends ResearchItem {
-  result: { report: string; sites_found: number; tools_used: number; total_tokens: number; duration_ms: number; quality_score?: QualityScore | null } | null
+  slug: string | null
+  result: { report: string; sites_found: number; tools_used: number; total_tokens: number; duration_ms: number; quality_score?: QualityScore | null; edited_at?: string | null } | null
   pipeline_trace: Array<{ stage?: string; status?: string; duration_ms?: number }> | null
   total_tokens: number
 }
@@ -560,7 +577,7 @@ function TheoSession({ token }: { token: string | null }) {
 
   // --- Stage 4: Submit ---
   const handleSubmit = useCallback(async () => {
-    if (question.trim().length < 10 || submitting) return
+    if (!isValidPrompt(question) || submitting) return
     setSubmitting(true)
     try {
       const finalPrompt = question.trim()
@@ -584,7 +601,7 @@ function TheoSession({ token }: { token: string | null }) {
       if (!result?.id) throw new Error('Missing request ID')
       setLiveOverlayId(result.id)
       setLiveOverlayQuestion(finalPrompt)
-      setLiveOverlayStartedAt(new Date().toISOString())
+      setLiveOverlayStartedAt('') // known once the worker claims the row
 
       // Reset wizard
       setQuestion('')
@@ -659,6 +676,11 @@ function TheoSession({ token }: { token: string | null }) {
     } catch (error) { showError(error) }
   }, [getAuthHeaders, showError])
 
+  // The server dates the edit, so its date is unknown until the paper is opened again.
+  const handleReportChange = useCallback((report: string) => {
+    setViewingData(prev => prev?.result ? { ...prev, result: { ...prev.result, report, edited_at: null } } : prev)
+  }, [])
+
   const handleCloseReport = useCallback(() => {
     setViewingId(null)
     setViewingData(null)
@@ -677,15 +699,18 @@ function TheoSession({ token }: { token: string | null }) {
     } catch (error) { showError(error) }
   }, [showError])
 
-  // Auto-open live overlay for running research
+  // Auto-open live overlay for running research, and give an open one its start
   useEffect(() => {
     const running = items.find(i => i.status === 'running' && !liveOverlayClosed.has(i.id))
-    if (running && liveOverlayId !== running.id) {
+    if (running) {
       setLiveOverlayId(running.id)
       setLiveOverlayQuestion(running.question)
       // started_at, not created_at: the elapsed clock measures the RUN, and a
       // batch row's queue wait can be weeks.
       setLiveOverlayStartedAt(running.started_at || '')
+    } else if (items.some(i => i.id === liveOverlayId && i.status === 'queued')) {
+      // Put back into the queue, a row still carries the start of its abandoned attempt.
+      setLiveOverlayStartedAt('')
     }
   }, [items, liveOverlayClosed, liveOverlayId])
 
@@ -728,6 +753,9 @@ function TheoSession({ token }: { token: string | null }) {
       return next
     })
   }, [storeDraft])
+
+  const topicLength = promptLength(question)
+  const topicFits = topicLength >= TOPIC_MIN && topicLength <= PROMPT_MAX
 
   const activeItems = items.filter(i => i.status === 'queued' || i.status === 'running')
   const doneItems = items.filter(i => i.status !== 'queued' && i.status !== 'running')
@@ -873,10 +901,12 @@ function TheoSession({ token }: { token: string | null }) {
                 />
               </div>
               <div className="theo-input-counter-row">
-                <span className={`theo-input-counter${question.length >= 200 ? ' met' : ''}`}>
-                  {question.length >= 200
-                    ? `${question.length} characters ✓`
-                    : `${question.length} / 200 min.`}
+                <span className={`theo-input-counter${topicFits ? ' met' : ''}`}>
+                  {topicFits
+                    ? `${topicLength} characters ✓`
+                    : topicLength > PROMPT_MAX
+                      ? `${topicLength} / ${PROMPT_MAX} max.`
+                      : `${topicLength} / ${TOPIC_MIN} min.`}
                 </span>
               </div>
 
@@ -899,7 +929,7 @@ function TheoSession({ token }: { token: string | null }) {
               <div className="theo-relevance-row">
                 <button
                   className="theo-check-btn"
-                  disabled={question.trim().length < 200 || checkingRelevance || activeItems.length > 0}
+                  disabled={!topicFits || checkingRelevance || activeItems.length > 0}
                   onClick={handleCheckTopic}
                 >
                   {checkingRelevance ? 'Checking...' : 'Check Topic'}
@@ -1290,10 +1320,15 @@ function TheoSession({ token }: { token: string | null }) {
                 </div>
               </div>
 
+              {!isValidPrompt(question) && (
+                <div className="theo-auto-info" role="alert" style={{ marginTop: 12 }}>
+                  The research prompt needs {PROMPT_MIN} to {PROMPT_MAX} characters.
+                </div>
+              )}
               <div className="theo-submit-row">
                 <button
                   className="theo-submit-btn"
-                  disabled={submitting || activeItems.length > 0}
+                  disabled={submitting || activeItems.length > 0 || !isValidPrompt(question)}
                   onClick={handleSubmit}
                 >
                   {submitting ? 'Submitting...' : 'Start Research'}
@@ -1384,10 +1419,10 @@ function TheoSession({ token }: { token: string | null }) {
                     {item.created_at && <span>{timeAgo(item.created_at)}</span>}
                   </div>
                   <div className="theo-card-actions">
-                    {item.status === 'completed' && !item.approved_by && (
+                    {item.status === 'completed' && !item.approved_by && !item.is_public && (
                       <button className="theo-btn-view theo-btn-review" onClick={() => handleView(item.id, true)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Review</button>
                     )}
-                    {item.status === 'completed' && item.approved_by && (
+                    {item.status === 'completed' && (item.approved_by || item.is_public) && (
                       <button className="theo-btn-view" onClick={() => handleView(item.id)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Read</button>
                     )}
                     {item.status === 'failed' && (
@@ -1496,6 +1531,9 @@ function TheoSession({ token }: { token: string | null }) {
             isOwner={true}
             requestId={viewingId}
             initialEditing={viewingStartEditing}
+            isPublic={viewingData.is_public}
+            publicSlug={viewingData.slug ?? undefined}
+            onReportChange={handleReportChange}
           />
         </Suspense>
       )}
@@ -1512,6 +1550,7 @@ function TheoSession({ token }: { token: string | null }) {
             toolsUsed={publicReportData.tools_used}
             onClose={handleCloseReport}
             isOwner={false}
+            publicSlug={publicReportData.slug}
           />
         </Suspense>
       )}
@@ -1520,6 +1559,8 @@ function TheoSession({ token }: { token: string | null }) {
       {liveOverlayId && (
         <Suspense fallback={null}>
           <TheoResearchLive
+            // One view per attempt: a retried run starts a new event stream.
+            key={`${liveOverlayId} ${liveOverlayStartedAt}`}
             requestId={liveOverlayId}
             question={liveOverlayQuestion}
             startedAt={liveOverlayStartedAt}

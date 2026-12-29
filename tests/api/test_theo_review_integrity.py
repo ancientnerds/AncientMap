@@ -130,6 +130,8 @@ async def test_a_queued_request_has_no_result_yet(monkeypatch, owner):
         id=REQ,
         user_id=owner.discord_id,
         status="queued",
+        is_public=False,
+        slug=None,
         result_json=None,
         question="Why?",
         pipeline_trace=None,

@@ -12,6 +12,7 @@ audit note of the Stargate paper (099ad920-...), verbatim.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 from datetime import UTC, datetime
@@ -33,7 +34,9 @@ from tests.pipeline.theo_publish_fixtures import (
     WRITER,
     PublishSession,
     capture_notices,
+    images_tree,
     journal_entry,
+    make_result,
     research_row,
 )
 
@@ -215,8 +218,6 @@ def test_an_older_journal_row_with_the_same_hash_is_not_treated_as_applied(image
 
 
 def test_a_publish_bundle_sent_twice_publishes_once(tmp_path, effects):
-    from tests.pipeline.theo_publish_fixtures import images_tree, make_result
-
     images_root, served = images_tree(tmp_path, IMG_NAME)
     session = PublishSession(research_row())
     result = make_result()
@@ -248,6 +249,110 @@ def test_a_publish_bundle_sent_twice_publishes_once(tmp_path, effects):
     assert second.journal_id == first.journal_id
     assert len(session.journal) == 1
     assert len(effects) == 1
+
+
+# -- a withdrawn paper ---------------------------------------------------------------
+
+
+def _withdraw(session: PublishSession) -> None:
+    """What POST /theo/research/{id}/unpublish leaves of the row. It writes no journal row."""
+    session.row.is_public, session.row.slug, session.row.published_at = False, None, None
+
+
+def _refused_as_withdrawn(outcome: tp.PublishOutcome, journal_id: int) -> None:
+    assert (outcome.ok, outcome.already_applied) == (False, False)
+    # Neither an id of a write nor an address: this call wrote nothing and the page is gone.
+    assert (outcome.journal_id, outcome.slug, outcome.url) == (None, None, None)
+    status = outcome.gates["status"]
+    assert (status["passed"], status["is_public"]) == (False, False)
+    assert status["apply_allowed"] is False
+    assert "withdrawn" in status["issues"][0]
+    assert f"journal row {journal_id}" in status["issues"][0]
+
+
+@pytest.mark.parametrize("dry_run", [False, True], ids=["apply", "dry-run"])
+def test_a_bundle_of_a_withdrawn_paper_is_neither_published_again_nor_called_applied(
+    tmp_path, effects, dry_run
+):
+    """The founder took the paper back after this very bundle was published. Sending it again
+    answered ok and already_applied, while /research/{slug} stayed a 404."""
+    images_root, served = images_tree(tmp_path, IMG_NAME)
+    session = PublishSession(research_row())
+
+    def send(dry_run=False, sha=SHA):
+        return tp.publish_paper(
+            session,
+            REQ,
+            make_result(),
+            writer=WRITER,
+            dry_run=dry_run,
+            bundle_sha256=sha,
+            images_root=images_root,
+            served_root=served,
+        )
+
+    first = send()
+    _withdraw(session)
+    _refused_as_withdrawn(send(dry_run=dry_run), first.journal_id)
+    assert session.row.is_public is False
+    assert len(session.journal) == 1
+    assert len(effects) == 1
+
+    # A bundle the paper was not withdrawn from is a decision of its own.
+    assert send(sha=OTHER_SHA).ok is True
+    assert session.row.is_public is True
+
+
+def test_a_correction_of_a_withdrawn_paper_is_not_called_applied(images, effects):
+    session = PublishSession(_live_row())
+    first = _correct(session, images)
+    _withdraw(session)
+    _refused_as_withdrawn(_correct(session, images), first.journal_id)
+    assert len(session.journal) == 1
+
+
+def test_a_publish_that_commits_during_the_retry_is_not_taken_for_a_withdrawn_paper(tmp_path):
+    """A retry after a timeout can read the private row just before the first apply commits."""
+
+    class FirstApplyCommits(PublishSession):
+        def execute(self, stmt, params=None):
+            if "MAX(id)" in stmt.text:
+                self.row = _live_row()
+            return super().execute(stmt, params)
+
+    session = FirstApplyCommits(
+        research_row(), journal=[journal_entry(7, action="publish", bundle_sha256=SHA)]
+    )
+    images_root, served = images_tree(tmp_path, IMG_NAME)
+    outcome = tp.publish_paper(
+        session,
+        REQ,
+        make_result(),
+        writer=WRITER,
+        dry_run=False,
+        bundle_sha256=SHA,
+        images_root=images_root,
+        served_root=served,
+    )
+    assert (outcome.ok, outcome.already_applied, outcome.journal_id) == (True, True, 7)
+
+
+def test_the_cli_exits_one_for_a_bundle_of_a_withdrawn_paper(monkeypatch):
+    raw = json.dumps(
+        {"version": 1, "request_id": REQ, "writer": WRITER, "result": make_result()}
+    ).encode("utf-8")
+    sha = hashlib.sha256(raw).hexdigest()
+    session = PublishSession(
+        _live_row(), journal=[journal_entry(7, action="publish", bundle_sha256=sha)]
+    )
+    _withdraw(session)
+    monkeypatch.setattr(cli, "get_session", lambda: session)
+    out = io.StringIO()
+    assert cli.main(["--apply"], stdin=io.BytesIO(raw), stdout=out) == cli.EXIT_GATES
+    outcome = json.loads(out.getvalue())
+    assert (outcome["ok"], outcome["already_applied"]) == (False, False)
+    assert "withdrawn" in outcome["gates"]["status"]["issues"][0]
+    assert session.written is None
 
 
 def test_a_video_registration_sent_twice_registers_once(tmp_path, monkeypatch):

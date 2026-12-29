@@ -20,20 +20,32 @@ Snapshot invariant: ``"".join(b["content"] for b in blocks) == original_body``
 (modulo the trailing newline normalization performed when segments are emitted).
 
 Block IDs use the content hash plus an occurrence suffix for identical blocks.
-The server uses the position to locate a block immediately after its own edit
-and stores the updated ID. Other content changes reset the block to pending.
+An edit is written into the report. Its decision names the block as the report
+holds it after the citation audit. Other content changes reset the block to
+pending.
 """
 
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any
 
 from markdown_it import MarkdownIt
 
+from pipeline.lyra.theo_citations import (
+    CitationRegistry,
+    _find_references_heading,
+    finalize_references,
+    normalize_grouped_markers,
+    parse_references_section,
+    validate_paper_artifact,
+)
 from pipeline.lyra.theo_image_captions import clean_gallery_alt as _clean_alt
+
+logger = logging.getLogger(__name__)
 
 # A rejected hero is an explicit JSON null. Only a missing snapshot (SQL NULL)
 # allows a legacy card to use the original image. Extract "src" after this choice.
@@ -304,100 +316,126 @@ def split_paper_into_blocks(report: str) -> list[Block]:
     return blocks
 
 
-def renumber_and_audit_report(report: str) -> tuple[str, dict[str, Any]]:
-    """Renumber citations contiguously and re-audit a paper.
+def _renumber_citations(report: str) -> str:
+    """Number the cited references 1..M by first use, in the text and in the list.
 
-    Mirrors the logic previously inlined in `PATCH /theo/research/{id}`:
-      1. Locate the `## References` heading.
-      2. Rebuild a `CitationRegistry` from the References list.
-      3. `finalize_references` renumbers in-body citations in first-occurrence
-         order.
-      4. Rewrite the references list to match.
-      5. Audit the whole document against the rebuilt registry.
-
-    Falls back to the verbatim report + a best-effort dummy-registry audit on
-    any parse failure so unusual markdown can't block a save. Used by both
-    `PATCH /research/{id}` (full-doc edit) and `PATCH /research/{id}/section`
-    (single-block edit, which first splices the new content into the report).
+    An entry keeps its line apart from the number: access date, authors and
+    journal were established by the research run, not by this edit.
+    Raises ValueError when the list cannot be read completely, because its
+    entries could then no longer be told apart.
     """
-    import logging
+    refs_start = _find_references_heading(report)
+    if refs_start is None:
+        raise ValueError("no ## References heading")
 
-    logger = logging.getLogger(__name__)
-
-    try:
-        from pipeline.lyra.theo_citations import (
-            CitationRegistry,
-            _find_references_heading,
-            audit_citations,
-            finalize_references,
-            parse_references_section,
-        )
-
-        refs_start = _find_references_heading(report)
-        if refs_start is None:
-            raise ValueError("no ## References heading — skip rebuild")
-
-        body_text = report[:refs_start].rstrip()
-        refs_tail = report[refs_start:]
-        refs_text = refs_tail.split("\n", 1)[1] if "\n" in refs_tail else ""
-
-        parsed = parse_references_section(refs_text)
+    # One id per listed number. Two entries may share a link or a DOI.
+    numbers: dict[str, int] = {}
+    entries: dict[str, str] = {}
+    for line in report[refs_start:].splitlines()[1:]:
+        if not line.strip():
+            continue
+        parsed = parse_references_section(line)
         if not parsed:
-            raise ValueError("references section had no parseable entries")
+            raise ValueError("unreadable entry in the references list")
+        num = parsed[0]["num"]
+        sid = f"ref_{num}"
+        if sid in numbers:
+            raise ValueError(f"the references list has [{num}] twice")
+        numbers[sid] = num
+        entries[sid] = line.strip().partition("]")[2]
+    if not numbers:
+        raise ValueError("empty references list")
 
-        registry = CitationRegistry()
-        working_sid_to_num: dict[str, int] = {}
-        for entry in parsed:
-            sid = registry.register_source(
-                url=entry["url"],
-                title=entry["title"],
-                snippet="",
-            )
-            working_sid_to_num[sid] = entry["num"]
-            if entry.get("tier_label") == "Academic":
-                registry.sources[sid].reliability_tier = 1
-            elif entry.get("tier_label") == "Reputable":
-                registry.sources[sid].reliability_tier = 2
+    # Grouped markers are invisible to the renumbering and would keep old numbers.
+    body, _groups = normalize_grouped_markers(report[:refs_start].rstrip())
+    body, final = finalize_references(body, numbers, CitationRegistry())
+    if not final:
+        return body
+    refs_md = "\n".join(f"[{num}]{entries[sid]}" for sid, num in final.items())
+    return f"{body}\n\n## References\n\n{refs_md}"
 
-        renumbered_body, _final_map = finalize_references(body_text, working_sid_to_num, registry)
-        refs_md = registry.format_references_list()
-        rebuilt = f"{renumbered_body}\n\n## References\n\n{refs_md}" if refs_md else renumbered_body
-        return rebuilt, audit_citations(rebuilt, registry)
-    except Exception as exc:
+
+def renumber_and_audit_report(report: str) -> tuple[str, dict[str, Any]]:
+    """Renumber citations contiguously and audit the paper as the publish gate does.
+
+    A references list that cannot be read keeps the report as it is, so unusual
+    markdown can't block a save or lose an entry. The audit names the problem.
+    Used by both `PATCH /research/{id}` (full-doc edit) and
+    `PATCH /research/{id}/section` (through `apply_block_edit`).
+    """
+    try:
+        report = _renumber_citations(report)
+    except ValueError as exc:
         logger.warning("Citation renumber failed (%s); storing verbatim", exc)
-        try:
-            from pipeline.lyra.theo_citations import CitationRegistry, audit_citations
-
-            registry = CitationRegistry()
-            for num in {int(m) for m in re.findall(r"\[(\d+)\]", report)}:
-                sid = f"ref_{num}"
-                registry.register_source(
-                    url=f"#ref-{num}",
-                    title=f"Reference {num}",
-                    snippet="",
-                )
-                registry.reference_numbers[sid] = num
-            return report, audit_citations(report, registry)
-        except Exception as inner_exc:
-            logger.warning("Fallback audit also failed: %s", inner_exc)
-            return report, {}
+    return report, validate_paper_artifact(report)
 
 
-def apply_block_edit(report: str, block_id: str, new_content: str) -> str | None:
-    """Splice a new content slice into `report` at the target block's position.
+def _outer_whitespace(content: str) -> tuple[str, str]:
+    """The gaps a block carries before and after its text."""
+    text = content.strip()
+    lead = content[: len(content) - len(content.lstrip())] if text else ""
+    return lead, content[len(lead) + len(text) :]
 
-    Returns the edited report, or None if the block_id isn't found. The edit
-    preserves block ordering and surrounding content byte-for-byte — only the
-    target block's slice is replaced.
+
+def _end_with_blank_line(content: str) -> str:
+    """Keep the next block apart. A blank line that is already there stays as it is."""
+    _lead, gap = _outer_whitespace(content)
+    return content if gap.count("\n") > 1 else content.rstrip() + "\n\n"
+
+
+def _adjoin(first: Block, second: Block) -> bool:
+    """Neighbours in one text segment. An image may sit inside its line of text."""
+    return first.position["segment_idx"] == second.position["segment_idx"]
+
+
+@dataclass
+class BlockEdit:
+    """A report after one block edit and its citation audit."""
+
+    report: str
+    audit: dict[str, Any]
+    # The first block of the edit as the report holds it now. None when the text
+    # joined a neighbour (two lists read as one): nobody reviewed that block yet.
+    block: Block | None
+
+
+def apply_block_edit(report: str, block_id: str, new_content: str) -> BlockEdit | None:
+    """Replace one block's text in `report`, then renumber and audit citations.
+
+    Returns None if the block_id isn't found. The editor sends text without its
+    outer whitespace, so the gaps around the block come from the report. They
+    grow to a blank line where the edited text would otherwise run into the
+    neighbouring block.
     """
     blocks = split_paper_into_blocks(report)
     target_idx = next((i for i, b in enumerate(blocks) if b.block_id == block_id), None)
     if target_idx is None:
         return None
-    parts: list[str] = []
-    for i, b in enumerate(blocks):
-        parts.append(new_content if i == target_idx else b.content)
-    return "".join(parts)
+    target = blocks[target_idx]
+    before = [b.content for b in blocks[:target_idx]]
+    after = [b.content for b in blocks[target_idx + 1 :]]
+    if before and _adjoin(blocks[target_idx - 1], target):
+        before[-1] = _end_with_blank_line(before[-1])
+    lead, gap = _outer_whitespace(target.content)
+    text = new_content.strip()
+    edited = lead + text + gap
+    if after and _adjoin(target, blocks[target_idx + 1]):
+        edited = _end_with_blank_line(edited)
+    spliced = "".join([*before, edited, *after])
+    audited, audit = renumber_and_audit_report(spliced)
+
+    # Renumbering changes citation numbers, not the order of the body's blocks.
+    start = len("".join(before)) + len(lead)
+    offset = 0
+    block = None
+    for i, candidate in enumerate(split_paper_into_blocks(spliced)):
+        candidate_lead, candidate_gap = _outer_whitespace(candidate.content)
+        end = offset + len(candidate.content)
+        if offset + len(candidate_lead) == start and end - len(candidate_gap) <= start + len(text):
+            block = split_paper_into_blocks(audited)[i]
+            break
+        offset = end
+    return BlockEdit(report=audited, audit=audit, block=block)
 
 
 def find_block_by_id(
@@ -428,15 +466,25 @@ def find_block_by_id(
     return None
 
 
+def approvals_version(section_approvals: dict[str, Any] | None) -> int:
+    """The reviewed version a decision or a publication must name. No review yet is 0."""
+    return int((section_approvals or {}).get("version") or 0)
+
+
 def upsert_decision(
     section_approvals: dict[str, Any] | None,
-    block_meta: dict[str, Any],
+    block_meta: dict[str, Any] | None,
     state: str,
     decided_by: str,
     decided_at: str,
     edited_content: str | None = None,
+    replaced_id: str | None = None,
 ) -> dict[str, Any]:
     """Insert or replace a decision for one block. Returns the new approvals dict.
+
+    An edit gives its block a new id. `replaced_id` is the former one: its
+    decision goes with the old text, or an identical paragraph would inherit it.
+    Without `block_meta` (the edit joined a neighbour) no block is decided.
 
     Decisions are stored as an ordered list (not a dict) so orphaned entries
     from past content stay visible for debugging. The version is incremented
@@ -444,30 +492,22 @@ def upsert_decision(
     optimistic concurrency.
     """
     current = dict(section_approvals or {})
-    version = int(current.get("version") or 0)
-    decisions = list(current.get("decisions") or [])
-
-    new_entry = {
-        "block_id": block_meta["block_id"],
-        "content_hash": block_meta["content_hash"],
-        "position": block_meta["position"],
-        "kind": block_meta["kind"],
-        "state": state,
-        "decided_by": decided_by,
-        "decided_at": decided_at,
-        "edited_content": edited_content,
-    }
-
-    replaced = False
-    for i, d in enumerate(decisions):
-        if d.get("block_id") == block_meta["block_id"]:
-            decisions[i] = new_entry
-            replaced = True
-            break
-    if not replaced:
-        decisions.append(new_entry)
-
-    current["version"] = version + 1
+    superseded = {replaced_id, block_meta["block_id"] if block_meta else None}
+    decisions = [d for d in current.get("decisions") or [] if d.get("block_id") not in superseded]
+    if block_meta:
+        decisions.append(
+            {
+                "block_id": block_meta["block_id"],
+                "content_hash": block_meta["content_hash"],
+                "position": block_meta["position"],
+                "kind": block_meta["kind"],
+                "state": state,
+                "decided_by": decided_by,
+                "decided_at": decided_at,
+                "edited_content": edited_content,
+            }
+        )
+    current["version"] = approvals_version(section_approvals) + 1
     current["decisions"] = decisions
     return current
 
@@ -532,16 +572,16 @@ def compute_published_paper(
             parts.append(b.content)
             continue
 
-        state = decision.get("state")
-        if state == "rejected":
+        if decision.get("state") == "rejected":
+            # The gap before a removed block still separates its neighbours.
+            if parts and _adjoin(blocks[i - 1], b):
+                parts[-1] = _end_with_blank_line(parts[-1])
+            else:
+                parts.append(_outer_whitespace(b.content)[0])
             continue
-        if state == "edited" and decision.get("edited_content") is not None:
-            parts.append(decision["edited_content"])
-            published_ids.append(b.block_id)
-        else:
-            # approved, or edited-without-content (treat as approved).
-            parts.append(b.content)
-            published_ids.append(b.block_id)
+        # approved or edited: an edit is already part of the report.
+        parts.append(b.content)
+        published_ids.append(b.block_id)
 
     # Hero image — its decision lives under block_id "hero".
     published_hero: dict[str, Any] | None = None
@@ -579,9 +619,7 @@ def build_block_list_response(
 
     Merge decisions by the same block IDs the publish gate uses.
     """
-    approvals = section_approvals or {}
-    version = int(approvals.get("version") or 0)
-    decisions_by_id = _decisions_by_id(approvals)
+    decisions_by_id = _decisions_by_id(section_approvals or {})
 
     blocks: list[dict[str, Any]] = []
 
@@ -615,7 +653,8 @@ def build_block_list_response(
         payload["state"] = (decision or {}).get("state", "pending")
         payload["decided_by"] = (decision or {}).get("decided_by")
         payload["decided_at"] = (decision or {}).get("decided_at")
-        payload["edited_content"] = (decision or {}).get("edited_content")
+        # The report holds the edit. The decision's own copy is review history.
+        payload["edited_content"] = b.content if payload["state"] == "edited" else None
         blocks.append(payload)
 
-    return {"version": version, "blocks": blocks}
+    return {"version": approvals_version(section_approvals), "blocks": blocks}

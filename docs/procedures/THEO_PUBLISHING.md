@@ -70,8 +70,11 @@ log names it. Recompute undefined title terms from the whole served text.
 The publication journal `theo_paper_publications` holds one row in the same transaction as
 each committed write. No dry run creates a row. Its `bundle_sha256` covers the exact stdin
 bytes. `_already_applied` compares the **newest row for the paper** with both the action
-and the hash. An immediate identical retry can return the existing journal ID. After
-another write, the original request could write again. Read the journal first.
+and the hash. An immediate identical retry returns the existing journal ID while the
+paper is public. If the paper was withdrawn in the meantime, the same bytes are refused with
+exit 1 (gate `status`), nothing is written and the paper stays private. Publishing it again is
+the owner's decision and needs a changed bundle or Publish on the Theo page. After another
+write, the original request could write again. Read the journal first.
 
 | Exit | Meaning and response |
 | --- | --- |

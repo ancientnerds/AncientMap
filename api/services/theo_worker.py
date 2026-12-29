@@ -16,7 +16,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from sqlalchemy import text
+from sqlalchemy import TextClause, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from api.cache import get_redis_client, mark_redis_lost
 from api.services import theo_quota_monitor
@@ -56,17 +57,31 @@ def _plan_time_snapshot() -> tuple[int, int] | None:
         return None
 
 
+def _save_plan_time(request_id: str, update: TextClause, values: dict[str, int]) -> None:
+    """Write one optional clock snapshot in a transaction of its own.
+
+    The run, its status and its charge never depend on it: a refused write is logged and
+    the columns stay empty. Only the error type is logged, because a statement error may
+    include the whole private research row.
+    """
+    try:
+        with get_session() as session:
+            session.execute(update, {**values, "id": request_id})
+            session.commit()
+    except SQLAlchemyError as exc:
+        logger.error("[THEO] %s plan clock not saved: %s", request_id, type(exc).__name__)
+
+
 def _record_plan_time(request_id: str, plan_start: tuple[int, int] | None) -> None:
     """Keep the original millisecond units of both weekly clock snapshots."""
     plan_end = _plan_time_snapshot()
     if not plan_end:
         return
-    with get_session() as session:
-        session.execute(
-            text("UPDATE research_requests SET plan_weekly_remains_end = :bal WHERE id = :id"),
-            {"bal": plan_end[0], "id": request_id},
-        )
-        session.commit()
+    _save_plan_time(
+        request_id,
+        text("UPDATE research_requests SET plan_weekly_remains_end = :bal WHERE id = :id"),
+        {"bal": plan_end[0]},
+    )
     if not plan_start:
         return
     if plan_start[1] != plan_end[1]:
@@ -403,7 +418,10 @@ def _claim_request(request_id: str) -> Literal["running", "failed"] | None:
         # The conditional UPDATE owns this row until the credit decision commits.
         row = session.execute(
             text("""
-                UPDATE research_requests SET status = 'running', started_at = NOW()
+                UPDATE research_requests SET status = 'running', started_at = NOW(),
+                    -- The clocks measure one attempt. A reading this one misses stays missing.
+                    plan_weekly_remains_start = NULL, plan_week_start_ms = NULL,
+                    plan_weekly_remains_end = NULL
                 WHERE id = :id AND status IN ('queued', 'deferred')
                 RETURNING user_id, reservation_released
             """),
@@ -498,16 +516,15 @@ async def _process_request(
     start = time.monotonic()
     plan_start = await asyncio.to_thread(_plan_time_snapshot)
     if plan_start:
-        with get_session() as session:
-            session.execute(
-                text("""
-                    UPDATE research_requests
-                    SET plan_weekly_remains_start = :bal, plan_week_start_ms = :week
-                    WHERE id = :id
-                """),
-                {"bal": plan_start[0], "week": plan_start[1], "id": request_id},
-            )
-            session.commit()
+        _save_plan_time(
+            request_id,
+            text("""
+                UPDATE research_requests
+                SET plan_weekly_remains_start = :bal, plan_week_start_ms = :week
+                WHERE id = :id
+            """),
+            {"bal": plan_start[0], "week": plan_start[1]},
+        )
 
     def trace(event: dict) -> None:
         pipeline_trace.append(event)
@@ -686,7 +703,7 @@ _REQUEST_TIMEOUT_SECONDS = 73 * 3600  # 73 hours (orchestrator deadline + 1h)
 # A healthy run flushes climbing counters to the DB every ~30s
 # (convergence_orchestrator._flush_progress_to_db). A stalled run — e.g. M3
 # structured-output never letting an angle saturate — freezes those counters
-# while still heartbeating, so it would otherwise sit until the 12h hard
+# while still heartbeating, so it would otherwise sit until the hard
 # timeout above and hold the single worker slot the whole time. We cancel a run
 # whose counters show ZERO movement for _STALL_GRACE_SECONDS. Because the signal
 # is "no progress" (not wall-clock), a slow-but-healthy long run that keeps
@@ -734,8 +751,11 @@ def _read_limiter_activity(is_batch: bool) -> int | None:
         return None
 
 
-def _mark_failed_running(request_id: str, msg: str) -> None:
-    """Mark a still-'running' request failed and release its credit reservation."""
+def _mark_failed_running(request_id: str, msg: str) -> bool:
+    """Mark a still-'running' request failed and release its credit reservation.
+
+    False if the database refused the write. A request that already ended keeps its outcome.
+    """
     try:
         with get_session() as session:
             written = session.execute(
@@ -752,9 +772,32 @@ def _mark_failed_running(request_id: str, msg: str) -> None:
         logger.warning(
             "[THEO] Failed to mark request %s as failed: %s", request_id, type(exc).__name__
         )
-        return
+        return False
     if status is not None:
         _announce_outcome(request_id, status)
+    return True
+
+
+# Seconds before each further try. A restarting database is back within them.
+_FAILED_WRITE_RETRY_S = (10, 60, 300)
+
+
+async def _settle_failed_run(request_id: str, msg: str) -> None:
+    """Mark a run failed, and try again while the database refuses the write.
+
+    The run keeps its slot meanwhile. A row that stays 'running' keeps its credit hold too,
+    until the next worker start puts it back into the queue.
+    """
+    for wait in (*_FAILED_WRITE_RETRY_S, None):
+        if _mark_failed_running(request_id, msg):
+            return
+        if wait is not None:
+            await asyncio.sleep(wait)
+    logger.error(
+        "[THEO] Request %s stays 'running' with its credit hold until the worker restarts: "
+        "the database refused every write of its failure.",
+        request_id,
+    )
 
 
 def _read_progress_sig(request_id: str) -> tuple | None:
@@ -1083,7 +1126,7 @@ async def _supervise(
                 request_id,
                 _REQUEST_TIMEOUT_SECONDS,
             )
-            _mark_failed_running(
+            await _settle_failed_run(
                 request_id,
                 f"Request exceeded {_REQUEST_TIMEOUT_SECONDS}s timeout and was force-cancelled.",
             )
@@ -1093,13 +1136,20 @@ async def _supervise(
                 request_id,
                 _STALL_GRACE_SECONDS,
             )
-            _mark_failed_running(
+            await _settle_failed_run(
                 request_id,
                 f"Request made no progress for {_STALL_GRACE_SECONDS}s "
                 "(stalled) and was cancelled.",
             )
-        except Exception:
+        except Exception as exc:
             logger.exception("[THEO] Supervisor for %s crashed", request_id)
+            # The run may have ended without an outcome, because the database refused the write
+            # with its log and result. This one carries neither.
+            await _settle_failed_run(
+                request_id,
+                f"The run ended with an internal error ({type(exc).__name__}) "
+                "before its outcome was saved.",
+            )
     finally:
         _active_runs.pop(request_id, None)
 

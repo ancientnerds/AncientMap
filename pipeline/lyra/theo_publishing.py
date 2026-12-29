@@ -650,8 +650,8 @@ class PublishOutcome:
     side_effects: dict[str, dict] = field(default_factory=dict)
     journal_id: int | None = None
     #: True when this exact input (the bundle's sha256) is the paper's newest
-    #: journal row, so its effect is already the stored state and nothing was
-    #: written again (rule 7; see _already_applied).
+    #: journal row and the paper is public, so its effect is already the stored
+    #: state and nothing was written again (rule 7; see _already_applied).
     already_applied: bool = False
 
     def to_dict(self) -> dict:
@@ -752,6 +752,10 @@ def _already_applied(
     side effects never ran (they are NULL in that row). A caller that sent the
     same input twice gets exit 0 and the journal id of the first write rather
     than a second write (rule 7).
+
+    The founder route withdraws a paper without a journal row. Its newest input
+    is then still in the journal, but no longer in effect: the outcome is a
+    refusal (gate `status`), and nothing is published again.
     """
     row = session.execute(
         _ALREADY_APPLIED_SQL,
@@ -759,6 +763,27 @@ def _already_applied(
     ).fetchone()
     if row is None:
         return None
+    # Read after the journal: a first apply that commits during this retry is then
+    # seen as public, never as withdrawn.
+    paper = _read_row(session, request_id)
+    if not paper.is_public:
+        return PublishOutcome(
+            ok=False,
+            action=action,
+            request_id=request_id,
+            dry_run=dry_run,
+            gates={
+                "status": _gate(
+                    [
+                        f"this exact input was applied before (journal row {row.id}) and the paper "
+                        "was withdrawn afterwards: nothing was written, the paper stays private"
+                    ],
+                    status=paper.status,
+                    is_public=False,
+                    apply_allowed=False,
+                )
+            },
+        )
     from pipeline.indexnow import page_url
 
     return PublishOutcome(
@@ -983,15 +1008,16 @@ def publish_paper(
 
     A bundle whose sha256 is the paper's newest journal row is not written
     twice: the outcome carries that journal id and `already_applied`
-    (rule 7, _already_applied). Dry runs still report the row's current
-    status so Studio knows whether a change would require a correction.
+    (rule 7, _already_applied), or refuses it when the paper was withdrawn
+    since. Dry runs still report the row's current status so Studio knows
+    whether a change would require a correction.
     """
-    row = _read_row(session, request_id)
     repeated = _already_applied(
         session, request_id, action="publish", bundle_sha256=bundle_sha256, dry_run=dry_run
     )
+    row = _read_row(session, request_id)
     if repeated is not None:
-        if dry_run:
+        if dry_run and repeated.already_applied:
             # Studio decides whether to use --correct from this live flag. The
             # journal describes the private row just before the first publish.
             status = check_publish_status(row.status, row.is_public, dry_run=True)

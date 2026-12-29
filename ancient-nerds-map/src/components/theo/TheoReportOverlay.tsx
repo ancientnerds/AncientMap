@@ -13,6 +13,7 @@ import remarkGfm from 'remark-gfm'
 import QualityBadge, { type QualityScore } from './QualityBadge'
 import { splitIntoImageSegments } from './galleryParser'
 import TheoPaperBody from './TheoPaperBody'
+import { paperUrlTransform } from './wordpadMarkdown'
 import ImageLightbox, { type LightboxImage } from '../ImageLightbox'
 import { inferSourceType } from '../../utils/sourceType'
 import { apiDate } from '../../utils/formatters'
@@ -50,6 +51,12 @@ interface TheoReportOverlayProps {
   isOwner?: boolean
   requestId?: string
   initialEditing?: boolean
+  /** Published, so the server refuses edits. Withdraw the paper first. */
+  isPublic?: boolean
+  /** Slug of the public paper page, the address to share. */
+  publicSlug?: string
+  /** The editor changed the stored report. `result` still holds the former one. */
+  onReportChange?: (report: string) => void
 }
 
 // ---------------------------------------------------------------------------
@@ -74,10 +81,10 @@ function parseReferenceCitations(content: string): Map<number, string> {
 
 /** Fix inline ## headings — ensure they're on their own line with a blank line before. */
 function fixHeadings(content: string): string {
-  // Strip trailing --- from paragraphs
-  content = content.replace(/\s*---\s*$/gm, '')
-  // Ensure ## headings have a blank line before them
-  content = content.replace(/([^\n])\s*(## )/g, '$1\n\n$2')
+  // Strip trailing --- from paragraphs. The paragraphs around a divider stay apart.
+  content = content.replace(/\s*---\s*$/gm, '\n\n')
+  // Ensure ## headings have a blank line before them. A ### heading is none.
+  content = content.replace(/([^\n#])\s*(## )/g, '$1\n\n$2')
   return content
 }
 
@@ -126,13 +133,18 @@ export default function TheoReportOverlay({
   isOwner,
   requestId,
   initialEditing,
+  isPublic = false,
+  publicSlug,
+  onReportChange,
 }: TheoReportOverlayProps) {
   const { token } = useAuth()
   const editedAt = result.edited_at ? apiDate(result.edited_at) : null
   const [logError, setLogError] = useState(false)
   const [showTrace, setShowTrace] = useState(false)
   const [showReferences, setShowReferences] = useState(true)
-  const [editing, setEditing] = useState(initialEditing ?? false)
+  const [editing, setEditing] = useState(!isPublic && (initialEditing ?? false))
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState<{ over: ResearchResult; report: string } | null>(null)
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
 
@@ -157,8 +169,16 @@ export default function TheoReportOverlay({
     setEditing(false)
   }, [])
 
+  // What the editor saved replaces the loaded report until the parent loads a new result.
+  const report = saved?.over === result ? saved.report : result.report
+  const handleReportChange = useCallback((stored: string) => {
+    if (stored === report) return
+    setSaved({ over: result, report: stored })
+    onReportChange?.(stored)
+  }, [report, result, onReportChange])
+
   // Fix headings + enrich citations
-  const fixedReport = useMemo(() => fixHeadings(result.report), [result.report])
+  const fixedReport = useMemo(() => fixHeadings(report), [report])
   const refCites = useMemo(() => parseReferenceCitations(fixedReport), [fixedReport])
   const enrichedReport = useMemo(() => enrichCitations(fixedReport, refCites), [fixedReport, refCites])
   // Split the markdown at `## References` so the references block can render
@@ -281,13 +301,13 @@ export default function TheoReportOverlay({
   }), [refCites])
 
   const doneStages = pipelineTrace?.filter(e => e.status === 'done' && e.stage) ?? []
-  const readingMinutes = Math.ceil(result.report.split(/\s+/).length / 200)
+  const readingMinutes = Math.ceil(report.split(/\s+/).length / 200)
 
   // Extract paper title from first # heading
   const paperTitle = useMemo(() => {
-    const match = result.report.match(/^#\s+(.+)$/m)
+    const match = report.match(/^#\s+(.+)$/m)
     return match ? match[1].trim() : null
-  }, [result.report])
+  }, [report])
 
   return (
     <div className="theo-overlay" onClick={handleBackdropClick}>
@@ -319,7 +339,7 @@ export default function TheoReportOverlay({
               )}
               <button
                 className="theo-report-share"
-                onClick={() => void copyText(window.location.href)}
+                onClick={() => void copyText(publicSlug ? `${window.location.origin}/research/${publicSlug}` : window.location.href)}
                 title="Copy link"
                 aria-label="Copy link"
               >
@@ -328,10 +348,10 @@ export default function TheoReportOverlay({
             </div>
           </div>
 
-          {/* Edit button — owner only, and only when not already editing
+          {/* Edit button — owner of an unpublished paper only, and only when not already editing
               (the rest of the body switches to the editor when `editing` is
               true; offering "Edit" again would be confusing). */}
-          {isOwner && !editing && (
+          {isOwner && !isPublic && !editing && (
             <button
               className="theo-edit-btn"
               onClick={() => setEditing(true)}
@@ -345,7 +365,7 @@ export default function TheoReportOverlay({
             </button>
           )}
 
-          <button className="theo-report-close" onClick={onClose} aria-label="Close report">
+          <button className="theo-report-close" onClick={onClose} disabled={saving} aria-label="Close report">
             ✕
           </button>
         </div>
@@ -357,6 +377,8 @@ export default function TheoReportOverlay({
               requestId={requestId}
               mdComponents={mdComponents}
               onDiscard={handleDiscardEdit}
+              onReportChange={handleReportChange}
+              onBusyChange={setSaving}
             />
           </Suspense>
         ) : (
@@ -383,7 +405,7 @@ export default function TheoReportOverlay({
             </button>
             {showReferences && (
               <div className="theo-references-body">
-                <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
+                <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents} urlTransform={paperUrlTransform}>
                   {referencesBlock}
                 </ReactMarkdown>
               </div>

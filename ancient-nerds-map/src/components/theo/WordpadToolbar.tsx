@@ -20,15 +20,19 @@ export default function WordpadToolbar({ focusedEditor }: WordpadToolbarProps) {
   const [, force] = useReducer((x: number) => x + 1, 0)
 
   // Re-render whenever the focused editor's selection or content changes so
-  // isActive(...) calls reflect current state.
+  // isActive(...) calls reflect current state, and when it is locked or gone.
   useEffect(() => {
     if (!focusedEditor) return
     const handler = () => force()
     focusedEditor.on('selectionUpdate', handler)
     focusedEditor.on('transaction', handler)
+    focusedEditor.on('update', handler)
+    focusedEditor.on('destroy', handler)
     return () => {
       focusedEditor.off('selectionUpdate', handler)
       focusedEditor.off('transaction', handler)
+      focusedEditor.off('update', handler)
+      focusedEditor.off('destroy', handler)
     }
   }, [focusedEditor])
 
@@ -44,7 +48,8 @@ export default function WordpadToolbar({ focusedEditor }: WordpadToolbarProps) {
     }
   }, [focusedEditor])
 
-  const disabled = !focusedEditor
+  // A save replaces the editor of its block. The former one takes no commands.
+  const disabled = !focusedEditor || focusedEditor.isDestroyed || !focusedEditor.isEditable
   const isActive = (name: string, attrs?: Record<string, unknown>) =>
     !!focusedEditor && focusedEditor.isActive(name, attrs)
 

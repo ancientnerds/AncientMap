@@ -19,7 +19,8 @@ failed, 2 unusable input, 3 the row changed between read and write (nothing
 committed), 4 committed but the re-read row differs (side effects not run).
 
 Only a matching action and exact input bytes on the paper's newest journal
-row return `already_applied: true` and the existing journal ID. After an
+row return `already_applied: true` and the existing journal ID, and only while
+the paper is public. After a withdrawal the same bytes exit 1. After an
 intervening write a replay can append a correction twice. Resolve timeouts
 and exit 4 against the journal and stored state first (STUDIO.md, section 7).
 """

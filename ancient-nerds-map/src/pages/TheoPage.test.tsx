@@ -10,6 +10,11 @@ import TheoPage from './TheoPage'
 vi.mock('../components/layout/PageHeader', () => ({ default: () => null }))
 vi.mock('../components/theo/LiveResearchPanel', () => ({ default: () => null }))
 vi.mock('../components/theo/TheoResearchLive', () => ({ default: () => null }))
+vi.mock('../components/theo/TheoWordpadEditor', () => ({
+  default: ({ onReportChange, onDiscard }: { onReportChange: (report: string) => void; onDiscard: () => void }) => (
+    <button id="save-edit" onClick={() => { onReportChange('The corrected text.'); onDiscard() }} />
+  ),
+}))
 
 let root: Root
 const question = 'Trace the evidence for ancient trade routes at Petra. '.repeat(5)
@@ -54,6 +59,13 @@ afterEach(async () => {
 
 async function render() {
   await act(async () => root.render(<AuthProvider><TheoPage /></AuthProvider>))
+}
+
+/** The page loads the report view on demand. */
+async function renderWithReports() {
+  await import('../components/theo/TheoReportOverlay')
+  await import('../components/theo/TheoWordpadEditor')
+  await render()
 }
 
 async function click(selector: string) {
@@ -156,6 +168,84 @@ it('reports when a suggested public paper can no longer be opened', async () => 
   await click('.theo-check-btn')
   await click('.theo-inline-dup-read')
   expect(document.querySelector('.theo-toast-error')?.textContent).toMatch(/unavailable|503/i)
+})
+
+function answerPaper(fields: Record<string, unknown>) {
+  answer('GET theo/research', [{ id: 'item', status: 'completed', question, ...fields }])
+  answer('GET research/item', {
+    id: 'item', status: 'completed', question, pipeline_trace: null, slug: null, ...fields,
+    result: { report: 'The first text.', edited_at: '2020-05-05T10:00:00+00:00' },
+  })
+}
+
+/** What Copy link of the open report puts on the clipboard. */
+async function sharedLink() {
+  const writeText = vi.fn(async () => {})
+  vi.stubGlobal('navigator', { clipboard: { writeText } })
+  await click('.theo-report-share')
+  expect(writeText).toHaveBeenCalledOnce()
+  return (writeText.mock.calls as unknown[][])[0][0]
+}
+
+it('shares the public page of an own published paper and offers no edit', async () => {
+  answerPaper({ is_public: true, slug: 'petra-trade' })
+  await renderWithReports()
+  await click('.theo-btn-view')
+  expect(document.querySelector('.theo-edit-btn')).toBeNull()
+  expect(await sharedLink()).toBe(location.origin + '/research/petra-trade')
+})
+
+it('opens the reader when the paper was published after the list loaded', async () => {
+  answerPaper({ is_public: true, slug: 'petra-trade' })
+  answer('GET theo/research', [{ id: 'item', status: 'completed', question, is_public: false }])
+  await renderWithReports()
+  await click('.theo-btn-review')
+  expect(document.querySelector('.theo-report-body')?.textContent).toBe('The first text.')
+})
+
+it('keeps an own unpublished paper editable and without a public address', async () => {
+  answerPaper({ is_public: false })
+  await renderWithReports()
+  await click('.theo-btn-review')
+  await click('#save-edit')
+  expect(document.querySelector('.theo-edit-btn')).not.toBeNull()
+  expect(await sharedLink()).not.toContain('/research/')
+})
+
+it('shares the public page of a suggested duplicate', async () => {
+  answer('POST theo/check-duplicates', { matches: [{ paper_slug: 'petra-trade', paper_title: 'Petra', score: 0.8 }] })
+  answer('GET public/petra-trade', { slug: 'petra-trade', question, result: { report: 'Their text.' } })
+  await renderWithReports()
+  await click('.theo-check-btn')
+  await click('.theo-inline-dup-read')
+  expect(await sharedLink()).toBe(location.origin + '/research/petra-trade')
+})
+
+it('shows a saved edit without the date of the edit before it', async () => {
+  answerPaper({ is_public: false, approved_by: 'visitor' })
+  await renderWithReports()
+  await click('.theo-btn-view')
+  const dated = `edited ${new Date('2020-05-05T10:00:00Z').toLocaleDateString()}`
+  expect(document.querySelector('.theo-report-meta-row')?.textContent).toContain(dated)
+  await click('.theo-edit-btn')
+  await click('#save-edit')
+  expect(document.querySelector('.theo-report-body')?.textContent).toBe('The corrected text.')
+  expect(document.querySelector('.theo-report-meta-row')?.textContent).not.toContain('edited')
+})
+
+it.each([
+  ['too short', 'a'.repeat(199), '199 / 200 min.', false],
+  ['long enough', 'a'.repeat(200), '200 characters \u2713', true],
+  ['short without its spaces', 'a'.repeat(199) + '   ', '199 / 200 min.', false],
+  ['the longest the API takes', '\u{12000}'.repeat(4000), '4000 characters \u2713', true],
+  ['longer than the API takes', 'a'.repeat(4001), '4001 / 4000 max.', false],
+])('counts a topic that is %s as the check and the API do', async (_, prompt, counter, accepted) => {
+  sessionStorage.setItem('theo_question', prompt)
+  await render()
+  const shown = document.querySelector('.theo-input-counter')!
+  expect(shown.textContent).toBe(counter)
+  expect(shown.classList.contains('met')).toBe(accepted)
+  expect(document.querySelector<HTMLButtonElement>('.theo-check-btn')!.disabled).toBe(!accepted)
 })
 
 it('does not restore a deleted item when a previous poll finishes late', async () => {

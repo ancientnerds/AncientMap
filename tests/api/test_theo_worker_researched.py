@@ -232,6 +232,42 @@ async def test_a_failing_close_out_never_turns_a_researched_run_into_a_failure(m
     assert tw._live_events[REQ][-1] == {"type": "done", "status": "researched"}
 
 
+@pytest.mark.parametrize("refusals", [0, 2, 99])
+async def test_a_run_without_a_saved_outcome_is_marked_failed_with_bounded_retries(
+    monkeypatch, caplog, refusals
+):
+    """The database refused the run's own final write, so the row still says 'running'."""
+    messages: list[str] = []
+    waits: list[float] = []
+
+    async def crashed(*_args):
+        raise RuntimeError("the private row the database quotes")
+
+    def mark(request_id, message):
+        assert request_id in tw._active_runs  # the slot stays taken until the row is settled
+        messages.append(message)
+        return len(messages) > refusals
+
+    async def sleep(seconds):
+        waits.append(seconds)
+
+    monkeypatch.setattr(tw, "_run_with_stall_guard", crashed)
+    monkeypatch.setattr(tw, "_mark_failed_running", mark)
+    monkeypatch.setattr(tw.asyncio, "sleep", sleep)
+    monkeypatch.setattr(tw, "_active_runs", {REQ: (None, False)})
+
+    await tw._supervise(REQ, "q", None, False)
+
+    assert len(messages) == min(refusals, len(waits)) + 1
+    assert "RuntimeError" in messages[0]
+    assert "private row" not in messages[0]
+    assert waits == sorted(waits)
+    assert sum(waits) < 600
+    unsettled = [r for r in caplog.records if "stays 'running'" in r.getMessage()]
+    assert len(unsettled) == (refusals == 99)
+    assert tw._active_runs == {}
+
+
 def test_the_auto_publish_path_is_gone():
     assert not hasattr(tw, "_auto_publish")
     assert not hasattr(tw, "_paper_artifact")

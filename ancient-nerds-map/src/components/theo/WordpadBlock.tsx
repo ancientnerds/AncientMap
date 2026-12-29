@@ -3,8 +3,8 @@
  *
  * Text kinds (paragraph, heading, list, blockquote) get an inline TipTap
  * editor — click anywhere in the text to edit, type, use the toolbar. On
- * blur, if the round-tripped markdown differs from the original, PATCH
- * state='edited' and trust the server response as the new source of truth.
+ * blur, if the text was changed, PATCH state='edited' and trust the server
+ * response as the new source of truth.
  *
  * Figures, mosaics, and hero render as static JSX (no editor — caption edits
  * deferred to V2). Tables, code, html, and hr render read-only via
@@ -23,7 +23,7 @@ import Link from '@tiptap/extension-link'
 import Image from '@tiptap/extension-image'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { markdownToHtml, htmlToMarkdown, isDirty } from './wordpadMarkdown'
+import { markdownToHtml, htmlToMarkdown, isDirty, paperUrlTransform, PAPER_LINK } from './wordpadMarkdown'
 import { useAuth } from '../../contexts/AuthContext'
 
 // Must mirror backend `api/services/theo_blocks.py::Block` + hero shape.
@@ -76,6 +76,34 @@ const MEDIA_KINDS: Block['kind'][] = ['figure', 'mosaic', 'hero']
 
 type DecisionState = 'approved' | 'rejected' | 'edited'
 
+/** What a block still has to store. A failed request leaves its text or decision unsaved. */
+export type UnsavedWork = 'edited' | 'saving' | 'failed'
+
+// Only what wordpadMarkdown can store. Anything else would vanish with the save.
+const EDITOR_EXTENSIONS = [
+  StarterKit.configure({
+    heading: { levels: [1, 2, 3] },
+    link: false,
+    code: false,
+    codeBlock: false,
+    strike: false,
+    underline: false,
+    orderedList: false,
+    horizontalRule: false,
+  }),
+  Link.configure({
+    openOnClick: false,
+    autolink: false,
+    isAllowedUri: (url, { defaultValidate }) => PAPER_LINK.test(url) || defaultValidate(url),
+    HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' },
+  }),
+  Image.configure({
+    inline: false,
+    allowBase64: false,
+    HTMLAttributes: { loading: 'lazy', class: 'theo-wordpad-inline-img' },
+  }),
+]
+
 interface WordpadBlockProps {
   block: Block
   version: number
@@ -85,10 +113,13 @@ interface WordpadBlockProps {
   onResponse: (resp: BlockListResponse) => void
   onImageClick: (idx: number) => void
   lightboxStart: number
+  /** Another block or the publication is in progress. Its answer replaces the block list. */
+  locked?: boolean
+  onUnsavedWork?: (blockId: string, work: UnsavedWork | null) => void
 }
 
 /**
- * Shared PATCH helper hook. Returns `{patch, saving, error}`.
+ * Shared PATCH helper hook. Returns `{patch, saving, error, clearError}`.
  */
 function usePatch(block: Block, version: number, requestId: string, onResponse: (r: BlockListResponse) => void) {
   const { token } = useAuth()
@@ -129,7 +160,17 @@ function usePatch(block: Block, version: number, requestId: string, onResponse: 
     [block.block_id, requestId, version, onResponse, token],
   )
 
-  return { patch, saving, error }
+  const clearError = useCallback(() => setError(null), [])
+  return { patch, saving, error, clearError }
+}
+
+/** Tell the editor about unsaved work, until it is stored or the block is gone. */
+function useUnsavedWork(blockId: string, work: UnsavedWork | null, report: WordpadBlockProps['onUnsavedWork']) {
+  useEffect(() => {
+    if (!report || !work) return
+    report(blockId, work)
+    return () => report(blockId, null)
+  }, [blockId, work, report])
 }
 
 /**
@@ -155,17 +196,15 @@ function TextBlock({
   requestId,
   onFocusEditor,
   onResponse,
+  locked = false,
+  onUnsavedWork,
 }: WordpadBlockProps) {
-  const effective = useMemo(
-    () => (block.state === 'edited' && block.edited_content != null ? block.edited_content : block.content),
-    [block.state, block.edited_content, block.content],
-  )
-
-  const { patch, saving, error } = usePatch(block, version, requestId, onResponse)
+  const { patch, saving, error, clearError } = usePatch(block, version, requestId, onResponse)
   const [dirty, setDirty] = useState(false)
+  useUnsavedWork(block.block_id, saving ? 'saving' : error ? 'failed' : dirty ? 'edited' : null, onUnsavedWork)
 
-  // Stash the original markdown so we can detect reverts back to it.
-  const originalMarkdownRef = useRef<string>(effective)
+  // What the editor made of the loaded text, so that only real changes count.
+  const loadedHtmlRef = useRef('')
   // Latest value of `patch` for the TipTap callbacks (whose closure captures
   // its first-render version otherwise, since deps change recreates the
   // editor — which we don't want to do on every patch change).
@@ -174,33 +213,25 @@ function TextBlock({
     patchRef.current = patch
   }, [patch])
 
-  const initialHtml = useMemo(() => markdownToHtml(effective), [effective])
+  const initialHtml = useMemo(() => markdownToHtml(block.content), [block.content])
 
   const editor = useEditor(
     {
-      extensions: [
-        StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
-        Link.configure({
-          openOnClick: false,
-          autolink: false,
-          HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' },
-        }),
-        Image.configure({
-          inline: false,
-          allowBase64: false,
-          HTMLAttributes: { loading: 'lazy', class: 'theo-wordpad-inline-img' },
-        }),
-      ],
+      extensions: EDITOR_EXTENSIONS,
       content: initialHtml,
       immediatelyRender: false,
-      onUpdate: ({ editor }) => {
-        setDirty(isDirty(editor.getHTML(), originalMarkdownRef.current))
+      onUpdate: ({ editor, transaction }) => {
+        if (!transaction.docChanged) return // only locked or unlocked
+        const changed = isDirty(editor.getHTML(), loadedHtmlRef.current)
+        setDirty(changed)
+        // An undone edit leaves nothing to save again.
+        if (!changed) clearError()
       },
       onFocus: ({ editor }) => {
         onFocusEditor(editor)
       },
       onBlur: ({ editor }) => {
-        if (isDirty(editor.getHTML(), originalMarkdownRef.current)) {
+        if (isDirty(editor.getHTML(), loadedHtmlRef.current)) {
           patchRef.current('edited', htmlToMarkdown(editor.getHTML()))
         }
       },
@@ -208,23 +239,23 @@ function TextBlock({
     [block.block_id],
   )
 
-  // When the effective content changes (server returned a new version after
-  // an edit), refresh both the editor content and the "original" ref.
+  // The id is a hash of the text: changed text arrives as a new block and editor.
   useEffect(() => {
-    if (!editor) return
-    const currentMd = htmlToMarkdown(editor.getHTML()).trim()
-    if (currentMd !== effective.trim()) {
-      editor.commands.setContent(markdownToHtml(effective), { emitUpdate: false })
-    }
-    originalMarkdownRef.current = effective
-    setDirty(false)
-  }, [effective, editor])
+    if (editor) loadedHtmlRef.current = editor.getHTML()
+  }, [editor])
+
+  // The answer to a save replaces the block list. Text typed meanwhile, here or
+  // in another block, would be lost with the replaced editor.
+  useEffect(() => {
+    editor?.setEditable(!locked && !saving)
+  }, [editor, locked, saving])
 
   const stateClass = dirty ? 'edited' : block.state
   const blockClass = `theo-wordpad-block theo-wordpad-block--${stateClass}`
 
-  const approveDisabled = saving || dirty || block.state === 'approved'
-  const rejectDisabled = saving || dirty || block.state === 'rejected'
+  // After a failed decision the stored one can be confirmed again.
+  const approveDisabled = locked || saving || dirty || (block.state === 'approved' && !error)
+  const rejectDisabled = locked || saving || dirty || (block.state === 'rejected' && !error)
   const tooltip = dirty ? 'Click outside the paragraph to save edits first' : undefined
 
   const focusEditor = () => editor?.chain().focus('end').run()
@@ -242,7 +273,7 @@ function TextBlock({
         state={block.state}
         approveDisabled={approveDisabled}
         rejectDisabled={rejectDisabled}
-        saving={saving}
+        editDisabled={locked || saving}
         tooltip={tooltip}
         onApprove={() => patch('approved')}
         onReject={() => patch('rejected')}
@@ -264,15 +295,16 @@ function StaticBlock({
   onResponse,
   onImageClick,
   lightboxStart,
+  locked = false,
+  onUnsavedWork,
 }: WordpadBlockProps) {
-  const effective =
-    block.state === 'edited' && block.edited_content != null ? block.edited_content : block.content
   const { patch, saving, error } = usePatch(block, version, requestId, onResponse)
+  useUnsavedWork(block.block_id, saving ? 'saving' : error ? 'failed' : null, onUnsavedWork)
   const isMedia = MEDIA_KINDS.includes(block.kind)
 
   const blockClass = `theo-wordpad-block theo-wordpad-block--${block.state}`
-  const approveDisabled = saving || block.state === 'approved'
-  const rejectDisabled = saving || block.state === 'rejected'
+  const approveDisabled = locked || saving || (block.state === 'approved' && !error)
+  const rejectDisabled = locked || saving || (block.state === 'rejected' && !error)
 
   return (
     <div className={blockClass}>
@@ -281,8 +313,8 @@ function StaticBlock({
           <MediaView block={block} onImageClick={onImageClick} lightboxStart={lightboxStart} />
         ) : (
           <div className="theo-md-body">
-            <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
-              {effective}
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents} urlTransform={paperUrlTransform}>
+              {block.content}
             </ReactMarkdown>
           </div>
         )}
@@ -293,7 +325,6 @@ function StaticBlock({
         state={block.state}
         approveDisabled={approveDisabled}
         rejectDisabled={rejectDisabled}
-        saving={saving}
         onApprove={() => patch('approved')}
         onReject={() => patch('rejected')}
         // No onEdit for static blocks — media/tables/code can't be inline-edited in V1
@@ -311,7 +342,7 @@ function BlockFooter({
   state,
   approveDisabled,
   rejectDisabled,
-  saving,
+  editDisabled,
   tooltip,
   onApprove,
   onReject,
@@ -321,7 +352,7 @@ function BlockFooter({
   state: Block['state']
   approveDisabled: boolean
   rejectDisabled: boolean
-  saving: boolean
+  editDisabled?: boolean
   tooltip?: string
   onApprove: () => void
   onReject: () => void
@@ -356,7 +387,7 @@ function BlockFooter({
           type="button"
           className="theo-wordpad-footer-btn edit"
           onClick={onEdit}
-          disabled={saving}
+          disabled={editDisabled}
           title="Edit paragraph (focus cursor)"
         >
           ✎ Edit

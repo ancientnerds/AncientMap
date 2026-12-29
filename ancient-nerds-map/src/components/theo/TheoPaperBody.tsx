@@ -12,6 +12,7 @@ import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { PaperSegment } from './galleryParser'
 import { TheoCarousel } from './TheoCarousel'
+import { paperUrlTransform } from './wordpadMarkdown'
 
 interface TheoPaperBodyProps {
   segments: PaperSegment[]
@@ -99,6 +100,7 @@ const TheoPaperBody = forwardRef<HTMLDivElement, TheoPaperBodyProps>(function Th
             key={`t-${idx}`}
             remarkPlugins={[remarkGfm]}
             components={mdComponents}
+            urlTransform={paperUrlTransform}
           >
             {seg.content}
           </ReactMarkdown>

@@ -49,6 +49,8 @@ def test_the_detail_of_a_researched_run_carries_its_dossier(client, monkeypatch)
         user_id="owner-1",
         question="Who cut the Baalbek monoliths?",
         status="researched",
+        is_public=False,
+        slug=None,
         result_json=json.dumps({"dossier": dossier, "title": None}),
         pipeline_trace=None,
         debug_log=None,
@@ -69,6 +71,42 @@ def test_the_detail_of_a_researched_run_carries_its_dossier(client, monkeypatch)
     assert body["status"] == "researched"
     assert body["result"] == {"dossier": dossier, "title": None}
     assert body["completed_at"] == "2026-09-28T09:15:00"
+
+
+@pytest.mark.parametrize(
+    "is_public, slug", [(True, "the-baalbek-trilithon"), (False, None)], ids=["public", "private"]
+)
+def test_the_detail_of_a_paper_says_whether_and_where_it_is_public(
+    client, monkeypatch, is_public, slug
+):
+    # The page offers no edit for a public paper and shares its public address.
+    row = SimpleNamespace(
+        id=REQ,
+        user_id="owner-1",
+        question="Who cut the Baalbek monoliths?",
+        status="completed",
+        is_public=is_public,
+        slug=slug,
+        result_json=json.dumps(make_result()),
+        pipeline_trace=None,
+        debug_log=None,
+        sites_found=12,
+        tools_used=5,
+        total_tokens=1,
+        llm_calls=1,
+        duration_ms=1,
+        error_message=None,
+        created_at=None,
+        completed_at=None,
+    )
+    session = RecordingSession({"pipeline_trace, debug_log, sites_found": [row]})
+    monkeypatch.setattr(theo_routes, "get_session", lambda: session)
+    body = client.get(f"/research/{REQ}").json()
+    assert {"is_public": body.get("is_public"), "slug": body.get("slug")} == {
+        "is_public": is_public,
+        "slug": slug,
+    }
+    assert "is_public, slug" in session.statements()[0]
 
 
 def test_deleting_a_researched_row_archives_it_first(client, monkeypatch):
@@ -153,7 +191,10 @@ def test_a_founder_publish_records_the_review_in_the_disclosure(client, monkeypa
         question="Who cut the Baalbek monoliths?",
     )
     session = RecordingSession(
-        {"SELECT id::text, user_id, status, is_public, result_json, question": [row]}
+        {
+            "SELECT id::text, user_id, status, is_public, result_json, question": [row],
+            "UPDATE research_requests": [row],
+        }
     )
     monkeypatch.setattr(theo_routes, "get_session", lambda: session)
 
@@ -215,7 +256,7 @@ def test_a_public_paper_is_not_approved_again(client, monkeypatch):
     draft = SimpleNamespace(
         user_id="owner-1", status="completed", is_public=False, result_json="{}"
     )
-    session = RecordingSession({select: [draft]})
+    session = RecordingSession({select: [draft], "UPDATE research_requests": [draft]})
     monkeypatch.setattr(theo_routes, "get_session", lambda: session)
     response = client.post(f"/research/{REQ}/approve")
     assert response.status_code == 200

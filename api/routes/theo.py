@@ -32,6 +32,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from api.services.jwt_auth import (
     FOUNDER_ROLE_ID,
@@ -40,7 +41,7 @@ from api.services.jwt_auth import (
     valid_discord_roles,
 )
 from api.services.rate_limiter import RateLimiter, get_client_ip
-from api.services.theo_blocks import PUBLISHED_HERO_SQL
+from api.services.theo_blocks import PUBLISHED_HERO_SQL, approvals_version
 from api.services.theo_config import (
     MAX_REQUESTS_PER_USER,
     THEO_RESEARCHER_ROLE_ID,
@@ -135,6 +136,51 @@ def _read_research_result(raw: str | None) -> dict:
     except (ValueError, TypeError):
         raise HTTPException(status_code=500, detail="Stored research result is invalid") from None
     return result
+
+
+# A handler judges the draft it read. If another tab edited, approved or published
+# the paper meanwhile, the row no longer matches and nothing is overwritten.
+_UNCHANGED_DRAFT = """
+    WHERE id = :id AND status = 'completed' AND is_public = FALSE
+      AND result_json = :previous
+"""
+_SAVE_DRAFT_SQL = text("UPDATE research_requests SET result_json = :result" + _UNCHANGED_DRAFT)
+_PUBLISH_DRAFT_SQL = text(
+    """
+    UPDATE research_requests
+    SET is_public = TRUE,
+        published_at = NOW(),
+        published_by = :username,
+        slug = :slug,
+        result_json = :result
+    """
+    + _UNCHANGED_DRAFT
+)
+
+
+def _write_draft(
+    session: Session, request_id: str, previous: str, result: dict, **publication: str
+) -> None:
+    """Commit the result over the draft it was derived from. 409 on a lost race."""
+    written = session.execute(
+        _PUBLISH_DRAFT_SQL if publication else _SAVE_DRAFT_SQL,
+        {"id": request_id, "previous": previous, "result": json.dumps(result), **publication},
+    )
+    if affected_rows(written) != 1:
+        raise HTTPException(
+            status_code=409,
+            detail="The paper was changed or published meanwhile. Nothing was saved. Reload it.",
+        )
+    session.commit()
+
+
+def _require_version(result: dict, expected: int) -> None:
+    """409 unless the caller decided on the stored state of the review."""
+    current = approvals_version(result.get("section_approvals"))
+    if expected != current:
+        raise HTTPException(
+            status_code=409, detail=f"Stale version {expected}; current is {current}"
+        )
 
 
 class DuplicateCheckRequest(BaseModel):
@@ -737,7 +783,8 @@ async def get_research(request_id: str, req: Request):
             text("""
                 SELECT id::text, user_id, question, status, result_json,
                        pipeline_trace, debug_log, sites_found, tools_used, total_tokens,
-                       llm_calls, duration_ms, error_message, created_at, completed_at
+                       llm_calls, duration_ms, error_message, created_at, completed_at,
+                       is_public, slug
                 FROM research_requests
                 WHERE id = :id
             """),
@@ -757,6 +804,9 @@ async def get_research(request_id: str, req: Request):
         "id": row.id,
         "question": row.question,
         "status": row.status,
+        "is_public": row.is_public,
+        # Address of the public page. A withdrawn paper has none.
+        "slug": row.slug,
         "result": result,
         "pipeline_trace": row.pipeline_trace,
         "sites_found": row.sites_found,
@@ -848,8 +898,8 @@ async def patch_research_section(
 
     Owner-only. Requires `status == completed` and `is_public == false`.
     Uses `expected_version` for optimistic concurrency — if two tabs try to
-    decide on the same paper at the same time, the second one 409s and gets
-    the fresh block list back on retry.
+    decide on the same paper at the same time, the second one 409s and has to
+    load the block list again.
 
     An edit rechecks citations before saving the decision.
     """
@@ -857,14 +907,13 @@ async def patch_research_section(
         apply_block_edit,
         build_block_list_response,
         find_block_by_id,
-        renumber_and_audit_report,
-        split_paper_into_blocks,
         upsert_decision,
     )
 
     _validate_uuid(request_id)
 
-    if body.state == "edited" and not body.content:
+    content = (body.content or "").strip()
+    if body.state == "edited" and not content:
         raise HTTPException(
             status_code=422, detail="state=edited requires `content` in the request body"
         )
@@ -893,13 +942,7 @@ async def patch_research_section(
         if not report:
             raise HTTPException(status_code=409, detail="Paper has no report body")
 
-        current_approvals = result.get("section_approvals") or {}
-        current_version = int(current_approvals.get("version") or 0)
-        if body.expected_version != current_version:
-            raise HTTPException(
-                status_code=409,
-                detail=f"Stale version {body.expected_version}; current is {current_version}",
-            )
+        _require_version(result, body.expected_version)
 
         block_meta = find_block_by_id(report, result.get("hero_image"), body.block_id)
         if not block_meta:
@@ -908,92 +951,43 @@ async def patch_research_section(
                 detail=f"Block '{body.block_id}' not found in current paper",
             )
 
-        effective_report = report
         edited_content = None
 
         if body.state == "edited":
             if body.block_id == "hero":
                 # Hero caption edit — rewrite result.hero_image.caption, don't
                 # touch the report body. Hero block's content_hash stays "hero".
-                hero = dict(result.get("hero_image") or {})
-                hero["caption"] = body.content or ""
-                result["hero_image"] = hero
-                edited_content = body.content
+                result["hero_image"] = {**result["hero_image"], "caption": content}
+                edited_content = content
             else:
-                spliced = apply_block_edit(report, body.block_id, body.content or "")
-                if spliced is None:
+                edit = apply_block_edit(report, body.block_id, content)
+                if edit is None:
                     raise HTTPException(
                         status_code=404, detail="Block disappeared before edit could apply"
                     )
-                effective_report, audit = renumber_and_audit_report(spliced)
-                result["report"] = effective_report
-                result["audit"] = audit
+                report = edit.report
+                result["report"] = report
+                result["audit"] = edit.audit
                 result["edited_at"] = datetime.now(UTC).isoformat()
-                edited_content = body.content
+                # The audit may have renumbered citations. The decision names the
+                # block as it is stored and published now.
+                block_meta = edit.block.to_dict() if edit.block else None
+                edited_content = edit.block.content if edit.block else None
 
-                # The renumber pipeline may have rewritten the block's citation
-                # markers, giving it a new content_hash. Re-locate by position
-                # so the decision carries forward with the post-audit hash.
-                new_blocks = split_paper_into_blocks(effective_report)
-                target_pos = block_meta["position"]
-                relocated = next(
-                    (
-                        b
-                        for b in new_blocks
-                        if b.position["segment_idx"] == target_pos["segment_idx"]
-                        and b.position["block_idx"] == target_pos["block_idx"]
-                    ),
-                    None,
-                )
-                if relocated:
-                    block_meta = relocated.to_dict()
-
-        new_approvals = upsert_decision(
-            section_approvals=current_approvals,
+        result["section_approvals"] = upsert_decision(
+            section_approvals=result.get("section_approvals"),
             block_meta=block_meta,
             state=body.state,
             decided_by=user.username,
             decided_at=datetime.now(UTC).isoformat(),
             edited_content=edited_content,
+            replaced_id=body.block_id,
         )
-        result["section_approvals"] = new_approvals
-
-        # Optimistic concurrency enforced IN the UPDATE (audit 2026-08-05):
-        # the Python version check above is only a fast path — two
-        # concurrent PATCHes could both pass it (TOCTOU). The WHERE clause
-        # re-checks the STORED approvals version (absent = 0, matching the
-        # Python-side default); rowcount 0 means another writer won.
-        updated = session.execute(
-            text("""
-                UPDATE research_requests
-                SET result_json = :result
-                WHERE id = :id
-                  AND COALESCE((result_json::jsonb->'section_approvals'->>'version')::int, 0)
-                      = :expected_version
-            """),
-            {
-                "id": request_id,
-                "result": json.dumps(result),
-                "expected_version": body.expected_version,
-            },
-        )
-        if affected_rows(updated) == 0:
-            fresh_version = session.execute(
-                text(
-                    "SELECT COALESCE((result_json::jsonb->'section_approvals'->>'version')::int, 0)"
-                    " FROM research_requests WHERE id = :id"
-                ),
-                {"id": request_id},
-            ).scalar()
-            raise HTTPException(
-                status_code=409,
-                detail=f"Stale version {body.expected_version}; current is {fresh_version}",
-            )
-        session.commit()
+        _write_draft(session, request_id, row.result_json, result)
 
     return build_block_list_response(
-        report=effective_report,
-        section_approvals=new_approvals,
+        report=report,
+        section_approvals=result["section_approvals"],
         hero_image=result.get("hero_image"),
     )
 
@@ -1277,12 +1271,7 @@ async def approve_research(
 
         result["approved_by"] = user.username
         result["approved_at"] = datetime.now(UTC).isoformat()
-
-        session.execute(
-            text("UPDATE research_requests SET result_json = :result WHERE id = :id"),
-            {"id": request_id, "result": json.dumps(result)},
-        )
-        session.commit()
+        _write_draft(session, request_id, row.result_json, result)
 
     return {
         "status": "approved",
@@ -1303,6 +1292,7 @@ async def publish_research(
     dry_run: int = Query(default=0, ge=0, le=1),
     override: int = Query(default=0, ge=0, le=1),
     repair: int = Query(default=0, ge=0, le=1),
+    expected_version: int | None = Query(default=None, ge=0),
     x_theo_override_reason: str | None = Header(default=None, alias="X-Theo-Override-Reason"),
 ):
     """Publish a completed research paper to the public library.
@@ -1323,6 +1313,9 @@ async def publish_research(
 
     `?dry_run=1` returns the would-be `published_report` / `published_hero_image`
     without writing, so the reviewer can diff before first publish.
+
+    The editor sends the review version it shows as `?expected_version=`. A
+    newer decision or edit answers 409, also when it arrives during this call.
     """
     from api.services.theo_blocks import compute_published_paper
 
@@ -1350,6 +1343,9 @@ async def publish_research(
             raise HTTPException(status_code=409, detail="Already published")
 
         result = _read_research_result(row.result_json)
+
+        if expected_version is not None:
+            _require_version(result, expected_version)
 
         # Quality gate — the judge score is override-able; citation integrity
         # is NOT (it is recomputed on the artifact below, after assembly —
@@ -1388,8 +1384,9 @@ async def publish_research(
         report = result.get("report") or ""
         hero_image = result.get("hero_image")
 
-        # Publish gate.
-        if section_approvals and section_approvals.get("decisions"):
+        # Publish gate. A started review counts even when its last edit left no
+        # decision standing: the earlier approval did not see that edit.
+        if section_approvals:
             # Block-level workflow: every non-references block + hero must have a decision.
             assembled = compute_published_paper(report, hero_image, section_approvals)
             if assembled["pending_block_ids"]:
@@ -1487,24 +1484,9 @@ async def publish_research(
         result["published_block_ids"] = assembled["published_block_ids"]
         result["published_hero_image"] = assembled["published_hero_image"]
 
-        session.execute(
-            text("""
-                UPDATE research_requests
-                SET is_public = TRUE,
-                    published_at = NOW(),
-                    published_by = :username,
-                    slug = :slug,
-                    result_json = :result
-                WHERE id = :id
-            """),
-            {
-                "id": request_id,
-                "username": user.username,
-                "slug": slug,
-                "result": json.dumps(result),
-            },
+        _write_draft(
+            session, request_id, row.result_json, result, username=user.username, slug=slug
         )
-        session.commit()
 
         try:
             from api.cardgame.achievements import check_achievements
@@ -1630,12 +1612,14 @@ async def edit_research(
         result["report"] = rebuilt
         result["audit"] = audit
         result["edited_at"] = datetime.now(UTC).isoformat()
-
-        session.execute(
-            text("UPDATE research_requests SET result_json = :result WHERE id = :id"),
-            {"id": request_id, "result": json.dumps(result)},
-        )
-        session.commit()
+        approvals = result.get("section_approvals")
+        if approvals:
+            # An open review saw the former text. Its version must not publish this one.
+            result["section_approvals"] = {
+                **approvals,
+                "version": approvals_version(approvals) + 1,
+            }
+        _write_draft(session, request_id, row.result_json, result)
 
         # Award citation achievements if citations were added/edited
         if result.get("audit", {}).get("total_citations", 0) > 0:
