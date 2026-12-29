@@ -184,7 +184,7 @@ class WikimediaConnector(BaseConnector):
         ``source_url``. The previous free-text fallback searched Commons for
         ``"{site_name} {country}"``, which pulled in unrelated photos for
         name collisions (a site called "Dara" surfaced photos of people
-        named Dara). Per CLAUDE.md's no-silent-fallbacks rule, a site with
+        named Dara). Per AGENTS.md's no-silent-fallbacks rule, a site with
         no confident identifier now returns an empty list instead of
         guessing — the fix is to enrich the site's ``source_url``.
         """

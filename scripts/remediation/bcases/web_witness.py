@@ -28,7 +28,7 @@ redirect ends at:
   The same check runs on every redirect hop, inside the transport (`PublicOnlyTransport`);
 * `http` - the page was not served: an HTTP error (403, 404, 429, 503...) or a transport failure,
   recorded with its status. One request per page (`MAX_ATTEMPTS`), the project `USER_AGENT`, the
-  census cache under `--cache`/web; a refusal is never asked again another way (CLAUDE.md);
+  census cache under `--cache`/web; a refusal is never asked again another way (AGENTS.md);
 * `not-html` - the answer is not an HTML page (a PDF is not read: no PDF reader is added);
 * `bot-wall` - a challenge page served with a 200 (Cloudflare, Anubis, DataDome: `BOT_WALL_MARKERS`);
 * `not-on-page` - `coord_text` does not occur in the page's text: `extract_text_from_html` (Lyra's page

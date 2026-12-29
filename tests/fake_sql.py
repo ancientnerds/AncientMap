@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """DB-less stand-ins for a SQLAlchemy Session, strict where the real one is strict.
 
-There is no local database (CLAUDE.md, decision 2026-09-20), so route and pipeline tests
+The unit suite uses no database (AGENTS.md, decision 2026-09-20), so route and pipeline tests
 run their queries against fakes. A fake that is more permissive than the real object hides
 bugs: on 2026-09-22 a startup import passed its tests while every production boot failed,
 because the fake session took a plain string that SQLAlchemy 2 refuses. These fakes refuse

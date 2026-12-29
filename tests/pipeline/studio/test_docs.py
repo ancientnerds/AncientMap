@@ -1,4 +1,4 @@
-"""The studio's runbook, skills and CLAUDE.md name what the code defines.
+"""The studio's runbook, skills and AGENTS.md name what the code defines.
 
 Plan D's cross-stream requests 3 and 9 hand the platform action vocabulary to STUDIO.md and the
 studio-video skill, and the integration reviews found both lists stale more than once (a
@@ -22,7 +22,7 @@ from pipeline.studio.spoken import spelling_mismatch
 
 ROOT = Path(__file__).resolve().parents[3]
 STUDIO_MD = ROOT / "docs" / "procedures" / "STUDIO.md"
-CLAUDE_MD = ROOT / "CLAUDE.md"
+AGENTS_MD = ROOT / "AGENTS.md"
 VIDEO_SKILL = ROOT / ".claude" / "skills" / "studio-video" / "SKILL.md"
 
 
@@ -42,7 +42,7 @@ def listed(text: str, area: str) -> list[str]:
     return found[0].split(",")
 
 
-@pytest.mark.parametrize("doc", [STUDIO_MD, CLAUDE_MD], ids=lambda p: p.name)
+@pytest.mark.parametrize("doc", [STUDIO_MD, AGENTS_MD], ids=lambda p: p.name)
 @pytest.mark.parametrize("area", ["paper", "episode"])
 def test_the_docs_list_every_studio_subcommand(doc, area):
     assert sorted(listed(doc.read_text(encoding="utf-8"), area)) == sorted(subcommands(area))

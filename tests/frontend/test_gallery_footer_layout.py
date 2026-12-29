@@ -7,7 +7,7 @@ is the footer's markup from `SitePopup.tsx` and `ConnectorStatus.tsx` inside the
 wrappers, styled by the shipped stylesheets and the self-hosted JetBrains Mono.
 
 Like the studio's page captures, the test needs Playwright and an installed Chrome; it skips
-without Playwright (CI has none, see CLAUDE.md "Local only").
+without Playwright (CI has none, see docs/procedures/STUDIO.md, section 9).
 """
 
 import asyncio

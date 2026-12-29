@@ -244,7 +244,7 @@ sonst nicht kennt. Quellen und Datum stehen jeweils dabei; Stand ist der 19.09.2
   National Monument are 9.0-20.1 MB each, and a TIFF original is no `<img>` source.
   *(WD2 review, 2026-09-26)*
 - **Kein Fallback- und Defensiv-Code** — Ursache fixen oder `available=False` mit klarem
-  Grund. *(`feedback_no_fallbacks`, 2026-04-13; auch in `CLAUDE.md`)*
+  Grund. *(`feedback_no_fallbacks`, 2026-04-13; auch in `AGENTS.md`)*
 - **MiniMax PAYG existiert nicht** — nie nennen, immer in der Quota planen. `total_tokens`
   unterschätzt etwa um Faktor 7; nur `probe_minimax_quota()` glauben.
   *(`minimax-max-vs-payg`, 2026-09-19)*

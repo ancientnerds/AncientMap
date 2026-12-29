@@ -168,8 +168,8 @@ def test_the_check_is_added_not_valid_and_validated_outside_that_transaction():
 
 def test_the_self_test_aborts_on_each_broken_catalog_state():
     """Each of the self-test's three checks raises, after the VALIDATE: a missing constraint,
-    an unvalidated one, and one with another vocabulary. There is no local Postgres to run
-    the DO block against (CLAUDE.md), so the branches are pinned one by one - deleting any of
+    an unvalidated one, and one with another vocabulary. The unit suite has no PostgreSQL to run
+    the DO block against (AGENTS.md), so the branches are pinned one by one - deleting any of
     them turns this red."""
     sql = MIGRATION.read_text(encoding="utf-8")
     selftest = sql[sql.index("ALTER TABLE unified_sites VALIDATE CONSTRAINT") :]

@@ -10,7 +10,7 @@ Two roots, because they are two kinds of thing:
   production export and the Wikidata and Wikipedia answers - as derived files of the form
   `{"meta": {...}, "records": {...}}`, the shape of the T01 cache's batch files.
 
-A missing input is an error that names the file, never an empty result (CLAUDE.md: no silent fallback).
+A missing input is an error that names the file, never an empty result (AGENTS.md: no silent fallback).
 """
 
 from __future__ import annotations

@@ -48,7 +48,7 @@ from pipeline.studio.paper import claims, images
 from pipeline.studio.paper.workspace import PaperWorkspace, load_dossier
 
 CHECKS = ("claims", "images", "markers", "casefile")
-#: The venv command every check hands on as its next step (CLAUDE.md: a bare `python` is
+#: The venv command every check hands on as its next step (AGENTS.md: a bare `python` is
 #: not this project's interpreter).
 VENV_STUDIO = "./.venv/Scripts/python.exe -m pipeline.studio"
 #: Where a run writes its answer, beside the handoff files it belongs with.

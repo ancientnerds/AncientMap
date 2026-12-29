@@ -188,7 +188,7 @@ class Fetcher:
         test may legitimately conclude. Everything else that is not a 2xx/3xx - including
         401/403 - raises, because "we were refused" is not "it does not exist". Letting a
         403 through would invite exactly the silent empty-result fallback this project
-        forbids (CLAUDE.md: mark a source unavailable with a reason, do not fake absence).
+        forbids (AGENTS.md: mark a source unavailable with a reason, do not fake absence).
         """
         p = self._request("GET", url, params, ns, force)
         if p.get("error") and p["status"] != 404:

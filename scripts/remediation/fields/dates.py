@@ -33,7 +33,7 @@ positive year is not stated by a quote that marks it BC. The n-th century BC run
 (n-1) x 100 + 1 BC, as the prompt's "the 8th century BC -> -800" has it; a year inside it is stated
 by the century. A bare number below 100 is no year at all ("Table 12").
 
-A number that can be read two ways stays unread rather than guessed (CLAUDE.md): a lone "I" is a
+A number that can be read two ways stays unread rather than guessed (AGENTS.md): a lone "I" is a
 Roman one only next to a unit word, "ad" and "ce" are markers only in capitals (French "ce" is
 "this"), a Roman numeral is written in capitals unless it stands against the unit word ("ve
 siècle"), "i. e." (Hungarian BC, English "that is") is read only before a Hungarian century or a

@@ -409,10 +409,11 @@ text is left alone, and slug, `published_at`, `published_by`, title, card, evide
 not move. The record lands in `<workspace>/image_patches/<stamp>.json` with the sha256 of the bytes
 sent. Migration 0028 must have run: the journal's action vocabulary is a CHECK constraint.
 
-Every write of the publish path (`publish`, `correct`, `patch_images`, `register_video`) is
-idempotent per input hash. Sending the same bytes twice answers `already_applied: true` with the
-journal id of the write that already committed and writes nothing, so a retry after an unknown
-outcome is safe to re-run (the adoption procedure below still names the read-only check).
+For `publish`, `correct`, `patch_images` and `register_video`, the server compares the action and
+the hash of the exact input bytes with the **newest journal row for this paper**. A match
+returns `already_applied: true` and the existing journal ID. An intervening write can make
+a replay append a correction twice. After an uncertain outcome use the adoption procedure
+in section 7 before retrying. See the [publication contract](THEO_PUBLISHING.md).
 
 A video joins a paper through `paper register-video ID --youtube-id X --title T --published-at ISO
 --timestamps FILE [--poster FILE]` (`episode register-youtube` calls the same steps, section 6; FILE is
