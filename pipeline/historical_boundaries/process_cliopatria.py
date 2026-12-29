@@ -10,9 +10,8 @@ Data source: https://github.com/Seshat-Global-History-Databank/cliopatria
 - Peer-reviewed scholarly data published in Nature Scientific Data
 - CC BY license
 
-Scope: Civilizations that "touch ancient" (startYear before cutoff)
-- Old World (Europe, Asia, Africa, Oceania): startYear <= 500 AD
-- Americas: startYear <= 1500 AD
+Scope: the configured civilizations in EMPIRE_MAPPINGS. The timeline keeps
+the largest continuous group of snapshots for each civilization.
 
 Usage:
     python -m pipeline.historical_boundaries.process_cliopatria
@@ -30,23 +29,21 @@ import zipfile
 from collections import defaultdict
 from pathlib import Path
 
-try:
-    import geojson
-    from shapely.geometry import mapping, shape
-except ImportError as e:
-    print(f"Missing dependency: {e}")
-    print("\nInstall required packages:")
-    print("  pip install shapely geojson")
-    exit(1)
-
 from loguru import logger
+
+from pipeline.historical_boundaries.empire_metadata import EMPIRE_METADATA
+from pipeline.historical_boundaries.snapshots import (
+    HISTORICAL_DIR,
+    boundary_shape,
+    load_empire_catalog,
+)
 
 # =============================================================================
 # Configuration
 # =============================================================================
 
 # Output directory
-OUTPUT_DIR = Path("public/data/historical")
+OUTPUT_DIR = HISTORICAL_DIR
 
 # Cliopatria data paths
 CLIOPATRIA_ZIP_URL = (
@@ -170,8 +167,7 @@ EMPIRE_SESHAT_IDS = {
 # =============================================================================
 # Name-based Matching (Fallback)
 # =============================================================================
-# Used when SeshatID is not present in the GeoJSON feature.
-# Some Cliopatria features have empty SeshatID fields.
+# Used when the feature has no SeshatID or its ID does not match the requested empire.
 
 EMPIRE_NAME_PATTERNS = {
     # Ancient Near East
@@ -273,8 +269,6 @@ def find_contiguous_range(years: list[int], max_gap: int = 300) -> tuple[list[in
     largest_era = max(eras, key=len)
     return largest_era, largest_era[0], largest_era[-1]
 
-
-from pipeline.historical_boundaries.empire_metadata import EMPIRE_METADATA
 
 # =============================================================================
 # Download
@@ -379,7 +373,7 @@ def match_empire(feature: dict, empire_id: str) -> bool:
 
     Priority:
     1. SeshatID-based matching (authoritative, reliable)
-    2. Name-based pattern matching (fallback for features without SeshatID)
+    2. Name-based pattern matching if the ID is absent or did not match
     """
     props = feature.get("properties", {})
     seshat_id = props.get("SeshatID", "")
@@ -396,31 +390,10 @@ def match_empire(feature: dict, empire_id: str) -> bool:
     return False
 
 
-def calculate_centroid(geometry: dict) -> tuple[float, float]:
+def calculate_centroid(geometry: dict | None) -> tuple[float, float]:
     """Calculate centroid of a geometry. Returns (lat, lng)."""
-    try:
-        geom = shape(geometry)
-        centroid = geom.centroid
-        return (centroid.y, centroid.x)  # lat, lng
-    except Exception:
-        # Fallback: average of all coordinates
-        coords = []
-
-        def extract_coords(geom):
-            if geom["type"] == "Polygon":
-                for ring in geom["coordinates"]:
-                    coords.extend(ring)
-            elif geom["type"] == "MultiPolygon":
-                for poly in geom["coordinates"]:
-                    for ring in poly:
-                        coords.extend(ring)
-
-        extract_coords(geometry)
-        if coords:
-            avg_lng = sum(c[0] for c in coords) / len(coords)
-            avg_lat = sum(c[1] for c in coords) / len(coords)
-            return (avg_lat, avg_lng)
-        return (0, 0)
+    centroid = boundary_shape(geometry).centroid
+    return centroid.y, centroid.x
 
 
 def extract_empire_features(data: dict, empire_id: str) -> dict[int, list[dict]]:
@@ -476,46 +449,40 @@ def merge_features_to_geojson(features: list[dict], empire_id: str, year: int) -
     """
     Merge multiple features into a single GeoJSON FeatureCollection.
     """
-    # Create feature collection
+    if not features:
+        raise ValueError(f"No historical boundaries for {empire_id} in {year}")
     merged_features = []
+    all_centroids = []
 
     for feature in features:
         geom = feature.get("geometry")
         props = feature.get("properties", {})
 
-        if geom:
-            merged_features.append(
-                {
-                    "type": "Feature",
-                    "properties": {
-                        "name": props.get("Name", ""),
-                        "year": year,
-                        "area_km2": props.get("Area", 0),
-                        "seshat_id": props.get("SeshatID", ""),
-                        "from_year": props.get("FromYear"),
-                        "to_year": props.get("ToYear"),
-                    },
-                    "geometry": geom,
-                }
-            )
+        all_centroids.append(calculate_centroid(geom))
+        merged_features.append(
+            {
+                "type": "Feature",
+                "properties": {
+                    "name": props.get("Name", ""),
+                    "year": year,
+                    "area_km2": props.get("Area"),
+                    "seshat_id": props.get("SeshatID", ""),
+                    "from_year": props.get("FromYear"),
+                    "to_year": props.get("ToYear"),
+                },
+                "geometry": geom,
+            }
+        )
 
-    # Calculate overall centroid
-    all_centroids = [
-        calculate_centroid(f["geometry"]) for f in merged_features if f.get("geometry")
-    ]
-    if all_centroids:
-        avg_lat = sum(c[0] for c in all_centroids) / len(all_centroids)
-        avg_lng = sum(c[1] for c in all_centroids) / len(all_centroids)
-        centroid = [avg_lat, avg_lng]
-    else:
-        centroid = [0, 0]
+    avg_lat = sum(c[0] for c in all_centroids) / len(all_centroids)
+    avg_lng = sum(c[1] for c in all_centroids) / len(all_centroids)
 
     return {
         "type": "FeatureCollection",
         "properties": {
             "empire_id": empire_id,
             "year": year,
-            "centroid": centroid,
+            "centroid": [avg_lat, avg_lng],
         },
         "features": merged_features,
     }
@@ -543,30 +510,17 @@ def process_empire(data: dict, empire_id: str, output_dir: Path) -> dict | None:
     centroids = {}
     areas_by_year = {}
 
-    # Calculate total area for each year
-    for year, features in features_by_year.items():
-        total_area = 0
-        for feature in features:
-            area = feature.get("properties", {}).get("Area", 0)
-            if area and isinstance(area, (int, float)):
-                total_area += area
-        areas_by_year[year] = total_area
-
-    # Find year with maximum total area (peak territorial extent)
-    if areas_by_year and any(a > 0 for a in areas_by_year.values()):
-        peak_year = max(areas_by_year.keys(), key=lambda y: areas_by_year[y])
-        logger.info(f"  Peak extent: {peak_year} ({areas_by_year[peak_year]:,.0f} km²)")
-    else:
-        # Fallback to year with most features if no area data
-        peak_year = max(features_by_year.keys(), key=lambda y: len(features_by_year[y]))
-        logger.info(f"  Peak extent (by feature count): {peak_year}")
-
     # Export each year's boundaries
     for year in years:
         features = features_by_year[year]
         geojson_data = merge_features_to_geojson(features, empire_id, year)
 
-        # Store centroid
+        # A partial sum cannot stand for an empire's area. A measured zero still counts.
+        areas = [f["properties"]["area_km2"] for f in geojson_data["features"]]
+        if None in areas:
+            logger.warning(f"  Incomplete area data for {empire_id} in {year}")
+        else:
+            areas_by_year[year] = sum(areas)
         centroids[str(year)] = geojson_data["properties"]["centroid"]
 
         # Write GeoJSON file
@@ -574,8 +528,7 @@ def process_empire(data: dict, empire_id: str, output_dir: Path) -> dict | None:
         with open(output_path, "w", encoding="utf-8") as f:
             json.dump(geojson_data, f, separators=(",", ":"))
 
-    # Get metadata from config or derive from data
-    meta = EMPIRE_METADATA.get(empire_id, {})
+    meta = EMPIRE_METADATA[empire_id]
 
     # Apply gap detection to filter out modern-era data bleed
     # Cliopatria tracks geographic continuities, so "Roman Empire" includes modern Italy.
@@ -587,28 +540,30 @@ def process_empire(data: dict, empire_id: str, output_dir: Path) -> dict | None:
             f"  Gap detection: {len(years)} years → {len(contiguous_years)} (range {start_year} to {end_year})"
         )
 
-    # Re-calculate peak year within the contiguous range
-    contiguous_areas = {y: areas_by_year.get(y, 0) for y in contiguous_years}
-    if contiguous_areas and any(a > 0 for a in contiguous_areas.values()):
-        peak_year = max(contiguous_areas.keys(), key=lambda y: contiguous_areas[y])
+    # Select and report the same peak, within the years actually on the timeline.
+    contiguous_areas = {y: areas_by_year[y] for y in contiguous_years if y in areas_by_year}
+    if any(area > 0 for area in contiguous_areas.values()):
+        peak_year = max(contiguous_areas, key=contiguous_areas.__getitem__)
+        logger.info(f"  Peak extent: {peak_year} ({areas_by_year[peak_year]:,.0f} km²)")
     else:
-        peak_year = max(contiguous_years, key=lambda y: len(features_by_year.get(y, [])))
+        peak_year = max(contiguous_years, key=lambda y: len(features_by_year[y]))
+        logger.info(f"  Peak extent (by feature count): {peak_year}")
 
     # Create metadata.json — only include contiguous years
     metadata = {
         "id": empire_id,
-        "name": meta.get("name", empire_id.replace("_", " ").title()),
-        "region": meta.get("region", "Unknown"),
+        "name": meta["name"],
+        "region": meta["region"],
         "years": contiguous_years,
         "defaultYear": peak_year,
         "peakYear": peak_year,
-        "peakArea": areas_by_year.get(peak_year, 0),
+        **({"peakArea": contiguous_areas[peak_year]} if peak_year in contiguous_areas else {}),
         "startYear": start_year,
         "endYear": end_year,
-        "color": meta.get("color", 0x888888),
-        "centroids": {str(y): centroids[str(y)] for y in contiguous_years if str(y) in centroids},
+        "color": meta["color"],
+        "centroids": {str(y): centroids[str(y)] for y in contiguous_years},
         "featureCount": {str(y): len(features_by_year[y]) for y in contiguous_years},
-        "areaByYear": {str(y): areas_by_year.get(y, 0) for y in contiguous_years},
+        "areaByYear": {str(y): area for y, area in contiguous_areas.items()},
     }
 
     metadata_path = empire_dir / "metadata.json"
@@ -694,10 +649,14 @@ def main():
             print(f"  {empire_id}: {meta['name']} ({meta['region']})")
         return
 
+    if args.empire and args.empire not in EMPIRE_MAPPINGS:
+        parser.error(
+            f"Unknown empire ID: {args.empire}. Available: {', '.join(sorted(EMPIRE_MAPPINGS))}"
+        )
+
     # Load data
     if args.no_download and not CLIOPATRIA_GEOJSON_PATH.exists():
-        logger.error(f"Cliopatria data not found at {CLIOPATRIA_GEOJSON_PATH}")
-        return
+        parser.error(f"Cliopatria data not found at {CLIOPATRIA_GEOJSON_PATH}")
 
     data = load_cliopatria()
 
@@ -717,31 +676,24 @@ def main():
     start_time = time.time()
     all_metadata = []
 
+    requested = [args.empire] if args.empire else sorted(EMPIRE_MAPPINGS)
+    for empire_id in requested:
+        meta = process_empire(data, empire_id, args.output)
+        if meta is None:
+            parser.error(f"No boundaries found for {empire_id}")
+        all_metadata.append(meta)
+
+    # A one-empire refresh must retain the other snapshots in the globe timeline.
     if args.empire:
-        # Process single empire
-        if args.empire not in EMPIRE_MAPPINGS:
-            logger.error(f"Unknown empire ID: {args.empire}")
-            logger.info(f"Available: {', '.join(sorted(EMPIRE_MAPPINGS.keys()))}")
-            return
-
-        meta = process_empire(data, args.empire, args.output)
-        if meta:
-            all_metadata.append(meta)
-    else:
-        # Process all configured empires
-        for empire_id in sorted(EMPIRE_MAPPINGS.keys()):
-            meta = process_empire(data, empire_id, args.output)
-            if meta:
-                all_metadata.append(meta)
-
-    # Create combined metadata
-    if all_metadata:
-        create_combined_metadata(all_metadata, args.output)
+        all_metadata = sorted(
+            load_empire_catalog(args.output).values(), key=lambda meta: meta["id"]
+        )
+    create_combined_metadata(all_metadata, args.output)
 
     elapsed = time.time() - start_time
     logger.info(f"\n{'=' * 60}")
     logger.info("COMPLETE!")
-    logger.info(f"  Empires processed: {len(all_metadata)}")
+    logger.info(f"  Empires processed: {len(requested)}")
     logger.info(f"  Time elapsed:      {elapsed:.1f} seconds")
     logger.info(f"  Output directory:  {args.output}")
     logger.info(f"{'=' * 60}")

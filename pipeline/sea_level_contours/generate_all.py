@@ -287,7 +287,7 @@ def process_level(
 
     # Generate simplified versions for each detail level
     for detail_name, tolerance in DETAIL_TOLERANCES.items():
-        min_length = MIN_LINE_LENGTH.get(detail_name, 0.0)
+        min_length = MIN_LINE_LENGTH[detail_name]
         simplified = simplify_geometry(contour, tolerance, min_length)
 
         if isinstance(simplified, MultiLineString):
@@ -303,7 +303,7 @@ def process_level(
         output_path = output_dir / f"{level}m" / f"contour_{detail_name}.json"
         export_geojson(simplified, output_path, level)
 
-        file_size = output_path.stat().st_size if output_path.exists() else 0
+        file_size = output_path.stat().st_size
         stats["files"][detail_name] = {
             "features": num_features,
             "coordinates": total_coords,
@@ -428,13 +428,9 @@ def main():
     # Process each level
     for i, level in enumerate(levels):
         logger.info(f"[{i + 1}/{len(levels)}] Processing {level}m...")
-        try:
-            stats = process_level(level, elevation_data, args.output)
-            all_stats.append(stats)
-        except Exception as e:
-            logger.error(f"Error processing {level}m: {e}")
+        all_stats.append(process_level(level, elevation_data, args.output))
 
-    # Generate metadata
+    # Only replace the index once every requested level has been written.
     generate_metadata(levels, args.output)
 
     # Summary

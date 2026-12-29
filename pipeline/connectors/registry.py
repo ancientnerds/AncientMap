@@ -10,6 +10,7 @@ Provides:
 
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
 from loguru import logger
@@ -24,33 +25,6 @@ from pipeline.connectors.types import (
     SampleItem,
     SourceInfo,
 )
-
-
-async def _gather_with_partial_results(coros: list, timeout: float) -> list:
-    """Run coroutines with a timeout, keeping results from those that finished.
-
-    Unlike asyncio.wait_for(asyncio.gather(...)), this does NOT discard results
-    from fast connectors when slow ones exceed the timeout.
-    """
-    if not coros:
-        return []
-
-    tasks = [asyncio.ensure_future(c) for c in coros]
-    done, pending = await asyncio.wait(tasks, timeout=timeout)
-
-    if pending:
-        logger.warning(f"{len(pending)} connector(s) timed out after {timeout}s")
-        for task in pending:
-            task.cancel()
-
-    results = []
-    for task in done:
-        try:
-            results.append(task.result())
-        except Exception as exc:
-            results.append(exc)
-
-    return results
 
 
 class ConnectorRegistry:
@@ -194,10 +168,73 @@ class ConnectorRegistry:
         return sources
 
     @classmethod
+    async def _query_connectors(
+        cls,
+        query: Callable[[BaseConnector, ContentType | None], Awaitable[list[ContentItem]]],
+        timeout: float,
+        content_types: ContentType | list[ContentType] | None,
+        sources: list[str] | None = None,
+    ) -> ContentSearchResult:
+        """Keep partial results and account for every selected source, including timeouts."""
+        start = time.monotonic()
+        result = ContentSearchResult()
+        types = (
+            {content_types} if isinstance(content_types, ContentType) else set(content_types or [])
+        )
+        # Individual connectors take only one type. Filter mixed results before counting them.
+        single_type = next(iter(types)) if len(types) == 1 else None
+
+        async def run(connector: BaseConnector) -> list[ContentItem] | None:
+            try:
+                items = await query(connector, single_type)
+                return [item for item in items if not types or item.content_type in types]
+            except Exception as exc:
+                # Request URLs in exception messages can contain credentials.
+                logger.warning(f"Query failed for {connector.connector_id}: {type(exc).__name__}")
+                return None
+
+        tasks = {}
+        for source in dict.fromkeys(sources or cls.get_registered_ids()):
+            connector = cls.get(source)
+            if connector is None or not connector.available:
+                if sources or connector is None:
+                    result.sources_failed.append(source)
+                continue
+            if types and not sources and types.isdisjoint(connector.content_types):
+                continue
+            tasks[source] = asyncio.create_task(run(connector))
+
+        if tasks:
+            try:
+                done, pending = await asyncio.wait(tasks.values(), timeout=timeout)
+            finally:
+                # Also stop outstanding requests if the caller cancelled this search.
+                for task in tasks.values():
+                    if not task.done():
+                        task.cancel()
+            if pending:
+                logger.warning(f"{len(pending)} connector(s) timed out after {timeout}s")
+            for source, task in tasks.items():
+                items = task.result() if task in done and not task.cancelled() else None
+                if items is None:
+                    result.sources_failed.append(source)
+                else:
+                    result.sources_searched.append(source)
+                    result.items_by_source[source] = len(items)
+                    result.items.extend(items)
+
+        for source in result.sources_failed:
+            result.items_by_source[source] = 0
+        result.items.sort(key=lambda item: item.relevance_score, reverse=True)
+        result.total_count = len(result.items)
+        result.search_time_ms = (time.monotonic() - start) * 1000
+        return result
+
+    @classmethod
     async def search_all(
         cls,
         query: str,
-        content_type: ContentType | None = None,
+        content_type: ContentType | list[ContentType] | None = None,
         sources: list[str] | None = None,
         limit_per_source: int = 10,
         timeout: float = 30.0,
@@ -215,82 +252,13 @@ class ConnectorRegistry:
         Returns:
             ContentSearchResult with aggregated items
         """
-        start_time = datetime.now(UTC)
-
-        # Determine which connectors to search
-        if sources:
-            connectors = [cls.get(s) for s in sources]
-            connectors = [c for c in connectors if c is not None]
-        elif content_type:
-            connectors = cls.get_by_content_type(content_type)
-        else:
-            connectors = cls.get_all()
-
-        if not connectors:
-            return ContentSearchResult(
-                items=[],
-                total_count=0,
-                sources_searched=[],
-                sources_failed=[],
-                search_time_ms=0,
-            )
-
-        # Create search tasks
-        async def search_connector(connector: BaseConnector) -> tuple:
-            """Search a single connector and return (connector_id, items, error)."""
-            try:
-                items = await connector.search(
-                    query=query,
-                    content_type=content_type,
-                    limit=limit_per_source,
-                )
-                return (connector.connector_id, items, None)
-            except Exception as e:
-                logger.warning(f"Search failed for {connector.connector_id}: {e}")
-                return (connector.connector_id, [], str(e))
-
-        # Run searches in parallel with timeout
-        tasks = [search_connector(c) for c in connectors]
-
-        results = await _gather_with_partial_results(tasks, timeout)
-
-        # Aggregate results
-        all_items: list[ContentItem] = []
-        sources_searched: list[str] = []
-        sources_failed: list[str] = []
-        items_by_source: dict[str, int] = {}
-
-        for result in results:
-            if isinstance(result, Exception):
-                continue
-
-            connector_id, items, error = result
-            if error:
-                sources_failed.append(connector_id)
-                items_by_source[connector_id] = 0
-            else:
-                sources_searched.append(connector_id)
-                items_by_source[connector_id] = len(items)
-                all_items.extend(items)
-
-        # Filter to requested type (connectors may return mixed types)
-        if content_type:
-            all_items = [i for i in all_items if i.content_type == content_type]
-
-        # Sort by relevance
-        all_items.sort(key=lambda x: x.relevance_score, reverse=True)
-
-        # Calculate timing
-        end_time = datetime.now(UTC)
-        search_time_ms = (end_time - start_time).total_seconds() * 1000
-
-        return ContentSearchResult(
-            items=all_items,
-            total_count=len(all_items),
-            sources_searched=sources_searched,
-            sources_failed=sources_failed,
-            items_by_source=items_by_source,
-            search_time_ms=search_time_ms,
+        return await cls._query_connectors(
+            lambda connector, kind: connector.search(
+                query=query, content_type=kind, limit=limit_per_source
+            ),
+            timeout,
+            content_type,
+            sources,
         )
 
     @classmethod
@@ -299,7 +267,7 @@ class ConnectorRegistry:
         lat: float,
         lon: float,
         radius_km: float = 50,
-        content_type: ContentType | None = None,
+        content_type: ContentType | list[ContentType] | None = None,
         sources: list[str] | None = None,
         limit_per_source: int = 10,
         timeout: float = 30.0,
@@ -319,70 +287,13 @@ class ConnectorRegistry:
         Returns:
             ContentSearchResult with aggregated items
         """
-        start_time = datetime.now(UTC)
-
-        # Determine which connectors to query
-        if sources:
-            connectors = [cls.get(s) for s in sources]
-            connectors = [c for c in connectors if c is not None]
-        elif content_type:
-            connectors = cls.get_by_content_type(content_type)
-        else:
-            connectors = cls.get_all()
-
-        if not connectors:
-            return ContentSearchResult()
-
-        # Create tasks
-        async def query_connector(connector: BaseConnector) -> tuple:
-            try:
-                items = await connector.get_by_location(
-                    lat=lat,
-                    lon=lon,
-                    radius_km=radius_km,
-                    content_type=content_type,
-                    limit=limit_per_source,
-                )
-                return (connector.connector_id, items, None)
-            except Exception as e:
-                logger.warning(f"Location query failed for {connector.connector_id}: {e}")
-                return (connector.connector_id, [], str(e))
-
-        tasks = [query_connector(c) for c in connectors]
-
-        results = await _gather_with_partial_results(tasks, timeout)
-
-        # Aggregate
-        all_items: list[ContentItem] = []
-        sources_searched: list[str] = []
-        sources_failed: list[str] = []
-        items_by_source: dict[str, int] = {}
-
-        for result in results:
-            if isinstance(result, Exception):
-                continue
-            connector_id, items, error = result
-            if error:
-                sources_failed.append(connector_id)
-                items_by_source[connector_id] = 0
-            else:
-                sources_searched.append(connector_id)
-                items_by_source[connector_id] = len(items)
-                all_items.extend(items)
-
-        if content_type:
-            all_items = [i for i in all_items if i.content_type == content_type]
-
-        all_items.sort(key=lambda x: x.relevance_score, reverse=True)
-
-        end_time = datetime.now(UTC)
-        return ContentSearchResult(
-            items=all_items,
-            total_count=len(all_items),
-            sources_searched=sources_searched,
-            sources_failed=sources_failed,
-            items_by_source=items_by_source,
-            search_time_ms=(end_time - start_time).total_seconds() * 1000,
+        return await cls._query_connectors(
+            lambda connector, kind: connector.get_by_location(
+                lat=lat, lon=lon, radius_km=radius_km, content_type=kind, limit=limit_per_source
+            ),
+            timeout,
+            content_type,
+            sources,
         )
 
     @classmethod
@@ -414,71 +325,19 @@ class ConnectorRegistry:
         Returns:
             ContentSearchResult with aggregated items
         """
-        start_time = datetime.now(UTC)
-
-        # Get relevant connectors
-        connectors = cls.get_all()
-
-        if content_types:
-            type_set: set[ContentType] = set(content_types)
-            connectors = [c for c in connectors if any(ct in type_set for ct in c.content_types)]
-
-        if not connectors:
-            return ContentSearchResult()
-
-        # Query each connector
-        async def query_connector(connector: BaseConnector) -> tuple:
-            try:
-                items = await connector.get_by_site(
-                    site_name=site_name,
-                    location=location,
-                    lat=lat,
-                    lon=lon,
-                    limit=limit_per_source,
-                    source_url=source_url,
-                    **connector_kwargs,
-                )
-                return (connector.connector_id, items, None)
-            except Exception as e:
-                logger.warning(f"Site query failed for {connector.connector_id}: {e}")
-                return (connector.connector_id, [], str(e))
-
-        tasks = [query_connector(c) for c in connectors]
-
-        results = await _gather_with_partial_results(tasks, timeout)
-
-        # Aggregate
-        all_items: list[ContentItem] = []
-        sources_searched: list[str] = []
-        sources_failed: list[str] = []
-        items_by_source: dict[str, int] = {}
-
-        for result in results:
-            if isinstance(result, Exception):
-                continue
-            connector_id, items, error = result
-            if error:
-                sources_failed.append(connector_id)
-                items_by_source[connector_id] = 0
-            else:
-                sources_searched.append(connector_id)
-                items_by_source[connector_id] = len(items)
-                all_items.extend(items)
-
-        if content_types:
-            type_set = set(content_types)
-            all_items = [i for i in all_items if i.content_type in type_set]
-
-        all_items.sort(key=lambda x: x.relevance_score, reverse=True)
-
-        end_time = datetime.now(UTC)
-        return ContentSearchResult(
-            items=all_items,
-            total_count=len(all_items),
-            sources_searched=sources_searched,
-            sources_failed=sources_failed,
-            items_by_source=items_by_source,
-            search_time_ms=(end_time - start_time).total_seconds() * 1000,
+        return await cls._query_connectors(
+            lambda connector, kind: connector.get_by_site(
+                site_name=site_name,
+                content_type=kind,
+                location=location,
+                lat=lat,
+                lon=lon,
+                limit=limit_per_source,
+                source_url=source_url,
+                **connector_kwargs,
+            ),
+            timeout,
+            content_types,
         )
 
     @classmethod
@@ -503,64 +362,15 @@ class ConnectorRegistry:
         Returns:
             ContentSearchResult with aggregated items
         """
-        start_time = datetime.now(UTC)
-
-        connectors = cls.get_all()
-
-        if content_types:
-            type_set: set[ContentType] = set(content_types)
-            connectors = [c for c in connectors if any(ct in type_set for ct in c.content_types)]
-
-        if not connectors:
-            return ContentSearchResult()
-
-        async def query_connector(connector: BaseConnector) -> tuple:
-            try:
-                items = await connector.get_by_empire(
-                    empire_name=empire_name,
-                    period_name=period_name,
-                    limit=limit_per_source,
-                )
-                return (connector.connector_id, items, None)
-            except Exception as e:
-                logger.warning(f"Empire query failed for {connector.connector_id}: {e}")
-                return (connector.connector_id, [], str(e))
-
-        tasks = [query_connector(c) for c in connectors]
-
-        results = await _gather_with_partial_results(tasks, timeout)
-
-        all_items: list[ContentItem] = []
-        sources_searched: list[str] = []
-        sources_failed: list[str] = []
-        items_by_source: dict[str, int] = {}
-
-        for result in results:
-            if isinstance(result, Exception):
-                continue
-            connector_id, items, error = result
-            if error:
-                sources_failed.append(connector_id)
-                items_by_source[connector_id] = 0
-            else:
-                sources_searched.append(connector_id)
-                items_by_source[connector_id] = len(items)
-                all_items.extend(items)
-
-        if content_types:
-            type_set = set(content_types)
-            all_items = [i for i in all_items if i.content_type in type_set]
-
-        all_items.sort(key=lambda x: x.relevance_score, reverse=True)
-
-        end_time = datetime.now(UTC)
-        return ContentSearchResult(
-            items=all_items,
-            total_count=len(all_items),
-            sources_searched=sources_searched,
-            sources_failed=sources_failed,
-            items_by_source=items_by_source,
-            search_time_ms=(end_time - start_time).total_seconds() * 1000,
+        return await cls._query_connectors(
+            lambda connector, kind: connector.get_by_empire(
+                empire_name=empire_name,
+                period_name=period_name,
+                content_type=kind,
+                limit=limit_per_source,
+            ),
+            timeout,
+            content_types,
         )
 
     @classmethod

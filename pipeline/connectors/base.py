@@ -5,7 +5,6 @@ All source-specific connectors inherit from BaseConnector and implement
 the required abstract methods for search and retrieval.
 """
 
-import asyncio
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -13,6 +12,7 @@ from datetime import UTC, datetime
 import httpx
 from loguru import logger
 
+from pipeline.connectors._http import HttpContext
 from pipeline.connectors.types import (
     AuthType,
     ContentItem,
@@ -23,7 +23,7 @@ from pipeline.connectors.types import (
 )
 
 
-class BaseConnector(ABC):
+class BaseConnector(HttpContext, ABC):
     """
     Abstract base class for all content connectors.
 
@@ -76,54 +76,14 @@ class BaseConnector(ABC):
             raise ValueError("connector_id must be set in subclass")
 
         self.api_key = api_key
-        self._http_client = http_client
-        self._owns_client = http_client is None
-
-        # Rate limiting state
-        self._last_request_time: float | None = None
-        self._request_lock = asyncio.Lock()
+        if self.available and self.requires_auth and not self.api_key:
+            self.available = False
+            self.unavailable_reason = f"{self.connector_name} credentials are not configured"
+        super().__init__(http_client)
 
         logger.info(f"Initialized {self.connector_name} connector")
 
-    async def __aenter__(self):
-        """Async context manager entry."""
-        if self._owns_client and self._http_client is None:
-            self._http_client = httpx.AsyncClient(
-                timeout=self.timeout,
-                follow_redirects=True,
-            )
-        return self
-
-    async def __aexit__(self, exc_type, exc_val, exc_tb):
-        """Async context manager exit."""
-        if self._owns_client and self._http_client:
-            await self._http_client.aclose()
-            self._http_client = None
-
-    @property
-    def http_client(self) -> httpx.AsyncClient:
-        """Get or create HTTP client."""
-        if self._http_client is None:
-            self._http_client = httpx.AsyncClient(
-                timeout=self.timeout,
-                follow_redirects=True,
-            )
-            self._owns_client = True
-        return self._http_client
-
-    async def _rate_limit(self) -> None:
-        """Enforce rate limiting between requests."""
-        if self.rate_limit <= 0:
-            return
-
-        async with self._request_lock:
-            if self._last_request_time is not None:
-                elapsed = asyncio.get_event_loop().time() - self._last_request_time
-                min_interval = 1.0 / self.rate_limit
-                if elapsed < min_interval:
-                    await asyncio.sleep(min_interval - elapsed)
-
-            self._last_request_time = asyncio.get_event_loop().time()
+    http_client = property(HttpContext._get_http_client)
 
     def get_auth_headers(self) -> dict[str, str]:
         """Get authentication headers for requests."""
@@ -148,7 +108,7 @@ class BaseConnector(ABC):
             requires_auth=self.requires_auth,
             auth_type=self.auth_type if self.requires_auth else None,
             rate_limit=self.rate_limit,
-            enabled=True,
+            enabled=self.available,
             license=self.license,
             attribution=self.attribution,
         )

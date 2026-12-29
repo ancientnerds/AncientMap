@@ -958,36 +958,24 @@ def get_sites_to_process(
     site_id: str | None = None,
 ) -> list[dict]:
     """Get sites from own sources that need image downloading."""
+    for selector in (site_id, source_filter):
+        if selector is not None and not selector.strip():
+            raise ValueError("Site and source filters must be nonempty when supplied")
     with get_session() as session:
-        if site_id:
-            result = session.execute(
-                text("""
-                SELECT id, name, source_url, source_id
-                FROM unified_sites
-                WHERE id = :site_id
-            """),
-                {"site_id": site_id},
-            )
-        elif source_filter:
-            result = session.execute(
-                text("""
-                SELECT id, name, source_url, source_id
-                FROM unified_sites
-                WHERE source_id = :source
-                ORDER BY name
-            """),
-                {"source": source_filter},
-            )
-        else:
-            result = session.execute(
-                text("""
-                SELECT id, name, source_url, source_id
-                FROM unified_sites
-                WHERE source_id IN :sources
-                ORDER BY source_id, name
-            """),
-                {"sources": OWN_SOURCES},
-            )
+        filters = []
+        params = {}
+        if site_id is not None:
+            filters.append("id = :site_id")
+            params["site_id"] = site_id
+        if source_filter is not None:
+            filters.append("source_id = :source")
+            params["source"] = source_filter
+        if not filters:
+            filters.append("source_id IN :sources")
+            params["sources"] = OWN_SOURCES
+        query = "SELECT id, name, source_url, source_id FROM unified_sites WHERE "
+        query += " AND ".join(filters) + " ORDER BY source_id, name"
+        result = session.execute(text(query), params)
 
         return [
             {

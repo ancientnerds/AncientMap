@@ -17,7 +17,7 @@ from typing import Any
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -112,7 +112,7 @@ class DAREIngester(BaseIngester):
             logger.error(f"Error fetching DARE data: {e}")
             raise
 
-        features = data.get("features", [])
+        features = required_records(data, "features")
         logger.info(f"Fetched {len(features):,} places from DARE")
         self.report_progress(len(features), len(features), f"{len(features):,} places")
 
@@ -145,7 +145,7 @@ class DAREIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        features = data.get("features", [])
+        features = required_records(data, "features")
         logger.info(f"Processing {len(features):,} features")
 
         for feature in features:

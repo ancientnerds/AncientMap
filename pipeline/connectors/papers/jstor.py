@@ -38,6 +38,9 @@ class JSTORConnector(BaseConnector):
     license = "Varies"
     attribution = "JSTOR"
 
+    available = False
+    unavailable_reason = "JSTOR search requires institutional access and is not implemented"
+
     def __init__(self, api_key: str | None = None, **kwargs):
         super().__init__(api_key=api_key, **kwargs)
         self.rest = RestProtocol(base_url=self.base_url, rate_limit=self.rate_limit)

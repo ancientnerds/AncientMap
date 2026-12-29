@@ -14,7 +14,13 @@ from typing import Any
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_bytes
+from pipeline.ingesters.base import (
+    BaseIngester,
+    ParsedSite,
+    atomic_write_bytes,
+    record_identifier,
+    required_records,
+)
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -58,6 +64,7 @@ class UNESCOIngester(BaseIngester):
         }
 
         response = fetch_with_retry(self.GEOJSON_URL, headers=headers)
+        required_records(response.json(), "features")
         atomic_write_bytes(dest_path, response.content)
 
         logger.info(f"Downloaded UNESCO data to {dest_path}")
@@ -75,7 +82,7 @@ class UNESCOIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        features = data.get("features", [])
+        features = required_records(data, "features")
         logger.info(f"Processing {len(features)} UNESCO sites")
 
         for feature in features:
@@ -104,7 +111,7 @@ class UNESCOIngester(BaseIngester):
             return None
 
         # Extract basic fields
-        unesco_id = str(properties.get("id_no", properties.get("id_number", "")))
+        unesco_id = record_identifier(properties.get("id_no"), properties.get("id_number"))
         name = properties.get("name_en", properties.get("site", ""))
 
         if not unesco_id or not name:

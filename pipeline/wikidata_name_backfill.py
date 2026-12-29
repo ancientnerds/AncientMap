@@ -72,6 +72,7 @@ from sqlalchemy.orm import Session
 
 from pipeline.database import SessionLocal
 from pipeline.lyra.site_key import site_key_sql
+from pipeline.utils.limits import row_limit
 
 logger = logging.getLogger(__name__)
 
@@ -484,7 +485,7 @@ def load_sites(
           )
         """
     sql += " ORDER BY us.name LIMIT :limit"
-    rows = session.execute(text(sql), {"limit": limit or 100_000}).fetchall()
+    rows = session.execute(text(sql), {"limit": row_limit(limit, 100_000)}).fetchall()
     return [(r.site_id, r.name, r.qid) for r in rows]
 
 
@@ -526,12 +527,14 @@ def main(argv: list[str] | None = None) -> int:
     session = None
     if args.qids:
         sites = read_qid_file(args.qids)
-        if args.sample:
-            sites = sites[: args.sample]
+        if args.sample is not None:
+            sites = sites[: row_limit(args.sample)]
     else:
         session = SessionLocal()
         sites = load_sites(session, args.limit, args.only_without)
     if not sites:
+        if session is not None:
+            session.close()
         print("no sites to consider")
         return 0
 

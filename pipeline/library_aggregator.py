@@ -14,6 +14,7 @@ import urllib.parse
 from datetime import UTC, datetime
 
 from sqlalchemy import text
+from sqlalchemy.orm import aliased
 
 from pipeline.database import (
     LibrarySource,
@@ -24,6 +25,7 @@ from pipeline.database import (
     get_session,
 )
 from pipeline.news_visibility import public_story_criteria
+from pipeline.research_html_renderer import PUBLIC_PAPER_WHERE
 from pipeline.sites_html_renderer import site_path
 from pipeline.utils.public_sites import RETIRED, is_retired
 from pipeline.utils.slugs import slugify, story_slug
@@ -209,29 +211,23 @@ class LibraryAggregator:
 
     def _scan_research(self, session):
         """Scan published ResearchRequest.result_json for citations."""
+        paper = aliased(ResearchRequest, name="r")
         requests = (
-            session.query(ResearchRequest)
-            .filter(
-                ResearchRequest.is_public.is_(True),
-                ResearchRequest.result_json.isnot(None),
-            )
+            session.query(paper)
+            .filter(text(PUBLIC_PAPER_WHERE), paper.result_json.isnot(None))
             .all()
         )
         count = 0
         for req in requests:
-            try:
-                result = (
-                    json.loads(req.result_json)
-                    if isinstance(req.result_json, str)
-                    else req.result_json
-                )
-            except (json.JSONDecodeError, TypeError):
-                continue
+            result = (
+                json.loads(req.result_json) if isinstance(req.result_json, str) else req.result_json
+            )
 
             paper_title = result.get("title", str(req.question)[:200])
 
             # Extract citations from the report markdown [N] references
-            report = result.get("report", "")
+            # The public page uses the reviewed text, or the report on legacy papers.
+            report = result.get("published_report") or result.get("report", "")
             # Look for References section at end of paper
             refs_section = ""
             for marker in ["## References", "## Sources", "**References**"]:

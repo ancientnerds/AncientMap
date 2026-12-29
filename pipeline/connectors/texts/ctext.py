@@ -38,6 +38,9 @@ class ChineseTextProjectConnector(BaseConnector):
     license = "Open"
     attribution = "Chinese Text Project"
 
+    available = False
+    unavailable_reason = "Chinese Text Project search does not parse search results"
+
     def __init__(self, api_key: str | None = None, **kwargs):
         super().__init__(api_key=api_key, **kwargs)
         self.rest = RestProtocol(base_url=self.base_url, rate_limit=self.rate_limit)

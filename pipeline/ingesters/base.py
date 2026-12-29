@@ -10,89 +10,66 @@ import json
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from loguru import logger
 
 from pipeline.config import DATA_SOURCES, settings
 from pipeline.database import SessionLocal, SourceDatabase, SourceRecord
 
+_PENDING_SUFFIX = ".tmp"
+
+
+@contextmanager
+def _pending_file(dest_path: Path) -> Iterator[Path]:
+    """Publish a complete file in one replacement, preserving the old one on failure."""
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = dest_path.with_name(f".{dest_path.name}.{uuid4().hex}{_PENDING_SUFFIX}")
+    try:
+        yield temp_path
+        temp_path.replace(dest_path)
+    finally:
+        temp_path.unlink(missing_ok=True)
+
 
 def atomic_write_bytes(dest_path: Path, content: bytes) -> Path:
-    """
-    Write bytes to file atomically.
-
-    Args:
-        dest_path: Final destination path
-        content: Bytes to write
-
-    Returns:
-        Path to written file
-    """
+    """Write bytes to file atomically."""
     dest_path = Path(dest_path)
-    dest_path.parent.mkdir(parents=True, exist_ok=True)
-
-    temp_path = dest_path.with_suffix(dest_path.suffix + ".tmp")
-
-    try:
+    with _pending_file(dest_path) as temp_path:
         temp_path.write_bytes(content)
-
-        if dest_path.exists():
-            dest_path.unlink()
-        temp_path.rename(dest_path)
-
-        return dest_path
-    except Exception:
-        if temp_path.exists():
-            temp_path.unlink()
-        raise
+    return dest_path
 
 
-def atomic_write_json(dest_path: Path, data: Any, indent: int = None) -> Path:
-    """
-    Write JSON data atomically - only replaces target file on success.
-
-    1. Writes to temp file in same directory
-    2. Validates JSON is readable
-    3. Renames temp to final (atomic on same filesystem)
-
-    Args:
-        dest_path: Final destination path
-        data: Data to serialize as JSON
-        indent: JSON indent (None for compact)
-
-    Returns:
-        Path to written file
-    """
+def atomic_write_json(dest_path: Path, data: Any, indent: int | None = None) -> Path:
+    """Validate the saved JSON before replacing the previous file."""
     dest_path = Path(dest_path)
-    dest_path.parent.mkdir(parents=True, exist_ok=True)
-
-    # Write to temp file in same directory (for atomic rename)
-    temp_path = dest_path.with_suffix(dest_path.suffix + ".tmp")
-
-    try:
-        with open(temp_path, "w", encoding="utf-8") as f:
+    with _pending_file(dest_path) as temp_path:
+        with temp_path.open("w", encoding="utf-8") as f:
             json.dump(data, f, default=str, ensure_ascii=False, indent=indent)
-
-        # Verify file is valid JSON
-        with open(temp_path, encoding="utf-8") as f:
+        with temp_path.open(encoding="utf-8") as f:
             json.load(f)
+    return dest_path
 
-        # Atomic rename (overwrites existing)
-        if dest_path.exists():
-            dest_path.unlink()
-        temp_path.rename(dest_path)
 
-        return dest_path
+def record_identifier(*candidates: object) -> str | None:
+    """Keep numeric zero and never turn a missing source key into a shared ID."""
+    for candidate in candidates:
+        if candidate is not None and candidate != "":
+            return str(candidate)
+    return None
 
-    except Exception:
-        # Clean up temp file on failure
-        if temp_path.exists():
-            temp_path.unlink()
-        raise
+
+def required_records(data: dict, field: str) -> list:
+    """Only an explicit list can represent a page, including its empty last page."""
+    records = data[field]
+    if not isinstance(records, list):
+        raise ValueError(f"Expected a list in {field}")
+    return records
 
 
 @dataclass
@@ -279,6 +256,14 @@ class BaseIngester(ABC):
 
         return errors
 
+    def _latest_raw_file(self) -> Path | None:
+        files = (
+            path
+            for path in self.raw_data_dir.iterdir()
+            if path.is_file() and path.suffix != _PENDING_SUFFIX
+        )
+        return max(files, key=lambda path: path.stat().st_mtime, default=None)
+
     def verify(self, sample_size: int = 5, skip_fetch: bool = False) -> VerifyResult:
         """
         Smoke test: fetch a small sample and validate records.
@@ -307,12 +292,11 @@ class BaseIngester(ABC):
             if not skip_fetch:
                 raw_data_path = self.fetch()
             else:
-                raw_files = list(self.raw_data_dir.glob("*"))
-                if not raw_files:
+                raw_data_path = self._latest_raw_file()
+                if raw_data_path is None:
                     result.error = f"No raw data files in {self.raw_data_dir}"
                     result.duration_seconds = time.monotonic() - start
                     return result
-                raw_data_path = max(raw_files, key=lambda p: p.stat().st_mtime)
             result.fetch_ok = True
         except Exception as e:
             result.error = f"Fetch failed: {e}"
@@ -480,10 +464,9 @@ class BaseIngester(ABC):
                 raw_data_path = self.fetch()
             else:
                 # Find most recent raw data file
-                raw_files = list(self.raw_data_dir.glob("*"))
-                if not raw_files:
+                raw_data_path = self._latest_raw_file()
+                if raw_data_path is None:
                     raise FileNotFoundError(f"No raw data files found in {self.raw_data_dir}")
-                raw_data_path = max(raw_files, key=lambda p: p.stat().st_mtime)
                 logger.info(f"Using existing raw data: {raw_data_path}")
 
             # Parse and save
@@ -520,6 +503,12 @@ class BaseIngester(ABC):
                         f"Committed batch of {len(batch)} records (total: {result.records_saved})"
                     )
                     batch = []
+
+            # A genuinely empty feed is valid. If every record failed, preserve the
+            # previous sync and discard any changes staged by a failed save.
+            if result.records_failed and not result.records_saved:
+                self.session.rollback()
+                return result
 
             # Commit remaining
             if batch:

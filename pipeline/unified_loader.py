@@ -16,7 +16,7 @@ import html
 import json
 import re
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 
@@ -37,7 +37,8 @@ from loguru import logger
 from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert
 
-from pipeline.database import SourceMeta, UnifiedSite, get_session
+from pipeline.config import settings
+from pipeline.database import SourceMeta, UnifiedSite, affected_rows, get_session
 from pipeline.normalizers.dates import LABEL_IN_SCOPE, LABEL_QUESTION, label_scope, parse_year
 from pipeline.normalizers.site_type import normalize_site_type
 from pipeline.utils import (
@@ -50,6 +51,24 @@ from pipeline.utils import (
     parse_wkt_point as _parse_wkt_point,
 )
 from pipeline.utils.country_lookup import lookup_country
+
+# Curated records cannot be rebuilt from a downloaded source file.
+PROTECTED_SOURCES = frozenset({"ancient_nerds", "community", "ancient_nerds_community", "lyra"})
+
+# The API owns this policy. Pipeline cannot import api.boot_schema, so
+# test_loader_inputs checks this mirror against FK_POLICY.satisfied_sql.
+SITE_OWNED_CASCADE_TABLES = frozenset(
+    {
+        "unified_site_names",
+        "site_content_links",
+        "wiki_images",
+        "card_stats",
+        "site_external_ids",
+        "research_paper_sites",
+        "radar_evidence_events",
+        "radar_publications",
+    }
+)
 
 # Source configurations with metadata and parsing info
 SOURCE_CONFIG = {
@@ -535,12 +554,9 @@ def enrich_country(record: dict) -> dict:
     lon = record.get("lon")
 
     if lat is not None and lon is not None:
-        try:
-            country = lookup_country(lat, lon)
-            if country and isinstance(country, str):
-                record["country"] = country[:100]  # Limit to field size
-        except Exception:
-            pass  # Silently ignore lookup failures
+        country = lookup_country(lat, lon)
+        if country and isinstance(country, str):
+            record["country"] = country[:100]  # Limit to field size
 
     return record
 
@@ -553,19 +569,67 @@ def record_qids(record: dict) -> list[str]:
     return [str(raw[key]) for key in ("wikidata_id", "wikidata") if raw.get(key)]
 
 
+def _check_site_foreign_keys(session) -> None:
+    """Refuse an unsafe replacement. Only the API boot and migrations own the schema."""
+    constraints = session.execute(
+        text("""
+            SELECT child.relname AS child_table, column_info.attname AS child_column,
+                   child.relnamespace = parent.relnamespace AS same_schema,
+                   fk.confdeltype AS delete_action, column_info.attnotnull AS required
+            FROM pg_constraint fk
+            JOIN pg_class child ON child.oid = fk.conrelid
+            JOIN pg_class parent ON parent.oid = fk.confrelid
+            JOIN pg_attribute column_info ON column_info.attrelid = fk.conrelid
+                AND column_info.attnum = ANY(fk.conkey)
+            WHERE fk.contype = 'f' AND fk.confrelid = 'unified_sites'::regclass
+        """)
+    )
+    for fk in constraints:
+        owned = (
+            fk.same_schema
+            and fk.child_table in SITE_OWNED_CASCADE_TABLES
+            and fk.child_column == "site_id"
+        )
+        if owned and fk.delete_action == "c":
+            continue
+        if not owned and fk.delete_action == "n" and not fk.required:
+            continue
+        expected = "ON DELETE CASCADE" if owned else "a nullable column with ON DELETE SET NULL"
+        raise RuntimeError(
+            f"Unsafe FK to unified_sites from {fk.child_table}.{fk.child_column}: "
+            f"expected {expected}. Resolve via the API schema policy (api/boot_schema.py) "
+            "and migrations before reloading."
+        )
+
+
 class UnifiedLoader:
     """Loads all raw data sources into the unified_sites table."""
 
     def __init__(self, skip_backup: bool = False):
-        self.raw_dir = Path("data/raw")
+        self.raw_dir = settings.pipeline.data_raw_dir
         self.stats = {}
         self.skip_backup = skip_backup
-        self._truncated = False
 
     def load_all(
         self, source_filter: str | None = None, batch_size: int = 5000, skip_loaded: bool = False
     ):
-        """Load all sources or a specific source."""
+        """Load all ingestable sources or a specific unprotected source."""
+        self.stats.clear()
+        if source_filter is None:
+            sources_to_load = [s for s in SOURCE_CONFIG if s not in PROTECTED_SOURCES]
+        elif source_filter in PROTECTED_SOURCES:
+            raise ValueError(f"Cannot reload protected source: {source_filter}")
+        elif source_filter not in SOURCE_CONFIG:
+            raise ValueError(f"Unknown source: {source_filter!r}")
+        else:
+            sources_to_load = [source_filter]
+
+        # Check the requested files before starting any replacement.
+        # With --skip-loaded only a source actually selected needs a file.
+        if not skip_loaded:
+            for source_id in sources_to_load:
+                self._source_input(source_id, SOURCE_CONFIG[source_id])
+
         # Create backup before any destructive operations
         if not self.skip_backup:
             from pipeline.backup import create_backup
@@ -576,89 +640,8 @@ class UnifiedLoader:
                 raise RuntimeError(f"Backup failed - aborting: {backup.error}")
             logger.info(f"Backup created: {backup.backup_id}")
 
-        sources_to_load = [source_filter] if source_filter else list(SOURCE_CONFIG.keys())
-
         with get_session() as session:
-            # Step 1: Kill any stuck queries on unified_sites from previous runs
-            logger.info("Terminating any stuck queries on unified_sites...")
-            result = session.execute(
-                text("""
-                SELECT pg_terminate_backend(pid)
-                FROM pg_stat_activity
-                WHERE pid != pg_backend_pid()
-                  AND state != 'idle'
-                  AND query ~* 'unified_sites'
-                  AND query_start < now() - interval '10 seconds'
-            """)
-            )
-            killed = result.rowcount
-            if killed:
-                logger.info(f"Terminated {killed} stuck queries")
-            session.commit()
-
-            # Step 2: Ensure all FKs pointing at unified_sites use SET NULL
-            # (so TRUNCATE/DELETE of sites doesn't wipe news_items, contributions, etc.)
-            logger.info("Checking FK constraints on unified_sites...")
-            session.execute(
-                text("""
-                DO $$
-                DECLARE
-                    r RECORD;
-                    col_names TEXT;
-                BEGIN
-                    FOR r IN
-                        SELECT con.conname, con.conrelid::regclass AS table_name
-                        FROM pg_constraint con
-                        WHERE con.contype = 'f'
-                          AND con.confrelid = 'unified_sites'::regclass
-                          AND con.confdeltype != 'n'
-                    LOOP
-                        SELECT string_agg(a.attname, ', ' ORDER BY u.ord)
-                        INTO col_names
-                        FROM pg_constraint c2
-                        JOIN LATERAL unnest(c2.conkey) WITH ORDINALITY AS u(attnum, ord) ON true
-                        JOIN pg_attribute a ON a.attrelid = c2.conrelid AND a.attnum = u.attnum
-                        WHERE c2.conname = r.conname;
-
-                        EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', r.table_name, r.conname);
-                        EXECUTE format(
-                            'ALTER TABLE %s ADD CONSTRAINT %I FOREIGN KEY (%s) REFERENCES unified_sites(id) ON DELETE SET NULL',
-                            r.table_name, r.conname, col_names
-                        );
-                        RAISE NOTICE 'Fixed FK % on % to SET NULL', r.conname, r.table_name;
-                    END LOOP;
-                END $$;
-            """)
-            )
-            session.commit()
-            logger.info("FK constraints OK")
-
-            # Initialize source metadata
-            self._init_source_meta(session)
-
-            # When loading ALL sources: bulk-delete ingestable sources only
-            # NEVER touch: ancient_nerds, community, lyra, news, articles, transcriptions
-            PROTECTED_SOURCES = {"ancient_nerds", "community", "lyra"}
-            if not source_filter and not skip_loaded:
-                ingestable = [s for s in SOURCE_CONFIG if s not in PROTECTED_SOURCES]
-                logger.info(
-                    f"Deleting {len(ingestable)} ingestable sources (protecting {PROTECTED_SOURCES})..."
-                )
-                session.execute(text("SET LOCAL statement_timeout = 0"))
-                session.execute(
-                    text(
-                        "UPDATE unified_sites SET parent_site_id = NULL WHERE source_id = ANY(:sids) AND parent_site_id IS NOT NULL"
-                    ),
-                    {"sids": ingestable},
-                )
-                session.execute(
-                    text("DELETE FROM unified_sites WHERE source_id = ANY(:sids)"),
-                    {"sids": ingestable},
-                )
-                session.commit()
-                self._truncated = True
-                logger.info("Bulk delete done")
-
+            metadata_only = set(SOURCE_CONFIG).difference(sources_to_load)
             # Get existing record counts if skip_loaded is enabled
             existing_counts = {}
             if skip_loaded:
@@ -670,12 +653,9 @@ class UnifiedLoader:
                 existing_counts = {row.source_id: row.count for row in result}
 
             for source_id in sources_to_load:
-                if source_id not in SOURCE_CONFIG:
-                    logger.warning(f"Unknown source: {source_id}")
-                    continue
-
                 # Skip if already loaded
                 if skip_loaded and source_id in existing_counts and existing_counts[source_id] > 0:
+                    metadata_only.add(source_id)
                     logger.info(
                         f"Skipping {source_id} - already has {existing_counts[source_id]:,} records"
                     )
@@ -691,19 +671,22 @@ class UnifiedLoader:
                 logger.info(f"Loading {config['name']} ({source_id})")
                 logger.info(f"{'=' * 60}")
 
+                _check_site_foreign_keys(session)
                 try:
+                    # The definition, rows, effects on related tables and count
+                    # become visible together, including during a full rebuild.
+                    self._init_source_meta(session, {source_id})
                     count = self._load_source(session, source_id, config, batch_size)
-                    self.stats[source_id] = {"success": True, "count": count}
-
-                    # Update source meta record count
-                    session.execute(
+                    updated = session.execute(
                         text(
                             "UPDATE source_meta SET record_count = :count, last_loaded = NOW() WHERE id = :id"
                         ),
                         {"count": count, "id": source_id},
                     )
+                    if affected_rows(updated) != 1:
+                        raise RuntimeError(f"Missing metadata update for {source_id}")
                     session.commit()
-
+                    self.stats[source_id] = {"success": True, "count": count}
                     logger.info(f"Loaded {count:,} records from {source_id}")
 
                 except Exception as e:
@@ -711,11 +694,20 @@ class UnifiedLoader:
                     self.stats[source_id] = {"success": False, "error": str(e)}
                     session.rollback()
 
-        self._print_summary()
+            # Keep the source catalogue complete even for a partial import.
+            if metadata_only and all(status["success"] for status in self.stats.values()):
+                self._init_source_meta(session, metadata_only)
 
-    def _init_source_meta(self, session):
-        """Initialize source metadata table."""
+        self._print_summary()
+        failures = [source for source, status in self.stats.items() if not status["success"]]
+        if failures:
+            raise RuntimeError(f"Failed to load sources: {', '.join(failures)}")
+
+    def _init_source_meta(self, session, source_ids: set[str] | None = None):
+        """Initialize source definitions inside the caller's transaction."""
         for source_id, config in SOURCE_CONFIG.items():
+            if source_ids is not None and source_id not in source_ids:
+                continue
             # Determine if this is the primary source
             is_primary = config.get("is_primary", False)
             enabled_by_default = config.get("enabled_by_default", False)
@@ -752,47 +744,41 @@ class UnifiedLoader:
                 )
             )
             session.execute(stmt)
-        session.commit()
+
+    def _source_input(
+        self, source_id: str, config: dict
+    ) -> tuple[Path, Callable[[Path, str, dict], Iterator[dict]]]:
+        """Resolve the input file and parser before deleting any stored records."""
+        source_dir = self.raw_dir / source_id
+        pattern = config.get("file_pattern", "*.json")
+        data_file = next((path for path in source_dir.glob(pattern) if path.is_file()), None)
+        if data_file is None:
+            raise FileNotFoundError(f"No files matching {pattern} in {source_dir}")
+        if data_file.stat().st_size == 0:
+            raise ValueError(f"Empty source file: {data_file}")
+        format_type = config.get("format", "json_sites")
+        parser = getattr(self, f"_parse_{format_type}", None)
+        if parser is None:
+            raise ValueError(f"{source_id}: no parser for format {format_type}")
+        return data_file, parser
 
     def _load_source(self, session, source_id: str, config: dict, batch_size: int) -> int:
         """Load a single source into unified_sites."""
-        source_dir = self.raw_dir / source_id
-        if not source_dir.exists():
-            logger.warning(f"No data directory for {source_id}")
-            return 0
-
-        # Find data file
-        pattern = config.get("file_pattern", "*.json")
-        files = list(source_dir.glob(pattern))
-        if not files:
-            logger.warning(f"No files matching {pattern} in {source_dir}")
-            return 0
-
-        data_file = files[0]
+        data_file, parser = self._source_input(source_id, config)
         logger.info(f"Reading {data_file}")
 
-        # Parse based on format
-        format_type = config.get("format", "json_sites")
-        parser = getattr(self, f"_parse_{format_type}", None)
-        if not parser:
-            logger.warning(f"No parser for format: {format_type}")
-            return 0
-
-        # Delete existing records for this source (skipped if full-reload TRUNCATE already ran)
-        if not self._truncated:
-            logger.info(f"Deleting existing {source_id} records...")
-            session.execute(text("SET LOCAL statement_timeout = 0"))
-            session.execute(
-                text(
-                    "UPDATE unified_sites SET parent_site_id = NULL WHERE source_id = :sid AND parent_site_id IS NOT NULL"
-                ),
-                {"sid": source_id},
-            )
-            session.execute(
-                text("DELETE FROM unified_sites WHERE source_id = :sid"),
-                {"sid": source_id},
-            )
-            logger.info(f"Deleted existing {source_id} records")
+        # Respect the connection's timeout. A blocked delete, parser error or
+        # failed metadata update rolls back the entire replacement.
+        session.execute(
+            text(
+                "UPDATE unified_sites SET parent_site_id = NULL WHERE source_id = :sid AND parent_site_id IS NOT NULL"
+            ),
+            {"sid": source_id},
+        )
+        session.execute(
+            text("DELETE FROM unified_sites WHERE source_id = :sid"),
+            {"sid": source_id},
+        )
 
         # Load records in batches
         batch = []
@@ -830,15 +816,13 @@ class UnifiedLoader:
                 batch.append(record)
 
             if len(batch) >= batch_size:
-                self._insert_batch(session, batch)
-                total += len(batch)
+                total += self._insert_batch(session, batch)
                 logger.info(f"  Inserted {total:,} records...")
                 batch = []
 
         # Insert remaining
         if batch:
-            self._insert_batch(session, batch)
-            total += len(batch)
+            total += self._insert_batch(session, batch)
 
         if enriched_count > 0:
             logger.info(f"  Enriched {enriched_count:,} records with country data")
@@ -854,13 +838,14 @@ class UnifiedLoader:
                 "(a borderline country, dated 500-1500 AD: no verdict on the subject)"
             )
 
-        session.commit()
+        if total == 0:
+            raise ValueError(f"{source_id}: no eligible rows inserted, refusing empty replacement")
         return total
 
-    def _insert_batch(self, session, records: list[dict]):
+    def _insert_batch(self, session, records: list[dict]) -> int:
         """Insert a batch of records using bulk insert."""
         if not records:
-            return
+            return 0
 
         # Sanitize records to fix SQLAlchemy binding issues
         # All records must have the same keys for bulk insert
@@ -886,7 +871,10 @@ class UnifiedLoader:
 
         stmt = insert(UnifiedSite).values(sanitized)
         stmt = stmt.on_conflict_do_nothing(index_elements=["source_id", "source_record_id"])
-        session.execute(stmt)
+        inserted = affected_rows(session.execute(stmt))
+        if inserted < 0:
+            raise RuntimeError("Database did not report how many rows the batch inserted")
+        return inserted
 
     # ===== PARSERS FOR EACH FORMAT =====
 

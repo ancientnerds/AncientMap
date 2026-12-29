@@ -16,7 +16,13 @@ from pathlib import Path
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import (
+    BaseIngester,
+    ParsedSite,
+    atomic_write_json,
+    record_identifier,
+    required_records,
+)
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -76,11 +82,10 @@ class NCEIEarthquakesIngester(BaseIngester):
                 response = fetch_with_retry(url, headers=headers, timeout=120)
 
                 if response.status_code != 200:
-                    logger.warning(f"API returned status {response.status_code}")
-                    break
+                    raise ValueError(f"API returned status {response.status_code}")
 
                 data = response.json()
-                features = data.get("features", [])
+                features = required_records(data, "features")
 
                 if not features:
                     logger.info("No more features, pagination complete")
@@ -103,7 +108,7 @@ class NCEIEarthquakesIngester(BaseIngester):
 
             except Exception as e:
                 logger.error(f"Failed to fetch page at offset {offset}: {e}")
-                break
+                raise
 
         logger.info(f"Total earthquakes: {len(all_earthquakes):,}")
 
@@ -142,8 +147,12 @@ class NCEIEarthquakesIngester(BaseIngester):
         if not (-90 <= lat <= 90) or not (-180 <= lon <= 180):
             return None
 
+        record_id = record_identifier(attrs.get("ID"), attrs.get("OBJECTID"))
+        if record_id is None:
+            return None
+
         return {
-            "id": str(attrs.get("ID") or attrs.get("OBJECTID")),
+            "id": record_id,
             "year": attrs.get("YEAR"),
             "month": attrs.get("MONTH"),
             "day": attrs.get("DAY"),
@@ -174,7 +183,7 @@ class NCEIEarthquakesIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        earthquakes = data.get("earthquakes", [])
+        earthquakes = required_records(data, "earthquakes")
         logger.info(f"Processing {len(earthquakes)} earthquakes")
 
         for eq in earthquakes:

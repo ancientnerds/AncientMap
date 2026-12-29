@@ -37,6 +37,9 @@ class InternetArchaeologyConnector(BaseConnector):
     license = "CC-BY 3.0"
     attribution = "Internet Archaeology"
 
+    available = False
+    unavailable_reason = "Internet Archaeology feed search is not implemented"
+
     def __init__(self, api_key: str | None = None, **kwargs):
         super().__init__(api_key=api_key, **kwargs)
         self.rest = RestProtocol(base_url=self.base_url, rate_limit=self.rate_limit)

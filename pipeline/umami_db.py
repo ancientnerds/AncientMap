@@ -16,7 +16,6 @@ event_type 1 = pageview, 2 = custom event.
 
 from __future__ import annotations
 
-import logging
 import os
 from datetime import datetime
 from functools import lru_cache
@@ -29,8 +28,6 @@ from pipeline import visitor_class
 from pipeline.config import settings
 
 #: The Umami website whose events we read — the same id the tracker tag carries.
-logger = logging.getLogger(__name__)
-
 WEBSITE_ID = os.getenv("VITE_UMAMI_WEBSITE_ID", "")
 
 
@@ -675,10 +672,8 @@ LIMIT 60
 
 def fetch(sql: str, since: datetime, until: datetime, **params: Any) -> list[dict[str, Any]]:
     """Run one of the SQL_* texts for our website and the window [since, until)."""
-    if not WEBSITE_ID:
-        # Empty id would silently return zero rows for every panel — the
-        # deploy forgot VITE_UMAMI_WEBSITE_ID in the container env.
-        logger.warning("VITE_UMAMI_WEBSITE_ID is empty — every stats query returns nothing")
+    if not WEBSITE_ID.strip():
+        raise RuntimeError("VITE_UMAMI_WEBSITE_ID is required to query Umami")
     with engine().connect() as conn:
         rows = conn.execute(
             text(sql), {"website_id": WEBSITE_ID, "since": since, "until": until, **params}

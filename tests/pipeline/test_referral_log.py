@@ -17,6 +17,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from pipeline import referral_log as rl
+from pipeline import visitor_class
 
 SINCE = datetime(2026, 9, 17, tzinfo=UTC)
 UNTIL = datetime(2026, 9, 24, tzinfo=UTC)
@@ -247,6 +248,13 @@ def test_parse_lines_read_the_sec_purpose_of_a_prefetch():
     assert visit.prefetch is False
     # A line from before nginx logged the field: nobody can tell
     assert before.prefetch is None
+
+
+def test_referral_and_request_logs_agree_on_the_same_prefetch_header():
+    purpose = "Prefetch;prerender"
+    [visit] = rl.parse_lines([_line("https://www.google.com/", "GET /", purpose=purpose)])
+    assert visit.prefetch is visitor_class.is_prefetch(purpose) is True
+    assert rl.coverage_report([visit], SINCE, UNTIL)["families"] == []
 
 
 def test_coverage_report_counts_a_prefetch_as_no_arrival():

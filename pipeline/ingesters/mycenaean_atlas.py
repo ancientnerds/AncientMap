@@ -174,6 +174,19 @@ def _map_site_type(name: str) -> str:
     return "other"
 
 
+def _parse_accuracy(value: str | None) -> int | None:
+    """The gazetteer's zero code denotes a precise location, estimated here at 10 m."""
+    if value is None:
+        return None
+    try:
+        accuracy = int(value)
+    except ValueError:
+        return None
+    if accuracy < 0:
+        return None
+    return 10 if accuracy == 0 else accuracy
+
+
 def _parse_gazetteer_html(html: str) -> list[dict]:
     """
     Parse an HTML gazetteer page into a list of row dicts.
@@ -311,22 +324,22 @@ class MycenaeanAtlasIngester(BaseIngester):
             reader = csv.DictReader(f)
             fieldnames = reader.fieldnames
             if not fieldnames:
-                logger.error("CSV file has no header row")
-                return
+                raise ValueError("CSV file has no header row")
 
             logger.info(f"CSV columns: {fieldnames}")
 
             count = 0
-            for i, row in enumerate(reader):
-                site = self._parse_row(row, i)
+            rows = 0
+            for rows, row in enumerate(reader, 1):
+                site = self._parse_row(row, rows - 1)
                 if site:
                     count += 1
                     yield site
 
-                if (i + 1) % 1000 == 0:
-                    self.report_progress(i + 1, None, f"{count} valid sites")
+                if rows % 1000 == 0:
+                    self.report_progress(rows, None, f"{count} valid sites")
 
-            logger.info(f"Parsed {count} valid sites from {i + 1} rows")
+            logger.info(f"Parsed {count} valid sites from {rows} rows")
 
     def _parse_row(self, row: dict, index: int) -> ParsedSite | None:
         """
@@ -366,15 +379,7 @@ class MycenaeanAtlasIngester(BaseIngester):
         period_name = "Mycenaean"
         period_start, period_end = -1600, -1100
 
-        # Accuracy from the gazetteer (0 means precise, others in meters)
-        accuracy_str = row.get("accuracy_m", "").strip()
-        precision_meters = 100  # default
-        if accuracy_str:
-            try:
-                acc = int(accuracy_str)
-                precision_meters = max(acc, 1) if acc > 0 else 10
-            except ValueError:
-                pass
+        precision_meters = _parse_accuracy(row.get("accuracy_m"))
 
         # Build source URL pointing to the site's report page on helladic.info
         source_url = f"{BASE_URL}/MAPC/pkey_report_wparam.php?place={site_id}"
@@ -390,7 +395,7 @@ class MycenaeanAtlasIngester(BaseIngester):
             period_end=period_end,
             period_name=period_name,
             precision_meters=precision_meters,
-            precision_reason="mycenaean_atlas",
+            precision_reason=self.source_id if precision_meters is not None else None,
             source_url=source_url,
             raw_data=dict(row),
         )

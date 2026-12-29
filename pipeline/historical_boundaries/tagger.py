@@ -8,28 +8,19 @@ then tests if the site's coordinates fall within that empire's polygon.
 import json
 from pathlib import Path
 
-from shapely.geometry import Point, shape
+from shapely.geometry import Point
 
-# Historical boundaries data directory
-HISTORICAL_DIR = Path("public/data/historical")
-
-
-def _load_empire_metadata(empire_dir: Path) -> dict | None:
-    """Load metadata.json for an empire."""
-    meta_path = empire_dir / "metadata.json"
-    if not meta_path.exists():
-        return None
-    with open(meta_path, encoding="utf-8") as f:
-        return json.load(f)
+from .snapshots import HISTORICAL_DIR, boundary_shape, load_empire_catalog
 
 
-def _load_geojson(empire_dir: Path, year: int) -> dict | None:
+def _load_geojson(empire_dir: Path, year: int) -> dict:
     """Load a specific year's GeoJSON for an empire."""
     geojson_path = empire_dir / f"{year}.geojson"
-    if not geojson_path.exists():
-        return None
     with open(geojson_path, encoding="utf-8") as f:
-        return json.load(f)
+        snapshot = json.load(f)
+    if not snapshot["features"]:
+        raise ValueError(f"No historical boundaries in {geojson_path}")
+    return snapshot
 
 
 def _find_closest_year(years: list[int], target: int) -> int:
@@ -40,32 +31,11 @@ def _find_closest_year(years: list[int], target: int) -> int:
 def _point_in_geojson(lon: float, lat: float, geojson: dict) -> bool:
     """Test if a point falls within any polygon in the GeoJSON FeatureCollection."""
     point = Point(lon, lat)
-    for feature in geojson.get("features", []):
-        geom = feature.get("geometry")
-        if not geom:
-            continue
-        polygon = shape(geom)
+    for feature in geojson["features"]:
+        polygon = boundary_shape(feature["geometry"])
         if polygon.contains(point):
             return True
     return False
-
-
-def _load_all_empires() -> dict[str, dict]:
-    """Load all empire metadata from the historical boundaries directory.
-
-    Returns: {empire_id: metadata_dict}
-    """
-    empires = {}
-    if not HISTORICAL_DIR.exists():
-        return empires
-
-    for empire_dir in HISTORICAL_DIR.iterdir():
-        if not empire_dir.is_dir():
-            continue
-        meta = _load_empire_metadata(empire_dir)
-        if meta and meta.get("years"):
-            empires[meta["id"]] = meta
-    return empires
 
 
 # Module-level cache for loaded empires and GeoJSON
@@ -77,7 +47,7 @@ def _get_empires() -> dict[str, dict]:
     """Get cached empire metadata."""
     global _empire_cache
     if _empire_cache is None:
-        _empire_cache = _load_all_empires()
+        _empire_cache = load_empire_catalog(HISTORICAL_DIR)
     return _empire_cache
 
 
@@ -100,35 +70,23 @@ def tag_site(
     matched: list[str] = []
 
     for empire_id, meta in empires.items():
-        start_year = meta.get("startYear", 0)
-        end_year = meta.get("endYear", 0)
-        years = meta.get("years", [])
-
-        if not years:
-            continue
-
         # Only match if site's period_start falls within empire's date range
         if period_start is not None:
-            if period_start < start_year or period_start > end_year:
+            if not meta["startYear"] <= period_start <= meta["endYear"]:
                 continue
             # Find the closest snapshot year to the site's period
-            target_year = _find_closest_year(years, period_start)
+            target_year = _find_closest_year(meta["years"], period_start)
         else:
             # No period_start — use the empire's peak year
-            target_year = meta.get("peakYear", years[len(years) // 2])
+            target_year = meta["peakYear"]
 
         # Load GeoJSON (with cache)
         cache_key = (empire_id, target_year)
         if cache_key not in _geojson_cache:
             empire_dir = HISTORICAL_DIR / empire_id
-            geojson = _load_geojson(empire_dir, target_year)
-            if geojson is None:
-                continue
-            _geojson_cache[cache_key] = geojson
-        else:
-            geojson = _geojson_cache[cache_key]
+            _geojson_cache[cache_key] = _load_geojson(empire_dir, target_year)
 
-        if _point_in_geojson(lon, lat, geojson):
+        if _point_in_geojson(lon, lat, _geojson_cache[cache_key]):
             matched.append(empire_id)
 
     return matched

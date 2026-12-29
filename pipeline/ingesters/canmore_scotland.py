@@ -22,7 +22,13 @@ from typing import Any
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import (
+    BaseIngester,
+    ParsedSite,
+    atomic_write_json,
+    record_identifier,
+    required_records,
+)
 from pipeline.periods import PERIODS
 from pipeline.utils.http import fetch_with_retry
 
@@ -120,7 +126,7 @@ class CanmoreScotlandIngester(BaseIngester):
             params={"where": "1=1", "returnCountOnly": "true", "f": "json"},
             timeout=30,
         )
-        total_count = count_response.json().get("count", 0)
+        total_count = count_response.json()["count"]
         logger.info(f"Canmore reports {total_count:,} features in Terrestrial layer")
 
         # Get all object IDs to know the range
@@ -129,9 +135,10 @@ class CanmoreScotlandIngester(BaseIngester):
             params={"where": "1=1", "returnIdsOnly": "true", "f": "json"},
             timeout=60,
         )
-        all_ids = ids_response.json().get("objectIds", [])
+        all_ids = required_records(ids_response.json(), "objectIds")
         if not all_ids:
-            logger.error("No object IDs returned from Canmore API")
+            if total_count:
+                raise ValueError(f"Canmore reported {total_count} features but returned no IDs")
             atomic_write_json(dest_path, {"type": "FeatureCollection", "features": []})
             return dest_path
 
@@ -158,7 +165,7 @@ class CanmoreScotlandIngester(BaseIngester):
             response = fetch_with_retry(self.ARCGIS_QUERY_URL, params=params, timeout=120)
             data = response.json()
 
-            features = data.get("features", [])
+            features = required_records(data, "features")
             all_features.extend(features)
 
             if len(all_features) % 10000 < self.PAGE_SIZE:
@@ -202,7 +209,7 @@ class CanmoreScotlandIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        features = data.get("features", [])
+        features = required_records(data, "features")
         logger.info(f"Processing {len(features):,} features")
 
         for feature in features:
@@ -240,7 +247,7 @@ class CanmoreScotlandIngester(BaseIngester):
             return None
 
         # Extract fields (new ArcGIS field names)
-        site_id = str(properties.get("CANMOREID", ""))
+        site_id = record_identifier(properties.get("CANMOREID"))
         name = (properties.get("NMRSNAME") or "").strip()
 
         if not site_id or not name:

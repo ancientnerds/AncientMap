@@ -69,7 +69,7 @@ class PleiadesConnector(BaseConnector):
 
         except Exception as e:
             logger.error(f"Pleiades search failed: {e}")
-            return []
+            raise
 
     def _parse_rss(self, rss_content: str, limit: int) -> list[ContentItem]:
         """Parse RDF/RSS 1.0 response from Pleiades search.

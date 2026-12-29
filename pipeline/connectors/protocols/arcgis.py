@@ -7,14 +7,15 @@ Provides access to ArcGIS Feature Services used by:
 - Various heritage mapping services
 """
 
-import asyncio
 from typing import Any
 
 import httpx
 from loguru import logger
 
+from pipeline.connectors._http import HttpProtocol
 
-class ArcGISProtocol:
+
+class ArcGISProtocol(HttpProtocol):
     """
     ArcGIS Feature Service protocol handler.
 
@@ -45,55 +46,12 @@ class ArcGISProtocol:
         """
         self.base_url = base_url.rstrip("/")
         self.layer_id = layer_id
-        self.timeout = timeout
-        self.rate_limit = rate_limit
-
-        self._http_client = http_client
-        self._owns_client = http_client is None
-        self._last_request_time: float | None = None
-        self._request_lock = asyncio.Lock()
-
-    async def __aenter__(self):
-        if self._owns_client and self._http_client is None:
-            self._http_client = httpx.AsyncClient(
-                timeout=self.timeout,
-                follow_redirects=True,
-            )
-        return self
-
-    async def __aexit__(self, exc_type, exc_val, exc_tb):
-        if self._owns_client and self._http_client:
-            await self._http_client.aclose()
-            self._http_client = None
-
-    @property
-    def client(self) -> httpx.AsyncClient:
-        if self._http_client is None:
-            self._http_client = httpx.AsyncClient(
-                timeout=self.timeout,
-                follow_redirects=True,
-            )
-            self._owns_client = True
-        return self._http_client
+        super().__init__(timeout, rate_limit, http_client)
 
     @property
     def query_url(self) -> str:
         """Get the query endpoint URL."""
         return f"{self.base_url}/{self.layer_id}/query"
-
-    async def _rate_limit(self) -> None:
-        """Enforce rate limiting."""
-        if self.rate_limit <= 0:
-            return
-
-        async with self._request_lock:
-            if self._last_request_time is not None:
-                elapsed = asyncio.get_event_loop().time() - self._last_request_time
-                min_interval = 1.0 / self.rate_limit
-                if elapsed < min_interval:
-                    await asyncio.sleep(min_interval - elapsed)
-
-            self._last_request_time = asyncio.get_event_loop().time()
 
     async def query(
         self,

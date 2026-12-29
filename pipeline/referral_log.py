@@ -89,7 +89,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from pipeline import log_files
+from pipeline import log_files, visitor_class
 
 #: Where the log is mounted inside the API container (docker-compose.yml binds
 #: ./logs:/app/logs:ro on the api service anchor, which api2 inherits). The
@@ -192,7 +192,7 @@ REPORT_ROWS = 8
 #: would count one visitor twice, and a 4xx is a forged referer - measured
 #: 2026-09-19, all 50 of the live 404s and all 4 of the 403s are, and a real
 #: 404 raises a not_found event that the Problems panel already ranks.
-ARRIVAL_STATUSES = frozenset({200, 410})
+ARRIVAL_STATUSES = frozenset(visitor_class.PAGE_STATUSES)
 
 #: What family_of() answers for a host in none of FAMILIES.
 OTHER_FAMILY = "other"
@@ -223,7 +223,7 @@ def family_of(host: str) -> str:
     for name, pattern in FAMILIES:
         if pattern.search(host):
             return name
-    return "other"
+    return OTHER_FAMILY
 
 
 def referrer_host(ref: str, req: str) -> str:
@@ -249,12 +249,6 @@ def is_page(req: str) -> bool:
         return False
     return not _NON_PAGE_SUFFIX.search(path)
 
-
-#: What Chrome sends in Sec-Purpose for a speculative load: "prefetch",
-#: "prefetch;anonymous-client-ip" (through Google's proxy) or
-#: "prefetch;prerender". A prerender that the visitor then opens runs our
-#: tracker like any page, so Umami sees it where it is a visit.
-PREFETCH_PURPOSE = "prefetch"
 
 #: $server_protocol of a request no browser arriving here makes: "HTTP/1.0"
 #: or "HTTP/1.1" (module docstring).
@@ -303,7 +297,7 @@ def parse_lines(lines: Iterable[str]) -> list[Visit]:
                 status=int(entry["status"]),
                 bot=bool(BOT_UA_RE.search(entry.get("ua", ""))),
                 page=is_page(entry["req"]),
-                prefetch=None if purpose is None else purpose.startswith(PREFETCH_PURPOSE),
+                prefetch=None if purpose is None else visitor_class.is_prefetch(purpose),
                 http1=None if proto is None else proto.startswith(HTTP1_PREFIX),
             )
         )

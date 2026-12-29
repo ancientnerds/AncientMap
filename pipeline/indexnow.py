@@ -33,7 +33,7 @@ protocol, so overlapping windows are harmless.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -116,16 +116,18 @@ def page_url(path: str) -> str:
     return f"{BASE_URL}{encode_path(path)}"
 
 
+def _url_chunks(urls: Iterable[str]) -> Iterator[list[str]]:
+    unique = list(dict.fromkeys(u for u in urls if u))
+    for start in range(0, len(unique), CHUNK):
+        yield unique[start : start + CHUNK]
+
+
 def submit(urls: Iterable[str]) -> bool:
     """POST the URLs to IndexNow in chunks of CHUNK. True when every chunk was
     accepted (200 or 202); False on any rejection or network error, logged.
     Never raises."""
-    unique = list(dict.fromkeys(u for u in urls if u))
-    if not unique:
-        return True
     ok = True
-    for start in range(0, len(unique), CHUNK):
-        chunk = unique[start : start + CHUNK]
+    for chunk in _url_chunks(urls):
         payload = {
             "host": HOST,
             "key": INDEXNOW_KEY,
@@ -221,11 +223,10 @@ def recent_retired_paths(session: Session, since: datetime) -> list[str]:
 
 def submit_recent() -> int:
     """Orchestrator step: announce everything from the last WINDOW. Returns
-    the number of URLs submitted (0 when nothing changed)."""
+    the number of distinct URLs accepted by IndexNow."""
     since = datetime.now(UTC) - WINDOW
     with get_session() as session:
         paths = recent_public_paths(session, since) + recent_retired_paths(session, since)
-    if not paths:
-        return 0
-    submit(page_url(path) for path in paths)
-    return len(paths)
+    # Changed and retired sites share their hub. Count each accepted batch
+    # separately: a rejection does not undo earlier batches or stop later ones.
+    return sum(len(batch) for batch in _url_chunks(map(page_url, paths)) if submit(batch))

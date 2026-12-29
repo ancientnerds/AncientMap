@@ -83,7 +83,7 @@ class ARIADNEConnector(BaseConnector):
 
         except Exception as e:
             logger.error(f"ARIADNE search failed: {e}")
-            return []
+            raise
 
     async def get_item(self, item_id: str) -> ContentItem | None:
         """Get specific resource by ID."""

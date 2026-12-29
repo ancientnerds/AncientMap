@@ -42,6 +42,9 @@ class PackardConnector(BaseConnector):
     attribution = "Packard Humanities Institute"
     # WARNING: This connector should only provide reference links, not copy data
 
+    available = False
+    unavailable_reason = "PHI inscription search is not implemented"
+
     def __init__(self, api_key: str | None = None, **kwargs):
         super().__init__(api_key=api_key, **kwargs)
         self.rest = RestProtocol(base_url=self.base_url, rate_limit=self.rate_limit)

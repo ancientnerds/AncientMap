@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from pipeline.api_config import get_sketchfab_api_key
 from pipeline.database import get_session
 from pipeline.utils.http import fetch_with_retry
+from pipeline.utils.limits import row_limit
 
 # =============================================================================
 # Sketchfab API Configuration
@@ -372,10 +373,12 @@ def get_sites_without_images(session: Session, limit: int = None) -> list[dict]:
             RANDOM()
     """
 
-    if limit:
+    params = {}
+    if limit is not None:
         query += " LIMIT :limit"
+        params["limit"] = row_limit(limit)
 
-    result = session.execute(text(query), {"limit": limit} if limit else {})
+    result = session.execute(text(query), params)
 
     sites = []
     for row in result.fetchall():
@@ -459,19 +462,20 @@ def match_sketchfab_to_sites(limit: int = 10000, min_score: float = 50.0) -> dic
 
     # Fetch all cultural heritage models
     all_models = {}  # uid -> model dict
+    queries, users = ([], []) if row_limit(limit) == 0 else (SEARCH_QUERIES, HERITAGE_USERS)
 
     # Search by queries
-    logger.info(f"Searching {len(SEARCH_QUERIES)} queries...")
-    for i, query in enumerate(SEARCH_QUERIES):
-        logger.info(f"  [{i + 1}/{len(SEARCH_QUERIES)}] '{query}'...")
+    logger.info(f"Searching {len(queries)} queries...")
+    for i, query in enumerate(queries):
+        logger.info(f"  [{i + 1}/{len(queries)}] '{query}'...")
         models = fetch_models_for_query(query, api_key)
         for m in models:
             all_models[m["uid"]] = m
         logger.info(f"    Found {len(models)} (total unique: {len(all_models)})")
 
     # Fetch from heritage accounts
-    logger.info(f"Fetching from {len(HERITAGE_USERS)} heritage accounts...")
-    for username in HERITAGE_USERS:
+    logger.info(f"Fetching from {len(users)} heritage accounts...")
+    for username in users:
         logger.info(f"  Fetching @{username}...")
         models = fetch_user_models(username, api_key)
         for m in models:

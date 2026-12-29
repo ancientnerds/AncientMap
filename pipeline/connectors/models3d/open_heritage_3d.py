@@ -38,6 +38,9 @@ class OpenHeritage3DConnector(BaseConnector):
     license = "Open"
     attribution = "Open Heritage 3D / Google Arts & Culture"
 
+    available = False
+    unavailable_reason = "Open Heritage 3D search is not implemented"
+
     def __init__(self, api_key: str | None = None, **kwargs):
         super().__init__(api_key=api_key, **kwargs)
         self.rest = RestProtocol(base_url=self.base_url, rate_limit=self.rate_limit)

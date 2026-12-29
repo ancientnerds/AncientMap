@@ -17,7 +17,6 @@ References:
 - arXiv OAI: https://arxiv.org/help/oa
 """
 
-import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any
@@ -25,6 +24,8 @@ from xml.etree import ElementTree as ET
 
 import httpx
 from loguru import logger
+
+from pipeline.connectors._http import HttpProtocol
 
 # OAI-PMH XML namespaces
 OAI_NAMESPACES = {
@@ -74,7 +75,7 @@ class OAIListResult:
     expiration_date: str | None = None
 
 
-class OAIPMHProtocol:
+class OAIPMHProtocol(HttpProtocol):
     """
     OAI-PMH protocol handler for metadata harvesting.
 
@@ -99,50 +100,7 @@ class OAIPMHProtocol:
             http_client: Optional shared HTTP client
         """
         self.base_url = base_url.rstrip("/")
-        self.timeout = timeout
-        self.rate_limit = rate_limit
-
-        self._http_client = http_client
-        self._owns_client = http_client is None
-        self._last_request_time: float | None = None
-        self._request_lock = asyncio.Lock()
-
-    async def __aenter__(self):
-        if self._owns_client and self._http_client is None:
-            self._http_client = httpx.AsyncClient(
-                timeout=self.timeout,
-                follow_redirects=True,
-            )
-        return self
-
-    async def __aexit__(self, exc_type, exc_val, exc_tb):
-        if self._owns_client and self._http_client:
-            await self._http_client.aclose()
-            self._http_client = None
-
-    @property
-    def client(self) -> httpx.AsyncClient:
-        if self._http_client is None:
-            self._http_client = httpx.AsyncClient(
-                timeout=self.timeout,
-                follow_redirects=True,
-            )
-            self._owns_client = True
-        return self._http_client
-
-    async def _rate_limit(self) -> None:
-        """Enforce rate limiting between requests."""
-        if self.rate_limit <= 0:
-            return
-
-        async with self._request_lock:
-            if self._last_request_time is not None:
-                elapsed = asyncio.get_event_loop().time() - self._last_request_time
-                min_interval = 1.0 / self.rate_limit
-                if elapsed < min_interval:
-                    await asyncio.sleep(min_interval - elapsed)
-
-            self._last_request_time = asyncio.get_event_loop().time()
+        super().__init__(timeout, rate_limit, http_client)
 
     async def _request(
         self,

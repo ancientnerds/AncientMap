@@ -38,6 +38,9 @@ class CyArkConnector(BaseConnector):
     license = "CC-BY-NC 4.0"  # Non-commercial use only
     attribution = "CyArk (https://www.cyark.org)"
 
+    available = False
+    unavailable_reason = "CyArk project search is not implemented"
+
     def __init__(self, api_key: str | None = None, **kwargs):
         super().__init__(api_key=api_key, **kwargs)
         self.rest = RestProtocol(base_url=self.base_url, rate_limit=self.rate_limit)

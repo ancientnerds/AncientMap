@@ -9,7 +9,7 @@ Source: Archaeology Data Service — 'Stepping Stones' project
 Automated download from ADS is blocked (403), so this script expects the
 user to have manually downloaded the shapefile bundle(s) into
   data/raw/geological/sturt_2013/
-and runs with --no-download (default).
+and uses those local files without downloading anything.
 
 The script handles both distribution layouts:
   A) One shapefile with an age/year column (filters per slice)
@@ -30,14 +30,15 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-try:
-    import geopandas as gpd
-except ImportError:
-    print("Missing dependency: geopandas")
-    print("  pip install geopandas")
-    raise SystemExit(1) from None
-
+import geopandas as gpd
 from loguru import logger
+
+from pipeline.geological_layers.shapefiles import (
+    gdf_to_stripped_geojson,
+    list_shapefiles_in_zip,
+    read_shapefile,
+    simplify_gdf,
+)
 
 # =============================================================================
 # Configuration
@@ -46,8 +47,6 @@ from loguru import logger
 RAW_DIR = Path("data/raw/geological/sturt_2013")
 OUTPUT_DIR = Path("public/data/geological")
 METADATA_PATH = OUTPUT_DIR / "metadata.json"
-
-SIMPLIFY_TOLERANCE = 0.001  # degrees; ~111 m at equator
 
 TIME_STEPS_BP = [
     11000,
@@ -109,38 +108,9 @@ def find_zip_files(raw_dir: Path) -> list[Path]:
     return sorted(raw_dir.glob("*.zip"))
 
 
-def list_shapefiles_in_zip(zip_path: Path) -> list[str]:
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        return [n for n in zf.namelist() if n.lower().endswith(".shp")]
-
-
 def extract_zip(zip_path: Path, dest: Path) -> None:
     with zipfile.ZipFile(zip_path, "r") as zf:
         zf.extractall(dest)
-
-
-def read_shapefile(shp_path: Path) -> gpd.GeoDataFrame:
-    gdf = gpd.read_file(shp_path)
-    if gdf.crs and gdf.crs.to_epsg() != 4326:
-        logger.info(f"  Reprojecting from {gdf.crs} to EPSG:4326")
-        gdf = gdf.to_crs(epsg=4326)
-    gdf = gdf[~gdf.geometry.is_empty & gdf.geometry.notna()]
-    return gdf
-
-
-def simplify_gdf(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-    geom_types = set(gdf.geom_type.unique())
-    if not geom_types.issubset({"Point", "MultiPoint"}):
-        gdf = gdf.copy()
-        gdf["geometry"] = gdf.geometry.simplify(SIMPLIFY_TOLERANCE, preserve_topology=True)
-    return gdf
-
-
-def gdf_to_stripped_geojson(gdf: gpd.GeoDataFrame) -> dict:
-    data = json.loads(gdf.to_json())
-    for feature in data.get("features", []):
-        feature["properties"] = {}
-    return data
 
 
 def detect_age_column(gdf: gpd.GeoDataFrame) -> str | None:
@@ -248,11 +218,7 @@ def process_per_slice_shapefiles(zip_paths: list[Path]) -> dict[int, dict]:
                     logger.info(f"    skipping {shp_name} (no matching year)")
                     continue
                 shp_path = zip_tmp / shp_name
-                try:
-                    gdf = read_shapefile(shp_path)
-                except Exception as e:
-                    logger.error(f"    failed {shp_name}: {e}")
-                    continue
+                gdf = read_shapefile(shp_path)
                 gdf = simplify_gdf(gdf)
                 outputs[year] = gdf_to_stripped_geojson(gdf)
                 logger.info(f"    {year} BP ← {shp_name}: {len(gdf)} features")
@@ -316,7 +282,9 @@ def update_metadata(feature_counts: dict[int, int]) -> None:
     time_steps_entries = []
     total_features = 0
     for year in TIME_STEPS_BP:
-        count = feature_counts.get(year, 0)
+        if year not in feature_counts:
+            continue
+        count = feature_counts[year]
         total_features += count
         label = f"{year / 1000:g}ka" if year >= 1000 else f"{year} BP"
         time_steps_entries.append(
@@ -328,9 +296,11 @@ def update_metadata(feature_counts: dict[int, int]) -> None:
             }
         )
 
+    if not time_steps_entries:
+        raise ValueError("No matching Sturt time slices to index")
     metadata["layers"]["sturt2013"] = {
         **LAYER_META,
-        "file": f"sturt_2013_{TIME_STEPS_BP[0]}bp",
+        "file": time_steps_entries[0]["file"],
         "timeSteps": time_steps_entries,
         "featureCount": total_features,
     }
@@ -385,7 +355,7 @@ def main() -> None:
     for year, geojson in outputs.items():
         out_path = OUTPUT_DIR / f"sturt_2013_{year}bp.geojson"
         write_geojson(out_path, geojson)
-        count = len(geojson.get("features", []))
+        count = len(geojson["features"])
         feature_counts[year] = count
         size_kb = out_path.stat().st_size / 1024
         logger.info(f"  Written {out_path.name}: {count} features, {size_kb:.0f} KB")

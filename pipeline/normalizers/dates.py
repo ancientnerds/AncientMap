@@ -575,12 +575,11 @@ def parse_year(value) -> int | None:
                 return -year
             return year
 
-        # Handle ISO dates like "2024-01-15"
+        # Keep the sign when extracting a BCE year such as -0044-03-15.
         if "-" in value and len(value) >= 4:
-            try:
-                return int(value.split("-")[0])
-            except ValueError:
-                pass
+            year = parse_iso_date(value)
+            if year is not None:
+                return year
         # Handle plain years
         try:
             return int(float(value))
@@ -674,14 +673,11 @@ def passes_e3_cutoff(record: Mapping[str, Any]) -> bool:
 
 
 def parse_iso_date(date_str: str) -> int | None:
-    """Parse ISO date string and extract year."""
+    """Extract the signed year of an ISO date or a bare year."""
     if not date_str:
         return None
-    try:
-        # Handle YYYY-MM-DD or just YYYY
-        return int(date_str.split("-")[0])
-    except (ValueError, IndexError):
-        return None
+    match = re.match(r"^\s*([+-]?\d+)\s*(?:-|$)", date_str)
+    return int(match[1]) if match else None
 
 
 def parse_epoch_timestamp(ts: int) -> int | None:

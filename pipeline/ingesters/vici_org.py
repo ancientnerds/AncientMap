@@ -17,7 +17,7 @@ from typing import Any
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -86,7 +86,7 @@ class ViciOrgIngester(BaseIngester):
         )
         data = response.json()
 
-        features = data.get("features", [])
+        features = required_records(data, "features")
         logger.info(f"Fetched {len(features):,} sites from Vici.org")
         self.report_progress(len(features), len(features), f"{len(features):,} sites")
 
@@ -122,7 +122,7 @@ class ViciOrgIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        features = data.get("features", [])
+        features = required_records(data, "features")
         logger.info(f"Processing {len(features):,} features")
 
         seen_ids: set[str] = set()

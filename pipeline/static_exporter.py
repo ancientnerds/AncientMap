@@ -42,7 +42,7 @@ OUTPUT_DIR = Path("public/data")
 GZIP_OUTPUT = True  # Also create .gz versions
 HUBS_SNAPSHOT_NAME = "hubs.snapshot.json"
 
-# Retention for file snapshots: keep the newest N, prune the rest (files +
+# Retention for file snapshots: keep the newest N and active pins, prune the rest (files +
 # manifest entries) after each new snapshot write. Without this the snapshot
 # dir and manifest grow unbounded (audit P6-16).
 MAX_FILE_SNAPSHOTS = 50
@@ -53,6 +53,7 @@ _US_SHOWN = not_retired("us")
 _CURATED_PAGE = curated_page()
 _US_RETIRED = is_retired("us")
 _CURATED_FILTER = " AND us.source_id = 'ancient_nerds'"
+_VISIBLE_IMAGE = "is_excluded IS NOT TRUE"
 
 # Region definitions for chunking site details
 REGIONS = {
@@ -279,7 +280,7 @@ def write_file_snapshot(session, snapshots_dir: Path) -> str:
         LEFT JOIN LATERAL (
             SELECT original_url, commons_page_url
             FROM wiki_images
-            WHERE site_id = us.id AND is_hero = true
+            WHERE site_id = us.id AND is_hero = true AND {_VISIBLE_IMAGE}
             ORDER BY id LIMIT 1
         ) hero ON TRUE
         LEFT JOIN LATERAL (
@@ -344,9 +345,6 @@ def write_file_snapshot(session, snapshots_dir: Path) -> str:
     }
 
     snapshot_file = f"{snapshot_key}.json"
-    with open(snapshots_dir / snapshot_file, "w", encoding="utf-8") as f:
-        json.dump(snapshot_data, f, separators=(",", ":"))
-
     manifest_path = snapshots_dir / "manifest.json"
     manifest: dict = {"snapshots": []}
     if manifest_path.exists():
@@ -364,15 +362,31 @@ def write_file_snapshot(session, snapshots_dir: Path) -> str:
     )
     snapshots.sort(key=lambda e: e["date"], reverse=True)
 
-    # Retention sweep: keep the newest MAX_FILE_SNAPSHOTS, delete older files and
-    # drop their manifest entries.
-    pruned = snapshots[MAX_FILE_SNAPSHOTS:]
-    manifest["snapshots"] = snapshots[:MAX_FILE_SNAPSHOTS]
-    for entry in pruned:
-        (snapshots_dir / entry["file"]).unlink(missing_ok=True)
+    # A pin makes the file the globe's data source. Read the current pins before
+    # changing any files, so a failed read cannot be mistaken for an empty set.
+    older = snapshots[MAX_FILE_SNAPSHOTS:]
+    pinned = set()
+    if older:
+        pinned = {
+            row.snapshot_date
+            for row in session.execute(
+                text(
+                    "SELECT snapshot_date FROM source_version_pins WHERE snapshot_date IS NOT NULL"
+                )
+            )
+        }
+    manifest["snapshots"] = snapshots[:MAX_FILE_SNAPSHOTS] + [
+        entry for entry in older if entry["date"] in pinned
+    ]
+    pruned = [entry for entry in older if entry["date"] not in pinned]
 
+    with open(snapshots_dir / snapshot_file, "w", encoding="utf-8") as f:
+        json.dump(snapshot_data, f, separators=(",", ":"))
     with open(manifest_path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2)
+
+    for entry in pruned:
+        (snapshots_dir / entry["file"]).unlink(missing_ok=True)
 
     if pruned:
         logger.info(
@@ -591,7 +605,7 @@ class StaticExporter:
                 LEFT JOIN LATERAL (
                     SELECT filename
                     FROM wiki_images
-                    WHERE site_id = us.id AND is_excluded IS NOT TRUE
+                    WHERE site_id = us.id AND {_VISIBLE_IMAGE}
                     ORDER BY is_hero DESC, is_lead DESC, sort_order{image_tie_break}
                     LIMIT 1
                 ) wi ON true
@@ -807,15 +821,15 @@ class StaticExporter:
 
                     sites[site_id] = site_data
 
-                if sites:
-                    output = {
-                        "region": region_config["name"],
-                        "bounds": bounds,
-                        "sites": sites,
-                        "count": len(sites),
-                    }
-                    save_json(details_dir / f"{region_id}.json", output)
-                    logger.info(f"  {region_config['name']}: {len(sites):,} sites")
+                # Empty regions must replace any prior file containing retired sites.
+                output = {
+                    "region": region_config["name"],
+                    "bounds": bounds,
+                    "sites": sites,
+                    "count": len(sites),
+                }
+                save_json(details_dir / f"{region_id}.json", output)
+                logger.info(f"  {region_config['name']}: {len(sites):,} sites")
 
     def _export_wiki_images(self):
         """Export wiki image index for frontend (site_id → image metadata)."""
@@ -832,7 +846,7 @@ class StaticExporter:
                     commons_page_url, is_hero, is_lead,
                     width, height, sort_order
                 FROM wiki_images
-                WHERE is_excluded IS NOT TRUE
+                WHERE {_VISIBLE_IMAGE}
                   AND NOT EXISTS (
                       SELECT 1 FROM unified_sites us
                       WHERE us.id = wiki_images.site_id AND {_US_RETIRED}
@@ -988,12 +1002,6 @@ class StaticExporter:
             sources = (
                 session.query(LibrarySource).order_by(LibrarySource.citation_count.desc()).all()
             )
-
-            if not sources:
-                logger.info("  No library sources to export")
-                save_json(lib_dir / "index.json", [])
-                save_json(lib_dir / "stats.json", {"total": 0})
-                return
 
             # Group by period
             period_groups: dict[str, list[dict]] = {}

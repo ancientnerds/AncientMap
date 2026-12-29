@@ -40,8 +40,8 @@ def get_api_key(service: str, key_name: str = "api_key") -> str | None:
     Checks config.json first, then environment variables.
 
     Args:
-        service: Service name (mapbox)
-        key_name: Key name within service config (access_token)
+        service: Name in api_keys, for example mapbox or europeana
+        key_name: Key name within the service config
 
     Returns:
         API key string or None
@@ -59,6 +59,7 @@ def get_api_key(service: str, key_name: str = "api_key") -> str | None:
     # Fall back to environment variables
     env_var_map = {
         ("mapbox", "access_token"): "MAPBOX_ACCESS_TOKEN",
+        ("europeana", "api_key"): "EUROPEANA_API_KEY",
     }
 
     env_var = env_var_map.get((service, key_name))
@@ -99,6 +100,14 @@ def get_database_config() -> dict:
 def get_mapbox_token() -> str | None:
     """Get Mapbox access token."""
     return get_api_key("mapbox", "access_token")
+
+
+def get_europeana_api_key() -> str | None:
+    return get_api_key("europeana")
+
+
+def get_sketchfab_api_key() -> str | None:
+    return get_api_key("sketchfab")
 
 
 def print_config_status():

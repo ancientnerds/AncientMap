@@ -17,7 +17,13 @@ from pathlib import Path
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import (
+    BaseIngester,
+    ParsedSite,
+    atomic_write_json,
+    record_identifier,
+    required_records,
+)
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -69,13 +75,12 @@ class NCEIVolcanoesIngester(BaseIngester):
                 response = fetch_with_retry(url, headers=headers, timeout=60)
 
                 if response.status_code != 200:
-                    logger.warning(f"API returned status {response.status_code}")
-                    break
+                    raise ValueError(f"API returned status {response.status_code}")
 
                 data = response.json()
-                items = data.get("items", [])
-                total_pages = data.get("totalPages", 1)
-                total_items = data.get("totalItems", 0)
+                items = required_records(data, "items")
+                total_pages = data["totalPages"]
+                total_items = data.get("totalItems")
 
                 if not items:
                     break
@@ -95,7 +100,7 @@ class NCEIVolcanoesIngester(BaseIngester):
 
             except Exception as e:
                 logger.error(f"Failed to fetch page {page}: {e}")
-                break
+                raise
 
         logger.info(f"Fetched {len(all_eruptions)} eruptions from list. Fetching details...")
 
@@ -177,8 +182,12 @@ class NCEIVolcanoesIngester(BaseIngester):
         if not (-90 <= lat <= 90) or not (-180 <= lon <= 180):
             return None
 
+        record_id = record_identifier(eruption.get("id"))
+        if record_id is None:
+            return None
+
         return {
-            "id": str(eruption.get("id")),
+            "id": record_id,
             "year": eruption.get("year"),
             "month": eruption.get("month"),
             "day": eruption.get("day"),
@@ -207,7 +216,7 @@ class NCEIVolcanoesIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        eruptions = data.get("volcanoes", [])
+        eruptions = required_records(data, "volcanoes")
         logger.info(f"Processing {len(eruptions)} eruptions")
 
         for eruption in eruptions:

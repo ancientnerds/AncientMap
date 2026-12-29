@@ -3,13 +3,17 @@ Backup utilities for AncientMap database operations.
 Automatically creates backups before destructive operations.
 """
 
+import json
 import os
 import subprocess
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from loguru import logger
+
+from pipeline.config import settings
 
 
 @dataclass
@@ -31,6 +35,26 @@ if not BACKUP_DIR.parent.exists():
     DATA_DIR = Path("data")
 
 
+def _run_postgres(tool: str, *args: str, stdout=None) -> None:
+    """Target the loader's database and keep credentials out of the command line."""
+    db = settings.database
+    subprocess.run(
+        [tool, "-U", db.user, "-h", db.host, "-p", str(db.port), "-d", db.db, *args],
+        stdout=stdout,
+        env={**os.environ, "PGPASSWORD": db.password},
+        check=True,
+    )
+
+
+def _read_contributions(path: Path) -> bytes:
+    """Validate the legacy list of submissions and preserve its original bytes."""
+    data = path.read_bytes()
+    submissions = json.loads(data.decode("utf-8"))
+    if not isinstance(submissions, list) or not all(isinstance(s, dict) for s in submissions):
+        raise ValueError(f"Expected a list of contributions in {path}")
+    return data
+
+
 def create_backup(include_db: bool = True, include_contributions: bool = True) -> BackupResult:
     """Create backup of database and/or contributions before destructive ops.
 
@@ -44,51 +68,48 @@ def create_backup(include_db: bool = True, include_contributions: bool = True) -
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 
+    contrib_src = DATA_DIR / "contributions.json"
+    if not include_db and not include_contributions:
+        return BackupResult(False, timestamp, error="No backup component selected")
+    if include_contributions and not contrib_src.exists():
+        if not include_db:
+            return BackupResult(False, timestamp, error="No contributions.json found")
+        logger.info("No contributions.json found (OK if new install)")
+        include_contributions = False
+
+    db_dst = BACKUP_DIR / f"database_{timestamp}.dump"
+    contrib_dst = BACKUP_DIR / f"contributions_{timestamp}.json"
+    if db_dst.exists() or contrib_dst.exists():
+        return BackupResult(False, timestamp, error=f"Backup already exists for {timestamp}")
+
     result = BackupResult(success=True, backup_id=timestamp)
-
-    # Backup contributions.json
-    if include_contributions:
-        contrib_src = DATA_DIR / "contributions.json"
-        if contrib_src.exists():
-            contrib_dst = BACKUP_DIR / f"contributions_{timestamp}.json"
-            contrib_dst.write_text(contrib_src.read_text(encoding="utf-8"), encoding="utf-8")
-            result.contributions_path = contrib_dst
-            logger.info(f"Backed up contributions.json -> {contrib_dst}")
-        else:
-            logger.info("No contributions.json found (OK if new install)")
-
-    # Backup database via pg_dump
-    if include_db:
-        db_dst = BACKUP_DIR / f"database_{timestamp}.dump"
-        try:
-            env = os.environ.copy()
-            env["PGPASSWORD"] = os.environ.get("POSTGRES_PASSWORD", "")
-            with open(db_dst, "wb") as f:
-                subprocess.run(
-                    [
-                        "pg_dump",
-                        "-U",
-                        "ancient_map",
-                        "-h",
-                        "localhost",
-                        "-p",
-                        "5432",
-                        "-Fc",
-                        "ancient_map",
-                    ],
-                    stdout=f,
-                    env=env,
-                    check=True,
-                )
-            result.database_path = db_dst
-            logger.info(f"Backed up database -> {db_dst}")
-        except FileNotFoundError:
-            # pg_dump not available (local development without PostgreSQL)
-            logger.warning("pg_dump not found - skipping database backup (OK for local dev)")
-        except subprocess.CalledProcessError as e:
-            result.success = False
-            result.error = f"pg_dump failed: {e}"
-            logger.error(result.error)
+    operation = "contributions backup"
+    try:
+        # Stage each file on the same volume. Linking a complete file cannot
+        # overwrite an archive that another run created in the meantime.
+        with TemporaryDirectory(dir=BACKUP_DIR) as staging:
+            pending_db = Path(staging) / db_dst.name
+            pending_contrib = Path(staging) / contrib_dst.name
+            if include_contributions:
+                pending_contrib.write_bytes(_read_contributions(contrib_src))
+            if include_db:
+                operation = "pg_dump"
+                with pending_db.open("wb") as f:
+                    _run_postgres("pg_dump", "-Fc", stdout=f)
+                if not pending_db.stat().st_size:
+                    raise OSError("empty archive")
+                db_dst.hardlink_to(pending_db)
+                result.database_path = db_dst
+                logger.info(f"Backed up database -> {db_dst}")
+            if include_contributions:
+                operation = "contributions backup"
+                contrib_dst.hardlink_to(pending_contrib)
+                result.contributions_path = contrib_dst
+                logger.info(f"Backed up contributions.json -> {contrib_dst}")
+    except (OSError, ValueError, subprocess.CalledProcessError) as e:
+        result.success = False
+        result.error = f"{operation} failed: {e}"
+        logger.error(result.error)
 
     return result
 
@@ -130,53 +151,40 @@ def restore_backup(
     Returns:
         True if restore succeeded
     """
-    success = True
+    if not restore_db and not restore_contributions:
+        logger.error("No restore component selected")
+        return False
+    db_src = BACKUP_DIR / f"database_{timestamp}.dump"
+    contrib_src = BACKUP_DIR / f"contributions_{timestamp}.json"
+    if restore_db and (not db_src.is_file() or not db_src.stat().st_size):
+        logger.error(f"Missing or empty database backup for {timestamp}")
+        return False
+    if restore_contributions and not contrib_src.is_file():
+        logger.error(f"No contributions backup found for {timestamp}")
+        return False
 
-    # Restore contributions.json
-    if restore_contributions:
-        contrib_src = BACKUP_DIR / f"contributions_{timestamp}.json"
-        if contrib_src.exists():
-            contrib_dst = DATA_DIR / "contributions.json"
-            DATA_DIR.mkdir(parents=True, exist_ok=True)
-            contrib_dst.write_text(contrib_src.read_text(encoding="utf-8"), encoding="utf-8")
-            logger.info(f"Restored contributions.json from {contrib_src}")
-        else:
-            logger.warning(f"No contributions backup found for {timestamp}")
-
-    # Restore database
+    try:
+        contributions = _read_contributions(contrib_src) if restore_contributions else None
+    except (OSError, ValueError) as e:
+        logger.error(f"Cannot restore contributions: {e}")
+        return False
     if restore_db:
-        db_src = BACKUP_DIR / f"database_{timestamp}.dump"
-        if db_src.exists():
-            try:
-                env = os.environ.copy()
-                env["PGPASSWORD"] = os.environ.get("POSTGRES_PASSWORD", "")
-                subprocess.run(
-                    [
-                        "pg_restore",
-                        "-U",
-                        "ancient_map",
-                        "-h",
-                        "localhost",
-                        "-p",
-                        "5432",
-                        "-d",
-                        "ancient_map",
-                        "-c",
-                        str(db_src),
-                    ],
-                    env=env,
-                    check=True,
-                )
-                logger.info(f"Restored database from {db_src}")
-            except FileNotFoundError:
-                logger.warning("pg_restore not found - skipping database restore")
-            except subprocess.CalledProcessError as e:
-                logger.error(f"Database restore failed: {e}")
-                success = False
-        else:
-            logger.warning(f"No database backup found for {timestamp}")
+        try:
+            _run_postgres("pg_restore", "-c", str(db_src))
+        except (OSError, subprocess.CalledProcessError) as e:
+            logger.error(f"pg_restore failed: {e}")
+            return False
+        logger.info(f"Restored database from {db_src}")
 
-    return success
+    if contributions is not None:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=DATA_DIR) as staging:
+            pending = Path(staging) / "contributions.json"
+            pending.write_bytes(contributions)
+            pending.replace(DATA_DIR / pending.name)
+        logger.info(f"Restored contributions.json from {contrib_src}")
+
+    return True
 
 
 def cleanup_old_backups(keep_count: int = 10):

@@ -35,6 +35,8 @@ from sqlalchemy import text
 from pipeline.commons_urls import commons_page_url_for
 from pipeline.database import get_session
 from pipeline.utils.imagehash import DHASH_MAX_DISTANCE, dhash, hamming
+from pipeline.utils.limits import row_limit
+from pipeline.utils.mediawiki import dereference
 from pipeline.wiki_image_downloader import (
     COMMONS_API_URL,
     _download_client,
@@ -82,25 +84,26 @@ def fetch_batch(titles: list[str]) -> dict[str, dict]:
     resp = _http_client.get(COMMONS_API_URL, params=params)
     resp.raise_for_status()
     data = resp.json()
-    query = data.get("query", {})
-
-    # response title -> queried title, through both rewrite layers
-    back: dict[str, str] = {}
-    for mapping in query.get("normalized", []):
-        back[mapping["to"]] = mapping["from"]
-    for mapping in query.get("redirects", []):
-        source = back.get(mapping["from"], mapping["from"])
-        back[mapping["to"]] = source
+    if "error" in data:
+        raise ValueError(f"Commons imageinfo failed: {data['error']['code']}")
+    query = data["query"]
+    # Several inputs can resolve to the same page. Reversing the mapping loses aliases.
+    rewrites = {
+        entry["from"]: entry["to"]
+        for field in ("normalized", "redirects")
+        for entry in query.get(field, [])
+    }
+    pages = {page["title"]: page for page in query["pages"].values()}
 
     results: dict[str, dict] = {}
-    for page in query.get("pages", {}).values():
-        if "missing" in page:
+    for queried in titles:
+        response_title = dereference(queried, rewrites)
+        page = pages.get(response_title)
+        if not page or "missing" in page:
             continue
         info_list = page.get("imageinfo", [])
         if not info_list:
             continue
-        response_title = page.get("title", "")
-        queried = back.get(response_title, response_title)
         meta = parse_attribution(info_list[0])
         # The canonical (possibly redirected) title makes the better page link.
         meta["commons_page_url"] = commons_page_url_for(response_title)
@@ -109,17 +112,21 @@ def fetch_batch(titles: list[str]) -> dict[str, dict]:
 
 
 def load_candidates(limit: int | None) -> list[tuple[int, str, str]]:
-    """(id, site_id, filename) of every row still missing all attribution fields."""
+    """Uncredited files with a title stem. Renamed heroes require the visual proof below."""
     sql = """
         SELECT id, site_id::text AS site_id, filename FROM wiki_images
         WHERE author IS NULL AND license IS NULL AND commons_page_url IS NULL
+          AND filename <> 'hero.webp'
         ORDER BY id
     """
-    if limit:
-        sql += f" LIMIT {int(limit)}"
+    params = {}
+    if limit is not None:
+        sql += " LIMIT :limit"
+        params["limit"] = row_limit(limit)
     with get_session() as session:
         return [
-            (row.id, row.site_id, row.filename) for row in session.execute(text(sql)).fetchall()
+            (row.id, row.site_id, row.filename)
+            for row in session.execute(text(sql), params).fetchall()
         ]
 
 
@@ -197,6 +204,7 @@ def run(limit: int | None) -> None:
 
     pending = candidates
     total_written = 0
+    deferred = 0
     for ext in EXTENSION_ROUNDS:
         if not pending:
             break
@@ -204,20 +212,22 @@ def run(limit: int | None) -> None:
         unresolved: list[tuple[int, str, str]] = []
         for start in range(0, len(pending), BATCH_SIZE):
             chunk = pending[start : start + BATCH_SIZE]
-            titles = {title_candidates(fn, ext): (rid, sid, fn) for rid, sid, fn in chunk}
+            titles = [title_candidates(fn, ext) for _, _, fn in chunk]
             try:
-                found = fetch_batch(list(titles.keys()))
+                found = fetch_batch(list(dict.fromkeys(titles)))
             except Exception as exc:
                 # One failed request must not lose the resumable run — the
                 # rows stay NULL and the next invocation picks them up.
                 logger.warning(f"batch failed ({exc}); rows deferred")
-                unresolved.extend(chunk)
+                deferred += len(chunk)
                 time.sleep(REQUEST_DELAY * 10)
                 continue
 
             resolved: dict[int, dict] = {}
-            for title, meta in found.items():
-                rid, sid, fn = titles[title]
+            for title, (rid, sid, fn) in zip(titles, chunk, strict=True):
+                if title not in found:
+                    continue
+                meta = found[title]
                 local_path = HERO_DIR / sid.replace("-", "")[:8] / fn
                 if ratio_matches(local_path, meta.get("width"), meta.get("height")):
                     resolved[rid] = meta
@@ -237,7 +247,7 @@ def run(limit: int | None) -> None:
 
     logger.info("=" * 60)
     logger.info(f"Attribution written: {total_written}")
-    logger.info(f"Unresolvable (deleted/renamed beyond redirect): {len(pending)}")
+    logger.info(f"Unresolved: {len(pending)}. Deferred after request failure: {deferred}")
     if pending:
         sample = ", ".join(fn for _, _, fn in pending[:5])
         logger.info(f"  examples: {sample}")
@@ -320,8 +330,8 @@ def backfill_heroes(limit: int | None) -> None:
     import io
 
     rows = _hero_rows()
-    if limit:
-        rows = rows[:limit]
+    if limit is not None:
+        rows = rows[: row_limit(limit)]
     logger.info(f"{len(rows)} hero rows without attribution")
 
     written = no_article = no_local = unproven = 0

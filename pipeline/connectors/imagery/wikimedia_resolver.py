@@ -14,18 +14,15 @@ After getting QID: fetch wbgetentities claims -> extract P373, P18, P10.
 """
 
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 
 import httpx
 from loguru import logger
 
-from pipeline.connectors.cache import MemoryCache
-
-# User-Agent per Wikimedia policy
-_HEADERS = {
-    "User-Agent": "AncientNerdsMap/1.0 (https://ancientnerds.com; contact@ancientnerds.com)",
-    "Accept": "application/json",
-}
+from pipeline.connectors.cache import MemoryCache, make_cache_key
+from pipeline.connectors.protocols.mediawiki import MEDIAWIKI_HEADERS, mediawiki_payload
+from pipeline.connectors.types import ContentItem
 
 _WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
 _WIKIDATA_API = "https://www.wikidata.org/w/api.php"
@@ -49,6 +46,27 @@ class ResolvedEntity:
 # Module-level cache shared between WikidataConnector and WikimediaConnector
 _cache = MemoryCache(max_size=500)
 _CACHE_TTL = 3600  # 1 hour
+
+
+async def collect_media(
+    *lookups: Callable[[], Awaitable[ContentItem | list[ContentItem] | None]],
+) -> list[ContentItem]:
+    """Keep independent Commons hits, surfacing failures when no lookup delivered an item."""
+    items = []
+    failure = None
+    for lookup in lookups:
+        try:
+            result = await lookup()
+        except Exception as exc:
+            failure = exc
+            continue
+        if isinstance(result, list):
+            items.extend(result)
+        elif result is not None:
+            items.append(result)
+    if failure is not None and not items:
+        raise failure
+    return items
 
 
 def extract_qid_from_url(url: str) -> str | None:
@@ -91,7 +109,10 @@ class WikimediaResolver:
 
         Returns cached result if available.
         """
-        cache_key = f"wm_resolve:{site_name}"
+        # An entity's identity and from_url confidence both depend on the source.
+        cache_key = make_cache_key(
+            "wikimedia", "resolve", {"site_name": site_name, "source_url": source_url}
+        )
         cached = _cache.get(cache_key)
         if cached is not None:
             logger.debug(f"WikimediaResolver cache hit for '{site_name}'")
@@ -178,16 +199,9 @@ class WikimediaResolver:
             "namespace": "0",
             "format": "json",
         }
-        try:
-            resp = await self.http_client.get(_WIKIPEDIA_API, params=params, headers=_HEADERS)
-            if resp.status_code != 200:
-                return None
-            data = resp.json()
-            titles = data[1] if len(data) > 1 else []
-            return titles[0] if titles else None
-        except Exception as e:
-            logger.debug(f"WikimediaResolver opensearch failed for '{site_name}': {e}")
-            return None
+        resp = await self.http_client.get(_WIKIPEDIA_API, params=params, headers=MEDIAWIKI_HEADERS)
+        titles = mediawiki_payload(resp)[1]
+        return titles[0] if titles else None
 
     async def _resolve_qid(self, article_title: str) -> str | None:
         """Resolve Wikipedia article title to Wikidata QID via pageprops."""
@@ -198,16 +212,10 @@ class WikimediaResolver:
             "ppprop": "wikibase_item",
             "format": "json",
         }
-        try:
-            resp = await self.http_client.get(_WIKIPEDIA_API, params=params, headers=_HEADERS)
-            if resp.status_code != 200:
-                return None
-            pages = resp.json().get("query", {}).get("pages", {})
-            page: dict = next(iter(pages.values()), {})
-            return page.get("pageprops", {}).get("wikibase_item")
-        except Exception as e:
-            logger.debug(f"WikimediaResolver QID lookup failed for '{article_title}': {e}")
-            return None
+        resp = await self.http_client.get(_WIKIPEDIA_API, params=params, headers=MEDIAWIKI_HEADERS)
+        pages = mediawiki_payload(resp)["query"]["pages"]
+        page: dict = next(iter(pages.values()), {})
+        return page.get("pageprops", {}).get("wikibase_item")
 
     async def _fetch_claims(self, qid: str) -> dict | None:
         """Fetch entity claims from Wikidata."""
@@ -217,15 +225,11 @@ class WikimediaResolver:
             "props": "claims",
             "format": "json",
         }
-        try:
-            resp = await self.http_client.get(_WIKIDATA_API, params=params, headers=_HEADERS)
-            if resp.status_code != 200:
-                return None
-            entity = resp.json().get("entities", {}).get(qid, {})
-            return entity.get("claims", {})
-        except Exception as e:
-            logger.debug(f"WikimediaResolver entity fetch failed for {qid}: {e}")
+        resp = await self.http_client.get(_WIKIDATA_API, params=params, headers=MEDIAWIKI_HEADERS)
+        entity = mediawiki_payload(resp)["entities"][qid]
+        if "missing" in entity:
             return None
+        return entity["claims"]
 
 
 # =========================================================================

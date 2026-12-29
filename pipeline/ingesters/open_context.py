@@ -18,7 +18,7 @@ from typing import Any
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
 from pipeline.utils.http import RateLimitError, fetch_with_retry
 
 
@@ -107,15 +107,15 @@ class OpenContextIngester(BaseIngester):
                 continue
             except Exception as e:
                 logger.error(f"Error fetching page at start={start}: {e}")
-                break
+                raise
 
             # Get total count on first request
             if total_count is None:
-                total_count = data.get("totalResults", 0)
+                total_count = data["totalResults"]
                 logger.info(f"Total records available: {total_count:,}")
 
             # Extract features from GeoJSON
-            features = data.get("features", [])
+            features = required_records(data, "features")
             if not features:
                 logger.info("No more features, stopping pagination")
                 break
@@ -172,7 +172,7 @@ class OpenContextIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        features = data.get("features", [])
+        features = required_records(data, "features")
         logger.info(f"Processing {len(features):,} features")
 
         for feature in features:

@@ -18,7 +18,7 @@ from pathlib import Path
 import httpx
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
 
 
 class ToposTextIngester(BaseIngester):
@@ -75,7 +75,7 @@ class ToposTextIngester(BaseIngester):
             geojson = response.json()
 
         # Extract features
-        features = geojson.get("features", [])
+        features = required_records(geojson, "features")
         logger.info(f"Downloaded {len(features):,} places")
 
         # Convert to our format
@@ -126,7 +126,7 @@ class ToposTextIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        places = data.get("places", [])
+        places = required_records(data, "places")
         logger.info(f"Processing {len(places):,} places")
 
         for place in places:
@@ -149,8 +149,12 @@ class ToposTextIngester(BaseIngester):
             return None
 
         # Get coordinates
-        lat = place.get("lat") or place.get("latitude")
-        lon = place.get("lon") or place.get("longitude")
+        lat = place.get("lat")
+        lon = place.get("lon")
+        if lat in (None, ""):
+            lat = place.get("latitude")
+        if lon in (None, ""):
+            lon = place.get("longitude")
 
         # Try geometry object
         if lat is None or lon is None:

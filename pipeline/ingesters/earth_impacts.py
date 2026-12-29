@@ -14,7 +14,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -40,8 +40,9 @@ class EarthImpactsIngester(BaseIngester):
         response = fetch_with_retry(self.GEOJSON_URL, timeout=30)
         data = response.json()
 
+        features = required_records(data, "features")
         atomic_write_json(dest_path, data)
-        logger.info(f"Saved {len(data.get('features', []))} impact craters to {dest_path}")
+        logger.info(f"Saved {len(features)} impact craters to {dest_path}")
         return dest_path
 
     def parse(self, raw_data_path: Path) -> Iterator[ParsedSite]:
@@ -51,7 +52,7 @@ class EarthImpactsIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        features = data.get("features", [])
+        features = required_records(data, "features")
         logger.info(f"Processing {len(features)} impact craters")
 
         for i, feature in enumerate(features):

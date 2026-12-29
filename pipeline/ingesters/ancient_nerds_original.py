@@ -14,7 +14,7 @@ from typing import Any
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_bytes
+from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_bytes, required_records
 from pipeline.normalizers.dates import parse_year
 from pipeline.utils.http import fetch_with_retry
 
@@ -88,6 +88,7 @@ class AncientNerdsOriginalIngester(BaseIngester):
         }
 
         response = fetch_with_retry(self.GEOJSON_URL, headers=headers)
+        required_records(response.json(), "features")
         atomic_write_bytes(dest_path, response.content)
 
         logger.info(f"Downloaded Ancient Nerds original data to {dest_path}")
@@ -105,7 +106,7 @@ class AncientNerdsOriginalIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        features = data.get("features", [])
+        features = required_records(data, "features")
         logger.info(f"Processing {len(features)} Ancient Nerds original sites")
 
         for idx, feature in enumerate(features):

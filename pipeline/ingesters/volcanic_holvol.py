@@ -19,6 +19,7 @@ from pathlib import Path
 
 from loguru import logger
 
+from pipeline.ingesters._numbers import parse_integer_measurement, parse_measurement
 from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
 from pipeline.utils.http import fetch_with_retry
 
@@ -314,22 +315,10 @@ class HolVolIngester(BaseIngester):
         }
 
     def _parse_float(self, value) -> float | None:
-        """Parse a float value."""
-        if value is None or value == "":
-            return None
-        try:
-            return float(value)
-        except (ValueError, TypeError):
-            return None
+        return parse_measurement(value)
 
     def _parse_int(self, value) -> int | None:
-        """Parse an integer value."""
-        if value is None or value == "":
-            return None
-        try:
-            return int(float(value))
-        except (ValueError, TypeError):
-            return None
+        return parse_integer_measurement(value)
 
     def parse(self, raw_data_path: Path) -> Iterator[ParsedSite]:
         """Parse HolVol data into ParsedSite objects."""

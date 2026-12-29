@@ -311,6 +311,11 @@ def human_ids(sessions: list[Session]) -> list[str]:
     return [str(s.id) for s in sessions if s.human]
 
 
+def _scroll_depth(data: dict[str, Any]) -> int:
+    """Every scroll event carries the depth crossed, including the first one."""
+    return int(float(data["depth"]))
+
+
 def sessions_from_rows(
     rows: list[dict[str, Any]], marks: dict[str, str] | None = None
 ) -> list[Session]:
@@ -362,7 +367,7 @@ def sessions_from_rows(
             if name in LANDING_OPEN_EVENTS and data.get("method") == AUTO_OPEN_METHOD:
                 s.auto_opens += 1
             if name == "scroll_depth":
-                s.depth = max(s.depth, int(float(data.get("depth", 0) or 0)))
+                s.depth = max(s.depth, _scroll_depth(data))
             if name in JOURNEY_EVENTS:
                 s.steps.append(name)
     for i in cluster_ids(rows):
@@ -644,10 +649,11 @@ def problems(
     # The term, not just the count: "atlantis finds nothing" is a content
     # decision, "12 searches found nothing" is only a number. The per-term rows
     # come from SQL_CONTENT; without them the session counter is all we have.
-    dead_terms = [r for r in (searches or []) if not (r.get("results") or 0) and r.get("label")]
+    # SQL_CONTENT returns NULL when the tracker sent no result count.
+    dead_terms = [r for r in (searches or []) if r["results"] == 0 and r.get("label")]
     if dead_terms:
-        for row in sorted(dead_terms, key=lambda r: int(r["n"] or 0), reverse=True):
-            n = int(row["n"] or 0)
+        for row in sorted(dead_terms, key=lambda r: r["n"], reverse=True):
+            n = row["n"]
             found.append(
                 {
                     "kind": "empty_search",
@@ -1294,7 +1300,7 @@ def reading_funnel(rows: list[dict[str, Any]]) -> dict[str, Any]:
         data = r["data"]
         page = data["page"]
         readers.add(r["session_id"])
-        depth = int(float(data["depth"]))
+        depth = _scroll_depth(data)
         for step in SCROLL_STEPS:
             if depth >= step:
                 reached[page][step].add(r["session_id"])

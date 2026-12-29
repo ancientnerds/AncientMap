@@ -18,6 +18,7 @@ from pathlib import Path
 
 from loguru import logger
 
+from pipeline.ingesters._numbers import parse_float
 from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
 from pipeline.utils.http import download_file
 
@@ -386,14 +387,7 @@ class OXREPShipwrecksIngester(BaseIngester):
             return None
 
     def _parse_float(self, value) -> float | None:
-        """Parse a float value."""
-        if value is None:
-            return None
-
-        try:
-            return float(value)
-        except (ValueError, TypeError):
-            return None
+        return parse_float(value)
 
     def _parse_date_range(self, date_str: str) -> tuple:
         """Parse a date range string like '200-100 BCE' or '1st c. CE'."""

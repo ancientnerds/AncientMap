@@ -17,7 +17,8 @@ from pathlib import Path
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters._numbers import parse_integer_measurement, parse_measurement
+from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -66,13 +67,15 @@ class NCEITsunamiObservationsIngester(BaseIngester):
             if response.status_code == 200:
                 data = response.json()
 
-                # API returns {"items": [...]} or direct array
-                if isinstance(data, dict):
-                    observations = data.get(
-                        "items", data.get("runups", data.get("observations", []))
-                    )
-                else:
+                if isinstance(data, list):
                     observations = data
+                else:
+                    for field in ("items", "runups", "observations"):
+                        if field in data:
+                            observations = required_records(data, field)
+                            break
+                    else:
+                        raise ValueError("Missing NCEI tsunami observations")
 
                 logger.info(f"Received {len(observations)} observations from API")
 
@@ -82,10 +85,11 @@ class NCEITsunamiObservationsIngester(BaseIngester):
                         all_observations.append(parsed)
 
             else:
-                logger.warning(f"API returned status {response.status_code}")
+                raise ValueError(f"API returned status {response.status_code}")
 
         except Exception as e:
             logger.error(f"Failed to fetch NCEI tsunami observations: {e}")
+            raise
 
         logger.info(f"Total observations: {len(all_observations):,}")
         self.report_progress(
@@ -180,22 +184,10 @@ class NCEITsunamiObservationsIngester(BaseIngester):
         }
 
     def _parse_float(self, value) -> float | None:
-        """Parse a float value."""
-        if value is None or value == "":
-            return None
-        try:
-            return float(value)
-        except (ValueError, TypeError):
-            return None
+        return parse_measurement(value)
 
     def _parse_int(self, value) -> int | None:
-        """Parse an integer value."""
-        if value is None or value == "":
-            return None
-        try:
-            return int(float(value))
-        except (ValueError, TypeError):
-            return None
+        return parse_integer_measurement(value)
 
     def parse(self, raw_data_path: Path) -> Iterator[ParsedSite]:
         """Parse NCEI tsunami observation data into ParsedSite objects."""
@@ -204,7 +196,7 @@ class NCEITsunamiObservationsIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        observations = data.get("observations", [])
+        observations = required_records(data, "observations")
         logger.info(f"Processing {len(observations)} observations")
 
         for obs in observations:

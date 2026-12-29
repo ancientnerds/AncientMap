@@ -19,7 +19,13 @@ from typing import Any
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import (
+    BaseIngester,
+    ParsedSite,
+    atomic_write_json,
+    record_identifier,
+    required_records,
+)
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -92,7 +98,7 @@ class CofleinWalesIngester(BaseIngester):
             response = fetch_with_retry(self.WFS_URL, params=params, timeout=120)
             data = response.json()
 
-            features = data.get("features", [])
+            features = required_records(data, "features")
             all_features.extend(features)
 
             logger.info(
@@ -135,7 +141,7 @@ class CofleinWalesIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        features = data.get("features", [])
+        features = required_records(data, "features")
         logger.info(f"Processing {len(features):,} features")
 
         seen_nprns: set[str] = set()
@@ -178,7 +184,7 @@ class CofleinWalesIngester(BaseIngester):
             return None
 
         # NPRN is the unique identifier
-        nprn = str(properties.get("nprn", ""))
+        nprn = record_identifier(properties.get("nprn"))
         if not nprn:
             return None
 

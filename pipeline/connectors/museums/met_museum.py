@@ -130,7 +130,7 @@ class MetMuseumConnector(BaseConnector):
 
         except Exception as e:
             logger.error(f"Met search error: {e}")
-            return []
+            raise
 
     async def get_item(self, item_id: str) -> ContentItem | None:
         """Get a specific artwork by its object ID."""

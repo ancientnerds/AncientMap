@@ -7,6 +7,7 @@ import pytest
 from fastapi import HTTPException, Response
 
 from api.routes import proposals, radar
+from api.services.radar_feed import PUBLIC_RADAR
 
 
 def test_rollback_switch_is_visible_to_pollers_and_preserves_audit_data(monkeypatch):
@@ -38,7 +39,7 @@ def test_zero_and_unknown_are_distinct_and_repeat_is_idempotent():
 
 
 def test_no_public_rejections_or_disputed_coordinates():
-    assert "uc.enrichment_status IN ('enriched', 'promoted')" in radar._PUBLIC_RADAR
+    assert "uc.enrichment_status IN ('enriched', 'promoted')" in PUBLIC_RADAR
     assert radar.public_position(
         {"lat": 42, "lon": 10, "location_hold": True, "country": "Italy"}
     ) == (
@@ -53,6 +54,7 @@ def test_no_public_rejections_or_disputed_coordinates():
         radar.get_radar_item("00000000-0000-0000-0000-000000000001", Response(), db, None)
     assert error.value.status_code == 404
     assert str(db.execute.call_args_list[0].args[0]) == "SET LOCAL jit = off"
+    assert PUBLIC_RADAR in str(db.execute.call_args_list[1].args[0])
     assert db.execute.call_args_list[1].args[1]["min_mentions"] == 0
 
 

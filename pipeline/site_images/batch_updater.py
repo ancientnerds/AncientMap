@@ -243,7 +243,7 @@ def run_commons_search(session: Session, limit: int = None) -> int:
 
     logger.info("Running Commons search fallback...")
     stats = run_wikimedia_fallback(
-        limit=limit or 10000,
+        limit=limit,
         commons_only=True,
         stats_only=False,
     )
@@ -401,7 +401,7 @@ def main():
         test_single_site(args.test)
         return
 
-    if args.sample:
+    if args.sample is not None:
         with get_session() as session:
             samples = get_sample_sites(session, args.sample)
             print("\nSample sites without images:")

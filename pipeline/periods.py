@@ -742,16 +742,9 @@ _ARTICLES = frozenset({"a", "an", "the"})
 #: "5th c.", "early 19th century". The number is digits - a Roman-numeral century is the year
 #: checker's own reading (`answers.ordinal_forms`), not a range of a period. The half is read
 #: first: "early 19th century" holds a plain "19th century" inside it.
-_CENTURY = re.compile(
-    r"\b(?P<half>early|late)\s+(?P<number>\d{1,4})(?:st|nd|rd|th|e)?\s+"
-    r"(?P<unit>century|centuries|c|cent)\b",
-    re.IGNORECASE,
-)
-_CENTURY_PLAIN = re.compile(
-    r"\b(?P<number>\d{1,4})(?:st|nd|rd|th|e)?\s+"
-    r"(?P<unit>century|centuries|c|cent)\b",
-    re.IGNORECASE,
-)
+_CENTURY_NUMBER = r"(?P<number>\d{1,4})(?:st|nd|rd|th|e)?\s+(?:century|centuries|c|cent)\b"
+_CENTURY = re.compile(r"\b(?P<half>early|late)\s+" + _CENTURY_NUMBER)
+_CENTURY_PLAIN = re.compile(r"\b" + _CENTURY_NUMBER)
 #: The word a century may follow. Any other word qualifies the century in a way this does not read
 #: ("middle 19th century", "mid-Victorian 19th century") - an unread qualifier is refused, not
 #: dropped: the whole century is not the range the source gave.
@@ -828,7 +821,7 @@ def fold_name(name: str) -> str:
 def _key_of(name: str) -> str | None:
     """The key `name` is read under, or None when this vocabulary does not know it. The folded name
     as it is, the same name with " period" appended, the same name with a trailing " period" removed:
-    four keys carry that word ("romano british period", "migration period", "hellenistic period",
+    some keys carry that word ("romano british period", "migration period", "hellenistic period",
     "mesoamerican preclassic period") and an agent that sends the bare word names an era the table
     holds, so it is read rather than refused and the era keeps one key. " period" is the only word
     read this way - "age" and "era" are not dropped, because "iron" and "late" are names of their
@@ -1107,6 +1100,7 @@ def century_range(text: str) -> tuple[int, int] | None:
     ("nineteenth century"), a bare number and a half the table does not read ("middle 19th
     century") - a range this cannot read is not one it may round.
     """
+    text = text.lower()
     found = _CENTURY.search(text) or _CENTURY_PLAIN.search(text)
     if found is None:
         return None

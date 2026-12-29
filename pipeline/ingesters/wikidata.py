@@ -19,7 +19,7 @@ from typing import Any
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -157,7 +157,7 @@ class WikidataIngester(BaseIngester):
                     results = self._execute_sparql(query)
                 except Exception as e:
                     logger.error(f"Error fetching {type_name} at offset {offset}: {e}")
-                    break
+                    raise
 
                 if not results:
                     break
@@ -223,7 +223,7 @@ class WikidataIngester(BaseIngester):
         )
 
         data = response.json()
-        return data.get("results", {}).get("bindings", [])
+        return required_records(data["results"], "bindings")
 
     def parse(self, raw_data_path: Path) -> Iterator[ParsedSite]:
         """
@@ -237,7 +237,7 @@ class WikidataIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        results = data.get("results", [])
+        results = required_records(data, "results")
         logger.info(f"Processing {len(results):,} results")
 
         # Deduplicate by item ID (same item may appear with different types)

@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -112,7 +113,17 @@ def sync(
     width: int = THUMB_WIDTH,
 ) -> SyncResult:
     """Bring the `width` px tree at thumb_dir in line with the wiki tree (module docstring)."""
-    images = sorted(p for p in wiki_dir.rglob("*") if p.is_file() and p.suffix.lower() == ".webp")
+
+    def scan_failed(error: OSError) -> None:
+        # A partial scan must never authorise deletion of the missing subtree's copies.
+        raise error
+
+    images = sorted(
+        Path(root) / name
+        for root, _, files in os.walk(wiki_dir, onerror=scan_failed)
+        for name in files
+        if name.lower().endswith(".webp")
+    )
     todo: list[tuple[str, str, int]] = []
     unchanged = 0
     for image in images:

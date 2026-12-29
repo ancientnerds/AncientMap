@@ -147,7 +147,7 @@ class OpenAlexConnector(BaseConnector):
 
         except Exception as e:
             logger.error(f"OpenAlex search failed: {e}")
-            return []
+            raise
 
     async def get_item(self, item_id: str) -> ContentItem | None:
         """

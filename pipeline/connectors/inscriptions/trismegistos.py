@@ -37,6 +37,9 @@ class TrismegistosConnector(BaseConnector):
     license = "CC-BY-SA 4.0"
     attribution = "Trismegistos (KU Leuven)"
 
+    available = False
+    unavailable_reason = "Trismegistos catalog search is not implemented"
+
     def __init__(self, api_key: str | None = None, **kwargs):
         super().__init__(api_key=api_key, **kwargs)
         self.rest = RestProtocol(base_url=self.base_url, rate_limit=self.rate_limit)

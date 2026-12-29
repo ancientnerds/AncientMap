@@ -8,7 +8,6 @@ Provides a base class for REST API communication with:
 - Error handling and response parsing
 """
 
-import asyncio
 from typing import Any
 from urllib.parse import urlencode
 
@@ -21,8 +20,10 @@ from tenacity import (
     wait_exponential,
 )
 
+from pipeline.connectors._http import HttpProtocol
 
-class RestProtocol:
+
+class RestProtocol(HttpProtocol):
     """
     REST API protocol handler.
 
@@ -57,53 +58,7 @@ class RestProtocol:
             "User-Agent": "AncientNerdsMap/1.0 (https://ancientnerds.com)",
             **(headers or {}),
         }
-        self.timeout = timeout
-        self.rate_limit = rate_limit
-
-        self._http_client = http_client
-        self._owns_client = http_client is None
-        self._last_request_time: float | None = None
-        self._request_lock = asyncio.Lock()
-
-    async def __aenter__(self):
-        """Async context manager entry."""
-        if self._owns_client and self._http_client is None:
-            self._http_client = httpx.AsyncClient(
-                timeout=self.timeout,
-                follow_redirects=True,
-            )
-        return self
-
-    async def __aexit__(self, exc_type, exc_val, exc_tb):
-        """Async context manager exit."""
-        if self._owns_client and self._http_client:
-            await self._http_client.aclose()
-            self._http_client = None
-
-    @property
-    def client(self) -> httpx.AsyncClient:
-        """Get or create HTTP client."""
-        if self._http_client is None:
-            self._http_client = httpx.AsyncClient(
-                timeout=self.timeout,
-                follow_redirects=True,
-            )
-            self._owns_client = True
-        return self._http_client
-
-    async def _rate_limit(self) -> None:
-        """Enforce rate limiting between requests."""
-        if self.rate_limit <= 0:
-            return
-
-        async with self._request_lock:
-            if self._last_request_time is not None:
-                elapsed = asyncio.get_event_loop().time() - self._last_request_time
-                min_interval = 1.0 / self.rate_limit
-                if elapsed < min_interval:
-                    await asyncio.sleep(min_interval - elapsed)
-
-            self._last_request_time = asyncio.get_event_loop().time()
+        super().__init__(timeout, rate_limit, http_client)
 
     def build_url(self, path: str, params: dict[str, Any] | None = None) -> str:
         """
@@ -129,6 +84,21 @@ class RestProtocol:
                 url = f"{url}?{query}"
 
         return url
+
+    def _request_url(self, method: str, path: str, params: dict | None = None) -> str:
+        url = self.build_url(path, params)
+        logger.debug(f"{method} {url.partition('?')[0]}")
+        return url
+
+    @staticmethod
+    def _raise_for_status(response: httpx.Response) -> None:
+        # httpx includes the whole URL in its message. Some services put API keys in it.
+        if not response.is_success:
+            raise httpx.HTTPStatusError(
+                f"HTTP {response.status_code} for {response.request.method} request",
+                request=response.request,
+                response=response,
+            )
 
     @retry(
         stop=stop_after_attempt(3),
@@ -158,13 +128,11 @@ class RestProtocol:
         """
         await self._rate_limit()
 
-        url = self.build_url(path, params)
+        url = self._request_url("GET", path, params)
         request_headers = {**self.default_headers, **(headers or {})}
 
-        logger.debug(f"GET {url}")
-
         response = await self.client.get(url, headers=request_headers)
-        response.raise_for_status()
+        self._raise_for_status(response)
 
         return response.json()
 
@@ -194,10 +162,8 @@ class RestProtocol:
         """
         await self._rate_limit()
 
-        url = self.build_url(path)
+        url = self._request_url("POST", path)
         request_headers = {**self.default_headers, **(headers or {})}
-
-        logger.debug(f"POST {url}")
 
         response = await self.client.post(
             url,
@@ -205,7 +171,7 @@ class RestProtocol:
             json=json_data,
             headers=request_headers,
         )
-        response.raise_for_status()
+        self._raise_for_status(response)
 
         return response.json()
 
@@ -222,13 +188,11 @@ class RestProtocol:
         """
         await self._rate_limit()
 
-        url = self.build_url(path, params)
+        url = self._request_url("GET (raw)", path, params)
         request_headers = {**self.default_headers, **(headers or {})}
 
-        logger.debug(f"GET (raw) {url}")
-
         response = await self.client.get(url, headers=request_headers)
-        response.raise_for_status()
+        self._raise_for_status(response)
 
         return response
 

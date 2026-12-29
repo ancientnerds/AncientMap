@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from pipeline.database import UnifiedSite, get_session
 from pipeline.utils import parse_wkt_point as _parse_wkt_point
 from pipeline.utils.http import RateLimitError, fetch_with_retry
+from pipeline.utils.limits import DEFAULT_IMAGE_SITE_LIMIT, row_limit
 
 # =============================================================================
 # Configuration
@@ -49,6 +50,7 @@ WIKIPEDIA_DELAY = 0.2  # Wikipedia allows ~5 req/s
 # Batch sizes
 WIKIDATA_BATCH_SIZE = 5000  # SPARQL results per query
 DB_UPDATE_BATCH_SIZE = 500  # Database updates per commit
+MAX_COMMONS_SEARCHES = 10_000
 
 # Coordinate matching threshold (degrees, ~5km)
 COORD_THRESHOLD = 0.05
@@ -531,24 +533,14 @@ def get_sites_without_images(
     session: Session, limit: int = None, source_id: str = None
 ) -> list[tuple]:
     """Get sites that don't have thumbnail_url set."""
-    if source_id:
-        query = text("""
-            SELECT id, name, lat, lon
-            FROM unified_sites
-            WHERE thumbnail_url IS NULL AND source_id = :source_id
-            ORDER BY name
-            LIMIT :limit
-        """)
-        result = session.execute(query, {"limit": limit or 1000000, "source_id": source_id})
-    else:
-        query = text("""
-            SELECT id, name, lat, lon
-            FROM unified_sites
-            WHERE thumbnail_url IS NULL
-            ORDER BY name
-            LIMIT :limit
-        """)
-        result = session.execute(query, {"limit": limit or 1000000})
+    query = "SELECT id, name, lat, lon FROM unified_sites WHERE thumbnail_url IS NULL"
+    params: dict[str, int | str | None] = {"limit": row_limit(limit, DEFAULT_IMAGE_SITE_LIMIT)}
+    if source_id is not None:
+        query += " AND source_id = :source_id"
+        params["source_id"] = source_id
+    # Keep tied names in the same order across all three fallback phases.
+    query += " ORDER BY name, id LIMIT :limit"
+    result = session.execute(text(query), params)
     return list(result.fetchall())
 
 
@@ -556,6 +548,9 @@ def match_wikidata_to_sites(
     session: Session,
     wikidata_results: list[WikidataResult],
     coord_threshold: float = COORD_THRESHOLD,
+    *,
+    limit: int | None = None,
+    source_id: str | None = None,
 ) -> list[SiteMatch]:
     """
     Match Wikidata results to existing sites by coordinates.
@@ -576,7 +571,7 @@ def match_wikidata_to_sites(
     logger.info(f"Built index with {len(wikidata_by_cell)} cells")
 
     # Get all sites without images
-    sites = get_sites_without_images(session, limit=None)
+    sites = get_sites_without_images(session, limit=limit, source_id=source_id)
     logger.info(f"Matching against {len(sites)} sites without images...")
 
     matched_count = 0
@@ -645,14 +640,15 @@ def update_site_thumbnails(session: Session, matches: list[SiteMatch]) -> int:
 
 def search_commons_fallback(
     session: Session,
-    limit: int = 10000,
+    limit: int = MAX_COMMONS_SEARCHES,
+    source_id: str | None = None,
 ) -> int:
     """
     Search Commons for images of sites that don't have one yet.
 
     This is slower than Wikidata matching but can find additional images.
     """
-    sites = get_sites_without_images(session, limit=limit)
+    sites = get_sites_without_images(session, limit=limit, source_id=source_id)
     logger.info(f"Searching Commons for {len(sites)} sites...")
 
     updated = 0
@@ -779,10 +775,14 @@ def run_wikimedia_fallback(
         stats = get_image_stats(session)
         print_stats(stats)
 
-        if stats_only:
+        if stats_only or row_limit(limit) == 0:
             return stats
 
         total_updated = 0
+
+        def remaining() -> int | None:
+            # Each later query skips the sites that earlier phases filled.
+            return None if limit is None else limit - total_updated
 
         # Phase 1: Wikipedia opensearch + batch pageimages (best for named sites)
         if wikipedia_only or not (wikidata_only or commons_only):
@@ -796,22 +796,27 @@ def run_wikimedia_fallback(
                 return stats
 
         # Phase 2: Wikidata SPARQL matching
-        if not (commons_only or wikipedia_only):
+        if not (commons_only or wikipedia_only) and remaining() != 0:
             logger.info("Phase 2: Wikidata SPARQL matching...")
-            wikidata_results = list(fetch_wikidata_images(limit=limit or 100000))
+            wikidata_results = list(fetch_wikidata_images(limit=row_limit(limit, 100_000)))
 
             if wikidata_results:
-                matches = match_wikidata_to_sites(session, wikidata_results)
+                matches = match_wikidata_to_sites(
+                    session, wikidata_results, limit=remaining(), source_id=source_id
+                )
                 if matches:
                     updated = update_site_thumbnails(session, matches)
                     total_updated += updated
                     logger.info(f"Wikidata: Updated {updated} sites")
 
         # Phase 3: Commons search fallback
-        if not (wikidata_only or wikipedia_only):
+        if not (wikidata_only or wikipedia_only) and remaining() != 0:
             logger.info("Phase 3: Commons search fallback...")
-            commons_limit = min(limit or 10000, 10000)  # Cap Commons searches
-            updated = search_commons_fallback(session, limit=commons_limit)
+            budget = remaining()
+            commons_limit = (
+                MAX_COMMONS_SEARCHES if budget is None else min(budget, MAX_COMMONS_SEARCHES)
+            )
+            updated = search_commons_fallback(session, limit=commons_limit, source_id=source_id)
             total_updated += updated
 
         # Print final stats

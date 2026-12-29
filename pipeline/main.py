@@ -324,6 +324,8 @@ def ingest(source: str, skip_fetch: bool, batch_size: int, verify_first: bool, w
         for r in problem_sources:
             console.print(f"  python -m pipeline.main ingest {r.source_id}")
         console.print()
+        if any(not result.success for result in problem_sources):
+            raise SystemExit(1)
 
 
 @cli.command()
@@ -448,6 +450,7 @@ def backup_create(db: bool, contributions: bool):
             console.print(f"  Contributions: {result.contributions_path}")
     else:
         console.print(f"[red]Backup failed: {result.error}[/red]")
+        raise SystemExit(1)
 
 
 @backup.command("list")
@@ -489,6 +492,7 @@ def backup_restore(timestamp: str, db: bool, contributions: bool):
         console.print(f"[green]Restore complete from backup: {timestamp}[/green]")
     else:
         console.print("[red]Restore failed[/red]")
+        raise SystemExit(1)
 
 
 def _run_verify(

@@ -156,7 +156,7 @@ class ArXivConnector(BaseConnector):
 
         except Exception as e:
             logger.error(f"arXiv search failed: {e}")
-            return []
+            raise
 
     async def get_item(self, item_id: str) -> ContentItem | None:
         """

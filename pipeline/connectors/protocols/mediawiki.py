@@ -7,15 +7,61 @@ Provides access to MediaWiki-based sites including:
 - Wikidata (structured data)
 """
 
-import asyncio
 import re
 from typing import Any
 
 import httpx
 from loguru import logger
 
+from pipeline.connectors._http import HttpProtocol
 
-class MediaWikiProtocol:
+MEDIAWIKI_HEADERS = {
+    "User-Agent": "AncientNerdsMap/1.0 (https://ancientnerds.com; contact@ancientnerds.com)",
+    "Accept": "application/json",
+}
+
+
+def mediawiki_payload(response: httpx.Response) -> Any:
+    """MediaWiki can report an API error even when the HTTP request succeeded."""
+    response.raise_for_status()
+    payload = response.json()
+    if isinstance(payload, dict) and "error" in payload:
+        raise ValueError(f"MediaWiki API error: {payload['error']['code']}")
+    return payload
+
+
+def pick_best_webm(derivatives: list[dict[str, Any]]) -> str | None:
+    """Pick the best .webm transcode from Commons derivatives."""
+    best_url: str | None = None
+    best_score = -1
+
+    for d in derivatives:
+        d_type = d.get("type", "")
+        if "webm" not in d_type:
+            continue
+        src = d.get("src", "")
+        if not src:
+            continue
+
+        # Score: VP9 > VP8, higher resolution preferred (capped at 720p)
+        score = 0
+        if "vp9" in d_type:
+            score += 10000
+        m = re.search(r"(\d+)p\.", src)
+        if m:
+            score += min(int(m.group(1)), 720)
+
+        if score > best_score:
+            best_score = score
+            best_url = src
+
+    if best_url and best_url.startswith("//"):
+        best_url = f"https:{best_url}"
+
+    return best_url
+
+
+class MediaWikiProtocol(HttpProtocol):
     """
     MediaWiki API protocol handler.
 
@@ -43,53 +89,17 @@ class MediaWikiProtocol:
             http_client: Optional shared HTTP client
         """
         self.api_url = api_url
-        self.timeout = timeout
-        self.rate_limit = rate_limit
-
-        self._http_client = http_client
-        self._owns_client = http_client is None
+        super().__init__(timeout, rate_limit, http_client)
         self._ref_count = 0
-        self._last_request_time: float | None = None
-        self._request_lock = asyncio.Lock()
 
     async def __aenter__(self):
         self._ref_count += 1
-        if self._owns_client and self._http_client is None:
-            self._http_client = httpx.AsyncClient(
-                timeout=self.timeout,
-                follow_redirects=True,
-            )
-        return self
+        return await super().__aenter__()
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         self._ref_count -= 1
-        if self._ref_count <= 0 and self._owns_client and self._http_client:
-            await self._http_client.aclose()
-            self._http_client = None
-
-    @property
-    def client(self) -> httpx.AsyncClient:
-        if self._http_client is None:
-            self._http_client = httpx.AsyncClient(
-                timeout=self.timeout,
-                follow_redirects=True,
-            )
-            self._owns_client = True
-        return self._http_client
-
-    async def _rate_limit(self) -> None:
-        """Enforce rate limiting."""
-        if self.rate_limit <= 0:
-            return
-
-        async with self._request_lock:
-            if self._last_request_time is not None:
-                elapsed = asyncio.get_event_loop().time() - self._last_request_time
-                min_interval = 1.0 / self.rate_limit
-                if elapsed < min_interval:
-                    await asyncio.sleep(min_interval - elapsed)
-
-            self._last_request_time = asyncio.get_event_loop().time()
+        if self._ref_count <= 0:
+            await super().__aexit__(exc_type, exc_val, exc_tb)
 
     async def _request(
         self,
@@ -115,27 +125,21 @@ class MediaWikiProtocol:
             **params,
         }
 
-        headers = {
-            "User-Agent": "AncientNerdsMap/1.0 (https://ancientnerds.com; contact@ancientnerds.com)",
-            "Accept": "application/json",
-        }
-
         try:
             if method == "GET":
                 response = await self.client.get(
                     self.api_url,
                     params=params,
-                    headers=headers,
+                    headers=MEDIAWIKI_HEADERS,
                 )
             else:
                 response = await self.client.post(
                     self.api_url,
                     data=params,
-                    headers=headers,
+                    headers=MEDIAWIKI_HEADERS,
                 )
 
-            response.raise_for_status()
-            return response.json()
+            return mediawiki_payload(response)
 
         except Exception as e:
             logger.error(f"MediaWiki API error: {e}")
@@ -492,44 +496,13 @@ class MediaWikiProtocol:
                 continue
 
             derivatives = videoinfo[0].get("derivatives", [])
-            best_webm = self._pick_best_webm(derivatives)
+            best_webm = pick_best_webm(derivatives)
             if best_webm:
                 # Store with File: prefix stripped for easy lookup
                 clean_title = title.replace("File:", "") if title.startswith("File:") else title
                 transcodes[clean_title] = best_webm
 
         return transcodes
-
-    @staticmethod
-    def _pick_best_webm(derivatives: list[dict[str, Any]]) -> str | None:
-        """Pick the best .webm transcode from Commons derivatives."""
-        best_url: str | None = None
-        best_score = -1
-
-        for d in derivatives:
-            d_type = d.get("type", "")
-            if "webm" not in d_type:
-                continue
-            src = d.get("src", "")
-            if not src:
-                continue
-
-            # Score: VP9 > VP8, higher resolution preferred (capped at 720p)
-            score = 0
-            if "vp9" in d_type:
-                score += 10000
-            m = re.search(r"(\d+)p\.", src)
-            if m:
-                score += min(int(m.group(1)), 720)
-
-            if score > best_score:
-                best_score = score
-                best_url = src
-
-        if best_url and best_url.startswith("//"):
-            best_url = f"https:{best_url}"
-
-        return best_url
 
     def _extract_metadata(
         self,

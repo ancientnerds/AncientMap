@@ -10,10 +10,12 @@ Features:
 - License information extraction
 """
 
+from functools import partial
+
 from loguru import logger
 
 from pipeline.connectors.base import BaseConnector
-from pipeline.connectors.imagery.wikimedia_resolver import _resolver
+from pipeline.connectors.imagery.wikimedia_resolver import _resolver, collect_media
 from pipeline.connectors.protocols.mediawiki import MediaWikiProtocol
 from pipeline.connectors.registry import ConnectorRegistry
 from pipeline.connectors.types import AuthType, ContentItem, ContentType, ProtocolType
@@ -112,7 +114,7 @@ class WikimediaConnector(BaseConnector):
 
         except Exception as e:
             logger.error(f"Wikimedia search error: {e}")
-            return []
+            raise
 
     async def get_item(self, item_id: str) -> ContentItem | None:
         """Get a specific image by its page ID or title."""
@@ -146,25 +148,17 @@ class WikimediaConnector(BaseConnector):
         """Get images for an empire/civilization."""
         search_term = period_name or empire_name
 
-        # For empires, try to get both photos and maps
-        items = []
-
-        # Get photos
-        photos = await self.search(
-            query=f"{search_term} ancient",
-            content_type=ContentType.PHOTO,
-            limit=limit // 2,
-        )
-        items.extend(photos)
-
-        # Get maps
-        maps = await self.search(
-            query=search_term,
-            content_type=ContentType.MAP,
-            limit=limit // 2,
-        )
-        items.extend(maps)
-
+        kinds = [content_type] if content_type else [ContentType.PHOTO, ContentType.MAP]
+        lookups = [
+            partial(
+                self.search,
+                query=f"{search_term} ancient" if kind == ContentType.PHOTO else search_term,
+                content_type=kind,
+                limit=max(1, limit // len(kinds)),
+            )
+            for kind in kinds
+        ]
+        items = await collect_media(*lookups)
         return items[:limit]
 
     async def get_by_site(
@@ -229,11 +223,10 @@ class WikimediaConnector(BaseConnector):
             return await self.get_category_images(commons_category, limit=limit)
 
         # No filter: category images (photos) + precise video search
-        photos = await self.get_category_images(commons_category, limit=limit)
-
-        videos = await self._search_videos_precise(commons_category, site_name, max(limit // 4, 5))
-
-        return photos + videos
+        return await collect_media(
+            partial(self.get_category_images, commons_category, limit=limit),
+            partial(self._search_videos_precise, commons_category, site_name, max(limit // 4, 5)),
+        )
 
     async def _search_videos_precise(
         self,
@@ -297,7 +290,7 @@ class WikimediaConnector(BaseConnector):
 
         except Exception as e:
             logger.error(f"Wikimedia category error: {e}")
-            return []
+            raise
 
     def _parse_image_result(
         self,

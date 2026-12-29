@@ -18,7 +18,7 @@ from typing import Any
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -115,9 +115,9 @@ class IrelandNMSIngester(BaseIngester):
                 data = response.json()
             except Exception as e:
                 logger.error(f"Error at offset {offset}: {e}")
-                break
+                raise
 
-            features = data.get("features", [])
+            features = required_records(data, "features")
             if not features:
                 break
 
@@ -159,7 +159,7 @@ class IrelandNMSIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        features = data.get("features", [])
+        features = required_records(data, "features")
         logger.info(f"Processing {len(features):,} features")
 
         for feature in features:

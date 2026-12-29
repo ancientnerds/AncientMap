@@ -37,6 +37,9 @@ class IIIFConsortiumConnector(BaseConnector):
     license = "Varies"
     attribution = "IIIF Consortium"
 
+    available = False
+    unavailable_reason = "IIIF requires a specific manifest URL and has no central search"
+
     def __init__(self, api_key: str | None = None, **kwargs):
         super().__init__(api_key=api_key, **kwargs)
         self.iiif = IIIFProtocol(rate_limit=self.rate_limit)

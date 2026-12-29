@@ -18,6 +18,7 @@ from pathlib import Path
 
 from loguru import logger
 
+from pipeline.ingesters._numbers import parse_float
 from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
 from pipeline.utils.http import fetch_with_retry
 
@@ -338,13 +339,7 @@ LIMIT 5000
         }
 
     def _parse_coord(self, value: str | None) -> float | None:
-        """Parse a coordinate value."""
-        if value is None:
-            return None
-        try:
-            return float(value)
-        except (ValueError, TypeError):
-            return None
+        return parse_float(value)
 
     def _parse_date(self, value: str | None) -> int | None:
         """Parse a date string to year integer."""

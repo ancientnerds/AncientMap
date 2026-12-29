@@ -263,7 +263,9 @@ def _heading_anchors(html: str) -> str:
 # /articles/{slug} — the one a crawler and a reader without JavaScript see —
 # carried them as plain text. These three mirror that reader: same marker, same
 # class, same link text, so both render the same anchors.
-_JOURNAL_SOURCE_RE = re.compile(r"^(\d+)\.\s+\[.*?\]\((https?://\S+?)\)", re.MULTILINE)
+# _format_all_sources writes one link per line. Its last closing parenthesis
+# ends the link, earlier ones belong to the URL (e.g. Wikipedia titles).
+_JOURNAL_SOURCE_RE = re.compile(r"^(\d+)\.\s+\[.*?\]\((https?://\S+)\)", re.MULTILINE)
 _JOURNAL_CITE_RE = re.compile(r"(?<!\[)\[(V?\d+)\](?!\()")
 #: "[6, 7]" and "[6 7]": a group of numbers in one pair of brackets.
 _JOURNAL_CITE_GROUP_RE = re.compile(r"\[(\d+(?:[,\s]+\d+)+)\]")

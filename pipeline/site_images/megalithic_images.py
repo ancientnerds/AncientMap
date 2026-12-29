@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from pipeline.database import UnifiedSite, get_session
 from pipeline.utils.http import RateLimitError, fetch_with_retry
+from pipeline.utils.limits import DEFAULT_IMAGE_SITE_LIMIT, row_limit
 
 # =============================================================================
 # Configuration
@@ -88,6 +89,10 @@ def fetch_georss(lat: float, lon: float) -> str | None:
     except Exception as e:
         logger.debug(f"GeoRSS fetch error: {e}")
         return None
+
+
+def _has_coordinates(site: dict) -> bool:
+    return site.get("lat") is not None and site.get("lon") is not None
 
 
 def parse_georss(xml_content: str) -> list[dict]:
@@ -173,7 +178,7 @@ def parse_georss(xml_content: str) -> list[dict]:
                     if img_match:
                         site["thumbnail"] = img_match.group(1)
 
-            if site.get("id") or (site.get("lat") and site.get("lon")):
+            if site.get("id") or _has_coordinates(site):
                 sites.append(site)
 
     except ET.ParseError as e:
@@ -198,7 +203,7 @@ def get_megalithic_sites_without_images(session: Session, limit: int = None) -> 
         LIMIT :limit
     """)
 
-    result = session.execute(query, {"limit": limit or 1000000})
+    result = session.execute(query, {"limit": row_limit(limit, DEFAULT_IMAGE_SITE_LIMIT)})
     return list(result.fetchall())
 
 
@@ -265,7 +270,7 @@ def fetch_images_for_megalithic_sites(
                 break
 
             # Match by proximity (within ~0.001 degrees = ~100m)
-            if gs.get("lat") and gs.get("lon"):
+            if _has_coordinates(gs):
                 dist = ((gs["lat"] - lat) ** 2 + (gs["lon"] - lon) ** 2) ** 0.5
                 if dist < 0.001:
                     if not best_match or dist < best_match.get("_dist", float("inf")):

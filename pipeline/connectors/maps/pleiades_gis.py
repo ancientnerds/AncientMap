@@ -82,7 +82,7 @@ class PleiadesGISConnector(BaseConnector):
 
         except Exception as e:
             logger.error(f"Pleiades GIS search failed: {e}")
-            return []
+            raise
 
     async def _parse_rss_and_fetch_geo(self, rss_content: str, limit: int) -> list[ContentItem]:
         """Parse RDF/RSS 1.0 and fetch GeoJSON data for each place."""

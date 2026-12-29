@@ -40,10 +40,39 @@ class GeoNamesConnector(BaseConnector):
 
     def __init__(self, api_key: str | None = None, **kwargs):
         """Initialize with API key (GeoNames username)."""
-        super().__init__(api_key=api_key, **kwargs)
+        # GeoNames accepts a public demo username with a restricted quota.
+        super().__init__(api_key=api_key or "demo", **kwargs)
         self.rest = RestProtocol(base_url=self.base_url, rate_limit=self.rate_limit)
-        # GeoNames uses 'username' parameter instead of API key
-        self.username = api_key or "demo"  # 'demo' has very limited access
+        self.username = self.api_key
+
+    def _parse_place(self, place: dict) -> ContentItem:
+        place_id = place["geonameId"]
+        return ContentItem(
+            id=f"geonames:{place_id}",
+            source=self.connector_id,
+            content_type=ContentType.DOCUMENT,
+            title=place.get("name", "Unknown"),
+            description=f"{place.get('fcodeName', '')} in {place.get('countryName', '')}",
+            url=f"https://www.geonames.org/{place_id}",
+            lat=float(place["lat"]) if place.get("lat") not in (None, "") else None,
+            lon=float(place["lng"]) if place.get("lng") not in (None, "") else None,
+            place_name=place.get("name"),
+            license=self.license,
+            attribution=self.attribution,
+            raw_data=place,
+        )
+
+    async def _places(self, path: str, **params) -> list[ContentItem]:
+        response = await self.rest.get(
+            path, params={**params, "username": self.username, "type": "json"}
+        )
+        items = []
+        for place in response["geonames"]:
+            try:
+                items.append(self._parse_place(place))
+            except Exception as e:
+                logger.debug(f"Failed to parse GeoNames place: {e}")
+        return items
 
     async def search(
         self,
@@ -54,46 +83,7 @@ class GeoNamesConnector(BaseConnector):
         **kwargs,
     ) -> list[ContentItem]:
         """Search GeoNames places."""
-        try:
-            params = {
-                "q": query,
-                "maxRows": limit,
-                "startRow": offset,
-                "username": self.username,
-                "type": "json",
-            }
-
-            response = await self.rest.get("/searchJSON", params=params)
-
-            if not response or "geonames" not in response:
-                return []
-
-            items = []
-            for place in response.get("geonames", []):
-                try:
-                    item = ContentItem(
-                        id=f"geonames:{place.get('geonameId', '')}",
-                        source=self.connector_id,
-                        content_type=ContentType.DOCUMENT,
-                        title=place.get("name", "Unknown"),
-                        description=f"{place.get('fcodeName', '')} in {place.get('countryName', '')}",
-                        url=f"https://www.geonames.org/{place.get('geonameId', '')}",
-                        lat=float(place["lat"]) if place.get("lat") else None,
-                        lon=float(place["lng"]) if place.get("lng") else None,
-                        place_name=place.get("name"),
-                        license=self.license,
-                        attribution=self.attribution,
-                        raw_data=place,
-                    )
-                    items.append(item)
-                except Exception as e:
-                    logger.debug(f"Failed to parse GeoNames place: {e}")
-
-            return items
-
-        except Exception as e:
-            logger.error(f"GeoNames search failed: {e}")
-            return []
+        return await self._places("/searchJSON", q=query, maxRows=limit, startRow=offset)
 
     async def get_by_location(
         self,
@@ -104,47 +94,9 @@ class GeoNamesConnector(BaseConnector):
         limit: int = 20,
     ) -> list[ContentItem]:
         """Get places near a location."""
-        try:
-            params = {
-                "lat": lat,
-                "lng": lon,
-                "radius": radius_km,
-                "maxRows": limit,
-                "username": self.username,
-                "type": "json",
-            }
-
-            response = await self.rest.get("/findNearbyJSON", params=params)
-
-            if not response or "geonames" not in response:
-                return []
-
-            items = []
-            for place in response.get("geonames", []):
-                try:
-                    item = ContentItem(
-                        id=f"geonames:{place.get('geonameId', '')}",
-                        source=self.connector_id,
-                        content_type=ContentType.DOCUMENT,
-                        title=place.get("name", "Unknown"),
-                        description=f"{place.get('fcodeName', '')} in {place.get('countryName', '')}",
-                        url=f"https://www.geonames.org/{place.get('geonameId', '')}",
-                        lat=float(place["lat"]) if place.get("lat") else None,
-                        lon=float(place["lng"]) if place.get("lng") else None,
-                        place_name=place.get("name"),
-                        license=self.license,
-                        attribution=self.attribution,
-                        raw_data=place,
-                    )
-                    items.append(item)
-                except Exception as e:
-                    logger.debug(f"Failed to parse GeoNames place: {e}")
-
-            return items
-
-        except Exception as e:
-            logger.error(f"GeoNames location search failed: {e}")
-            return []
+        return await self._places(
+            "/findNearbyJSON", lat=lat, lng=lon, radius=radius_km, maxRows=limit
+        )
 
     async def get_item(self, item_id: str) -> ContentItem | None:
         """Get specific place by GeoNames ID."""
@@ -163,20 +115,7 @@ class GeoNamesConnector(BaseConnector):
             if not response or "geonameId" not in response:
                 return None
 
-            return ContentItem(
-                id=f"geonames:{item_id}",
-                source=self.connector_id,
-                content_type=ContentType.DOCUMENT,
-                title=response.get("name", "Unknown"),
-                description=f"{response.get('fcodeName', '')} in {response.get('countryName', '')}",
-                url=f"https://www.geonames.org/{item_id}",
-                lat=float(response["lat"]) if response.get("lat") else None,
-                lon=float(response["lng"]) if response.get("lng") else None,
-                place_name=response.get("name"),
-                license=self.license,
-                attribution=self.attribution,
-                raw_data=response,
-            )
+            return self._parse_place(response)
 
         except Exception as e:
             logger.error(f"Failed to get GeoNames place {item_id}: {e}")

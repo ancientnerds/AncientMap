@@ -43,10 +43,14 @@ def loaded(tmp_path: Path) -> list[str]:
     (tmp_path / "src" / "data.json").write_text("[]", encoding="utf-8")
     loader = UL.UnifiedLoader(skip_backup=True)
     loader.raw_dir = tmp_path
-    loader._truncated = True
     loader._parse_test = lambda *_args: iter([dict(r) for r in RECORDS])
     written: list[dict] = []
-    loader._insert_batch = lambda _session, batch: written.extend(batch)
+
+    def insert_batch(_session, batch):
+        written.extend(batch)
+        return len(batch)
+
+    loader._insert_batch = insert_batch
     loader._load_source(MagicMock(), "src", {"format": "test"}, 100)
     return [r["name"] for r in written]
 

@@ -95,7 +95,7 @@ class COREConnector(BaseConnector):
 
         except Exception as e:
             logger.error(f"CORE search failed: {e}")
-            return []
+            raise
 
     async def get_item(self, item_id: str) -> ContentItem | None:
         """Get specific paper by ID."""

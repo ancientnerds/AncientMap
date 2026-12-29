@@ -105,7 +105,7 @@ class InternetArchiveConnector(BaseConnector):
 
         except Exception as e:
             logger.error(f"Internet Archive search failed: {e}")
-            return []
+            raise
 
     async def get_item(self, item_id: str) -> ContentItem | None:
         """Get specific item by identifier."""

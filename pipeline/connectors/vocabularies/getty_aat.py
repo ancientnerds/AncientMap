@@ -97,7 +97,7 @@ class GettyAATConnector(BaseConnector):
 
         except Exception as e:
             logger.error(f"Getty AAT search failed: {e}")
-            return []
+            raise
 
     async def get_item(self, item_id: str) -> ContentItem | None:
         """Get specific AAT term by ID."""

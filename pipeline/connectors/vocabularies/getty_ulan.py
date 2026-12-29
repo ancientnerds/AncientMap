@@ -111,7 +111,7 @@ class GettyULANConnector(BaseConnector):
 
         except Exception as e:
             logger.error(f"Getty ULAN search failed: {e}")
-            return []
+            raise
 
     async def get_item(self, item_id: str) -> ContentItem | None:
         """Get specific ULAN artist by ID."""

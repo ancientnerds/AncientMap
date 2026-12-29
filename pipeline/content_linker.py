@@ -10,7 +10,7 @@ Pre-computes relationships between sites and related content:
 
 Usage:
     python -m pipeline.content_linker
-    python -m pipeline.content_linker --type texts
+    python -m pipeline.content_linker --type text
 """
 
 import json
@@ -127,6 +127,7 @@ class ContentLinker:
 
     def link_all(self, content_type: str | None = None):
         """Link all content types or a specific type."""
+        self.stats.clear()
         sources_to_link = []
 
         for source_id, config in CONTENT_SOURCES.items():
@@ -134,11 +135,14 @@ class ContentLinker:
                 sources_to_link.append((source_id, config))
 
         if not sources_to_link:
-            logger.warning(f"No content sources found for type: {content_type}")
-            return
+            raise ValueError(f"No content sources found for type: {content_type}")
 
         with get_session() as session:
             for source_id, config in sources_to_link:
+                # Full builds can run without every optional content download.
+                if content_type is None and not Path(config["file"]).exists():
+                    logger.warning(f"Skipping missing content file: {config['file']}")
+                    continue
                 logger.info(f"\n{'=' * 60}")
                 logger.info(f"Linking {config['description']} ({source_id})")
                 logger.info(f"{'=' * 60}")
@@ -153,28 +157,34 @@ class ContentLinker:
                     session.rollback()
 
         self._print_summary()
+        failures = [source for source, status in self.stats.items() if not status["success"]]
+        if failures:
+            raise RuntimeError(f"Failed to link content: {', '.join(failures)}")
 
     def _link_source(self, session, source_id: str, config: dict) -> int:
         """Link a single content source to sites."""
         file_path = Path(config["file"])
-        if not file_path.exists():
-            logger.warning(f"Content file not found: {file_path}")
-            return 0
-
-        # Load content data
         with open(file_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        content_items = data.get(config["data_key"], [])
-        if not content_items:
-            # Try other common keys
-            for key in ["places", "sites", "records", "items", "results", "features"]:
-                if key in data:
-                    content_items = data[key]
-                    break
-
-        if not content_items and isinstance(data, list):
-            content_items = data
+        # Older downloads used a bare list or one of several common keys.
+        # A missing collection must never be treated as an empty replacement.
+        content_items = data
+        if isinstance(data, dict):
+            keys = (
+                config["data_key"],
+                "places",
+                "sites",
+                "records",
+                "items",
+                "results",
+                "features",
+            )
+            content_items = next((data[key] for key in keys if key in data), None)
+        if not isinstance(content_items, list) or not all(
+            isinstance(item, dict) for item in content_items
+        ):
+            raise ValueError(f"Expected a list of {config['data_key']} in {file_path}")
 
         logger.info(f"Loaded {len(content_items):,} content items")
 

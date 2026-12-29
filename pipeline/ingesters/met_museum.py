@@ -11,14 +11,14 @@ API Key: Not required
 
 import json
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json, required_records
 
 
 class MetMuseumIngester(BaseIngester):
@@ -94,6 +94,18 @@ class MetMuseumIngester(BaseIngester):
         "painting": "artwork",
     }
 
+    def _fetch_json(self, url: str, timeout: int) -> dict:
+        """Only a complete Met response can contribute to the next raw file."""
+        with httpx.Client(timeout=timeout) as client:
+            response = client.get(url, headers=self.HEADERS)
+            response.raise_for_status()
+            if response.status_code != 200:
+                raise ValueError(f"Expected HTTP 200 from {url}, got {response.status_code}")
+            data = response.json()
+        if not isinstance(data, dict):
+            raise ValueError(f"Expected a JSON object from {url}")
+        return data
+
     def fetch(self) -> Path:
         """Fetch ancient art objects from Met Museum API."""
         dest_path = self.raw_data_dir / "met_museum.json"
@@ -109,17 +121,18 @@ class MetMuseumIngester(BaseIngester):
         self.report_progress(0, len(self.DEPARTMENTS), "fetching department IDs...")
 
         for i, (dept_id, dept_name) in enumerate(self.DEPARTMENTS.items()):
-            try:
-                url = f"{self.OBJECT_ENDPOINT}?departmentIds={dept_id}"
-                with httpx.Client(timeout=60) as client:
-                    response = client.get(url, headers=self.HEADERS)
-                    if response.status_code == 200:
-                        data = response.json()
-                        ids = data.get("objectIDs", []) or []
-                        all_object_ids.update(ids)
-                        logger.info(f"  {dept_name}: {len(ids):,} objects")
-            except Exception as e:
-                logger.warning(f"  {dept_name}: failed - {e}")
+            url = f"{self.OBJECT_ENDPOINT}?departmentIds={dept_id}"
+            data = self._fetch_json(url, timeout=60)
+            # The Met also uses null for an empty list of object IDs.
+            ids = [] if data["objectIDs"] is None else required_records(data, "objectIDs")
+            if None in ids:
+                raise ValueError(f"{dept_name} returned a missing object ID")
+            if "total" in data and data["total"] != len(ids):
+                raise ValueError(
+                    f"{dept_name} reported {data['total']} objects but sent {len(ids)} IDs"
+                )
+            all_object_ids.update(ids)
+            logger.info(f"  {dept_name}: {len(ids):,} objects")
 
             self.report_progress(i + 1, len(self.DEPARTMENTS), f"{len(all_object_ids):,} IDs")
 
@@ -132,26 +145,13 @@ class MetMuseumIngester(BaseIngester):
 
         # Step 2: Fetch object details in parallel
         all_objects = []
-        completed = 0
-        failed = 0
 
         self.report_progress(0, len(object_ids), "fetching object details...")
 
         with ThreadPoolExecutor(max_workers=self.MAX_PARALLEL) as executor:
-            future_to_id = {
-                executor.submit(self._fetch_object, obj_id): obj_id for obj_id in object_ids
-            }
-
-            for future in as_completed(future_to_id):
-                future_to_id[future]
-                completed += 1
-
-                try:
-                    obj = future.result()
-                    if obj and self._has_location(obj):
-                        all_objects.append(obj)
-                except Exception:
-                    failed += 1
+            for completed, obj in enumerate(executor.map(self._fetch_object, object_ids), 1):
+                if self._has_location(obj):
+                    all_objects.append(obj)
 
                 if completed % 1000 == 0:
                     self.report_progress(
@@ -163,7 +163,6 @@ class MetMuseumIngester(BaseIngester):
 
         logger.info("=" * 60)
         logger.info(f"COMPLETED: {len(all_objects):,} objects with location data")
-        logger.info(f"Failed requests: {failed}")
         logger.info("=" * 60)
 
         # Save results
@@ -185,17 +184,13 @@ class MetMuseumIngester(BaseIngester):
 
         return dest_path
 
-    def _fetch_object(self, object_id: int) -> dict | None:
+    def _fetch_object(self, object_id: int) -> dict:
         """Fetch a single object's details."""
-        try:
-            url = f"{self.OBJECT_ENDPOINT}/{object_id}"
-            with httpx.Client(timeout=30) as client:
-                response = client.get(url, headers=self.HEADERS)
-                if response.status_code == 200:
-                    return response.json()
-        except Exception:
-            pass
-        return None
+        url = f"{self.OBJECT_ENDPOINT}/{object_id}"
+        obj = self._fetch_json(url, timeout=30)
+        if obj.get("objectID") != object_id:
+            raise ValueError(f"Expected details for Met object {object_id}")
+        return obj
 
     def _has_location(self, obj: dict) -> bool:
         """Check if object has usable location data."""
@@ -222,7 +217,7 @@ class MetMuseumIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        objects = data.get("objects", [])
+        objects = required_records(data, "objects")
         logger.info(f"Processing {len(objects):,} objects")
 
         for obj in objects:

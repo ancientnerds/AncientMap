@@ -18,7 +18,13 @@ from typing import Any
 
 from loguru import logger
 
-from pipeline.ingesters.base import BaseIngester, ParsedSite, atomic_write_json
+from pipeline.ingesters.base import (
+    BaseIngester,
+    ParsedSite,
+    atomic_write_json,
+    record_identifier,
+    required_records,
+)
 from pipeline.utils.http import fetch_with_retry
 
 
@@ -162,9 +168,9 @@ class HistoricEnglandIngester(BaseIngester):
                 data = response.json()
             except Exception as e:
                 logger.error(f"Error fetching {layer_name} at offset {offset}: {e}")
-                break
+                raise
 
-            features = data.get("features", [])
+            features = required_records(data, "features")
             if not features:
                 break
 
@@ -193,7 +199,7 @@ class HistoricEnglandIngester(BaseIngester):
         with open(raw_data_path, encoding="utf-8") as f:
             data = json.load(f)
 
-        features = data.get("features", [])
+        features = required_records(data, "features")
         logger.info(f"Processing {len(features):,} features")
 
         for feature in features:
@@ -239,19 +245,17 @@ class HistoricEnglandIngester(BaseIngester):
 
         # Extract properties
         # Field names vary between layers, try common ones
-        list_entry = properties.get("ListEntry", properties.get("OBJECTID", ""))
-        name = properties.get("Name", properties.get("NAME", ""))
+        list_entry = record_identifier(properties.get("ListEntry"), properties.get("OBJECTID"))
+        if list_entry is None:
+            return None
         name_raw = properties.get("Name", properties.get("NAME", ""))
-        if ":" in name_raw:
+        if name_raw and ":" in name_raw:
             monument_type = name_raw.split(":")[0].strip()
         else:
             monument_type = ""
         description = name_raw
 
-        if not name:
-            name = f"Historic site {list_entry}"
-
-        source_id = str(list_entry)
+        name = name_raw or f"Historic site {list_entry}"
 
         # Map type
         site_type = self._map_type(monument_type)
@@ -260,7 +264,7 @@ class HistoricEnglandIngester(BaseIngester):
         source_url = f"https://historicengland.org.uk/listing/the-list/list-entry/{list_entry}"
 
         return ParsedSite(
-            source_id=source_id,
+            source_id=list_entry,
             name=name,
             lat=lat,
             lon=lon,

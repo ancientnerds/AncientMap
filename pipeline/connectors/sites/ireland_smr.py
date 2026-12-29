@@ -38,6 +38,9 @@ class IrelandSMRConnector(BaseConnector):
     license = "CC-BY 4.0"
     attribution = "National Monuments Service, Ireland"
 
+    available = False
+    unavailable_reason = "Ireland SMR search uses an unsupported ArcGIS query_features method"
+
     def __init__(self, api_key: str | None = None, **kwargs):
         super().__init__(api_key=api_key, **kwargs)
         self.arcgis = ArcGISProtocol(base_url=self.base_url, rate_limit=self.rate_limit)

@@ -98,7 +98,7 @@ class EuropePMCConnector(BaseConnector):
 
         except Exception as e:
             logger.error(f"Europe PMC search failed: {e}")
-            return []
+            raise
 
     async def get_item(self, item_id: str) -> ContentItem | None:
         """Get specific paper by PMID or PMCID."""

@@ -99,7 +99,7 @@ class NomismaConnector(BaseConnector):
 
         except Exception as e:
             logger.error(f"Nomisma search failed: {e}")
-            return []
+            raise
 
     async def get_item(self, item_id: str) -> ContentItem | None:
         """Get specific coin type by ID."""

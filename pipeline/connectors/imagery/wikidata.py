@@ -12,19 +12,19 @@ API flow:
 
 import re
 import urllib.parse
+from functools import partial
 
 from loguru import logger
 
 from pipeline.connectors.base import BaseConnector
-from pipeline.connectors.imagery.wikimedia_resolver import _resolver
+from pipeline.connectors.imagery.wikimedia_resolver import _resolver, collect_media
+from pipeline.connectors.protocols.mediawiki import (
+    MEDIAWIKI_HEADERS,
+    mediawiki_payload,
+    pick_best_webm,
+)
 from pipeline.connectors.registry import ConnectorRegistry
 from pipeline.connectors.types import AuthType, ContentItem, ContentType, ProtocolType
-
-# User-Agent per Wikimedia policy
-_HEADERS = {
-    "User-Agent": "AncientNerdsMap/1.0 (https://ancientnerds.com; contact@ancientnerds.com)",
-    "Accept": "application/json",
-}
 
 _COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 
@@ -96,30 +96,32 @@ class WikidataConnector(BaseConnector):
         if not entity:
             return []
 
-        items: list[ContentItem] = []
+        lookups = []
 
         # Extract P18 main image (canonical still image for the entity)
         if content_type is None or content_type == ContentType.PHOTO:
             if entity.main_image:
-                image_item = await self._resolve_commons_image(entity.main_image, entity.qid)
-                if image_item:
-                    items.append(image_item)
+                lookups.append(partial(self._resolve_commons_image, entity.main_image, entity.qid))
 
         # Extract P10 videos
         if content_type is None or content_type == ContentType.VIDEO:
             for filename in entity.video_filenames:
-                video_item = await self._resolve_commons_video(filename, entity.qid)
-                if video_item:
-                    items.append(video_item)
+                lookups.append(partial(self._resolve_commons_video, filename, entity.qid))
 
         # Extract P373 Commons category -> papers
         if content_type is None or content_type == ContentType.PAPER:
             if entity.commons_category:
-                paper_items = await self._fetch_category_papers(entity.commons_category, limit)
-                items.extend(paper_items)
+                lookups.append(partial(self._fetch_category_papers, entity.commons_category, limit))
 
+        items = await collect_media(*lookups)
         logger.info(f"Wikidata: {len(items)} items for '{site_name}' (QID={entity.qid})")
         return items[:limit]
+
+    async def _commons_data(self, params: dict) -> dict:
+        response = await self.http_client.get(
+            _COMMONS_API, params=params, headers=MEDIAWIKI_HEADERS
+        )
+        return mediawiki_payload(response)
 
     # =========================================================================
     # Video extraction (P10)
@@ -140,10 +142,7 @@ class WikidataConnector(BaseConnector):
             "format": "json",
         }
         try:
-            resp = await self.http_client.get(_COMMONS_API, params=params, headers=_HEADERS)
-            if resp.status_code != 200:
-                return None
-            pages = resp.json().get("query", {}).get("pages", {})
+            pages = (await self._commons_data(params))["query"]["pages"]
             page: dict = next(iter(pages.values()), {})
             info_list = page.get("imageinfo", [])
             if not info_list:
@@ -160,7 +159,7 @@ class WikidataConnector(BaseConnector):
             videoinfo = page.get("videoinfo", [])
             if videoinfo:
                 derivatives = videoinfo[0].get("derivatives", [])
-                webm_url = self._pick_best_webm(derivatives)
+                webm_url = pick_best_webm(derivatives)
                 if webm_url:
                     media_url = webm_url
 
@@ -188,7 +187,7 @@ class WikidataConnector(BaseConnector):
             )
         except Exception as e:
             logger.debug(f"Commons video resolve failed for '{filename}': {e}")
-            return None
+            raise
 
     # =========================================================================
     # Image extraction (P18)
@@ -208,10 +207,7 @@ class WikidataConnector(BaseConnector):
             "format": "json",
         }
         try:
-            resp = await self.http_client.get(_COMMONS_API, params=params, headers=_HEADERS)
-            if resp.status_code != 200:
-                return None
-            pages = resp.json().get("query", {}).get("pages", {})
+            pages = (await self._commons_data(params))["query"]["pages"]
             page: dict = next(iter(pages.values()), {})
             info_list = page.get("imageinfo", [])
             if not info_list:
@@ -255,37 +251,7 @@ class WikidataConnector(BaseConnector):
             )
         except Exception as e:
             logger.debug(f"Commons image resolve failed for '{filename}': {e}")
-            return None
-
-    @staticmethod
-    def _pick_best_webm(derivatives: list[dict]) -> str | None:
-        """Pick the best .webm transcode from Commons derivatives."""
-        best_url: str | None = None
-        best_score = -1
-
-        for d in derivatives:
-            d_type = d.get("type", "")
-            if "webm" not in d_type:
-                continue
-            src = d.get("src", "")
-            if not src:
-                continue
-
-            score = 0
-            if "vp9" in d_type:
-                score += 10000
-            m = re.search(r"(\d+)p\.", src)
-            if m:
-                score += min(int(m.group(1)), 720)
-
-            if score > best_score:
-                best_score = score
-                best_url = src
-
-        if best_url and best_url.startswith("//"):
-            best_url = f"https:{best_url}"
-
-        return best_url
+            raise
 
     # =========================================================================
     # Paper extraction (P373 -> Commons category -> PDFs)
@@ -315,12 +281,11 @@ class WikidataConnector(BaseConnector):
                 params["gcmcontinue"] = gcmcontinue
 
             try:
-                resp = await self.http_client.get(_COMMONS_API, params=params, headers=_HEADERS)
-                if resp.status_code != 200:
-                    break
-                data = resp.json()
+                data = await self._commons_data(params)
             except Exception as e:
                 logger.debug(f"Commons category error for {category_name}: {e}")
+                if not items:
+                    raise
                 break
 
             pages = data.get("query", {}).get("pages", {})

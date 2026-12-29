@@ -106,6 +106,8 @@ class MemoryCache:
 
     def set(self, key: str, value: Any, ttl_seconds: int = None) -> None:
         """Set value in cache with optional TTL."""
+        # A concurrent lookup can finish after the same key was already stored.
+        self.delete(key)
         # Evict oldest if at capacity
         while len(self._cache) >= self._max_size and self._access_order:
             oldest = self._access_order.pop(0)

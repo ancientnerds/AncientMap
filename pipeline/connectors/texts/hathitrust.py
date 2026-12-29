@@ -38,6 +38,9 @@ class HathiTrustConnector(BaseConnector):
     license = "Varies"
     attribution = "HathiTrust Digital Library"
 
+    available = False
+    unavailable_reason = "HathiTrust supports volume lookup only. Catalog search is not implemented"
+
     def __init__(self, api_key: str | None = None, **kwargs):
         super().__init__(api_key=api_key, **kwargs)
         self.rest = RestProtocol(base_url=self.base_url, rate_limit=self.rate_limit)

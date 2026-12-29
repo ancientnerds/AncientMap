@@ -118,7 +118,7 @@ class GettyTGNConnector(BaseConnector):
 
         except Exception as e:
             logger.error(f"Getty TGN search failed: {e}")
-            return []
+            raise
 
     async def get_item(self, item_id: str) -> ContentItem | None:
         """Get specific TGN place by ID."""

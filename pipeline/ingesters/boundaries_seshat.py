@@ -565,15 +565,6 @@ class SeshatIngester(BaseIngester):
             },
         ]
 
-    def _parse_year(self, value) -> int | None:
-        """Parse a year value."""
-        if not value or value in ["", "?"]:
-            return None
-        try:
-            return int(float(str(value).replace(",", "")))
-        except (ValueError, TypeError):
-            return None
-
     def _parse_float(self, value) -> float | None:
         """Parse a float value."""
         if not value or value in ["", "?"]:
@@ -591,6 +582,8 @@ class SeshatIngester(BaseIngester):
             return int(float(str(value).replace(",", "")))
         except (ValueError, TypeError):
             return None
+
+    _parse_year = _parse_int
 
     def parse(self, raw_data_path: Path) -> Iterator[ParsedSite]:
         """Parse Seshat data - polities don't have point coordinates."""

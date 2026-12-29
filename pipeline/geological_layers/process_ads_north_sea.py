@@ -17,14 +17,14 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-try:
-    import geopandas as gpd
-except ImportError:
-    print("Missing dependency: geopandas")
-    print("  pip install geopandas")
-    exit(1)
-
 from loguru import logger
+
+from pipeline.geological_layers.shapefiles import (
+    gdf_to_stripped_geojson,
+    list_shapefiles_in_zip,
+    read_shapefile,
+    simplify_gdf,
+)
 
 # =============================================================================
 # Configuration
@@ -34,9 +34,6 @@ BASE_URL = "https://archaeologydataservice.ac.uk/catalogue/adsdata/arch-7678-1/d
 
 RAW_DIR = Path("data/raw/geological")
 OUTPUT_DIR = Path("public/data/geological")
-
-# Simplification tolerance in degrees (~0.001 deg ≈ 111m at equator)
-SIMPLIFY_TOLERANCE = 0.001
 
 # Layer definitions: source zip → output file, group, color, description
 # Colors follow geological mapping conventions, brightened for dark globe background
@@ -141,13 +138,12 @@ def download_layer(layer_id: str, layer_cfg: dict) -> Path:
 
 def find_shapefile_in_zip(zip_path: Path) -> str:
     """Find the .shp file inside a zip archive."""
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        shp_files = [n for n in zf.namelist() if n.lower().endswith(".shp")]
-        if not shp_files:
-            raise FileNotFoundError(f"No .shp file found in {zip_path}")
-        if len(shp_files) > 1:
-            logger.warning(f"  Multiple .shp files in {zip_path}, using first: {shp_files[0]}")
-        return shp_files[0]
+    shp_files = list_shapefiles_in_zip(zip_path)
+    if not shp_files:
+        raise FileNotFoundError(f"No .shp file found in {zip_path}")
+    if len(shp_files) > 1:
+        logger.warning(f"  Multiple .shp files in {zip_path}, using first: {shp_files[0]}")
+    return shp_files[0]
 
 
 def convert_shapefile(zip_path: Path, layer_id: str) -> dict:
@@ -160,37 +156,10 @@ def convert_shapefile(zip_path: Path, layer_id: str) -> dict:
         with zipfile.ZipFile(zip_path, "r") as zf:
             zf.extractall(tmp)
         shp_path = Path(tmp) / shp_name
-        gdf = gpd.read_file(shp_path)
+        gdf = read_shapefile(shp_path)
 
-    logger.info(
-        f"  CRS: {gdf.crs}, Features: {len(gdf)}, Geometry types: {gdf.geom_type.unique().tolist()}"
-    )
-
-    # Reproject to WGS84 if needed
-    if gdf.crs and gdf.crs.to_epsg() != 4326:
-        logger.info(f"  Reprojecting from {gdf.crs} to EPSG:4326")
-        gdf = gdf.to_crs(epsg=4326)
-
-    # Drop empty geometries
-    gdf = gdf[~gdf.geometry.is_empty & gdf.geometry.notna()]
     logger.info(f"  Valid features after filtering: {len(gdf)}")
-
-    # Simplify (skip for points)
-    geom_types = set(gdf.geom_type.unique())
-    point_types = {"Point", "MultiPoint"}
-    if not geom_types.issubset(point_types):
-        logger.info(f"  Simplifying with tolerance {SIMPLIFY_TOLERANCE} degrees")
-        gdf["geometry"] = gdf.geometry.simplify(SIMPLIFY_TOLERANCE, preserve_topology=True)
-
-    # Convert to GeoJSON dict
-    geojson_str = gdf.to_json()
-    geojson_dict = json.loads(geojson_str)
-
-    # Strip properties to reduce file size — we only need geometry
-    for feature in geojson_dict.get("features", []):
-        feature["properties"] = {}
-
-    return geojson_dict
+    return gdf_to_stripped_geojson(simplify_gdf(gdf))
 
 
 def process_layer(layer_id: str, layer_cfg: dict, skip_download: bool = False) -> bool:
@@ -207,7 +176,7 @@ def process_layer(layer_id: str, layer_cfg: dict, skip_download: bool = False) -
 
     # Convert
     geojson_dict = convert_shapefile(zip_path, layer_id)
-    feature_count = len(geojson_dict.get("features", []))
+    feature_count = len(geojson_dict["features"])
 
     # Write output
     out_path = OUTPUT_DIR / layer_cfg["output"]
@@ -223,11 +192,11 @@ def generate_metadata() -> None:
     layers_meta = {}
     for layer_id, cfg in LAYERS.items():
         out_path = OUTPUT_DIR / cfg["output"]
-        feature_count = 0
-        if out_path.exists():
-            with open(out_path) as f:
-                data = json.load(f)
-                feature_count = len(data.get("features", []))
+        if not out_path.exists():
+            continue
+        with open(out_path) as f:
+            data = json.load(f)
+            feature_count = len(data["features"])
 
         layers_meta[layer_id] = {
             "file": cfg["output"].replace(".geojson", ""),
@@ -255,6 +224,14 @@ def generate_metadata() -> None:
     }
 
     meta_path = OUTPUT_DIR / "metadata.json"
+    if meta_path.exists():
+        with open(meta_path) as f:
+            existing = json.load(f)
+        # Sturt's converter upgrades the single-source index to a shared layers index.
+        if "sources" in existing:
+            existing["sources"]["unpathd_waters"] = metadata["source"]
+            layers_meta.update({k: v for k, v in existing["layers"].items() if k not in LAYERS})
+            metadata = existing | {"layers": layers_meta}
     with open(meta_path, "w") as f:
         json.dump(metadata, f, indent=2)
     logger.info(f"Metadata written: {meta_path}")
@@ -278,8 +255,7 @@ def main() -> None:
 
     if args.layer:
         if args.layer not in LAYERS:
-            logger.error(f"Unknown layer: {args.layer}. Available: {', '.join(LAYERS.keys())}")
-            return
+            parser.error(f"Unknown layer: {args.layer}. Available: {', '.join(LAYERS.keys())}")
         layers_to_process = {args.layer: LAYERS[args.layer]}
     else:
         layers_to_process = LAYERS
@@ -297,6 +273,8 @@ def main() -> None:
             failed += 1
 
     logger.info(f"\nDone: {success} succeeded, {failed} failed")
+    if failed:
+        raise SystemExit(1)
     generate_metadata()
 
 
