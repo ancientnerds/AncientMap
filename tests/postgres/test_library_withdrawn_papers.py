@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""A library source outlives its paper, but it must not link a page that answers 404."""
+"""A library source outlives its paper, but the library names only public papers."""
 
 import json
 import uuid
@@ -83,13 +83,13 @@ WITHDRAWALS = {
 
 
 @pytest.mark.parametrize("withdraw", WITHDRAWALS.values(), ids=WITHDRAWALS)
-def test_a_withdrawn_paper_keeps_its_source_without_a_dead_link(pg_engine, library, withdraw):
+def test_a_withdrawn_paper_leaves_the_library_and_its_source_stays(pg_engine, library, withdraw):
     assert library() == {
         ONLY_FIRST: {"Quarry": "/research/quarry"},
         BOTH: {"Quarry": "/research/quarry", "Harbour": "/research/harbour"},
     }
     _run(pg_engine, withdraw)
-    assert library() == {ONLY_FIRST: {"Quarry": None}, BOTH: {"Harbour": "/research/harbour"}}
+    assert library() == {ONLY_FIRST: {}, BOTH: {"Harbour": "/research/harbour"}}
 
 
 def test_a_paper_published_again_gets_its_new_link(pg_engine, library):
@@ -114,7 +114,7 @@ def test_a_public_paper_that_dropped_a_source_keeps_its_link(pg_engine, library)
 
 
 def test_a_retired_site_and_a_withdrawn_paper_leave_the_same_source(pg_engine, library):
-    """The site ref goes, the paper ref loses its link, every other ref keeps its place."""
+    """Both refs go, every other ref stays."""
     with pg_engine.begin() as conn:
         conn.exec_driver_sql(
             "INSERT INTO unified_sites (id, source_id, name, scope_status) VALUES (%s, %s, %s, %s)",
@@ -130,4 +130,15 @@ def test_a_retired_site_and_a_withdrawn_paper_leave_the_same_source(pg_engine, l
             {"refs": json.dumps([story, site]), "url": ONLY_FIRST},
         )
     _run(pg_engine, WITHDRAWALS["unpublished"])
-    assert list(library()[ONLY_FIRST].items()) == [("Story", None), ("Quarry", None)]
+    assert library()[ONLY_FIRST] == {"Story": None}
+
+
+def test_a_withdrawn_paper_stored_without_its_link_leaves_too(pg_engine, library):
+    """Until 2026-12-29 a refresh dropped only the link and kept the title."""
+    with pg_engine.begin() as conn:
+        conn.execute(text(WITHDRAWALS["unpublished"]), {"id": FIRST})
+        conn.exec_driver_sql(
+            "UPDATE library_sources SET parent_refs = jsonb_set(parent_refs, '{0,path}', 'null')"
+        )
+    aggregate_library()
+    assert library()[ONLY_FIRST] == {}

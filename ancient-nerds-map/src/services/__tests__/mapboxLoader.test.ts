@@ -16,11 +16,15 @@ const fake = vi.hoisted(() => {
     dotSize: number | null = null
     style: string | null = null
     disposed = false
+    styleFailed: ((failed: boolean) => void) | null = null
     constructor() {
       state.instances.push(this)
     }
     setDotSize(size: number) {
       this.dotSize = size
+    }
+    onStyleFailed(callback: (failed: boolean) => void) {
+      this.styleFailed = callback
     }
     initialize(container: unknown, style: string) {
       this.style = style
@@ -54,6 +58,7 @@ function setup(overrides: { cancelled?: () => boolean; satellite?: boolean; sign
     satelliteRef: { current: overrides.satellite ?? false },
     dotSizeRef: { current: 9 },
     setState: (s: MapboxLoadState) => { states.push(s) },
+    setStyleFailed: vi.fn<(failed: boolean) => void>(),
     isCancelled: overrides.cancelled ?? (() => false),
     signal: overrides.signal ?? new AbortController().signal,
   }
@@ -103,8 +108,19 @@ describe('runMapboxLoadTask', () => {
     await expect(runMapboxLoadTask(d)).rejects.toBe(boom)
 
     expect(states).toEqual(['loading', 'failed'])
+    expect(d.setStyleFailed.mock.calls).toEqual([[true]])
     expect(fake.state.instances[0].disposed).toBe(true)
     expect(serviceRef.current).toBeNull()
+  })
+
+  it('hands every later style failure of the service to its owner', async () => {
+    const { d } = setup()
+    await runMapboxLoadTask(d)
+    expect(d.setStyleFailed).not.toHaveBeenCalled()
+
+    fake.state.instances[0].styleFailed?.(true)
+    fake.state.instances[0].styleFailed?.(false)
+    expect(d.setStyleFailed.mock.calls).toEqual([[true], [false]])
   })
 
   it('reports failed and rethrows when the container is gone', async () => {

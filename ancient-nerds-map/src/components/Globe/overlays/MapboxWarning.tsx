@@ -1,20 +1,22 @@
 /**
- * MapboxOfflineWarning - Warning banner shown when satellite tiles are not available offline
+ * MapboxWarning - Banner over the globe when the Mapbox map or its tiles are not available
  */
 
 import React from 'react'
 
-interface MapboxOfflineWarningProps {
+interface MapboxWarningProps {
   visible: boolean
+  message: string
   onDownload?: () => void
   onDismiss: () => void
 }
 
-export function MapboxOfflineWarning({
+export function MapboxWarning({
   visible,
+  message,
   onDownload,
   onDismiss,
-}: MapboxOfflineWarningProps): React.ReactElement | null {
+}: MapboxWarningProps): React.ReactElement | null {
   if (!visible) return null
 
   return (
@@ -24,7 +26,7 @@ export function MapboxOfflineWarning({
         <line x1="12" y1="9" x2="12" y2="13"/>
         <line x1="12" y1="17" x2="12.01" y2="17"/>
       </svg>
-      <span>Satellite tiles not available offline</span>
+      <span>{message}</span>
       {onDownload && (
         <button className="mapbox-warning-btn" onClick={onDownload}>
           Download Basemap

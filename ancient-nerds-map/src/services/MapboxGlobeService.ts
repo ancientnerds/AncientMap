@@ -39,6 +39,7 @@ export class MapboxGlobeService {
   private drawnStyle: mapboxgl.Map['style']  // the object whose 'style.load' fired last
   private drawnStyleUrl: string | null | undefined
   private wantedStyleUrl = ''                // chosen last
+  private styleChange: 'settled' | 'requested' | 'failed' = 'settled'
 
   private isInitialized = false
   private isInteractive = false
@@ -85,6 +86,7 @@ export class MapboxGlobeService {
   private mouseMoveCallback: ((x: number, y: number) => void) | null = null  // Global mouse move for freeze timing
   private mouseLeaveCallback: (() => void) | null = null  // Called when mouse leaves map
   private cameraMoveCallback: (() => void) | null = null  // Called during camera pan/rotate/zoom for tooltip position updates
+  private styleFailedCallback: ((failed: boolean) => void) | null = null  // The style chosen last failed to load, or no longer
 
   // Cursor state - base cursor to return to when not hovering sites
   private baseCursor: 'grab' | 'crosshair' | 'default' = 'grab'
@@ -154,7 +156,11 @@ export class MapboxGlobeService {
       // is caught by the loader's visible-time deadline.
       this.map!.on('error', (e: mapboxgl.ErrorEvent) => {
         console.error('[MapboxGlobe] Map error:', e)
-        if (!styleLoaded && !('sourceId' in e)) reject(e.error)
+        if ('sourceId' in e) return
+        if (!styleLoaded) reject(e.error)
+        // The same holds for a style change: until the new style has loaded, a
+        // sourceless error is its request.
+        else if (this.styleChange === 'requested') this.setStyleChange('failed')
       })
     })
   }
@@ -580,11 +586,20 @@ export class MapboxGlobeService {
     // Switched back while the other style is still under way (restoreAfterStyleLoad
     // follows up) or after its request failed. Asking for the drawn style makes
     // mapbox-gl diff it, which drops our layers without a 'style.load'.
-    if (onScreen && url === this.drawnStyleUrl) return
+    if (onScreen && url === this.drawnStyleUrl) {
+      this.setStyleChange('settled')
+      return
+    }
 
+    this.setStyleChange('requested')
     // Without a diff the map drops a style that is still loading, so it cannot win.
     // The cast: the typings demand two font options that the map fills in itself.
     this.map.setStyle(url, { diff: onScreen } as Parameters<mapboxgl.Map['setStyle']>[1])
+  }
+
+  private setStyleChange(state: 'settled' | 'requested' | 'failed'): void {
+    this.styleChange = state
+    this.styleFailedCallback?.(state === 'failed')
   }
 
   /**
@@ -640,7 +655,8 @@ export class MapboxGlobeService {
       this.setGeologicalLayers(this.currentGeologicalLayers)
     }
 
-    if (this.wantedStyleUrl !== this.drawnStyleUrl) this.loadStyle(this.wantedStyleUrl)
+    // Settles the style change, or asks again for the style chosen last.
+    this.loadStyle(this.wantedStyleUrl)
   }
 
   getStyle(): MapboxTileType {
@@ -747,6 +763,15 @@ export class MapboxGlobeService {
    */
   onCameraMove(callback: (() => void) | null): void {
     this.cameraMoveCallback = callback
+  }
+
+  /**
+   * Set callback for a style change: true when the style chosen last cannot be
+   * loaded (the old one stays on screen), false once it is asked for again, has
+   * loaded or is no longer wanted.
+   */
+  onStyleFailed(callback: ((failed: boolean) => void) | null): void {
+    this.styleFailedCallback = callback
   }
 
   /**
@@ -1788,6 +1813,7 @@ export class MapboxGlobeService {
     this.mouseMoveCallback = null
     this.mouseLeaveCallback = null
     this.cameraMoveCallback = null
+    this.styleFailedCallback = null
     this.currentSelectedSites = []
     this.currentMeasurements = []
     this.currentSinglePoints = []

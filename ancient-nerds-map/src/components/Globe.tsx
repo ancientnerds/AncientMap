@@ -14,7 +14,7 @@ import { LAYER_CONFIG, getLayerUrl, type VectorLayerKey, type VectorLayerVisibil
 import { MAPBOX_SWITCH_DISTANCE, orbitMinDistance } from '../config/globeConstants'
 import { fadeLabelIn, fadeLabelOut } from '../utils/LabelRenderer'
 import { createProximityCircle, createCenterMarker, disposeGroup, disposeSprite } from '../utils/proximityHelpers'
-import { CoordinateDisplay, ScaleBar, ContributePickerHint, HardwareWarning, TooltipOverlay, MapboxOfflineWarning } from './Globe/overlays'
+import { CoordinateDisplay, ScaleBar, ContributePickerHint, HardwareWarning, TooltipOverlay, MapboxWarning } from './Globe/overlays'
 import { ZoomControls, SocialLinks, OptionsPanel, MapLayersPanel, HistoricalLayersSection, GeologicalLayersSection, EmpireBordersPanel, HistoricalRoutesPanel } from './Globe/panels'
 import { ScreenshotControls } from './Globe/controls'
 import { useUIState, useLabelVisibility, usePaleoshoreline, useGeologicalLayers, useEmpireBorders, useHistoricalRoutes, useMapboxSync, useGlobeRefs, useGlobeZoom, useSiteTooltips, useHighlightedSites, useFlyToAnimation, useSatelliteMode, useContributePicker, useScreenshot, useRotationControl, useFullscreen, useCursorMode, useStarsVisibility, useTextureLoading, useLayersReady, useTooltipHandlers } from '../hooks/globe'
@@ -49,6 +49,7 @@ import {
   createProximityCircleSyncEffect,
   createSelectedSitesSyncEffect,
   createEmpireBordersSyncEffect,
+  TRANSITION_POINT,
   type AutoSwitchEffectDeps,
   type ModeSwitchEffectDeps,
   type SitesSyncEffectDeps,
@@ -330,7 +331,8 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
     mapboxTransitioningRef, prevShowMapboxRef,
     enterMapboxMode, exitMapboxMode,
     satelliteModeRef,
-    showMapboxOfflineWarning, setShowMapboxOfflineWarning
+    showMapboxOfflineWarning, setShowMapboxOfflineWarning,
+    mapStyleFailed, setMapStyleFailed
   } = mapboxSync
 
   const globeZoom = useGlobeZoom({ refs, showMapbox })
@@ -1498,6 +1500,7 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
         satelliteRef: refs.satelliteMode,
         dotSizeRef,
         setState: setMapboxState,
+        setStyleFailed: setMapStyleFailed,
         isCancelled: () => signal.aborted,
         signal,
       }),
@@ -2485,11 +2488,17 @@ export default function Globe({ sites, filterMode, sourceColors, countryColors, 
       <div ref={mapboxContainerRef} className="mapbox-globe-container" />
       <div ref={containerRef} className="globe-container" data-measure-mode={measureMode ? 'true' : undefined} />
 
-      {/* Mapbox offline warning banner */}
-      <MapboxOfflineWarning
+      {/* Mapbox warning banners: one place, so the offline one hides the other */}
+      <MapboxWarning
         visible={showMapboxOfflineWarning}
+        message="Satellite tiles not available offline"
         onDownload={onOfflineClick}
         onDismiss={() => setShowMapboxOfflineWarning(false)}
+      />
+      <MapboxWarning
+        visible={mapStyleFailed && zoom >= TRANSITION_POINT && !showMapboxOfflineWarning}
+        message={mapboxState === 'failed' ? 'Detailed map could not be loaded' : 'Map style could not be loaded'}
+        onDismiss={() => setMapStyleFailed(false)}
       />
 
       {/* Tooltips - hover and selected sites */}

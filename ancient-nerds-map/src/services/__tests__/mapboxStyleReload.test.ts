@@ -381,6 +381,63 @@ describe('a style switched back before it has arrived', () => {
   })
 })
 
+describe('a style that cannot be loaded', () => {
+  async function watch() {
+    const { service, map } = await start()
+    let failed = false
+    service.onStyleFailed(value => { failed = value })
+    return { service, map, failed: () => failed }
+  }
+
+  it('is reported until a later attempt has loaded it', async () => {
+    const { service, map, failed } = await watch()
+    service.setStyle('satellite')
+    expect(failed()).toBe(false)
+    map.failRequest()
+    expect(failed()).toBe(true)
+
+    service.setStyle('dark')
+    expect(failed()).toBe(false)
+    service.setStyle('satellite')
+    map.failRequest()
+    expect(failed()).toBe(true)
+
+    service.setStyle('dark')
+    service.setStyle('satellite')
+    reload(map)
+    expect(failed()).toBe(false)
+  })
+
+  it('is no longer reported once a parallel request has loaded it', async () => {
+    const { service, map, failed } = await watch()
+    service.setStyle('satellite')
+    service.setStyle('dark')
+    service.setStyle('satellite')
+    map.failRequest()
+    expect(failed()).toBe(true)
+    reload(map)
+    expect(failed()).toBe(false)
+  })
+
+  it('is not reported when the user has already switched back', async () => {
+    const { service, map, failed } = await watch()
+    service.setStyle('satellite')
+    service.setStyle('dark')
+    map.failRequest()
+    expect(failed()).toBe(false)
+  })
+
+  it('is told apart from failed tiles and from a failed sprite of a loaded style', async () => {
+    const { service, map, failed } = await watch()
+    service.setStyle('satellite')
+    map.fire('error', { type: 'error', error: new Error('tile 503'), sourceId: 'composite' })
+    expect(failed()).toBe(false)
+    reload(map)
+    map.fire('error', { type: 'error', error: new Error('sprite 503') })
+    expect(failed()).toBe(false)
+  })
+})
+
 it('refuses a recording style that is not a mapbox:// URL', async () => {
   const { service, map } = await start()
   expect(() => service.setStyleUrl('https://example.org/style.json?key=1')).toThrow('Not a mapbox:// style URL')

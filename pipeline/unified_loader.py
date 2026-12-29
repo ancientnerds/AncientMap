@@ -269,7 +269,7 @@ SOURCE_CONFIG = {
         "category": "Regional Surveys",
         "file_pattern": "mycenaean_atlas.csv",
         "format": "csv",
-        "license": "CC BY 4.0",
+        "license": "CC BY-SA 4.0",
         "attribution": "Mycenaean Atlas Project / Robert Consoli",
     },
     # Coflein Wales

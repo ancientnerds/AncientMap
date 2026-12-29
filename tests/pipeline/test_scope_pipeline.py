@@ -511,18 +511,17 @@ def test_the_cli_flag_reaches_the_export(monkeypatch):
     assert seen[0]["library"] is False
 
 
-def test_library_refs_to_retired_sites_are_dropped_from_stored_rows():
+def test_library_refs_to_former_sites_are_dropped_from_stored_rows():
     """A source cited only by a now-retired site keeps its row but loses the link to
-    the page that answers 410; rows the upsert saw this run are rewritten anyway."""
+    the page that answers 410; rows the upsert saw this run are rewritten anyway.
+    tests/postgres/test_library_withdrawn_papers.py runs the statement."""
     from pipeline.library_aggregator import LibraryAggregator
 
     session = RecordingSession()
-    LibraryAggregator()._strip_retired_refs(session)
+    LibraryAggregator()._strip_stale_refs(session, datetime.now(UTC))
     (sql,) = session.statements()
-    assert sql.startswith("WITH retired AS (SELECT id::text AS id FROM unified_sites WHERE ")
-    assert is_retired() in sql
     assert "UPDATE library_sources ls" in sql
-    assert "e.ref->>'type' = 'site' AND e.ref->>'id' IN (SELECT id FROM retired)" in sql
+    assert "e.ref->>'type' = 'site' AND ls.last_seen < :started" in sql
     assert "DELETE" not in sql.upper()
 
 
@@ -550,7 +549,7 @@ def test_a_library_refresh_strips_retired_refs_after_its_upsert(monkeypatch):
     assert scans == ["_scan_news_items", "_scan_research", "_scan_sites", "_scan_articles"]
     flushed, stripped = session.statements()
     assert flushed == "SELECT 'flush marker'"
-    assert stripped == la._STRIP_RETIRED_REFS.text
+    assert stripped == la._STRIP_STALE_REFS.text
 
 
 def test_the_research_graph_never_seeds_a_retired_site():

@@ -104,6 +104,9 @@ export function useMapboxSync(options: MapboxSyncOptions) {
   // Offline warning state
   const [showMapboxOfflineWarning, setShowMapboxOfflineWarning] = useState(false)
 
+  // The map or its chosen style could not be loaded (cleared when the user closes the message)
+  const [mapStyleFailed, setMapStyleFailed] = useState(false)
+
   // Sync showMapbox state with ref and notify callback
   // NOTE: Do NOT update prevShowMapboxRef here - that's handled by createModeSwitchEffect
   // to ensure proper mode change detection
@@ -378,6 +381,8 @@ export function useMapboxSync(options: MapboxSyncOptions) {
     showMapboxOfflineWarning,
     setShowMapboxOfflineWarning,
     dismissOfflineWarning,
+    mapStyleFailed,
+    setMapStyleFailed,
 
     // Sync methods
     syncToMapbox,

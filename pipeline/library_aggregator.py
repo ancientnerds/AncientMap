@@ -27,7 +27,7 @@ from pipeline.database import (
 from pipeline.news_visibility import public_story_criteria
 from pipeline.research_html_renderer import PUBLIC_PAPER_WHERE
 from pipeline.sites_html_renderer import site_path
-from pipeline.utils.public_sites import RETIRED, is_retired
+from pipeline.utils.public_sites import RETIRED
 from pipeline.utils.slugs import slugify, story_slug
 from pipeline.utils.text import PERIOD_BUCKETS
 
@@ -42,40 +42,30 @@ _SKIP_DOMAINS = {"youtube.com", "youtu.be", "m.youtube.com"}
 # Rows per multi-row upsert in _flush_to_db (14,241 library sources on 2026-09-22).
 _FLUSH_CHUNK = 500
 
-# A parent ref to a site that is retired (E4): its page answers 410.
-_RETIRED_SITE = "e.ref->>'type' = 'site' AND e.ref->>'id' IN (SELECT id FROM retired)"
+# A parent ref to a site on a source this run did not see. The scan reads the citations of
+# every shown site, so the site dropped the citation or is retired (E4, its page answers 410).
+_STALE_SITE = "e.ref->>'type' = 'site' AND ls.last_seen < :started"
 
-# The link of a parent ref to a paper without a public page: unpublished, superseded or deleted.
-_DEAD_PAPER_LINK = f"""e.ref->>'type' = 'research' AND e.ref->>'path' IS NOT NULL
-            AND NOT EXISTS (
+# A parent ref to a paper without a public page: unpublished, superseded or deleted.
+_WITHDRAWN_PAPER = f"""e.ref->>'type' = 'research' AND NOT EXISTS (
                 SELECT 1 FROM research_requests r
                 WHERE r.id::text = e.ref->>'id' AND {PUBLIC_PAPER_WHERE}
             )"""
 
-# Keeps stored rows from linking a page that is gone. The scan skips retired sites and
-# withdrawn papers, and the upsert replaces parent_refs only for the sources it saw this
-# run - a source cited by nothing else would keep the old link. The ref to a retired site
-# goes. The ref to a withdrawn paper stays without its path, like the ref to a withdrawn
-# story. The row itself stays (the aggregator never deletes).
-_STRIP_RETIRED_REFS = text(
-    "WITH retired AS (SELECT id::text AS id FROM unified_sites WHERE "
-    + is_retired()
-    + f""")
+# Keeps stored rows from naming a site that no longer cites them or a paper that is gone.
+# The upsert replaces parent_refs only for the sources it saw this run - a source cited by
+# nothing else would keep the old ref. The row itself stays (the aggregator never deletes).
+_STRIP_STALE_REFS = text(
+    f"""
     UPDATE library_sources ls
     SET parent_refs = (
-        SELECT COALESCE(
-            jsonb_agg(
-                CASE WHEN {_DEAD_PAPER_LINK} THEN e.ref || '{{"path": null}}' ELSE e.ref END
-                ORDER BY e.ord
-            ),
-            '[]'::jsonb
-        )
+        SELECT COALESCE(jsonb_agg(e.ref ORDER BY e.ord), '[]'::jsonb)
         FROM jsonb_array_elements(ls.parent_refs) WITH ORDINALITY AS e(ref, ord)
-        WHERE NOT ({_RETIRED_SITE})
+        WHERE NOT ({_STALE_SITE}) AND NOT ({_WITHDRAWN_PAPER})
     )
     WHERE EXISTS (
         SELECT 1 FROM jsonb_array_elements(ls.parent_refs) AS e(ref)
-        WHERE ({_RETIRED_SITE}) OR ({_DEAD_PAPER_LINK})
+        WHERE ({_STALE_SITE}) OR ({_WITHDRAWN_PAPER})
     )
     """
 )
@@ -397,11 +387,11 @@ class LibraryAggregator:
         logger.info(f"  Upserted {new_this_run} sources ({total} total in library)")
         return total
 
-    def _strip_retired_refs(self, session) -> int:
-        """Drop refs to retired sites and links to withdrawn papers; returns rows changed."""
-        stripped = session.execute(_STRIP_RETIRED_REFS).rowcount
+    def _strip_stale_refs(self, session, started: datetime) -> int:
+        """Drop refs to sites that stopped citing and withdrawn papers; returns rows changed."""
+        stripped = session.execute(_STRIP_STALE_REFS, {"started": started}).rowcount
         if stripped:
-            logger.info(f"  Dropped retired-site refs or paper links from {stripped} sources")
+            logger.info(f"  Dropped refs to former sites or papers from {stripped} sources")
         return stripped
 
     def aggregate_all(self) -> int:
@@ -410,13 +400,14 @@ class LibraryAggregator:
         logger.info("LIBRARY AGGREGATOR — scanning citations")
         logger.info("=" * 50)
 
+        started = datetime.now(UTC)
         with get_session() as session:
             self._scan_news_items(session)
             self._scan_research(session)
             self._scan_sites(session)
             self._scan_articles(session)
             total = self._flush_to_db(session)
-            self._strip_retired_refs(session)
+            self._strip_stale_refs(session, started)
 
         logger.info(f"Library aggregation complete: {total} unique sources")
         logger.info(f"  Breakdown: {self.stats}")

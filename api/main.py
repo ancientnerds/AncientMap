@@ -33,6 +33,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from api import __version__
 from api.build_info import BUILD_HASH
 from api.cache import get_redis_client
 from api.cardgame.routes import router as cardgame_router
@@ -285,7 +286,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="Ancient Nerds Map API",
     description="High-performance API for 1.7M+ archaeological site records",
-    version="1.1.0",
+    version=__version__,
     lifespan=lifespan,
 )
 
@@ -392,7 +393,7 @@ async def root():
     """Health check endpoint."""
     return {
         "status": "ok",
-        "version": "1.0.0",
+        "version": __version__,
         "commit": BUILD_HASH,
         "service": "Ancient Nerds Map API",
     }

@@ -38,6 +38,8 @@ export interface MapboxLoadTaskDeps {
   satelliteRef: React.MutableRefObject<boolean>
   dotSizeRef: React.MutableRefObject<number>
   setState: (state: MapboxLoadState) => void
+  /** The map or a style chosen later could not be loaded; false once a style change succeeds. */
+  setStyleFailed: (failed: boolean) => void
   isCancelled: () => boolean
   signal: AbortSignal
 }
@@ -99,6 +101,7 @@ export async function runMapboxLoadTask(d: MapboxLoadTaskDeps): Promise<void> {
     d.serviceRef.current = service
     // A dot-size change before the service existed would be lost otherwise.
     service.setDotSize(d.dotSizeRef.current)
+    service.onStyleFailed(d.setStyleFailed)
     const style = d.satelliteRef.current ? 'satellite' : 'dark'
     await settle(service.initialize(container, style), d.signal, MAPBOX_LOAD_DEADLINE_MS, 'Mapbox did not load')
   } catch (err) {
@@ -106,6 +109,7 @@ export async function runMapboxLoadTask(d: MapboxLoadTaskDeps): Promise<void> {
       service?.dispose()
       d.serviceRef.current = null
       d.setState('failed')
+      d.setStyleFailed(true)
     }
     throw err
   }

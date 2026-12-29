@@ -29,6 +29,7 @@ describe('runMapboxLoadTask when the mapbox chunk download stalls', () => {
     const doc = { hidden: false }
     vi.stubGlobal('document', doc)
     const states: MapboxLoadState[] = []
+    const setStyleFailed = vi.fn()
     const serviceRef = { current: null as MapboxGlobeService | null }
 
     let outcome: unknown = 'pending'
@@ -38,6 +39,7 @@ describe('runMapboxLoadTask when the mapbox chunk download stalls', () => {
       satelliteRef: { current: false },
       dotSizeRef: { current: 6 },
       setState: s => { states.push(s) },
+      setStyleFailed,
       isCancelled: () => false,
       signal: new AbortController().signal,
     }).then(() => { outcome = 'resolved' }, (e: unknown) => { outcome = e })
@@ -57,6 +59,7 @@ describe('runMapboxLoadTask when the mapbox chunk download stalls', () => {
     expect(outcome).toBeInstanceOf(Error)
     expect((outcome as Error).message).toBe('The Mapbox chunk did not arrive within 60 s of visible time')
     expect(states).toEqual(['loading', 'failed'])
+    expect(setStyleFailed.mock.calls).toEqual([[true]])
     expect(serviceRef.current).toBeNull()
   })
 })

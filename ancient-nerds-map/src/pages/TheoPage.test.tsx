@@ -120,6 +120,16 @@ it('keeps a confirmed research submission separate from draft cleanup failures',
   expect(document.querySelector('[role=alert]')?.textContent).toMatch(/draft/i)
 })
 
+it('promises a dossier at launch and names who writes the paper', async () => {
+  await reachSources()
+  await click('.theo-next-btn')
+  await click('.theo-next-btn')
+  const hint = document.querySelector('.theo-tutorial-body')?.textContent
+  expect(hint).toContain('assemble a research dossier')
+  expect(hint).toContain('Our team then turns the dossier into a paper')
+  expect(hint).not.toContain('assemble a narrative paper')
+})
+
 it('submits web sources added without any other settings changes', async () => {
   await reachSources()
   const url = 'https://example.org/paper'

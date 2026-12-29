@@ -17,6 +17,7 @@ describe('runMapboxLoadTask when the mapbox chunk cannot be imported', () => {
   it('reports failed and rethrows', async () => {
     vi.stubGlobal('document', { hidden: false })
     const states: MapboxLoadState[] = []
+    const setStyleFailed = vi.fn()
     const serviceRef = { current: null as MapboxGlobeService | null }
 
     const run = runMapboxLoadTask({
@@ -25,6 +26,7 @@ describe('runMapboxLoadTask when the mapbox chunk cannot be imported', () => {
       satelliteRef: { current: false },
       dotSizeRef: { current: 6 },
       setState: s => { states.push(s) },
+      setStyleFailed,
       isCancelled: () => false,
       signal: new AbortController().signal,
     })
@@ -33,6 +35,7 @@ describe('runMapboxLoadTask when the mapbox chunk cannot be imported', () => {
     expect(err).toBeInstanceOf(Error)
     expect(String((err as Error).cause ?? err)).toContain('Failed to fetch dynamically imported module')
     expect(states).toEqual(['loading', 'failed'])
+    expect(setStyleFailed.mock.calls).toEqual([[true]])
     expect(serviceRef.current).toBeNull()
     vi.unstubAllGlobals()
   })

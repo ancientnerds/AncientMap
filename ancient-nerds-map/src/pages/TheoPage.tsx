@@ -1283,7 +1283,8 @@ function TheoSession({ token }: { token: string | null }) {
               <TutorialHint step="4/5">
                 Review your research prompt below — you can still edit it. Once you launch, Theo will
                 decompose your question into research angles, search sources, run specialist analyses,
-                debate findings, and assemble a narrative paper. You'll see live progress while it runs.
+                debate findings, and assemble a research dossier. You'll see live progress while it runs.
+                Our team then turns the dossier into a paper.
               </TutorialHint>
               {/* Editable enriched research prompt */}
               <div className="theo-launch-section">
