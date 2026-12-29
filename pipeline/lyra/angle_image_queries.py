@@ -20,21 +20,21 @@ _MAX_QUERIES = 5
 _MAX_QUERY_LEN = 80  # hard cap to reject verbose LLM output
 
 
-def parse_queries(raw: str) -> list[str]:
+def parse_queries(raw: str, limit: int = _MAX_QUERIES) -> list[str]:
     """Parse a generator's JSON output into a deduplicated, capped list.
 
     Filters empty strings and anything longer than 80 chars. Preserves the
-    input order. Caps at 5 queries. Returns [] on any parse failure.
+    input order. Caps at `limit` queries. An answer that is not
+    ``{"queries": [...]}`` gives [] too, but is logged as broken: only an
+    actual list can say that there is nothing to search for.
 
-    Canonical implementation — story_web_queries imports this too (P7-17).
+    Canonical implementation — story_web_queries (P7-17) and
+    scripts/pick_meaningful_gallery.py import this too.
     """
-    if not raw or not raw.strip():
-        return []
     data = parse_fenced_json(raw, default=None, extract_object=True)
-    if data is None:
-        return []
-    raw_queries = data.get("queries")
+    raw_queries = data.get("queries") if isinstance(data, dict) else None
     if not isinstance(raw_queries, list):
+        logger.warning("parse_queries: the answer has no query list: %.200r", raw)
         return []
     seen: set[str] = set()
     out: list[str] = []
@@ -48,7 +48,7 @@ def parse_queries(raw: str) -> list[str]:
             continue
         seen.add(q)
         out.append(q)
-        if len(out) >= _MAX_QUERIES:
+        if len(out) >= limit:
             break
     return out
 

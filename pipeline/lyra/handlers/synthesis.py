@@ -72,6 +72,7 @@ class SynthesisHandler(BaseHandler):
         all_findings_text = "\n---\n".join(angle_summaries)
 
         synthesis_prompt = (PROMPTS_DIR / "theo_synthesis.txt").read_text(encoding="utf-8")
+        cross_prompt = (PROMPTS_DIR / "v2_cross_angle.txt").read_text(encoding="utf-8")
         user_msg = f"## Research question\n\n{self.state.question}\n\n## Specialist analyses (by angle)\n\n{all_findings_text}"
 
         settings = _get_settings()
@@ -91,14 +92,8 @@ class SynthesisHandler(BaseHandler):
             self.state.llm_call_count += 1
             return parsed
 
-        # Step 2: Cross-angle connection detection (parallel with step 1 when prompt exists)
-        cross_prompt_path = PROMPTS_DIR / "v2_cross_angle.txt"
-        cross_prompt_exists = cross_prompt_path.exists()
-
+        # Step 2: Cross-angle connection detection (parallel with step 1)
         async def _cross_angle():
-            if not cross_prompt_exists:
-                return None
-            cross_prompt = cross_prompt_path.read_text(encoding="utf-8")
             try:
                 async with self.semaphore:
                     result = await asyncio.to_thread(
@@ -111,9 +106,8 @@ class SynthesisHandler(BaseHandler):
                         temperature=settings.temperature_synthesis,
                     )
             except MiniMaxTerminalError as exc:
-                # Degraded mode: cross-angle detection is supplementary — use
-                # the existing skip path (same as a missing prompt) rather
-                # than failing the whole synthesis handler. The main
+                # Degraded mode: cross-angle detection is supplementary — skip
+                # it rather than failing the whole synthesis handler. The main
                 # _synthesize() call deliberately has NO such catch: an
                 # empty synthesis means an empty paper, so it propagates.
                 logger.warning(
@@ -152,7 +146,7 @@ class SynthesisHandler(BaseHandler):
                 f"Cross-angle: {convergent} convergent, {contradictions} contradictions, {connections} connections",
             )
         else:
-            self.state.log("synthesis", "Skipped cross-angle detection (prompt not found)")
+            self.state.log("synthesis", "Skipped cross-angle detection (no answer from the model)")
 
         consensus = len(self.state.synthesis.get("consensus_claims", []))
         contested = len(self.state.synthesis.get("contested_claims", []))

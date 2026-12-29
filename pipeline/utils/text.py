@@ -4,6 +4,15 @@ import re
 import unicodedata
 
 
+def strip_remarks(name: str, parentheses: bool = True, brackets: bool = True) -> str:
+    """Drop the remarks in brackets from a name: "Ake (Yucatan) [Mexico]" becomes "Ake  "."""
+    if brackets:
+        name = re.sub(r"\[.*?\]", "", name)
+    if parentheses:
+        name = re.sub(r"\(.*?\)", "", name)
+    return name
+
+
 def normalize_name(name: str, remove_parentheses: bool = True, remove_brackets: bool = True) -> str:
     """Normalize a site name for matching and deduplication.
 
@@ -32,12 +41,7 @@ def normalize_name(name: str, remove_parentheses: bool = True, remove_brackets: 
     # Remove diacritical marks (combining characters)
     name = "".join(c for c in name if not unicodedata.combining(c))
 
-    # Remove bracketed content
-    if remove_brackets:
-        name = re.sub(r"\[.*?\]", "", name)
-
-    if remove_parentheses:
-        name = re.sub(r"\(.*?\)", "", name)
+    name = strip_remarks(name, parentheses=remove_parentheses, brackets=remove_brackets)
 
     # Lowercase and strip
     return name.lower().strip()

@@ -177,3 +177,21 @@ def test_a_rollback_refuses_a_story_changed_since_the_link(env):
 def test_proposals_are_read_one_json_object_per_line():
     lines = ['{"story_id": 1, "approved": true}\n', "\n", '{"story_id": 2}\n']
     assert [p["story_id"] for p in sl.read_proposals(lines)] == [1, 2]
+
+
+def test_a_run_that_stops_still_announces_the_stories_it_linked(env):
+    first, second = _story(1), _story(2)
+    env.session = _Session([first, second], _sites())
+    commit = env.session.commit
+
+    def second_commit_fails():
+        if env.session.commits == 1:
+            raise RuntimeError("connection lost")
+        commit()
+
+    env.session.commit = second_commit_fails
+    with pytest.raises(RuntimeError, match="connection lost"):
+        sl.apply([_proposal(1), _proposal(2)], dry_run=False)
+    [urls] = env.announced
+    assert any(u.endswith("/news-archive/hawara-project-1") for u in urls)
+    assert not any(u.endswith("-2") for u in urls)

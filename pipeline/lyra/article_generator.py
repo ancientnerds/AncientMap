@@ -225,9 +225,7 @@ def _cluster_related_items(
     if clusters:
         logger.info("Clustering found %d groups: %s", len(clusters), result.get("reasoning", ""))
 
-    # Track which indices are consumed as runner-ups
-    runner_indices: set[int] = set()
-
+    groups: list[list[int]] = []
     for cluster in clusters:
         # A group is a list of item indices. The strict JSON schema says so, but
         # the model returned a bare index where a group belongs on 2026-10-05
@@ -256,17 +254,28 @@ def _cluster_related_items(
                 valid.append(idx)
         if len(valid) < 2:
             continue
+        # A group names one discovery, so groups that share an item are the same group.
+        # Merged one by one, a runner-up went out with its own sources, a winner kept
+        # those of its last group only, and an item was credited to two stories.
+        shared = [g for g in groups if not set(g).isdisjoint(valid)]
+        if shared:
+            logger.warning("Clustering returned overlapping groups, joining them: %s", clusters)
+        groups = [g for g in groups if g not in shared]
+        groups.append(list(dict.fromkeys(i for g in (*shared, valid) for i in g)))
 
+    # Track which indices are consumed as runner-ups
+    runner_indices: set[int] = set()
+
+    for group in groups:
         # Sort by significance desc — winner is first
-        valid.sort(key=lambda i: items[i].get("significance", 0), reverse=True)
-        winner_idx = valid[0]
-        winner = items[winner_idx]
+        group.sort(key=lambda i: items[i].get("significance", 0), reverse=True)
+        winner = items[group[0]]
 
         # Collect unique facts from runner-ups
         winner_facts_lower = {f.lower() for f in (winner.get("facts") or [])}
         merged_sources = []
 
-        for runner_idx in valid[1:]:
+        for runner_idx in group[1:]:
             runner = items[runner_idx]
             unique_facts = [
                 f for f in (runner.get("facts") or []) if f.lower() not in winner_facts_lower

@@ -541,8 +541,13 @@ def web_verify_item(
         from pipeline.lyra.story_web_queries import generate_queries_for_item
 
         queries = generate_queries_for_item(item.post_text or "", item.facts or [], settings)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning(
+            "story %s: no search queries, searching with the post text (%s: %s)",
+            item.id,
+            type(exc).__name__,
+            exc,
+        )
 
     # Fall back to raw post_text if query generation failed
     if not queries:

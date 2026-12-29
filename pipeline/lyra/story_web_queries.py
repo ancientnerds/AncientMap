@@ -25,8 +25,8 @@ def generate_queries_for_item(
 ) -> list[str]:
     """Ask the LLM for web search queries for one news item.
 
-    Returns an empty list on failure rather than raising, so the caller can
-    fall back to the raw post_text query.
+    An answer without usable queries gives an empty list, so the caller can
+    fall back to the raw post_text query. API errors propagate.
     """
     from pipeline.lyra.minimax_shared import minimax_chat_anthropic
 

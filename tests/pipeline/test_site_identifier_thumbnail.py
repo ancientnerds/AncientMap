@@ -9,7 +9,7 @@ the story screenshot - Chaco Canyon showed a frame of the Stennis Space Center.
 
 import hashlib
 
-from pipeline.lyra import site_identifier
+from pipeline.lyra import site_identifier, wikidata_api
 from pipeline.wiki_image_downloader import COMMONS_BUCKETS
 
 
@@ -28,7 +28,7 @@ def _entity_with_image(image: str) -> dict:
 
 def _thumb_for(monkeypatch, image: str) -> str:
     monkeypatch.setattr(
-        site_identifier, "fetch_with_retry", lambda *a, **k: _Resp(_entity_with_image(image))
+        wikidata_api, "fetch_with_retry", lambda *a, **k: _Resp(_entity_with_image(image))
     )
     return site_identifier._enrich_from_wikidata("Q1")["thumbnail_url"]
 

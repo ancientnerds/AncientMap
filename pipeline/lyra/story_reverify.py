@@ -76,8 +76,10 @@ from pipeline.database import NewsItem, NewsVideo, get_session
 from pipeline.indexnow import page_url, paths_for, submit
 from pipeline.lyra.config import _get_settings
 from pipeline.lyra.significance_scorer import apply_rescore, score_item
+from pipeline.lyra.story_site_link import announcing, commit_and_journal, write_journal
 from pipeline.lyra.tweet_verifier import apply_web_verdict, open_web_verifier, web_verify_item
 from pipeline.news_visibility import is_public_story, public_story_criteria
+from pipeline.utils.limits import row_limit
 
 logger = logging.getLogger(__name__)
 
@@ -85,8 +87,8 @@ JOURNAL_DIR = Path("/app/logs/story_reverify")
 #: When the summary prompt that attributes a video's claims went live (deploy
 #: 2556cc4, UTC): stories written since were born with it and need no re-run.
 SUMMARY_FIX_LIVE = datetime(2026, 10, 9, 8, 42)
-#: Outcomes that settle a story. A failed check or one without search results
-#: settled nothing, so a later wave tries the story again. "withdrawn" is the
+#: Outcomes that settle a story. A failed check, one without search results or a
+#: refused commit settled nothing, so a later wave tries the story again. "withdrawn" is the
 #: owner's own decision (--withdraw): settled, so neither a wave nor a plain
 #: --reinstate brings the story back unasked.
 SETTLED = (
@@ -157,23 +159,18 @@ def announce(changed: list[tuple[int, str, str]]) -> int:
     return len(urls)
 
 
-def journalled_ids(journal: Path) -> set[int]:
-    if not journal.exists():
-        return set()
-    entries = (
-        json.loads(line) for line in journal.read_text(encoding="utf-8").splitlines() if line
-    )
-    return {e["item_id"] for e in entries if e["outcome"] in SETTLED}
-
-
-def last_outcomes(journal: Path) -> dict[int, str]:
-    """Each journalled story's latest outcome."""
+def settled_outcomes(journal: Path) -> dict[int, str]:
+    """The latest outcome that settled each story. A later failed attempt changes nothing."""
     if not journal.exists():
         return {}
     entries = (
         json.loads(line) for line in journal.read_text(encoding="utf-8").splitlines() if line
     )
-    return {e["item_id"]: e["outcome"] for e in entries}
+    return {e["item_id"]: e["outcome"] for e in entries if e["outcome"] in SETTLED}
+
+
+def journalled_ids(journal: Path) -> set[int]:
+    return set(settled_outcomes(journal))
 
 
 def pick(session, limit: int, done: set[int], alt_first: bool) -> list[NewsItem]:
@@ -200,6 +197,7 @@ def pick(session, limit: int, done: set[int], alt_first: bool) -> list[NewsItem]
 
 
 def run_wave(limit: int, dry_run: bool, alt_first: bool = True) -> Counter[str]:
+    row_limit(limit)  # a negative slice would check every public story but the last ones
     JOURNAL_DIR.mkdir(parents=True, exist_ok=True)
     journal = JOURNAL_DIR / "journal.jsonl"
     out = JOURNAL_DIR / ("dry_run.jsonl" if dry_run else "journal.jsonl")
@@ -208,8 +206,7 @@ def run_wave(limit: int, dry_run: bool, alt_first: bool = True) -> Counter[str]:
     if verifier is None:
         raise SystemExit("story_reverify: MiniMax is not configured (no MiniMax key)")
     outcomes: Counter[str] = Counter()
-    changed: list[tuple[int, str, str]] = []
-    with get_session() as session:
+    with announcing(announce, "changed") as changed, get_session() as session:
         for item in pick(session, limit, journalled_ids(journal), alt_first):
             before = _snapshot(item)
             status, result, detail = web_verify_item(item, verifier, settings)
@@ -228,17 +225,15 @@ def run_wave(limit: int, dry_run: bool, alt_first: bool = True) -> Counter[str]:
                 "after": {f: v for f, v in after.items() if v != before[f]},
                 "dry_run": dry_run,
             }
-            with out.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(line, ensure_ascii=False, default=str) + "\n")
             if dry_run:
                 session.rollback()
+                write_journal(out, line)
             else:
-                session.commit()
+                commit_and_journal(session, out, line)
                 if line["after"]:
                     changed.append((item.id, before["headline"], after["headline"]))
             outcomes[outcome] += 1
             logger.info("story %s: %s", item.id, outcome)
-    logger.info("IndexNow: %d URLs for %d changed stories", announce(changed), len(changed))
     return outcomes
 
 
@@ -261,7 +256,7 @@ def _reinstate_one(session, item: NewsItem, verifier, settings) -> tuple[str, st
 
 def reinstate(item_ids: list[int], dry_run: bool, include_withdrawn: bool = False) -> Counter[str]:
     """Check withdrawn stories again; see --reinstate in the module docstring.
-    A story the owner withdrew (latest journal outcome "withdrawn") is checked
+    A story the owner withdrew (latest settled outcome "withdrawn") is checked
     only with include_withdrawn."""
     JOURNAL_DIR.mkdir(parents=True, exist_ok=True)
     journal = JOURNAL_DIR / "journal.jsonl"
@@ -270,12 +265,13 @@ def reinstate(item_ids: list[int], dry_run: bool, include_withdrawn: bool = Fals
     verifier = open_web_verifier(settings)
     if verifier is None:
         raise SystemExit("story_reverify: MiniMax is not configured (no MiniMax key)")
-    done = journalled_ids(journal)
-    if include_withdrawn:
-        done -= {i for i, outcome in last_outcomes(journal).items() if outcome == "withdrawn"}
+    done = {
+        item_id
+        for item_id, outcome in settled_outcomes(journal).items()
+        if not (include_withdrawn and outcome == "withdrawn")
+    }
     outcomes: Counter[str] = Counter()
-    changed: list[tuple[int, str, str]] = []
-    with get_session() as session:
+    with announcing(announce, "reinstated") as changed, get_session() as session:
         for item_id in item_ids:
             item = session.get(NewsItem, item_id)
             if item_id in done or item is None or not item.post_text or item.significance != 1:
@@ -295,17 +291,15 @@ def reinstate(item_ids: list[int], dry_run: bool, include_withdrawn: bool = Fals
                 "after": {f: v for f, v in after.items() if v != before[f]},
                 "dry_run": dry_run,
             }
-            with out.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(line, ensure_ascii=False, default=str) + "\n")
             if dry_run or not settled:
                 session.rollback()
+                write_journal(out, line)
             else:
-                session.commit()
+                commit_and_journal(session, out, line)
                 if outcome == "reinstated":
                     changed.append((item.id, before["headline"], after["headline"]))
             outcomes[outcome] += 1
             logger.info("story %s: %s", item_id, outcome)
-    logger.info("IndexNow: %d URLs for %d reinstated stories", announce(changed), len(changed))
     return outcomes
 
 
@@ -314,8 +308,7 @@ def withdraw(item_ids: list[int], reason: str, dry_run: bool) -> Counter[str]:
     JOURNAL_DIR.mkdir(parents=True, exist_ok=True)
     out = JOURNAL_DIR / ("dry_run.jsonl" if dry_run else "journal.jsonl")
     outcomes: Counter[str] = Counter()
-    changed: list[tuple[int, str, str]] = []
-    with get_session() as session:
+    with announcing(announce, "withdrawn") as changed, get_session() as session:
         items = {item_id: session.get(NewsItem, item_id) for item_id in item_ids}
         refused = [
             f"{item_id} (no such story)"
@@ -342,27 +335,28 @@ def withdraw(item_ids: list[int], reason: str, dry_run: bool) -> Counter[str]:
                 "after": {"significance": 1},
                 "dry_run": dry_run,
             }
-            with out.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(line, ensure_ascii=False, default=str) + "\n")
             if dry_run:
                 session.rollback()
+                write_journal(out, line)
             else:
-                session.commit()
+                commit_and_journal(session, out, line)
                 changed.append((item_id, item.headline, item.headline))
             outcomes["withdrawn"] += 1
             logger.info("story %s: withdrawn", item_id)
-    logger.info("IndexNow: %d URLs for %d withdrawn stories", announce(changed), len(changed))
     return outcomes
 
 
 def rollback(item_id: int) -> dict[str, Any]:
-    """Put the before-values of the item's journal line back."""
+    """Put the before-values of the item's last stored change back."""
     lines = [
         json.loads(line)
         for line in (JOURNAL_DIR / "journal.jsonl").read_text(encoding="utf-8").splitlines()
         if line
     ]
-    entry = next(e for e in reversed(lines) if e["item_id"] == item_id)
+    # A check that changed nothing, failed or never committed has an empty "after".
+    entry = next((e for e in reversed(lines) if e["item_id"] == item_id and e["after"]), None)
+    if entry is None:
+        raise SystemExit(f"story_reverify: no change of story {item_id} in the journal")
     with get_session() as session:
         item = session.get(NewsItem, item_id)
         headline_now = item.headline

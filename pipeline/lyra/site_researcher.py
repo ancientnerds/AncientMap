@@ -16,6 +16,7 @@ from pathlib import Path
 
 from pipeline.lyra.config import LyraAPIError, LyraSettings, call_api
 from pipeline.lyra.radar_policy import site_name
+from pipeline.lyra.wikidata_api import search_items
 from pipeline.utils.http import fetch_with_retry
 from pipeline.utils.text import normalize_transliteration
 
@@ -72,7 +73,6 @@ SYNTHESIS_SYSTEM = "You are an archaeological site research agent. Pick the best
 WIKIPEDIA_OPENSEARCH_URL = "https://en.wikipedia.org/w/api.php"
 GEONAMES_SEARCH_URL = "http://api.geonames.org/searchJSON"
 WIKIDATA_SPARQL_URL = "https://query.wikidata.org/sparql"
-WIKIDATA_SEARCH_URL = "https://www.wikidata.org/w/api.php"
 
 
 # --- Data classes ---
@@ -111,7 +111,8 @@ def research_site(
     2. Multi-source API search (Wikidata, Wikipedia, GeoNames)
     3. LLM candidate selection (if ambiguous)
 
-    Always returns a ResearchResult (never None).
+    Always returns a ResearchResult (never None). Raises WikidataUnavailable when the
+    Wikidata search does not answer: the find is then tried again, not stored as unmatched.
     """
     result = ResearchResult()
     name = site_name(name)
@@ -304,27 +305,7 @@ def _dedupe_by_transliteration(
 
 
 def _search_wikidata(name: str) -> list[dict]:
-    """Search Wikidata via wbsearchentities API."""
-    try:
-        resp = fetch_with_retry(
-            WIKIDATA_SEARCH_URL,
-            params={
-                "action": "wbsearchentities",
-                "search": name,
-                "language": "en",
-                "limit": "5",
-                "format": "json",
-            },
-        )
-        data = resp.json()
-    except Exception as e:
-        logger.warning(f"Wikidata search failed for '{name}': {e}")
-        return []
-
-    if data.get("error"):
-        logger.warning(f"Wikidata search error for '{name}': {data['error']}")
-        return []
-
+    """Search Wikidata via wbsearchentities API. Raises WikidataUnavailable."""
     return [
         {
             "qid": r.get("id"),
@@ -332,7 +313,7 @@ def _search_wikidata(name: str) -> list[dict]:
             "description": r.get("description", ""),
             "source": "wikidata",
         }
-        for r in data.get("search", [])
+        for r in search_items(name)
     ]
 
 
@@ -398,7 +379,11 @@ def _search_geonames(name: str, username: str, limit: int = 5) -> list[dict]:
 
 
 def _search_wikidata_sparql(name: str) -> list[dict]:
-    """SPARQL search filtered to archaeological site instances."""
+    """SPARQL search filtered to archaeological site instances.
+
+    An extra after a search that answered with nothing. It often times out, so its failure
+    is logged and the find goes on without it.
+    """
     # Sanitize for SPARQL string literal — whitelist approach: keep only
     # word characters (letters, digits, underscore in any script), spaces,
     # hyphens, and periods.  Everything else is stripped.

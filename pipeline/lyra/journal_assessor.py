@@ -89,6 +89,55 @@ def _parse_json(text: str) -> dict | list:
     return parse_fenced_json(text, default={}, log_label="journal_assessor")
 
 
+def _usable_corrections(entries: object, visible: str, label: str) -> list[dict[str, str]]:
+    """The find/replace pairs of a model answer that can change the visible prose.
+
+    A malformed entry, or one whose text the prose does not hold, is logged and left out:
+    no repair could ever clear it, so it is not a finding either.
+    """
+    if not isinstance(entries, list):
+        logger.warning("[assessor] %s: the answer holds no list of corrections", label)
+        return []
+    usable: list[dict[str, str]] = []
+    for entry in entries:
+        find, replace = (
+            (entry.get("find"), entry.get("replace")) if isinstance(entry, dict) else (None, None)
+        )
+        if (
+            not (isinstance(find, str) and find.strip() and find in visible)
+            or not isinstance(replace, str)
+            or not replace.strip()
+        ):
+            logger.warning("[assessor] %s: unusable correction %r", label, entry)
+        elif find != replace:
+            usable.append({"find": find, "replace": replace})
+    return usable
+
+
+#: A link or image target and a bare address: a reader does not see them as text, and a
+#: changed letter makes another address.
+_ADDRESS_RE = re.compile(r"(\]\((?:[^()\n]|\([^()\n]*\))*\)|https?://[^\s<>]+)")
+
+
+def _prose_and_addresses(body: str) -> tuple[list[str], str]:
+    """The journal cut at its addresses, which are the odd parts, and its source list."""
+    prose = _body_without_sources(body)
+    return _ADDRESS_RE.split(prose), body[len(prose) :]
+
+
+def _visible_prose(body: str) -> str:
+    """The text the spelling repairs (D1, D6) may change: no address and no source title."""
+    parts, _sources = _prose_and_addresses(body)
+    return "\x00".join(parts[::2])  # NUL: no correction may span an address
+
+
+def _replace_in_prose(body: str, find: str, replace: str) -> str:
+    """Replace a spelling in the visible prose. Addresses and source titles stay as they are."""
+    parts, sources = _prose_and_addresses(body)
+    parts[::2] = [part.replace(find, replace) for part in parts[::2]]
+    return "".join(parts) + sources
+
+
 def _extract_domain(url: str) -> str:
     """Extract the domain from a URL, stripping www. prefix."""
     try:
@@ -419,18 +468,24 @@ def _fix_d2_citation_coverage(
             logger.warning("[assessor] D2 fix call failed: %s", e)
             continue
 
-        if not isinstance(parsed, dict):
+        matches = parsed.get("sentence_citations") if isinstance(parsed, dict) else None
+        if not isinstance(matches, list):
+            logger.warning("[assessor] D2: the answer holds no list of sentence citations")
             continue
-
-        matches = parsed.get("sentence_citations", [])
         valid_nums = {s.get("citation") for s in sources}
 
         # Build a map of sentence_index -> source_number for high-confidence matches
         cite_map: dict[int, int] = {}
         for m in matches:
-            idx = m.get("sentence_index", -1)
-            src = m.get("source_number", -1)
-            conf = m.get("confidence", "none")
+            idx, src, conf = (
+                (m.get("sentence_index"), m.get("source_number"), m.get("confidence"))
+                if isinstance(m, dict)
+                else (None, None, None)
+            )
+            # True and 1.0 equal 1, but they would print as "[True]" and "[1.0]".
+            if type(idx) is not int or type(src) is not int:
+                logger.warning("[assessor] D2: unusable sentence citation %r", m)
+                continue
             if conf == "high" and 0 <= idx < len(sentences) and src in valid_nums:
                 cite_map[idx] = src
 
@@ -519,14 +574,10 @@ def _fix_d3_academic_citations(
     )
 
     raw = _llm_call(system, user, settings)
-    parsed = _parse_json(raw)
-    if isinstance(parsed, list):
-        for fix in parsed:
-            find = fix.get("find", "")
-            replace = fix.get("replace", "")
-            if find and replace and find in body:
-                body = body.replace(find, replace, 1)
-                logger.info("[assessor] D3: replaced academic citation: %s", find[:50])
+    for fix in _usable_corrections(_parse_json(raw), body, "D3"):
+        if fix["find"] in body:  # an earlier correction may have replaced it
+            body = body.replace(fix["find"], fix["replace"], 1)
+            logger.info("[assessor] D3: replaced academic citation: %s", fix["find"][:50])
 
     return body
 
@@ -571,6 +622,35 @@ def _check_d10_section_balance(body: str) -> dict:
     return {"passed": len(issues) == 0, "issues": issues}
 
 
+def _section_blocks(content: str) -> list[tuple[str, list[str]]]:
+    """The paragraphs of a section with their sentences. An image or a rule has none."""
+    return [
+        (block, [] if block.startswith(("![", "---")) else split_sentences(block))
+        for block in re.split(r"\n\s*\n", content)
+    ]
+
+
+def _keep_sentences(blocks: list[tuple[str, list[str]]], keep: list[int]) -> str:
+    """The section with the chosen sentences only, counted over all of its paragraphs.
+
+    Paragraphs, the lines of a list, images and rules stay as they are.
+    """
+    kept_blocks: list[str] = []
+    index = 0
+    for block, sentences in blocks:
+        kept = "" if sentences else block
+        end = 0
+        for sentence in sentences:
+            start = block.index(sentence, end)
+            if index in keep:
+                kept += (block[end:start] if kept else "") + sentence
+            end = start + len(sentence)
+            index += 1
+        if kept:
+            kept_blocks.append(kept)
+    return "\n\n".join(kept_blocks)
+
+
 _D10_FIX_SCHEMA = {
     "type": "object",
     "properties": {
@@ -593,7 +673,8 @@ def _fix_d10_section_balance(
     LLM picks which sentences to keep; Python reassembles from indices.
     No prose rewriting — only sentence selection and reassembly.
     """
-    for sec in _get_sections(_body_without_sources(body)):
+    prose = _body_without_sources(body)
+    for sec in _get_sections(prose):
         if not sec["header"]:
             continue
         if "Sources" in sec["header"] or "References" in sec["header"]:
@@ -603,7 +684,8 @@ def _fix_d10_section_balance(
         if word_count <= limit:
             continue
 
-        sentences = split_sentences(sec["content"])
+        blocks = _section_blocks(sec["content"])
+        sentences = [sentence for _block, inside in blocks for sentence in inside]
         if not sentences:
             continue
 
@@ -660,25 +742,24 @@ def _fix_d10_section_balance(
         keep_indices = sorted(set(keep_indices))
 
         # Reassemble from selected sentences
-        kept = [sentences[i] for i in keep_indices]
-        new_content = " ".join(kept)
+        new_content = _keep_sentences(blocks, keep_indices)
 
         # Hard validation: if still over limit, drop sentences from end until compliant
         new_words = len(new_content.split())
-        while new_words > limit and len(kept) > 1:
-            kept.pop()
-            new_content = " ".join(kept)
+        while new_words > limit and len(keep_indices) > 1:
+            keep_indices.pop()
+            new_content = _keep_sentences(blocks, keep_indices)
             new_words = len(new_content.split())
 
-        old_block = f"{sec['header']}\n\n{sec['content']}"
-        new_block = f"{sec['header']}\n\n{new_content}"
-        body = body.replace(old_block, new_block, 1)
+        # The section as it stands: the number of blank lines around a heading varies.
+        old_block = prose[sec["start"] : sec["end"]]
+        body = body.replace(old_block, old_block.replace(sec["content"], new_content, 1), 1)
         logger.info(
             "[assessor] D10: trimmed '%s' from %d to %d words (%d/%d sentences kept)",
             sec["header"],
             word_count,
             new_words,
-            len(kept),
+            len(keep_indices),
             len(sentences),
         )
 
@@ -822,7 +903,8 @@ def _check_d1_proper_nouns(body: str, sources: list[dict], settings: LyraSetting
     Layer 1 (deterministic): SPELLING_FIXES dictionary — known corrections only
     Layer 2 (LLM): compares journal nouns against source titles/URLs
     """
-    body_nouns = _extract_proper_nouns(body)
+    visible = _visible_prose(body)
+    body_nouns = _extract_proper_nouns(visible)
     if not body_nouns:
         return {"passed": True, "issues": []}
 
@@ -867,15 +949,15 @@ def _check_d1_proper_nouns(body: str, sources: list[dict], settings: LyraSetting
             },
         )
         parsed = _parse_json(response.text or "")
-        if isinstance(parsed, dict):
-            for c in parsed.get("corrections", []):
-                find, replace = c.get("find", ""), c.get("replace", "")
-                already_found = any(m["find"] == find for m in dict_corrections)
-                if not already_found and _validate_d1_correction(find, replace, sources):
-                    llm_issues.append(c)
-                    logger.info("[assessor] D1 LLM: %s -> %s", find, replace)
+        entries = parsed.get("corrections") if isinstance(parsed, dict) else None
+        for c in _usable_corrections(entries, visible, "D1"):
+            find, replace = c["find"], c["replace"]
+            already_found = any(m["find"] == find for m in dict_corrections)
+            if not already_found and _validate_d1_correction(find, replace, sources):
+                llm_issues.append(c)
+                logger.info("[assessor] D1 LLM: %s -> %s", find, replace)
     except Exception as e:
-        logger.debug("[assessor] D1 LLM layer failed (non-fatal): %s", e)
+        logger.warning("[assessor] D1 LLM layer failed, dictionary check only: %s", e)
 
     issues = dict_corrections + llm_issues
     return {"passed": len(issues) == 0, "issues": issues}
@@ -908,15 +990,16 @@ def _check_d4_screenshots(body: str, sources: list[dict] | None = None) -> dict:
         if len(alt_keywords) < 2:
             continue  # too few keywords to judge placement
 
-        # Find the paragraph immediately before the image
-        preceding_para = ""
-        for j in range(i - 1, -1, -1):
-            stripped = lines[j].strip()
-            if stripped and not stripped.startswith("![") and not stripped.startswith("#"):
-                preceding_para = stripped
+        # Find the paragraph immediately before the image, all of its lines
+        preceding_para: list[str] = []
+        for above in reversed(lines[:i]):
+            stripped = above.strip()
+            if stripped and not stripped.startswith(("![", "#")):
+                preceding_para.append(stripped)
+            elif preceding_para:
                 break
 
-        preceding_keywords = _significant_keywords(preceding_para)
+        preceding_keywords = _significant_keywords("\n".join(preceding_para))
         overlap = alt_keywords & preceding_keywords
 
         if len(overlap) >= 2:
@@ -968,10 +1051,12 @@ def _check_d6_spelling(body: str, sources: list[dict] | None = None) -> dict:
     Layer 1: SPELLING_FIXES dictionary — guaranteed correct
     Layer 2: LLM scan for terms not in dictionary
     """
+    visible = _visible_prose(body)
+
     # Layer 1: deterministic dictionary
     dict_issues: list[dict] = []
     for wrong, right in SPELLING_FIXES.items():
-        if wrong in body:
+        if wrong in visible:
             dict_issues.append({"find": wrong, "replace": right})
 
     # Layer 2: LLM for unknown misspellings
@@ -994,15 +1079,14 @@ def _check_d6_spelling(body: str, sources: list[dict] | None = None) -> dict:
             },
         )
         parsed = _parse_json(response.text or "")
-        if isinstance(parsed, dict):
-            dict_finds = {i["find"] for i in dict_issues}
-            for c in parsed.get("corrections", []):
-                find, replace = c.get("find", ""), c.get("replace", "")
-                if find and replace and find != replace and find not in dict_finds and find in body:
-                    llm_issues.append(c)
-                    logger.info("[assessor] D6 LLM layer: %s → %s", find, replace)
+        entries = parsed.get("corrections") if isinstance(parsed, dict) else None
+        dict_finds = {i["find"] for i in dict_issues}
+        for c in _usable_corrections(entries, visible, "D6"):
+            if c["find"] not in dict_finds:
+                llm_issues.append(c)
+                logger.info("[assessor] D6 LLM layer: %s → %s", c["find"], c["replace"])
     except Exception as e:
-        logger.debug("[assessor] D6 LLM layer failed (non-fatal): %s", e)
+        logger.warning("[assessor] D6 LLM layer failed, dictionary check only: %s", e)
 
     issues = dict_issues + llm_issues
     return {"passed": len(issues) == 0, "issues": issues}
@@ -1118,16 +1202,19 @@ def _check_d9_summary(body: str, sources: list[dict] | None = None) -> dict:
                 },
             )
             parsed = _parse_json(response.text or "")
-            if isinstance(parsed, dict):
-                llm_accurate = parsed.get("accurate", True)
-                llm_corrected = parsed.get("corrected_summary", "")
-                if not llm_accurate:
-                    for issue in parsed.get("issues", []):
-                        if issue not in issue_strs:
-                            issue_strs.append(f"(LLM) {issue}")
-                    logger.info("[assessor] D9 LLM layer: summary inaccurate")
+            verdict = parsed.get("accurate") if isinstance(parsed, dict) else None
+            if not isinstance(verdict, bool):
+                raise ValueError(f"no true or false for 'accurate': {verdict!r}")
+            llm_accurate = verdict
+            llm_corrected = parsed.get("corrected_summary", "")
+            if not llm_accurate:
+                reasons = parsed.get("issues")
+                for issue in reasons if isinstance(reasons, list) else []:
+                    if isinstance(issue, str) and issue not in issue_strs:
+                        issue_strs.append(f"(LLM) {issue}")
+                logger.info("[assessor] D9 LLM layer: summary inaccurate")
         except Exception as e:
-            logger.debug("[assessor] D9 LLM layer failed (non-fatal): %s", e)
+            logger.warning("[assessor] D9 LLM layer failed, proper noun check only: %s", e)
 
     accurate = mechanical_accurate and llm_accurate
 
@@ -1217,8 +1304,8 @@ def _fix_d1_d4_d6_d9(body: str, check_result: dict) -> tuple[str, list[dict]]:
     for fix in check_result.get("d1_issues", []):
         find = fix.get("find", "")
         replace = fix.get("replace", "")
-        if find and replace and find in body:
-            body = body.replace(find, replace)
+        if find and replace and find in _visible_prose(body):
+            body = _replace_in_prose(body, find, replace)
             fixes.append({"dimension": "D1", "find": find, "replace": replace})
             logger.info("[assessor] D1: %s → %s", find, replace)
 
@@ -1250,15 +1337,15 @@ def _fix_d1_d4_d6_d9(body: str, check_result: dict) -> tuple[str, list[dict]]:
     for fix in check_result.get("d6_issues", []):
         find = fix.get("find", "")
         replace = fix.get("replace", "")
-        if find and replace and find in body:
-            body = body.replace(find, replace)
+        if find and replace and find in _visible_prose(body):
+            body = _replace_in_prose(body, find, replace)
             fixes.append({"dimension": "D6", "find": find, "replace": replace})
             logger.info("[assessor] D6: %s → %s", find, replace)
 
     # D6: Also apply the static spelling dictionary
     for wrong, correct in SPELLING_FIXES.items():
-        if wrong in body:
-            body = body.replace(wrong, correct)
+        if wrong in _visible_prose(body):
+            body = _replace_in_prose(body, wrong, correct)
             fixes.append({"dimension": "D6", "find": wrong, "replace": correct})
             logger.info("[assessor] D6 (dict): %s → %s", wrong, correct)
 
@@ -1297,6 +1384,10 @@ def assess_and_fix(
     """Assess journal quality and fix issues. Returns (fixed_body, result).
 
     Each source dict has: {"citation": int, "url": str, "label": str, "type": str}
+
+    The repairs of every pass stay in the text, so the result is that of the last pass and
+    never that of an earlier text with a better score. A dimension says what its check found
+    before that pass repaired it. fixes_applied lists the repairs of all passes.
     """
     if settings is None:
         settings = _get_settings()
@@ -1312,7 +1403,7 @@ def assess_and_fix(
     original_sources_section = body[len(_body_without_sources(body)) :]
 
     best_body = body
-    best_result = AssessmentResult(score=0, passed=False, iteration=0)
+    result = AssessmentResult(score=0, passed=False, iteration=0)
 
     # Accumulated across ALL iterations, not reset per pass. The loop stops on
     # the first clean iteration, so a per-iteration list is empty exactly when
@@ -1321,6 +1412,8 @@ def assess_and_fix(
     # Institute of Nature" and "Shima -> Shimao"). It also gated the caller's
     # citation re-verification, which is skipped when this list is empty, so
     # assessor-injected [N] markers reached publish unverified.
+    # The model-backed repairs (D2, D3, D9, D10) may change nothing: the public panel
+    # prints every entry as "corrected", so only a changed body gets one.
     all_fixes: list[dict] = []
 
     for iteration in range(1, max_iterations + 1):
@@ -1362,34 +1455,34 @@ def assess_and_fix(
         d3 = _check_d3_academic_citations(best_body)
         dims["D3_academic_citations"] = d3["passed"]
         if not d3["passed"]:
-            best_body = _fix_d3_academic_citations(
-                best_body, sources, d3["academic_citations"], settings
-            )
-            all_fixes.append({"dimension": "D3", "count": len(d3["academic_citations"])})
-            logger.info(
-                "[assessor] D3: fixing %d academic citations", len(d3["academic_citations"])
-            )
+            found = d3["academic_citations"]
+            logger.info("[assessor] D3: fixing %d academic citations", len(found))
+            fixed = _fix_d3_academic_citations(best_body, sources, found, settings)
+            if fixed != best_body:
+                best_body = fixed
+                left = _check_d3_academic_citations(best_body)["academic_citations"]
+                all_fixes.append({"dimension": "D3", "count": len(found) - len(left)})
 
         # D2: Citation coverage (sentence-level matching, no prose rewriting)
         d2 = _check_d2_citation_coverage(best_body, sources)
         dims["D2_citation_coverage"] = d2["passed"]
         if not d2["passed"]:
-            best_body = _fix_d2_citation_coverage(
-                best_body, sources, d2["uncited_paragraphs"], settings
-            )
-            all_fixes.append({"dimension": "D2", "uncited": len(d2["uncited_paragraphs"])})
-            logger.info(
-                "[assessor] D2: fixing %d uncited paragraphs",
-                len(d2["uncited_paragraphs"]),
-            )
+            uncited = d2["uncited_paragraphs"]
+            logger.info("[assessor] D2: fixing %d uncited paragraphs", len(uncited))
+            fixed = _fix_d2_citation_coverage(best_body, sources, uncited, settings)
+            if fixed != best_body:
+                best_body = fixed
+                all_fixes.append({"dimension": "D2", "uncited": len(uncited)})
 
         # D10: Section balance
         d10 = _check_d10_section_balance(best_body)
         dims["D10_section_balance"] = d10["passed"]
         if not d10["passed"]:
-            best_body = _fix_d10_section_balance(best_body, sources, settings)
-            all_fixes.append({"dimension": "D10", "issues": d10["issues"]})
             logger.info("[assessor] D10: fixing section balance")
+            fixed = _fix_d10_section_balance(best_body, sources, settings)
+            if fixed != best_body:
+                best_body = fixed
+                all_fixes.append({"dimension": "D10", "issues": d10["issues"]})
 
         # --- Mechanical checks (D1, D4, D6, D9) ---
         d1 = _check_d1_proper_nouns(best_body, sources, settings)
@@ -1420,8 +1513,7 @@ def assess_and_fix(
 
         # Re-apply spelling dictionary AFTER D1 — overrides any bad corrections
         for wrong, right in SPELLING_FIXES.items():
-            if wrong in best_body:
-                best_body = best_body.replace(wrong, right)
+            best_body = _replace_in_prose(best_body, wrong, right)
 
         # D9: Summary accuracy (runs AFTER other fixes so it checks corrected body)
         d9 = _check_d9_summary(best_body)
@@ -1472,14 +1564,7 @@ def assess_and_fix(
             "PASS" if passed else "FAIL: " + ", ".join(k for k, v in dims.items() if not v),
         )
 
-        # Keep best result
-        if score > best_result.score:
-            best_result = result
-
         if passed:
-            return best_body, result
+            break
 
-    # best_body carries the edits of every iteration, so the report must list
-    # every fix - not just those made up to the best-scoring pass.
-    best_result.fixes_applied = list(all_fixes)
-    return best_body, best_result
+    return best_body, result

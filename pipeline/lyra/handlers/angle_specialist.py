@@ -60,46 +60,38 @@ class SpecialistHandler(BaseHandler):
         if expected_rounds > 0 and expected_rounds >= angle.search_rounds:
             return  # already processed this round
 
-        # Select specialists for this angle based on its domains
-        if not angle.assigned_specialists:
-            count = max(3, min(6, len(angle.specialist_domains) + 2))
+        # This angle's specialists, without those pruned from the run's panel
+        panel_lookup = {s.specialist_id: s for s in self.state.panel}
+        pruned_ids = [s.specialist_id for s in self.state.panel if not s.active]
+        active_spec_ids = [i for i in angle.assigned_specialists if i not in pruned_ids]
+        if not active_spec_ids:
+            # New angle, or all its specialists were pruned: select by its domains
             specs = select_specialists(
                 domain_tags=angle.specialist_domains,
                 question=self.state.question,
-                count=count,
-                force_include=self.state.force_include or None,
-                force_exclude=self.state.force_exclude or None,
+                count=max(3, min(6, len(angle.specialist_domains) + 2)),
+                force_include=self.state.force_include,
+                force_exclude=[*self.state.force_exclude, *pruned_ids],
             )
-            angle.assigned_specialists = [s.id for s in specs]
-
-        # Use this angle's specialists instead of the global panel
-        active_spec_ids = angle.assigned_specialists
+            active_spec_ids = [s.id for s in specs]
+            angle.assigned_specialists.extend(active_spec_ids)
 
         if not active_spec_ids:
-            self.state.log("specialist", "No specialists assigned to angle")
-            return
+            # An unrecorded round would only stall the run without naming why.
+            raise RuntimeError(f"No active specialist available for angle '{angle.topic}'")
 
         # Build ActiveSpecialist wrappers for tracking (reuse from panel if exists)
-        panel_lookup = {s.specialist_id: s for s in self.state.panel}
         active_panel: list[ActiveSpecialist] = []
         for spec_id in active_spec_ids:
-            if spec_id in panel_lookup:
-                active_panel.append(panel_lookup[spec_id])
-            else:
-                # Create a new panel entry for this specialist
-                spec = _SPECIALIST_BY_ID.get(spec_id)
-                if spec:
-                    new_panel_spec = ActiveSpecialist(
-                        specialist_id=spec.id,
-                        name=spec.name,
-                        domain=spec.domain,
-                    )
-                    self.state.panel.append(new_panel_spec)
-                    active_panel.append(new_panel_spec)
-
-        if not active_panel:
-            self.state.log("specialist", "No valid specialists found for angle")
-            return
+            if spec_id not in panel_lookup:
+                spec = _SPECIALIST_BY_ID[spec_id]
+                panel_lookup[spec_id] = ActiveSpecialist(
+                    specialist_id=spec.id,
+                    name=spec.name,
+                    domain=spec.domain,
+                )
+                self.state.panel.append(panel_lookup[spec_id])
+            active_panel.append(panel_lookup[spec_id])
 
         self.emit_sse(
             {
@@ -164,12 +156,8 @@ class SpecialistHandler(BaseHandler):
         cross_angle_topics: list[tuple[str, str]] = []  # (topic, source_angle_id)
 
         for panel_spec in active_panel:
-            analysis = analyses.get(panel_spec.specialist_id)
+            analysis = analyses[panel_spec.specialist_id]
             panel_spec.rounds_participated += 1
-
-            if not analysis:
-                panel_spec.consecutive_zero_rounds += 1
-                continue
 
             findings = analysis.get("findings", [])
             uncertainties = analysis.get("uncertainties", [])
@@ -181,8 +169,8 @@ class SpecialistHandler(BaseHandler):
             # c7a8948 and decomposition in 10f55ae). Run #13 died here at
             # ContentFetched with the same AttributeError after 2h44m. Skip
             # non-dict entries rather than abort the whole specialist run.
-            existing_claims = {
-                f.get("claim", "").lower().strip() for f in angle.findings if isinstance(f, dict)
+            known_claims = {
+                f.get("claim", "").lower().strip(): f for f in angle.findings if isinstance(f, dict)
             }
             new_findings = []
             for finding in findings:
@@ -196,8 +184,21 @@ class SpecialistHandler(BaseHandler):
                 claim_text = finding.get("claim", "").strip()
                 if not claim_text:
                     continue
-                if claim_text.lower().strip() not in existing_claims:
+                known = known_claims.setdefault(claim_text.lower(), finding)
+                if known is finding:
                     new_findings.append(finding)
+                    continue
+                # A repeated claim is not new, but its sources still support it.
+                # The registry's claim shares the source_ids list.
+                for key in ("source_ids", "_source_ids"):
+                    if key in known:
+                        known[key].extend(
+                            [
+                                sid
+                                for sid in dict.fromkeys(finding.get("source_ids", []))
+                                if sid not in known[key]
+                            ]
+                        )
 
             new_count = len(new_findings)
             new_claims_total += new_count
@@ -253,8 +254,8 @@ class SpecialistHandler(BaseHandler):
         if new_claims_total > 0 and len(angle.findings) > new_claims_total:
             # Only run novelty check if we have existing findings to compare against
             novelty = await self._check_novelty(angle, new_claims_total)
-            genuine_novelty = novelty.get("incremental", 0) + novelty.get("rabbit_holes", 0)
-            rabbit_holes_found = novelty.get("rabbit_hole_topics", [])
+            genuine_novelty = novelty["incremental"] + novelty["rabbit_holes"]
+            rabbit_holes_found = novelty["rabbit_hole_topics"]
             # Keep every surfaced hole on the angle — unexplored ones become
             # knowledge-graph frontier nodes at run end.
             angle.rabbit_holes.extend(rabbit_holes_found)
@@ -338,7 +339,13 @@ class SpecialistHandler(BaseHandler):
         # After cross-pollination: trigger subsequent rounds for convergence verification.
         # Skip round 2 trigger here --- the orchestrator handles it via AngleCreated
         # after cross-pollination completes. Only trigger for round 3+.
-        if not angle.saturated and self.state.cross_pollinated and angle.search_rounds > 1:
+        # A failure further down the cascade has already ended the run.
+        if (
+            not angle.saturated
+            and not self.state.error
+            and self.state.cross_pollinated
+            and angle.search_rounds > 1
+        ):
             from pipeline.lyra.handlers.angle_search import SearchHandler
 
             search_handler = self.bus.get_handler(SearchHandler)
@@ -402,12 +409,8 @@ class SpecialistHandler(BaseHandler):
         question = self.state.question
 
         def _run_one(panel_spec: ActiveSpecialist) -> tuple[str, dict]:
-            spec = _SPECIALIST_BY_ID.get(panel_spec.specialist_id)
-            if not spec:
-                return panel_spec.specialist_id, {}
-
             system_prompt, user_prompt = build_specialist_prompt(
-                spec,
+                _SPECIALIST_BY_ID[panel_spec.specialist_id],
                 question,
                 sources_context,
             )
@@ -457,8 +460,7 @@ class SpecialistHandler(BaseHandler):
                 # to the worker. A failed round conveys no novelty signal.
                 raise result
             spec_id, parsed = result
-            if parsed:
-                analyses[spec_id] = parsed
+            analyses[spec_id] = parsed
 
         return analyses
 
@@ -467,12 +469,14 @@ class SpecialistHandler(BaseHandler):
     # ------------------------------------------------------------------
 
     async def _check_novelty(self, angle: ResearchAngle, new_count: int) -> dict:
-        """Classify new findings as restatement/incremental/rabbit_hole."""
-        prompt_path = PROMPTS_DIR / "v2_novelty_check.txt"
-        if not prompt_path.exists():
-            return {"incremental": new_count, "rabbit_holes": 0, "rabbit_hole_topics": []}
+        """Classify new findings as restatement/incremental/rabbit_hole.
 
-        prompt = prompt_path.read_text(encoding="utf-8")
+        Only an explicit "restatement" takes a claim out of the novelty count.
+        A claim the answer does not assess counts as incremental: reporting
+        zero would prematurely saturate the angle and quietly shorten the
+        research.
+        """
+        prompt = (PROMPTS_DIR / "v2_novelty_check.txt").read_text(encoding="utf-8")
 
         # Build existing vs new findings for comparison
         existing = angle.findings[:-new_count] if len(angle.findings) > new_count else []
@@ -503,10 +507,7 @@ class SpecialistHandler(BaseHandler):
                     temperature=settings.temperature_research,
                 )
         except MiniMaxTerminalError as exc:
-            # Degraded mode mirrors the missing-prompt default above: count
-            # every new claim as incremental novelty. Reporting zero here
-            # (the old silent-"" outcome) would prematurely saturate the
-            # angle and quietly shorten the research.
+            # Degraded mode: without an answer no claim is assessed.
             logger.warning(
                 "[novelty] check failed terminally for angle '%s' — counting all "
                 "%d new claims as incremental: %s",
@@ -517,30 +518,51 @@ class SpecialistHandler(BaseHandler):
             return {"incremental": new_count, "rabbit_holes": 0, "rabbit_hole_topics": []}
         self.state.llm_call_count += 1
 
-        parsed = _parse_json(raw)
+        parsed = parse_fenced_json(raw, default=None, log_label="angle_specialist")
+        answer = parsed if isinstance(parsed, dict) else {}
 
         # Count from assessments array instead of trusting LLM summary
-        assessments = parsed.get("assessments", [])
-        if assessments:
-            incremental = sum(1 for a in assessments if a.get("classification") == "incremental")
-            rabbit_holes = sum(1 for a in assessments if a.get("classification") == "rabbit_hole")
-            rabbit_hole_topics = parsed.get("rabbit_hole_topics", [])
-        else:
-            # Fallback to summary if no assessments array
-            summary = parsed.get("summary", {})
-            incremental = summary.get("incremental", 0)
-            rabbit_holes = summary.get("rabbit_holes", 0)
-            rabbit_hole_topics = parsed.get("rabbit_hole_topics", [])
+        assessments = answer.get("assessments")
+        verdicts = [
+            a.get("classification")
+            for a in (assessments if isinstance(assessments, list) else [])
+            if isinstance(a, dict)
+        ]
+        restatements = verdicts.count("restatement")
+        incremental = verdicts.count("incremental")
+        rabbit_holes = verdicts.count("rabbit_hole")
+        unassessed = max(0, new_count - restatements - incremental - rabbit_holes)
+        if unassessed:
+            logger.warning(
+                "[novelty] answer for angle '%s' leaves %d of %d new claims unassessed — "
+                "counting them as incremental",
+                angle.topic,
+                unassessed,
+                new_count,
+            )
+
+        topics = answer.get("rabbit_hole_topics")
+        rabbit_hole_topics = [
+            t
+            for t in (topics if isinstance(topics, list) else [])
+            if isinstance(t, str) and t.strip()
+        ]
+        if rabbit_hole_topics != (topics or []) or (rabbit_holes and not rabbit_hole_topics):
+            logger.warning(
+                "[novelty] rabbit_hole_topics for angle '%s' has %d usable topics: %.200r",
+                angle.topic,
+                len(rabbit_hole_topics),
+                topics,
+            )
 
         self.state.log(
             "novelty",
-            f"Angle '{angle.topic}': "
-            f"{len(assessments) - incremental - rabbit_holes if assessments else 'N/A'} restatements, "
-            f"{incremental} incremental, {rabbit_holes} rabbit holes",
+            f"Angle '{angle.topic}': {restatements} restatements, {incremental} incremental, "
+            f"{rabbit_holes} rabbit holes, {unassessed} unassessed",
         )
 
         return {
-            "incremental": incremental,
+            "incremental": incremental + unassessed,
             "rabbit_holes": rabbit_holes,
             "rabbit_hole_topics": rabbit_hole_topics,
         }
@@ -718,13 +740,3 @@ class SpecialistHandler(BaseHandler):
                 }
             )
             await self.bus.emit(SpecialistRecruited(specialist_id=best_candidate.id))
-
-
-# ------------------------------------------------------------------
-# Helpers
-# ------------------------------------------------------------------
-
-
-def _parse_json(text: str) -> dict:
-    """Parse JSON from LLM output, stripping markdown fences if present."""
-    return parse_fenced_json(text, default={}, log_label="angle_specialist")

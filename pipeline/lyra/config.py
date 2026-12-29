@@ -8,6 +8,7 @@ import os
 from dataclasses import dataclass, field
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from pipeline.lyra.minimax_limiter import (
@@ -103,7 +104,11 @@ VALID_SPECULATIVE_TAGS = {
 
 
 class LyraSettings(BaseSettings):
-    """Lyra pipeline settings loaded from LYRA_* environment variables."""
+    """Lyra pipeline settings loaded from LYRA_* environment variables.
+
+    A key, password or token takes Field(repr=False): a printed settings object or a
+    failing assertion showed them in plain text (tests/pipeline/test_settings_secrets.py).
+    """
 
     model_config = SettingsConfigDict(
         env_prefix="LYRA_",
@@ -113,7 +118,7 @@ class LyraSettings(BaseSettings):
     )
 
     # LLM API (Anthropic)
-    anthropic_api_key: str = ""
+    anthropic_api_key: str = Field(default="", repr=False)
     temperature_min: float = 0.0
 
     # Per-stage MiniMax temperatures for the Theo V2 research pipeline.
@@ -226,20 +231,21 @@ class LyraSettings(BaseSettings):
     # Generic HTTP proxy for all YouTube-facing requests (transcripts +
     # storyboards). Takes precedence over Webshare when set. Used for the
     # home-IP exit via Tailscale: http://<pi-tailnet-ip>:8888 (tinyproxy).
-    proxy_url: str = ""
+    # Not printed: the address may carry user:password.
+    proxy_url: str = Field(default="", repr=False)
 
     # Webshare proxy (for YouTube transcript fetching from VPS)
     webshare_username: str = ""
-    webshare_password: str = ""
+    webshare_password: str = Field(default="", repr=False)
 
     # YouTube Data API key (for video metadata — no cookies/OAuth needed)
-    youtube_api_key: str = ""
+    youtube_api_key: str = Field(default="", repr=False)
 
     # LLM backend: "anthropic" (default) or "minimax"
     llm_backend: Literal["anthropic", "minimax"] = "anthropic"
 
     # MiniMax via Anthropic-compatible endpoint (all calls use the Anthropic SDK)
-    minimax_api_key: str = ""
+    minimax_api_key: str = Field(default="", repr=False)
     minimax_base_url: str = "https://api.minimax.io/anthropic"
 
     # Article web verification backend: "minimax" (MiniMax search API + M3

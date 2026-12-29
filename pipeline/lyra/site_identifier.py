@@ -15,7 +15,9 @@ import os
 import re
 import urllib.parse
 import uuid
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Literal
 
 from sqlalchemy import case, func, or_, text
 from sqlalchemy.orm import Session
@@ -40,6 +42,7 @@ from pipeline.lyra.radar_policy import (
     automatic_eligibility,
     duplicate_ids,
     news_item_ids,
+    promotion_floor,
     review_fingerprint,
     valid_pair,
 )
@@ -52,15 +55,17 @@ from pipeline.lyra.site_matcher import (
     record_fields,
 )
 from pipeline.lyra.site_researcher import research_site
+from pipeline.lyra.wikidata_api import fetch_items
 from pipeline.news_visibility import is_public_story
 from pipeline.normalizers.dates import LABEL_OUT_OF_SCOPE, LABEL_QUESTION, label_scope
-from pipeline.normalizers.site_type import normalize_site_type
+from pipeline.normalizers.site_type import CANONICAL_TYPES, normalize_site_type
 from pipeline.utils.http import fetch_with_retry
 from pipeline.utils.text import (
     categorize_period,
     clean_description,
     extract_period_from_text,
     normalize_name,
+    strip_remarks,
 )
 
 logger = logging.getLogger(__name__)
@@ -123,26 +128,31 @@ EXTRACT_METADATA_SCHEMA = {
 }
 
 
-def _resolve_site_type_from_p31(instance_of_qids: list[str]) -> str | None:
-    """Resolve P31 QIDs to a site_type by fetching their labels from Wikidata.
+#: Canonical types that say no more than "a site". The project's type rule takes one only when
+#: nothing more specific fits (docs/procedures/ENRICHMENT_AUDIT.md, the type question in
+#: scripts/remediation/fields/handoff.py).
+_GENERIC_SITE_TYPES = frozenset(
+    {"Archaeological site", "Heritage site", "Ruin", "Scheduled monument", "Site"}
+)
 
-    Fetches the English labels for the given QIDs, then passes each through
-    normalize_site_type() which already has comprehensive keyword→type mapping.
-    This is sustainable — no hardcoded QID map needed.
+
+def site_type_from_labels(labels: Iterable[str]) -> str | None:
+    """The canonical site_type that the English labels of an item's P31 classes name.
+
+    normalize_site_type() passes a label it does not know through unchanged, so only a
+    member of CANONICAL_TYPES counts. The first specific type wins, a generic one is taken
+    only when the item names no specific one. scripts/backfill_parent_sites.py uses it too.
     """
-    if not instance_of_qids:
-        return None
+    named = [normalize_site_type(label) for label in labels]
+    types = [t for t in named if t in CANONICAL_TYPES and t != "Unknown"]
+    specific = [t for t in types if t not in _GENERIC_SITE_TYPES]
+    return next(iter(specific or types), None)
 
+
+def _resolve_site_type_from_p31(instance_of_qids: list[str]) -> str | None:
+    """Resolve P31 QIDs to a canonical site_type through their English Wikidata labels."""
     labels = _fetch_qid_labels(instance_of_qids)
-    for qid in instance_of_qids:
-        label = labels.get(qid)
-        if label:
-            normalized = normalize_site_type(label)
-            # normalize_site_type returns title-cased original if no mapping found,
-            # which means it didn't recognize it. Only use if it mapped to a known type.
-            if normalized != label.replace("_", " ").title():
-                return normalized
-    return None
+    return site_type_from_labels(labels[qid] for qid in instance_of_qids if qid in labels)
 
 
 def _resolve_country_from_qid(country_qid: str) -> str | None:
@@ -155,31 +165,15 @@ def _fetch_qid_labels(qids: list[str]) -> dict[str, str]:
     """Fetch English labels for a list of Wikidata QIDs.
 
     Single API call to wbgetentities with props=labels&languages=en.
-    Returns {qid: label} dict.
+    Returns {qid: label} dict. Raises WikidataUnavailable.
     """
     if not qids:
         return {}
 
-    try:
-        resp = fetch_with_retry(
-            "https://www.wikidata.org/w/api.php",
-            params={
-                "action": "wbgetentities",
-                "ids": "|".join(qids[:50]),  # API limit
-                "props": "labels",
-                "languages": "en",
-                "format": "json",
-            },
-        )
-        data = resp.json()
-    except Exception as e:
-        logger.warning(f"Wikidata label fetch failed for {qids[:3]}: {e}")
-        return {}
-
+    entities = fetch_items(qids[:50], props="labels", languages="en")
     result = {}
     for qid in qids:
-        entity = data.get("entities", {}).get(qid, {})
-        label = entity.get("labels", {}).get("en", {}).get("value")
+        label = entities.get(qid, {}).get("labels", {}).get("en", {}).get("value")
         if label:
             result[qid] = label
     return result
@@ -205,7 +199,6 @@ def _parse_wikidata_time(time_str: str) -> int | None:
     return sign * year
 
 
-WIKIDATA_ENTITY_URL = "https://www.wikidata.org/w/api.php"
 WIKIPEDIA_SUMMARY_URL = "https://en.wikipedia.org/api/rest_v1/page/summary/{title}"
 WIKIPEDIA_LEAD_URL = "https://en.wikipedia.org/api/rest_v1/page/mobile-sections-lead/{title}"
 
@@ -458,26 +451,16 @@ def _process_single(
 
         best = db_candidates[0]
         if best["similarity"] >= settings.pg_trgm_threshold:
-            name_sim = best.get("name_similarity", 1.0)
-            alias_used = best.get("matched_alias", "?")
-
-            # Alias mismatch guard — three tiers:
-            #   >= 0.8  → auto-accept (names match closely)
-            #   <  0.3  → auto-reject (clearly different sites)
-            #   0.3–0.8 → LLM sanity check (shared words
-            #              like "tepe", "caves", "temple" inflate
-            #              trigram similarity between different sites)
-            # Short names (< 4 chars) always route to LLM — trigram
-            # similarity is unreliable for them (e.g. "Ur" vs "Uruk").
-            search_norm = normalize_name(search_name)
-            is_short = len(search_norm) < 4
-            if not is_short and name_sim < 0.3:
+            name_sim = best["name_similarity"]
+            alias_used = best["matched_alias"]
+            tier = _alias_tier(search_name, name_sim)
+            if tier == "different":
                 logger.info(
                     f"  [{contribution.name}] Rejecting alias match: "
                     f"'{search_name}' matched alias '{alias_used}' of "
                     f"'{best['name']}' (name_similarity={name_sim})"
                 )
-            elif is_short or name_sim < 0.8:
+            elif tier == "unclear":
                 verified = _verify_alias_match(
                     settings,
                     search_name,
@@ -505,31 +488,12 @@ def _process_single(
                         promoted_ids=promoted_ids,
                     )
             else:
-                # name_similarity >= 0.8 — trusted match
-                # Always prefer AN Originals over external sources —
-                # skip LLM disambiguation if an AN candidate exists.
-                an_preferred = _pick_an_candidate(db_candidates, promoted_ids)
-                if an_preferred:
-                    best = an_preferred
-                elif (
-                    len(db_candidates) >= 2
-                    and db_candidates[1]["similarity"] >= settings.pg_trgm_threshold
-                    and abs(best["similarity"] - db_candidates[1]["similarity"]) <= 0.1
-                ):
-                    disambiguated = _disambiguate_db_candidates(
-                        settings,
-                        search_name,
-                        db_candidates[:5],
-                        facts,
-                        video_contexts,
-                    )
-                    if disambiguated:
-                        best = disambiguated
-
                 return _handle_db_match(
                     session,
                     contribution,
-                    best,
+                    _preferred_candidate(
+                        settings, search_name, db_candidates, facts, video_contexts, promoted_ids
+                    ),
                     identification,
                     settings,
                     facts,
@@ -581,20 +545,17 @@ def _process_single(
             )
             if alt_candidates and alt_candidates[0]["similarity"] >= settings.pg_trgm_threshold:
                 best = alt_candidates[0]
-                name_sim = best.get("name_similarity", 1.0)
-                alias_used = best.get("matched_alias", "?")
-                alt_norm = normalize_name(alt_name)
-                is_short = len(alt_norm) < 4
-
-                # Alias mismatch guard (same three-tier logic as primary path)
-                if not is_short and name_sim < 0.3:
+                name_sim = best["name_similarity"]
+                alias_used = best["matched_alias"]
+                tier = _alias_tier(alt_name, name_sim)
+                if tier == "different":
                     logger.info(
                         f"  [{contribution.name}] Rejecting alt-name alias match: "
                         f"'{alt_name}' matched alias '{alias_used}' of "
                         f"'{best['name']}' (name_similarity={name_sim})"
                     )
                     continue
-                elif is_short or name_sim < 0.8:
+                elif tier == "unclear":
                     verified = _verify_alias_match(
                         settings,
                         alt_name,
@@ -615,29 +576,12 @@ def _process_single(
                     f"  [{contribution.name}] DB match via alternative name '{alt_name}': "
                     f"{best['name']} (sim={best['similarity']}, name_sim={name_sim})"
                 )
-                # Always prefer AN Originals over external sources
-                an_preferred = _pick_an_candidate(alt_candidates, promoted_ids)
-                if an_preferred:
-                    best = an_preferred
-                elif (
-                    len(alt_candidates) >= 2
-                    and alt_candidates[1]["similarity"] >= settings.pg_trgm_threshold
-                    and abs(best["similarity"] - alt_candidates[1]["similarity"]) <= 0.1
-                ):
-                    disambiguated = _disambiguate_db_candidates(
-                        settings,
-                        alt_name,
-                        alt_candidates[:5],
-                        facts,
-                        video_contexts,
-                    )
-                    if disambiguated:
-                        best = disambiguated
-
                 result = _handle_db_match(
                     session,
                     contribution,
-                    best,
+                    _preferred_candidate(
+                        settings, alt_name, alt_candidates, facts, video_contexts, promoted_ids
+                    ),
                     identification,
                     settings,
                     facts,
@@ -821,6 +765,48 @@ def _pick_an_candidate(
     return None
 
 
+def _alias_tier(name: str, name_similarity: float) -> Literal["trusted", "unclear", "different"]:
+    """How far the matched site's own name supports a match found through one of its aliases.
+
+    "unclear" goes to the LLM: shared words such as "tepe", "caves" or "temple" inflate the
+    trigram similarity between different sites. Names under four characters are always
+    unclear, trigram similarity is unreliable for them ("Ur" and "Uruk").
+    """
+    if len(normalize_name(name)) < 4:
+        return "unclear"
+    if name_similarity < 0.3:
+        return "different"
+    return "trusted" if name_similarity >= 0.8 else "unclear"
+
+
+def _preferred_candidate(
+    settings: LyraSettings,
+    name: str,
+    candidates: list[dict],
+    facts: list[str],
+    video_contexts: list[dict],
+    promoted_ids: set[uuid.UUID] | None,
+) -> dict:
+    """The candidate an accepted name match stands for.
+
+    AN Originals always win over external sources. Otherwise the LLM decides between close
+    matches, and the best match stays when it names none.
+    """
+    curated = _pick_an_candidate(candidates, promoted_ids)
+    if curated:
+        return curated
+    best = candidates[0]
+    if (
+        len(candidates) >= 2
+        and candidates[1]["similarity"] >= settings.pg_trgm_threshold
+        and abs(best["similarity"] - candidates[1]["similarity"]) <= 0.1
+    ):
+        chosen = _disambiguate_db_candidates(settings, name, candidates[:5], facts, video_contexts)
+        if chosen:
+            return chosen
+    return best
+
+
 def _compute_facts_hash(facts: list[str], video_contexts: list[dict] | None = None) -> str:
     """Compute SHA-256 hash of facts + video contexts.
 
@@ -839,49 +825,61 @@ def _compute_facts_hash(facts: list[str], video_contexts: list[dict] | None = No
     return hashlib.sha256(content.encode()).hexdigest()
 
 
+def _name_key(session: Session, name: str) -> str:
+    """The match key Postgres keeps for `name` (pipeline/lyra/site_key.py)."""
+    return session.execute(text(f"SELECT {site_key_sql(':name')}"), {"name": name}).scalar_one()
+
+
+def _fuzzy_key(session: Session, name: str) -> str:
+    """The key a trigram search compares with `name_normalized`: `name` without its remarks.
+
+    The column keeps "(Yucatan)". word_similarity() finds a name inside a longer key, but a
+    remark that only the searched name carries would hide the site.
+    """
+    return _name_key(session, strip_remarks(name).strip())
+
+
 def _fetch_db_candidates(
     session: Session, name: str, limit: int = 10, threshold: float = 0.35
 ) -> list[dict]:
-    """Fetch top DB candidate matches via pg_trgm fuzzy matching."""
+    """Fetch top DB candidate matches via pg_trgm fuzzy matching.
+
+    A failing query raises: an empty list means "no such site" and starts external research.
+    identify_and_enrich_sites() runs each find in a SAVEPOINT and marks it failed for a retry.
+    """
     name = usable_name(name)
     if not name:
         return []
-    normalized = normalize_name(name)
-    if not normalized or len(normalized) < 3:
+    # normalize_name only gates the length, as in _find_site_by_name.
+    if len(normalize_name(name)) < 3:
         return []
 
-    try:
-        # Use SAVEPOINT so pg_trgm failures don't poison the parent transaction.
-        # Without this, a caught exception leaves PostgreSQL in "aborted" state
-        # and all subsequent SQL in the same session fails with InFailedSqlTransaction.
-        with session.begin_nested():
-            session.execute(
-                text("SET LOCAL pg_trgm.word_similarity_threshold = :threshold"),
-                {"threshold": threshold},
-            )
-            rows = session.execute(
-                text("""
-                SELECT usn.site_id, us.name AS site_name,
-                       us.country, us.source_id,
-                       usn.name_normalized AS matched_alias,
-                       word_similarity(:qname, usn.name_normalized) AS similarity,
-                       word_similarity(:qname, COALESCE(us.name_normalized, lower(us.name))) AS name_similarity
-                FROM unified_site_names usn
-                JOIN unified_sites us ON us.id = usn.site_id
-                WHERE :qname <% usn.name_normalized
-                ORDER BY usn.name_normalized <->> :qname,
-                         CASE us.source_id
-                           WHEN 'ancient_nerds' THEN 0
-                           WHEN 'lyra' THEN 1
-                           ELSE 2
-                         END
-                LIMIT :limit
-            """),
-                {"qname": normalized, "limit": limit * 3},
-            ).fetchall()
-    except Exception as e:
-        logger.warning(f"pg_trgm query failed for '{name}': {e}")
-        return []
+    session.execute(
+        text("SET LOCAL pg_trgm.word_similarity_threshold = :threshold"),
+        {"threshold": threshold},
+    )
+    rows = session.execute(
+        text(f"""
+            SELECT usn.site_id, us.name AS site_name,
+                   us.country, us.source_id,
+                   usn.name_normalized AS matched_alias,
+                   word_similarity(:qname, usn.name_normalized) AS similarity,
+                   word_similarity(
+                       :qname, COALESCE(us.name_normalized, {site_key_sql("us.name")})
+                   ) AS name_similarity
+            FROM unified_site_names usn
+            JOIN unified_sites us ON us.id = usn.site_id
+            WHERE :qname <% usn.name_normalized
+            ORDER BY usn.name_normalized <->> :qname,
+                     CASE us.source_id
+                       WHEN 'ancient_nerds' THEN 0
+                       WHEN 'lyra' THEN 1
+                       ELSE 2
+                     END
+            LIMIT :limit
+        """),
+        {"qname": _fuzzy_key(session, name), "limit": limit * 3},
+    ).fetchall()
 
     seen = set()
     candidates = []
@@ -1105,35 +1103,13 @@ def _check_enwiki_sitelinks(qids: list[str]) -> dict[str, bool]:
     """Batch-check which Wikidata entities have English Wikipedia pages.
 
     Single API call to wbgetentities with props=sitelinks&sitefilter=enwiki.
-    Returns {qid: has_wikipedia} dict.
+    Returns {qid: has_wikipedia} dict. Raises WikidataUnavailable.
     """
     if not qids:
         return {}
 
-    try:
-        resp = fetch_with_retry(
-            WIKIDATA_ENTITY_URL,
-            params={
-                "action": "wbgetentities",
-                "ids": "|".join(qids),
-                "props": "sitelinks",
-                "sitefilter": "enwiki",
-                "format": "json",
-            },
-        )
-        data = resp.json()
-    except Exception as e:
-        logger.warning(f"Wikidata sitelinks check failed: {e}")
-        return {}
-
-    result = {}
-    entities = data.get("entities", {})
-    for qid in qids:
-        entity = entities.get(qid, {})
-        sitelinks = entity.get("sitelinks", {})
-        result[qid] = "enwiki" in sitelinks
-
-    return result
+    entities = fetch_items(qids, props="sitelinks", sitefilter="enwiki")
+    return {qid: "enwiki" in entities.get(qid, {}).get("sitelinks", {}) for qid in qids}
 
 
 def _pick_wikidata_entity(
@@ -1239,29 +1215,14 @@ def _enrich_from_wikidata(qid: str) -> dict:
 
     Extracts: coordinates (P625), country (P17), instance-of (P31),
     inception (P571), image (P18), and enwiki sitelink.
+    Returns {} for an item Wikidata does not have. Raises WikidataUnavailable.
     """
-    try:
-        resp = fetch_with_retry(
-            WIKIDATA_ENTITY_URL,
-            params={
-                "action": "wbgetentities",
-                "ids": qid,
-                "props": "claims|sitelinks|labels|aliases",
-                "sitefilter": "enwiki",
-                "languages": "en|es|fr|de|it|pt|la|ar|zh|ja|ko|ru",
-                "format": "json",
-            },
-        )
-        data = resp.json()
-    except Exception as e:
-        logger.warning(f"Wikidata entity fetch failed for {qid}: {e}")
-        return {}
-
-    if data.get("error"):
-        logger.warning(f"Wikidata entity error for {qid}: {data['error']}")
-        return {}
-
-    entity = data.get("entities", {}).get(qid, {})
+    entity = fetch_items(
+        [qid],
+        props="claims|sitelinks|labels|aliases",
+        sitefilter="enwiki",
+        languages="en|es|fr|de|it|pt|la|ar|zh|ja|ko|ru",
+    ).get(qid, {})
     if not entity or "missing" in entity:
         logger.warning("Wikidata returned no entity for %s", qid)
         return {}
@@ -1646,8 +1607,8 @@ def _check_spatial_an_match(
     false matches between nearby but unrelated sites (e.g. Sacsayhuamán
     vs Kusilluchayoc in Cusco).
     """
-    normalized = normalize_name(usable_name(site_name) or "")
-    if not normalized or not valid_pair(lat, lon):
+    site_name = usable_name(site_name) or ""
+    if not normalize_name(site_name) or not valid_pair(lat, lon):
         return None
 
     # PostGIS geography uses metres and correctly crosses the antimeridian.
@@ -1669,7 +1630,7 @@ def _check_spatial_an_match(
             "lat": lat,
             "lon": lon,
             "metres": threshold_km * 1000,
-            "name": normalized,
+            "name": _fuzzy_key(session, site_name),
             "threshold": name_similarity,
         },
     ).first()
@@ -1859,7 +1820,11 @@ def _handle_wikidata_match(
     pick_entity_prompt: str | None = None,
     extract_metadata_prompt: str | None = None,
 ) -> bool:
-    """Handle Wikidata match: enrich from Wikidata/Wikipedia, possibly promote."""
+    """Handle Wikidata match: enrich from Wikidata/Wikipedia, possibly promote.
+
+    A Wikidata outage raises and never becomes an identity conflict: that would take the
+    find out of every later run. identify_and_enrich_sites() marks it failed for a retry.
+    """
     site_name = usable_name(identification.get("site_name")) or contribution.name
 
     # Filter candidates with Wikipedia pages, pick best
@@ -1911,6 +1876,8 @@ def _handle_wikidata_match(
         "lon",
     )
     before = {field: getattr(contribution, field) for field in fields}
+    # Fields whose value was read from the article. All others come from the Wikidata item.
+    from_article: set[str] = set()
     contribution.wikidata_id = best_qid
 
     # Step 3: Apply P31 (instance-of) → site_type mapping
@@ -1941,11 +1908,14 @@ def _handle_wikidata_match(
         wiki_data = _fetch_wikipedia_summary(wiki_title)
         enrichment.update({"wikipedia": wiki_data})
         contribution.wikipedia_url = contribution.wikipedia_url or enrichment.get("wikipedia_url")
+        from_article.add("wikipedia_url")
 
         if wiki_data.get("description"):
             contribution.description = clean_description(wiki_data["description"])
+            from_article.add("description")
         if wiki_data.get("thumbnail_url") and not enrichment.get("thumbnail_url"):
             enrichment["thumbnail_url"] = wiki_data["thumbnail_url"]
+            from_article.add("thumbnail_url")
 
         # Extract period + site_type from Wikipedia text via LLM
         wiki_text = wiki_data.get("description", "")
@@ -1968,12 +1938,14 @@ def _handle_wikidata_match(
                     if period_start is not None:
                         contribution.period_start = period_start
                         contribution.period_name = categorize_period(period_start)
+                        from_article.update(("period_start", "period_name"))
                 if (
                     metadata.get("site_type")
                     and metadata["site_type"] != "Unknown"
                     and not contribution.site_type
                 ):
                     contribution.site_type = normalize_site_type(metadata["site_type"])
+                    from_article.add("site_type")
 
     _validate_period_start(contribution)
 
@@ -1987,17 +1959,9 @@ def _handle_wikidata_match(
     if enrichment.get("thumbnail_url") and not contribution.thumbnail_url:
         contribution.thumbnail_url = enrichment["thumbnail_url"]
 
-    changed = [key for key, old in before.items() if getattr(contribution, key) != old]
-    record_fields(contribution, f"wikidata:{best_qid}", changed)
-    if wiki_title:
-        wiki_fields = {"description", "wikipedia_url"}
-        if wiki_data.get("thumbnail_url") == contribution.thumbnail_url:
-            wiki_fields.add("thumbnail_url")
-        if not (enrichment.get("start_time") or enrichment.get("inception_time")):
-            wiki_fields.update(["period_start", "period_name"])
-        if not enrichment.get("instance_of"):
-            wiki_fields.add("site_type")
-        record_fields(contribution, f"wikipedia:{wiki_title}", wiki_fields.intersection(changed))
+    changed = {key for key, old in before.items() if getattr(contribution, key) != old}
+    record_fields(contribution, f"wikidata:{best_qid}", changed - from_article)
+    record_fields(contribution, f"wikipedia:{wiki_title}", changed & from_article)
 
     # Store full enrichment data
     _set_enrichment_data(
@@ -2029,10 +1993,8 @@ _ANCIENT_TYPES = {
     "Theatre",
     "Stadium",
     "Infrastructure",
-    "Rock Art",
+    "Rock art",
 }
-
-_GENERIC_SITE_TYPES = {"Archaeological Site", "Ruin", "Unknown", None, ""}
 
 
 def _validate_period_start(contribution: UserContribution) -> None:
@@ -2125,7 +2087,7 @@ def _promote_ready(settings: LyraSettings) -> None:
                 UserContribution.enrichment_status == "enriched",
                 UserContribution.promoted_site_id.is_(None),
                 UserContribution.reviewed_at.is_(None),
-                UserContribution.score >= max(100, settings.min_score_for_promotion),
+                UserContribution.score >= promotion_floor(settings.min_score_for_promotion),
                 text("user_contributions.enrichment_data ? 'verified_sources'"),
             )
             .order_by(UserContribution.created_at, UserContribution.id)
@@ -2146,7 +2108,7 @@ def _maybe_promote(
     settings: LyraSettings,
 ) -> None:
     """Promote a contribution to unified_sites if it meets the threshold."""
-    if (contribution.score or 0) < max(100, settings.min_score_for_promotion):
+    if (contribution.score or 0) < promotion_floor(settings.min_score_for_promotion):
         return
 
     identification = (contribution.enrichment_data or {}).get("identification", {})
@@ -2368,9 +2330,7 @@ def _promote_to_unified_sites(
     ):
         return None
 
-    normalized = session.execute(
-        text(f"SELECT {site_key_sql(':name')}"), {"name": site_name}
-    ).scalar_one()
+    normalized = _name_key(session, site_name)
     site_id = uuid.uuid4()
     source_record_id = f"lyra-{contribution.id}"
 
@@ -2416,9 +2376,7 @@ def _promote_to_unified_sites(
     )
 
     # Add alternate name if contribution name differs
-    contrib_normalized = session.execute(
-        text(f"SELECT {site_key_sql(':name')}"), {"name": contribution.name}
-    ).scalar_one()
+    contrib_normalized = _name_key(session, contribution.name)
     if contrib_normalized != normalized:
         session.add(
             UnifiedSiteName(

@@ -377,3 +377,33 @@ def test_withdraw_needs_a_reason(monkeypatch):
     with pytest.raises(SystemExit) as err:
         sr.main()
     assert err.value.code == 2
+
+
+@pytest.mark.parametrize("action", ["wave", "reinstate", "withdraw"])
+def test_a_run_that_stops_still_announces_the_stories_it_changed(monkeypatch, tmp_path, action):
+    make = _withdrawn if action == "reinstate" else _story
+    stories = [
+        make(i) if action == "reinstate" else make(i, speculative_tag=None, score_reason=None)
+        for i in (1, 2)
+    ]
+    session = _reinstate(monkeypatch, tmp_path, stories[0], CORRECTED, SCORE_OK)
+    session.items[2] = stories[1]
+    monkeypatch.setattr(sr, "pick", lambda *a: stories)
+    commit = session.commit
+
+    def second_commit_fails():
+        if session.commits == 1:
+            raise RuntimeError("connection lost")
+        commit()
+
+    session.commit = second_commit_fails
+    run = {
+        "wave": lambda: sr.run_wave(limit=10, dry_run=False),
+        "reinstate": lambda: sr.reinstate([1, 2], dry_run=False),
+        "withdraw": lambda: sr.withdraw([1, 2], reason="junk", dry_run=False),
+    }[action]
+    with pytest.raises(RuntimeError, match="connection lost"):
+        run()
+    [urls] = session.announced
+    assert any(u.endswith("-1") for u in urls)
+    assert not any(u.endswith("-2") for u in urls)

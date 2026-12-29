@@ -40,6 +40,7 @@ from pipeline.lyra.site_identifier import (
 )
 from pipeline.lyra.site_matcher import _is_same_name
 from pipeline.lyra.site_researcher import _search_wikidata
+from pipeline.lyra.wikidata_api import WikidataUnavailable
 from pipeline.normalizers.dates import LABEL_IN_SCOPE, label_scope
 from pipeline.utils.country_lookup import lookup_country
 
@@ -96,8 +97,8 @@ class Resolution:
     #: decides the subject).
     scope: str = LABEL_IN_SCOPE
     note: str | None = None
-    # True only when the entity APIs returned nothing for an id we hold — the
-    # signal that Wikidata is degraded. A same-name rejection or a missing
+    # True only when Wikidata did not answer, or returned nothing for an id we
+    # hold — the signal that it is degraded. A same-name rejection or a missing
     # article is a data outcome, not a failure, and must not trip the abort.
     infra_failed: bool = False
 
@@ -166,13 +167,15 @@ def resolve_names(
                 res.note = f"coordinates on {hit.globe}"
                 out[name] = res
                 continue
-        else:
-            _search(name, res, budget, settings)
-        if res.qid is None and res.canonical_title is None:
+        try:
+            if res.path == "none":
+                _search(name, res, budget, settings)
+            if res.qid or res.canonical_title:
+                _confirm_and_enrich(res)
+        except WikidataUnavailable as exc:
+            res.infra_failed = True
             res.verdict = "unresolved"
-            out[name] = res
-            continue
-        _confirm_and_enrich(res)
+            res.note = str(exc)
         if res.infra_failed:
             budget.failures += 1
         out[name] = res
@@ -217,8 +220,7 @@ def _confirm_and_enrich(res: Resolution) -> None:
     """Attach the entity only if its label is the same name; then filter."""
     enrich = _enrich_from_wikidata(res.qid) if res.qid else {}
     if res.qid and not enrich:
-        # _enrich_from_wikidata swallows network errors and returns {} — this
-        # is the only place a degraded Wikidata becomes visible.
+        # Wikipedia or the search named this id, so its absence is no data outcome.
         res.infra_failed = True
         res.note = f"Wikidata returned nothing for {res.qid}"
         res.verdict = "unresolved"

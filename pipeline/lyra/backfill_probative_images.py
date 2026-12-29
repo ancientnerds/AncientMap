@@ -158,28 +158,35 @@ _ALREADY_EMBEDDED = "already has inline images"
 _WOULD_BACKFILL = "WOULD BACKFILL (dry-run)"
 
 
+class InvalidStoredPaperError(ValueError):
+    """The stored result_json of a public paper is damaged: it needs a repair, not images."""
+
+
 async def _process_paper(paper: dict, apply: bool, replace: bool = False) -> tuple[str, bool, str]:
-    """Embed probative images for one paper. Returns (slug, changed, reason)."""
+    """Embed probative images for one paper. Returns (slug, changed, reason).
+
+    Raises InvalidStoredPaperError when the stored paper itself is damaged.
+    """
     slug = paper["slug"]
     paper_id = paper["id"]
     question = paper.get("question", "") or ""
 
     try:
         result = json.loads(paper["result_json"]) if paper["result_json"] else {}
-    except (json.JSONDecodeError, TypeError):
-        return (slug, False, "invalid result_json (skipping)")
+    except (json.JSONDecodeError, TypeError) as e:
+        raise InvalidStoredPaperError(f"invalid result_json: {e}") from e
 
     if not isinstance(result, dict):
-        return (slug, False, "invalid result_json shape (skipping)")
+        raise InvalidStoredPaperError("invalid result_json shape")
     report = result.get("report")
     if not isinstance(report, str) or not report.strip():
-        return (slug, False, "missing or invalid report (skipping)")
+        raise InvalidStoredPaperError("missing or invalid report")
     # Readers see the public snapshot when present. Compare image-free
     # prose before spending any calls or changing either copy. A reviewer's
     # edits cannot be overwritten by a backfill from a different draft.
     published = result.get("published_report")
     if published is not None and (not isinstance(published, str) or not published.strip()):
-        return (slug, False, "invalid published_report (skipping)")
+        raise InvalidStoredPaperError("invalid published_report")
     if not replace and _has_inline_images(published or report):
         return (slug, False, _ALREADY_EMBEDDED)
     if (
@@ -267,7 +274,7 @@ async def _process_paper(paper: dict, apply: bool, replace: bool = False) -> tup
 
 
 async def backfill(slug: str | None, apply: bool, process_all: bool, replace: bool = False) -> int:
-    """Return a failing exit status for an invalid target or a failed paper."""
+    """Return 1 for a missing, damaged or still unfilled paper, 2 for an invalid target."""
     if replace:
         logger.info("REPLACE MODE — existing images are stripped and re-embedded")
     if not apply:
@@ -290,9 +297,15 @@ async def backfill(slug: str | None, apply: bool, process_all: bool, replace: bo
     logger.info("Found %d paper(s) to check", len(papers))
 
     results: list[tuple[str, bool, str]] = []
+    invalid = 0
     for paper in papers:
         logger.info("Checking: %s", paper["slug"])
-        result = await _process_paper(paper, apply, replace=replace)
+        try:
+            result = await _process_paper(paper, apply, replace=replace)
+        except InvalidStoredPaperError as e:
+            invalid += 1
+            logger.error("Stored paper %s is damaged: %s", paper["slug"], e)
+            continue
         results.append(result)
         status = "CHANGED" if result[1] else result[2].upper()
         logger.info("  -> %s", status)
@@ -302,23 +315,24 @@ async def backfill(slug: str | None, apply: bool, process_all: bool, replace: bo
     changed = [r for r in results if r[1]]
     skipped = [r for r in results if r[2] == _ALREADY_EMBEDDED]
     would = [r for r in results if r[2] == _WOULD_BACKFILL]
-    failed = len(results) - len(changed) - len(skipped) - len(would)
+    unfilled = len(results) - len(changed) - len(skipped) - len(would)
 
     logger.info("")
     logger.info("=== Summary ===")
-    logger.info("  Total checked: %d", len(results))
+    logger.info("  Total checked: %d", len(papers))
     logger.info("  Images added: %d", len(changed))
     logger.info("  Already had inline images: %d", len(skipped))
     if not apply:
         logger.info("  Would backfill on --apply: %d", len(would))
-    logger.info("  Failed: %d", failed)
+    logger.info("  Left without new images: %d", unfilled)
+    logger.info("  Invalid stored papers: %d", invalid)
 
     if not apply and would:
         logger.info("")
         logger.info("Run with --apply to embed images in these papers:")
         for s, _, _ in would:
             logger.info("  - %s", s)
-    return 1 if failed else 0
+    return 1 if unfilled or invalid else 0
 
 
 if __name__ == "__main__":

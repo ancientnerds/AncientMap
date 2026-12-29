@@ -2,6 +2,8 @@
 Configuration management for the ANCIENT NERDS - Research Platform data pipeline.
 
 Uses pydantic-settings for type-safe configuration with environment variable support.
+A key, password or token takes Field(repr=False), so that a printed settings object
+does not show it (tests/pipeline/test_settings_secrets.py).
 """
 
 from functools import lru_cache
@@ -22,7 +24,7 @@ class DatabaseSettings(BaseSettings):
     )
 
     user: str = "ancient_map"
-    password: str = ""  # Required: Set POSTGRES_PASSWORD in .env
+    password: str = Field(default="", repr=False)  # Required: Set POSTGRES_PASSWORD in .env
     host: str = "localhost"
     port: int = 5432
     db: str = "ancient_map"
@@ -105,7 +107,8 @@ class APISettings(BaseSettings):
     port: int = 8000
     debug: bool = False
     reload: bool = False
-    secret_key: str = ""  # Required: Set API_SECRET_KEY in .env (use: openssl rand -hex 32)
+    # Required: Set API_SECRET_KEY in .env (use: openssl rand -hex 32)
+    secret_key: str = Field(default="", repr=False)
     cors_origins: str = "http://localhost:3000,http://localhost:5173"
 
     @property
@@ -147,8 +150,8 @@ class Settings(BaseSettings):
     rate_limit: RateLimitSettings = Field(default_factory=RateLimitSettings)
 
     # External API keys (optional)
-    europeana_api_key: str | None = None
-    mapbox_access_token: str | None = None
+    europeana_api_key: str | None = Field(default=None, repr=False)
+    mapbox_access_token: str | None = Field(default=None, repr=False)
 
 
 @lru_cache

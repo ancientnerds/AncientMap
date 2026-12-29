@@ -7,7 +7,11 @@ from pathlib import Path
 
 from pipeline.lyra.config import _get_settings
 from pipeline.lyra.handlers import BaseHandler
-from pipeline.lyra.minimax_shared import MiniMaxTerminalError, minimax_chat_anthropic
+from pipeline.lyra.minimax_shared import (
+    MiniMaxTerminalError,
+    minimax_chat_anthropic,
+    parse_fenced_json,
+)
 from pipeline.lyra.research_events import AngleCreated, AngleSaturated, SourcesFound
 
 logger = logging.getLogger(__name__)
@@ -125,56 +129,60 @@ class SearchHandler(BaseHandler):
             return
 
         # Generate refined queries using LLM
-        prompt_path = PROMPTS_DIR / "v2_query_refinement.txt"
-        if prompt_path.exists():
-            prompt = prompt_path.read_text(encoding="utf-8")
-            user_msg = (
-                f"## Angle topic\n\n{angle.topic}\n\n"
-                f"## Previous queries\n\n{json.dumps(angle.search_queries)}\n\n"
-                f"## Gaps identified by specialists\n\n"
-                + "\n".join(f"- {g}" for g in specialist_gaps)
-            )
-            settings = _get_settings()
-            try:
-                async with self.semaphore:
-                    raw = await asyncio.to_thread(
-                        minimax_chat_anthropic,
-                        prompt,
-                        user_msg,
-                        4096,
-                        settings,
-                        temperature=settings.temperature_research,
-                    )
-            except MiniMaxTerminalError as exc:
-                # Degraded mode: refinement is an optional improvement — the
-                # angle searches again with its previous queries instead of
-                # killing the run over a refinement call.
-                logger.warning(
-                    "[angle_search] query refinement failed terminally for '%s' — "
-                    "reusing previous queries: %s",
-                    angle.topic,
-                    exc,
+        prompt = (PROMPTS_DIR / "v2_query_refinement.txt").read_text(encoding="utf-8")
+        user_msg = (
+            f"## Angle topic\n\n{angle.topic}\n\n"
+            f"## Previous queries\n\n{json.dumps(angle.search_queries)}\n\n"
+            f"## Gaps identified by specialists\n\n" + "\n".join(f"- {g}" for g in specialist_gaps)
+        )
+        settings = _get_settings()
+        # Refinement is an optional improvement: without usable queries the angle
+        # searches again with its previous ones instead of killing the run.
+        new_queries: list[str] = []
+        try:
+            async with self.semaphore:
+                raw = await asyncio.to_thread(
+                    minimax_chat_anthropic,
+                    prompt,
+                    user_msg,
+                    4096,
+                    settings,
+                    temperature=settings.temperature_research,
                 )
-                raw = ""
-            self.state.llm_call_count += 1
-            parsed = self._parse_json(raw)
-            new_queries = parsed.get("refined_queries", [])
-            # The prompt may return objects {"query": "...", "targets_gap": "..."}
-            new_queries = [
-                item["query"] if isinstance(item, dict) else item for item in new_queries
-            ]
-            if new_queries:
-                angle.search_queries = new_queries[: self.state.config.queries_per_angle]
+            new_queries = self._refined_queries(raw, angle.topic)
+        except MiniMaxTerminalError as exc:
+            logger.warning(
+                "[angle_search] query refinement failed terminally for '%s' — "
+                "reusing previous queries: %s",
+                angle.topic,
+                exc,
+            )
+        self.state.llm_call_count += 1
+        if new_queries:
+            angle.search_queries = new_queries[: self.state.config.queries_per_angle]
 
         await self.search_angle(angle_id)
 
     @staticmethod
-    def _parse_json(text: str) -> dict:
-        cleaned = text.strip()
-        if cleaned.startswith("```"):
-            cleaned = cleaned.split("\n", 1)[1] if "\n" in cleaned else cleaned[3:]
-            cleaned = cleaned.rsplit("```", 1)[0].strip()
-        try:
-            return json.loads(cleaned)
-        except (json.JSONDecodeError, ValueError):
-            return {}
+    def _refined_queries(raw: str, topic: str) -> list[str]:
+        """The usable queries of a refinement answer; what is not usable is logged.
+
+        An entry is a query or an object {"query": "...", "targets_gap": "..."}.
+        """
+        parsed = parse_fenced_json(raw, default=None)
+        entries = parsed.get("refined_queries") if isinstance(parsed, dict) else None
+        if not isinstance(entries, list):
+            logger.warning(
+                "[angle_search] query refinement for '%s' has no query list: %.200r", topic, raw
+            )
+            return []
+        queries: list[str] = []
+        for entry in entries:
+            query = entry.get("query") if isinstance(entry, dict) else entry
+            if isinstance(query, str) and query.strip():
+                queries.append(query.strip())
+            else:
+                logger.warning(
+                    "[angle_search] query refinement for '%s' has no query in %.200r", topic, entry
+                )
+        return queries

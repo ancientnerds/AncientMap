@@ -218,6 +218,11 @@ def sources_verified(item: Mapping) -> bool:
     return len(origins) >= 2 and len(urls) >= 2
 
 
+def promotion_floor(threshold: int) -> int:
+    """The score a find needs to publish without a founder. A setting can only raise it."""
+    return max(100, threshold)
+
+
 def automatic_eligibility(
     item: Mapping, *, duplicate: bool, threshold: int = 100
 ) -> tuple[str, ...]:
@@ -233,7 +238,7 @@ def automatic_eligibility(
         or item.get("reviewed_at")
     ):
         reasons.append("status")
-    if (item.get("score") or 0) < max(100, threshold):
+    if (item.get("score") or 0) < promotion_floor(threshold):
         reasons.append("score")
     if (
         not all(_string(item.get(k)) for k in ("name", "country", "site_type", "period_name"))

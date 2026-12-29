@@ -36,10 +36,13 @@ import logging
 import sys
 import uuid
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from sqlalchemy.orm import Session
 
 from pipeline.database import NewsItem, UnifiedSite, get_session
 from pipeline.indexnow import page_url, paths_for, submit
@@ -55,9 +58,21 @@ def _uuid_or_none(value: str | None) -> uuid.UUID | None:
     return uuid.UUID(value) if value else None
 
 
-def _journal(out: Path, line: dict[str, Any]) -> None:
+def write_journal(out: Path, line: dict[str, Any]) -> None:
     with out.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(line, ensure_ascii=False, default=str) + "\n")
+
+
+def commit_and_journal(session: Session, out: Path, line: dict[str, Any]) -> None:
+    """The journal says what committed (story_reverify too): the entry is written only
+    after the commit, so --rollback never trusts a write that never landed. A failed
+    commit is journalled as such and stops the run."""
+    try:
+        session.commit()
+    except Exception:
+        write_journal(out, {**line, "outcome": "commit_failed", "after": {}})
+        raise
+    write_journal(out, line)
 
 
 def _outcome(session, proposal: dict[str, Any]) -> tuple[str, NewsItem | None, UnifiedSite | None]:
@@ -89,8 +104,7 @@ def apply(proposals: Iterable[dict[str, Any]], dry_run: bool) -> Counter[str]:
     JOURNAL_DIR.mkdir(parents=True, exist_ok=True)
     out = JOURNAL_DIR / ("dry_run.jsonl" if dry_run else "journal.jsonl")
     outcomes: Counter[str] = Counter()
-    changed: list[tuple[int, str]] = []
-    with get_session() as session:
+    with announcing(announce, "linked") as changed, get_session() as session:
         for proposal in proposals:
             outcome, item, target = _outcome(session, proposal)
             before = str(item.site_id) if item is not None and item.site_id else None
@@ -106,23 +120,29 @@ def apply(proposals: Iterable[dict[str, Any]], dry_run: bool) -> Counter[str]:
                 "dry_run": dry_run,
             }
             if outcome == "linked" and not dry_run:
-                # The journal says what committed: a 'linked' entry is written
-                # only after the commit, so --rollback never trusts a write that
-                # never landed. A failed commit is journalled and stops the run.
                 item.site_id = target.id
-                try:
-                    session.commit()
-                except Exception:
-                    _journal(out, {**entry, "outcome": "commit_failed", "after": {}})
-                    raise
+                commit_and_journal(session, out, entry)
                 changed.append((item.id, item.headline))
             else:
                 session.rollback()
-            _journal(out, entry)
+                write_journal(out, entry)
             outcomes[outcome] += 1
             logger.info("story %s: %s", proposal["story_id"], outcome)
-    logger.info("IndexNow: %d URLs for %d linked stories", announce(changed), len(changed))
     return outcomes
+
+
+@contextmanager
+def announcing(announce: Callable[[list], int], what: str) -> Iterator[list]:
+    """The stories a run changed, announced to IndexNow when it ends (story_reverify too).
+
+    A run that stops on an error has committed the stories before it. No later run
+    announces them, so they are announced then as well, and the error goes on.
+    """
+    changed: list = []
+    try:
+        yield changed
+    finally:
+        logger.info("IndexNow: %d URLs for %d %s stories", announce(changed), len(changed), what)
 
 
 def announce(stories: list[tuple[int, str]]) -> int:
@@ -155,7 +175,8 @@ def rollback(item_id: int) -> dict[str, Any]:
                 "the link wrote; nothing rolled back"
             )
         item.site_id = _uuid_or_none(entry["before"]["site_id"])
-        _journal(
+        commit_and_journal(
+            session,
             journal,
             {
                 "at": datetime.now(UTC).isoformat(),
@@ -166,7 +187,6 @@ def rollback(item_id: int) -> dict[str, Any]:
                 "dry_run": False,
             },
         )
-        session.commit()
         announce([(item.id, item.headline)])
     return entry["before"]
 
