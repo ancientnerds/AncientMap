@@ -226,8 +226,9 @@ def test_the_zoom_slider_reading_is_a_percent():
         parse_zoom_percent("Map")
 
 
-def test_the_cursor_is_fast_even_when_each_move_takes_time():
+def test_the_cursor_is_fast_even_when_each_move_takes_time(monkeypatch):
     assert (MOVE_S, KEY_DELAY_MS) == (0.25, 45)
+    clock = [100.0]  # the test's own clock: a pause of the machine is not a slow cursor
 
     class SlowMouse:
         """Each move blocks like a CDP round trip (5 ms)."""
@@ -236,14 +237,20 @@ def test_the_cursor_is_fast_even_when_each_move_takes_time():
             self.times: list[float] = []
 
         async def move(self, x, y):
-            time.sleep(0.005)
-            self.times.append(time.time())
+            clock[0] += 0.005
+            self.times.append(clock[0])
 
+    async def sleep(seconds):
+        clock[0] += seconds
+
+    monkeypatch.setattr(platform_take, "time", types.SimpleNamespace(time=lambda: clock[0]))
+    monkeypatch.setattr(platform_take, "asyncio", types.SimpleNamespace(sleep=sleep))
     page = types.SimpleNamespace(mouse=SlowMouse())
     driver = _Driver(page, Take())
     asyncio.run(driver.move(900.0, 500.0))
-    started, _ended = driver.take.moves[0]
-    assert page.mouse.times[-1] - started <= MOVE_S + 1 / 60
+    started, ended = driver.take.moves[0]
+    assert page.mouse.times[-1] - started <= MOVE_S
+    assert ended - started == pytest.approx(MOVE_S)
     assert driver.pos == (900.0, 500.0)
 
 
