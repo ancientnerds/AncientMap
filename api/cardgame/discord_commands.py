@@ -1471,6 +1471,25 @@ class DuelView(discord.ui.View):
                 apply_battle_result(session, battle, result, challenger, defender)
             return result, stake
 
+    def _cancel_undelivered(self) -> bool:
+        """Refund both stakes after the preview failed to reach Discord, unless the duel ended."""
+        from api.cardgame.battle import lock_players, refund_stakes
+        from api.cardgame.models import CardBattle
+        from pipeline.database import get_session
+
+        with get_session() as session:
+            battle = session.get(CardBattle, uuid.UUID(self.battle_id), with_for_update=True)
+            if not battle or battle.status != "active":
+                return False
+            refund_stakes(
+                session,
+                *lock_players(session, battle),
+                battle.stake_credits,
+                "card_battle_undelivered_refund",
+            )
+            battle.status = "cancelled"
+            return True
+
     @discord.ui.button(label="Accept", style=discord.ButtonStyle.green, emoji="\u2694\ufe0f")
     async def accept_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         if str(interaction.user.id) != self.defender_id:
@@ -1480,6 +1499,7 @@ class DuelView(discord.ui.View):
             return
 
         await interaction.response.defer()
+        awaiting_preview = False  # True while no snap view can settle the locked stakes.
         try:
             outcome = self._accept()
             if isinstance(outcome, str):
@@ -1487,6 +1507,7 @@ class DuelView(discord.ui.View):
                 await interaction.followup.send(outcome)
                 return
             result, stake_credits = outcome
+            awaiting_preview = stake_credits > 0
 
             # Disable accept/decline buttons
             _disable_buttons(self)
@@ -1519,6 +1540,7 @@ class DuelView(discord.ui.View):
                 snap_msg = await interaction.followup.send(
                     embed=preview_embed, view=snap_view, wait=True
                 )
+                awaiting_preview = False
                 snap_view.message = snap_msg
             else:
                 embed = _build_result_embed(result, self.challenger_id, self.defender_id)
@@ -1528,7 +1550,10 @@ class DuelView(discord.ui.View):
 
         except Exception as e:
             logger.exception(f"Duel accept error: {e}")
-            await interaction.followup.send("Something went wrong resolving the duel.")
+            notice = "Something went wrong resolving the duel."
+            if awaiting_preview and self._cancel_undelivered():
+                notice = "Something went wrong showing the duel. Duel cancelled, stakes refunded."
+            await interaction.followup.send(notice)
 
     @discord.ui.button(label="Decline", style=discord.ButtonStyle.red, emoji="\u274c")
     async def decline_button(self, interaction: discord.Interaction, button: discord.ui.Button):

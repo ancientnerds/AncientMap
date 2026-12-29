@@ -506,7 +506,7 @@ async def submit_research(
     with get_session() as session:
         # Lock this account before counting. A concurrent submit must see the
         # first commit, even for unlimited accounts. A 429 rolls back the hold.
-        denial = reserve_research_credits(session, user.discord_id)
+        hold = reserve_research_credits(session, user.discord_id)
         count = session.execute(
             text("""
                 SELECT COUNT(*) FROM research_requests
@@ -521,8 +521,8 @@ async def submit_research(
                 detail=f"Max {MAX_REQUESTS_PER_USER} concurrent requests per user",
             )
 
-        if denial:
-            raise HTTPException(status_code=402, detail=denial)
+        if isinstance(hold, str):
+            raise HTTPException(status_code=402, detail=hold)
 
         # Build specialist options JSON (only if non-empty)
         spec_opts = None
@@ -550,14 +550,16 @@ async def submit_research(
         session.execute(
             text("""
                 INSERT INTO research_requests
-                    (id, user_id, question, effort, status, specialist_options, created_at)
-                VALUES (:id, :uid, :q, 'research', 'queued', :spec_opts, NOW())
+                    (id, user_id, question, effort, status, specialist_options, credit_hold,
+                     created_at)
+                VALUES (:id, :uid, :q, 'research', 'queued', :spec_opts, :hold, NOW())
             """),
             {
                 "id": request_id,
                 "uid": user.discord_id,
                 "q": body.question,
                 "spec_opts": spec_opts,
+                "hold": hold,
             },
         )
         session.commit()

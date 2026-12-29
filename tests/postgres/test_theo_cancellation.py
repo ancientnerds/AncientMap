@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -17,7 +18,8 @@ from sqlalchemy import event, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
-from api.routes import theo
+from api.boot_schema import API_BOOT_SCHEMA
+from api.routes import auth, theo
 from api.services import theo_worker as worker
 from api.services.theo_config import DEFERRED_MAX_AGE_HOURS
 from api.services.theo_config import THEO_RESEARCH_COST as COST
@@ -28,7 +30,9 @@ from pipeline.lyra.research_state import ResearchState
 pytestmark = pytest.mark.integration
 REQ = "11111111-2222-3333-4444-555555555555"
 OWNER = "test-owner"
-CORPUS_TABLES = Path(__file__).resolve().parents[2] / "migrations/0014_training_corpus.sql"
+MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
+CORPUS_TABLES = MIGRATIONS / "0014_training_corpus.sql"
+CREDIT_HOLD = MIGRATIONS / "0035_research_credit_hold.sql"
 # The research fixture replaces it: most tests here look at the row and the credits only.
 PERSIST_CORPUS = worker._persist_training_corpus
 
@@ -36,14 +40,19 @@ PERSIST_CORPUS = worker._persist_training_corpus
 @pytest.fixture
 def research(pg_engine, tmp_path, monkeypatch):
     database.DiscordUser.__table__.create(pg_engine)
+    database.CreditGrant.__table__.create(pg_engine)
     database.ResearchRequest.__table__.create(pg_engine)
     # The API adds these columns at boot, outside the ORM declaration.
     with pg_engine.begin() as conn:
         conn.exec_driver_sql(
             "ALTER TABLE research_requests ADD COLUMN started_at timestamp, "
             "ADD COLUMN debug_log jsonb, ADD COLUMN llm_calls integer DEFAULT 0, "
-            "ADD COLUMN approved_by varchar(100)"
+            "ADD COLUMN approved_by varchar(100), ADD COLUMN is_batch boolean NOT NULL DEFAULT false"
         )
+        for ddl in API_BOOT_SCHEMA:
+            if ddl.label == "constraint discord_users.credits_non_negative":
+                conn.exec_driver_sql(ddl.ddl)
+        conn.exec_driver_sql(CREDIT_HOLD.read_text(encoding="utf-8"))
     monkeypatch.setattr(database, "SessionLocal", sessionmaker(bind=pg_engine))
     with database.get_session() as session:
         session.add(
@@ -63,6 +72,8 @@ def research(pg_engine, tmp_path, monkeypatch):
                 status="queued",
             )
         )
+        session.flush()
+        session.execute(text("UPDATE research_requests SET credit_hold=:cost"), {"cost": COST})
 
     monkeypatch.setattr(theo, "_get_user_id", lambda req: OWNER)
     monkeypatch.setattr(theo, "__file__", str(tmp_path / "api" / "routes" / "theo.py"))
@@ -87,12 +98,14 @@ def _state(engine):
         ).one()
 
 
-async def _run(monkeypatch, engine, *, cancel=False, outcome="success", started=None):
+async def _run(monkeypatch, engine, *, cancel=False, outcome="success", started=None, during=None):
     class Orchestrator:
         async def run(self, *args, **kwargs):
             assert _state(engine).status == "running"
             if started is not None:
                 started.append(tuple(_state(engine)))
+            if during is not None:
+                await during
             if cancel:
                 await theo.delete_research(REQ, None)
             if outcome == "quota":
@@ -378,7 +391,8 @@ async def test_only_a_run_that_starts_moves_the_batch_pacing_clock(
 async def test_unlimited_retry_needs_no_balance(research, monkeypatch):
     with research.begin() as conn:
         conn.exec_driver_sql(
-            "UPDATE research_requests SET status='deferred', reservation_released=TRUE"
+            "UPDATE research_requests SET status='deferred', reservation_released=TRUE, "
+            "credit_hold=0"
         )
         conn.exec_driver_sql(
             "UPDATE discord_users SET credits=0, reserved_credits=0, is_unlimited=TRUE"
@@ -548,3 +562,195 @@ async def test_delete_owns_the_row_from_status_read_to_cancellation(research):
 
     assert blocked == [True]
     assert tuple(_state(research)) == ("cancelled", True, 3 * COST, COST)
+
+
+@pytest.fixture
+def submit(research, submission):
+    """Submit through the route, so the run starts exactly as the account then stands.
+
+    One hold on the account belongs to another request. Nothing here may touch it.
+    """
+    request, owner = submission
+
+    async def start(*, unlimited):
+        with research.begin() as conn:
+            conn.exec_driver_sql("DELETE FROM research_requests")
+            conn.execute(
+                text(
+                    "UPDATE discord_users SET credits=:credits, reserved_credits=:other, "
+                    "is_unlimited=:unlimited"
+                ),
+                {"credits": 3 * COST, "other": COST, "unlimited": unlimited},
+            )
+        await theo.submit_research(request, None, owner)
+        with research.begin() as conn:
+            conn.execute(text("UPDATE research_requests SET id=:id"), {"id": REQ})
+        assert _state(research).reserved_credits == (COST if unlimited else 2 * COST)
+
+    return start
+
+
+async def _founder(action, amount):
+    """The founder's own endpoint, on the test account."""
+    with database.get_session() as session:
+        user_id = str(session.query(database.DiscordUser).one().id)
+    body = auth.CreditAdjustRequest(user_id=user_id, action=action, amount=amount)
+    return await auth.admin_adjust_credits(body, None)
+
+
+@pytest.mark.parametrize("changed", ["queued", "running"])
+@pytest.mark.parametrize("outcome", ["success", "defer", "crash", "cancel"])
+@pytest.mark.parametrize("unlimited", [False, True], ids=["started-limited", "started-unlimited"])
+async def test_the_start_of_a_run_decides_who_pays_for_it(
+    research, submit, monkeypatch, unlimited, outcome, changed
+):
+    await submit(unlimited=unlimited)
+    flip = _founder("set_unlimited", 0 if unlimited else 1)
+    if changed == "queued":
+        await flip
+    await _run(
+        monkeypatch,
+        research,
+        during=flip if changed == "running" else None,
+        cancel=outcome == "cancel",
+        outcome="success" if outcome == "cancel" else outcome,
+    )
+
+    state = _state(research)
+    assert state.reservation_released
+    paid = COST if outcome == "success" and not unlimited else 0
+    assert (state.credits, state.reserved_credits) == (3 * COST - paid, COST)
+
+
+@pytest.mark.parametrize("unlimited", [False, True], ids=["started-limited", "started-unlimited"])
+async def test_a_deferred_run_goes_on_as_it_started(research, submit, monkeypatch, unlimited):
+    await submit(unlimited=unlimited)
+    await _run(monkeypatch, research, outcome="quota")
+    assert tuple(_state(research)) == ("deferred", True, 3 * COST, COST)
+    await _founder("set_unlimited", 0 if unlimited else 1)
+    if unlimited:
+        await _founder("set", 0)  # a run that never held credits needs none for its retry
+
+    started = []
+    await _run(monkeypatch, research, started=started)
+
+    balance = 0 if unlimited else 3 * COST
+    held = COST if unlimited else 2 * COST
+    assert started == [("running", False, balance, held)]
+    assert tuple(_state(research)) == ("researched", True, 0 if unlimited else 2 * COST, COST)
+
+
+@pytest.mark.parametrize("unlimited", [False, True], ids=["started-limited", "started-unlimited"])
+async def test_the_next_run_uses_the_new_state(
+    research, submission, submit, monkeypatch, unlimited
+):
+    await submit(unlimited=unlimited)
+    await _run(monkeypatch, research, during=_founder("set_unlimited", 0 if unlimited else 1))
+    before = _state(research)
+
+    request, owner = submission
+    await theo.submit_research(request, None, owner)
+
+    held = _state(research).reserved_credits - before.reserved_credits
+    assert held == (COST if unlimited else 0)
+
+
+@pytest.mark.parametrize(
+    "action, amount, balance",
+    [
+        ("add", 50, 3 * COST + 50),
+        ("remove", 50, 3 * COST - 50),
+        ("set", 5 * COST, 5 * COST),
+        ("set", COST, COST),
+        # Less than the run holds: it takes what is left. The balance cannot go below zero.
+        ("set", COST - 1, COST - 1),
+        ("remove", 9 * COST, 0),
+    ],
+)
+@pytest.mark.parametrize("outcome", ["success", "failure"])
+async def test_a_founder_balance_change_leaves_the_hold_alone(
+    research, submit, monkeypatch, action, amount, balance, outcome
+):
+    await submit(unlimited=False)
+    seen = []
+
+    async def adjust():
+        await _founder(action, amount)
+        seen.append(tuple(_state(research)))
+
+    await _run(monkeypatch, research, during=adjust(), outcome=outcome)
+
+    assert seen == [("running", False, balance, 2 * COST)]
+    if outcome == "success":
+        assert tuple(_state(research)) == ("researched", True, max(0, balance - COST), COST)
+    else:
+        assert tuple(_state(research)) == ("failed", True, balance, COST)
+
+
+def _wait_for_a_blocked_session(engine):
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        with engine.connect() as conn:
+            if conn.exec_driver_sql(
+                "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
+            ).scalar_one():
+                return
+        time.sleep(0.02)
+    raise AssertionError("no session waits for the account")
+
+
+@pytest.mark.parametrize("first", ["founder", "settlement"])
+@pytest.mark.parametrize("action, amount", [("add", 50), ("set_unlimited", 1)])
+async def test_a_founder_change_and_a_settlement_take_turns(
+    research, submit, first, action, amount
+):
+    """Whoever locks the account first commits. The other one waits and counts from there."""
+    await submit(unlimited=False)
+    with research.begin() as conn:
+        conn.exec_driver_sql("UPDATE research_requests SET status='running'")
+    waiting = []
+
+    def change():
+        asyncio.run(_founder(action, amount))
+
+    def settle():
+        with database.get_session() as session:
+            written = session.execute(
+                text("UPDATE research_requests SET status='researched' WHERE status='running'")
+            )
+            worker._commit_outcome(session, REQ, written, "researched")
+
+    winner, other = (change, settle) if first == "founder" else (settle, change)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+
+        @event.listens_for(research, "after_cursor_execute")
+        def let_the_other_one_in(conn, cursor, statement, params, context, many):
+            owns_account = "discord_users" in statement and (
+                "FOR UPDATE" in statement or "UPDATE discord_users" in statement
+            )
+            if owns_account and not waiting:
+                waiting.append(pool.submit(other))
+                _wait_for_a_blocked_session(research)
+
+        pool.submit(winner).result(timeout=20)
+        waiting[0].result(timeout=20)
+
+    added = 50 if action == "add" else 0
+    assert tuple(_state(research)) == ("researched", True, 2 * COST + added, COST)
+
+
+async def test_a_topic_the_feeder_queued_is_never_charged(research, monkeypatch):
+    """The feeder and the bulk script insert rows without a hold, whatever the account is."""
+    with research.begin() as conn:
+        conn.exec_driver_sql("DELETE FROM research_requests")
+        conn.execute(
+            text(
+                "INSERT INTO research_requests (id, user_id, question, effort, status, is_batch) "
+                "VALUES (:id, :uid, 'Why?', 'high', 'queued', TRUE)"
+            ),
+            {"id": REQ, "uid": OWNER},
+        )
+    await _run(monkeypatch, research)
+
+    assert tuple(_state(research)) == ("researched", True, 3 * COST, 2 * COST)

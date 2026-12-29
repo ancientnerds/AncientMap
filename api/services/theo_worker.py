@@ -95,8 +95,13 @@ def _record_plan_time(request_id: str, plan_start: tuple[int, int] | None) -> No
     )
 
 
-def reserve_research_credits(session, user_id: str) -> str | None:
-    """Reserve a run in the caller's transaction, or return the reason it cannot start."""
+def reserve_research_credits(session, user_id: str, hold: int | None = None) -> int | str:
+    """Reserve a run in the caller's transaction. Return its hold or why it cannot start.
+
+    A new run asks the account, and an unlimited one holds nothing. The submission stores
+    the answer in research_requests.credit_hold (migration 0035). A retry passes that hold:
+    a founder may have changed the account since, but the start of the run decides.
+    """
     account = session.execute(
         text("""
             SELECT is_unlimited, credits - reserved_credits AS available
@@ -106,11 +111,13 @@ def reserve_research_credits(session, user_id: str) -> str | None:
     ).fetchone()
     if account is None:
         return "Credit account unavailable."
-    if account.is_unlimited:
-        return None
-    if account.available < THEO_RESEARCH_COST:
+    if hold is None:
+        hold = 0 if account.is_unlimited else THEO_RESEARCH_COST
+    if hold == 0:
+        return hold
+    if account.available < hold:
         return (
-            f"Not enough credits. Research costs {THEO_RESEARCH_COST} credits, "
+            f"Not enough credits. Research costs {hold} credits, "
             f"you have {account.available} available."
         )
     session.execute(
@@ -118,9 +125,40 @@ def reserve_research_credits(session, user_id: str) -> str | None:
             UPDATE discord_users SET reserved_credits = reserved_credits + :cost
             WHERE discord_id = :uid
         """),
-        {"uid": user_id, "cost": THEO_RESEARCH_COST},
+        {"uid": user_id, "cost": hold},
     )
-    return None
+    return hold
+
+
+def _start_hold(session, request_id: str) -> int | None:
+    """Return the hold the run started with. Record it first if nobody did.
+
+    credit_hold is NULL for a run that is older than migration 0035, for a batch row, and for
+    a submission that an old API container took while the deploy was building. The founder's
+    ledger names the flag at the start: credit_grants has one row per change. The last change
+    up to the start set it, or else the first later change replaced it. Without any change
+    the account is still as it was. None means that the account is gone.
+    """
+    return session.execute(
+        text("""
+            UPDATE research_requests r SET credit_hold = COALESCE(r.credit_hold, CASE
+                WHEN r.is_batch OR COALESCE(
+                    (SELECT g.reason = 'unlimited_set' FROM credit_grants g
+                     WHERE g.user_id = u.id AND g.created_at <= r.created_at
+                       AND g.reason IN ('unlimited_set', 'unlimited_removed')
+                     ORDER BY g.created_at DESC LIMIT 1),
+                    (SELECT g.reason = 'unlimited_removed' FROM credit_grants g
+                     WHERE g.user_id = u.id AND g.created_at > r.created_at
+                       AND g.reason IN ('unlimited_set', 'unlimited_removed')
+                     ORDER BY g.created_at LIMIT 1),
+                    u.is_unlimited
+                ) THEN 0 ELSE :cost END)
+            FROM discord_users u
+            WHERE r.id = :id AND u.discord_id = r.user_id
+            RETURNING r.credit_hold
+        """),
+        {"id": request_id, "cost": THEO_RESEARCH_COST},
+    ).scalar()
 
 
 def release_reservation_in_session(session, request_id: str) -> None:
@@ -146,31 +184,32 @@ def release_reservation_in_session(session, request_id: str) -> None:
     ).fetchone()
     if row is None:
         return  # already released (or unknown id) — exactly-once guard
+    hold = _start_hold(session, request_id)
+    if not hold:
+        return  # started without a hold: what the account reserves belongs to other runs
     session.execute(
         text("""
             UPDATE discord_users SET reserved_credits = GREATEST(reserved_credits - :cost, 0)
-            WHERE discord_id = :uid AND is_unlimited = FALSE
+            WHERE discord_id = :uid
         """),
-        {"uid": row.user_id, "cost": THEO_RESEARCH_COST},
+        {"uid": row.user_id, "cost": hold},
     )
 
 
 def _deduct_credits(session, request_id: str) -> None:
-    """Charge a successful run under the same row locks as its status change."""
-    uid = session.execute(
+    """Charge a successful run the hold it started with, in its status transaction.
+
+    A founder can lower the balance below the hold while the run is in progress. The run
+    then takes what is left, because a balance is never negative (credits_non_negative).
+    """
+    session.execute(
         text("""
-            SELECT u.discord_id FROM discord_users u
-            JOIN research_requests r ON r.user_id = u.discord_id
-            WHERE r.id = :id AND u.is_unlimited = FALSE
-            FOR UPDATE OF u
+            UPDATE discord_users u SET credits = GREATEST(u.credits - r.credit_hold, 0)
+            FROM research_requests r
+            WHERE r.id = :id AND u.discord_id = r.user_id AND r.credit_hold > 0
         """),
         {"id": request_id},
-    ).scalar()
-    if uid is not None:
-        session.execute(
-            text("UPDATE discord_users SET credits = credits - :cost WHERE discord_id = :uid"),
-            {"uid": uid, "cost": THEO_RESEARCH_COST},
-        )
+    )
 
 
 def _commit_outcome(session, request_id: str, written, status: str) -> str | None:
@@ -429,9 +468,10 @@ def _claim_request(request_id: str) -> Literal["running", "failed"] | None:
         ).fetchone()
         if row is None:
             return None
+        hold = _start_hold(session, request_id)
         if row.reservation_released:
-            denial = reserve_research_credits(session, row.user_id)
-            if denial:
+            denial = reserve_research_credits(session, row.user_id, hold)
+            if isinstance(denial, str):
                 session.execute(
                     text("""
                         UPDATE research_requests SET status = 'failed', error_message = :msg,

@@ -83,10 +83,10 @@ Avoid pointing a development session at a live API. The browser's DataStore requ
 from the API and starts with `DEFAULT_SOURCE`. The exporter separately writes `on` from
 `enabled_by_default` in `sources.json`. Do not confuse an active source with a selected source.
 
-The frontend's old LFS snapshots have a shrinking manifest at
-`tests/frontend/legacy_snapshots.json`. An ignored directory can still hold tracked files.
-The deployment's `git clean -fd` removes neither those files nor ignored exports.
-New exports belong exclusively under repository-root `public/data/`.
+Exports belong exclusively under repository-root `public/data/`. The folder
+`ancient-nerds-map/public/data/` must not exist, and `tests/test_project_contracts.py` checks that.
+Git ignores it, so neither `git status` nor the deployment's `git clean -fd` shows or removes
+a stray export there.
 For shared game and historical data change the Python constants and run
 `pipeline/generate_shared_data.py`. The globe layers have a dedicated builder and test.
 Before changing browser, service worker or hydration behavior consult

@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from time import monotonic, sleep
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import discord
 import pytest
@@ -488,6 +488,144 @@ def test_an_undelivered_snap_leaves_the_duel_to_settle_at_the_original_stake(
         _balance(session, players[1], 100, -20)
     announced.assert_awaited_once()
     assert announced.await_args.kwargs["embed"].title == "Battle Results!"
+
+
+def _outage():
+    return discord.DiscordServerError(SimpleNamespace(status=503, reason="down"), "down")
+
+
+def _assert_refunded_once(bid, players):
+    with db.get_session() as session:
+        assert session.get(CardBattle, bid).status == "cancelled"
+        for uid in players:
+            _balance(session, uid, 100, 0)
+            grants = session.query(db.CreditGrant.reason, db.CreditGrant.amount)
+            assert sorted(grants.filter_by(user_id=uid).all()) == [
+                ("card_battle_stake_escrow", -20),
+                ("card_battle_undelivered_refund", 20),
+            ]
+            assert session.get(CardPlayerStats, uid) is None
+
+
+@pytest.mark.parametrize("failed_call", ["edit", "send"])
+@pytest.mark.parametrize("notice", ["delivered", "undelivered"])
+def test_an_undelivered_preview_cancels_the_duel_and_refunds_both_stakes(game, failed_call, notice):
+    bid, players = _invitation(game)
+
+    async def send(*args, **kwargs):
+        if "embed" in kwargs or notice == "undelivered":
+            raise _outage()
+
+    async def callback():
+        duel = dc.DuelView(str(bid), "1", "2")
+        accept, again = _click(), _click()
+        if failed_call == "edit":
+            accept.message.edit.side_effect = _outage()
+        accept.followup.send.side_effect = send
+        if notice == "undelivered":
+            with pytest.raises(discord.DiscordServerError):
+                await duel.accept_button.callback(accept)
+        else:
+            await duel.accept_button.callback(accept)
+        # What the duel's message still offers cannot move the credits again.
+        await duel.accept_button.callback(again)
+        await duel.on_timeout()
+        return accept, again
+
+    accept, again = asyncio.run(callback())
+    _assert_refunded_once(bid, players)
+    assert "refunded" in accept.followup.send.await_args.args[0]
+    again.followup.send.assert_awaited_once_with("This duel is no longer available.")
+
+
+@pytest.mark.parametrize("ending", ["resolved", "cancelled"])
+def test_a_duel_that_ended_during_the_failed_delivery_is_not_refunded(game, ending):
+    bid, players = _invitation(game)
+
+    async def send(*args, **kwargs):
+        if "embed" not in kwargs:
+            return
+        # Discord can post the preview and still answer with an error.
+        if ending == "resolved":
+            kwargs["view"].result["winner"] = "challenger"
+            assert kwargs["view"]._settle_preview()
+        else:
+            with db.get_session() as session:
+                session.get(CardBattle, bid).status = "cancelled"
+        raise _outage()
+
+    async def callback():
+        accept = _click()
+        accept.followup.send.side_effect = send
+        await dc.DuelView(str(bid), "1", "2").accept_button.callback(accept)
+        return accept
+
+    accept = asyncio.run(callback())
+    won = 20 + battle.BATTLE_WIN_CREDITS if ending == "resolved" else -20
+    with db.get_session() as session:
+        assert session.get(CardBattle, bid).status == ending
+        _balance(session, players[0], 100, won)
+        _balance(session, players[1], 100, -20)
+    assert "refunded" not in accept.followup.send.await_args.args[0]
+
+
+@pytest.mark.parametrize("failure", ["after the preview", "second click"])
+def test_a_delivered_preview_keeps_the_stakes_for_the_snap_view(game, monkeypatch, failure):
+    bid, players = _invitation(game)
+
+    async def callback():
+        duel = dc.DuelView(str(bid), "1", "2")
+        accept = _click()
+        if failure == "after the preview":
+            monkeypatch.setattr(duel, "stop", Mock(side_effect=RuntimeError("late")))
+        await duel.accept_button.callback(accept)
+        if failure == "second click":
+            late = _click()
+            late.followup.send.side_effect = [_outage(), None]
+            await duel.accept_button.callback(late)
+        with db.get_session() as session:
+            assert session.get(CardBattle, bid).status == "active"
+            for uid in players:
+                _balance(session, uid, 100, -20)
+        snap = accept.followup.send.await_args_list[0].kwargs["view"]
+        snap.result["winner"] = "draw"
+        await snap.on_timeout()
+
+    asyncio.run(callback())
+    with db.get_session() as session:
+        assert session.get(CardBattle, bid).status == "resolved"
+        for uid in players:
+            _balance(session, uid, 100, 0)
+
+
+def test_concurrent_refunds_of_one_undelivered_duel_pay_once(game, pg_engine):
+    bid, players = _invitation(game)
+    duel = dc.DuelView(str(bid), "1", "2")
+    assert duel._accept()[1] == 20
+
+    with ThreadPoolExecutor(2) as pool:
+        with db.get_session() as session:
+            session.get(CardBattle, bid, with_for_update=True)
+            refunds = [pool.submit(duel._cancel_undelivered) for _ in range(2)]
+            # Both must wait for the battle row before either may read its status.
+            with pg_engine.connect().execution_options(isolation_level="AUTOCOMMIT") as monitor:
+                end = monotonic() + 10
+                while (
+                    monitor.scalar(
+                        text(
+                            "select count(*) from pg_stat_activity"
+                            " where cardinality(pg_blocking_pids(pid)) > 0"
+                            " and query like '%FROM card_battles%'"
+                        )
+                    )
+                    < 2
+                ):
+                    assert monotonic() < end
+                    sleep(0.02)
+        paid = [refund.result(timeout=10) for refund in refunds]
+
+    assert sorted(paid) == [False, True]
+    _assert_refunded_once(bid, players)
 
 
 def test_pack_does_not_spend_credits_reserved_for_research(game):

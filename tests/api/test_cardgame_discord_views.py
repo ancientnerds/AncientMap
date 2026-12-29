@@ -256,6 +256,43 @@ def test_declining_a_duel_greys_out_accept_and_decline_in_the_edited_message(mon
     ]
 
 
+@pytest.mark.parametrize(
+    ("stake", "failure", "cancels"),
+    [
+        (10, "edit", True),
+        (10, "preview", True),
+        (10, "after the preview", False),
+        (0, "edit", False),
+    ],
+)
+def test_a_failed_accept_cancels_only_a_staked_duel_without_its_preview(
+    monkeypatch, stake, failure, cancels
+):
+    """The credits themselves are proven in tests/postgres/test_card_ledger.py."""
+    monkeypatch.setattr(dc.DuelView, "_accept", lambda self: ({}, stake))
+    monkeypatch.setattr(dc, "_build_round_lines", lambda *a, **k: [])
+    cancel = Mock(return_value=True)
+    monkeypatch.setattr(dc.DuelView, "_cancel_undelivered", cancel)
+    message = _message()
+
+    async def run() -> SimpleNamespace:
+        view, click = dc.DuelView("b1", OWNER, STRANGER), _interaction(STRANGER, message)
+        down = RuntimeError("Discord is down")
+        if failure == "edit":
+            message.edit.side_effect = down
+        elif failure == "preview":
+            click.followup.send.side_effect = [down, None]
+        else:
+            monkeypatch.setattr(view, "stop", Mock(side_effect=down))
+        await _buttons(view)[0].callback(click)
+        return click
+
+    notice = asyncio.run(run()).followup.send.await_args.args[0]
+
+    assert cancel.call_count == int(cancels)
+    assert ("refunded" in notice) is cancels
+
+
 def test_a_snap_both_players_continue_closes_the_clicked_message(monkeypatch):
     settle = Mock(return_value=True)
     monkeypatch.setattr(dc.SnapView, "_settle_preview", settle)

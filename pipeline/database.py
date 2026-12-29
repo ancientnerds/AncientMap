@@ -19,6 +19,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -1387,6 +1388,9 @@ class ResearchRequest(Base):
     reservation_released: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false"
     )
+    # Credits this run reserved when it was submitted, 0 without a hold (migration 0035).
+    # NULL: nobody recorded the start. `_start_hold` in api/services/theo_worker.py does so.
+    credit_hold: Mapped[int | None] = mapped_column(Integer, nullable=True)
     published_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     published_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
     slug: Mapped[str | None] = mapped_column(String(300), nullable=True)
@@ -1428,6 +1432,26 @@ class TtsRequest(Base):
 
     def __repr__(self) -> str:
         return f"<TtsRequest {self.id} ({self.status})>"
+
+
+class TtsPart(Base):
+    """One finished paragraph of a paper's narration, kept until the whole paper is narrated.
+
+    A paper longer than the MiniMax plan has room for takes several days, and the Lyra container
+    keeps no files across a rebuild, so the audio waits in the database (migration 0036).
+    text_sha256 names the narrated version: paragraphs of two versions never form one audio.
+    """
+
+    __tablename__ = "tts_parts"
+
+    paper_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("research_requests.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    text_sha256: Mapped[str] = mapped_column(String(64), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    audio: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
 class ResearchNode(Base):

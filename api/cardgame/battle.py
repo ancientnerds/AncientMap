@@ -203,6 +203,19 @@ def escrow_stakes(
     return True
 
 
+def refund_stakes(
+    session: Session,
+    challenger: DiscordUser,
+    defender: DiscordUser,
+    amount: int,
+    reason: str,
+) -> None:
+    """Return an escrowed stake to both locked players."""
+    for player in (challenger, defender):
+        player.credits += amount
+        session.add(CreditGrant(user_id=player.id, amount=amount, reason=reason))
+
+
 def apply_battle_result(
     session: Session,
     battle: CardBattle,
@@ -242,22 +255,7 @@ def apply_battle_result(
         )
     elif effective_stake > 0 and result["winner"] == "draw":
         # Refund both players on draw — stakes were escrowed at duel acceptance
-        challenger.credits += effective_stake
-        defender.credits += effective_stake
-        session.add(
-            CreditGrant(
-                user_id=challenger.id,
-                amount=effective_stake,
-                reason="card_battle_draw_refund",
-            )
-        )
-        session.add(
-            CreditGrant(
-                user_id=defender.id,
-                amount=effective_stake,
-                reason="card_battle_draw_refund",
-            )
-        )
+        refund_stakes(session, challenger, defender, effective_stake, "card_battle_draw_refund")
 
     # Update player stats
     for user, is_winner in [

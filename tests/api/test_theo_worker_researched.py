@@ -228,6 +228,7 @@ async def test_a_retry_with_no_available_credits_never_starts_research(monkeypat
     session = RecordingSession(
         {
             CLAIMABLE: [SimpleNamespace(user_id="owner", reservation_released=True)],
+            "SET credit_hold": [(tw.THEO_RESEARCH_COST,)],
             "FROM discord_users": [SimpleNamespace(available=0, is_unlimited=False)],
             "SET status = 'researched'": [object()],
         }
