@@ -50,15 +50,23 @@ jobs:
           ssh-private-key: ${{ secrets.VPS_SSH_KEY }}
 
       - name: Run backfill via SSH
+        env:
+          SLUG: ${{ inputs.slug }}
+          REQ_ID: ${{ inputs.request_id }}
+          MODE: ${{ inputs.mode }}
         run: |
+          # The inputs reach a shell on the VPS: accept only the two documented forms.
+          case "$SLUG" in *[!a-z0-9-]*) echo "slug: only a-z, 0-9 and - are allowed" >&2; exit 1 ;; esac
+          case "$REQ_ID" in *[!0-9a-f-]*) echo "request_id: not a lowercase UUID" >&2; exit 1 ;; esac
+          if [ -z "$SLUG$REQ_ID" ]; then echo "slug or request_id is required" >&2; exit 1; fi
           ssh -o StrictHostKeyChecking=accept-new \
               -p ${{ secrets.VPS_PORT }} \
               ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
               'set -e
               cd /var/www/ancientnerds
-              SLUG="${{ github.event.inputs.slug }}"
-              REQ_ID="${{ github.event.inputs.request_id }}"
-              MODE="${{ github.event.inputs.mode }}"
+              SLUG="'"$SLUG"'"
+              REQ_ID="'"$REQ_ID"'"
+              MODE="'"$MODE"'"
               if [ -n "$REQ_ID" ]; then
                 TARGET_LABEL="id=${REQ_ID}"
               else

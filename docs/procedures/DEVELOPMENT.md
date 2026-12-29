@@ -102,8 +102,8 @@ mode with `git ls-files --stage`. Use `git add --chmod=+x` for executable script
 Forced Git LFS installation can replace the pre-push hook. Check it against Git after
 installation. Local hooks cannot cover web merges or a manually started workflow.
 Verify remote branch protection and required checks separately before release.
-The local hook checks the tracked tree against the pushed commit and selects renderer
-gates by a diff from the fetched remote main. It also runs on a dry run to main.
+For a push to main the local hook checks the tracked tree against the pushed commit and then
+runs `scripts/check.sh`, about 15 to 20 minutes. It also runs on a dry run to main.
 It does not prove that untracked input files will exist in CI. A skipped gate is not a pass.
 
 For a release, review the whole diff, obtain authorization, run CI on the work branch first
