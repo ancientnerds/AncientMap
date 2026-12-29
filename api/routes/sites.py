@@ -48,6 +48,7 @@ from api.services.snapshots import SnapshotIntegrityError
 from pipeline.database import DiscordUser, affected_rows, get_db
 from pipeline.lyra.site_key import site_key_sql
 from pipeline.normalizers.site_type import normalize_site_type
+from pipeline.static_exporter import compact_reference_link
 from pipeline.utils.card_provenance import card_provenance_of
 from pipeline.utils.geo import is_valid_coordinates
 from pipeline.utils.globe_payload import globe_projection
@@ -507,14 +508,8 @@ def _build_sites_payload(
                     if sid not in refs_by_site:
                         refs_by_site[sid] = []
                     if len(refs_by_site[sid]) < _MAX_REFERENCE_LINKS:
-                        meta = rrow.link_metadata or {}
                         refs_by_site[sid].append(
-                            {
-                                "u": rrow.content_url,
-                                "t": (rrow.title or "")[:200],
-                                "d": meta.get("domain", ""),
-                                "k": meta.get("link_type", "article"),
-                            }
+                            compact_reference_link(rrow.content_url, rrow.title, rrow.link_metadata)
                         )
                 # Merge refs into site dicts
                 if refs_by_site:
@@ -1922,6 +1917,13 @@ class ParsedSitePayload(BaseModel):
             if not isinstance(url, str) or not url.strip():
                 raise ValueError("Reference link requires a URL")
         return links
+
+    @model_validator(mode="after")
+    def require_credited_image(self) -> "ParsedSitePayload":
+        # The credit is stored with its image. Alone it would be dropped without a word.
+        if self.hero_attribution_url and not self.hero_url:
+            raise ValueError("Hero image credit requires the hero image URL")
+        return self
 
     @field_validator("existing_id")
     @classmethod

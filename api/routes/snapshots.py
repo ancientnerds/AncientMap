@@ -1,8 +1,14 @@
-"""Snapshot manifest and data endpoints for database version history."""
+"""Snapshot manifest and data endpoints for database version history.
+
+The routes are not async: they parse whole snapshot files and query the database, so FastAPI
+runs them in a worker thread.
+"""
 
 import json
 import re
 import time
+from functools import lru_cache
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
@@ -14,6 +20,8 @@ from api.cache import cache_delete_pattern
 from api.services.jwt_auth import require_founder
 from api.services.snapshots import CURATED_SOURCES, SNAPSHOTS_DIR
 from pipeline.database import DiscordUser, get_db
+from pipeline.lyra.theo_citations import source_domain
+from pipeline.static_exporter import compact_reference_link
 
 router = APIRouter()
 
@@ -32,10 +40,14 @@ FIELD_MAP = {
     "la": "Latitude",
     "lo": "Longitude",
     "eb": "Edited By",
+    "hu": "Hero URL",
+    "ha": "Hero Attribution URL",
+    "rf": "Reference Links",
 }
 
-# Fields to skip in comparison (metadata, not content)
-SKIP_FIELDS = {"id", "s", "ea"}
+# Files of the static export recorded these only from 2026-09-22 on. Before, no site of such a
+# file has them. That is a missing record, not a site without a hero or links.
+LATER_FIELDS = {"hu", "ha", "rf"}
 
 # In-memory pins cache (shared with sites.py via getter)
 _pins_cache: dict[str, str | None] | None = None
@@ -47,12 +59,14 @@ def get_active_pins(db: Session) -> dict[str, str | None]:
     """Return active pins as {source_id: snapshot_date}. Cached 60s."""
     global _pins_cache, _pins_cache_ts
     now = time.time()
-    if _pins_cache is not None and now - _pins_cache_ts < _PINS_CACHE_TTL:
-        return _pins_cache
+    pins = _pins_cache  # another thread can clear the cache between the check and the return
+    if pins is not None and now - _pins_cache_ts < _PINS_CACHE_TTL:
+        return pins
     rows = db.execute(text("SELECT source_id, snapshot_date FROM source_version_pins")).fetchall()
-    _pins_cache = {r.source_id: r.snapshot_date for r in rows}
+    pins = {r.source_id: r.snapshot_date for r in rows}
+    _pins_cache = pins
     _pins_cache_ts = now
-    return _pins_cache
+    return pins
 
 
 def clear_pins_cache():
@@ -75,7 +89,7 @@ def _read_manifest() -> dict | None:
 
 
 @router.get("/")
-async def get_snapshots():
+def get_snapshots():
     """Return the snapshot manifest listing all available dated versions."""
     manifest = _read_manifest()
     return {"snapshots": []} if manifest is None else manifest
@@ -100,6 +114,22 @@ def _resolve_date(date_key: str) -> str:
     return date_key
 
 
+def _rename_links(site: dict) -> dict:
+    """Bring the "rl" of an older file into the shape of "rf".
+
+    It recorded URL and title. The domain is part of the URL, the kind stays missing.
+    """
+    if "rl" in site:
+        site["rf"] = []
+        for old in site.pop("rl"):
+            link = compact_reference_link(
+                old["url"], old["title"], {"domain": source_domain(old["url"])}
+            )
+            del link["k"]
+            site["rf"].append(link)
+    return site
+
+
 def load_snapshot(date: str) -> dict:
     """Read the same dated file for a pin, a diff and a direct download."""
     _check_date(date)
@@ -111,17 +141,23 @@ def load_snapshot(date: str) -> dict:
         raise HTTPException(status_code=404, detail=f"Snapshot not found: {date}") from None
     if not isinstance(data, dict) or not isinstance(data.get("sites"), list):
         raise ValueError(f"Invalid snapshot {date}: expected a sites array")
+    data["sites"] = [_rename_links(site) for site in data["sites"]]
     return data
 
 
-_diff_cache: dict[tuple[str, str], dict] = {}
+def _field_text(key: str, value: Any) -> str:
+    if value is None:
+        return ""
+    if key == "rf":
+        # Older files list the links in another order and without domain and kind.
+        links = sorted(value, key=lambda link: link["u"])
+        return "; ".join(f"{link['t']} {link['u']}".strip() for link in links)
+    return str(value)
 
 
+@lru_cache(maxsize=16)
 def _compute_diff(from_date: str, to_date: str) -> dict:
     """Compare two snapshots and return structured diff. Cached by date pair (exceptions not cached)."""
-    cache_key = (from_date, to_date)
-    if cache_key in _diff_cache:
-        return _diff_cache[cache_key]
     from_sites = load_snapshot(from_date)["sites"]
     to_sites = load_snapshot(to_date)["sites"]
 
@@ -138,6 +174,12 @@ def _compute_diff(from_date: str, to_date: str) -> dict:
     added = [to_map[sid] for sid in added_ids]
     removed = [from_map[sid] for sid in removed_ids]
 
+    compared = {
+        key: display
+        for key, display in FIELD_MAP.items()
+        if key not in LATER_FIELDS
+        or all(any(key in site for site in rows) for rows in (from_sites, to_sites))
+    }
     changed = []
     field_counts: dict[str, int] = {}
 
@@ -145,9 +187,9 @@ def _compute_diff(from_date: str, to_date: str) -> dict:
         old = from_map[sid]
         new = to_map[sid]
         fields = {}
-        for key, display in FIELD_MAP.items():
-            old_val = str(old.get(key, "")) if old.get(key) is not None else ""
-            new_val = str(new.get(key, "")) if new.get(key) is not None else ""
+        for key, display in compared.items():
+            old_val = _field_text(key, old.get(key))
+            new_val = _field_text(key, new.get(key))
             if old_val != new_val:
                 fields[display] = {"from": old_val, "to": new_val}
                 field_counts[display] = field_counts.get(display, 0) + 1
@@ -165,7 +207,7 @@ def _compute_diff(from_date: str, to_date: str) -> dict:
     added.sort(key=lambda x: x.get("n", "").lower())
     removed.sort(key=lambda x: x.get("n", "").lower())
 
-    result = {
+    return {
         "from_date": from_date,
         "to_date": to_date,
         "from_count": len(from_sites),
@@ -180,15 +222,10 @@ def _compute_diff(from_date: str, to_date: str) -> dict:
         "removed": removed,
         "changed": changed,
     }
-    # Evict oldest if cache is full
-    if len(_diff_cache) >= 16:
-        _diff_cache.pop(next(iter(_diff_cache)))
-    _diff_cache[cache_key] = result
-    return result
 
 
 @router.get("/diff")
-async def get_snapshot_diff(
+def get_snapshot_diff(
     from_date: str = Query(..., alias="from"),
     to_date: str = Query(..., alias="to"),
 ):
@@ -213,7 +250,7 @@ class PinRequest(BaseModel):
 
 
 @router.get("/pins")
-async def get_pins(db: Session = Depends(get_db)):
+def get_pins(db: Session = Depends(get_db)):
     """Return active version pins per source."""
     pins = get_active_pins(db)
     result = {}
@@ -224,7 +261,7 @@ async def get_pins(db: Session = Depends(get_db)):
 
 
 @router.put("/pins/{source_id}")
-async def set_pin(
+def set_pin(
     source_id: str,
     body: PinRequest,
     user: DiscordUser = Depends(require_founder),
@@ -271,6 +308,6 @@ async def set_pin(
 
 
 @router.get("/{date}.json")
-async def get_snapshot_data(date: str):
+def get_snapshot_data(date: str):
     """Return a specific dated snapshot's site data."""
     return JSONResponse(load_snapshot(date))

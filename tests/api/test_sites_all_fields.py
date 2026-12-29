@@ -410,7 +410,7 @@ def test_pinned_snapshot_sites_without_optional_keys_project(redis_store, tmp_pa
                 "s": "ancient_nerds",
                 "p": -2850,
                 "d": "A henge.",
-                "rl": [{"u": "https://example.org"}],
+                "rl": [{"url": "https://example.org", "title": None}],
             },
         ]
     }

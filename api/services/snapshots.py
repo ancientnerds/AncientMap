@@ -7,6 +7,7 @@ or uploads, enabling undo/restore operations.
 Also creates file-based snapshots for the audit page version history.
 """
 
+import json
 import logging
 import uuid
 from collections.abc import Sequence
@@ -29,7 +30,8 @@ SNAPSHOTS_DIR = Path("public/data/snapshots")
 # from its scraper and not worth snapshotting per-row.
 CURATED_SOURCES = ("ancient_nerds", "lyra", "ancient_nerds_community")
 
-# Columns to capture in snapshots (everything except geom binary)
+# The columns a snapshot records. A restore rebuilds geom from lat/lon. h3_index and
+# last_audited are not recorded, so a re-created row starts without them.
 _SNAPSHOT_COLUMNS = [
     "id",
     "source_id",
@@ -445,7 +447,22 @@ _DIFF_FIELDS = [
     "scope_status",
     "scope_reason",
 ]
-_DIFF_COLUMNS = ", ".join(_DIFF_FIELDS)
+#: The public member of raw_data. A citation-only upload changes nothing else and a restore
+#: writes it back, so both views name it. No other raw metadata is compared or returned.
+_CITATIONS = "description_citations"
+_DIFF_COLUMNS = ", ".join(_DIFF_FIELDS) + f", raw_data->'{_CITATIONS}' AS {_CITATIONS}"
+
+
+def _snapshot_fields(old_data: dict) -> dict:
+    """The recorded row in the shape of a _DIFF_COLUMNS row, with the same reading of raw_data."""
+    raw = old_data.get("raw_data")
+    return {**old_data, _CITATIONS: raw.get(_CITATIONS) if isinstance(raw, dict) else None}
+
+
+def _field_text(field: str, value: Any) -> str:
+    if value is None:
+        return ""
+    return json.dumps(value, ensure_ascii=False) if field == _CITATIONS else str(value)
 
 
 def _field_changes(before: dict, after: dict, before_key: str, after_key: str) -> list[dict]:
@@ -459,15 +476,14 @@ def _field_changes(before: dict, after: dict, before_key: str, after_key: str) -
     """
     changes = []
     has_scope = "scope_status" in before and "scope_status" in after
-    for field in _DIFF_FIELDS:
+    for field in (*_DIFF_FIELDS, _CITATIONS):
         if field in ("scope_status", "scope_reason") and not has_scope:
             continue
         old, new = before.get(field), after.get(field)
         # A JSON integer and a database float can name the same coordinate.
         if old == new:
             continue
-        old_text = str(old) if old is not None else ""
-        new_text = str(new) if new is not None else ""
+        old_text, new_text = _field_text(field, old), _field_text(field, new)
         if old_text != new_text:
             changes.append(
                 {"field": field, before_key: old_text or None, after_key: new_text or None}
@@ -505,7 +521,7 @@ def preview_snapshot(db: Session, snapshot_id: str) -> dict | None:
         return None
 
     site_ids = [r.site_id for r in rows]
-    old_by_id = {r.site_id: r.old_data for r in rows}
+    old_by_id = {r.site_id: _snapshot_fields(r.old_data) for r in rows}
 
     # Fetch current DB values for those sites
     current_rows = (
@@ -605,12 +621,12 @@ def site_edit_history(db: Session, site_id: str, limit: int = 20) -> list[dict]:
 
     history = []
     for i, row in enumerate(rows):
-        old = row.old_data
+        old = _snapshot_fields(row.old_data)
         # "after" is either the current DB (for most recent) or the old_data of the previous snapshot
         if i == 0 and current:
             after = dict(current)
         elif i > 0:
-            after = rows[i - 1].old_data
+            after = _snapshot_fields(rows[i - 1].old_data)
         else:
             after = {}
 

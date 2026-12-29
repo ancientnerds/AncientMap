@@ -25,6 +25,7 @@ from sqlalchemy import text
 from api.services.background_jobs import InstanceLock, lock_is_held
 from api.services.jwt_auth import require_founder
 from pipeline.database import DiscordUser, get_session
+from pipeline.research_html_renderer import PUBLIC_PAPER_WHERE
 from pipeline.utils.public_sites import has_indexable_description, not_retired
 
 router = APIRouter()
@@ -157,7 +158,7 @@ def _read_vector_status() -> dict:
         ).scalar_one()
         pg_articles = session.execute(text("SELECT COUNT(*) FROM news_articles")).scalar_one()
         pg_research = session.execute(
-            text("SELECT COUNT(*) FROM research_requests WHERE is_public = TRUE")
+            text("SELECT COUNT(*) FROM research_requests r WHERE " + PUBLIC_PAPER_WHERE)
         ).scalar_one()
         # Per instance the in-memory flag only knows its own runs; the lock knows both.
         reindex_running = lock_is_held(session, REINDEX_LOCK)
@@ -270,7 +271,14 @@ async def _run_reindex_sequence(cmds: list[list[str]], lock: InstanceLock):
         for cmd in cmds:
             # Child diagnostics stay in the container logs, outside the public status.
             proc = await asyncio.create_subprocess_exec(*cmd)
-            await proc.communicate()
+            try:
+                await proc.communicate()
+            finally:
+                # The lock stands for the child too: a run that is cut short ends it before
+                # the outer finally lets the other instance start.
+                if proc.returncode is None:
+                    proc.kill()
+                    await proc.wait()
             if proc.returncode != 0:
                 # The public status column is varchar(200). Never expose a child's stderr.
                 result = f"failed (exit {proc.returncode})"

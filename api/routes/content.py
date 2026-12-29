@@ -535,12 +535,11 @@ async def verify_refresh(
             cooldown_remaining=cooldown_remaining,
         )
 
-    # Purge expired entries before adding new one
-    if len(_refresh_timestamps) >= _MAX_REFRESH_ENTRIES:
-        cutoff = now - REFRESH_COOLDOWN_SECONDS
-        expired = [k for k, v in _refresh_timestamps.items() if v < cutoff]
-        for k in expired:
-            del _refresh_timestamps[k]
+    # Re-adding keeps the entries in time order. At the cap the first one makes room: it has
+    # expired, or its wait ends before every other.
+    _refresh_timestamps.pop(ip, None)
+    while len(_refresh_timestamps) >= _MAX_REFRESH_ENTRIES:
+        del _refresh_timestamps[next(iter(_refresh_timestamps))]
     _refresh_timestamps[ip] = now
     logger.info(f"Connector refresh authorized for {ip}")
 

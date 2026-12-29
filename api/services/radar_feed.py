@@ -272,12 +272,25 @@ def lock_review(db):
     db.execute(text("SELECT pg_advisory_xact_lock(52425032)"))
 
 
-def position_guard(db, effective, cid):
+def position_problem(effective) -> HTTPException | None:
+    """Why this subject or position stops an approval. A hold on the case is separate."""
     if viking_subjects((effective.get("wikidata_id"), effective.get("wikidata_qid"))):
-        raise HTTPException(422, "Out of scope under the Viking subject rule.")
+        return HTTPException(422, "Out of scope under the Viking subject rule.")
     lat, lon = effective.get("lat"), effective.get("lon")
     if not valid_pair(lat, lon) or location_conflict(lat, lon, effective.get("country")):
-        raise HTTPException(409, "Verify this coordinate pair and country before approving.")
+        return HTTPException(409, "Verify this coordinate pair and country before approving.")
+    return None
+
+
+def position_approvable(item) -> bool:
+    """position_guard's answer for a listed case, which carries its hold as a column."""
+    return not item["location_hold"] and position_problem(item) is None
+
+
+def position_guard(db, effective, cid):
+    problem = position_problem(effective)
+    if problem:
+        raise problem
     require_no_hold(db, cid)
 
 

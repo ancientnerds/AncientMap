@@ -73,6 +73,10 @@ def _connect(decode_responses: bool) -> Any | None:
     _redis_failed_at = None
     if _redis_state != "connected":
         _redis_state = "connected"
+        # Redis is authoritative again. A value kept from this outage would be older than
+        # what Redis serves from now on, and the next outage would hand it out.
+        with _memory_lock:
+            _memory_cache.clear()
         logger.warning("Redis connected for caching")
     return client
 

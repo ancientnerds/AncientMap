@@ -57,6 +57,7 @@ from sqlalchemy import text
 
 from api.services.lyra_embeddings import get_embeddings, get_sparse_model
 from pipeline.database import get_session
+from pipeline.research_html_renderer import PUBLIC_PAPER_WHERE
 from pipeline.utils.public_sites import has_indexable_description, is_retired, not_retired
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -1059,12 +1060,12 @@ def index_research(
     existing_hashes = {} if rebuild else get_existing_hashes(client, collection)
     logger.info(f"Research collection has {len(existing_hashes)} existing points")
 
-    sql = """
+    sql = f"""
         SELECT id::text AS id, question, result_json, effort,
                published_at::text AS published_at,
                published_by, slug
-        FROM research_requests
-        WHERE is_public = TRUE AND result_json IS NOT NULL
+        FROM research_requests r
+        WHERE {PUBLIC_PAPER_WHERE} AND result_json IS NOT NULL
         ORDER BY published_at DESC
     """
 

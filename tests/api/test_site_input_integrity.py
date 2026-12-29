@@ -48,6 +48,8 @@ def api(monkeypatch, tmp_path):
         {"name": "No longitude", "lat": 0},
         {"lat": 0, "lon": 0},
         {"name": "Invalid ID", "lat": 0, "lon": 0, "existing_id": "not-a-uuid"},
+        {"name": "Credit only", "lat": 0, "lon": 0, "hero_attribution_url": "https://e.invalid/c"},
+        {"existing_id": SITE_ID, "hero_url": "", "hero_attribution_url": "https://e.invalid/c"},
     ],
 )
 def test_invalid_upload_rejected_before_snapshot_or_write(api, endpoint, row):

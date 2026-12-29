@@ -454,7 +454,8 @@ def get_empire_data(empire_id: str) -> str:
             }
         )
 
-    return json.dumps(polity, ensure_ascii=False)
+    # The bundle keys its polities outside the entry. Empire markers need that key.
+    return json.dumps({"polity_id": empire_id, **polity}, ensure_ascii=False)
 
 
 def _semantic_dedup(
@@ -1381,11 +1382,11 @@ def search_articles(
     return "\n".join(lines), artifact
 
 
-@tool
+@tool(response_format="content_and_artifact")
 def search_empires(
     query: str,
     limit: int = 5,
-) -> str:
+) -> tuple[str, list[dict] | None]:
     """Search ancient empires and civilizations using Seshat historical data.
 
     Use when users ask about empires, civilizations, or want to find polities by attributes.
@@ -1405,10 +1406,11 @@ def search_empires(
         return (
             "search_empires error: semantic search is temporarily unavailable "
             "(search backend failure). This is NOT an empty result — tell the user "
-            "empire search is down right now."
+            "empire search is down right now.",
+            None,
         )
     if not items:
-        return "No empires found matching the search."
+        return "No empires found matching the search.", items
 
     lines = [f"Found {len(items)} empire{'s' if len(items) != 1 else ''}:\n"]
     for i, item in enumerate(items, 1):
@@ -1445,7 +1447,8 @@ def search_empires(
         )
         lines.append("")
 
-    return "\n".join(lines)
+    # The matches themselves feed the agent's marker catalogue, as in search_articles.
+    return "\n".join(lines), items
 
 
 # ---------------------------------------------------------------------------

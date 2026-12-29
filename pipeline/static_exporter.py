@@ -248,6 +248,17 @@ def build_hubs_payload(country_rows: list[Any]) -> dict:
     }
 
 
+def compact_reference_link(url: str, title: str | None, metadata: dict | None) -> dict[str, str]:
+    """One reference link as /api/sites/all, the region files and the snapshots carry it."""
+    meta = metadata or {}
+    return {
+        "u": url,
+        "t": (title or "")[:200],
+        "d": meta.get("domain", ""),
+        "k": meta.get("link_type", "article"),
+    }
+
+
 def write_file_snapshot(session, snapshots_dir: Path) -> str:
     """Write a dated snapshot of the curated sites plus the manifest entry; return its key.
 
@@ -256,6 +267,9 @@ def write_file_snapshot(session, snapshots_dir: Path) -> str:
     fewer fields and no retention, and in api/services/snapshots.py), and POST
     /api/sites/rebuild-static ran both, writing two manifest entries per rebuild - the
     same key twice when both landed in one second.
+
+    The fields have the names of /api/sites/all, because the same readers take both.
+    api/routes/snapshots.load_snapshot reads the older files that named the links "rl".
 
     Retired sites are left out: the files are public (nginx serves public/data/) and a pin
     serves them on the globe. A corrupt manifest raises instead of being replaced by an
@@ -285,8 +299,8 @@ def write_file_snapshot(session, snapshots_dir: Path) -> str:
         ) hero ON TRUE
         LEFT JOIN LATERAL (
             SELECT jsonb_agg(
-                jsonb_build_object('url', content_url, 'title', title)
-                ORDER BY id
+                jsonb_build_object('url', content_url, 'title', title, 'metadata', link_metadata)
+                ORDER BY relevance_score DESC, id
             ) AS links
             FROM site_content_links
             WHERE site_id = us.id AND content_type = 'reference'
@@ -332,7 +346,10 @@ def write_file_snapshot(session, snapshots_dir: Path) -> str:
         if row.hero_attribution_url:
             site["ha"] = row.hero_attribution_url
         if row.reference_links:
-            site["rl"] = row.reference_links
+            site["rf"] = [
+                compact_reference_link(link["url"], link["title"], link["metadata"])
+                for link in row.reference_links
+            ]
 
         sites.append(site)
         source_counts[row.source_id] += 1
@@ -720,14 +737,9 @@ class StaticExporter:
             site_id = row.site_id
             if len(refs[site_id]) >= 5:
                 continue
-            meta = row.link_metadata or {}
-            ref: dict = {
-                "u": row.content_url,
-                "t": row.title[:200] if row.title else "",
-                "d": meta.get("domain", ""),
-                "k": meta.get("link_type", "article"),
-            }
-            refs[site_id].append(ref)
+            refs[site_id].append(
+                compact_reference_link(row.content_url, row.title, row.link_metadata)
+            )
 
         return dict(refs)
 

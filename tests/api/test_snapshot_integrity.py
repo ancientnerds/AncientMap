@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Bad snapshot files must not stand for empty history or a mass deletion."""
 
-import asyncio
 import json
 from datetime import datetime
 from types import SimpleNamespace
@@ -18,22 +17,22 @@ from tests.fake_sql import RecordingSession
 def snapshot_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(files, "SNAPSHOTS_DIR", tmp_path)
     monkeypatch.setattr(files, "MANIFEST_PATH", tmp_path / "manifest.json")
-    monkeypatch.setattr(files, "_diff_cache", {})
+    files._compute_diff.cache_clear()
     monkeypatch.setattr(files, "cache_delete_pattern", lambda pattern: 0)
     return tmp_path
 
 
 def test_missing_manifest_is_empty_but_corrupt_history_is_an_error(snapshot_dir):
-    assert asyncio.run(files.get_snapshots()) == {"snapshots": []}
+    assert files.get_snapshots() == {"snapshots": []}
     files.MANIFEST_PATH.write_text('{"snapshots":', encoding="utf-8")
     with pytest.raises(json.JSONDecodeError):
-        asyncio.run(files.get_snapshots())
+        files.get_snapshots()
 
 
 def test_invalid_manifest_is_not_an_empty_latest_snapshot(snapshot_dir):
     files.MANIFEST_PATH.write_text("{}", encoding="utf-8")
     with pytest.raises(ValueError, match="manifest"):
-        asyncio.run(files.get_snapshots())
+        files.get_snapshots()
     with pytest.raises(ValueError, match="manifest"):
         files._resolve_date("latest")
 
@@ -46,7 +45,7 @@ def test_a_missing_site_list_is_not_a_cached_mass_deletion(snapshot_dir):
     with pytest.raises(ValueError, match="sites"):
         files._compute_diff(old, new)
     with pytest.raises(ValueError, match="sites"):
-        asyncio.run(files.get_snapshot_data(new))
+        files.get_snapshot_data(new)
     path.write_text('{"sites":[]}', encoding="utf-8")
     assert files._compute_diff(old, new)["summary"]["removed"] == 1
 
@@ -55,13 +54,11 @@ def test_the_manifest_is_not_a_snapshot_to_pin(snapshot_dir):
     files.MANIFEST_PATH.write_text('{"snapshots":[]}', encoding="utf-8")
     db = RecordingSession()
     with pytest.raises(HTTPException) as exc:
-        asyncio.run(
-            files.set_pin(
-                "ancient_nerds",
-                files.PinRequest(snapshot_date="manifest"),
-                user=SimpleNamespace(username="founder"),
-                db=db,
-            )
+        files.set_pin(
+            "ancient_nerds",
+            files.PinRequest(snapshot_date="manifest"),
+            user=SimpleNamespace(username="founder"),
+            db=db,
         )
     assert exc.value.status_code == 400
     assert db.log == []

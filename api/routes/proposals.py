@@ -170,13 +170,16 @@ def list_proposals(
     status_filter = (
         _P.c.status.in_(("new", "needs_decision")) if status == "review" else _P.c.status == status
     )
-    rows = db.execute(
+    query = (
         _REVIEW.add_columns(func.count().over().label("_total"))
         .where(status_filter, _P.c.place_class == "site")
         .order_by(text(_ORDER))
-        .limit(limit)
-        .offset(offset)
-    ).fetchall()
+    )
+    rows = db.execute(query.limit(limit).offset(offset)).fetchall()
+    # Each row carries the total, so a page past the end has none to read it from.
+    counted = rows
+    if not counted and offset:
+        counted = db.execute(query.limit(1)).fetchall()
     counts = db.execute(
         text(
             "SELECT status, COUNT(*) AS n FROM site_proposals WHERE place_class = 'site' GROUP BY status"
@@ -185,7 +188,7 @@ def list_proposals(
     evidence = _evidence(db, [str(row.id) for row in rows])
     return {
         "items": [_row_to_item(db, r, evidence) for r in rows],
-        "total_count": rows[0]._total if rows else 0,
+        "total_count": counted[0]._total if counted else 0,
         "counts": {r.status: r.n for r in counts},
     }
 

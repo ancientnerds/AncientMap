@@ -37,6 +37,7 @@ from api.services.radar_feed import (
     evidence_refs,
     lock_review,
     mirror_review,
+    position_approvable,
     position_guard,
     public_position,
     public_sites,
@@ -583,14 +584,16 @@ def _row_to_item(row, *, founder=False) -> dict:
         **(
             {
                 "review_version": row.review_version,
-                "source_review_eligible": bool(
-                    row.source == "lyra"
-                    and row.submission_status == "pending"
-                    and not conflict
+                "source_review_eligible": (
+                    _takes_source_review(
+                        row.source,
+                        row.submission_status,
+                        row.enrichment_status,
+                        row.site_id,
+                        row.enrichment_data or {},
+                    )
                     and not row.is_speculative
-                    and row.enrichment_status == "enriched"
-                    and news_item_ids(row.enrichment_data or {})
-                    and not _identity_blocked(row.enrichment_data or {})
+                    and position_approvable(row._mapping)
                 ),
                 "reviewed_sources": (row.enrichment_data or {}).get("verified_sources", []),
             }
@@ -677,18 +680,21 @@ def get_radar(
     if founder and status == "enriched":
         order_clause = "(c.source = 'user') DESC, " + order_clause
     _prepare_radar_read(db)
-    contrib_rows = db.execute(
-        text(_build_radar_query(_STATUS_CLAUSES[status], order_clause, founder=founder)),
-        {
-            "min_mentions": min_mentions,
-            "news_category": news_category,
-            "hide_speculative": hide_speculative,
-            "limit": page_size,
-            "offset": offset,
-        },
-    ).fetchall()
+    query = text(_build_radar_query(_STATUS_CLAUSES[status], order_clause, founder=founder))
+    params = {
+        "min_mentions": min_mentions,
+        "news_category": news_category,
+        "hide_speculative": hide_speculative,
+        "limit": page_size,
+        "offset": offset,
+    }
+    contrib_rows = db.execute(query, params).fetchall()
 
-    total_count = contrib_rows[0]._total_count if contrib_rows else 0
+    # Each row carries the total, so a page past the end has none to read it from.
+    counted = contrib_rows
+    if not counted and offset:
+        counted = db.execute(query, {**params, "limit": 1, "offset": 0}).fetchall()
+    total_count = counted[0]._total_count if counted else 0
     page_items = _attach_nearby(db, [_row_to_item(row, founder=founder) for row in contrib_rows])
     if founder:
         for item, row in zip(page_items, contrib_rows, strict=True):
@@ -835,16 +841,15 @@ def get_review_index(
         for key in group:
             related.setdefault(key, set()).update(group - {key})
     for item in items:
-        lat, _, conflict = public_position(item)
         item["related"] = sorted(related.get(item["id"], []))
-        item["conflict"] = conflict
+        item["conflict"] = public_position(item)[2]
         item["ready"] = bool(
             item["status"] in ("new", "enriched")
             and not item.get("blocked")
             and item.get("core_fields")
             and item.get("evidence_count")
             and item.get("country")
-            and lat is not None
+            and position_approvable(item)
             and not item["related"]
         )
     return {"items": items}
@@ -947,6 +952,18 @@ def _identity_blocked(data):
     )
 
 
+def _takes_source_review(source, status, enrichment_status, site_id, data) -> bool:
+    """The state in which /sources accepts citations, and in which the card offers the form."""
+    return bool(
+        source == "lyra"
+        and status == "pending"
+        and enrichment_status == "enriched"
+        and not site_id
+        and news_item_ids(data)
+        and not _identity_blocked(data)
+    )
+
+
 @router.post("/{contribution_id}/sources")
 def review_sources(
     contribution_id: str,
@@ -964,13 +981,8 @@ def review_sources(
     check_version(row, review_version)
     item = dict(row._mapping)
     data = dict(item.get("enrichment_data") or {})
-    if (
-        item.get("source") != "lyra"
-        or item.get("status") != "pending"
-        or item.get("enrichment_status") != "enriched"
-        or item.get("promoted_site_id")
-        or not news_item_ids(data)
-        or _identity_blocked(data)
+    if not _takes_source_review(
+        row.source, row.status, row.enrichment_status, row.promoted_site_id, data
     ):
         raise HTTPException(409, "This case requires individual review.")
     position_guard(db, item, contribution_id)

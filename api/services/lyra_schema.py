@@ -187,6 +187,8 @@ _UUID_RE = re.compile(
 _MARKER_RE = re.compile(
     r"\u00ab/?[a-z]+\d+(?:[–\-][a-z]*\d+)?\u00bb"
 )  # Matches «s0», «c1», «c2–c5», «/l0», etc.
+# ISO 3166-1 alpha-2, or a home nation such as GB-SCT. The files in flags-flat carry these names.
+_COUNTRY_CODE_RE = re.compile(r"[A-Z]{2}(-[A-Z]{3})?", re.IGNORECASE)
 
 # Reference array key names used in structured output
 _REF_KEYS = ("sites", "coords", "videos", "empires", "images", "links", "countries")
@@ -351,6 +353,8 @@ def expand_markers(
         # Countries: «fN» → [name](flag:code)
         if marker in country_map:
             e = country_map[marker]
+            if not _COUNTRY_CODE_RE.fullmatch(e.get("code", "")):
+                return e["name"]  # validate_structured_response reports the code
             return f"[{e['name']}](flag:{e['code']})"
 
         issues.append(f"Unresolved marker: {raw_marker}")
@@ -425,7 +429,7 @@ def validate_structured_response(parsed: dict, expanded_text: str | None = None)
     - No orphaned array entries
     - UUID format for site IDs
     - Coordinate ranges
-    - ISO country codes (2-letter)
+    - Country codes
     """
     issues: list[str] = []
     text = parsed.get("text", "")
@@ -461,10 +465,10 @@ def validate_structured_response(parsed: dict, expanded_text: str | None = None)
     for coord in parsed.get("coords", []):
         issues.extend(coordinate_issues(coord))
 
-    # Validate ISO country codes (2-letter uppercase)
+    # Validate country codes
     for country in parsed.get("countries", []):
         code = country.get("code", "")
-        if not re.match(r"^[A-Z]{2}$", code):
+        if not _COUNTRY_CODE_RE.fullmatch(code):
             issues.append(f"Invalid country code '{code}' for {country.get('name', '?')}")
 
     # Check expanded text for remaining guillemet markers (expansion failure)
