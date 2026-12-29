@@ -58,6 +58,7 @@ for _root in (str(REPO), str(REPO / "scripts" / "remediation")):
     if _root not in sys.path:
         sys.path.insert(0, _root)
 
+import run_files as RF  # noqa: E402
 from mechanical.lane import FIELDS_ROOTS  # noqa: E402
 
 from fields import carry as CA  # noqa: E402
@@ -117,12 +118,7 @@ def _rows(path: Path) -> list[dict[str, Any]]:
 
 
 def _shown(path: Path) -> str:
-    try:
-        return path.resolve().relative_to(REPO.resolve()).as_posix()
-    except ValueError:
-        # the resolved path, never the path as spelled: a run reached through a junction or a
-        # `..` component is the same run, and a wave's `run` is compared against this (2026-10-04)
-        return path.resolve().as_posix()
+    return RF.shown_path(path, REPO)
 
 
 def waves_root(stage: str) -> Path:

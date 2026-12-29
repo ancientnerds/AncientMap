@@ -1,5 +1,5 @@
-"""The file helpers the Opus-handoff lanes share: the UTC clock their records carry, and the JSON and
-JSON-lines writers of their run directories (UTF-8, LF, keys sorted, parents created).
+"""The file helpers the Opus-handoff lanes share: paths, the UTC clock their records carry, and the
+JSON and JSON-lines writers of their run directories (UTF-8, LF, keys sorted, parents created).
 
 Used by the fresh acceptance (`acceptance/judge.py`) and lane WC (`wc/cli.py`), which carried
 the same bodies each (the WC review of 2026-09-26). Nothing here reads: each tool keeps its own
@@ -13,6 +13,17 @@ from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+
+def shown_path(path: Path, root: Path) -> str:
+    """Record the target relative to the checkout if inside it, otherwise as an absolute path.
+
+    Pass the path used for file I/O. Both a junction and a `..` component must name the same run
+    as its resolved path, even if the import later runs from another working directory.
+    """
+    target = path.resolve()
+    base = root.resolve()
+    return (target.relative_to(base) if target.is_relative_to(base) else target).as_posix()
 
 
 def now() -> str:

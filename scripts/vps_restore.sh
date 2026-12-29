@@ -1,5 +1,6 @@
 #!/bin/bash
 # Restore script for AncientMap VPS
+set -eo pipefail
 
 BACKUP_DIR="/var/www/ancientnerds/backups"
 DATA_DIR="/var/www/ancientnerds.com/data"
@@ -19,19 +20,25 @@ if [ -z "$1" ]; then
 fi
 
 TIMESTAMP=$1
+CONTRIBUTIONS="$BACKUP_DIR/contributions_${TIMESTAMP}.json"
+DATABASE="$BACKUP_DIR/database_${TIMESTAMP}.dump"
+if [ ! -f "$CONTRIBUTIONS" ] && [ ! -f "$DATABASE" ]; then
+    echo "No backup found for $TIMESTAMP" >&2
+    exit 1
+fi
 
 echo "=== Restoring from backup: $TIMESTAMP ==="
 
 # 1. Restore contributions.json
-if [ -f "$BACKUP_DIR/contributions_${TIMESTAMP}.json" ]; then
-    cp "$BACKUP_DIR/contributions_${TIMESTAMP}.json" "$DATA_DIR/contributions.json"
+if [ -f "$CONTRIBUTIONS" ]; then
+    cp "$CONTRIBUTIONS" "$DATA_DIR/contributions.json"
     echo "✓ contributions.json restored"
 fi
 
 # 2. Restore database
-if [ -f "$BACKUP_DIR/database_${TIMESTAMP}.dump" ]; then
+if [ -f "$DATABASE" ]; then
     echo "Restoring database (this may take a moment)..."
-    pg_restore -U ancient_map -h localhost -p 5432 -d ancient_map -c "$BACKUP_DIR/database_${TIMESTAMP}.dump"
+    pg_restore -U ancient_map -h localhost -p 5432 -d ancient_map -c "$DATABASE"
     echo "✓ Database restored"
 fi
 

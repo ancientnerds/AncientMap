@@ -12,14 +12,13 @@ Usage:
     python scripts/reassess_journals.py --id 28
 
 Requires:
-    - DB tunnel on localhost:15432 (or local DB on 5432)
-    - LYRA_MINIMAX_API_KEY set in .env
+    - DB tunnel on localhost:15432 with POSTGRES_* credentials
+    - Credentials for the configured Lyra backend (even in dry runs)
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import logging
 import os
 import sys
@@ -27,15 +26,10 @@ import sys
 # Add project root to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# Override DB settings to use tunnel port (must be set BEFORE importing pipeline modules)
-os.environ["POSTGRES_HOST"] = "localhost"
-os.environ["POSTGRES_PORT"] = "15432"
-os.environ["POSTGRES_USER"] = "ancient_map"
-os.environ["POSTGRES_PASSWORD"] = "ancient_map_dev_password"
-os.environ["POSTGRES_DB"] = "ancient_map"
-os.environ["DATABASE_URL"] = (
-    "postgresql://ancient_map:ancient_map_dev_password@localhost:15432/ancient_map"
-)
+from scripts._db_tunnel import use_pipeline_tunnel
+
+use_pipeline_tunnel()
+from scripts._journal_sources import parse_sources_from_content as _parse_sources_from_content
 
 logging.basicConfig(
     level=logging.INFO,
@@ -51,12 +45,14 @@ def main():
     args = parser.parse_args()
 
     from pipeline.database import NewsArticle, get_session
-    from pipeline.lyra.config import _get_settings
+    from pipeline.lyra.config import _get_settings, has_llm_key
     from pipeline.lyra.journal_assessor import assess_and_fix
 
     settings = _get_settings()
-    if not settings.minimax_api_key:
-        logger.error("No MiniMax API key — set LYRA_MINIMAX_API_KEY in .env")
+    if not has_llm_key(settings):
+        logger.error(
+            "Missing credentials for the configured Lyra backend (%s)", settings.llm_backend
+        )
         sys.exit(1)
 
     with get_session() as session:
@@ -68,8 +64,11 @@ def main():
         else:
             articles = session.query(NewsArticle).order_by(NewsArticle.created_at.asc()).all()
 
+        if not articles:
+            logger.info("No journals found.")
+            return
         logger.info(f"Reassessing {len(articles)} journal(s)...")
-        results: dict[int, tuple[int, int]] = {}
+        scores: dict[int, int] = {}
 
         for article in articles:
             logger.info(f"\n{'=' * 60}")
@@ -90,17 +89,12 @@ def main():
                 max_iterations=1 if args.dry_run else 3,
             )
 
-            before_score = (
-                result.score
-                if args.dry_run
-                else (
-                    result.score - len(result.fixes_applied)
-                    if result.fixes_applied
-                    else result.score
-                )
-            )
+            if result.iteration == 0:
+                logger.warning("Article #%s skipped: no assessment was performed", article.id)
+                continue
+            # One dimension can require many edits. A fix count is not a prior score.
             after_score = result.score
-            results[article.id] = (before_score, after_score)
+            scores[article.id] = after_score
 
             # Show dimension details
             for dim, passed in sorted(result.dimensions.items()):
@@ -126,59 +120,15 @@ def main():
         logger.info(f"\n{'=' * 60}")
         logger.info("SUMMARY")
         logger.info(f"{'=' * 60}")
-        all_perfect = True
-        for aid, (before, after) in sorted(results.items()):
-            arrow = "→" if before != after else "="
-            status = "✓" if after == 10 else "✗"
-            logger.info(f"  {status} Article #{aid}: {before}/10 {arrow} {after}/10")
-            if after < 10:
-                all_perfect = False
-
-        if all_perfect:
-            logger.info("\nAll journals at 10/10!")
-        else:
-            failing = sum(1 for _, (_, a) in results.items() if a < 10)
-            logger.info(f"\n{failing} journal(s) below 10/10")
-
-
-def _parse_sources_from_content(content: str) -> list[dict]:
-    """Extract sources list from journal content's ### Sources section."""
-    import re
-
-    # Try both ### Sources and ## Sources headers
-    idx = content.find("### Sources")
-    if idx == -1:
-        idx = content.find("## Sources")
-    if idx == -1:
-        return []
-
-    sources_text = content[idx:]
-    sources = []
-    for line in sources_text.split("\n"):
-        line = line.strip()
-        m = re.match(r"^(\d+)\.\s+\[(.+?)\]\((https?://\S+?)\)", line)
-        if m:
-            sources.append(
-                {
-                    "citation": int(m.group(1)),
-                    "label": m.group(2),
-                    "url": m.group(3),
-                    "type": "youtube" if "youtu" in m.group(3) else "news",
-                }
-            )
-        else:
-            # Source without URL
-            m2 = re.match(r"^(\d+)\.\s+(.+)", line)
-            if m2:
-                sources.append(
-                    {
-                        "citation": int(m2.group(1)),
-                        "label": m2.group(2),
-                        "url": "",
-                        "type": "unknown",
-                    }
-                )
-    return sources
+        for aid, score in sorted(scores.items()):
+            logger.info("Article #%s: %s/10", aid, score)
+        if len(scores) != len(articles):
+            logger.warning("%d journal(s) skipped", len(articles) - len(scores))
+        failing = sum(score < 10 for score in scores.values())
+        if failing:
+            logger.info("%d journal(s) below 10/10", failing)
+        elif len(scores) == len(articles):
+            logger.info("All journals at 10/10!")
 
 
 if __name__ == "__main__":

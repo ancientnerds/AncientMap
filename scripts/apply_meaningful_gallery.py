@@ -22,15 +22,9 @@ import argparse
 import difflib
 import hashlib
 import json
-import os
 import pathlib
 import re
 import sys
-
-for line in pathlib.Path(".env").read_text(encoding="utf-8").splitlines():
-    if "=" in line and not line.startswith("#"):
-        k, v = line.split("=", 1)
-        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -40,7 +34,9 @@ except Exception:
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
+from pipeline.lyra.theo_image_captions import encode_parens
 from pipeline.lyra.theo_publishing import JOURNALLED_PAPER_SQL, JournalledPaperError  # noqa: E402
+from scripts._db_tunnel import connect_tunnel
 
 PAPER_ID = "edfff317-5240-42d1-9dec-1ad6a5805d9a"
 OUT_DIR = pathlib.Path(r"C:/tmp/meaningful")
@@ -62,6 +58,7 @@ def _paper_result(cur) -> dict:
     raw = row[0]
     return raw if isinstance(raw, dict) else json.loads(raw)
 
+
 # Same regex the assessor uses — matches one full image-caption-source block.
 IMAGE_BLOCK_RE = re.compile(
     r"!\[(?P<alt>[^\]]*)\]\((?P<src>[^)]+)\)\s*\n+"
@@ -69,11 +66,6 @@ IMAGE_BLOCK_RE = re.compile(
     r"\[Source\]\((?P<source_url>[^)]+)\)",
     re.MULTILINE,
 )
-
-
-def _encode_parens(url: str) -> str:
-    """Percent-encode literal parens so markdown doesn't truncate URLs at ')'."""
-    return url.replace("(", "%28").replace(")", "%29") if url else url
 
 
 def render_block(pick: dict, gallery_id: str | None = None) -> str:
@@ -86,11 +78,11 @@ def render_block(pick: dict, gallery_id: str | None = None) -> str:
     alt = (pick.get("alt") or "Research image").replace("]", "").strip()[:140]
     if gallery_id:
         alt = f"gallery:{gallery_id}|{alt}"
-    src = _encode_parens(pick["image_url"])
+    src = encode_parens(pick["image_url"])
     caption = pick["caption"]
     if not caption.startswith("*"):
         caption = f"*{caption.strip('*')}*"
-    source = _encode_parens(pick["source_url"])
+    source = encode_parens(pick["source_url"])
     return f"![{alt}]({src})\n\n{caption}\n[Source]({source})"
 
 
@@ -120,7 +112,12 @@ def rebuild_report(report: str, gallery: list[dict]) -> str:
 
     picks_by_para: dict[str, list[dict]] = {}
     for entry in gallery:
-        picks_by_para[pkey(entry["paragraph"])] = entry.get("picks") or []
+        key = pkey(entry["paragraph"])
+        if key in picks_by_para:
+            raise ValueError(f"Ambiguous gallery paragraph: {key!r}")
+        if entry.get("error") or not isinstance(entry.get("picks"), list):
+            raise ValueError(f"Incomplete gallery selection: {key!r}")
+        picks_by_para[key] = entry["picks"]
 
     # Find contiguous runs of image blocks. A run is a cluster of adjacent
     # image-caption-source blocks separated only by whitespace.
@@ -160,23 +157,21 @@ def rebuild_report(report: str, gallery: list[dict]) -> str:
         paragraph = (before[blank:] if blank > 0 else before).strip()
         paragraph = re.sub(r"\s+", " ", paragraph)[:1200]
 
-        picks = picks_by_para.get(pkey(paragraph), [])
+        key = pkey(paragraph)
+        if key not in picks_by_para:
+            raise ValueError(f"Missing gallery selection for paragraph: {key!r}")
+        picks = picks_by_para[key]
         if picks:
             # When the paragraph gets 2+ picks, emit a gallery:<hash>| marker
             # so the frontend renders them as a carousel rather than a stack.
             gallery_id = (
-                hashlib.sha1(paragraph.encode("utf-8")).hexdigest()[:8]
-                if len(picks) > 1
-                else None
+                hashlib.sha1(paragraph.encode("utf-8")).hexdigest()[:8] if len(picks) > 1 else None
             )
             new_md = "\n\n".join(render_block(p, gallery_id) for p in picks)
         else:
             new_md = ""  # empty paragraph → drop images entirely
         replacements.append((first_start, last_end, new_md))
-        print(
-            f"  paragraph: {paragraph[:60]!r}... "
-            f"run=[{len(run)} blocks] -> picks={len(picks)}"
-        )
+        print(f"  paragraph: {paragraph[:60]!r}... run=[{len(run)} blocks] -> picks={len(picks)}")
 
     # Apply replacements end-to-start.
     new_prose = prose
@@ -195,27 +190,18 @@ def rebuild_report(report: str, gallery: list[dict]) -> str:
 
 
 def fetch_current_report() -> str:
-    import psycopg2
-
-    conn = psycopg2.connect(
-        host="localhost", port=15432,
-        user="ancient_map", password="ancient_map_dev_password",
-        dbname="ancient_map",
-    )
+    conn = connect_tunnel()
     try:
-        return _paper_result(conn.cursor()).get("report") or ""
+        report = _paper_result(conn.cursor()).get("report")
+        if not isinstance(report, str) or not report.strip():
+            raise ValueError(f"{PAPER_ID}: missing report")
+        return report
     finally:
         conn.close()
 
 
 def write_new_report(new_report: str) -> None:
-    import psycopg2
-
-    conn = psycopg2.connect(
-        host="localhost", port=15432,
-        user="ancient_map", password="ancient_map_dev_password",
-        dbname="ancient_map",
-    )
+    conn = connect_tunnel()
     try:
         cur = conn.cursor()
         result = _paper_result(cur)
@@ -245,12 +231,16 @@ def main() -> None:
     args = ap.parse_args()
 
     gallery = json.loads((OUT_DIR / "gallery.json").read_text(encoding="utf-8"))
-    print(f"Gallery: {len(gallery)} paragraphs, "
-          f"{sum(len(r.get('picks', [])) for r in gallery)} total picks")
+    print(
+        f"Gallery: {len(gallery)} paragraphs, "
+        f"{sum(len(r.get('picks', [])) for r in gallery)} total picks"
+    )
 
     current = fetch_current_report()
-    print(f"Current report: {len(current)} chars, "
-          f"{len(list(IMAGE_BLOCK_RE.finditer(current)))} image blocks")
+    print(
+        f"Current report: {len(current)} chars, "
+        f"{len(list(IMAGE_BLOCK_RE.finditer(current)))} image blocks"
+    )
 
     new_report = rebuild_report(current, gallery)
     print(
@@ -276,8 +266,10 @@ def main() -> None:
         print("\nWriting to DB...")
         write_new_report(new_report)
         print("Done. Verify via:")
-        print("  curl 'http://localhost:18000/api/theo/public/"
-              "the-shining-ones-sky-gods-ancient-astronauts-and-human-genius' | head -c 500")
+        print(
+            "  curl 'http://localhost:18000/api/theo/public/"
+            "the-shining-ones-sky-gods-ancient-astronauts-and-human-genius' | head -c 500"
+        )
     else:
         print("\nDry run. Re-run with --write to commit.")
 

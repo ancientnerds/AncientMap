@@ -1,14 +1,8 @@
 #!/usr/bin/env python3
-"""Report what Theo's research runs REALLY cost on the MiniMax plan.
+"""Report Theo's API token counts and the weekly window's remaining time.
 
-Compares two numbers per run:
-  reported  — research_requests.total_tokens (the API `usage` field)
-  measured  — plan balance drop (probe `weekly_remains_time` start vs end)
-
-The gap is the billed adaptive-reasoning tokens that `usage` never shows;
-measured at ~7.7x on 2026-08-07, which is why quota planning must never use
-the reported number. Runs that crossed the Monday reset are skipped (their
-balance refilled mid-run, so the subtraction is meaningless).
+MiniMax's `weekly_remains_time` is a countdown in milliseconds. Neither
+the countdown nor the reported token count measures weekly quota usage.
 
 Usage (on the VPS):
     docker exec ancient_nerds_api python scripts/theo_plan_cost.py
@@ -33,8 +27,6 @@ def main() -> None:
         rows = session.execute(
             text("""
                 SELECT left(question, 44) AS q,
-                       status,
-                       is_batch,
                        total_tokens,
                        plan_weekly_remains_start AS s,
                        plan_weekly_remains_end   AS e,
@@ -50,33 +42,18 @@ def main() -> None:
         ).fetchall()
 
     if not rows:
-        print("No measured runs yet — the measurement starts with the next research run.")
-        print("(Columns added by migration 0013 on 2026-08-07.)")
+        print("No runs with both weekly time readings.")
         return
 
-    print(f"{'day':<11} {'h':>5} {'reported':>10} {'measured':>10} {'gap':>6}  question")
-    print("-" * 92)
-    ratios: list[float] = []
+    print("MiniMax weekly time left at each probe. Quota usage is unknown.")
+    print(
+        f"{'day':<11} {'h':>5} {'reported tokens':>15} {'start (ms)':>12} {'end (ms)':>12}  question"
+    )
     for r in rows:
-        measured = (r.s or 0) - (r.e or 0)
-        if measured <= 0:
-            # Negative/zero = the run crossed the weekly reset (balance refilled).
-            print(f"{str(r.day):<11} {r.hours or 0:>5} {'—':>10} {'reset':>10} {'—':>6}  {r.q}")
-            continue
-        reported = r.total_tokens or 0
-        ratio = measured / reported if reported else 0.0
-        if ratio:
-            ratios.append(ratio)
-        print(
-            f"{str(r.day):<11} {r.hours or 0:>5} {reported / 1e6:>9.1f}M "
-            f"{measured / 1e6:>9.1f}M {ratio:>5.1f}x  {r.q}"
-        )
-
-    if ratios:
-        avg_ratio = sum(ratios) / len(ratios)
-        print("-" * 92)
-        print(f"Average accounting gap: {avg_ratio:.1f}x  (n={len(ratios)})")
-        print("Note: measured includes parallel Lyra/curator traffic — treat as an upper bound.")
+        day = str(r.day) if r.day is not None else "—"
+        hours = r.hours if r.hours is not None else "—"
+        reported = r.total_tokens if r.total_tokens is not None else "—"
+        print(f"{day:<11} {hours:>5} {reported:>15} {r.s:>12} {r.e:>12}  {r.q}")
 
 
 if __name__ == "__main__":

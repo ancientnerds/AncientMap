@@ -41,8 +41,8 @@ What one batch does, in order (`search_batch`):
    `model_stage.read_fetch_failures` reads a failed search exactly like a failed fetch - "the search
    failed" and "the search found nothing" stay two different facts in front of the judge - plus one
    `quota` entry per run of the stage that probed, carried forward across resumes, each with the
-   readings before and after it and its request count: `weekly_remains_tokens` is the only honest
-   cost signal the plan has (the API's own usage figure misses billed tokens by ~7x).
+   readings before and after it and its request count. Percentages measure remaining quota.
+   The millisecond fields measure time until the respective windows reset.
 
 `run.py search` exits 0 when every slot has a stored search, `SEARCH_INCOMPLETE_EXIT` when some failed
 (the mass driver then does not judge the batch, and a re-run retries only those), and `STOP_RUN_EXIT`
@@ -57,6 +57,7 @@ and the gold-standard pilot (W9) is where the 2062 throttle gets measured.
 from __future__ import annotations
 
 import json
+import math
 import re
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -119,7 +120,7 @@ THEO_BATCH_MAX_DAYS_TO_RESET = 3.0
 QUOTA_FIELDS = (
     "five_hour_remaining_percent",
     "weekly_remaining_percent",
-    "weekly_remains_tokens",
+    "weekly_remains_ms",
 )
 
 #: The query of each search key. `{name}` is the stored name as a phrase; the other slots are stored
@@ -299,7 +300,9 @@ def utc_now() -> datetime:
 
 
 def _number(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    if isinstance(value, float):
+        return math.isfinite(value)
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def quota_stop_reason(probe: Mapping[str, Any], *, now_utc: datetime) -> str | None:
@@ -334,7 +337,7 @@ def quota_reading(probe: Mapping[str, Any]) -> dict[str, Any]:
     reading: dict[str, Any] = {"ok": probe.get("ok") is True}
     if not reading["ok"]:
         reading["error"] = probe.get("error")
-    for name in (*QUOTA_FIELDS, "five_hour_remains_tokens"):
+    for name in (*QUOTA_FIELDS, "five_hour_remains_ms"):
         reading[name] = probe.get(name)
     return reading
 
@@ -468,9 +471,8 @@ class SearchReport:
 
     `quota` in `search.json` is a list with one entry per run of this stage on this batch that
     probed: `earlier_quota` carries the entries of the runs before this one forward (`cmd_search`
-    reads them out of the previous report), so a resumed batch keeps what its first run measured -
-    the only honest cost signal the plan has. A run with nothing pending neither probes nor adds an
-    entry.
+    reads them out of the previous report), so a resumed batch keeps what its first run measured.
+    A run with nothing pending neither probes nor adds an entry.
     """
 
     batch_id: str
@@ -538,7 +540,7 @@ def read_quota(path: Path) -> list[dict[str, Any]]:
         return []
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise InputError(f"{path}: the search report does not parse: {exc}") from exc
     quota = payload.get("quota") if isinstance(payload, dict) else None
     if not isinstance(quota, list) or not all(

@@ -48,8 +48,8 @@ PROBE_OK = {
     "ok": True,
     "five_hour_remaining_percent": 98,
     "weekly_remaining_percent": 86,
-    "weekly_remains_tokens": 500_000_000,
-    "five_hour_remains_tokens": 90_000_000,
+    "weekly_remains_ms": 500_000_000,
+    "five_hour_remains_ms": 9_000_000,
 }
 ENDPOINT = "https://api.minimax.io/v1/coding_plan/search"
 
@@ -569,6 +569,10 @@ def test_a_healthy_probe_outside_theos_window_lets_the_search_run() -> None:
     assert SS.quota_stop_reason(PROBE_OK, now_utc=TUESDAY) is None
 
 
+def test_search_records_time_until_reset_in_milliseconds() -> None:
+    assert SS.quota_reading(PROBE_OK) == PROBE_OK
+
+
 @pytest.mark.parametrize(
     ("change", "match"),
     [
@@ -577,7 +581,10 @@ def test_a_healthy_probe_outside_theos_window_lets_the_search_run() -> None:
         ({"ok": "true"}, "did not answer"),
         ({"weekly_remaining_percent": None}, "weekly_remaining_percent"),
         ({"five_hour_remaining_percent": "90"}, "five_hour_remaining_percent"),
-        ({"weekly_remains_tokens": True}, "weekly_remains_tokens"),
+        ({"weekly_remains_ms": True}, "weekly_remains_ms"),
+        ({"weekly_remaining_percent": float("nan")}, "weekly_remaining_percent"),
+        ({"five_hour_remaining_percent": float("inf")}, "five_hour_remaining_percent"),
+        ({"weekly_remains_ms": float("nan")}, "weekly_remains_ms"),
         ({"weekly_remaining_percent": 25}, "weekly quota at 25%"),
         ({"five_hour_remaining_percent": 20}, "5h quota at 20%"),
     ],
@@ -634,7 +641,7 @@ def test_a_search_stores_one_record_and_writes_one_ledger_line(tmp_path: Path) -
     assert line["label"] == "site-1/minimax_search.period_start"
     assert line["url"].startswith(ENDPOINT + "?q=%22Cave%201%22")
     assert waits == [1]  # the pace is asked before the request
-    assert report.quota_before["weekly_remains_tokens"] == PROBE_OK["weekly_remains_tokens"]
+    assert report.quota_before["weekly_remains_ms"] == PROBE_OK["weekly_remains_ms"]
     assert report.quota_after["ok"] is True
 
 
@@ -664,9 +671,9 @@ def test_a_stored_search_is_reused_only_for_the_query_it_answered(tmp_path: Path
 
 
 def test_a_resumed_batch_keeps_what_its_first_run_measured(tmp_path: Path) -> None:
-    """The first run's readings are the plan's only cost signal; a resume must not null them."""
+    """Keep the original quota readings across resumes, including the times until reset."""
     site_a, site_b = _site("site-1", rerun=["country"]), _site("site-2", rerun=["country"])
-    first = {**PROBE_OK, "weekly_remains_tokens": 1000}
+    first = {**PROBE_OK, "weekly_remains_ms": 1000}
     report, *_ = _run_search(
         tmp_path,
         _batch(site_a, site_b),
@@ -686,7 +693,7 @@ def test_a_resumed_batch_keeps_what_its_first_run_measured(tmp_path: Path) -> No
     third.earlier_quota = SS.read_quota(path)
     SS.write_report(path, third)  # nothing pending: no probe, no entry, the history stays
     readings = SS.read_quota(path)
-    assert [entry["before"]["weekly_remains_tokens"] for entry in readings] == [1000, 500_000_000]
+    assert [entry["before"]["weekly_remains_ms"] for entry in readings] == [1000, 500_000_000]
     assert [entry["requests"] for entry in readings] == [1 + F.MAX_ATTEMPTS, 1]
     totals = json.loads(path.read_text(encoding="utf-8"))["totals"]
     assert (totals["existing"], totals["requests"], totals["failed"]) == (2, 0, 0)
@@ -2077,6 +2084,21 @@ def _search_json(
         (root / MS.HIT_REPORT_NAME).write_text(json.dumps({"sites": []}), encoding="utf-8")
 
 
+@pytest.mark.parametrize("name", [MS.SEARCH_REPORT_NAME, MS.HIT_REPORT_NAME])
+def test_search_reports_cut_inside_a_unicode_character_are_broken(
+    tmp_path: Path, name: str
+) -> None:
+    root = tmp_path / "srch-0001"
+    _search_json(root, judged=True)
+    path = root / name
+    path.write_bytes(b'{"site":"\xc3')
+    state, reason = MR.batch_state(tmp_path, root.name)
+    assert state == MR.BROKEN and name in reason
+    if name == MS.SEARCH_REPORT_NAME:
+        with pytest.raises(R.InputError, match="search.json"):
+            SS.read_quota(path)
+
+
 def test_a_batch_whose_search_is_incomplete_is_never_done(tmp_path: Path) -> None:
     """Every other artefact says done; only the incomplete search keeps the batch from it."""
     _search_json(tmp_path / "srch-0000", judged=True)
@@ -2093,6 +2115,7 @@ def test_a_batch_whose_search_is_incomplete_is_never_done(tmp_path: Path) -> Non
         {"totals": {"failed": 0}},
         {"stopped": None},
         {"stopped": None, "totals": {"failed": "0"}},
+        {"stopped": None, "totals": {"failed": -1}},
     ):
         _search_json(tmp_path / "srch-0004", judged=True)
         (tmp_path / "srch-0004" / "search.json").write_text(json.dumps(payload), encoding="utf-8")
@@ -2169,7 +2192,8 @@ def test_the_progress_file_carries_each_search_batchs_quota_readings(
 ) -> None:
     """Both ways a reading reaches the progress file: copied after a batch whose search stage wrote
     it during this run, and seeded at the start for a batch this run skips as done - a resumed run
-    starts a fresh progress file, and an earlier run's readings are the plan's only cost signal."""
+    starts a fresh progress file. Preserve even old reports whose millisecond fields were
+    incorrectly named `*_remains_tokens`."""
     run_dir = tmp_path / "runs"
     if done_before:
         _search_json(run_dir / "srch-0001", judged=True)

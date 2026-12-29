@@ -19,14 +19,9 @@ from datetime import UTC, datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-os.environ["POSTGRES_HOST"] = "localhost"
-os.environ["POSTGRES_PORT"] = "15432"
-os.environ["POSTGRES_USER"] = "ancient_map"
-os.environ["POSTGRES_PASSWORD"] = "ancient_map_dev_password"  # noqa: S105
-os.environ["POSTGRES_DB"] = "ancient_map"
-os.environ["DATABASE_URL"] = (
-    "postgresql://ancient_map:ancient_map_dev_password@localhost:15432/ancient_map"
-)
+from scripts._db_tunnel import use_pipeline_tunnel
+
+use_pipeline_tunnel()
 
 logging.basicConfig(
     level=logging.INFO,

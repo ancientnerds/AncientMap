@@ -36,6 +36,7 @@ for _root in (str(_HERE.parents[3]), str(_HERE.parents[1])):
 import calibrate_claude as CC  # noqa: E402
 import opus_handoff as OH  # noqa: E402
 import roles as RO  # noqa: E402
+import run_files as RF  # noqa: E402
 import web_rules as WR  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 
@@ -137,10 +138,7 @@ def batches(
 
 def shown(path: Path) -> str:
     """A path as the brief prints it: relative to the main checkout where it lies inside."""
-    try:
-        return path.resolve().relative_to(common.main_checkout().resolve()).as_posix()
-    except ValueError:
-        return path.as_posix()
+    return RF.shown_path(path, common.main_checkout())
 
 
 def resolve(path: str | Path, root: Path | None = None) -> Path:

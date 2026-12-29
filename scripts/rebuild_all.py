@@ -11,7 +11,7 @@ Options:
     --skip-export     Skip static export
     --force-download  Re-download even if data is fresh
 
-Note: The frontend reads from public/data/ directly (symlinked on VPS).
+Note: The frontend reads from public/data/ directly.
       No copy step needed — the static exporter writes to public/data/.
 """
 
@@ -63,8 +63,8 @@ def main():
         if run(cmd, "Step 1: Download all raw data"):
             steps_ok += 1
         else:
-            print("\n  WARNING: Some downloads failed. Continuing with available data.\n")
-            steps_ok += 1  # Non-fatal — ingest whatever we have
+            print("\n  ERROR: Download failed. Rebuild stopped before ingestion.")
+            return 1
 
     # Step 2: Ingest
     if not args.skip_ingest:

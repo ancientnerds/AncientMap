@@ -50,6 +50,7 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import lanes  # noqa: E402 - the lane's paths
+from phase3 import ledger as L  # noqa: E402
 
 #: The ceiling for one pass. The reviewer's own calls are cheaper than the finder's (~16 k characters
 #: of prompt instead of ~55 k), so ~2,165 calls should land near $4; 8 is the stop, not the estimate.
@@ -61,10 +62,9 @@ TIMEOUT_S = 1800
 def reviewer_spend(ledger: pathlib.Path) -> tuple[float, int]:
     """(cost of the reviewer's ledger rows, rows the sum had to leave out).
 
-    Two kinds of row are left out and both are counted, never silently read as zero cost: a line that
-    is not JSON (expected while four writers append to one file) and a `cost_usd` literal too large
-    for a float. A guard that under-counts is a guard that lets the run past its ceiling, so the
-    number is always reported next to the number of rows it does not include.
+    An incomplete ledger line or an invalid reviewer charge is counted as unreadable. Early rows
+    without a USD column and fetches with a null cost carry no charge. When the guard undercounts,
+    a run can pass its ceiling, so each reading includes the number of unreadable rows.
     """
     cost = 0.0
     unreadable = 0
@@ -75,19 +75,23 @@ def reviewer_spend(ledger: pathlib.Path) -> tuple[float, int]:
             continue
         try:
             row = json.loads(line)
-        except json.JSONDecodeError:
+            L.row_kind(row)
+        except (json.JSONDecodeError, L.LedgerError):
             unreadable += 1
             continue
-        if row.get("stage") != "reviewer":
+        if not isinstance(row.get("stage"), str):
+            unreadable += 1
+            continue
+        if row["stage"] != "reviewer":
             continue
         value = row.get("cost_usd")
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        if value is None:
             continue
         try:
-            cost += float(value)
-        except OverflowError:
+            cost += L.checked_usd(value)
+        except L.LedgerError:
             unreadable += 1
-    return cost, unreadable
+    return L.checked_usd(cost), unreadable
 
 
 def judge_argv(
@@ -161,9 +165,11 @@ def review_batches(
     pool, and the next one only after the ceiling was read: a queue handed over whole cannot be
     stopped, only watched.
     """
-    baseline, _ = spend()
+    L.checked_usd(cap, "--cap-usd")
+    baseline, unreadable = spend()
     print(
-        f"reviewer spend in the ledger before this pass: {baseline:.4f} (the ceiling counts from here)"
+        f"reviewer spend in the ledger before this pass: {baseline:.4f} "
+        f"unreadable={unreadable} (the ceiling counts from here)"
     )
     failed: list[str] = []
     queue = list(todo)

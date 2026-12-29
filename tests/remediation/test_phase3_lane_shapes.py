@@ -68,8 +68,8 @@ PROBE_OK = {
     "ok": True,
     "five_hour_remaining_percent": 98,
     "weekly_remaining_percent": 86,
-    "weekly_remains_tokens": 500_000_000,
-    "five_hour_remains_tokens": 90_000_000,
+    "weekly_remains_ms": 500_000_000,
+    "five_hour_remains_ms": 9_000_000,
 }
 SHAPES = ("gap", "search")
 

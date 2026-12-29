@@ -1,8 +1,8 @@
 """Count what the reviewer pass produced, and list what it cleared on a writable field.
 
 Written before the pass finished, so it reads half-written batches too: a `review.json` that does not
-parse is counted and reported, never skipped in silence. The listing at the end is the thing the writer
-will act on - one line per cleared finding on a field Phase 3 can actually write, with the stored value,
+parse is counted and reported, never skipped in silence. The listing at the end shows candidates for
+the writer's remaining checks - one line per cleared finding on a writable field, with the stored value,
 the proposal and the reviewer's own reason, so a human can read the first chunk rather than trust it.
 """
 
@@ -21,9 +21,37 @@ import lanes  # noqa: E402 - the lane's paths
 sys.path.insert(0, str(lanes.REPO / "scripts" / "remediation"))
 
 from phase3 import discover_stage as DS  # noqa: E402  (the path has to exist first)
-from phase3 import model as M  # noqa: E402
+from phase3 import fetch_stage as F  # noqa: E402
+from phase3 import ledger as L  # noqa: E402
+from phase3 import review_stage as RS  # noqa: E402
+from phase3 import write_stage as W  # noqa: E402
 
-WRITABLE = ("site_type", "period_start", "country")
+
+def _read_report(path: pathlib.Path) -> tuple[int, int, list[RS.ReviewVerdict]]:
+    """Validate the entire batch before counting any of its calls or verdicts."""
+    report = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(report, dict) or not isinstance(report.get("verdicts"), list):
+        raise ValueError("missing verdicts list")
+    calls = report.get("calls")
+    if not L.is_count(calls):
+        raise ValueError("missing or invalid calls")
+    cost_micro = round(L.checked_usd(report.get("cost_usd")) * 1_000_000)
+    return calls, cost_micro, [W.rebuilt_verdict(v) for v in report["verdicts"]]
+
+
+def _stored(path: pathlib.Path, site_id: str, field: str) -> str:
+    batch = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(batch, dict) or not isinstance(batch.get("sites"), list):
+        raise ValueError("missing sites list")
+    for site in batch["sites"]:
+        if not isinstance(site, dict):
+            raise ValueError("malformed site")
+        if site.get("site_id") == site_id:
+            finding = DS.field_finding(site, field)
+            if "current_value" not in finding:
+                raise ValueError(f"{site_id}/{field} has no current_value")
+            return str(finding["current_value"])
+    raise ValueError(f"no site {site_id}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -34,61 +62,56 @@ def main(argv: list[str] | None = None) -> int:
     per_field: dict[str, collections.Counter[str]] = collections.defaultdict(collections.Counter)
     cleared: list[tuple[str, str, str, str, str]] = []
     unreadable: list[str] = []
-    reports = sorted(run.glob("*/review.json"))
+    reports = sorted(run.glob(f"*/{W.REVIEW_FILE}"))
 
     for report_path in reports:
+        root = report_path.parent
         try:
-            report = json.loads(report_path.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            unreadable.append(report_path.parent.name)
+            calls, cost_micro, verdicts = _read_report(report_path)
+        except (OSError, ValueError, OverflowError) as exc:
+            unreadable.append(f"{root.name}/{report_path.name}: {exc}")
             continue
         totals["batches"] += 1
-        for key in ("calls", "refuted", "unresolved", "with_problems"):
-            value = report.get(key)
-            totals[key] += value if isinstance(value, int) else 0
-        cost = report.get("cost_usd")
-        if isinstance(cost, (int, float)) and not isinstance(cost, bool):
-            try:
-                totals["cost_usd_micro"] += round(float(cost) * 1_000_000)
-            except OverflowError:
-                unreadable.append(f"{report_path.parent.name}: cost_usd too large for a float")
-        for verdict in report.get("verdicts") or []:
-            field = str(verdict.get("field") or "?")
-            asked_value = verdict.get("asked")
-            applies_value = verdict.get("applies")
-            # Only a real JSON `true` counts as asked/cleared: `== True` would also accept 1, and the
-            # difference between "not asked" and "asked and refuted" is what this whole report is for.
-            asked = asked_value if isinstance(asked_value, bool) else False
-            applies = applies_value if isinstance(applies_value, bool) else False
-            per_field[field]["gestellt" if asked else "nicht gestellt"] += 1
-            if not asked:
+        totals["calls"] += calls
+        totals["cost_usd_micro"] += cost_micro
+        answers = F.EvidenceStore(root / W.ANSWERS_DIR)
+        for verdict in verdicts:
+            field, site_id = verdict.field, verdict.site_id
+            counts = per_field[field]
+            counts["gestellt" if verdict.asked else "nicht gestellt"] += 1
+            # A problem is independent of the answer, as in ReviewReport.to_dict.
+            if verdict.problems:
+                counts["mit Problemen"] += 1
+                totals["with_problems"] += 1
+            if not verdict.asked:
                 continue
-            per_field[field]["freigegeben" if applies else "widerlegt"] += 1
-            totals["freigegeben" if applies else "widerlegt"] += 1
-            site_id = str(verdict.get("site_id") or "")
-            if not applies or field in M.REPORT_ONLY_FIELDS:
+            if verdict.refuted is True:
+                counts["widerlegt"] += 1
+                totals["widerlegt"] += 1
+            elif verdict.refuted is None:
+                counts["nicht entschieden"] += 1
+                totals["unresolved"] += 1
+            if not verdict.applies:
                 continue
-            answer = run / report_path.parent.name / "answers" / f"{site_id}%2F{field}.txt"
+            counts["freigegeben"] += 1
+            totals["freigegeben"] += 1
+            if field not in W.WRITABLE_COLUMNS:
+                continue
+            answer = answers.path_for(site_id, field)
             proposed = "(keine Antwortdatei)"
             if answer.exists():
-                parsed = DS.parse_answer(answer.read_text(encoding="utf-8"))
-                proposed = parsed.proposed or "(kein Vorschlag)"
-            detail = run / report_path.parent.name / "input.json"
-            stored = "?"
-            if detail.exists():
                 try:
-                    batch = json.loads(detail.read_text(encoding="utf-8"))
-                except (json.JSONDecodeError, UnicodeDecodeError):
-                    # Named and counted, not swallowed: a report that aborts on one broken batch would
-                    # lose the listing for all the others, so the row says the value is unknown and the
-                    # summary names the batch.
-                    unreadable.append(f"{report_path.parent.name}: input.json unlesbar")
-                    batch = {}
-                for site in batch.get("sites") or []:
-                    if site.get("site_id") == site_id:
-                        finding = DS.field_finding(site, field)
-                        stored = str(finding.get("current_value"))
-            cleared.append((site_id, field, stored, proposed, str(verdict.get("reason") or "")))
+                    parsed = DS.parse_answer(answer.read_text(encoding="utf-8"))
+                    proposed = parsed.proposed or "(kein Vorschlag)"
+                except (OSError, ValueError) as exc:
+                    unreadable.append(f"{root.name}/{answer.name}: {exc}")
+                    proposed = "(Antwort unlesbar)"
+            try:
+                stored = _stored(root / W.INPUT_FILE, site_id, field)
+            except (OSError, ValueError) as exc:
+                unreadable.append(f"{root.name}/{W.INPUT_FILE}: {exc}")
+                stored = "?"
+            cleared.append((site_id, field, stored, proposed, verdict.reason))
 
     print(f"Pruefberichte gelesen: {totals['batches']} von {len(reports)} (unlesbar: {unreadable})")
     print(
@@ -99,7 +122,9 @@ def main(argv: list[str] | None = None) -> int:
     print("\nje Feld:")
     for field in sorted(per_field):
         print(f"  {field:18} {dict(per_field[field].most_common())}")
-    print(f"\nfreigegeben auf schreibbaren Feldern: {len(cleared)} (von {len(WRITABLE)} Feldern)")
+    print(
+        f"\nfreigegeben auf schreibbaren Feldern: {len(cleared)} (von {len(W.WRITABLE_COLUMNS)} Feldern)"
+    )
     for site_id, field, stored, proposed, reason in cleared:
         print(
             f"\n--- {site_id} / {field}\n  alt: {stored[:160]}\n  neu: {proposed[:160]}\n  {reason[:400]}"

@@ -224,6 +224,18 @@ def test_export_stage1_writes_every_question_once_and_records_the_round(tmp_path
     assert rounds[0]["handoff"] == handoff.as_posix()
 
 
+def test_export_records_the_handoff_location_used_by_the_brief(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = tmp_path / "checkout"
+    repo.mkdir()
+    monkeypatch.setattr(J, "ROOT", repo)
+    run = make_run(tmp_path)
+    summary = J.export_stage1(run, Path("..") / "shared")
+    (record,) = J.read_rounds(run)
+    assert summary["handoff"] == record["handoff"] == (tmp_path / "shared").as_posix()
+
+
 def test_nothing_a_judge_can_read_marks_a_canary(tmp_path: Path) -> None:
     run = make_run(tmp_path)
     handoff = tmp_path / "h-s1"

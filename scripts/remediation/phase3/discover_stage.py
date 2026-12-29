@@ -246,6 +246,8 @@ def field_finding(site: Mapping[str, Any], field: str) -> Mapping[str, Any]:
     if not isinstance(rows, list) or not rows:
         raise InputError(f"{site_id}: site record carries no findings")
     for row in rows:
+        if not isinstance(row, Mapping):
+            raise InputError(f"{site_id}: site record carries a finding that is not an object")
         if row.get("field") == field:
             return row
     raise InputError(f"{site_id}: site record carries no finding for field {field!r}")

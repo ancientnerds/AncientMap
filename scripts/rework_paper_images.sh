@@ -16,8 +16,7 @@
 # stopped. Waiting is still right, but expect it to sit at 0% for the rest of
 # the block rather than creeping back up.
 #
-# BOTH READINGS LAG. MiniMax bills reasoning tokens hours late (see the
-# ~7x accounting gap), so the weekly figure understates what a run has
+# BOTH READINGS LAG. The weekly figure can understate what a run has
 # actually cost: four papers read as -6% live on 2026-08-31 and had settled
 # to -16% by the next morning, with no container having called the API in
 # between. MIN_WEEKLY therefore needs far more headroom than the arithmetic
@@ -37,7 +36,7 @@
 #
 # Re-running is safe and resumes where the budget stopped it: papers already
 # reworked are simply done again, so pass SKIP_SLUGS to leave them alone.
-set -uo pipefail
+set -euo pipefail
 
 # Reserve for Theo: THEO_RUN_COST_PCT says one research-only run costs ~9% of
 # the weekly budget (the M3 paper run it replaced cost ~25%, which set this
@@ -52,6 +51,8 @@ WAIT_STEP_S=${WAIT_STEP_S:-900}
 MAX_WAIT_5H_S=${MAX_WAIT_5H_S:-28800}   # 8h — well past a full 5h window
 SKIP_SLUGS="${SKIP_SLUGS:-}"
 PROGRESS=${PROGRESS:-/tmp/rework_progress.log}
+percent='([0-9]{1,2}|100)'
+quota_format="^$percent $percent$"
 : > "$PROGRESS"
 
 # ONE probe, both numbers, echoed as "<weekly> <5h>". Two forced probes
@@ -68,28 +69,34 @@ print(int(w) if w is not None else -1, int(h) if h is not None else -1)
 " 2>/dev/null | tail -1
 }
 
-mapfile -t SLUGS < <(docker exec ancient_nerds_db psql -U ancient_map -d ancient_map -tAc \
+if ! slugs=$(docker exec ancient_nerds_db psql -U ancient_map -d ancient_map -tAc \
     "SELECT slug FROM research_requests
      WHERE is_public AND status='completed' AND slug IS NOT NULL
-     ORDER BY published_at DESC" | tr -d '\r')
+     ORDER BY published_at DESC" | tr -d '\r'); then
+    echo "[$(date -Is)] FAILED to list papers" >> "$PROGRESS"
+    exit 1
+fi
 
-for slug in "${SLUGS[@]}"; do
+while IFS= read -r slug; do
+    [ -n "$slug" ] || continue
     case " $SKIP_SLUGS " in *" $slug "*) continue;; esac
 
-    read -r w h <<< "$(quota)"
-    echo "[$(date -Is)] weekly=${w}% 5h=${h}% next=$slug" >> "$PROGRESS"
-
-    # Fail CLOSED on an unreadable probe: -1 stops the run rather than
-    # spending a budget we could not measure.
-    if [ "${w:--1}" -lt "$MIN_WEEKLY" ] 2>/dev/null; then
-        echo "[$(date -Is)] STOP: weekly ${w}% below the Theo reserve ${MIN_WEEKLY}%" >> "$PROGRESS"
-        break
-    fi
-    # The 5h window is the one gate worth WAITING on: its block ends within
-    # hours, while the weekly budget only resets on Monday. Stopping on it
-    # would end a run that just needed to sit still until the next block.
+    # Each probe must satisfy both gates, including the first after a wait.
     waited=0
-    while [ "${h:--1}" -lt "$MIN_5H" ] 2>/dev/null; do
+    while true; do
+        if ! reading=$(quota) || [[ ! "$reading" =~ $quota_format ]]; then
+            echo "[$(date -Is)] FAILED: unreadable quota for $slug" >> "$PROGRESS"
+            exit 1
+        fi
+        read -r w h <<< "$reading"
+        echo "[$(date -Is)] weekly=${w}% 5h=${h}% next=$slug" >> "$PROGRESS"
+        if [ "$w" -lt "$MIN_WEEKLY" ]; then
+            echo "[$(date -Is)] STOP: weekly ${w}% below the Theo reserve ${MIN_WEEKLY}%" >> "$PROGRESS"
+            break 2
+        fi
+        if [ "$h" -ge "$MIN_5H" ]; then
+            break
+        fi
         if [ "$waited" -ge "$MAX_WAIT_5H_S" ]; then
             echo "[$(date -Is)] STOP: 5h window still ${h}% after $((waited / 3600))h" >> "$PROGRESS"
             break 2
@@ -97,13 +104,16 @@ for slug in "${SLUGS[@]}"; do
         echo "[$(date -Is)] 5h window ${h}% — waiting ${WAIT_STEP_S}s for it to refill" >> "$PROGRESS"
         sleep "$WAIT_STEP_S"
         waited=$((waited + WAIT_STEP_S))
-        read -r w h <<< "$(quota)"
     done
 
     log="/tmp/rework_${slug:0:40}.log"
     docker exec ancient_nerds_theo_worker python -m pipeline.lyra.backfill_probative_images \
-        --slug "$slug" --replace --apply > "$log" 2>&1
-    result=$(grep -aE "Images added|no images embedded|diverges from report" "$log" | tail -2 | tr '\n' ' ')
+        --slug "$slug" --replace --apply > "$log" 2>&1 || {
+            rc=$?
+            echo "[$(date -Is)] FAILED $slug (exit $rc) :: see $log" >> "$PROGRESS"
+            exit "$rc"
+        }
+    result=$(sed -nE '/Images added|no images embedded|diverges from report/p' "$log" | tail -2 | tr '\n' ' ')
     echo "[$(date -Is)] DONE $slug :: ${result:-see $log}" >> "$PROGRESS"
-done
+done <<< "$slugs"
 echo "[$(date -Is)] RUN COMPLETE" >> "$PROGRESS"

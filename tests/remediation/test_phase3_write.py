@@ -475,6 +475,43 @@ def test_a_verdict_whose_parts_refute_it_is_not_cleared_by_its_own_applies_flag(
     assert "refuted" in refusals["country"].detail
 
 
+@pytest.mark.parametrize("part", ["refuted", "problems", "unreviewable", "reason", "sources"])
+def test_a_missing_verdict_part_cannot_be_inferred_from_the_applies_flag(
+    tmp_path: Path, part: str
+) -> None:
+    verdict = _cleared(SITE_A, "country")
+    del verdict[part]
+    batch = _batch(
+        tmp_path,
+        cleared={(SITE_A, "country"): verdict},
+        answers={(SITE_A, "country"): _answer(proposed="United States")},
+    )
+    with pytest.raises(InputError, match=part):
+        W.load_plan(batch)
+
+
+@pytest.mark.parametrize(
+    ("part", "value"),
+    [
+        ("problems", None),
+        ("problems", False),
+        ("problems", ""),
+        ("reason", " "),
+        ("sources", [{}]),
+        ("site_id", None),
+        ("field", False),
+    ],
+)
+def test_malformed_verdict_evidence_cannot_clear_a_finding(part: str, value: Any) -> None:
+    with pytest.raises(InputError, match=part):
+        W.rebuilt_verdict({**_cleared(SITE_A, "country"), part: value})
+
+
+def test_missing_why_reported_by_the_reviewer_stays_a_problem() -> None:
+    verdict = RS.ReviewVerdict(SITE_A, "country", False, "", problems=("missing WHY",))
+    assert W.rebuilt_verdict(verdict.to_dict()) == verdict
+
+
 def test_a_field_without_a_verdict_is_refused_rather_than_forgotten(tmp_path: Path) -> None:
     """A field nobody judged is recorded with its rule, so an empty plan is not a clean batch."""
     batch_dir = _batch(tmp_path)

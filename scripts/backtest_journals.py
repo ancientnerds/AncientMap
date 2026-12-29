@@ -27,14 +27,15 @@ import sys
 import time
 
 # ── ENV MUST BE SET BEFORE ANY PROJECT IMPORTS ──
-os.environ["POSTGRES_HOST"] = "127.0.0.1"
-os.environ["POSTGRES_PORT"] = "15432"
-os.environ.setdefault("POSTGRES_PASSWORD", "ancient_map_dev_password")
 os.environ.setdefault("LYRA_LLM_BACKEND", "minimax")
 os.environ.setdefault("LYRA_ARTICLE_WEB_BACKEND", "minimax")
 os.environ.setdefault("LYRA_ANTHROPIC_API_KEY", "unused")
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from scripts._db_tunnel import use_pipeline_tunnel
+
+use_pipeline_tunnel()
 
 logging.basicConfig(
     level=logging.INFO,
@@ -52,10 +53,11 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func
 
-from pipeline.database import NewsArticle, NewsItem, NewsVideo, get_session
+from pipeline.database import NewsItem, NewsVideo, get_session
 from pipeline.lyra.article_checklist import ChecklistResult, run_checklist
-from pipeline.lyra.article_generator import generate_weekly_article
+from pipeline.lyra.article_generator import active_articles_for_week, generate_weekly_article
 from pipeline.lyra.config import LyraSettings
+from scripts._journal_sources import parse_sources_from_content as _parse_sources_from_content
 
 
 def discover_available_weeks(session, *, min_scored: int = 8) -> list[tuple[datetime, datetime]]:
@@ -114,29 +116,6 @@ def _load_article_items(session, week_start, week_end) -> list[dict]:
     return items
 
 
-def _parse_sources_from_content(content: str) -> list[dict]:
-    """Parse the ### Sources section from article content into source dicts."""
-    import re
-
-    sources: list[dict] = []
-    src_idx = content.find("### Sources")
-    if src_idx == -1:
-        src_idx = content.find("## Sources")
-    if src_idx == -1:
-        return sources
-
-    src_text = content[src_idx:]
-    for m in re.finditer(r"^(\d+)\.\s+\[([^\]]*)\]\(([^)]*)\)", src_text, re.MULTILINE):
-        sources.append(
-            {
-                "citation": int(m.group(1)),
-                "label": m.group(2),
-                "url": m.group(3),
-            }
-        )
-    return sources
-
-
 def run_backtest_week(
     week_start: datetime,
     week_end: datetime,
@@ -144,7 +123,7 @@ def run_backtest_week(
     *,
     checklist_only: bool = False,
 ) -> dict:
-    """Run a single backtest week: delete existing, regenerate, run checklist."""
+    """Regenerate the selected week if requested and check the active edition."""
     week_label = week_start.strftime("%Y-%m-%d")
     result: dict = {
         "week": week_label,
@@ -161,20 +140,10 @@ def run_backtest_week(
 
     try:
         if not checklist_only:
-            # Delete existing article
-            with get_session() as session:
-                existing = (
-                    session.query(NewsArticle).filter(NewsArticle.week_start == week_start).first()
-                )
-                if existing:
-                    logger.info(
-                        "[%s] Deleting existing article: %s", week_label, existing.title[:50]
-                    )
-                    session.delete(existing)
-
-            # Generate
             logger.info("[%s] Generating article...", week_label)
-            success = generate_weekly_article(settings, week_override=(week_start, week_end))
+            success = generate_weekly_article(
+                settings, week_override=(week_start, week_end), replace_existing=True
+            )
             if not success:
                 result["error"] = "generate_weekly_article returned False"
                 result["elapsed_seconds"] = round(time.time() - t0, 1)
@@ -182,9 +151,7 @@ def run_backtest_week(
 
         # Load the article
         with get_session() as session:
-            article = (
-                session.query(NewsArticle).filter(NewsArticle.week_start == week_start).first()
-            )
+            article = active_articles_for_week(session, week_start).one_or_none()
             if not article:
                 result["error"] = "No article found after generation"
                 result["elapsed_seconds"] = round(time.time() - t0, 1)

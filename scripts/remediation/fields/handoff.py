@@ -76,6 +76,7 @@ for _root in (str(REPO), str(REPO / "scripts" / "remediation")):
 
 import opus_handoff as OH  # noqa: E402
 import roles as RO  # noqa: E402
+import run_files as RF  # noqa: E402
 import web_rules as WR  # noqa: E402 - what an agent may take from the cache, and how it fetches
 from acceptance.answers import AnswerError  # noqa: E402
 from acceptance.questions import RESEARCH, definitions  # noqa: E402
@@ -177,12 +178,7 @@ def _resolve(path: Path) -> Path:
 
 
 def _shown(path: Path) -> str:
-    try:
-        return _resolve(path).resolve().relative_to(REPO.resolve()).as_posix()
-    except ValueError:
-        # the resolved path, never the path as spelled: a run reached through a junction or a
-        # `..` component is the same run, and a wave's `run` is compared against this (2026-10-04)
-        return path.resolve().as_posix()
+    return RF.shown_path(_resolve(path), REPO)
 
 
 def read_classified(run: Path) -> dict[str, dict[str, Any]]:

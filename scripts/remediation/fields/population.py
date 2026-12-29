@@ -85,6 +85,7 @@ for _root in (str(REPO), str(REPO / "scripts" / "remediation")):
     if _root not in sys.path:
         sys.path.insert(0, _root)
 
+import run_files as RF  # noqa: E402
 from mechanical.plan import psql_json_reader, sql_ids  # noqa: E402
 
 from fields import answers as A  # noqa: E402
@@ -229,12 +230,7 @@ class Wd1:
 
 
 def _shown(path: Path) -> str:
-    try:
-        return path.resolve().relative_to(REPO.resolve()).as_posix()
-    except ValueError:
-        # the resolved path, never the path as spelled: a run reached through a junction or a
-        # `..` component is the same run, and the waves compare this string (2026-10-04)
-        return path.resolve().as_posix()
+    return RF.shown_path(path, REPO)
 
 
 def _names_run(recorded: str, run: Path) -> bool:
@@ -946,7 +942,9 @@ def build(
             "--reask-cleared builds no other stage's run but wd5's reader-gap run"
         )
     if extract and (pilot is not None or without is not None or reask is not None):
-        raise PopulationError("a dating-extractor run is one run of its own: no pilot, no --without")
+        raise PopulationError(
+            "a dating-extractor run is one run of its own: no pilot, no --without"
+        )
     if rule.recheck and history is None:
         raise PopulationError(
             "a wd5 run is built from the decisions of WD1, WD3 and WD4: no history"

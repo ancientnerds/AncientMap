@@ -57,7 +57,7 @@ from sqlalchemy import text
 
 from api.services.lyra_embeddings import get_embeddings, get_sparse_model
 from pipeline.database import get_session
-from pipeline.utils.public_sites import is_retired, not_retired
+from pipeline.utils.public_sites import has_indexable_description, is_retired, not_retired
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -235,7 +235,7 @@ def index_sites(
         FROM unified_sites us
         LEFT JOIN unified_site_names usn ON usn.site_id = us.id
         LEFT JOIN site_content_links scl ON scl.site_id = us.id
-        WHERE us.description IS NOT NULL AND LENGTH(us.description) > 20
+        WHERE {has_indexable_description("us")}
           AND {not_retired("us")}
         GROUP BY us.id
         ORDER BY us.id

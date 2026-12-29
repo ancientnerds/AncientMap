@@ -65,6 +65,7 @@ holds an OS region lock around the write (1000 of 1000 lines in that same measur
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 import time
@@ -74,7 +75,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any, BinaryIO, TypeGuard
 
 from phase3.model import Stage
 
@@ -110,10 +111,45 @@ class FetchOutcome(StrEnum):
 
 #: `Entry.metering` of a model call no meter read: the answer came through the Opus handoff.
 UNMETERED = "unmetered"
+_CACHE_COUNTS = ("cache_read_tokens", "cache_write_tokens")
+_TOKEN_COUNTS = ("input_tokens", "output_tokens", *_CACHE_COUNTS)
 
 
 class LedgerError(ValueError):
     """A ledger line that is not a measurement this module can total."""
+
+
+def is_count(value: object) -> TypeGuard[int]:
+    """A count in the ledger or a stage report is a non-negative JSON integer."""
+    return type(value) is int and value >= 0
+
+
+def _measured_count(value: object, name: str, label: str) -> int:
+    if value is None:
+        raise LedgerError(f"{label}: {name} missing - counts are recorded and never estimated")
+    if not is_count(value):
+        raise LedgerError(f"{label}: {name}={value!r} is not a non-negative integer")
+    return value
+
+
+def _token_count(value: object, name: str, label: str) -> int | None:
+    """Only the cache counters are optional for a model call."""
+    if name in _CACHE_COUNTS and value is None:
+        return None
+    return _measured_count(value, name, label)
+
+
+def checked_usd(value: object, name: str = "cost_usd") -> float:
+    """The amount every Phase 3 reader can total and compare against a ceiling."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        raise LedgerError(f"{name} must be a number, got {type(value).__name__}")
+    try:
+        amount = float(value)
+    except OverflowError as exc:
+        raise LedgerError(f"{name} is too large to total") from exc
+    if not math.isfinite(amount) or amount < 0:
+        raise LedgerError(f"{name} must be finite and non-negative, got {amount!r}")
+    return amount
 
 
 def utc_now() -> str:
@@ -168,29 +204,10 @@ class Entry:
         if self.kind is LedgerKind.MODEL_CALL:
             if not self.model:
                 raise LedgerError(f"{self.label}: a model call needs the model it called")
-            for name in ("input_tokens", "output_tokens"):
-                value = getattr(self, name)
-                if value is None:
-                    raise LedgerError(
-                        f"{self.label}: {name} missing - token counts are recorded per call "
-                        "and never estimated"
-                    )
-                if not isinstance(value, int) or isinstance(value, bool) or value < 0:
-                    raise LedgerError(f"{self.label}: {name}={value!r} is not a token count")
-            for name in ("cache_read_tokens", "cache_write_tokens"):
-                value = getattr(self, name)
-                if value is not None and (
-                    not isinstance(value, int) or isinstance(value, bool) or value < 0
-                ):
-                    raise LedgerError(f"{self.label}: {name}={value!r} is not a token count")
-            if self.cost_usd is not None and (
-                not isinstance(self.cost_usd, (int, float))
-                or isinstance(self.cost_usd, bool)
-                or self.cost_usd != self.cost_usd
-                or self.cost_usd in (float("inf"), float("-inf"))
-                or self.cost_usd < 0
-            ):
-                raise LedgerError(f"{self.label}: cost_usd={self.cost_usd!r} is not a cost")
+            for name in _TOKEN_COUNTS:
+                _token_count(getattr(self, name), name, self.label)
+            if self.cost_usd is not None:
+                checked_usd(self.cost_usd, f"{self.label}: cost_usd")
             for name in ("url", "http_status", "bytes", "attempt", "error", "given_up"):
                 if getattr(self, name) is not None:
                     raise LedgerError(f"{self.label}: a model call cannot carry {name}")
@@ -299,8 +316,7 @@ class Entry:
                 f"{self.label}: outcome=host_unreachable cannot carry given_up=True; nothing was "
                 "given up on a target that was never asked"
             )
-        if self.bytes is None or not isinstance(self.bytes, int) or self.bytes < 0:
-            raise LedgerError(f"{self.label}: bytes={self.bytes!r} is not a byte count")
+        _measured_count(self.bytes, "bytes", self.label)
 
     def to_json(self) -> str:
         payload = asdict(self)
@@ -461,6 +477,13 @@ class LedgerSummary:
         )
 
 
+def row_kind(row: object) -> LedgerKind:
+    """Reject malformed rows before a reader classifies or counts them."""
+    if not isinstance(row, dict):
+        raise LedgerError("expected a ledger object")
+    return _coerce(LedgerKind, row.get("kind"), "kind")
+
+
 def read_entries(path: Path) -> list[dict[str, Any]]:
     """Every line of the ledger, parsed. A missing file or a broken line raises."""
     if not path.exists():
@@ -474,9 +497,13 @@ def read_entries(path: Path) -> list[dict[str, Any]]:
             if not text:
                 raise LedgerError(f"{path}:{lineno}: empty line")
             try:
-                entries.append(json.loads(text))
+                row = json.loads(text)
+                row_kind(row)
+                entries.append(row)
             except json.JSONDecodeError as exc:
                 raise LedgerError(f"{path}:{lineno}: not JSON: {exc}") from exc
+            except LedgerError as exc:
+                raise LedgerError(f"{path}:{lineno}: {exc}") from exc
     return entries
 
 
@@ -485,8 +512,8 @@ def summarise(path: Path) -> LedgerSummary:
     entries = read_entries(path)
     by_stage: dict[str, list[dict[str, Any]]] = {}
     for entry in entries:
-        if "stage" not in entry or "kind" not in entry:
-            raise LedgerError(f"{path}: a ledger line carries no stage/kind: {entry!r}")
+        if "stage" not in entry:
+            raise LedgerError(f"{path}: a ledger line carries no stage")
         by_stage.setdefault(str(entry["stage"]), []).append(entry)
     return LedgerSummary(
         by_stage={stage: _totals(stage=stage, entries=rows) for stage, rows in by_stage.items()},
@@ -496,12 +523,7 @@ def summarise(path: Path) -> LedgerSummary:
 
 def _totals(stage: str, entries: Iterable[Any]) -> StageTotals:
     calls = fetches = failures = unmetered = 0
-    tokens = {
-        "input_tokens": 0,
-        "output_tokens": 0,
-        "cache_read_tokens": 0,
-        "cache_write_tokens": 0,
-    }
+    tokens = dict.fromkeys(_TOKEN_COUNTS, 0)
     cost_usd = 0.0
     fetch_bytes = 0
     times: list[str] = []
@@ -522,13 +544,16 @@ def _totals(stage: str, entries: Iterable[Any]) -> StageTotals:
         if entry["kind"] == LedgerKind.MODEL_CALL.value:
             calls += 1
             for name in tokens:
-                tokens[name] += int(entry.get(name) or 0)
-            cost_usd += float(entry.get("cost_usd") or 0.0)
+                value = _token_count(entry.get(name), name, stage)
+                if value is not None:
+                    tokens[name] += value
+            if entry.get("cost_usd") is not None:  # early ledgers had no USD column
+                cost_usd += checked_usd(entry["cost_usd"])
             if entry.get("metering") == UNMETERED:
                 unmetered += 1
         else:
             fetches += 1
-            fetch_bytes += int(entry.get("bytes") or 0)
+            fetch_bytes += _measured_count(entry.get("bytes"), "bytes", stage)
             # A line without an `outcome` predates piece 4; it is not counted as a failure (that
             # would invent one) and not as a success either. See the module docstring.
             if entry.get("outcome") not in (None, FetchOutcome.OK.value):
@@ -543,7 +568,7 @@ def _totals(stage: str, entries: Iterable[Any]) -> StageTotals:
         fetch_bytes=fetch_bytes,
         fetch_failures=failures,
         unmetered_calls=unmetered,
-        cost_usd=cost_usd,
+        cost_usd=checked_usd(cost_usd),
         first_at=times[0] if times else None,
         last_at=times[-1] if times else None,
         **tokens,

@@ -384,11 +384,7 @@ def staged(row: Mapping[str, Any]) -> bool:
 # The clock and the writers are the shared ones (`run_files`); a path is shown relative to the
 # repository where it lies inside it, and a file's sha256 is that of its bytes as they are.
 def _shown(path: Path) -> str:
-    resolved = path.resolve()
-    try:
-        return resolved.relative_to(REPO).as_posix()
-    except ValueError:
-        return resolved.as_posix()
+    return RF.shown_path(path, REPO)
 
 
 def _sha256(path: Path) -> str:

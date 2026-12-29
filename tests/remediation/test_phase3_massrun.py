@@ -256,6 +256,62 @@ def test_a_written_judgement_without_its_answer_file_is_broken(tmp_path: Path) -
     assert "answer missing" in reason
 
 
+def test_a_reused_answer_is_still_required_on_the_next_resume(tmp_path: Path) -> None:
+    run_dir = tmp_path / "runs"
+    batch = "batch-0001"
+    root = _artefacts(run_dir, batch, wrote=False)
+    assert M.batch_state(run_dir, batch)[0] == M.DONE
+    M.F.EvidenceStore(root / "answers").path_for(SITE, FIELDS[0]).unlink()
+    state, reason = M.batch_state(run_dir, batch)
+    assert state == M.BROKEN and "answer missing" in reason
+    _, progress, runner = _drive(tmp_path, _plan(tmp_path, [(batch, 1)]), _ledger(tmp_path))
+    assert runner.called == [batch] and progress.batches_skipped == 0
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        [],
+        {"totals": None, "judgements": []},
+        {"totals": {"calls": False}, "judgements": []},
+        {"totals": {"calls": 1}, "judgements": [None]},
+        {"totals": {"calls": 1}, "judgements": [{}]},
+        {"totals": {"calls": 1}, "judgements": [{"wrote": False}]},
+        {"totals": {"calls": 1}, "judgements": [{"site_id": SITE, "field": FIELDS[0]}]},
+    ],
+)
+def test_a_damaged_model_report_is_broken_even_with_an_answer(tmp_path: Path, model) -> None:
+    _artefacts(tmp_path, "batch-0001", model_text=json.dumps(model))
+    assert M.batch_state(tmp_path, "batch-0001")[0] == M.BROKEN
+
+
+@pytest.mark.parametrize(
+    ("name", "damaged"),
+    [("input.json", b"{"), ("fetch.json", b"[]"), ("model.json", b'{"value":"\xc3')],
+)
+def test_each_batch_file_must_parse_as_an_object(tmp_path: Path, name: str, damaged: bytes) -> None:
+    root = _artefacts(tmp_path, "batch-0001")
+    (root / name).write_bytes(damaged)
+    state, reason = M.batch_state(tmp_path, "batch-0001")
+    assert state == M.BROKEN and name in reason
+
+
+def test_a_site_wide_answer_is_stored_under_its_stage(tmp_path: Path) -> None:
+    call = M.MS.ModelCall(R.Stage.FINDER, "batch-0001", SITE, "Question")
+    model = {
+        "stage": call.stage.value,
+        "totals": {"calls": 1},
+        "judgements": [{"site_id": SITE, "field": None, "wrote": True, "label": call.label}],
+    }
+    root = _artefacts(tmp_path, call.batch_id, answers=False, model_text=json.dumps(model))
+    state, reason = M.batch_state(tmp_path, call.batch_id)
+    assert state == M.BROKEN and call.label in reason
+    M.F.EvidenceStore(root / "answers").write(
+        site_id=call.site_id, feature=call.answer_key, body=b"VERDICT: CORRECT"
+    )
+    assert M.batch_state(tmp_path, call.batch_id)[0] == M.DONE
+
+
 def test_a_count_that_disagrees_with_the_judgements_is_broken(tmp_path: Path) -> None:
     run_dir = tmp_path / "runs"
     _artefacts(

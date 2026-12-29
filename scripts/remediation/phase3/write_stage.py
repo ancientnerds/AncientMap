@@ -645,18 +645,37 @@ def rebuilt_verdict(raw: Mapping[str, Any]) -> RS.ReviewVerdict:
     The rule for "a writer may act here" belongs to the stage that owns it, so the verdict is
     rebuilt from its parts and the file's own boolean is never consulted.
     """
-    sources = tuple(
-        DS.SourceClaim(url=str(claim.get("url")), quote=str(claim.get("quote")))
-        for claim in raw.get("sources") or ()
-    )
+    if not isinstance(raw, Mapping):
+        raise InputError("the review carries a verdict that is not an object")
+    for key in ("site_id", "field"):
+        if not isinstance(raw.get(key), str) or not raw[key].strip():
+            raise InputError(f"the verdict carries no {key}")
+    # Null has a meaning for both keys. A missing unreviewable would buy a fictitious call.
+    for key in ("refuted", "unreviewable"):
+        if key not in raw:
+            raise InputError(f"the verdict carries no {key}")
+    if raw["unreviewable"] is not None and not isinstance(raw["unreviewable"], str):
+        raise InputError("the verdict's unreviewable must be a reason or null")
+    problems = raw.get("problems")
+    if not isinstance(problems, list) or not all(isinstance(p, str) for p in problems):
+        raise InputError("the verdict carries no valid problems list")
+    claims = raw.get("sources")
+    if not isinstance(claims, list) or not all(
+        isinstance(c, Mapping) and all(isinstance(c.get(k), str) for k in ("url", "quote"))
+        for c in claims
+    ):
+        raise InputError("the verdict carries no valid sources list")
+    reason = raw.get("reason")
+    if not isinstance(reason, str) or (not reason.strip() and not problems):
+        raise InputError("the verdict carries no reason or recorded problem")
     return RS.ReviewVerdict(
-        site_id=str(raw.get("site_id") or ""),
-        field=str(raw.get("field") or ""),
+        site_id=raw["site_id"],
+        field=raw["field"],
         refuted=_tristate(raw.get("refuted")),
-        reason=str(raw.get("reason") or ""),
-        sources=sources,
-        problems=tuple(str(problem) for problem in raw.get("problems") or ()),
-        unreviewable=None if raw.get("unreviewable") is None else str(raw["unreviewable"]),
+        reason=reason,
+        sources=tuple(DS.SourceClaim(url=c["url"], quote=c["quote"]) for c in claims),
+        problems=tuple(problems),
+        unreviewable=raw["unreviewable"],
     )
 
 

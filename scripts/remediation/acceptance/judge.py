@@ -75,6 +75,7 @@ from mechanical.plan import PlanError, parse_tagged_export  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 from prod_write import send  # noqa: E402
 from run_files import now as _now  # noqa: E402 - the shared clock and JSON writers
+from run_files import shown_path  # noqa: E402
 from run_files import write_json as _write_json  # noqa: E402
 from run_files import write_jsonl as _write_jsonl  # noqa: E402
 
@@ -100,10 +101,7 @@ def _resolve(path: Path) -> Path:
 
 
 def _shown(path: Path) -> str:
-    try:
-        return _resolve(path).resolve().relative_to(ROOT.resolve()).as_posix()
-    except ValueError:
-        return path.as_posix()
+    return shown_path(_resolve(path), ROOT)
 
 
 def _lf(path: Path) -> bytes:
@@ -274,7 +272,7 @@ def _export_round(
     record = {
         "stage": stage,
         "round": number,
-        "handoff": handoff.as_posix(),
+        "handoff": _shown(handoff),
         "batches": {batch_id: [q.label for q in group] for batch_id, group in groups},
         "exported_at": _now(),
     }
@@ -282,7 +280,7 @@ def _export_round(
     return {
         "stage": stage,
         "round": number,
-        "handoff": handoff.as_posix(),
+        "handoff": record["handoff"],
         "questions": len(contexts),
         "batches": {batch_id: len(group) for batch_id, group in groups},
     }

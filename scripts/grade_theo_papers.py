@@ -22,26 +22,31 @@ import argparse
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pipeline.lyra.theo_citations import validate_paper_artifact
 
 DEFAULT_REPORTS = Path(r"C:\PythonProjects\FantasyAdventure\docs\entitaet\research\reports")
 MIN_CHARS = 4000
 TOP_CHARS = 15000
 TOP_CITATIONS = 20
 
-_CITE = re.compile(r"\[\d+\]")
 _H1 = re.compile(r"^# .+", re.MULTILINE)
 _REFS = re.compile(r"^#+\s*References\s*$", re.MULTILINE | re.IGNORECASE)
-_REF_ENTRY = re.compile(r"^\[\d+\]\s", re.MULTILINE)
 
 
 def _grade_text(body: str, meta: dict) -> dict:
     chars = len(body)
     words = len(body.split())
-    citations = len(_CITE.findall(body))
+    # Use the same rendered reference and inline-marker parser as publication.
+    # The grade still applies its own length, citation and judge thresholds.
+    audit = validate_paper_artifact(body)
+    citations = audit["total_citations"]
     h1s = _H1.findall(body)
     has_refs = bool(_REFS.search(body))
-    ref_entries = len(_REF_ENTRY.findall(body))
+    ref_entries = audit["total_references"]
     dup_title = len(h1s) >= 2 and h1s[0].strip() == h1s[1].strip()
     score = meta.get("quality_score")
     if isinstance(score, dict):  # DB stores the whole dict; .md sidecar stores int
@@ -49,12 +54,26 @@ def _grade_text(body: str, meta: dict) -> dict:
         score = score.get("score")
     else:
         badge = meta.get("badge")
+    if score is not None and (
+        isinstance(score, bool) or not isinstance(score, (int, float)) or not 0 <= score <= 100
+    ):
+        raise ValueError("Invalid quality score")
+    if badge is not None and not isinstance(badge, str):
+        raise ValueError("Invalid badge")
 
     flags = []
     if chars < MIN_CHARS:
         flags.append(f"short({chars}c)")
     if not has_refs:
         flags.append("no-References")
+    elif (
+        audit["references_sections"] != 1
+        or not ref_entries
+        or audit["invalid_markers"]
+        or audit["duplicate_ref_nums"]
+        or audit["unparseable_ref_lines"]
+    ):
+        flags.append("unresolved-references")
     if citations == 0:
         flags.append("no-citations")
     if dup_title:
@@ -88,15 +107,23 @@ def grade_reports(reports: Path) -> list[dict]:
     for md in sorted(reports.glob("*.md")):
         if md.name.startswith("_"):
             continue
-        body = md.read_text(encoding="utf-8", errors="ignore")
+        body = md.read_text(encoding="utf-8")
         sidecar = md.with_suffix(".json")
-        meta = {}
-        if sidecar.exists():
-            try:
-                meta = json.loads(sidecar.read_text(encoding="utf-8"))
-            except Exception:
-                pass
-        rows.append({"source": "file", "name": md.stem, **_grade_text(body, meta)})
+        try:
+            meta = json.loads(sidecar.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            meta = {}
+        except ValueError as exc:
+            raise ValueError(f"{sidecar}: invalid JSON") from exc
+        if not isinstance(meta, dict) or ("slug" in meta and meta["slug"] != md.stem):
+            raise ValueError(f"{sidecar}: expected metadata for {md.stem}")
+        if "status" in meta and meta["status"] != "completed":
+            raise ValueError(f"{sidecar}: research did not complete")
+        try:
+            grade = _grade_text(body, meta)
+        except ValueError as exc:
+            raise ValueError(f"{sidecar}: {exc}") from exc
+        rows.append({"source": "file", "name": md.stem, **grade})
     return rows
 
 
@@ -115,12 +142,10 @@ def grade_db() -> list[dict]:
         "ancientnerds",
         f'docker exec ancient_nerds_db psql -U ancient_map -d ancient_map -t -A -c "{sql}"',
     ]
-    proc = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=120)
-    try:
-        records = json.loads((proc.stdout or "[]").strip() or "[]")
-    except json.JSONDecodeError:
-        print(f"[grade] DB query failed: {(proc.stderr or '')[:200]}")
-        return []
+    proc = subprocess.run(cmd, check=True, capture_output=True, encoding="utf-8", timeout=120)
+    records = json.loads(proc.stdout)
+    if not isinstance(records, list):
+        raise ValueError("Expected a JSON array from the research query")
     rows = []
     for rec in records:
         meta = {"quality_score": rec.get("qs")}
@@ -154,7 +179,8 @@ def main() -> None:
     for r in sorted(rows, key=lambda x: ("TOP", "OK", "FLAG").index(x["verdict"])):
         print(
             f"{r['verdict']:7} {r['name'][:32]:32} {r['chars']:7} {r['citations']:5} "
-            f"{str(r['score'] or '-'):>5} {str(r['badge'] or '-'):>9}  {r['flags']}"
+            f"{str(r['score'] if r['score'] is not None else '-'):>5} "
+            f"{str(r['badge'] or '-'):>9}  {r['flags']}"
         )
     n = len(rows)
     top = sum(1 for r in rows if r["verdict"] == "TOP")

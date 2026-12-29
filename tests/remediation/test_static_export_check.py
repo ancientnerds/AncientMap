@@ -129,6 +129,41 @@ def test_a_truncated_file_is_refused_not_compared():
         SEC.check(io.StringIO(text[: len(text) // 2]), session([db_row(A), db_row(B)]))
 
 
+@pytest.mark.parametrize(
+    ("separator", "damaged"),
+    [
+        ("[{", "[,{"),
+        ("},{", "}{"),
+        ("},{", "},,{"),
+        ("}]", "},]"),
+        ('],"count"', ']"count"'),
+        ('],"count"', '],,"count"'),
+    ],
+)
+def test_invalid_separators_never_pass_a_matching_index(separator, damaged):
+    valid = index_file([{"i": A}, {"i": B}]).getvalue()
+    broken = valid.replace(separator, damaged, 1)
+    with pytest.raises(SEC.IndexFileError):
+        SEC.check(io.StringIO(broken), session([db_row(A), db_row(B)]))
+
+
+@pytest.mark.parametrize("count", [True, 1.0])
+def test_count_must_be_an_integer_even_when_numerically_equal(count):
+    with pytest.raises(SEC.IndexFileError, match="count"):
+        SEC.check(index_file([{"i": A}], count=count), session([db_row(A)]))
+
+
+def test_non_object_site_is_an_index_error():
+    with pytest.raises(SEC.IndexFileError):
+        SEC.check(io.StringIO('{"sites":[null],"count":1}'), session([]), curated=True)
+
+
+def test_a_separator_can_fill_an_entire_chunk():
+    sites = [{"i": A}, {"i": B}]
+    assert list(SEC.read_sites(index_file(sites), chunk_size=1)) == sites
+    assert list(SEC.read_sites(index_file([]), chunk_size=1)) == []
+
+
 def test_a_declared_count_that_differs_from_the_sites_is_refused():
     with pytest.raises(SEC.IndexFileError, match="count"):
         SEC.check(index_file([{"i": A}], count=2), session([db_row(A)]))

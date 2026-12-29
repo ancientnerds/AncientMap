@@ -58,22 +58,25 @@ def read_sites(fh: TextIO, chunk_size: int = CHUNK, meta: dict[str, Any] | None 
     line with the array first; the rest after the array is stored in ``meta`` when it is given.
     """
     decoder = json.JSONDecoder()
-    buf = fh.read(chunk_size)
-    if not buf.startswith(_PREFIX):
+    if fh.read(len(_PREFIX)) != _PREFIX:
         raise IndexFileError(f"the file does not start with {_PREFIX!r}")
-    pos = len(_PREFIX)
+    buf, pos = "", 0
+    previous = "["
     while True:
-        if pos >= len(buf) or buf[pos] == ",":
-            if pos < len(buf):
-                pos += 1
-                continue
-            more = fh.read(chunk_size)
-            if not more:
+        if pos == len(buf):
+            buf, pos = fh.read(chunk_size), 0
+            if not buf:
                 raise IndexFileError("the file ends inside the sites array")
-            buf, pos = more, 0
-            continue
-        if buf[pos] == "]":
+        if buf[pos] == "]" and previous != ",":
             break
+        if previous == "}":
+            if buf[pos] != ",":
+                raise IndexFileError("expected a comma or the end of the sites array")
+            previous = ","
+            pos += 1
+            continue
+        if buf[pos] != "{":
+            raise IndexFileError("expected a site object in the sites array")
         try:
             site, end = decoder.raw_decode(buf, pos)
         except json.JSONDecodeError:
@@ -85,10 +88,13 @@ def read_sites(fh: TextIO, chunk_size: int = CHUNK, meta: dict[str, Any] | None 
             buf, pos = buf[pos:] + more, 0
             continue
         yield site
+        previous = "}"
         pos = end
     rest = buf[pos + 1 :] + fh.read()
+    if not rest.startswith(","):
+        raise IndexFileError("expected a comma after the sites array")
     try:
-        tail = json.loads("{" + rest.lstrip(","))
+        tail = json.loads("{" + rest[1:])
     except json.JSONDecodeError:
         raise IndexFileError("the file ends inside the part after the sites array") from None
     if meta is not None:
@@ -175,8 +181,9 @@ def check(
             batch = []
     if batch:
         _compare_batch(session, batch, report, curated)
-    if meta.get("count") != total:
-        raise IndexFileError(f"the file declares count={meta.get('count')} but lists {total} sites")
+    count = meta.get("count")
+    if type(count) is not int or count != total:
+        raise IndexFileError(f"the file declares count={count!r} but lists {total} sites")
     report.exported_at = meta.get("exported_at")
     shown = session.execute(
         text(f"SELECT count(*) FROM unified_sites us WHERE {_scope(curated)}")

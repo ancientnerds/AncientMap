@@ -62,8 +62,8 @@ GOOD_QUOTA = {
     "ok": True,
     "five_hour_remaining_percent": 80,
     "weekly_remaining_percent": 80,
-    "weekly_remains_tokens": 10_000_000,
-    "five_hour_remains_tokens": 1_000_000,
+    "weekly_remains_ms": 10_000_000,
+    "five_hour_remains_ms": 1_000_000,
 }
 PAGE = "https://heritage.example.org/sites/tarxien"
 PAGE_HTML = (

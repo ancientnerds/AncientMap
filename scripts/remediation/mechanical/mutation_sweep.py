@@ -2852,7 +2852,7 @@ IMAGE_CASES: list[Case] = [
     Case(
         "img export: an excluded image is never the site image",
         EXPORTER,
-        "WHERE site_id = us.id AND is_excluded IS NOT TRUE",
+        "WHERE site_id = us.id AND {_VISIBLE_IMAGE}",
         "WHERE site_id = us.id",
         "test_the_exported_site_image_is_never_an_excluded_row",
         EXPORT_TESTS,

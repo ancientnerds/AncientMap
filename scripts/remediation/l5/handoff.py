@@ -44,6 +44,7 @@ for _root in (REPO, REPO / "scripts" / "remediation", REPO / "output" / "remedia
 
 import opus_handoff as OH  # noqa: E402
 import roles as RO  # noqa: E402
+import run_files as RF  # noqa: E402
 import web_rules as WR  # noqa: E402
 from opus_audit import quotes as Q  # noqa: E402
 
@@ -73,10 +74,7 @@ def now_utc() -> str:
 
 def _shown(path: Path) -> str:
     """A path relative to the repository where it lies inside it, as the brief prints it."""
-    try:
-        return path.resolve().relative_to(REPO.resolve()).as_posix()
-    except ValueError:
-        return path.as_posix()
+    return RF.shown_path(path, REPO)
 
 
 def resolve_path(path: str | Path) -> Path:

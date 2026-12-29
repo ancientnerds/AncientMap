@@ -259,6 +259,7 @@ BLOCKED_DOMAINS_PY = "pipeline/lyra/blocked_domains.py"
 VLM_PILOT_TEST = "tests/remediation/test_vlm_pilot_common.py"
 REVIEW_STAGE = "scripts/remediation/phase3/review_stage.py"
 MASS_RUN = "scripts/remediation/phase3/mass_run.py"
+PHASE3_LEDGER = "scripts/remediation/phase3/ledger.py"
 RUN_PY = "scripts/remediation/phase3/run.py"
 B_WALK = "test_a_host_is_listed_by_itself_or_a_parent_domain_never_by_substring"
 B_SHARED = "test_the_three_lists_share_the_walk"
@@ -751,17 +752,19 @@ MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     ),
     (
         "a cost that is not a number is counted as zero",
-        "scripts/remediation/phase3/mass_run.py",
-        "                if isinstance(cost, bool) or not isinstance(cost, (int, float)):\n",
-        "                if False:  # mutated\n",
+        PHASE3_LEDGER,
+        "    if not isinstance(value, (int, float)) or isinstance(value, bool):\n"
+        '        raise LedgerError(f"{name} must be a number, got {type(value).__name__}")\n',
+        "    if not isinstance(value, (int, float)) or isinstance(value, bool):\n"
+        "        return 0.0\n",
         MASSRUN_TEST,
         LEDGER_COST,
     ),
     (
         "a negative or infinite cost is counted",
-        "scripts/remediation/phase3/mass_run.py",
-        "                if not math.isfinite(value) or value < 0:\n",
-        "                if False:  # mutated\n",
+        PHASE3_LEDGER,
+        "    if not math.isfinite(amount) or amount < 0:\n",
+        "    if False:  # mutated\n",
         MASSRUN_TEST,
         LEDGER_COST,
     ),
@@ -857,7 +860,7 @@ MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "a recorded answer that is not on disk still counts as done",
         "scripts/remediation/phase3/mass_run.py",
-        "            return BROKEN, f\"answer missing for {row['site_id']}/{row['field']}\"\n",
+        '            return BROKEN, f"answer missing for {site_id}/{feature}"\n',
         "            continue  # mutated\n",
         MASSRUN_TEST,
         MISSING_ANSWER,
@@ -922,7 +925,7 @@ MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     ),
     (
         "the ledger's appends are not serialised across processes",
-        "scripts/remediation/phase3/ledger.py",
+        PHASE3_LEDGER,
         "        with _serialised(self.path):\n",
         "        if True:  # mutated\n",
         RUNNER_TEST,
@@ -1411,8 +1414,8 @@ MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "theo_sources keeps its own walk and loses the parent domains",
         "pipeline/lyra/theo_sources.py",
-        "    return listed_domain_of(_extract_domain(url), BLOCKED_DOMAINS) is not None\n",
-        "    return _extract_domain(url) in BLOCKED_DOMAINS  # mutated\n",
+        "    return listed_domain_of(source_domain(url), BLOCKED_DOMAINS) is not None\n",
+        "    return source_domain(url) in BLOCKED_DOMAINS  # mutated\n",
         BLOCKED_TEST,
         B_SHARED,
     ),
@@ -1980,8 +1983,9 @@ MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "a search report without its verdict fields reads as clean",
         MASS_RUN,
-        '    if not isinstance(failed, int) or isinstance(failed, bool) or "stopped" not in payload:\n',
-        "    if False:  # mutated\n",
+        '    if not L.is_count(failed) or "stopped" not in payload:\n'
+        '        return BROKEN, "search.json carries no totals.failed or no stopped"\n',
+        '    if not L.is_count(failed) or "stopped" not in payload:\n        return None\n',
         SEARCH_TEST,
         S_INCOMPLETE,
     ),
@@ -14148,8 +14152,8 @@ SOURCE_URL_MUTATIONS: list[tuple[str, str, str, str, str, str]] = [
     (
         "source url: an invalid title reads as a page",
         _SU_WIKI,
-        '        if page is None or page.get("missing") or page.get("invalid"):\n',
-        '        if page is None or page.get("missing"):  # mutant\n',
+        '        if page.get("missing") or page.get("invalid"):\n',
+        '        if page.get("missing"):  # mutant\n',
         _SU_WIKI_TEST,
         "test_an_invalid_title_is_no_page",
     ),
@@ -15841,7 +15845,7 @@ MUTATIONS += SITELINK_MUTATIONS
 OPUS_HANDOFF = "scripts/remediation/opus_handoff.py"
 OPUS_HANDOFF_TEST = "tests/remediation/test_opus_handoff.py"
 OH_MODEL_STAGE = "scripts/remediation/phase3/model_stage.py"
-OH_LEDGER = "scripts/remediation/phase3/ledger.py"
+OH_LEDGER = PHASE3_LEDGER
 OH_RUN = "scripts/remediation/phase3/run.py"
 OH_MASS = "scripts/remediation/phase3/mass_run.py"
 OH_REVIEW_ALL = "output/remediation/tools/review_all.py"

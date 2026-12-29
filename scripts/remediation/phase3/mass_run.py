@@ -94,7 +94,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import math
 import os
 import subprocess
 import sys
@@ -379,30 +378,19 @@ class Spend:
                 raise LedgerDamage(
                     f"{path}:{number}: a ledger line inside the file does not parse"
                 ) from None
-            kind = row.get("kind")
-            if kind == L.LedgerKind.MODEL_CALL.value:
+            try:
+                kind = L.row_kind(row)
+                cost = row.get("cost_usd")
+                if cost is not None:
+                    spend.cost_usd = L.checked_usd(spend.cost_usd + L.checked_usd(cost))
+            except L.LedgerError as exc:
+                raise LedgerDamage(f"{path}:{number}: {exc}") from exc
+            if kind is L.LedgerKind.MODEL_CALL:
                 spend.calls += 1
-            elif kind == L.LedgerKind.FETCH.value:
+            else:
                 spend.fetch_lines += 1
                 if f"/{SE.SEARCH_FEATURE_PREFIX}" in str(row.get("label") or ""):
                     spend.searches += 1
-            cost = row.get("cost_usd")
-            if cost is not None:
-                if isinstance(cost, bool) or not isinstance(cost, (int, float)):
-                    raise LedgerDamage(
-                        f"{path}:{number}: cost_usd is {type(cost).__name__}, which is not a cost"
-                    )
-                try:
-                    value = float(cost)
-                except OverflowError:
-                    raise LedgerDamage(
-                        f"{path}:{number}: cost_usd is an integer too large to be a cost"
-                    ) from None
-                if not math.isfinite(value) or value < 0:
-                    raise LedgerDamage(
-                        f"{path}:{number}: cost_usd is {cost!r}, which is not a cost"
-                    )
-                spend.cost_usd += value
         return spend
 
     def to_dict(self) -> dict[str, Any]:
@@ -423,6 +411,10 @@ class Budget:
     max_usd: float | None = None
     #: MiniMax search requests this run may make (the search lane's `--max-searches`).
     max_searches: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.max_usd is not None:
+            L.checked_usd(self.max_usd, "--max-usd")
 
     def stop_reason(self, spend: Spend, baseline: Spend | None = None) -> str | None:
         """The ceiling is for **this run**, counted from the ledger as it was when the run started.
@@ -471,6 +463,14 @@ def package_digest(root: Path = PACKAGE) -> str:
     return digest.hexdigest()
 
 
+def _batch_object(path: Path) -> dict[str, Any]:
+    """Every stage writes one JSON object. A cut UTF-8 character also breaks the report."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise InputError("expected a JSON object")
+    return data
+
+
 def search_state(root: Path) -> tuple[str, str] | None:
     """What a search batch's `search.json` says against "done", or `None` when it says nothing.
 
@@ -483,12 +483,12 @@ def search_state(root: Path) -> tuple[str, str] | None:
     if not path.exists():
         return None
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        payload = _batch_object(path)
+    except (OSError, ValueError) as exc:
         return BROKEN, f"search.json does not parse: {exc}"
-    totals = payload.get("totals") if isinstance(payload, dict) else None
+    totals = payload.get("totals")
     failed = totals.get("failed") if isinstance(totals, dict) else None
-    if not isinstance(failed, int) or isinstance(failed, bool) or "stopped" not in payload:
+    if not L.is_count(failed) or "stopped" not in payload:
         return BROKEN, "search.json carries no totals.failed or no stopped"
     if payload["stopped"] is not None or failed:
         return PARTIAL, f"search incomplete: {failed} failed, stopped={payload['stopped']!r}"
@@ -509,10 +509,10 @@ def hit_state(root: Path) -> tuple[str, str] | None:
     if not path.exists():
         return PARTIAL, f"no {MS.HIT_REPORT_NAME} (verify-hits has not run)"
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        payload = _batch_object(path)
+    except (OSError, ValueError) as exc:
         return BROKEN, f"{MS.HIT_REPORT_NAME} does not parse: {exc}"
-    if not isinstance(payload, dict) or not isinstance(payload.get("sites"), list):
+    if not isinstance(payload.get("sites"), list):
         return BROKEN, f"{MS.HIT_REPORT_NAME} carries no sites list"
     return None
 
@@ -530,7 +530,7 @@ def search_quota(run_dir: Path, batch_id: str) -> list[dict[str, Any]] | None:
 
 
 def batch_state(run_dir: Path, batch_id: str) -> tuple[str, str]:
-    """`(state, reason)`: `done` only when the artefacts parse and every written answer is on disk.
+    """`(state, reason)`: `done` only when the artefacts parse and every answer is on disk.
 
     A search batch is done only once its hit pages are verified, too (`hit_state`); until then the
     state is the hit report's, and `StageRunner.stages_for` resumes it at `verify-hits` alone.
@@ -560,21 +560,22 @@ def judged_state(root: Path) -> tuple[str, str]:
     if search is not None:
         return search
     model: dict[str, Any] = {}
-    for name in ("fetch.json", "model.json"):
+    for name in ("input.json", "fetch.json", "model.json"):
         path = root / name
         if not path.exists():
             return PARTIAL, f"no {name}"
         try:
-            payload = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+            payload = _batch_object(path)
+        except (OSError, ValueError) as exc:
             # A truncated artefact is not evidence: the batch is redone, and a re-run is cheap
             # because fetch and judge both skip what is already on disk.
             return BROKEN, f"{name} does not parse: {exc}"
         if name == "model.json":
             model = payload
-    calls = model.get("totals", {}).get("calls")
+    totals = model.get("totals")
+    calls = totals.get("calls") if isinstance(totals, dict) else None
     judgements = model.get("judgements")
-    if not isinstance(calls, int) or not isinstance(judgements, list):
+    if not L.is_count(calls) or not isinstance(judgements, list):
         return BROKEN, "model.json carries no totals.calls or no judgements"
     # A named failure (`model_stage.FailedCall`) is a call the runner bought and could not read an
     # answer out of. It is settled - the call happened - but only *in its recorded shape*:
@@ -589,13 +590,26 @@ def judged_state(root: Path) -> tuple[str, str]:
             f"model.json claims {calls} calls but carries {len(judgements)} judgements"
             + (f" and {len(named)} named failures" if named else "")
         )
-    answers = root / "answers"
+    answers = F.EvidenceStore(root / "answers")
     for row in judgements:
-        if not row.get("wrote"):
-            continue
-        slug = F.EvidenceStore.slug(str(row["site_id"]), str(row["field"]))
-        if not (answers / f"{slug}.txt").exists():
-            return BROKEN, f"answer missing for {row['site_id']}/{row['field']}"
+        # A reused answer (wrote=False) must still exist. Only named failures have no file.
+        if (
+            not isinstance(row, dict)
+            or not isinstance(row.get("wrote"), bool)
+            or "field" not in row
+        ):
+            return BROKEN, "model.json carries a judgement without a write flag or field"
+        site_id = row.get("site_id")
+        feature = model.get("stage") if row["field"] is None else row["field"]
+        if (
+            not isinstance(site_id, str)
+            or not site_id
+            or not isinstance(feature, str)
+            or not feature
+        ):
+            return BROKEN, "model.json carries a judgement without a site or answer key"
+        if not answers.path_for(site_id, feature).is_file():
+            return BROKEN, f"answer missing for {site_id}/{feature}"
     if named:
         # Done, and honest about the holes: the batch is never re-run for them (a re-run re-buys
         # every call of a discover batch and would only hit the recorded bytes as a conflict).
@@ -627,8 +641,8 @@ class Progress:
     spend: dict[str, Any] = field(default_factory=dict)
     stopped: str | None = None
     #: A search batch's MiniMax quota readings keyed by batch id: `search.json`'s own `quota` list,
-    #: one `{before, after, requests}` entry per run of the stage that probed. `weekly_remains_tokens`
-    #: across them is the plan's cost signal, an upper bound when Lyra or Theo spend in parallel.
+    #: one `{before, after, requests}` entry per run of the stage that probed. Percentages cover
+    #: all clients. Even in old entries named `*_remains_tokens`, the countdown is in milliseconds.
     quota: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:

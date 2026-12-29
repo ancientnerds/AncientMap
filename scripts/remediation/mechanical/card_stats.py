@@ -408,9 +408,11 @@ def _generator() -> tuple[Callable[..., dict], Callable[..., tuple[int, int, boo
 
 
 def check_boundaries(empire_order: Sequence[str]) -> None:
-    """The tagger reads `public/data/historical` relative to the working directory and quietly
-    tags nothing when it is not there (`tagger._load_all_empires`). Refuse instead - and refuse
-    an empire production does not list, whose place in the order would be a guess."""
+    """Require the repository's boundary directory and production's empire order.
+
+    The tagger reads `public/data/historical` relative to the working directory and raises
+    on missing boundaries. An unlisted empire has no known place in production's order.
+    """
     from pipeline.historical_boundaries import tagger
 
     here = (Path.cwd() / tagger.HISTORICAL_DIR).resolve()

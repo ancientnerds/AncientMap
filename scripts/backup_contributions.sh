@@ -1,5 +1,6 @@
 #!/bin/bash
 # Daily backup of contributions.json - runs via cron at 3 AM
+set -euo pipefail
 
 BACKUP_DIR="/var/www/ancientnerds/backups/contributions"
 DATA_DIR="/var/www/ancientnerds.com/data"
