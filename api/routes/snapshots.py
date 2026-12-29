@@ -3,7 +3,6 @@
 import json
 import re
 import time
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
@@ -13,15 +12,12 @@ from sqlalchemy.orm import Session
 
 from api.cache import cache_delete_pattern
 from api.services.jwt_auth import require_founder
+from api.services.snapshots import CURATED_SOURCES, SNAPSHOTS_DIR
 from pipeline.database import DiscordUser, get_db
 
 router = APIRouter()
 
-SNAPSHOTS_DIR = Path("public/data/snapshots")
 MANIFEST_PATH = SNAPSHOTS_DIR / "manifest.json"
-
-# Valid source IDs for pinning
-VALID_SOURCES = {"ancient_nerds", "lyra", "ancient_nerds_community"}
 
 # Compact key → display name for diff comparison
 FIELD_MAP = {
@@ -66,42 +62,56 @@ def clear_pins_cache():
     _pins_cache_ts = 0
 
 
+def _read_manifest() -> dict | None:
+    """Only absence before the first export means there is no history."""
+    try:
+        with MANIFEST_PATH.open(encoding="utf-8") as f:
+            manifest = json.load(f)
+    except FileNotFoundError:
+        return None
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("snapshots"), list):
+        raise ValueError("Invalid snapshot manifest: expected a snapshots array")
+    return manifest
+
+
 @router.get("/")
 async def get_snapshots():
     """Return the snapshot manifest listing all available dated versions."""
-    try:
-        if not MANIFEST_PATH.exists():
-            return {"snapshots": []}
-        with open(MANIFEST_PATH, encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
-        return {"snapshots": []}
+    manifest = _read_manifest()
+    return {"snapshots": []} if manifest is None else manifest
+
+
+def _check_date(date: str) -> None:
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}(_\d{6})?", date):
+        raise HTTPException(status_code=400, detail="Invalid date format")
 
 
 def _resolve_date(date_key: str) -> str:
     """Resolve 'latest' to the most recent snapshot date, or validate the key."""
     if date_key == "latest":
-        if not MANIFEST_PATH.exists():
+        manifest = _read_manifest()
+        if manifest is None:
             raise HTTPException(status_code=400, detail="No snapshot manifest found")
-        with open(MANIFEST_PATH, encoding="utf-8") as f:
-            manifest = json.load(f)
-        entries = manifest.get("snapshots", [])
+        entries = manifest["snapshots"]
         if not entries:
             raise HTTPException(status_code=400, detail="No snapshots available")
-        return entries[0]["date"]
-    if not re.match(r"^\d{4}-\d{2}-\d{2}(_\d{6})?$", date_key):
-        raise HTTPException(status_code=400, detail=f"Invalid date format: {date_key}")
+        date_key = entries[0]["date"]
+    _check_date(date_key)
     return date_key
 
 
-def _load_snapshot(date: str) -> list[dict]:
-    """Load a snapshot's sites array from disk."""
+def load_snapshot(date: str) -> dict:
+    """Read the same dated file for a pin, a diff and a direct download."""
+    _check_date(date)
     path = SNAPSHOTS_DIR / f"{date}.json"
-    if not path.exists():
-        raise HTTPException(status_code=404, detail=f"Snapshot not found: {date}")
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
-    return data.get("sites", [])
+    try:
+        with path.open(encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail=f"Snapshot not found: {date}") from None
+    if not isinstance(data, dict) or not isinstance(data.get("sites"), list):
+        raise ValueError(f"Invalid snapshot {date}: expected a sites array")
+    return data
 
 
 _diff_cache: dict[tuple[str, str], dict] = {}
@@ -112,8 +122,8 @@ def _compute_diff(from_date: str, to_date: str) -> dict:
     cache_key = (from_date, to_date)
     if cache_key in _diff_cache:
         return _diff_cache[cache_key]
-    from_sites = _load_snapshot(from_date)
-    to_sites = _load_snapshot(to_date)
+    from_sites = load_snapshot(from_date)["sites"]
+    to_sites = load_snapshot(to_date)["sites"]
 
     from_map = {s["id"]: s for s in from_sites}
     to_map = {s["id"]: s for s in to_sites}
@@ -223,16 +233,14 @@ async def set_pin(
     """Pin or unpin a source to a specific snapshot version (founders only)."""
     edited_by = user.username
 
-    if source_id not in VALID_SOURCES:
+    if source_id not in CURATED_SOURCES:
         raise HTTPException(status_code=400, detail=f"Unknown source: {source_id}")
 
     snap_date = body.snapshot_date
 
-    # If pinning, validate the snapshot file exists
+    # A missing or unreadable snapshot must never replace a working pin.
     if snap_date is not None:
-        path = SNAPSHOTS_DIR / f"{snap_date}.json"
-        if not path.exists():
-            raise HTTPException(status_code=404, detail=f"Snapshot not found: {snap_date}")
+        load_snapshot(snap_date)
 
     # Upsert
     if snap_date is None:
@@ -265,10 +273,4 @@ async def set_pin(
 @router.get("/{date}.json")
 async def get_snapshot_data(date: str):
     """Return a specific dated snapshot's site data."""
-    if not re.match(r"^\d{4}-\d{2}-\d{2}(_\d{6})?$", date):
-        raise HTTPException(status_code=400, detail="Invalid date format")
-    path = SNAPSHOTS_DIR / f"{date}.json"
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="Snapshot not found")
-    with open(path, encoding="utf-8") as f:
-        return JSONResponse(json.load(f))
+    return JSONResponse(load_snapshot(date))

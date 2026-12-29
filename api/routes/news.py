@@ -5,10 +5,9 @@ Serves Lyra pipeline news items, channels, articles, and stats.
 """
 
 import hmac
-import logging
+import json
 import os
 import re
-from collections import deque
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -32,8 +31,8 @@ from pipeline.utils.country_lookup import country_name_variants, normalize_count
 from pipeline.utils.text import PERIOD_BUCKETS, categorize_period
 
 LYRA_LOG_PATH = Path("/app/logs/ancient_nerds_lyra.log")
+_LYRA_HEARTBEAT_MAX_AGE = 2 * 60 * 60
 
-logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -189,6 +188,59 @@ class NewsFiltersResponse(BaseModel):
 # =============================================================================
 
 
+def youtube_urls(video_id: str, seconds: int | None) -> tuple[str, str | None]:
+    """The video URL and its optional timestamped link, including the first second."""
+    url = f"https://www.youtube.com/watch?v={video_id}"
+    return url, f"{url}&t={seconds}s" if seconds is not None else None
+
+
+def _story_response(item: NewsItem, *, citation: bool = False) -> NewsItemResponse:
+    """A journal card carries the story fields without the verification metadata."""
+    video = item.video
+    channel = video.channel
+    site = item.site
+    youtube_url, youtube_deep_url = youtube_urls(video.id, item.timestamp_seconds)
+
+    return NewsItemResponse(
+        id=item.id,
+        headline=item.headline,
+        summary=item.summary,
+        post_text=item.post_text,
+        facts=item.facts,
+        timestamp_range=item.timestamp_range,
+        timestamp_seconds=item.timestamp_seconds,
+        screenshot_url=item.screenshot_url,
+        youtube_url=youtube_url,
+        youtube_deep_url=youtube_deep_url,
+        video=NewsVideoInfo(
+            id=video.id,
+            title=video.title,
+            channel_name=channel.name if channel else "Unknown",
+            channel_id=video.channel_id,
+            published_at=video.published_at.isoformat() if video.published_at else "",
+            thumbnail_url=video.thumbnail_url,
+            duration_minutes=video.duration_minutes,
+        ),
+        created_at=item.created_at.isoformat() if item.created_at else "",
+        site_id=str(site.id) if site else None,
+        site_name=site.name if site else None,
+        site_lat=site.lat if site else None,
+        site_lon=site.lon if site else None,
+        site_type=site.site_type if site else None,
+        site_period_name=site.period_name if site else None,
+        site_period_start=site.period_start if site else None,
+        site_country=site.country if site else None,
+        site_name_extracted=item.site_name_extracted if not site else None,
+        significance=item.significance,
+        news_category=item.news_category,
+        speculative_tag=item.speculative_tag,
+        # verified_at is a processing checkpoint. SKIP and REJECT also set it.
+        verified=not citation and item.radar_verified,
+        verified_at=item.verified_at.isoformat() if not citation and item.verified_at else None,
+        web_sources=None if citation else item.web_sources,
+    )
+
+
 @router.get("/feed", response_model=NewsFeedResponse)
 def get_news_feed(
     page: int = Query(1, ge=1),
@@ -207,7 +259,24 @@ def get_news_feed(
     db: Session = Depends(get_db),
 ):
     """Get paginated news feed items, newest first."""
-    cache_key = f"news:feed:{page}:{page_size}:{channel_id or 'all'}:{site_id or 'all'}:{category or 'all'}:{period or 'all'}:{country or 'all'}:{min_significance or 'all'}:{max_significance or 'all'}:{news_category or 'all'}:{speculative_tag or 'all'}:{sort or 'default'}:{include_speculative}"
+    # Keep a missing filter distinct from a literal "all" or a colon in a name.
+    cache_key = "news:feed:" + json.dumps(
+        [
+            page,
+            page_size,
+            channel_id,
+            site_id,
+            category,
+            period,
+            country,
+            min_significance,
+            max_significance,
+            news_category,
+            speculative_tag,
+            sort,
+            include_speculative,
+        ]
+    )
     cached = cache_get(cache_key)
     if cached:
         return cached
@@ -271,7 +340,7 @@ def get_news_feed(
         query = query.filter(NewsItem.news_category == news_category)
     elif not include_speculative:
         query = query.filter(
-            (NewsItem.news_category != "speculative") | (NewsItem.significance >= 3)
+            NewsItem.news_category.is_distinct_from("speculative") | (NewsItem.significance >= 3)
         )
 
     total_count = query.count()
@@ -296,58 +365,7 @@ def get_news_feed(
 
     items = query.offset(offset).limit(page_size).all()
 
-    result_items = []
-    for item in items:
-        video = item.video
-        channel = video.channel if video else None
-        site = item.site
-
-        youtube_url = f"https://www.youtube.com/watch?v={video.id}" if video else None
-        youtube_deep_url = None
-        if video and item.timestamp_seconds:
-            youtube_deep_url = (
-                f"https://www.youtube.com/watch?v={video.id}&t={item.timestamp_seconds}s"
-            )
-
-        result_items.append(
-            NewsItemResponse(
-                id=item.id,
-                headline=item.headline,
-                summary=item.summary,
-                post_text=item.post_text,
-                facts=item.facts,
-                timestamp_range=item.timestamp_range,
-                timestamp_seconds=item.timestamp_seconds,
-                screenshot_url=item.screenshot_url,
-                youtube_url=youtube_url,
-                youtube_deep_url=youtube_deep_url,
-                video=NewsVideoInfo(
-                    id=video.id,
-                    title=video.title,
-                    channel_name=channel.name if channel else "Unknown",
-                    channel_id=video.channel_id,
-                    published_at=video.published_at.isoformat() if video.published_at else "",
-                    thumbnail_url=video.thumbnail_url,
-                    duration_minutes=video.duration_minutes,
-                ),
-                created_at=item.created_at.isoformat() if item.created_at else "",
-                site_id=str(site.id) if site else None,
-                site_name=site.name if site else None,
-                site_lat=site.lat if site else None,
-                site_lon=site.lon if site else None,
-                site_type=site.site_type if site else None,
-                site_period_name=site.period_name if site else None,
-                site_period_start=site.period_start if site else None,
-                site_country=site.country if site else None,
-                site_name_extracted=item.site_name_extracted if not site else None,
-                significance=item.significance,
-                news_category=item.news_category,
-                speculative_tag=item.speculative_tag,
-                verified=item.verified_at is not None,
-                verified_at=item.verified_at.isoformat() if item.verified_at else None,
-                web_sources=item.web_sources,
-            )
-        )
+    result_items = [_story_response(item) for item in items]
 
     response = NewsFeedResponse(
         items=result_items,
@@ -369,58 +387,13 @@ def get_news_item(item_id: int, db: Session = Depends(get_db)):
             joinedload(NewsItem.video).joinedload(NewsVideo.channel),
             joinedload(NewsItem.site),
         )
-        .filter(NewsItem.id == item_id)
+        .filter(NewsItem.id == item_id, *public_story_criteria())
         .first()
     )
     if not item:
         raise HTTPException(status_code=404, detail="News item not found")
 
-    video = item.video
-    channel = video.channel if video else None
-    site = item.site
-
-    youtube_url = f"https://www.youtube.com/watch?v={video.id}" if video else None
-    youtube_deep_url = None
-    if video and item.timestamp_seconds:
-        youtube_deep_url = f"https://www.youtube.com/watch?v={video.id}&t={item.timestamp_seconds}s"
-
-    return NewsItemResponse(
-        id=item.id,
-        headline=item.headline,
-        summary=item.summary,
-        post_text=item.post_text,
-        facts=item.facts,
-        timestamp_range=item.timestamp_range,
-        timestamp_seconds=item.timestamp_seconds,
-        screenshot_url=item.screenshot_url,
-        youtube_url=youtube_url,
-        youtube_deep_url=youtube_deep_url,
-        video=NewsVideoInfo(
-            id=video.id,
-            title=video.title,
-            channel_name=channel.name if channel else "Unknown",
-            channel_id=video.channel_id,
-            published_at=video.published_at.isoformat() if video.published_at else "",
-            thumbnail_url=video.thumbnail_url,
-            duration_minutes=video.duration_minutes,
-        ),
-        created_at=item.created_at.isoformat() if item.created_at else "",
-        site_id=str(site.id) if site else None,
-        site_name=site.name if site else None,
-        site_lat=site.lat if site else None,
-        site_lon=site.lon if site else None,
-        site_type=site.site_type if site else None,
-        site_period_name=site.period_name if site else None,
-        site_period_start=site.period_start if site else None,
-        site_country=site.country if site else None,
-        site_name_extracted=item.site_name_extracted if not site else None,
-        significance=item.significance,
-        news_category=item.news_category,
-        speculative_tag=item.speculative_tag,
-        verified=item.verified_at is not None,
-        verified_at=item.verified_at.isoformat() if item.verified_at else None,
-        web_sources=item.web_sources,
-    )
+    return _story_response(item)
 
 
 @router.get("/filters", response_model=NewsFiltersResponse)
@@ -435,7 +408,7 @@ def get_news_filters(db: Session = Depends(get_db)):
     channel_ids_q = (
         db.query(NewsVideo.channel_id)
         .join(NewsItem, NewsItem.video_id == NewsVideo.id)
-        .filter(NewsItem.post_text.isnot(None))
+        .filter(*public_story_criteria())
         .distinct()
     )
     channel_ids = [row[0] for row in channel_ids_q.all()]
@@ -451,7 +424,7 @@ def get_news_filters(db: Session = Depends(get_db)):
     site_rows = (
         db.query(UnifiedSite.id, UnifiedSite.name)
         .join(NewsItem, NewsItem.site_id == UnifiedSite.id)
-        .filter(NewsItem.post_text.isnot(None))
+        .filter(*public_story_criteria())
         .distinct()
         .order_by(UnifiedSite.name)
         .all()
@@ -462,7 +435,7 @@ def get_news_filters(db: Session = Depends(get_db)):
     cat_rows = (
         db.query(UnifiedSite.site_type)
         .join(NewsItem, NewsItem.site_id == UnifiedSite.id)
-        .filter(NewsItem.post_text.isnot(None), UnifiedSite.site_type.isnot(None))
+        .filter(*public_story_criteria(), UnifiedSite.site_type.isnot(None))
         .distinct()
         .all()
     )
@@ -472,7 +445,7 @@ def get_news_filters(db: Session = Depends(get_db)):
     period_rows = (
         db.query(UnifiedSite.period_start)
         .join(NewsItem, NewsItem.site_id == UnifiedSite.id)
-        .filter(NewsItem.post_text.isnot(None), UnifiedSite.period_start.isnot(None))
+        .filter(*public_story_criteria(), UnifiedSite.period_start.isnot(None))
         .distinct()
         .all()
     )
@@ -485,7 +458,7 @@ def get_news_filters(db: Session = Depends(get_db)):
     country_rows = (
         db.query(UnifiedSite.country)
         .join(NewsItem, NewsItem.site_id == UnifiedSite.id)
-        .filter(NewsItem.post_text.isnot(None), UnifiedSite.country.isnot(None))
+        .filter(*public_story_criteria(), UnifiedSite.country.isnot(None))
         .distinct()
         .all()
     )
@@ -500,7 +473,7 @@ def get_news_filters(db: Session = Depends(get_db)):
     # News categories: distinct news_category values from news items
     news_cat_rows = (
         db.query(NewsItem.news_category)
-        .filter(NewsItem.post_text.isnot(None), NewsItem.news_category.isnot(None))
+        .filter(*public_story_criteria(), NewsItem.news_category.isnot(None))
         .distinct()
         .all()
     )
@@ -510,7 +483,7 @@ def get_news_filters(db: Session = Depends(get_db)):
     spec_tag_rows = (
         db.query(NewsItem.speculative_tag)
         .filter(
-            NewsItem.post_text.isnot(None),
+            *public_story_criteria(),
             NewsItem.news_category == "speculative",
             NewsItem.speculative_tag.isnot(None),
         )
@@ -653,69 +626,23 @@ def article_citations(article_id: int, db: Session = Depends(get_db)):
 
     # Build lookup: (video_id, timestamp_seconds) → NewsItem
     by_vid_ts: dict[tuple[str, int | None], NewsItem] = {}
-    by_vid: dict[str, list[NewsItem]] = {}
+    by_vid: dict[str, list[tuple[int, NewsItem]]] = {}
     for item in items:
         by_vid_ts[(item.video_id, item.timestamp_seconds)] = item
-        by_vid.setdefault(item.video_id, []).append(item)
+        if item.timestamp_seconds is not None:
+            by_vid.setdefault(item.video_id, []).append((item.timestamp_seconds, item))
 
     # Match each citation to a NewsItem
     result: dict[str, NewsItemResponse] = {}
     for cit_num, video_id, ts in parsed:
         matched = by_vid_ts.get((video_id, ts))
-        if not matched and video_id in by_vid and ts is not None:
-            # Fallback: closest timestamp within 60s window (avoid wrong matches
-            # when multiple news items come from the same long video)
-            candidates = by_vid[video_id]
-            candidates.sort(key=lambda i: abs((i.timestamp_seconds or 0) - ts))
-            if abs((candidates[0].timestamp_seconds or 0) - ts) <= 60:
-                matched = candidates[0]
-        if not matched:
-            continue
-
-        video = matched.video
-        channel = video.channel if video else None
-        site = matched.site
-        youtube_url = f"https://www.youtube.com/watch?v={video.id}" if video else None
-        youtube_deep_url = None
-        if video and matched.timestamp_seconds:
-            youtube_deep_url = (
-                f"https://www.youtube.com/watch?v={video.id}&t={matched.timestamp_seconds}s"
-            )
-
-        result[str(cit_num)] = NewsItemResponse(
-            id=matched.id,
-            headline=matched.headline,
-            summary=matched.summary,
-            post_text=matched.post_text,
-            facts=matched.facts,
-            timestamp_range=matched.timestamp_range,
-            timestamp_seconds=matched.timestamp_seconds,
-            screenshot_url=matched.screenshot_url,
-            youtube_url=youtube_url,
-            youtube_deep_url=youtube_deep_url,
-            video=NewsVideoInfo(
-                id=video.id,
-                title=video.title,
-                channel_name=channel.name if channel else "Unknown",
-                channel_id=video.channel_id,
-                published_at=video.published_at.isoformat() if video.published_at else "",
-                thumbnail_url=video.thumbnail_url,
-                duration_minutes=video.duration_minutes,
-            ),
-            created_at=matched.created_at.isoformat() if matched.created_at else "",
-            site_id=str(site.id) if site else None,
-            site_name=site.name if site else None,
-            site_lat=site.lat if site else None,
-            site_lon=site.lon if site else None,
-            site_type=site.site_type if site else None,
-            site_period_name=site.period_name if site else None,
-            site_period_start=site.period_start if site else None,
-            site_country=site.country if site else None,
-            site_name_extracted=matched.site_name_extracted if not site else None,
-            significance=matched.significance,
-            news_category=matched.news_category,
-            speculative_tag=matched.speculative_tag,
-        )
+        if matched is None and ts is not None and video_id in by_vid:
+            # Only timed stories can be within a minute of a timed citation.
+            closest_ts, closest = min(by_vid[video_id], key=lambda pair: abs(pair[0] - ts))
+            if abs(closest_ts - ts) <= 60:
+                matched = closest
+        if matched is not None:
+            result[str(cit_num)] = _story_response(matched, citation=True)
 
     # Serialize Pydantic models — json.dumps in cache_set can't handle them raw
     cache_set(cache_key, {k: v.model_dump() for k, v in result.items()}, ttl=3600)  # 1 hour cache
@@ -803,16 +730,9 @@ def get_lyra_status(db: Session = Depends(get_db)):
     if cached:
         return cached
 
-    try:
-        row = db.execute(
-            text(
-                "SELECT last_heartbeat, status, last_error FROM pipeline_heartbeats WHERE pipeline_name = 'lyra'"
-            )
-        ).fetchone()
-    except Exception as exc:
-        db.rollback()
-        logger.warning(f"Lyra heartbeat query failed: {exc}")
-        row = None
+    row = db.execute(
+        text("SELECT last_heartbeat, status FROM pipeline_heartbeats WHERE pipeline_name = 'lyra'")
+    ).fetchone()
 
     if not row:
         result = LyraStatusResponse(status="offline", last_heartbeat=None, last_cycle_ok=False)
@@ -821,7 +741,7 @@ def get_lyra_status(db: Session = Depends(get_db)):
         cycle_status = row[1]
         age_seconds = (datetime.now(UTC) - last_hb).total_seconds()
         # Online if heartbeat within 2 hours (pipeline runs hourly)
-        is_online = age_seconds < 7200
+        is_online = age_seconds < _LYRA_HEARTBEAT_MAX_AGE
         result = LyraStatusResponse(
             status="online" if is_online else "offline",
             last_heartbeat=last_hb.isoformat(),
@@ -866,17 +786,12 @@ def get_pipeline_status(
         else:  # radar
             step_keys = {"identify"}
 
-    try:
-        row = db.execute(
-            text(
-                "SELECT last_heartbeat, status, last_error, step_data FROM pipeline_heartbeats WHERE pipeline_name = :name"
-            ),
-            {"name": pipeline_name},
-        ).fetchone()
-    except Exception as exc:
-        db.rollback()
-        logger.warning(f"Pipeline status query failed: {exc}")
-        row = None
+    row = db.execute(
+        text(
+            "SELECT last_heartbeat, status, last_error, step_data FROM pipeline_heartbeats WHERE pipeline_name = :name"
+        ),
+        {"name": pipeline_name},
+    ).fetchone()
 
     if not row:
         result = PipelineStatusResponse(
@@ -891,50 +806,33 @@ def get_pipeline_status(
         last_hb = row[0]
         cycle_status = row[1]
         cycle_error = row[2]
-        raw_step_data = row[3] or {}
+        # A cycle that failed before the first step can legitimately have no data.
+        raw_step_data = row[3] if row[3] is not None else {}
+        if not isinstance(raw_step_data, dict):
+            raise ValueError("Expected a mapping of pipeline steps")
+        total_elapsed = raw_step_data.get("_total_elapsed")
+        steps = {
+            key: PipelineStepData.model_validate(value)
+            for key, value in raw_step_data.items()
+            if not key.startswith("_") and (step_keys is None or key in step_keys)
+        }
 
         age_seconds = (datetime.now(UTC) - last_hb).total_seconds()
         # Online if heartbeat within 2 hours (news pipeline runs hourly)
         # Article pipeline runs weekly, so use 8 days
-        max_age = 691200 if pipeline == "article" else 7200
+        max_age = 691200 if pipeline == "article" else _LYRA_HEARTBEAT_MAX_AGE
 
-        # A journal run writes a step as "run" when it starts it and never
-        # rewrites it when it ends, so a leftover "run" means the process died
-        # mid-step — the row's own status stays "ok", because
-        # _write_article_heartbeat hardcodes it. That is what the 2026-10-05 run
-        # looked like for ten hours after a deploy killed it mid-cluster. The
-        # news pipeline is not checked: it legitimately holds one "run" step for
-        # the whole cycle it is in.
+        # A live journal step and one interrupted by a deploy have the same
+        # heartbeat until the next step or final write. Treat either as unfinished
+        # so a killed run cannot look healthy (2026-10-05). News and Radar keep
+        # their separate heartbeat rule.
         unfinished = (
-            sorted(
-                k
-                for k, v in raw_step_data.items()
-                if isinstance(v, dict) and v.get("status") == "run"
-            )
+            sorted(k for k, step in steps.items() if step.status == "run")
             if pipeline == "article"
             else []
         )
         stalled = bool(unfinished)
         is_online = age_seconds < max_age and not stalled
-
-        # Filter steps and extract total_elapsed
-        total_elapsed = (
-            raw_step_data.get("_total_elapsed") if isinstance(raw_step_data, dict) else None
-        )
-        steps = {}
-        if isinstance(raw_step_data, dict):
-            for k, v in raw_step_data.items():
-                if k.startswith("_"):
-                    continue
-                if step_keys is not None and k not in step_keys:
-                    continue
-                if isinstance(v, dict):
-                    steps[k] = PipelineStepData(
-                        count=v.get("count", 0),
-                        elapsed=v.get("elapsed", 0),
-                        status=v.get("status", "done"),
-                        error=v.get("error"),
-                    )
 
         last_error = cycle_error
         if stalled and not last_error:

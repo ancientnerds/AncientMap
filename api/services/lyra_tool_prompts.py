@@ -52,7 +52,7 @@ INSTRUCTION: Seshat historical polity data. Create an «eN» marker:
 INSTRUCTION: Semantic search results. The collection searched determines what markers to create:
 - collection="sites" -> create «sN» with marker, name, id (UUID) from each result
 - collection="news" -> create «vN» with marker, channel, video_id, timestamp_seconds
-- collection="transcripts" -> create «vN» for video references with timestamps
+- collection="transcripts" -> create «vN» with channel, video_id and timestamp_seconds=start_seconds. Attribute each passage to its channel and video title.
 - collection="articles" -> cite in text, no special marker needed unless an article references a specific site
 - collection="empires" -> create «eN» with marker, name, polity_id
 ALWAYS check which collection was searched and create the appropriate marker type.
@@ -75,14 +75,6 @@ INSTRUCTION: Wikipedia/Wikimedia images for a site. For each image you want to s
 - Create «iN» marker and matching images[] entry
 - Map: marker="iN", title=result.title, original_url=result.original_url, author=result.author, license=result.license
 - Include attribution (author + license) for each image.
-""",
-    "search_transcripts": """
-INSTRUCTION: Video transcript excerpts with timestamps. For each transcript passage you cite:
-- Create «vN» with the video_id and timestamp from the result
-- Map: marker="vN", channel=result channel, video_id=result video_id, timestamp_seconds=start_seconds
-- Quote relevant text from the passage in your response
-- Do NOT create «lN» links for the same video — the «vN» marker already embeds the video.
-- Quote directly where relevant. Attribute each claim to its source (channel name + video title).
 """,
     "search_articles": """
 INSTRUCTION: Weekly digest article passages. For each article passage:

@@ -163,10 +163,16 @@ async def lifespan(app: FastAPI):
                 from sqlalchemy import text as sql_text
 
                 migrated = 0
-                for c in contributions:
-                    cid = c.get("id")
-                    if not cid:
+                for position, c in enumerate(contributions, start=1):
+                    missing = [k for k in ("id", "name", "lat", "lon") if c.get(k) in (None, "")]
+                    if missing:
+                        logger.warning(
+                            "[STARTUP] Skipping JSON contribution %d with missing %s",
+                            position,
+                            ", ".join(missing),
+                        )
                         continue
+                    cid = c["id"]
                     # Skip if already in DB
                     exists = session.execute(
                         sql_text("SELECT 1 FROM unified_sites WHERE id = :id"),
@@ -187,9 +193,9 @@ async def lifespan(app: FastAPI):
                     """),
                         {
                             "id": cid,
-                            "name": c.get("name", "Unknown"),
-                            "lat": c.get("lat") or 0,
-                            "lon": c.get("lon") or 0,
+                            "name": c["name"],
+                            "lat": c["lat"],
+                            "lon": c["lon"],
                             "site_type": c.get("site_type"),
                             "country": c.get("country"),
                             "description": c.get("description"),

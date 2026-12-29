@@ -19,10 +19,9 @@ markdown out of the original source, and keep the byte sequence intact.
 Snapshot invariant: ``"".join(b["content"] for b in blocks) == original_body``
 (modulo the trailing newline normalization performed when segments are emitted).
 
-Block identity is a hybrid of ``content_hash = sha1(normalized_content)[:10]``
-(survives reorders) and ``position = {segment_idx, block_idx}`` (fallback when
-the hash changes). The server rewrites the hash on its own edits so decisions
-carry forward; any other content change cleanly resets that block to pending.
+Block IDs use the content hash plus an occurrence suffix for identical blocks.
+The server uses the position to locate a block immediately after its own edit
+and stores the updated ID. Other content changes reset the block to pending.
 """
 
 from __future__ import annotations
@@ -35,6 +34,12 @@ from typing import Any
 from markdown_it import MarkdownIt
 
 from pipeline.lyra.theo_image_captions import clean_gallery_alt as _clean_alt
+
+# A rejected hero is an explicit JSON null. Only a missing snapshot (SQL NULL)
+# allows a legacy card to use the original image. Extract "src" after this choice.
+PUBLISHED_HERO_SQL = (
+    "COALESCE(r.result_json::jsonb->'published_hero_image', r.result_json::jsonb->'hero_image')"
+)
 
 # Mirror of the frontend regex in `ancient-nerds-map/src/components/theo/galleryParser.ts`.
 # Keep these two in sync.
@@ -467,6 +472,11 @@ def upsert_decision(
     return current
 
 
+def _decisions_by_id(approvals: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Review and publication must match the same unique block, including duplicates."""
+    return {d["block_id"]: d for d in approvals.get("decisions") or [] if d.get("block_id")}
+
+
 def compute_published_paper(
     report: str,
     hero_image: dict[str, Any] | None,
@@ -490,12 +500,7 @@ def compute_published_paper(
     `pending_block_ids` is the publish gate: the publish endpoint 409s when
     this list is non-empty.
     """
-    approvals = section_approvals or {}
-    decisions_by_id: dict[str, dict[str, Any]] = {}
-    for d in approvals.get("decisions") or []:
-        bid = d.get("block_id")
-        if bid:
-            decisions_by_id[bid] = d
+    decisions_by_id = _decisions_by_id(section_approvals or {})
 
     blocks = split_paper_into_blocks(report)
 
@@ -572,33 +577,18 @@ def build_block_list_response(
 ) -> dict[str, Any]:
     """Assemble the `GET /theo/research/{id}/blocks` response payload.
 
-    Merges the canonical block list with any stored decisions, matching first
-    by `content_hash` and falling back to `position`.
+    Merge decisions by the same block IDs the publish gate uses.
     """
     approvals = section_approvals or {}
     version = int(approvals.get("version") or 0)
-    decisions = approvals.get("decisions") or []
-
-    by_hash: dict[str, dict[str, Any]] = {}
-    by_position: dict[tuple[int, int], dict[str, Any]] = {}
-    for d in decisions:
-        h = d.get("content_hash")
-        if h:
-            by_hash[h] = d
-        pos = d.get("position") or {}
-        key = (int(pos.get("segment_idx", -1)), int(pos.get("block_idx", -1)))
-        if key != (-1, -1):
-            by_position[key] = d
+    decisions_by_id = _decisions_by_id(approvals)
 
     blocks: list[dict[str, Any]] = []
 
     # Hero image becomes block id "hero" if present. We don't merge it into
     # segments because it lives in `result_json.hero_image`, not the report body.
     if hero_image and hero_image.get("src"):
-        hero_decision = by_hash.get("hero") or next(
-            (d for d in decisions if d.get("block_id") == "hero"),
-            None,
-        )
+        hero_decision = decisions_by_id.get("hero")
         blocks.append(
             {
                 "block_id": "hero",
@@ -620,8 +610,7 @@ def build_block_list_response(
         )
 
     for b in split_paper_into_blocks(report):
-        pos_key = (b.position["segment_idx"], b.position["block_idx"])
-        decision = by_hash.get(b.content_hash) or by_position.get(pos_key)
+        decision = decisions_by_id.get(b.block_id)
         payload = b.to_dict()
         payload["state"] = (decision or {}).get("state", "pending")
         payload["decided_by"] = (decision or {}).get("decided_by")

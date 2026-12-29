@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from api.cache import cache_delete_pattern
 from api.services.jwt_auth import require_founder
-from pipeline.database import DiscordUser, get_db
+from pipeline.database import DiscordUser, affected_rows, get_db
 from pipeline.utils.public_sites import is_retired
 
 logger = logging.getLogger(__name__)
@@ -35,10 +35,12 @@ _SITE_NOT_RETIRED = (
     "NOT EXISTS (SELECT 1 FROM unified_sites us "
     "WHERE us.id = wiki_images.site_id AND " + is_retired("us") + ")"
 )
+_VISIBLE_IMAGE = "(is_excluded = false OR is_excluded IS NULL) AND " + _SITE_NOT_RETIRED
+_EXCLUDED_IMAGE = "This image is excluded for this site"
 
 _HERO_STATUS_SQL = text(
     "SELECT DISTINCT ON (site_id) site_id::text, original_url, commons_page_url, filename "
-    "FROM wiki_images WHERE is_hero = true AND " + _SITE_NOT_RETIRED + " "
+    "FROM wiki_images WHERE is_hero = true AND " + _VISIBLE_IMAGE + " "
     "ORDER BY site_id, created_at DESC"
 )
 
@@ -46,8 +48,7 @@ _SITE_IMAGES_SQL = text(
     "SELECT filename, original_url, commons_page_url, author, author_url, license, "
     "license_url, title, is_hero, is_lead, sort_order, source_type, width, height, site_id "
     "FROM wiki_images "
-    "WHERE site_id = :site_id AND (is_excluded = false OR is_excluded IS NULL) "
-    "AND " + _SITE_NOT_RETIRED + " "
+    "WHERE site_id = :site_id AND " + _VISIBLE_IMAGE + " "
     "ORDER BY is_hero DESC, is_lead DESC, sort_order"
 )
 
@@ -114,6 +115,17 @@ async def set_hero(
         if not site_row:
             raise HTTPException(status_code=404, detail="Site not found")
 
+        # Exclusions apply to both the gallery and the site's thumbnail. Check before
+        # fetching or replacing hero.webp, which is also served directly by nginx.
+        excluded = db.execute(
+            text(
+                "SELECT is_excluded FROM wiki_images WHERE site_id = :sid AND original_url = :orig"
+            ),
+            {"sid": site_id, "orig": body.image_url},
+        ).scalar()
+        if excluded:
+            raise HTTPException(status_code=409, detail=_EXCLUDED_IMAGE)
+
         # Load the image: local path or remote URL
         print(f"[set-hero] Loading image: {body.image_url}", flush=True)
         if body.image_url.startswith("/data/"):
@@ -145,67 +157,40 @@ async def set_hero(
         webp, final_width, final_height = render_hero_webp(image_bytes)
         print(f"[set-hero] Processed image: {final_width}x{final_height}", flush=True)
 
-        # Save to disk
-        site_id_short = site_id.replace("-", "")[:8]
-        site_dir = IMAGE_DIR / site_id_short
-        site_dir.mkdir(parents=True, exist_ok=True)
-        hero_path = site_dir / "hero.webp"
-
-        hero_path.write_bytes(webp)
-        print(f"[set-hero] Saved hero to {hero_path}", flush=True)
-        # The small copies of the old hero.webp (pipeline.wiki_thumbs: the 480 px gallery tile,
-        # the 800 px phone hero the site page's srcset names since 2026-10-20) carry the same
-        # name and would keep showing the replaced picture until the next sync; with them gone
-        # nginx serves the new original. Plain paths, no import of pipeline.wiki_thumbs (the
-        # layer contract of pyproject.toml); a test keeps DERIVED_TREES in line with it.
-        for derived_tree in DERIVED_TREES:
-            (IMAGE_DIR.parent / derived_tree / site_id_short / "hero.webp").unlink(missing_ok=True)
-
-        import time
-
-        thumb_path = f"/data/images/wiki/{site_id_short}/hero.webp?v={int(time.time())}"
-
-        # Clear all hero flags for this site
+        # A removal can commit during the download. Recheck under the row lock
+        # of the upsert before changing either the previous hero or its files.
+        current_hero_id = db.execute(
+            text("""
+                INSERT INTO wiki_images (site_id, filename, original_url, commons_page_url,
+                    is_hero, is_lead, sort_order, source_type, width, height)
+                VALUES (:sid, 'hero.webp', :orig, :attr, true, false, 0, 'manual', :w, :h)
+                ON CONFLICT (site_id, original_url) DO UPDATE SET
+                    filename = EXCLUDED.filename,
+                    is_hero = EXCLUDED.is_hero,
+                    source_type = EXCLUDED.source_type,
+                    commons_page_url = EXCLUDED.commons_page_url,
+                    width = EXCLUDED.width,
+                    height = EXCLUDED.height
+                WHERE wiki_images.is_excluded IS NOT TRUE
+                RETURNING id
+            """),
+            {
+                "sid": site_id,
+                "orig": body.image_url,
+                "attr": body.attribution_url,
+                "w": final_width,
+                "h": final_height,
+            },
+        ).scalar()
+        if current_hero_id is None:
+            raise HTTPException(status_code=409, detail=_EXCLUDED_IMAGE)
         db.execute(
-            text("UPDATE wiki_images SET is_hero = false WHERE site_id = :sid AND is_hero = true"),
-            {"sid": site_id},
+            text(
+                "UPDATE wiki_images SET is_hero = false "
+                "WHERE site_id = :sid AND is_hero = true AND id != :current_hero_id"
+            ),
+            {"sid": site_id, "current_hero_id": current_hero_id},
         )
-
-        # Check if this image already has a row (unique on site_id + original_url)
-        existing = db.execute(
-            text("SELECT id FROM wiki_images WHERE site_id = :sid AND original_url = :orig"),
-            {"sid": site_id, "orig": body.image_url},
-        ).fetchone()
-
-        if existing:
-            db.execute(
-                text(
-                    "UPDATE wiki_images SET filename = 'hero.webp', is_hero = true, source_type = 'manual', commons_page_url = :attr, width = :w, height = :h WHERE id = :id"
-                ),
-                {
-                    "id": existing[0],
-                    "attr": body.attribution_url,
-                    "w": final_width,
-                    "h": final_height,
-                },
-            )
-            current_hero_id = existing[0]
-        else:
-            result = db.execute(
-                text("""
-                    INSERT INTO wiki_images (site_id, filename, original_url, commons_page_url, is_hero, is_lead, sort_order, source_type, width, height)
-                    VALUES (:sid, 'hero.webp', :orig, :attr, true, false, 0, 'manual', :w, :h)
-                    RETURNING id
-                """),
-                {
-                    "sid": site_id,
-                    "orig": body.image_url,
-                    "attr": body.attribution_url,
-                    "w": final_width,
-                    "h": final_height,
-                },
-            )
-            current_hero_id = result.scalar()
 
         # Clean up stale hero.webp rows from previous hero changes. These
         # would otherwise duplicate the hero image in the gallery with
@@ -232,10 +217,26 @@ async def set_hero(
         )
 
         # Update thumbnail_url on unified_sites
+        import time
+
+        site_id_short = site_id.replace("-", "")[:8]
+        thumb_path = f"/data/images/wiki/{site_id_short}/hero.webp?v={int(time.time())}"
         db.execute(
             text("UPDATE unified_sites SET thumbnail_url = :thumb WHERE id = :sid"),
             {"thumb": thumb_path, "sid": site_id},
         )
+
+        site_dir = IMAGE_DIR / site_id_short
+        site_dir.mkdir(parents=True, exist_ok=True)
+        hero_path = site_dir / "hero.webp"
+        hero_path.write_bytes(webp)
+        # The small copies of the old hero.webp (pipeline.wiki_thumbs: the 480 px gallery tile,
+        # the 800 px phone hero the site page's srcset names since 2026-10-20) carry the same
+        # name and would keep showing the replaced picture until the next sync; with them gone
+        # nginx serves the new original. Plain paths, no import of pipeline.wiki_thumbs (the
+        # layer contract of pyproject.toml); a test keeps DERIVED_TREES in line with it.
+        for derived_tree in DERIVED_TREES:
+            (IMAGE_DIR.parent / derived_tree / site_id_short / "hero.webp").unlink(missing_ok=True)
 
         db.commit()
         # Invalidate /sites/all cache so the new hero shows immediately
@@ -244,6 +245,7 @@ async def set_hero(
         return {"success": True, "path": thumb_path}
 
     except HTTPException:
+        db.rollback()
         raise
     except Exception as e:
         db.rollback()
@@ -281,16 +283,38 @@ async def remove_image(
                 """),
                 {"sid": site_id, "url": body.image_url},
             )
-            db.commit()
-            print(f"[remove-image] Inserted excluded row for: {body.image_url}", flush=True)
         else:
             # Mark as excluded
             db.execute(
                 text("UPDATE wiki_images SET is_excluded = true, is_hero = false WHERE id = :id"),
                 {"id": row[0]},
             )
-            db.commit()
-            print(f"[remove-image] Excluded image id={row[0]}", flush=True)
+        # A previous hero can share hero.webp with its replacement. Keep that
+        # thumbnail while a visible row still refers to the same file.
+        local = f"/data/images/wiki/{site_id.replace('-', '')[:8]}/{row[1]}" if row else None
+        cleared = db.execute(
+            text("""
+                UPDATE unified_sites SET thumbnail_url = NULL
+                WHERE id = :sid AND (
+                    thumbnail_url = :url
+                    OR (split_part(thumbnail_url, '?', 1) = :local
+                        AND NOT EXISTS (
+                            SELECT 1 FROM wiki_images
+                            WHERE site_id = :sid AND filename = :filename
+                              AND is_excluded IS NOT TRUE
+                        ))
+                )
+            """),
+            {
+                "sid": site_id,
+                "url": body.image_url,
+                "local": local,
+                "filename": row[1] if row else None,
+            },
+        )
+        db.commit()
+        if affected_rows(cleared):
+            cache_delete_pattern("sites:all:*")
         return {"success": True}
 
     except HTTPException:

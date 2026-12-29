@@ -18,13 +18,17 @@ import json
 import logging
 import random
 import re
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, Literal, NamedTuple
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import text
+from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
+from typing_extensions import TypedDict
 
 from api.cache import (
     cache_delete_pattern,
@@ -39,13 +43,16 @@ from api.services.jwt_auth import require_founder
 from api.services.lyra_tools import _escape_ilike
 from api.services.rate_limiter import RateLimiter, get_client_ip
 from api.services.rebuild_static import REBUILD_STATIC_JOB, run_static_export
+from api.services.site_periods import PERIOD_LABEL_SQL
+from api.services.snapshots import SnapshotIntegrityError
 from pipeline.database import DiscordUser, affected_rows, get_db
 from pipeline.lyra.site_key import site_key_sql
 from pipeline.normalizers.site_type import normalize_site_type
 from pipeline.utils.card_provenance import card_provenance_of
+from pipeline.utils.geo import is_valid_coordinates
 from pipeline.utils.globe_payload import globe_projection
 from pipeline.utils.public_sites import RETIRED, is_retired, not_retired
-from pipeline.utils.text import normalize_name
+from pipeline.utils.text import PERIOD_BUCKET_TO_YEAR, normalize_name
 
 _heavy_limiter = RateLimiter(max_requests=50, window_seconds=60, namespace="heavy_sites")
 _viewport_limiter = RateLimiter(max_requests=60, window_seconds=60, namespace="viewport")
@@ -59,6 +66,7 @@ router = APIRouter()
 _SHOWN = not_retired()
 _US_SHOWN = not_retired("us")
 _U_SHOWN = not_retired("u")
+_MAX_REFERENCE_LINKS = 5
 
 # Paths to static sites JSON files (both need to be kept in sync)
 STATIC_SITES_PATH = (
@@ -71,38 +79,78 @@ STATIC_SITES_PATH = (
 )
 PUBLIC_SITES_PATH = Path(__file__).parent.parent.parent / "public" / "data" / "sites" / "index.json"
 
+_Country = Annotated[str, Field(max_length=100)]
+_SourceId = Annotated[str, Field(max_length=50)]
+_EditId = Annotated[str, Field(max_length=100)]
+_Title = Annotated[str, Field(max_length=500)]
+_Category = Annotated[str, Field(max_length=100)]
+_Period = Annotated[str, Field(max_length=100)]
+_Description = Annotated[str, Field(max_length=5000)]
+_SourceUrl = Annotated[str, Field(max_length=2000)]
+
+
+def _validate_coordinates(coordinates: list[float]) -> list[float]:
+    lon, lat = coordinates
+    if not is_valid_coordinates(lat, lon):
+        raise ValueError("Invalid longitude or latitude")
+    return coordinates
+
+
+_Coordinates = Annotated[
+    list[float],
+    Field(min_length=2, max_length=2, description="[lng, lat]"),
+    AfterValidator(_validate_coordinates),
+]
+
 
 class SiteUpdateRequest(BaseModel):
     """Request model for updating a site."""
 
-    title: str = Field(..., max_length=500)
-    location: str | None = Field(default=None, max_length=500)
-    category: str = Field(..., max_length=100)
-    period: str = Field(..., max_length=100)
-    description: str | None = Field(default=None, max_length=5000)
-    sourceUrl: str | None = Field(default=None, max_length=2000)
-    coordinates: list[float] = Field(..., min_length=2, max_length=2, description="[lng, lat]")
+    title: _Title
+    location: _Country | None = None
+    category: _Category
+    period: _Period
+    description: _Description | None = None
+    sourceUrl: _SourceUrl | None = None
+    coordinates: _Coordinates
 
 
-def _period_to_year(period: str) -> int | None:
-    """Convert period name to approximate year for dot coloring."""
-    period_years = {
-        "< 4500 BC": -5000,
-        "4500 - 3000 BC": -3750,
-        "3000 - 1500 BC": -2250,
-        "1500 - 500 BC": -1000,
-        "500 BC - 1 AD": -250,
-        "1 - 500 AD": 250,
-        "500 - 1000 AD": 750,
-        "1000 - 1500 AD": 1250,
-        "1500+ AD": 1750,
-        "Unknown": None,
-    }
-    return period_years.get(period)
+class SiteChanges(TypedDict, total=False):
+    """Omission preserves the live field. Only nullable fields can be cleared."""
+
+    title: _Title
+    category: _Category
+    period: _Period
+    coordinates: _Coordinates
+    description: _Description | None
+    sourceUrl: _SourceUrl | None
+    country: _Country | None
+
+
+class BatchSitePatch(BaseModel):
+    """Only fields explicitly edited in the audit UI, even on a pinned row."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    id: _EditId
+    changes: SiteChanges
+
+    @field_validator("changes")
+    @classmethod
+    def require_changes(cls, changes: SiteChanges) -> SiteChanges:
+        if not changes:
+            raise ValueError("At least one changed field is required")
+        return changes
+
+
+# Full edits send the display label even for an unrelated change. Mirror
+# resolvePeriod: the stored label wins, else the band of the precise year.
+_EDIT_YEAR_SQL = f"""CASE
+    WHEN :period_name = COALESCE(NULLIF(period_name, ''), {PERIOD_LABEL_SQL})
+    THEN period_start ELSE :period_edge END"""
 
 
 def _update_single_json_file(
-    file_path: Path, site_id: str, site_update: "SiteUpdateRequest"
+    file_path: Path, site_id: str, site_update: "SiteUpdateRequest", saved
 ) -> bool:
     """Update a single static JSON file with the edited site data."""
     if not file_path.exists():
@@ -128,16 +176,22 @@ def _update_single_json_file(
                 site["t"] = site_update.category
                 # Store period name in 'pn' field
                 site["pn"] = site_update.period
-                # Also update numeric period for dot coloring
-                period_year = _period_to_year(site_update.period)
-                if period_year is not None:
-                    site["p"] = [period_year, period_year]  # [start, end]
+                if saved.period_start is not None or saved.period_end is not None:
+                    site["p"] = [saved.period_start, saved.period_end]
                 else:
-                    site["p"] = None
+                    site.pop("p", None)
+                if saved.country:
+                    site["c"] = saved.country
+                else:
+                    site.pop("c", None)
                 if site_update.description:
                     site["d"] = site_update.description[:500]  # Truncate to match export
+                else:
+                    site.pop("d", None)
                 if site_update.sourceUrl:
                     site["u"] = site_update.sourceUrl
+                else:
+                    site.pop("u", None)
                 updated = True
                 logger.info(f"Updated site {site_id} in {file_path.name}")
                 break
@@ -156,10 +210,10 @@ def _update_single_json_file(
         return False
 
 
-def _update_static_json(site_id: str, site_update: "SiteUpdateRequest"):
+def _update_static_json(site_id: str, site_update: "SiteUpdateRequest", saved):
     """Update both static JSON files with the edited site data."""
-    dist_updated = _update_single_json_file(STATIC_SITES_PATH, site_id, site_update)
-    public_updated = _update_single_json_file(PUBLIC_SITES_PATH, site_id, site_update)
+    dist_updated = _update_single_json_file(STATIC_SITES_PATH, site_id, site_update, saved)
+    public_updated = _update_single_json_file(PUBLIC_SITES_PATH, site_id, site_update, saved)
 
     if dist_updated or public_updated:
         logger.info(f"Static JSON updated - dist: {dist_updated}, public: {public_updated}")
@@ -192,17 +246,14 @@ def _load_pinned_sites(
     period_max: int | None = None,
 ) -> list[dict]:
     """Load sites for a pinned source from a snapshot JSON file, minus ``retired`` ids."""
-    from api.routes.snapshots import SNAPSHOTS_DIR
+    from api.routes.snapshots import load_snapshot
 
-    path = SNAPSHOTS_DIR / f"{snap_date}.json"
-    if not path.exists():
-        logger.warning(f"Pinned snapshot not found: {snap_date}")
-        return []
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
-    sites = [
-        s for s in data.get("sites", []) if s.get("s") == source_id and s.get("id") not in retired
-    ]
+    try:
+        rows = load_snapshot(snap_date)["sites"]
+    except (HTTPException, OSError, ValueError) as exc:
+        logger.exception("Could not read pinned snapshot %s for %s", snap_date, source_id)
+        raise HTTPException(500, "Pinned site snapshot unavailable") from exc
+    sites = [s for s in rows if s.get("s") == source_id and s.get("id") not in retired]
     if site_type:
         sites = [s for s in sites if s.get("t") == site_type]
     if period_max is not None:
@@ -289,7 +340,13 @@ def get_all_sites(
     # Include pin fingerprint in cache key so pinned vs unpinned don't collide
     pin_fp = ",".join(f"{k}={v}" for k, v in sorted(plan.pinned.items())) if plan.pinned else "none"
     source_key = ",".join(sorted(plan.requested))
-    key_base = f"sites:all:{source_key}:{site_type or 'all'}:{period_max or 'all'}:{skip}:{limit}:pin={pin_fp}"
+    period_key = "all" if period_max is None else period_max
+    key_base = (
+        f"sites:all:{source_key}:{site_type or 'all'}:{period_key}:{skip}:{limit}:pin={pin_fp}"
+    )
+    if plan.live:
+        # Never combine an unordered first page from an earlier release with sorted pages.
+        key_base += ":order=id"
 
     body = cache_get_bytes(f"{key_base}:f={fields}")
     if body is None:
@@ -377,6 +434,7 @@ def _build_sites_payload(
                     ORDER BY id LIMIT 1
                 ) hero ON TRUE
                 WHERE {where_clause}
+                ORDER BY us.id
                 OFFSET :skip
                 LIMIT :limit
             """)
@@ -448,7 +506,7 @@ def _build_sites_payload(
                     sid = rrow.site_id
                     if sid not in refs_by_site:
                         refs_by_site[sid] = []
-                    if len(refs_by_site[sid]) < 5:
+                    if len(refs_by_site[sid]) < _MAX_REFERENCE_LINKS:
                         meta = rrow.link_metadata or {}
                         refs_by_site[sid].append(
                             {
@@ -1158,6 +1216,24 @@ def get_snapshots(
     return {"snapshots": list_snapshots(db, limit, source_id=source_id)}
 
 
+@contextmanager
+def _site_transaction(db: Session, operation: str):
+    """Report a write as successful only after its whole transaction commits."""
+    try:
+        yield
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except SnapshotIntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from exc
+    except Exception as exc:
+        db.rollback()
+        logger.exception("%s failed", operation)
+        raise HTTPException(500, f"{operation} failed") from exc
+
+
 @router.post("/snapshots/create")
 def create_snapshot_endpoint(
     source_id: str | None = Query(None),
@@ -1165,39 +1241,29 @@ def create_snapshot_endpoint(
     _user: DiscordUser = Depends(require_founder),
     db: Session = Depends(get_db),
 ):
-    """Create a point-in-time snapshot (founders only).
-
-    Without source_id: unified snapshot covering every curated source, plus
-    a file snapshot for the audit page's date-pin UI. This is the canonical
-    path used by the "Create Snapshot" button and the pre-upload checkbox.
-
-    With source_id: snapshot of just that source. Kept for scripted clients
-    that want single-source scope.
-    """
+    """Create a curated snapshot, or a full DB and file snapshot when no source is given."""
     from api.services.snapshots import (
         CURATED_SOURCES,
         create_manual_snapshot,
         create_unified_snapshot,
     )
 
-    if source_id is None:
-        result = create_unified_snapshot(db, created_by=_user.username, description=description)
-        if not result["snapshot_id"]:
-            raise HTTPException(status_code=404, detail="No sites found to snapshot")
-        return result
-
-    if source_id not in CURATED_SOURCES:
+    if source_id is not None and source_id not in CURATED_SOURCES:
         raise HTTPException(
             status_code=400,
             detail=f"Invalid source_id. Must be one of: {', '.join(sorted(CURATED_SOURCES))}",
         )
 
-    result = create_manual_snapshot(
-        db, source_id, created_by=_user.username, description=description
-    )
-    if not result["snapshot_id"]:
-        raise HTTPException(status_code=404, detail=f"No sites found for source '{source_id}'")
-
+    with _site_transaction(db, "Snapshot creation"):
+        if source_id is None:
+            result = create_unified_snapshot(db, created_by=_user.username, description=description)
+        else:
+            result = create_manual_snapshot(
+                db, source_id, created_by=_user.username, description=description
+            )
+        if not result["snapshot_id"]:
+            scope = "to snapshot" if source_id is None else f"for source '{source_id}'"
+            raise HTTPException(status_code=404, detail=f"No sites found {scope}")
     return result
 
 
@@ -1207,23 +1273,8 @@ def create_unified_snapshot_endpoint(
     _user: DiscordUser = Depends(require_founder),
     db: Session = Depends(get_db),
 ):
-    """Alias for POST /snapshots/create (no source_id) — kept so the existing
-    frontend "Create Snapshot" button keeps working without a URL change.
-    Creates a unified snapshot: DB rollback record + file for audit page.
-    """
-    from api.services.snapshots import create_unified_snapshot
-
-    try:
-        result = create_unified_snapshot(db, created_by=_user.username, description=description)
-        if not result["snapshot_id"]:
-            raise HTTPException(status_code=404, detail="No sites found to snapshot")
-        return result
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error("Unified snapshot failed: %s", e, exc_info=True)
-        # Generic detail — exception text stays in the server log (audit follow-up 2026-08-06)
-        raise HTTPException(status_code=500, detail="Snapshot failed") from e
+    """Alias for POST /snapshots/create without a source."""
+    return create_snapshot_endpoint(None, description, _user, db)
 
 
 @router.get("/snapshots/{snapshot_id}/preview")
@@ -1235,7 +1286,10 @@ def preview_snapshot_endpoint(
     """Preview what restoring a snapshot would change (current vs old values)."""
     from api.services.snapshots import preview_snapshot
 
-    result = preview_snapshot(db, snapshot_id)
+    try:
+        result = preview_snapshot(db, snapshot_id)
+    except SnapshotIntegrityError as exc:
+        raise HTTPException(409, str(exc)) from exc
     if result is None:
         raise HTTPException(status_code=404, detail="Snapshot not found")
     return result
@@ -1250,7 +1304,11 @@ def restore_snapshot_endpoint(
     """Restore all rows from a snapshot (founders only)."""
     from api.services.snapshots import restore_snapshot
 
-    result = restore_snapshot(db, snapshot_id, restored_by=_user.username)
+    try:
+        result = restore_snapshot(db, snapshot_id, restored_by=_user.username)
+    except SnapshotIntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc)) from exc
     if result["restored"] == 0:
         raise HTTPException(status_code=404, detail="Snapshot not found or empty")
 
@@ -1262,6 +1320,9 @@ def restore_snapshot_endpoint(
     }
 
 
+_TODAYS_UPLOADS = "ds.snapshot_type = 'upload' AND ds.created_at >= CURRENT_DATE"
+
+
 @router.post("/snapshots/restore-all-uploads")
 def restore_all_upload_snapshots(
     _user: DiscordUser = Depends(require_founder),
@@ -1271,70 +1332,77 @@ def restore_all_upload_snapshots(
 
     Keeps the earliest snapshot per site (= pre-upload state) and writes the
     original values back in a single batched UPDATE ... FROM (was: one UPDATE
-    per row, thousands of round trips). Restores the same column set as
-    restore_snapshot, including raw_data / parent_site_id / source_record_id.
+    per row, thousands of round trips). As in restore_snapshot, existing rows
+    keep their separately journaled spoken_name and parent_site_id (D23).
     Use this to undo a broken bulk upload split across many chunked snapshots.
     """
-    snap_count = (
-        db.execute(
-            text("""
+    # Each snapshot must cover its complete header count. A site may still
+    # occur in several snapshots throughout the day, so only restore it once.
+    snap_count = db.execute(
+        text(f"""
             SELECT COUNT(DISTINCT sr.site_id)
             FROM snapshot_rows sr
             JOIN db_snapshots ds ON ds.id = sr.snapshot_id
-            WHERE ds.snapshot_type = 'upload'
-              AND ds.created_at >= CURRENT_DATE
+            WHERE {_TODAYS_UPLOADS}
+            HAVING NOT EXISTS (
+                SELECT 1 FROM db_snapshots ds
+                LEFT JOIN snapshot_rows saved ON saved.snapshot_id = ds.id
+                WHERE {_TODAYS_UPLOADS}
+                GROUP BY ds.id
+                HAVING COUNT(saved.site_id) <> ds.row_count
+                    OR COUNT(DISTINCT saved.site_id) <> ds.row_count
+            )
         """)
-        ).scalar()
-        or 0
-    )
+    ).scalar()
+    if snap_count is None:
+        raise HTTPException(409, "At least one upload snapshot is incomplete")
     if not snap_count:
         raise HTTPException(status_code=404, detail="No upload snapshots found today")
 
-    result = db.execute(
-        text("""
-            UPDATE unified_sites us SET
-                name = snap.old_data->>'name',
-                name_normalized = snap.old_data->>'name_normalized',
-                lat = (snap.old_data->>'lat')::double precision,
-                lon = (snap.old_data->>'lon')::double precision,
-                geom = ST_SetSRID(ST_MakePoint(
-                    (snap.old_data->>'lon')::double precision,
-                    (snap.old_data->>'lat')::double precision
-                ), 4326),
-                site_type = snap.old_data->>'site_type',
-                period_start = (snap.old_data->>'period_start')::integer,
-                period_end = (snap.old_data->>'period_end')::integer,
-                period_name = snap.old_data->>'period_name',
-                country = snap.old_data->>'country',
-                description = snap.old_data->>'description',
-                thumbnail_url = snap.old_data->>'thumbnail_url',
-                source_url = snap.old_data->>'source_url',
-                edited_by = COALESCE(snap.old_data->>'edited_by', 'initial'),
-                raw_data = snap.old_data->'raw_data',
-                parent_site_id = NULLIF(snap.old_data->>'parent_site_id', '')::uuid,
-                source_record_id = snap.old_data->>'source_record_id',
-                -- Same rule as restore_snapshot: the scope comes back only from a
-                -- snapshot that recorded it (migration 0020 on). An older one knows
-                -- nothing of a later retirement and must not undo it.
-                scope_status = CASE WHEN snap.old_data ? 'scope_status'
-                    THEN snap.old_data->>'scope_status' ELSE us.scope_status END,
-                scope_reason = CASE WHEN snap.old_data ? 'scope_status'
-                    THEN snap.old_data->>'scope_reason' ELSE us.scope_reason END,
-                updated_at = NOW()
-            FROM (
-                SELECT DISTINCT ON (sr.site_id) sr.site_id, sr.old_data
-                FROM snapshot_rows sr
-                JOIN db_snapshots ds ON ds.id = sr.snapshot_id
-                WHERE ds.snapshot_type = 'upload'
-                  AND ds.created_at >= CURRENT_DATE
-                ORDER BY sr.site_id, ds.created_at ASC
-            ) snap
-            WHERE us.id = snap.site_id
-        """)
-    )
-    count = affected_rows(result)
-
-    db.commit()
+    with _site_transaction(db, "Upload restore"):
+        result = db.execute(
+            text(f"""
+                UPDATE unified_sites us SET
+                    name = snap.old_data->>'name',
+                    name_normalized = snap.old_data->>'name_normalized',
+                    lat = (snap.old_data->>'lat')::double precision,
+                    lon = (snap.old_data->>'lon')::double precision,
+                    geom = ST_SetSRID(ST_MakePoint(
+                        (snap.old_data->>'lon')::double precision,
+                        (snap.old_data->>'lat')::double precision
+                    ), 4326),
+                    site_type = snap.old_data->>'site_type',
+                    period_start = (snap.old_data->>'period_start')::integer,
+                    period_end = (snap.old_data->>'period_end')::integer,
+                    period_name = snap.old_data->>'period_name',
+                    country = snap.old_data->>'country',
+                    description = snap.old_data->>'description',
+                    thumbnail_url = snap.old_data->>'thumbnail_url',
+                    source_url = snap.old_data->>'source_url',
+                    edited_by = COALESCE(snap.old_data->>'edited_by', 'initial'),
+                    raw_data = NULLIF(snap.old_data->'raw_data', 'null'::jsonb),
+                    source_record_id = snap.old_data->>'source_record_id',
+                    -- Same rule as restore_snapshot: the scope comes back only from a
+                    -- snapshot that recorded it (migration 0020 on). An older one knows
+                    -- nothing of a later retirement and must not undo it.
+                    scope_status = CASE WHEN snap.old_data ? 'scope_status'
+                        THEN snap.old_data->>'scope_status' ELSE us.scope_status END,
+                    scope_reason = CASE WHEN snap.old_data ? 'scope_status'
+                        THEN snap.old_data->>'scope_reason' ELSE us.scope_reason END,
+                    updated_at = NOW()
+                FROM (
+                    SELECT DISTINCT ON (sr.site_id) sr.site_id, sr.old_data
+                    FROM snapshot_rows sr
+                    JOIN db_snapshots ds ON ds.id = sr.snapshot_id
+                    WHERE {_TODAYS_UPLOADS}
+                    ORDER BY sr.site_id, ds.created_at ASC
+                ) snap
+                WHERE us.id = snap.site_id
+            """)
+        )
+        count = affected_rows(result)
+        if count != snap_count:
+            raise HTTPException(409, "Could not restore every site from today's uploads")
     cache_delete_pattern("sites:*")
 
     logger.info(
@@ -1569,9 +1637,9 @@ def get_site_detail(
               AND content_type = 'reference'
               AND content_url IS NOT NULL
             ORDER BY relevance_score DESC
-            LIMIT 5
+            LIMIT :link_limit
         """),
-        {"site_id": row.id},
+        {"site_id": row.id, "link_limit": _MAX_REFERENCE_LINKS},
     ).fetchall()
     if ref_rows:
         resp["referenceLinks"] = [
@@ -1587,36 +1655,88 @@ def get_site_detail(
     return resp
 
 
-def _sync_to_radar(
-    db: Session, site_id: str, site_update: "SiteUpdateRequest", lat: float, lon: float
-) -> int:
+def _sync_to_radar(db: Session, site_id: str) -> int:
     """Sync site changes to user_contributions via promoted_site_id FK. Returns synced count."""
     sync_result = db.execute(
         text("""
             UPDATE user_contributions
-            SET corrected_name = :name,
-                description = :description,
-                lat = :lat,
-                lon = :lon,
-                site_type = :site_type,
-                period_name = :period_name,
-                thumbnail_url = (SELECT thumbnail_url FROM unified_sites WHERE id::text = :site_id),
-                wikipedia_url = :source_url
+            SET (corrected_name, description, lat, lon, site_type, country,
+                 period_name, period_start, period_end, thumbnail_url, wikipedia_url) = (
+                SELECT name, description, lat, lon, site_type, country,
+                       period_name, period_start, period_end, thumbnail_url, source_url
+                FROM unified_sites WHERE id::text = :site_id
+            )
             WHERE promoted_site_id::text = :site_id
             RETURNING id
         """),
-        {
-            "site_id": site_id,
-            "name": site_update.title,
-            "description": site_update.description,
-            "lat": lat,
-            "lon": lon,
-            "site_type": normalize_site_type(site_update.category),
-            "period_name": site_update.period,
-            "source_url": site_update.sourceUrl,
-        },
+        {"site_id": site_id},
     )
     return len(sync_result.fetchall())
+
+
+def _write_site_edit(
+    db: Session,
+    site_id: str,
+    site_update: SiteUpdateRequest | BatchSitePatch,
+    edited_by: str,
+    *,
+    country_field: Literal["country", "location"],
+):
+    """Derive a key, geometry or year only for a field the editor submitted."""
+    if isinstance(site_update, BatchSitePatch):
+        changes = site_update.changes
+    else:
+        # Full requests historically clear an absent description or URL,
+        # while an omitted country keeps the current value.
+        changes = SiteChanges(
+            title=site_update.title,
+            category=site_update.category,
+            period=site_update.period,
+            coordinates=site_update.coordinates,
+            description=site_update.description,
+            sourceUrl=site_update.sourceUrl,
+        )
+        if country_field in site_update.model_fields_set:
+            changes["country"] = getattr(site_update, country_field)
+
+    # Only fixed assignments enter the SQL. All submitted values are bound.
+    assignments = ["edited_by = :edited_by", "updated_at = NOW()"]
+    params: dict[str, object] = {"site_id": site_id, "edited_by": edited_by}
+    if "title" in changes:
+        assignments.extend(["name = :name", f"name_normalized = {site_key_sql(':name')}"])
+        params["name"] = changes["title"]
+    if "category" in changes:
+        assignments.append("site_type = :site_type")
+        params["site_type"] = normalize_site_type(changes["category"])
+    if "period" in changes:
+        assignments.extend(["period_name = :period_name", f"period_start = {_EDIT_YEAR_SQL}"])
+        params["period_name"] = changes["period"]
+        params["period_edge"] = PERIOD_BUCKET_TO_YEAR.get(changes["period"])
+    if "coordinates" in changes:
+        assignments.extend(
+            ["lat = :lat", "lon = :lon", "geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)"]
+        )
+        params["lon"], params["lat"] = changes["coordinates"]
+    if "description" in changes:
+        assignments.append("description = :description")
+        params["description"] = changes["description"]
+    if "sourceUrl" in changes:
+        assignments.append("source_url = :source_url")
+        params["source_url"] = changes["sourceUrl"]
+    if "country" in changes:
+        assignments.append("country = :country")
+        params["country"] = changes["country"]
+
+    update_query = text(f"""
+        UPDATE unified_sites SET {", ".join(assignments)}
+        WHERE id::text = :site_id
+        RETURNING period_start, period_end, country
+    """)
+
+    saved = db.execute(update_query, params).fetchone()
+    if saved is None:
+        raise HTTPException(409, "Site update affected no row")
+    return saved
 
 
 @router.put("/{site_id}")
@@ -1626,67 +1746,21 @@ def update_site(
     user: DiscordUser = Depends(require_founder),
     db: Session = Depends(get_db),
 ):
-    """
-    Update a site's details (founders only).
+    """Update a site's details (founders only).
 
-    Updates name, description, location, coordinates, category, period, and source URL.
+    The popup calls the site's country 'location'.
     """
-    edited_by = user.username
-
-    # First check if site exists
     check_query = text("SELECT id FROM unified_sites WHERE id::text = :site_id")
     result = db.execute(check_query, {"site_id": site_id})
     if not result.fetchone():
         raise HTTPException(status_code=404, detail="Site not found")
 
-    # Extract lat/lon from coordinates [lng, lat]
-    lon = site_update.coordinates[0]
-    lat = site_update.coordinates[1]
-
-    # Convert period name to approximate year for dot coloring
-    period_start = _period_to_year(site_update.period)
-
-    # Update the site - period_name stores the display string, period_start stores numeric year
-    update_query = text("""
-        UPDATE unified_sites
-        SET
-            name = :name,
-            description = :description,
-            lat = :lat,
-            lon = :lon,
-            geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326),
-            site_type = :site_type,
-            period_name = :period_name,
-            period_start = :period_start,
-            source_url = :source_url,
-            edited_by = :edited_by,
-            updated_at = NOW()
-        WHERE id::text = :site_id
-    """)
-
-    db.execute(
-        update_query,
-        {
-            "site_id": site_id,
-            "name": site_update.title,
-            "description": site_update.description,
-            "lat": lat,
-            "lon": lon,
-            "site_type": normalize_site_type(site_update.category),
-            "period_name": site_update.period,
-            "period_start": period_start,
-            "source_url": site_update.sourceUrl,
-            "edited_by": edited_by,
-        },
-    )
-
-    # Sync changes to user_contributions (radar) where promoted_site_id matches
-    synced = _sync_to_radar(db, site_id, site_update, lat, lon)
-
-    db.commit()
+    with _site_transaction(db, "Site update"):
+        saved = _write_site_edit(db, site_id, site_update, user.username, country_field="location")
+        synced = _sync_to_radar(db, site_id)
 
     # Also update static JSON file so both sources stay in sync
-    static_updated = _update_static_json(site_id, site_update)
+    static_updated = _update_static_json(site_id, site_update, saved)
 
     # Invalidate all sites caches to ensure fresh data on next request
     deleted = cache_delete_pattern("sites:*")
@@ -1710,33 +1784,35 @@ def update_site(
 # =============================================================================
 
 
-class BatchSiteUpdate(BaseModel):
+class BatchSiteUpdate(SiteUpdateRequest):
     """Single site update within a batch."""
 
-    id: str = Field(..., max_length=100)
-    title: str = Field(..., max_length=500)
-    location: str | None = Field(default=None, max_length=500)
-    category: str = Field(..., max_length=100)
-    period: str = Field(..., max_length=100)
-    description: str | None = Field(default=None, max_length=5000)
-    sourceUrl: str | None = Field(default=None, max_length=2000)
-    country: str | None = Field(default=None, max_length=200)
-    coordinates: list[float] = Field(..., min_length=2, max_length=2)
+    id: _EditId
+    country: _Country | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_mixed_fields(cls, value: object) -> object:
+        # A patch must never fall back to the full edit's ignored-extra rule.
+        if isinstance(value, dict) and "changes" in value:
+            raise ValueError("Submit either changes or a full site edit")
+        return value
 
 
 @router.post("/batch-update")
 def batch_update_sites(
-    updates: list[BatchSiteUpdate],
+    updates: list[BatchSitePatch] | list[BatchSiteUpdate],
     user: DiscordUser = Depends(require_founder),
     db: Session = Depends(get_db),
 ):
     """
     Apply multiple site updates in a single transaction with snapshot (founders only).
 
+    Accepts a list of {id, changes} entries or a list of legacy full edits.
     Creates a snapshot of all affected rows before applying changes.
     Syncs changes to radar (user_contributions) where applicable.
     """
-    from api.services.snapshots import create_snapshot
+    from api.services.snapshots import create_snapshot, export_file_snapshot
 
     edited_by = user.username
 
@@ -1754,70 +1830,29 @@ def batch_update_sites(
     ).fetchone()
     edit_source = src_row.source_id if src_row else None
 
-    # Create snapshot before changes
-    snapshot_id = create_snapshot(
-        db,
-        site_ids,
-        created_by=edited_by,
-        description=f"Edited {len(updates)} site{'s' if len(updates) != 1 else ''}",
-        snapshot_type="edit",
-        source_id=edit_source,
-    )
-
-    total_synced = 0
-    for update in updates:
-        lon = update.coordinates[0]
-        lat = update.coordinates[1]
-        period_start = _period_to_year(update.period)
-
-        db.execute(
-            text("""
-                UPDATE unified_sites SET
-                    name = :name, description = :description,
-                    lat = :lat, lon = :lon,
-                    geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326),
-                    site_type = :site_type, period_name = :period_name,
-                    period_start = :period_start, source_url = :source_url,
-                    country = :country,
-                    edited_by = :edited_by, updated_at = NOW()
-                WHERE id::text = :site_id
-            """),
-            {
-                "site_id": update.id,
-                "name": update.title,
-                "description": update.description,
-                "lat": lat,
-                "lon": lon,
-                "site_type": normalize_site_type(update.category),
-                "period_name": update.period,
-                "period_start": period_start,
-                "source_url": update.sourceUrl,
-                "country": update.country,
-                "edited_by": edited_by,
-            },
+    with _site_transaction(db, "Batch update"):
+        snapshot_id = create_snapshot(
+            db,
+            site_ids,
+            created_by=edited_by,
+            description=f"Edited {len(updates)} site{'s' if len(updates) != 1 else ''}",
+            snapshot_type="edit",
+            source_id=edit_source,
         )
+        if snapshot_id is None:
+            raise HTTPException(500, "Snapshot creation failed")
 
-        # Sync to radar
-        fake_req = SiteUpdateRequest(
-            title=update.title,
-            category=update.category,
-            period=update.period,
-            description=update.description,
-            sourceUrl=update.sourceUrl,
-            coordinates=update.coordinates,
-        )
-        total_synced += _sync_to_radar(db, update.id, fake_req, lat, lon)
+        total_synced = 0
+        for update in updates:
+            _write_site_edit(db, update.id, update, edited_by, country_field="country")
+            total_synced += _sync_to_radar(db, update.id)
 
-    db.commit()
+        # A failed export must not leave the edits committed behind an error response.
+        file_snapshot_key = export_file_snapshot(db)
 
     cache_delete_pattern("sites:*")
     if total_synced > 0:
         cache_delete_pattern("radar:*")
-
-    # Create file-based snapshot for version history dropdown
-    from api.services.snapshots import export_file_snapshot
-
-    file_snapshot_key = export_file_snapshot(db)
 
     return {
         "snapshot_id": snapshot_id,
@@ -1862,30 +1897,296 @@ class ParsedSitePayload(BaseModel):
     """A site to be upserted via upload."""
 
     name: str | None = Field(default=None, max_length=500)
-    lat: float | None = None
-    lon: float | None = None
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lon: float | None = Field(default=None, ge=-180, le=180)
     site_type: str | None = Field(default=None, max_length=100)
     period_name: str | None = Field(default=None, max_length=100)
     period_start: int | None = None
-    country: str | None = Field(default=None, max_length=200)
+    country: _Country | None = None
     description: str | None = Field(default=None, max_length=5000)
     source_url: str | None = Field(default=None, max_length=2000)
     thumbnail_url: str | None = Field(default=None, max_length=2000)
-    card_description: str | None = Field(default=None, max_length=300)
+    card_description: str | None = Field(default=None, max_length=200)
     confidence_score: float | None = Field(default=None, ge=0.0, le=1.0)
     description_citations: list[dict] | None = None
-    reference_links: list[dict] | None = None
+    reference_links: list[dict] | None = Field(default=None, max_length=_MAX_REFERENCE_LINKS)
     hero_url: str | None = Field(default=None, max_length=2000)
     hero_attribution_url: str | None = Field(default=None, max_length=2000)
     existing_id: str | None = Field(default=None, max_length=100)  # If updating an existing site
+
+    @field_validator("reference_links")
+    @classmethod
+    def require_link_urls(cls, links: list[dict] | None) -> list[dict] | None:
+        for link in links or []:
+            url = link.get("url")
+            if not isinstance(url, str) or not url.strip():
+                raise ValueError("Reference link requires a URL")
+        return links
+
+    @field_validator("existing_id")
+    @classmethod
+    def canonical_site_id(cls, value: str | None) -> str | None:
+        # Updates compare to id::text, inserts cast the same value to uuid.
+        return str(UUID(value)) if value is not None else None
+
+    def require_insert_fields(self) -> "ParsedSitePayload":
+        missing = [key for key in ("name", "lat", "lon") if getattr(self, key) is None]
+        if missing:
+            raise ValueError(f"Missing required site fields: {', '.join(missing)}")
+        return self
+
+    def upload_year(self) -> int | None:
+        if self.period_start is not None:
+            return self.period_start
+        return PERIOD_BUCKET_TO_YEAR.get(self.period_name) if self.period_name else None
+
+
+def _validate_upload_row(site: ParsedSitePayload) -> ParsedSitePayload:
+    # Only a batch update can retain values from an existing row.
+    return site if site.existing_id else site.require_insert_fields()
+
+
+def _check_upload(sites: list[ParsedSitePayload], target_source: str) -> None:
+    if not sites:
+        raise HTTPException(status_code=400, detail="No sites provided")
+    if not target_source.strip():
+        raise HTTPException(status_code=400, detail="No target source provided")
 
 
 class BatchUploadRequest(BaseModel):
     """Request body for batch upload."""
 
-    sites: list[ParsedSitePayload]
-    target_source: str
+    sites: list[Annotated[ParsedSitePayload, AfterValidator(_validate_upload_row)]]
+    target_source: _SourceId
     create_snapshot: bool = True
+
+
+def _write_batch(db: Session, statement: str, rows: list[dict], action: str) -> int:
+    """An incomplete executemany must roll back with the rest of the upload."""
+    if not rows:
+        return 0
+    count = affected_rows(db.execute(text(statement), rows))
+    if count != len(rows):
+        raise HTTPException(409, f"{action}: expected {len(rows)} rows, affected {count}")
+    return count
+
+
+def _write_site_rows(
+    db: Session,
+    sites: list[ParsedSitePayload],
+    target_source: str,
+    edited_by: str,
+    *,
+    replace: bool,
+) -> tuple[list[str], int, int]:
+    from uuid import uuid4
+
+    ids, updates, inserts = [], [], []
+    for site in sites:
+        # Keep each row's ID for the enrichment writes, including duplicate names.
+        sid = site.existing_id or str(uuid4())
+        ids.append(sid)
+        fields = {
+            "id": sid,
+            "name": site.name,
+            "lat": site.lat,
+            "lon": site.lon,
+            "site_type": normalize_site_type(site.site_type) if site.site_type else None,
+            "period_name": site.period_name,
+            "country": site.country,
+            "description": site.description,
+            "source_url": site.source_url,
+            "thumbnail_url": site.thumbnail_url,
+            "edited_by": edited_by,
+        }
+        if site.existing_id and not replace:
+            updates.append(
+                {
+                    **fields,
+                    "period_start": site.period_start,
+                    "period_edge": site.upload_year(),
+                }
+            )
+        else:
+            inserts.append(
+                {
+                    **fields,
+                    "source_id": target_source,
+                    "source_record_id": f"upload-{sid[:8]}",
+                    "period_start": site.upload_year(),
+                }
+            )
+
+    updated = _write_batch(
+        db,
+        f"""
+        UPDATE unified_sites SET
+            name = COALESCE(:name, name),
+            name_normalized = CASE WHEN :name IS NOT NULL THEN {site_key_sql(":name")}
+                                   ELSE name_normalized END,
+            lat = COALESCE(:lat, lat),
+            lon = COALESCE(:lon, lon),
+            geom = CASE WHEN :lat IS NOT NULL OR :lon IS NOT NULL
+                THEN ST_SetSRID(ST_MakePoint(COALESCE(:lon, lon), COALESCE(:lat, lat)), 4326)
+                ELSE geom END,
+            site_type = COALESCE(:site_type, site_type),
+            period_name = COALESCE(:period_name, period_name),
+            period_start = COALESCE(:period_start, {_EDIT_YEAR_SQL}, period_start),
+            country = COALESCE(:country, country),
+            description = COALESCE(:description, description),
+            source_url = COALESCE(:source_url, source_url),
+            thumbnail_url = COALESCE(:thumbnail_url, thumbnail_url),
+            edited_by = :edited_by, updated_at = NOW(), last_audited = NOW()
+        WHERE id::text = :id
+    """,
+        updates,
+        "Site update",
+    )
+    inserted = _write_batch(
+        db,
+        f"""
+        INSERT INTO unified_sites (
+            id, source_id, source_record_id, name, name_normalized,
+            lat, lon, geom, site_type, period_name, period_start,
+            country, description, source_url, thumbnail_url, edited_by, created_at
+        ) VALUES (
+            CAST(:id AS uuid), :source_id, :source_record_id, :name, {site_key_sql(":name")},
+            :lat, :lon, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326),
+            :site_type, :period_name, :period_start,
+            :country, :description, :source_url, :thumbnail_url, :edited_by, NOW()
+        )
+    """,
+        inserts,
+        "Site insert",
+    )
+    return ids, inserted, updated
+
+
+def _write_enrichment(
+    db: Session, sites: list[ParsedSitePayload], ids: list[str], *, replace: bool
+) -> tuple[int, int]:
+    """Attach the same card fields, supplied citations and reference links on both write paths."""
+    cards, citations, links = [], [], []
+    for site, sid in zip(sites, ids, strict=True):
+        if site.card_description or site.confidence_score is not None:
+            cards.append(
+                {
+                    "site_id": sid,
+                    "card_description": site.card_description,
+                    "confidence_score": site.confidence_score,
+                }
+            )
+        if site.description_citations:
+            citations.append({"site_id": sid, "citations": json.dumps(site.description_citations)})
+        for idx, link in enumerate(site.reference_links or []):
+            url = link["url"]
+            domain = link.get("domain", "")
+            base_score = 0.9 if link.get("quality") == "high" else 0.7
+            url_hash = hashlib.md5(url.encode(), usedforsecurity=False).hexdigest()[:8]
+            links.append(
+                {
+                    "sid": sid,
+                    "cid": f"{domain}:{url_hash}",
+                    "title": (link.get("title") or "")[:500],
+                    "url": url,
+                    "score": round(base_score - (idx * 0.05), 2),
+                    "meta": json.dumps(
+                        {"domain": domain, "link_type": link.get("link_type", "article")}
+                    ),
+                }
+            )
+
+    card_sql = """
+        INSERT INTO card_stats (site_id, card_description, confidence_score,
+            antiquity, fortification, cultural_influence, mystery,
+            legacy, total_power, rarity_score, rarity_tier, category_group)
+        VALUES (CAST(:site_id AS uuid), :card_description, :confidence_score,
+            0, 0, 0, 0, 0, 0, 0, 0, 'unknown')
+    """
+    if not replace:
+        card_sql += """
+        ON CONFLICT (site_id) DO UPDATE SET
+            card_description = COALESCE(EXCLUDED.card_description, card_stats.card_description),
+            confidence_score = COALESCE(EXCLUDED.confidence_score, card_stats.confidence_score)
+        """
+    _write_batch(db, card_sql, cards, "Card write")
+    citation_count = _write_batch(
+        db,
+        """
+        UPDATE unified_sites
+        SET raw_data = COALESCE(NULLIF(raw_data, 'null'::jsonb), '{}'::jsonb)
+            || jsonb_build_object('description_citations', CAST(:citations AS jsonb))
+        WHERE id::text = :site_id
+    """,
+        citations,
+        "Citation write",
+    )
+
+    link_sql = """
+        INSERT INTO site_content_links
+            (site_id, content_type, content_source, content_id, title, content_url,
+             relevance_score, link_metadata)
+        VALUES (CAST(:sid AS uuid), 'reference', 'web_discovery',
+                :cid, :title, :url, :score, CAST(:meta AS jsonb))
+    """
+    if not replace:
+        link_sql += _UPDATE_REFERENCE
+    link_count = _write_batch(db, link_sql, links, "Reference link write")
+    _write_upload_heroes(db, sites, ids)
+    return citation_count, link_count
+
+
+_UPDATE_REFERENCE = """
+    ON CONFLICT (site_id, content_source, content_id)
+    DO UPDATE SET
+        title = EXCLUDED.title,
+        content_url = EXCLUDED.content_url,
+        relevance_score = EXCLUDED.relevance_score,
+        link_metadata = EXCLUDED.link_metadata
+"""
+
+
+def _write_upload_heroes(db: Session, sites: list[ParsedSitePayload], ids: list[str]) -> None:
+    # Record URLs only. /wiki-images/{id}/set-hero materializes the image locally.
+    heroes = []
+    for site, sid in zip(sites, ids, strict=True):
+        if site.hero_url:
+            url_hash = hashlib.md5(site.hero_url.encode(), usedforsecurity=False).hexdigest()[:16]
+            heroes.append(
+                {
+                    "sid": sid,
+                    "filename": f"hero-{url_hash}",
+                    "original_url": site.hero_url,
+                    "commons_url": site.hero_attribution_url,
+                }
+            )
+    if not heroes:
+        return
+    db.execute(
+        text("""
+            UPDATE wiki_images SET is_hero = false
+            WHERE site_id::text = ANY(:ids) AND is_hero = true
+        """),
+        {"ids": [row["sid"] for row in heroes]},
+    )
+    _write_batch(
+        db,
+        """
+        INSERT INTO wiki_images
+            (site_id, filename, original_url, commons_page_url,
+             is_hero, is_lead, sort_order, source_type)
+        VALUES
+            (CAST(:sid AS uuid), :filename, :original_url, :commons_url,
+             true, false, 0, 'user_upload')
+        ON CONFLICT (site_id, original_url) DO UPDATE SET
+            is_hero = true,
+            commons_page_url = EXCLUDED.commons_page_url,
+            filename = EXCLUDED.filename
+        WHERE wiki_images.is_excluded IS NOT TRUE
+    """,
+        heroes,
+        "Hero image write",
+    )
 
 
 @router.post("/batch-upload")
@@ -1894,342 +2195,53 @@ def batch_upload_sites(
     user: DiscordUser = Depends(require_founder),
     db: Session = Depends(get_db),
 ):
-    """
-    Upload sites in bulk — inserts new sites and updates existing ones (founders only).
-
-    Creates a snapshot of all sites that will be updated before applying changes.
-    """
-    import uuid as _uuid
-
+    """Upload existing and new sites in one transaction, including requested snapshots."""
     from api.services.snapshots import create_snapshot
 
-    edited_by = user.username
-
-    sites = body.sites
-    target_source = body.target_source
-
-    if not sites:
-        raise HTTPException(status_code=400, detail="No sites provided")
-
-    # Separate inserts from updates
+    sites, source = body.sites, body.target_source
+    _check_upload(sites, source)
     update_ids = [s.existing_id for s in sites if s.existing_id]
     snapshot_id = None
-    snapshot_error = None
-    if update_ids and body.create_snapshot:
-        try:
-            snapshot_id = create_snapshot(
-                db,
-                update_ids,
-                created_by=edited_by,
-                description=f"Upload to {target_source} ({len(sites)} rows, {len(update_ids)} updates)",
-                snapshot_type="upload",
-                source_id=target_source,
-            )
-        except Exception as e:
-            logger.error(f"Snapshot creation failed: {e}")
-            snapshot_error = str(e)
-            db.rollback()
-
-    from pipeline.utils.text import normalize_name
-
-    # Separate into update vs insert batches and build param lists
-    update_params = []
-    insert_params = []
-    card_stats_params = []
-    errors: list[dict] = []
-    # Resolved site id per row, parallel to `sites`. Carries the generated id
-    # for inserts so the enrichment passes below (citations/reflinks/hero)
-    # attach to the exact row — resolving by name equality attached data to
-    # the first duplicate-named site and was O(n²).
-    row_site_ids: list[str] = []
-
-    for site in sites:
-        period_start = site.period_start
-        if period_start is None and site.period_name:
-            period_start = _period_to_year(site.period_name)
-
-        site_type = normalize_site_type(site.site_type) if site.site_type else None
-
-        if site.existing_id:
-            row_site_ids.append(site.existing_id)
-            update_params.append(
-                {
-                    "site_id": site.existing_id,
-                    "name": site.name,
-                    "lat": site.lat,
-                    "lon": site.lon,
-                    "site_type": site_type,
-                    "period_name": site.period_name,
-                    "period_start": period_start,
-                    "country": site.country,
-                    "description": site.description,
-                    "source_url": site.source_url,
-                    "thumbnail_url": site.thumbnail_url,
-                    "edited_by": edited_by,
-                }
-            )
-            if site.card_description or site.confidence_score is not None:
-                card_stats_params.append(
-                    {
-                        "site_id": site.existing_id,
-                        "card_description": site.card_description,
-                        "confidence_score": site.confidence_score,
-                    }
+    with _site_transaction(db, "Batch upload"):
+        if update_ids and body.create_snapshot:
+            try:
+                snapshot_id = create_snapshot(
+                    db,
+                    update_ids,
+                    created_by=user.username,
+                    description=f"Upload to {source} ({len(sites)} rows, {len(update_ids)} updates)",
+                    snapshot_type="upload",
+                    source_id=source,
                 )
-        else:
-            new_id = str(_uuid.uuid4())
-            row_site_ids.append(new_id)
-            name_norm = normalize_name(site.name) if site.name else site.name
-            record_id = f"upload-{new_id[:8]}"
-            insert_params.append(
-                {
-                    "id": new_id,
-                    "source_id": target_source,
-                    "source_record_id": record_id,
-                    "name": site.name,
-                    "name_normalized": name_norm,
-                    "lat": site.lat,
-                    "lon": site.lon,
-                    "site_type": site_type,
-                    "period_name": site.period_name,
-                    "period_start": period_start,
-                    "country": site.country,
-                    "description": site.description,
-                    "source_url": site.source_url,
-                    "thumbnail_url": site.thumbnail_url,
-                    "edited_by": edited_by,
-                }
-            )
-            if site.card_description or site.confidence_score is not None:
-                card_stats_params.append(
-                    {
-                        "site_id": new_id,
-                        "card_description": site.card_description,
-                        "confidence_score": site.confidence_score,
-                    }
-                )
+            except SnapshotIntegrityError:
+                raise
+            except Exception as exc:
+                logger.exception("Upload snapshot creation failed")
+                raise HTTPException(500, "Snapshot creation failed") from exc
+            if snapshot_id is None:
+                raise HTTPException(500, "Snapshot creation failed")
+        ids, inserted, updated = _write_site_rows(db, sites, source, user.username, replace=False)
+        citations, links = _write_enrichment(db, sites, ids, replace=False)
 
-    # Batch UPDATE existing sites (COALESCE preserves existing values when upload sends null)
-    if update_params:
-        db.execute(
-            text("""
-                UPDATE unified_sites SET
-                    name = COALESCE(:name, name),
-                    lat = COALESCE(:lat, lat),
-                    lon = COALESCE(:lon, lon),
-                    geom = CASE WHEN :lat IS NOT NULL AND :lon IS NOT NULL
-                        THEN ST_SetSRID(ST_MakePoint(:lon, :lat), 4326) ELSE geom END,
-                    site_type = COALESCE(:site_type, site_type),
-                    period_name = COALESCE(:period_name, period_name),
-                    period_start = COALESCE(:period_start, period_start),
-                    country = COALESCE(:country, country),
-                    description = COALESCE(:description, description),
-                    source_url = COALESCE(:source_url, source_url),
-                    thumbnail_url = COALESCE(:thumbnail_url, thumbnail_url),
-                    edited_by = :edited_by, updated_at = NOW(), last_audited = NOW()
-                WHERE id::text = :site_id
-            """),
-            update_params,
-        )
-
-    # Batch INSERT new sites
-    if insert_params:
-        db.execute(
-            text("""
-                INSERT INTO unified_sites (
-                    id, source_id, source_record_id, name, name_normalized,
-                    lat, lon, geom, site_type, period_name, period_start,
-                    country, description, source_url, thumbnail_url,
-                    edited_by, created_at
-                ) VALUES (
-                    :id, :source_id, :source_record_id, :name, :name_normalized,
-                    :lat, :lon, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326),
-                    :site_type, :period_name, :period_start,
-                    :country, :description, :source_url, :thumbnail_url,
-                    :edited_by, NOW()
-                )
-            """),
-            insert_params,
-        )
-
-    # Batch UPSERT card_stats
-    if card_stats_params:
-        db.execute(
-            text("""
-                INSERT INTO card_stats (site_id, card_description, confidence_score,
-                    antiquity, fortification, cultural_influence, mystery,
-                    legacy, total_power, rarity_score, rarity_tier, category_group)
-                VALUES (CAST(:site_id AS uuid), :card_description, :confidence_score,
-                    0, 0, 0, 0, 0, 0, 0, 0, 'unknown')
-                ON CONFLICT (site_id)
-                DO UPDATE SET
-                    card_description = COALESCE(EXCLUDED.card_description, card_stats.card_description),
-                    confidence_score = COALESCE(EXCLUDED.confidence_score, card_stats.confidence_score)
-            """),
-            card_stats_params,
-        )
-
-    # Write description_citations into raw_data and reference_links into site_content_links
-    citations_written = 0
-    reflinks_written = 0
-    reflinks_errors = 0
-
-    # Batch citations: collect all params, execute once
-    citation_params = []
-    for site, sid in zip(sites, row_site_ids, strict=True):
-        if not site.description_citations:
-            continue
-        citation_params.append(
-            {
-                "site_id": sid,
-                "citations": json.dumps(site.description_citations),
-            }
-        )
-    if citation_params:
-        db.execute(
-            text("""
-                UPDATE unified_sites
-                SET raw_data = COALESCE(raw_data, '{}'::jsonb)
-                    || jsonb_build_object(
-                        'description_citations', CAST(:citations AS jsonb)
-                    )
-                WHERE id::text = :site_id
-            """),
-            citation_params,
-        )
-        citations_written = len(citation_params)
-
-    # Batch ref links: collect all params, execute once
-    reflink_params = []
-    for site, sid in zip(sites, row_site_ids, strict=True):
-        if not site.reference_links:
-            continue
-        for idx, link in enumerate(site.reference_links[:5]):
-            url = link.get("url", "")
-            domain = link.get("domain", "")
-            if not url:
-                continue
-            quality = link.get("quality", "medium")
-            base_score = 0.9 if quality == "high" else 0.7
-            relevance = round(base_score - (idx * 0.05), 2)
-            url_hash = hashlib.md5(
-                url.encode(),
-                usedforsecurity=False,
-            ).hexdigest()[:8]
-            reflink_params.append(
-                {
-                    "sid": sid,
-                    "cid": f"{domain}:{url_hash}",
-                    "title": (link.get("title") or "")[:500],
-                    "url": url,
-                    "score": relevance,
-                    "meta": json.dumps(
-                        {
-                            "domain": domain,
-                            "link_type": link.get("link_type", "article"),
-                        }
-                    ),
-                }
-            )
-        reflinks_written += 1
-    if reflink_params:
-        try:
-            db.execute(
-                text("""
-                    INSERT INTO site_content_links
-                        (site_id, content_type, content_source,
-                         content_id, title, content_url,
-                         relevance_score, link_metadata)
-                    VALUES
-                        (CAST(:sid AS uuid), 'reference',
-                         'web_discovery', :cid, :title,
-                         :url, :score,
-                         CAST(:meta AS jsonb))
-                    ON CONFLICT (site_id, content_source, content_id)
-                    DO UPDATE SET
-                        title = EXCLUDED.title,
-                        content_url = EXCLUDED.content_url,
-                        relevance_score = EXCLUDED.relevance_score,
-                        link_metadata = EXCLUDED.link_metadata
-                """),
-                reflink_params,
-            )
-        except Exception as e:
-            logger.warning("Batch ref link insert failed: %s", e)
-            reflinks_errors = len(reflink_params)
-
-    # Hero image: flip any prior hero off, upsert the uploaded one with is_hero=true.
-    # We just record the URL + attribution here — no download/resize; the existing
-    # POST /api/wiki-images/{id}/set-hero endpoint is the way to materialise the
-    # image locally if needed.
-    hero_params = []
-    hero_site_ids: set[str] = set()
-    for site, sid in zip(sites, row_site_ids, strict=True):
-        if not site.hero_url:
-            continue
-        hero_site_ids.add(sid)
-        url_hash = hashlib.md5(site.hero_url.encode(), usedforsecurity=False).hexdigest()[:16]
-        hero_params.append(
-            {
-                "sid": sid,
-                "filename": f"hero-{url_hash}",
-                "original_url": site.hero_url,
-                "commons_url": site.hero_attribution_url,
-            }
-        )
-    if hero_site_ids:
-        db.execute(
-            text("""
-                UPDATE wiki_images SET is_hero = false
-                WHERE site_id::text = ANY(:ids) AND is_hero = true
-            """),
-            {"ids": list(hero_site_ids)},
-        )
-    if hero_params:
-        try:
-            db.execute(
-                text("""
-                    INSERT INTO wiki_images
-                        (site_id, filename, original_url, commons_page_url,
-                         is_hero, source_type)
-                    VALUES
-                        (CAST(:sid AS uuid), :filename, :original_url, :commons_url,
-                         true, 'user_upload')
-                    ON CONFLICT (site_id, original_url) DO UPDATE SET
-                        is_hero = true,
-                        commons_page_url = EXCLUDED.commons_page_url,
-                        filename = EXCLUDED.filename
-                """),
-                hero_params,
-            )
-        except Exception as e:
-            logger.warning("Batch hero upsert failed: %s", e)
-
-    inserted = len(insert_params)
-    updated = len(update_params)
-
-    db.commit()
     cache_delete_pattern("sites:*")
-
-    result = {
+    return {
         "snapshot_id": snapshot_id,
         "inserted": inserted,
         "updated": updated,
-        "citations_written": citations_written,
-        "reflinks_written": reflinks_written,
-        "reflinks_errors": reflinks_errors,
-        "errors": errors,
+        "citations_written": citations,
+        "reflinks_written": links,
+        "reflinks_errors": 0,
+        "errors": [],
     }
-    if snapshot_error:
-        result["snapshot_error"] = snapshot_error
-    return result
 
 
 class ReplaceSourceRequest(BaseModel):
     """Request body for replace-source (snapshot + wipe + insert)."""
 
-    sites: list[ParsedSitePayload]
-    target_source: str
+    sites: list[
+        Annotated[ParsedSitePayload, AfterValidator(ParsedSitePayload.require_insert_fields)]
+    ]
+    target_source: _SourceId
 
 
 @router.post("/replace-source")
@@ -2250,17 +2262,12 @@ def replace_source(
     row of the source, retired rows included, and re-inserts without their scope, their
     journaled corrections or their card_stats - the same reason DELETE refuses them.
     """
-    import uuid as _uuid
-
     from api.services.snapshots import CURATED_SOURCES, create_snapshot
-    from pipeline.utils.text import normalize_name
 
     edited_by = user.username
     target_source = body.target_source
     sites = body.sites
-
-    if not sites:
-        raise HTTPException(status_code=400, detail="No sites provided")
+    _check_upload(sites, target_source)
 
     # Guard: never wipe protected sources
     protected = {"community", *CURATED_SOURCES}
@@ -2284,9 +2291,7 @@ def replace_source(
 
     snapshot_id = None
     if existing_ids:
-        # Create snapshot and commit it immediately so it persists
-        # even if the subsequent delete/insert fails
-        try:
+        with _site_transaction(db, "Snapshot creation"):
             snapshot_id = create_snapshot(
                 db,
                 site_ids=existing_ids,
@@ -2298,14 +2303,8 @@ def replace_source(
                 snapshot_type="upload",
                 source_id=target_source,
             )
-            db.commit()
-        except Exception as e:
-            db.rollback()
-            logger.error(f"Snapshot creation failed: {e}", exc_info=True)
-            raise HTTPException(
-                status_code=500,
-                detail="Snapshot creation failed — database NOT modified",
-            ) from None
+            if snapshot_id is None:
+                raise HTTPException(500, "Snapshot creation failed")
 
         # Verify snapshot was actually persisted with correct row count
         verify = db.execute(
@@ -2325,7 +2324,8 @@ def replace_source(
     # ── PHASE 2: Delete + Insert (single transaction) ────────────────
     # If anything in this phase fails, the entire thing rolls back
     # and the snapshot from phase 1 remains for manual recovery.
-    try:
+    deleted = 0
+    with _site_transaction(db, "Source replacement"):
         # Extend timeout — bulk delete with FK checks is slow
         db.execute(text("SET LOCAL statement_timeout = '300s'"))
 
@@ -2376,210 +2376,30 @@ def replace_source(
                 ),
                 {"src": target_source},
             )
-            # Now delete the sites themselves — no FK checks needed
-            deleted = affected_rows(
+            # The snapshot committed separately. A concurrent swap can preserve
+            # the count while introducing an unsnapshotted ID.
+            removed = (
                 db.execute(
-                    text("DELETE FROM unified_sites WHERE source_id = :src"),
+                    text("DELETE FROM unified_sites WHERE source_id = :src RETURNING id::text"),
                     {"src": target_source},
                 )
+                .scalars()
+                .all()
             )
+            if set(removed) != set(existing_ids):
+                raise HTTPException(409, "Source sites changed since the snapshot")
+            deleted = len(removed)
 
-            if deleted != len(existing_ids):
-                logger.warning(
-                    "Delete count mismatch: expected %d, got %d",
-                    len(existing_ids),
-                    deleted,
-                )
-
-        # Build insert params
-        insert_params = []
-        card_params = []
-        # Resolved site id per row, parallel to `sites` — the enrichment
-        # passes below key on this instead of name equality (duplicate names
-        # attached data to the first match and were O(n²)).
-        row_site_ids = []
-        for site in sites:
-            site_id = site.existing_id or str(_uuid.uuid4())
-            row_site_ids.append(site_id)
-            period_start = site.period_start
-            if period_start is None and site.period_name:
-                period_start = _period_to_year(site.period_name)
-            site_type = normalize_site_type(site.site_type) if site.site_type else None
-            name_norm = normalize_name(site.name) if site.name else site.name
-            record_id = f"upload-{site_id[:8]}"
-
-            insert_params.append(
-                {
-                    "id": site_id,
-                    "source_id": target_source,
-                    "source_record_id": record_id,
-                    "name": site.name,
-                    "name_normalized": name_norm,
-                    "lat": site.lat,
-                    "lon": site.lon,
-                    "site_type": site_type,
-                    "period_name": site.period_name,
-                    "period_start": period_start,
-                    "country": site.country,
-                    "description": site.description,
-                    "source_url": site.source_url,
-                    "thumbnail_url": site.thumbnail_url,
-                    "edited_by": edited_by,
-                }
-            )
-
-            if site.card_description or site.confidence_score is not None:
-                card_params.append(
-                    {
-                        "site_id": site_id,
-                        "card_description": site.card_description,
-                        "confidence_score": site.confidence_score,
-                    }
-                )
-
-        # Batch INSERT sites
-        if insert_params:
-            db.execute(
-                text("""
-                    INSERT INTO unified_sites (
-                        id, source_id, source_record_id,
-                        name, name_normalized,
-                        lat, lon, geom,
-                        site_type, period_name, period_start,
-                        country, description, source_url,
-                        thumbnail_url, edited_by, created_at
-                    ) VALUES (
-                        CAST(:id AS uuid), :source_id,
-                        :source_record_id, :name, :name_normalized,
-                        :lat, :lon,
-                        ST_SetSRID(ST_MakePoint(:lon, :lat), 4326),
-                        :site_type, :period_name, :period_start,
-                        :country, :description, :source_url,
-                        :thumbnail_url, :edited_by, NOW()
-                    )
-                """),
-                insert_params,
-            )
-
-        # Batch INSERT card_stats
-        if card_params:
-            db.execute(
-                text("""
-                    INSERT INTO card_stats (
-                        site_id, card_description, confidence_score,
-                        antiquity, fortification, cultural_influence,
-                        mystery, legacy, total_power,
-                        rarity_score, rarity_tier, category_group
-                    ) VALUES (
-                        CAST(:site_id AS uuid), :card_description,
-                        :confidence_score,
-                        0, 0, 0, 0, 0, 0, 0, 0, 'unknown'
-                    )
-                """),
-                card_params,
-            )
-
-        # Write enrichment data (citations + ref links) — batched
-        citations_written = 0
-        reflinks_written = 0
-
-        # Batch citations
-        citation_params = []
-        for site, enrich_id in zip(sites, row_site_ids, strict=True):
-            if not site.description_citations:
-                continue
-            citation_params.append(
-                {
-                    "site_id": enrich_id,
-                    "citations": json.dumps(site.description_citations),
-                }
-            )
-        if citation_params:
-            db.execute(
-                text("""
-                    UPDATE unified_sites
-                    SET raw_data = COALESCE(raw_data, '{}'::jsonb)
-                        || jsonb_build_object(
-                            'description_citations', CAST(:citations AS jsonb)
-                        )
-                    WHERE id::text = :site_id
-                """),
-                citation_params,
-            )
-            citations_written = len(citation_params)
-
-        # Batch ref links
-        reflink_params = []
-        for site, enrich_id in zip(sites, row_site_ids, strict=True):
-            if not site.reference_links:
-                continue
-            for idx, link in enumerate(site.reference_links[:5]):
-                url = link.get("url", "")
-                domain = link.get("domain", "")
-                if not url:
-                    continue
-                url_hash = hashlib.md5(
-                    url.encode(),
-                    usedforsecurity=False,
-                ).hexdigest()[:8]
-                quality = link.get("quality", "medium")
-                base_score = 0.9 if quality == "high" else 0.7
-                relevance = round(base_score - (idx * 0.05), 2)
-                reflink_params.append(
-                    {
-                        "sid": enrich_id,
-                        "cid": f"{domain}:{url_hash}",
-                        "title": (link.get("title") or "")[:500],
-                        "url": url,
-                        "score": relevance,
-                        "meta": json.dumps(
-                            {
-                                "domain": domain,
-                                "link_type": link.get("link_type", "article"),
-                            }
-                        ),
-                    }
-                )
-            reflinks_written += 1
-        if reflink_params:
-            db.execute(
-                text("""
-                    INSERT INTO site_content_links
-                        (site_id, content_type, content_source,
-                         content_id, title, content_url,
-                         relevance_score, link_metadata)
-                    VALUES
-                        (CAST(:sid AS uuid), 'reference',
-                         'web_discovery', :cid, :title,
-                         :url, :score,
-                         CAST(:meta AS jsonb))
-                """),
-                reflink_params,
-            )
-
-        db.commit()
-    except HTTPException:
-        raise
-    except Exception as e:
-        db.rollback()
-        logger.error(f"Replace-source failed after snapshot: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=(
-                f"Replace failed — all changes rolled back."
-                f" Snapshot {snapshot_id} preserved for recovery."
-                f" Error: {e}"
-            ),
-        ) from None
+        ids, inserted, _ = _write_site_rows(db, sites, target_source, edited_by, replace=True)
+        citations, links = _write_enrichment(db, sites, ids, replace=True)
 
     cache_delete_pattern("sites:*")
-
     return {
         "snapshot_id": snapshot_id,
-        "deleted": len(existing_ids),
-        "inserted": len(insert_params),
-        "citations_written": citations_written,
-        "reflinks_written": reflinks_written,
+        "deleted": deleted,
+        "inserted": inserted,
+        "citations_written": citations,
+        "reflinks_written": links,
     }
 
 
@@ -2622,22 +2442,28 @@ def delete_site(
             ),
         )
 
-    snapshot_id = create_snapshot(
-        db,
-        [site_id],
-        created_by=user.username,
-        description=f"Before delete of {row.name}"[:500],
-        snapshot_type="delete",
-        source_id=row.source_id,
-    )
-    if snapshot_id is None:
-        # The row was read in this transaction a moment ago; a missing snapshot means the
-        # snapshot write itself is broken. Nothing is deleted without one.
-        raise HTTPException(status_code=500, detail="Snapshot failed - nothing deleted")
-
-    db.execute(text("DELETE FROM card_stats WHERE site_id::text = :site_id"), {"site_id": site_id})
-    db.execute(text("DELETE FROM unified_sites WHERE id::text = :site_id"), {"site_id": site_id})
-    db.commit()
+    with _site_transaction(db, "Site deletion"):
+        snapshot_id = create_snapshot(
+            db,
+            [site_id],
+            created_by=user.username,
+            description=f"Before delete of {row.name}"[:500],
+            snapshot_type="delete",
+            source_id=row.source_id,
+        )
+        if snapshot_id is None:
+            # The row was read in this transaction a moment ago; a missing snapshot means the
+            # snapshot write itself is broken. Nothing is deleted without one.
+            raise HTTPException(status_code=500, detail="Snapshot failed - nothing deleted")
+        db.execute(
+            text("DELETE FROM card_stats WHERE site_id::text = :site_id"), {"site_id": site_id}
+        )
+        result = db.execute(
+            text("DELETE FROM unified_sites WHERE id::text = :site_id AND source_id = :source"),
+            {"site_id": site_id, "source": row.source_id},
+        )
+        if affected_rows(result) != 1:
+            raise HTTPException(409, "Site changed before deletion")
 
     cache_delete_pattern("sites:*")
 
@@ -2652,7 +2478,7 @@ def delete_site(
 class MarkAuditedRequest(BaseModel):
     """Mark all sites in a source as audited."""
 
-    source_id: str = Field(..., max_length=50)
+    source_id: _SourceId
 
 
 @router.post("/mark-audited")
@@ -2704,55 +2530,48 @@ async def import_reference_links(
     if not isinstance(body, list):
         raise HTTPException(status_code=400, detail="Expected JSON array")
 
+    statement = text(
+        """
+        INSERT INTO site_content_links
+            (site_id, content_type, content_source, content_id, title, content_url,
+             relevance_score, link_metadata, thumbnail_url)
+        VALUES
+            (CAST(:site_id AS uuid), :content_type, :content_source, :content_id,
+             :title, :content_url, :relevance_score, CAST(:metadata AS jsonb), :thumbnail_url)
+    """
+        + _UPDATE_REFERENCE
+    )
+
     inserted = 0
-    skipped = 0
-    for link in body:
-        site_id = link.get("site_id")
-        content_url = link.get("content_url")
-        if not site_id or not content_url:
-            skipped += 1
-            continue
+    with _site_transaction(db, "Reference link import"):
+        for link in body:
+            if not isinstance(link, dict) or not link.get("site_id") or not link.get("content_url"):
+                continue
+            try:
+                metadata = link.get("link_metadata", {})
+                if isinstance(metadata, str):
+                    metadata = json.loads(metadata)
+                # A bad row is reported as skipped. Its rollback must not undo
+                # unrelated links already counted in this import.
+                with db.begin_nested():
+                    result = db.execute(
+                        statement,
+                        {
+                            "site_id": link["site_id"],
+                            "content_type": link.get("content_type", "reference"),
+                            "content_source": link.get("content_source", "web_discovery"),
+                            "content_id": link.get("content_id", ""),
+                            "title": (link.get("title") or "")[:500],
+                            "content_url": link["content_url"],
+                            "relevance_score": link.get("relevance_score"),
+                            "metadata": json.dumps(metadata),
+                            "thumbnail_url": link.get("thumbnail_url"),
+                        },
+                    )
+                inserted += affected_rows(result)
+            except (IntegrityError, DataError, json.JSONDecodeError) as exc:
+                logger.warning(
+                    "Skipped reference link for %s (%s)", link["site_id"], type(exc).__name__
+                )
 
-        metadata = link.get("link_metadata", {})
-        if isinstance(metadata, str):
-            metadata = json.loads(metadata)
-
-        try:
-            db.execute(
-                text("""
-                    INSERT INTO site_content_links
-                        (site_id, content_type, content_source, content_id,
-                         title, content_url, relevance_score,
-                         link_metadata, thumbnail_url)
-                    VALUES
-                        (CAST(:site_id AS uuid), :content_type,
-                         :content_source, :content_id,
-                         :title, :content_url, :relevance_score,
-                         CAST(:metadata AS jsonb), :thumbnail_url)
-                    ON CONFLICT (site_id, content_source, content_id)
-                    DO UPDATE SET
-                        title = EXCLUDED.title,
-                        content_url = EXCLUDED.content_url,
-                        relevance_score = EXCLUDED.relevance_score,
-                        link_metadata = EXCLUDED.link_metadata
-                """),
-                {
-                    "site_id": site_id,
-                    "content_type": link.get("content_type", "reference"),
-                    "content_source": link.get("content_source", "web_discovery"),
-                    "content_id": link.get("content_id", ""),
-                    "title": (link.get("title") or "")[:500],
-                    "content_url": content_url,
-                    "relevance_score": link.get("relevance_score"),
-                    "metadata": json.dumps(metadata),
-                    "thumbnail_url": link.get("thumbnail_url"),
-                },
-            )
-            inserted += 1
-        except Exception as e:
-            logger.warning(f"Failed to insert ref link for {site_id}: {e}")
-            skipped += 1
-            db.rollback()
-
-    db.commit()
-    return {"inserted": inserted, "skipped": skipped}
+    return {"inserted": inserted, "skipped": len(body) - inserted}

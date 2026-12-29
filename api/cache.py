@@ -135,8 +135,8 @@ def _memory_get(key: str) -> Any | None:
 
 def _memory_set(key: str, value: Any, ttl: int) -> None:
     with _memory_lock:
-        _cleanup_memory_cache()
         _memory_cache[key] = (value, time.time() + ttl)
+        _cleanup_memory_cache()
     logger.debug(f"Memory cache set: {key} (TTL: {ttl}s)")
 
 
@@ -147,11 +147,12 @@ def cache_get(key: str) -> Any | None:
     if client:
         try:
             value = client.get(key)
-            if value is not None:
-                return json.loads(value)
+            # A healthy Redis miss may reflect invalidation by the other API instance.
+            return json.loads(value) if value is not None else None
         except (TypeError, ValueError) as e:
             # Corrupt cached JSON — not a Redis outage, keep the connection
             logger.warning(f"Cache get error for {key}: {e}")
+            return None
         except Exception as e:
             mark_redis_lost(f"get {key}", e)
 
@@ -170,6 +171,7 @@ def cache_set(key: str, value: Any, ttl: int = 3600) -> bool:
         except (TypeError, ValueError) as e:
             # Unserializable value — not a Redis outage, keep the connection
             logger.warning(f"Cache set error for {key}: {e}")
+            return False
         except Exception as e:
             mark_redis_lost(f"set {key}", e)
 
@@ -189,9 +191,7 @@ def cache_get_bytes(key: str) -> bytes | None:
     client = get_redis_bytes_client()
     if client:
         try:
-            value = client.get(key)
-            if value is not None:
-                return value
+            return client.get(key)
         except Exception as e:
             mark_redis_lost(f"get {key}", e)
 

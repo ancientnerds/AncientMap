@@ -1,7 +1,7 @@
 """
 Open Graph Image Generator for Social Media Sharing.
 
-Serves the site's thumbnail image as WebP for OG previews.
+Serves the site's thumbnail in its original format for OG previews.
 Falls back to a branded logo image for sites without thumbnails.
 """
 
@@ -20,6 +20,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from pipeline.database import get_db
+from pipeline.utils.slugs import BASE_URL
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -35,11 +36,13 @@ OG_HEIGHT = 315
 OG_CACHE_DIR = Path(tempfile.gettempdir()) / "og-cache"
 OG_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 OG_CACHE_MAX_AGE = 86400  # 24 hours
+_CACHE_EXTENSIONS = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
+_SITE_HEADERS = {"Cache-Control": f"public, max-age={OG_CACHE_MAX_AGE}"}
 
 
 def _get_cached_image(site_id: str) -> tuple[bytes, str] | None:
     """Return cached (bytes, content_type) if fresh, else None."""
-    for ext, ct in [("jpg", "image/jpeg"), ("png", "image/png"), ("webp", "image/webp")]:
+    for ct, ext in _CACHE_EXTENSIONS.items():
         cache_path = OG_CACHE_DIR / f"{site_id}.{ext}"
         if cache_path.exists():
             age = time.time() - cache_path.stat().st_mtime
@@ -53,13 +56,21 @@ def _get_cached_image(site_id: str) -> tuple[bytes, str] | None:
 def _save_cached_image(site_id: str, data: bytes, content_type: str) -> None:
     """Save image bytes to disk cache."""
     OG_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    ext = {"image/png": "png", "image/webp": "webp"}.get(content_type, "jpg")
-    cache_path = OG_CACHE_DIR / f"{site_id}.{ext}"
-    cache_path.write_bytes(data)
+    ext = _CACHE_EXTENSIONS.get(content_type)
+    if ext is not None:
+        (OG_CACHE_DIR / f"{site_id}.{ext}").write_bytes(data)
+    # A refresh can change format. An older JPEG must not win the next lookup.
+    # Other image formats pass through uncached, never relabelled as JPEG.
+    for old in _CACHE_EXTENSIONS.values():
+        if old != ext:
+            (OG_CACHE_DIR / f"{site_id}.{old}").unlink(missing_ok=True)
 
 
 async def _fetch_thumbnail(thumbnail_url: str) -> tuple[bytes, str] | None:
     """Fetch a thumbnail URL. Returns (bytes, content_type) or None."""
+    # The wiki downloader and the hero editor store a site-relative path.
+    if thumbnail_url.startswith("/data/images/wiki/"):
+        thumbnail_url = f"{BASE_URL}{thumbnail_url}"
     user_agent = os.environ.get(
         "OG_USER_AGENT", "AncientNerdsMap/1.0 (https://ancientnerds.com; contact@ancientnerds.com)"
     )
@@ -67,8 +78,15 @@ async def _fetch_thumbnail(thumbnail_url: str) -> tuple[bytes, str] | None:
         async with httpx.AsyncClient(timeout=10.0, headers={"User-Agent": user_agent}) as client:
             resp = await client.get(thumbnail_url, follow_redirects=True)
             if resp.status_code != 200:
+                logger.warning("Thumbnail fetch returned HTTP %d", resp.status_code)
                 return None
-            content_type = resp.headers.get("content-type", "image/jpeg").split(";")[0].strip()
+            content_type = resp.headers.get("content-type", "").split(";")[0].strip().lower()
+            if not content_type.startswith("image/"):
+                logger.warning("Thumbnail response has no image content type")
+                return None
+            if not resp.content:
+                logger.warning("Thumbnail response is empty")
+                return None
             return resp.content, content_type
     except Exception as e:
         logger.warning(f"Thumbnail fetch failed for {thumbnail_url}: {e}")
@@ -148,9 +166,7 @@ async def get_og_image(
         cached = _get_cached_image(site_id)
         if cached:
             data, ct = cached
-            return Response(
-                content=data, media_type=ct, headers={"Cache-Control": "public, max-age=86400"}
-            )
+            return Response(content=data, media_type=ct, headers=_SITE_HEADERS)
 
     thumbnail_url = _thumbnail_url(site_id, db)
 
@@ -160,9 +176,7 @@ async def get_og_image(
         if result:
             data, ct = result
             _save_cached_image(site_id, data, ct)
-            return Response(
-                content=data, media_type=ct, headers={"Cache-Control": "public, max-age=86400"}
-            )
+            return Response(content=data, media_type=ct, headers=_SITE_HEADERS)
 
     # Fallback — branded logo image
     img_bytes = _generate_og_fallback()
@@ -170,5 +184,5 @@ async def get_og_image(
     return Response(
         content=img_bytes,
         media_type="image/webp",
-        headers={"Cache-Control": "public, max-age=86400"},
+        headers=_SITE_HEADERS,
     )

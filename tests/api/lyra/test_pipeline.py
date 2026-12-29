@@ -23,6 +23,15 @@ os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
 
 from api.services.lyra_router import RequestContext, route_request, set_request_context
 
+
+@pytest.fixture(autouse=True)
+def _offline_expansion(monkeypatch):
+    """Query expansion creates its own client, independent of the mocked chat backend."""
+    monkeypatch.setattr(
+        "api.services.lyra_agent._expand_query", AsyncMock(side_effect=lambda query, **_: [query])
+    )
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------

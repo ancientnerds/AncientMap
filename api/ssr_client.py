@@ -31,9 +31,18 @@ def render_page(route: dict[str, Any]) -> tuple[str, str]:
     except httpx.HTTPError as exc:
         raise SsrUnavailableError(f"SSR service at {SSR_SERVICE_URL} unreachable: {exc}") from exc
 
+    failure = f"SSR render failed (HTTP {response.status_code})"
+    try:
+        data = response.json()
+    except ValueError as exc:
+        raise SsrUnavailableError(f"{failure}: invalid JSON") from exc
+    if not isinstance(data, dict):
+        raise SsrUnavailableError(f"{failure}: expected a JSON object")
     if response.status_code != 200:
-        detail = response.json().get("error", response.text) if response.content else response.text
-        raise SsrUnavailableError(f"SSR render failed: {detail}")
-
-    data = response.json()
+        detail = data.get("error")
+        raise SsrUnavailableError(f"{failure}: {detail}" if detail else failure)
+    for field in ("head", "html"):
+        value = data.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise SsrUnavailableError(f"{failure}: expected a non-empty string for {field}")
     return data["head"], data["html"]

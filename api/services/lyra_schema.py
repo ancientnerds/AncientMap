@@ -403,6 +403,20 @@ def expand_markers(
 # ---------------------------------------------------------------------------
 
 
+def coordinate_issues(coord: dict) -> list[str]:
+    """Require actual, in-range numbers. Both axes can legitimately be zero."""
+    issues = []
+    for key, name, maximum in (("lat", "latitude", 90), ("lon", "longitude", 180)):
+        value = coord.get(key)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int | float)
+            or not -maximum <= value <= maximum
+        ):
+            issues.append(f"Invalid {name} {value} in {coord.get('marker', '?')}")
+    return issues
+
+
 def validate_structured_response(parsed: dict, expanded_text: str | None = None) -> list[str]:
     """Validate a structured response for consistency.
 
@@ -445,12 +459,7 @@ def validate_structured_response(parsed: dict, expanded_text: str | None = None)
 
     # Validate coordinate ranges
     for coord in parsed.get("coords", []):
-        lat = coord.get("lat", 0)
-        lon = coord.get("lon", 0)
-        if not (-90 <= lat <= 90):
-            issues.append(f"Invalid latitude {lat} in {coord.get('marker', '?')}")
-        if not (-180 <= lon <= 180):
-            issues.append(f"Invalid longitude {lon} in {coord.get('marker', '?')}")
+        issues.extend(coordinate_issues(coord))
 
     # Validate ISO country codes (2-letter uppercase)
     for country in parsed.get("countries", []):

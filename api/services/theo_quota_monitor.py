@@ -160,9 +160,9 @@ def _classify_tier(
     *,
     weekly_remaining_percent: float | None = None,
 ) -> str:
-    """Pure function: 5h-rolling % + weekly % (+ previous tier) -> health tier.
+    """Classify the five-hour and weekly windows, with recovery hysteresis.
 
-    Boundaries are inclusive at the lower edge (30% is still HEALTHY,
+    Boundaries are inclusive at the lower edge (30% is already DEGRADED,
     20% is already THROTTLED, 5% is already EXHAUSTED — see theo_config
     for the rationale). Returns TIER_UNKNOWN when the value is None.
 
@@ -179,10 +179,10 @@ def _classify_tier(
     around 20% just alternates crawl/warn, which is the intended
     equilibrium.
     """
-    if five_hour_remaining_percent is None:
-        return TIER_UNKNOWN
     if weekly_remaining_percent is not None and weekly_remaining_percent <= QUOTA_WEEKLY_FREEZE_PCT:
         return TIER_EXHAUSTED
+    if five_hour_remaining_percent is None:
+        return TIER_UNKNOWN
     if prev_tier == TIER_EXHAUSTED and five_hour_remaining_percent < QUOTA_RESUME_PCT:
         return TIER_EXHAUSTED
     if five_hour_remaining_percent > QUOTA_HEALTHY_PCT:
@@ -419,17 +419,16 @@ async def _loop() -> None:
             # Sync httpx call — run in a thread so the probe never blocks
             # the event loop. 60s server-side cache.
             quota = await asyncio.to_thread(probe_minimax_quota)
-            _state["probe_count"] += 1
-            _state["last_probe_at"] = datetime.now(UTC).isoformat()
             if quota.get("ok"):
+                five_h = quota.get("five_hour_remaining_percent")
+                weekly = quota.get("weekly_remaining_percent")
+                # Count a successful reading only after the values can be classified.
+                new_tier = _classify_tier(five_h, prev_tier, weekly_remaining_percent=weekly)
                 _state["last_probe_ok"] = True
                 _state["consecutive_failures"] = 0
                 _state["last_error"] = None
-                five_h = quota.get("five_hour_remaining_percent")
-                weekly = quota.get("weekly_remaining_percent")
                 _state["five_hour_remaining_percent"] = five_h
                 _state["weekly_remaining_percent"] = weekly
-                new_tier = _classify_tier(five_h, prev_tier, weekly_remaining_percent=weekly)
                 # Saturation controller (2026-07-26): tune the crawl-lane
                 # delay to the live headroom so batch research saturates a
                 # flat plan when the window is full and backs off as it
@@ -456,10 +455,14 @@ async def _loop() -> None:
                     _state["last_error"],
                 )
         except Exception as exc:  # noqa: BLE001 — probe is best-effort
+            _state["last_probe_ok"] = False
             _state["consecutive_failures"] += 1
             _state["last_error"] = str(exc)[:200]
             new_tier = _tier_after_probe_failure(prev_tier, _state["consecutive_failures"])
             logger.warning("[THEO-WATCHDOG] Probe raised: %s", exc)
+
+        _state["probe_count"] += 1
+        _state["last_probe_at"] = datetime.now(UTC).isoformat()
 
         # Re-assert the limiter clamp on EVERY probe, not just on tier
         # transitions. The freeze is a 30min ceiling — during a multi-hour

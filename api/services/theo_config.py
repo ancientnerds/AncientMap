@@ -4,6 +4,13 @@ from __future__ import annotations
 
 import os
 
+from pipeline.lyra.research_quota import (
+    QUOTA_FREEZE_PCT as QUOTA_FREEZE_PCT,
+)
+from pipeline.lyra.research_quota import (
+    QUOTA_WEEKLY_FREEZE_PCT as QUOTA_WEEKLY_FREEZE_PCT,
+)
+
 # Two slots by default (2026-07-26 two-lane design): one for the low-priority batch
 # crawl, one reserved for interactive (UI) submissions so a website user
 # never waits behind a 12-18h background run. The worker enforces "at most
@@ -31,7 +38,7 @@ THEO_RESEARCH_COST = 600
 THEO_FEEDER_USER_ID = os.getenv("THEO_FEEDER_USER_ID", "442000112756064260")
 
 # --- Quota watchdog (2026-06-28 plan, layer "active supervision") -----------
-# 5h-rolling % thresholds for the quota watchdog tier classification.
+# Fixed 5h window thresholds for the quota watchdog tier classification.
 # Above QUOTA_HEALTHY_PCT   => HEALTHY   (full speed)
 # Above QUOTA_THROTTLE_PCT  => DEGRADED  (work proceeds, warning logged)
 # Above QUOTA_FREEZE_PCT    => THROTTLED (crawl: concurrency 1, 60s delay —
@@ -45,7 +52,6 @@ THEO_FEEDER_USER_ID = os.getenv("THEO_FEEDER_USER_ID", "442000112756064260")
 # on this key alive — is a hard freeze.
 QUOTA_HEALTHY_PCT = 30
 QUOTA_THROTTLE_PCT = 20
-QUOTA_FREEZE_PCT = 5
 
 # Hysteresis: once EXHAUSTED, the tier only recovers when the 5h window is
 # back at or above this %. Without it the watchdog would unfreeze at 21%,
@@ -60,10 +66,9 @@ QUOTA_RESUME_PCT = 50
 # When the weekly budget is empty, every call 429s while the 5h window sits
 # at 100% precisely BECAUSE nothing can burn it: on 07-08..07-12 the probe
 # read "HEALTHY 5h=100 weekly=0" for three days and the batch gate fed 17
-# tasks into guaranteed failures. At or below this % the tier is EXHAUSTED
+# tasks into guaranteed failures. At or below QUOTA_WEEKLY_FREEZE_PCT the tier is EXHAUSTED
 # regardless of the 5h value. No hysteresis — the weekly % only refills at
 # the Monday reset, so there is no boundary to flap around.
-QUOTA_WEEKLY_FREEZE_PCT = int(os.getenv("QUOTA_WEEKLY_FREEZE_PCT", "5"))
 
 # --- End-of-week batch window (2026-08-04) ----------------------------------
 # The weekly MiniMax budget resets Monday 00:00 UTC. Batch runs (Entität
@@ -82,11 +87,8 @@ QUOTA_WEEKLY_FREEZE_PCT = int(os.getenv("QUOTA_WEEKLY_FREEZE_PCT", "5"))
 THEO_BATCH_MAX_DAYS_TO_RESET = float(os.getenv("THEO_BATCH_MAX_DAYS_TO_RESET", "3"))
 
 # Weekly-budget share of one research-only batch run (spec 2.4, 2026-09-26).
-# The last full-pipeline measurement (2026-08-08, migration 0013) put a whole
-# paper at 9.1% of the weekly budget over 15.2h. The M3 writing chain was about
-# 4h of a 14h run (production run 23336ade), so research alone costs less;
-# 9 keeps headroom on top of that share. Re-measure with
-# scripts/theo_plan_cost.py once research-only runs exist.
+# This is an estimate. Use the probe's weekly percentage to measure usage.
+# The snapshots from migration 0013 record milliseconds until the weekly reset.
 THEO_RUN_COST_PCT = float(os.getenv("THEO_RUN_COST_PCT", "9"))
 
 # Weekly-% reserved PER REMAINING DAY for Lyra's hourly cycles and
@@ -113,8 +115,7 @@ QUOTA_PROBE_INTERVAL_S = 60
 # A research run deferred because of quota: re-claim after this delay.
 # Old behaviour was a hard-coded 5 min regardless of quota health, which
 # created a tight loop of "re-claim -> hit quota -> re-defer". The
-# watchdog can override this via set_deferred_backoff_s() during EXHAUSTED
-# to a longer value, but the default stays at 5 min for HEALTHY.
+# poll loop also suspends claims while the watchdog reports EXHAUSTED.
 DEFERRED_RETRY_BACKOFF_S = 300
 
 # If a run has been 'deferred' for longer than this, give up and mark it
@@ -129,7 +130,7 @@ DEFERRED_MAX_AGE_HOURS = 24
 # without code changes. Read in theo_quota_monitor.start_watchdog().
 THEO_WATCHDOG_DISABLED = os.getenv("THEO_WATCHDOG_DISABLED", "") == "1"
 
-# How long to wait between Theo task runs. The 5h rolling quota is shared
+# How long to wait between Theo task runs. The 5h quota is shared
 # with Lyra; running tasks back-to-back drains the window to 1% (observed
 # 2026-06-29 — 6 failed tasks consumed 2.7M of the 9.7M budget, then a
 # single watchdog freeze killed the next 46 queued tasks for hours).

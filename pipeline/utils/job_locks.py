@@ -50,29 +50,35 @@ class InstanceLock:
         )
         self._conn: Any = None
 
+    def _lock_query(self, conn: Any, statement: str) -> bool:
+        try:
+            return conn.execute(text(statement), {"ns": LOCK_NAMESPACE, "key": self.key}).scalar()
+        except BaseException:
+            # A lost reply can leave the physical session holding a lock. A
+            # normal close would put that session back into SQLAlchemy's pool.
+            if hasattr(conn, "invalidate"):
+                conn.invalidate()
+            raise
+
     def try_acquire(self) -> bool:
         if self._conn is not None:
             raise RuntimeError(f"lock {self.name!r} is already held by this object")
         conn = self._connect()
-        got = conn.execute(
-            text("SELECT pg_try_advisory_lock(:ns, :key)"),
-            {"ns": LOCK_NAMESPACE, "key": self.key},
-        ).scalar()
-        if not got:
-            conn.close()
-            return False
-        self._conn = conn
-        return True
+        try:
+            if not self._lock_query(conn, "SELECT pg_try_advisory_lock(:ns, :key)"):
+                return False
+            self._conn = conn
+            return True
+        finally:
+            if self._conn is not conn:
+                conn.close()
 
     def release(self) -> None:
         if self._conn is None:
             raise RuntimeError(f"lock {self.name!r} is not held")
         conn, self._conn = self._conn, None
         try:
-            released = conn.execute(
-                text("SELECT pg_advisory_unlock(:ns, :key)"),
-                {"ns": LOCK_NAMESPACE, "key": self.key},
-            ).scalar()
+            released = self._lock_query(conn, "SELECT pg_advisory_unlock(:ns, :key)")
             if not released:
                 # Postgres says this session did not hold it: the connection was replaced
                 # underneath us. Loud, because the mutual exclusion was not what we thought.

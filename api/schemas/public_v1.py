@@ -9,6 +9,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from api.cardgame.constants import RARITY_NAMES
+
+PUBLIC_API_VERSION = "1.2.0"
+
 # =============================================================================
 # Status
 # =============================================================================
@@ -18,7 +22,9 @@ class StatusResponse(BaseModel):
     """API health and version information."""
 
     status: str = Field(description="Service status", json_schema_extra={"example": "ok"})
-    version: str = Field(description="API version", json_schema_extra={"example": "1.0.0"})
+    version: str = Field(
+        description="API version", json_schema_extra={"example": PUBLIC_API_VERSION}
+    )
     commit: str = Field(
         description="Git commit hash of the running build", json_schema_extra={"example": "8c8b02f"}
     )
@@ -325,11 +331,14 @@ class CardPublic(BaseModel):
         json_schema_extra={"example": "Religious"},
     )
     rarity_tier: int = Field(
-        description="Rarity tier (1=Common, 2=Uncommon, 3=Rare, 4=Epic, 5=Legendary)",
-        json_schema_extra={"example": 5},
+        description="Rarity tier ("
+        + ", ".join(f"{tier}={name}" for tier, name in sorted(RARITY_NAMES.items()))
+        + ")",
+        json_schema_extra={"example": max(RARITY_NAMES)},
     )
     rarity_name: str = Field(
-        description="Rarity tier name", json_schema_extra={"example": "Legendary"}
+        description="Rarity tier name",
+        json_schema_extra={"example": RARITY_NAMES[max(RARITY_NAMES)]},
     )
     total_power: int = Field(description="Total power score", json_schema_extra={"example": 92})
     antiquity: int = Field(description="Antiquity stat", json_schema_extra={"example": 18})
@@ -405,7 +414,7 @@ class RadarItemOut(BaseModel):
     longitude: float | None = Field(None, description="Longitude")
     description: str | None = Field(None, description="Short description")
     status: str = Field(
-        description="Discovery status: enriched, promoted, or pending",
+        description="Public discovery status: enriched or promoted",
         json_schema_extra={"example": "enriched"},
     )
     mention_count: int = Field(
@@ -706,7 +715,7 @@ class GraphEdge(BaseModel):
 
 
 class GraphResponse(BaseModel):
-    """The research knowledge graph (capped at 2000 highest-value nodes)."""
+    """The highest-ranked nodes in the research graph and the edges between them."""
 
     nodes: list[GraphNode] = Field(description="Graph nodes")
     edges: list[GraphEdge] = Field(description="Edges between returned nodes")

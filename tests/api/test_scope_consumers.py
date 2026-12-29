@@ -207,7 +207,9 @@ def test_public_api_serves_no_images_of_a_retired_site(public_api):
 def test_create_snapshot_captures_the_scope_columns():
     from api.services import snapshots
 
-    db = RecordingSession({"SELECT COUNT(*) FROM unified_sites": [(1,)]})
+    db = RecordingSession(
+        {"SELECT COUNT(*) FROM unified_sites": [(1,)], "INSERT INTO snapshot_rows": [(SITE_ID,)]}
+    )
     snapshots.create_snapshot(db, [SITE_ID], created_by="t", description="d", snapshot_type="edit")
     capture = db.statement_with("INSERT INTO snapshot_rows")
     assert "'scope_status', scope_status" in capture
@@ -246,7 +248,9 @@ def test_snapshots_carry_spoken_name_like_parent_site_id():
     `spoken-<wave>` journals its own writes and rolls them back itself."""
     from api.services import snapshots
 
-    db = RecordingSession({"SELECT COUNT(*) FROM unified_sites": [(1,)]})
+    db = RecordingSession(
+        {"SELECT COUNT(*) FROM unified_sites": [(1,)], "INSERT INTO snapshot_rows": [(SITE_ID,)]}
+    )
     snapshots.create_snapshot(db, [SITE_ID], created_by="t", description="d", snapshot_type="edit")
     assert "'spoken_name', spoken_name" in db.statement_with("INSERT INTO snapshot_rows")
     assert "spoken_name" in snapshots._SNAPSHOT_COLUMNS

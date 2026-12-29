@@ -26,9 +26,12 @@ from sqlalchemy.orm import Session
 from api.cache import cache_delete_pattern, cache_get, cache_set
 from api.services.jwt_auth import FOUNDER_ROLE_ID, get_optional_user, require_founder
 from api.services.radar_feed import (
+    LOCATION_HOLD,
     LOCK_CANDIDATE,
     PROPOSAL_VERSION,
+    PUBLIC_RADAR,
     RADAR_VERSION,
+    approved_field,
     card_fields,
     current_revision,
     evidence_refs,
@@ -42,7 +45,7 @@ from api.services.radar_feed import (
     summaries,
 )
 from api.services.rate_limiter import RateLimiter, get_client_ip
-from api.services.site_promotion import insert_promoted_site
+from api.services.site_promotion import insert_alias, insert_promoted_site
 from pipeline.database import DiscordUser, get_db
 from pipeline.lyra.radar_policy import (
     duplicate_groups,
@@ -51,7 +54,7 @@ from pipeline.lyra.radar_policy import (
     sources_verified,
 )
 from pipeline.utils.public_sites import not_retired
-from pipeline.utils.text import categorize_period, normalize_name
+from pipeline.utils.text import categorize_period
 
 _radar_limiter = RateLimiter(max_requests=10, window_seconds=60, namespace="heavy_radar")
 
@@ -64,10 +67,10 @@ router = APIRouter()
 CACHE_TTL = 60
 
 
-def _require_uuid(value: str, status_code: int, detail: str) -> None:
+def _require_uuid(value: str, status_code: int, detail: str) -> uuid.UUID:
     """Reject non-UUID identifiers before they hit Postgres (avoids 500s)."""
     try:
-        uuid.UUID(value)
+        return uuid.UUID(value)
     except ValueError:
         raise HTTPException(status_code=status_code, detail=detail) from None
 
@@ -247,17 +250,6 @@ def _find_nearest_an_sites_batch(
     return result
 
 
-# Even after approval this table holds the contributor's original text. Only
-# the published community site contains the founder's corrections.
-_PUBLIC_RADAR = """uc.source = 'lyra' AND uc.enrichment_status IN ('enriched', 'promoted')
-AND uc.status IS DISTINCT FROM 'rejected'
-AND NOT EXISTS (SELECT FROM site_proposals denied WHERE denied.contribution_id=uc.id AND denied.status='rejected')
-AND (uc.enrichment_status='enriched' OR EXISTS (
-    SELECT FROM radar_visible_sites s WHERE s.id=uc.promoted_site_id
-))"""
-_HOLD = "EXISTS (SELECT FROM radar_location_holds h WHERE h.contribution_id=uc.id AND h.resolved_at IS NULL)"
-
-
 def _prepare_radar_read(db: Session) -> None:
     # PostgreSQL overestimates the expanded visibility views and spends seconds
     # compiling plans for small feeds. Keep the change local to this transaction.
@@ -275,18 +267,17 @@ def get_radar_map_data(db: Session = Depends(get_db)):
     _prepare_radar_read(db)
     rows = db.execute(
         text(f"""
-        SELECT uc.id::text, uc.source, COALESCE(pub.name,uc.corrected_name, uc.name) AS display_name,
+        SELECT uc.id::text, uc.source, COALESCE(approved.name,uc.corrected_name, uc.name) AS display_name,
                COALESCE(uc.enrichment_status, 'pending') AS enrichment_status,
-               COALESCE(pub.country,uc.country) AS country, COALESCE(pub.site_type,uc.site_type) AS site_type,
-               COALESCE(pub.period_name,uc.period_name) AS period_name,COALESCE(pub.period_start,uc.period_start) AS period_start,
-               COALESCE(pub.lat,uc.lat) AS lat,COALESCE(pub.lon,uc.lon) AS lon,
-               COALESCE(pub.description,uc.description) AS description, uc.wikipedia_url, uc.thumbnail_url, uc.wikidata_id,
+               {approved_field("country")}, {approved_field("site_type")},
+               {approved_field("period_name")}, {approved_field("period_start")},
+               {approved_field("lat")}, {approved_field("lon")},
+               {approved_field("description")}, uc.wikipedia_url, {approved_field("thumbnail_url")}, uc.wikidata_id,
                {_score_sql("uc")} AS enrichment_score,
-               uc.mention_count, {_HOLD} AS location_hold
-        FROM user_contributions uc LEFT JOIN radar_visible_sites pub ON pub.id=uc.promoted_site_id
-        WHERE {_PUBLIC_RADAR}
-          AND COALESCE(uc.enrichment_status, 'pending') NOT IN ('matched', 'not_a_site', 'failed')
-          AND (pub.id IS NOT NULL OR (uc.lat IS NOT NULL AND uc.lon IS NOT NULL))
+               uc.mention_count, {LOCATION_HOLD} AS location_hold
+        FROM user_contributions uc LEFT JOIN radar_visible_sites approved ON approved.id=uc.promoted_site_id
+        WHERE {PUBLIC_RADAR}
+          AND (approved.id IS NOT NULL OR (uc.lat IS NOT NULL AND uc.lon IS NOT NULL))
         LIMIT 5000
     """)
     ).fetchall()
@@ -328,7 +319,7 @@ def _build_radar_query(
     """
     id_filter = "AND uc.id = CAST(:contribution_id AS uuid)" if single_id else ""
     pagination = "" if single_id or summary else "LIMIT :limit OFFSET :offset"
-    sources = "uc.source IN ('lyra', 'user')" if founder else _PUBLIC_RADAR
+    sources = "uc.source IN ('lyra', 'user')" if founder else PUBLIC_RADAR
     details = """jsonb_agg(DISTINCT jsonb_build_object(
         'video_id',ni.video_id, 'channel_name',nc.name, 'timestamp_seconds',ni.timestamp_seconds,
         'news_id',ni.id, 'published_at',nv.published_at, 'facts',ni.facts,'site_id',ni.site_id,
@@ -348,14 +339,14 @@ def _build_radar_query(
     def field(name):
         if founder or summary:
             return f"uc.{name}"
-        return f"CASE WHEN approved.id IS NULL THEN uc.{name} ELSE approved.{name} END AS {name}"
+        return approved_field(name)
 
     return f"""
         WITH contrib AS (
             SELECT
                 uc.id,
                 uc.promoted_site_id, {RADAR_VERSION if founder else "NULL"} AS review_version,
-                {_HOLD} AS location_hold,
+                {LOCATION_HOLD} AS location_hold,
                 uc.source,
                 {"NULL AS source_url" if summary else "uc.source_url"},
                 uc.name,
@@ -892,7 +883,7 @@ def get_radar_stats(db: Session = Depends(get_db)):
                 WHERE enrichment_status = 'promoted'
             ) AS added_count
         FROM user_contributions uc
-        WHERE {_PUBLIC_RADAR}
+        WHERE {PUBLIC_RADAR}
     """)
 
     _prepare_radar_read(db)
@@ -1214,20 +1205,8 @@ def merge_into_site(
     if row.corrected_name:
         aliases.add(row.corrected_name)
     for alias in aliases:
-        alias_norm = normalize_name(alias)
-        if not alias_norm:
-            continue
-        db.execute(
-            text("""
-            INSERT INTO unified_site_names (site_id, name, name_normalized, name_type)
-            SELECT :site_id, :name, :name_normalized, 'alias'
-            WHERE NOT EXISTS (
-                SELECT 1 FROM unified_site_names
-                WHERE site_id = :site_id AND name_normalized = :name_normalized
-            )
-        """),
-            {"site_id": body.site_id, "name": alias, "name_normalized": alias_norm},
-        )
+        if alias and alias.strip():
+            insert_alias(db, body.site_id, alias)
 
     enrichment_data = dict(row.enrichment_data or {})
     enrichment_data["review"] = _review_entry(

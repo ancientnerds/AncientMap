@@ -27,7 +27,7 @@ from langchain_core.messages import (
     SystemMessage,
     ToolMessage,
 )
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 
 from api.services.lyra_backends import LyraRefusal, get_backend
@@ -49,6 +49,7 @@ from api.services.lyra_schema import (
     LYRA_PROSE_SCHEMA,
     LYRA_RESPONSE_SCHEMA,
     clean_response_text,
+    coordinate_issues,
     expand_markers,
 )
 from api.services.lyra_tool_prompts import wrap_tool_result
@@ -66,6 +67,7 @@ from api.services.lyra_tools import (
 )
 from pipeline.database import get_session
 from pipeline.lyra.config import get_max_tokens
+from pipeline.lyra.theo_publishing import YOUTUBE_ID_RE
 
 logger = logging.getLogger(__name__)
 
@@ -308,6 +310,7 @@ def _extract_source_chunks(raw_tool_results: list[str]) -> list[dict]:
 # Single canonical pattern — _extract_web_sources is the only parser;
 # _build_entities_catalogue reuses it (audit P7-17).
 _WEB_CITATION_RE = re.compile(r'\[(\d+)\] (.+?) — (https?://\S+)(?:\n\s+Content: "(.+?)")?')
+_WEB_REFERENCE_RE = re.compile(r"(?<!\[)\[(\d+)\](?!\()")
 
 
 def _extract_web_sources(raw_tool_results: list[str]) -> list[dict]:
@@ -547,8 +550,34 @@ def _build_entities_catalogue(
     return json.dumps(_entities, ensure_ascii=False)
 
 
+def _retrieved_video_ids(
+    context: str, news: list[dict], transcripts: list[dict], raw_results: list[str]
+) -> set[str]:
+    """Only videos present in retrieval may appear in an answer."""
+    ids = {item["video_id"] for item in news + transcripts if item.get("video_id")}
+    ids.update(m.strip() for m in re.findall(r"\[youtube:\s*([^\]]+)\]", context))
+    for raw in raw_results:
+        ids.update(re.findall(r'"video_id":\s*"([^"]+)"', raw))
+        ids.update(re.findall(rf"video_id:\s*({YOUTUBE_ID_RE.pattern})", raw))
+        if raw.startswith("[get_site_details] "):
+            # Site content links supply the URL instead of a separate video_id.
+            from pipeline.lyra.archive_completion import youtube_video_id
+
+            for url in re.findall(r'"url":\s*"(https?://[^"]+)"', raw):
+                try:
+                    video_id = youtube_video_id(url)
+                except ValueError:
+                    logger.warning("Invalid URL in site content links")
+                    continue
+                if video_id:
+                    ids.add(video_id)
+    return ids
+
+
 def _parse_structured_output(
     raw_content: str,
+    *,
+    valid_video_ids: set[str],
     check_on_topic: bool = True,
 ) -> tuple[str, dict[str, Any] | None, bool]:
     """Parse structured JSON and return (text, structured_data, off_topic).
@@ -582,10 +611,13 @@ def _parse_structured_output(
     # Filter empty site IDs
     if "sites" in parsed:
         parsed["sites"] = [s for s in parsed["sites"] if s.get("id", "").strip()]
+    if "coords" in parsed:
+        parsed["coords"] = [c for c in parsed["coords"] if not coordinate_issues(c)]
 
     expanded, validation_issues = expand_markers(parsed)
     if validation_issues:
         logger.warning(f"Structured output issues: {validation_issues}")
+    expanded = _filter_hallucinated_videos(expanded, parsed, valid_video_ids)
     cleaned = clean_response_text(expanded)
     if not cleaned.strip():
         raise ValueError("Structured output text empty after cleaning")
@@ -605,15 +637,15 @@ def _parse_structured_output(
 
 def _filter_hallucinated_videos(
     text: str,
-    structured: dict | None,
+    structured: dict,
     valid_video_ids: set[str],
-) -> tuple[str, dict | None]:
+) -> str:
     """Remove videos from structured output that weren't in retrieved data.
 
     Strips any video whose ID didn't appear in auto-retrieve, news, or tool results.
     """
-    if not structured or not structured.get("videos") or not valid_video_ids:
-        return text, structured
+    if not structured.get("videos"):
+        return text
 
     original = structured["videos"]
     kept = []
@@ -625,7 +657,7 @@ def _filter_hallucinated_videos(
             removed.append(v)
 
     if not removed:
-        return text, structured
+        return text
 
     structured["videos"] = kept
 
@@ -638,6 +670,8 @@ def _filter_hallucinated_videos(
         # Full sentences that only exist to reference the video:
         #    "For a short documentary, [▶ ...]. " or "Watch [▶ ...] for more."
         text = re.sub(rf"[^.!?\n]*{vid_pat}[^.!?\n]*[.!?]\s*", "", text)
+        # A link can also end a line or bullet without any punctuation.
+        text = re.sub(rf"(?:\b[Ss]ee\s+)?{vid_pat}", "", text)
     # Clean up leftover whitespace
     text = re.sub(r"  +", " ", text).strip()
     text = re.sub(r"\n\n\n+", "\n\n", text)
@@ -647,7 +681,7 @@ def _filter_hallucinated_videos(
     logger.info(
         f"Filtered {len(removed)} hallucinated video(s): {[v.get('video_id') for v in removed]}"
     )
-    return text, structured
+    return text
 
 
 # ---------------------------------------------------------------------------
@@ -1093,13 +1127,15 @@ Return ONLY valid JSON, no explanation."""
 class NewsFilters(BaseModel):
     """Structured news filters extracted from user queries."""
 
+    model_config = ConfigDict(extra="forbid", strict=True)
+
     site_names: list[str] | None = None
     country: str | None = None
     category: str | None = None
     period: str | None = None
     site_type: str | None = None
     channel: str | None = None
-    min_significance: int | None = None
+    min_significance: int | None = Field(default=None, ge=1, le=10)
     max_year: int | None = None
     min_year: int | None = None
 
@@ -1122,17 +1158,7 @@ _NEWS_FILTERS_SCHEMA = {
                 "max_year": {"type": ["integer", "null"]},
                 "min_year": {"type": ["integer", "null"]},
             },
-            "required": [
-                "site_names",
-                "country",
-                "category",
-                "period",
-                "site_type",
-                "channel",
-                "min_significance",
-                "max_year",
-                "min_year",
-            ],
+            "required": list(NewsFilters.model_fields),
             "additionalProperties": False,
         },
     },
@@ -1158,22 +1184,19 @@ async def _extract_news_filters(query: str) -> dict:
     prompt = _NEWS_FILTER_EXTRACTION_PROMPT_TEMPLATE.replace(
         "{current_year}", str(datetime.now(UTC).year)
     )
-    try:
-        backend_impl = get_backend(model_name, backend_type)
-        result = await backend_impl.generate(
-            [
-                SystemMessage(content=prompt),
-                HumanMessage(content=query),
-            ],
-            response_format=_NEWS_FILTERS_SCHEMA,
-            max_tokens=512,
-            tool_choice="none",
-        )
-        raw = json.loads(result["content"])
-        return {k: v for k, v in raw.items() if v is not None}
-    except Exception:
-        logger.warning(f"Failed to extract news filters for query: {query}")
-        return {}
+    backend_impl = get_backend(model_name, backend_type)
+    result = await backend_impl.generate(
+        [
+            SystemMessage(content=prompt),
+            HumanMessage(content=query),
+        ],
+        response_format=_NEWS_FILTERS_SCHEMA,
+        max_tokens=512,
+        tool_choice="none",
+    )
+    # Only declared filters may reach _get_related_news as keyword arguments.
+    # The caller distinguishes a failed extraction from an empty set of filters.
+    return NewsFilters.model_validate_json(result["content"]).model_dump(exclude_none=True)
 
 
 # ---------------------------------------------------------------------------
@@ -1373,8 +1396,6 @@ async def run_agent_stream(
     all_articles: list[dict] = []
     radar_names: set[str] = set()
     avg_relevance: float | None = None
-    # Whitelist of video_ids from retrieved data — used to filter hallucinated videos
-    _valid_video_ids: set[str] = set()
     total_input_tokens = 0
     total_output_tokens = 0
     total_voyage_tokens = 0
@@ -1540,13 +1561,13 @@ async def run_agent_stream(
 
         if use_filter_extraction:
             if isinstance(filters_or_exc, BaseException):
-                logger.warning(f"News filter extraction failed: {filters_or_exc}")
+                logger.warning("News filter extraction failed: %s", type(filters_or_exc).__name__)
                 yield {
                     "type": "pipeline",
                     "stage": "filter_extraction",
                     "status": "error",
                     "duration_ms": _phase1_ms,
-                    "meta": {"error": str(filters_or_exc)[:120]},
+                    "meta": {"error": "News filter extraction failed"},
                 }
             else:
                 news_filters = filters_or_exc
@@ -1562,7 +1583,11 @@ async def run_agent_stream(
         # Only include sites with relevance above threshold to avoid irrelevant results
         SITE_RELEVANCE_THRESHOLD = 0.3
         for s in auto_site_results:
-            if s.get("lat") and s.get("lon") and s.get("relevance", 0) >= SITE_RELEVANCE_THRESHOLD:
+            if (
+                s.get("lat") is not None
+                and s.get("lon") is not None
+                and s.get("relevance", 0) >= SITE_RELEVANCE_THRESHOLD
+            ):
                 all_sites.append(
                     {
                         "id": s.get("id", ""),
@@ -2047,6 +2072,9 @@ async def run_agent_stream(
                 collected_content = ""
             else:
                 # No tools used at all (simple query) — emit Phase 1 response
+                _valid_video_ids = _retrieved_video_ids(
+                    retrieved_context, all_news, all_transcripts, raw_tool_results
+                )
                 if _offer_tools:
                     # Haiku chose not to use tools — do a single synthesis call
                     # with output_config directly. Marker injection (two-pass) was
@@ -2067,7 +2095,7 @@ async def run_agent_stream(
                         total_input_tokens += _so_result["usage"]["input"]
                         total_output_tokens += _so_result["usage"]["output"]
                         collected_content, so_data, _off_topic = _parse_structured_output(
-                            _so_result["content"]
+                            _so_result["content"], valid_video_ids=_valid_video_ids
                         )
                         if so_data is not None:
                             _structured_output = so_data
@@ -2081,22 +2109,18 @@ async def run_agent_stream(
                     # parse structured output directly.
                     try:
                         collected_content, so_data, _off_topic = _parse_structured_output(
-                            result["content"]
+                            result["content"], valid_video_ids=_valid_video_ids
                         )
                         if so_data is not None:
                             _structured_output = so_data
                     except Exception as e:
                         logger.warning(f"Structured output parse failed: {e}")
                         collected_content = clean_response_text(result["content"])
-                # Emit clean text directly (no diffusion simulation)
-                if collected_content.strip():
-                    # Only apply grounding check when tools were actually used
-                    # (i.e., factual data was retrieved). For pure conversational
-                    # responses (no tools), there are no citations to check.
-                    if tool_calls_made > 0:
-                        collected_content, _grounding = _check_grounding(collected_content)
-                    _text_emitted = True
-                    yield {"type": "diffusion", "content": collected_content}
+                if not collected_content.strip():
+                    # Let both SSE routes surface the error before emitting a billable done.
+                    raise ValueError("Lyra returned an empty answer")
+                _text_emitted = True
+                yield {"type": "diffusion", "content": collected_content}
 
         # If no tool calls, we're done — UNLESS this was the web-search-only
         # round, in which case we need to continue to the DB tools round.
@@ -2115,27 +2139,39 @@ async def run_agent_stream(
             }
             break
 
-        # Execute tool calls
-        # Add the AI message with tool calls to conversation
-        # Parse args safely — malformed JSON from the LLM proxy must not crash the stream
+        # Validate before constructing the AI turn. A malformed argument object
+        # is never a request to search with the tool's defaults.
+        tool_map = {t.name: t for t in TOOLS}
         parsed_tool_calls: list[dict[str, Any]] = []
         for tc in tool_calls:
             if not tc.get("id") or not tc.get("name"):
                 continue
+            name = str(tc["name"])
             try:
-                args = json.loads(str(tc["args"])) if tc["args"] else {}
-            except (json.JSONDecodeError, ValueError):
-                logger.warning(f"Malformed tool args for {tc['name']}: {tc['args']!r}")
-                args = {}
-            parsed_tool_calls.append({"id": str(tc["id"]), "name": str(tc["name"]), "args": args})
-        ai_msg = AIMessage(content=collected_content, tool_calls=parsed_tool_calls)
-        messages.append(ai_msg)
+                args = json.loads(str(tc["args"]))
+                if isinstance(args, str):  # Some backends serialize the object twice.
+                    args = json.loads(args)
+                if not isinstance(args, dict) or (
+                    name in tool_map and args.keys() - tool_map[name].args.keys()
+                ):
+                    raise ValueError("Invalid tool arguments")
+            except ValueError:
+                logger.warning("Invalid tool arguments for %s", name)
+                yield {
+                    "type": "pipeline",
+                    "stage": "tool_call",
+                    "status": "error",
+                    "duration_ms": 0,
+                    "meta": {"tool": name, "error": "Invalid tool arguments"},
+                }
+                continue
+            parsed_tool_calls.append({"id": str(tc["id"]), "name": name, "args": args})
+        if parsed_tool_calls:
+            messages.append(AIMessage(content=collected_content, tool_calls=parsed_tool_calls))
 
         # Execute each tool using already-parsed args
-        tool_map = {t.name: t for t in TOOLS}
+        news_before = len(all_news)
         for tc in parsed_tool_calls:
-            if not tc.get("name") or not tc.get("id"):
-                continue
             tool_fn = tool_map.get(str(tc["name"]))
             if not tool_fn:
                 messages.append(
@@ -2144,20 +2180,8 @@ async def run_agent_stream(
                 continue
 
             _t_tool = time.monotonic()
+            tool_args: dict[str, Any] = tc["args"]
             try:
-                raw_args = tc["args"]
-                if isinstance(raw_args, dict):
-                    tool_args: dict[str, Any] = raw_args
-                elif isinstance(raw_args, str):
-                    # Args might be a JSON string (double-serialized from backend)
-                    try:
-                        parsed = json.loads(raw_args)
-                        tool_args = parsed if isinstance(parsed, dict) else {}
-                    except (json.JSONDecodeError, ValueError):
-                        tool_args = {}
-                else:
-                    tool_args = {}
-
                 # Duplicate detection: skip if same tool+args already executed
                 _dedup_key = f"{tc['name']}::{json.dumps(tool_args, sort_keys=True)}"
                 if _dedup_key in _executed_tool_cache:
@@ -2195,7 +2219,8 @@ async def run_agent_stream(
                     "duration_ms": None,
                     "meta": {"tool": str(tc["name"]), "args": _args_summary},
                 }
-                result = tool_fn.invoke(tool_args)
+                tool_result = tool_fn.invoke({**tc, "type": "tool_call"})
+                result = tool_result.content
                 _executed_tool_cache[_dedup_key] = result
                 tool_calls_made += 1
 
@@ -2290,27 +2315,15 @@ async def run_agent_stream(
                                 all_transcripts.append(item)
                                 seen_t_vids.add(vid)
 
-                # Extract article data from search_articles tool
-                # search_articles returns formatted text (not JSON), so we re-search Qdrant
-                # with the same query to get structured article dicts for all_articles.
-                if tc["name"] == "search_articles" and isinstance(tool_args, dict):
-                    _art_query = tool_args.get("query", "")
-                    _art_limit = min(int(tool_args.get("limit", 5)), 10)
-                    if _art_query:
-                        _art_items, _art_vt = _hybrid_search(
-                            _art_query, collection="articles", limit=_art_limit
-                        )
-                        total_voyage_tokens += _art_vt
-                        _seen_arts: set[int] = {
-                            int(a["article_id"])
-                            for a in all_articles
-                            if a.get("article_id") is not None
-                        }
-                        for _a in _art_items:
-                            _aid = _a.get("article_id")
-                            if _aid is not None and _aid not in _seen_arts:
-                                all_articles.append(_a)
-                                _seen_arts.add(_aid)
+                if tc["name"] == "search_articles" and tool_result.artifact is not None:
+                    passages, voyage_tokens = tool_result.artifact
+                    total_voyage_tokens += voyage_tokens
+                    seen_articles = {a["article_id"] for a in all_articles}
+                    for passage in passages:
+                        article_id = passage.get("article_id")
+                        if article_id is not None and article_id not in seen_articles:
+                            all_articles.append(passage)
+                            seen_articles.add(article_id)
 
                 wrapped = wrap_tool_result(str(tc["name"]), result)
                 messages.append(ToolMessage(content=wrapped, tool_call_id=str(tc["id"])))
@@ -2342,22 +2355,17 @@ async def run_agent_stream(
                 }
 
             except Exception as e:
-                err_msg = str(e)[:500]
-                logger.error(f"Tool {tc['name']} failed: {err_msg} | args={tc['args']!r}")
+                err_msg = str(e)[:500].lower()
+                logger.error("Tool %s failed: %s", tc["name"], type(e).__name__)
                 # Include tool name and query for actionable LLM feedback (m1)
                 tool_name = str(tc["name"])
-                query_hint = ""
-                if isinstance(tool_args, dict):
-                    q = tool_args.get("query") or tool_args.get("name") or tool_args.get("site_id")
-                    if q:
-                        query_hint = f"(query='{str(q)[:60]}') "
-                safe_msg = f"{tool_name}{query_hint}encountered an error"
-                if "not found" in err_msg.lower():
-                    safe_msg = f"{tool_name}{query_hint}found no results"
-                elif "timeout" in err_msg.lower() or "timed out" in err_msg.lower():
-                    safe_msg = f"{tool_name}{query_hint}timed out. Try a broader search."
-                elif "connection" in err_msg.lower():
-                    safe_msg = f"{tool_name}{query_hint}— service temporarily unavailable"
+                q = tool_args.get("query") or tool_args.get("name") or tool_args.get("site_id")
+                query_hint = f"(query='{str(q)[:60]}')" if q else ""
+                safe_msg = f"{tool_name}{query_hint} encountered an error"
+                if "timeout" in err_msg or "timed out" in err_msg:
+                    safe_msg = f"{tool_name}{query_hint} timed out. Try a broader search."
+                elif "connection" in err_msg:
+                    safe_msg = f"{tool_name}{query_hint} — service temporarily unavailable"
                 messages.append(
                     ToolMessage(
                         content=f"{safe_msg}. Try a different approach.",
@@ -2369,7 +2377,7 @@ async def run_agent_stream(
                     "stage": "tool_call",
                     "status": "error",
                     "duration_ms": int((time.monotonic() - _t_tool) * 1000),
-                    "meta": {"tool": str(tc["name"]), "error": err_msg[:200]},
+                    "meta": {"tool": str(tc["name"]), "error": safe_msg},
                 }
 
         _round_tokens = total_input_tokens + total_output_tokens - _round_tokens_before
@@ -2402,7 +2410,6 @@ async def run_agent_stream(
             yield {"type": "sites", "sites": all_sites}
 
         # Fetch news for any new sites found via tool calls (including radar discoveries)
-        news_before = len(all_news)
         new_site_ids = [s["id"] for s in all_sites if s.get("id")]
         new_site_names = list({s["name"] for s in all_sites if s.get("name")} | radar_names)
         tool_news = (
@@ -2432,25 +2439,9 @@ async def run_agent_stream(
     # instead of the messy AIMessage/ToolMessage history from Phase 1.
     #
     if tool_calls_made > 0 and not _text_emitted:
-        # Build video_id whitelist from ALL retrieved data — used to filter hallucinated videos.
-        # Only video_ids that appeared in retrieved data are allowed.
-        for n in all_news:
-            vid = n.get("video_id")
-            if vid:
-                _valid_video_ids.add(vid)
-        for t in all_transcripts:
-            vid = t.get("video_id")
-            if vid:
-                _valid_video_ids.add(vid)
-        # Extract video_ids from retrieved context ([youtube: VIDEO_ID] markers)
-        for m in re.finditer(r"\[youtube:\s*([^\]]+)\]", retrieved_context):
-            _valid_video_ids.add(m.group(1).strip())
-        # Extract video_ids from raw tool results (JSON fields)
-        for raw in raw_tool_results:
-            for m in re.finditer(r'"video_id":\s*"([^"]+)"', raw):
-                _valid_video_ids.add(m.group(1))
-            for m in re.finditer(r"video_id:\s*([A-Za-z0-9_-]{11})", raw):
-                _valid_video_ids.add(m.group(1))
+        _valid_video_ids = _retrieved_video_ids(
+            retrieved_context, all_news, all_transcripts, raw_tool_results
+        )
 
         logger.info(
             f"Phase 2 synthesis: {tool_calls_made} tool calls, "
@@ -2647,12 +2638,8 @@ async def run_agent_stream(
                     total_output_tokens += result["usage"]["output"]
                     # Stage 2 is annotation mode — never deflect based on on_topic
                     text_out, so_data, _ = _parse_structured_output(
-                        result["content"], check_on_topic=False
+                        result["content"], valid_video_ids=_valid_video_ids, check_on_topic=False
                     )
-                    if so_data is not None and _valid_video_ids:
-                        text_out, so_data = _filter_hallucinated_videos(
-                            text_out, so_data, _valid_video_ids
-                        )
                     if so_data is not None:
                         _structured_output = so_data
                     if text_out.strip():
@@ -2673,41 +2660,30 @@ async def run_agent_stream(
                         _ws_sources = _extract_web_sources(raw_tool_results)
                         if _ws_sources:
                             # Find which [N] are used in text
-                            _used = {
-                                int(n) for n in re.findall(r"(?<!\[)\[(\d+)\](?!\()", text_out)
-                            }
+                            _used = {int(n) for n in _WEB_REFERENCE_RE.findall(text_out)}
                             logger.info(
                                 "Web citations: %d sources, %d [N] used in text",
                                 len(_ws_sources),
                                 len(_used),
                             )
-                            if so_data is not None:
-                                # Filter to cited sources only
-                                _kept = [
-                                    src
-                                    for i, src in enumerate(_ws_sources)
-                                    if src.get("citation", i + 1) in _used or not _used
-                                ]
-                                # Renumber sequentially [1][3][5] → [1][2][3]
-                                _old_to_new: dict[int, int] = {}
-                                for new_num, src in enumerate(_kept, 1):
-                                    old_num = src.get("citation", new_num)
-                                    if old_num != new_num:
-                                        _old_to_new[old_num] = new_num
-                                    src["citation"] = new_num
-                                for old_num in sorted(_old_to_new, reverse=True):
-                                    text_out = text_out.replace(
-                                        f"[{old_num}]", f"[{_old_to_new[old_num]}]"
-                                    )
-                                so_data["links"] = [
-                                    {
-                                        "citation": src["citation"],
-                                        "text": src["text"],
-                                        "url": src["url"],
-                                    }
-                                    for src in _kept
-                                ]
-                                _structured_output = so_data
+                            _kept = [
+                                src for src in _ws_sources if src["citation"] in _used or not _used
+                            ]
+                            # Rewrite each original reference once. Successive replacements
+                            # used to turn both [2] and [3] into [1] when [1] was unused.
+                            renumber = {
+                                str(src["citation"]): f"[{n}]" for n, src in enumerate(_kept, 1)
+                            }
+                            text_out = _WEB_REFERENCE_RE.sub(
+                                lambda m: renumber.get(m[1], m[0]), text_out
+                            )
+                            if so_data is None:
+                                so_data = {}
+                            so_data["links"] = [
+                                {"citation": n, "text": src["text"], "url": src["url"]}
+                                for n, src in enumerate(_kept, 1)
+                            ]
+                            _structured_output = so_data
 
                         yield {"type": "diffusion", "content": text_out}
                         _synthesis_ok = True

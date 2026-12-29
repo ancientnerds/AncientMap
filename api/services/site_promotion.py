@@ -22,6 +22,18 @@ from sqlalchemy.orm import Session
 from pipeline.lyra.site_key import site_key_sql
 
 
+def insert_alias(db: Session, site_id, name: str) -> None:
+    """Keep approved aliases distinct by the same key as the matching pipeline."""
+    db.execute(
+        text(f"""
+        INSERT INTO unified_site_names (site_id, name, name_normalized, name_type)
+        VALUES (:site_id, :name, {site_key_sql(":name")}, 'alias')
+        ON CONFLICT (site_id, name_normalized) DO NOTHING
+        """),
+        {"site_id": site_id, "name": name},
+    )
+
+
 def insert_promoted_site(
     db: Session,
     *,

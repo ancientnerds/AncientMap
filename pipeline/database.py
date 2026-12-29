@@ -5,6 +5,7 @@ Uses SQLAlchemy 2.0 with GeoAlchemy2 for PostGIS support.
 """
 
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any, Optional, cast
@@ -28,6 +29,7 @@ from sqlalchemy.engine import CursorResult, Result
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
+    Session,
     mapped_column,
     relationship,
     sessionmaker,
@@ -35,6 +37,7 @@ from sqlalchemy.orm import (
 from sqlalchemy.sql import func
 
 from pipeline.config import settings
+from pipeline.utils.credit_grants import GRANT_PERIOD_CONSTRAINT, GRANT_PERIOD_LENGTH
 
 # =============================================================================
 # Database Engine and Session
@@ -67,7 +70,7 @@ def get_db():
 
 
 @contextmanager
-def get_session():
+def get_session() -> Iterator[Session]:
     """Context manager for database sessions."""
     session = SessionLocal()
     try:
@@ -1211,17 +1214,15 @@ class CreditGrant(Base):
     amount: Mapped[int] = mapped_column(Integer, nullable=False)
     reason: Mapped[str] = mapped_column(String(100), nullable=False)
     grant_period: Mapped[str | None] = mapped_column(
-        String(10), nullable=True
-    )  # "2026-02" for monthly, "one_time" for one-time grants
+        String(GRANT_PERIOD_LENGTH), nullable=True
+    )  # NULL for repeatable events, a period or "one_time" for role grants
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     user: Mapped["DiscordUser"] = relationship("DiscordUser", back_populates="credit_grants")
 
     __table_args__ = (
         Index("idx_credit_grants_user_reason", "user_id", "reason"),
-        UniqueConstraint(
-            "user_id", "reason", "grant_period", name="uq_credit_grants_user_reason_period"
-        ),
+        UniqueConstraint("user_id", "reason", "grant_period", name=GRANT_PERIOD_CONSTRAINT),
     )
 
     def __repr__(self) -> str:

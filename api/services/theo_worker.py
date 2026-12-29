@@ -14,12 +14,15 @@ import logging
 import time
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import text
 
 from api.cache import get_redis_client, mark_redis_lost
+from api.services import theo_quota_monitor
 from api.services.theo_config import (
+    DEFERRED_RETRY_BACKOFF_S,
+    QUOTA_PROBE_INTERVAL_S,
     THEO_MAX_UNWRITTEN_DOSSIERS,
     THEO_MIN_TASK_INTERVAL_S,
     THEO_PARALLEL_SLOTS,
@@ -33,39 +36,29 @@ from pipeline.lyra.minimax_shared import hours_until_weekly_reset as _hours_unti
 logger = logging.getLogger(__name__)
 
 
-def _plan_balance_snapshot() -> tuple[int, int] | None:
-    """(weekly_remains_tokens, weekly_start_ms) from the MiniMax plan probe.
+def _plan_time_snapshot() -> tuple[int, int] | None:
+    """Return (milliseconds until weekly reset, week start in milliseconds).
 
-    The absolute balance is the only honest cost signal: the API `usage`
-    field we store as total_tokens misses billed reasoning tokens by ~7.7x
-    (measured 2026-08-07). Subtracting an end snapshot from a start snapshot
-    gives what a run REALLY cost. Returns None when the probe fails — a
-    measurement is never worth failing a run over. Blocking HTTP: call via
-    asyncio.to_thread.
+    The probe's weekly_remains_time is a clock. Only the percentages report
+    available quota. This optional measurement runs via asyncio.to_thread.
     """
     try:
         from pipeline.lyra.minimax_shared import probe_minimax_quota
 
         probe = probe_minimax_quota(force=True)
-        balance = probe.get("weekly_remains_tokens")
+        remaining_ms = probe.get("weekly_remains_ms")
         week = probe.get("weekly_start_time")
-        if balance is None or week is None:
+        if remaining_ms is None or week is None:
             return None
-        return int(balance), int(week)
+        return int(remaining_ms), int(week)
     except Exception as exc:  # noqa: BLE001 — measurement must never break a run
-        logger.warning("[THEO] plan balance probe failed: %s", exc)
+        logger.warning("[THEO] plan clock probe failed: %s", exc)
         return None
 
 
-def _record_plan_cost(request_id: str, plan_start: tuple[int, int] | None) -> None:
-    """Snapshot the end balance and log the measured cost of this run.
-
-    Skips the subtraction when the run crossed the Monday reset (different
-    billing week) — the balance refilled, so the difference is meaningless.
-    Parallel Lyra/curator traffic is included, so the number is an upper
-    bound for this run, not a pure isolate.
-    """
-    plan_end = _plan_balance_snapshot()
+def _record_plan_time(request_id: str, plan_start: tuple[int, int] | None) -> None:
+    """Keep the original millisecond units of both weekly clock snapshots."""
+    plan_end = _plan_time_snapshot()
     if not plan_end:
         return
     with get_session() as session:
@@ -77,32 +70,56 @@ def _record_plan_cost(request_id: str, plan_start: tuple[int, int] | None) -> No
     if not plan_start:
         return
     if plan_start[1] != plan_end[1]:
-        logger.info("[THEO] %s crossed the weekly reset — plan cost not comparable", request_id)
+        logger.info("[THEO] %s crossed the weekly reset", request_id)
         return
-    used = plan_start[0] - plan_end[0]
     logger.info(
-        "[THEO] %s real plan cost: %.1fM tokens (weekly balance %.0fM -> %.0fM)",
+        "[THEO] %s time until weekly reset: %d ms -> %d ms",
         request_id,
-        used / 1e6,
-        plan_start[0] / 1e6,
-        plan_end[0] / 1e6,
+        plan_start[0],
+        plan_end[0],
     )
 
 
+def reserve_research_credits(session, user_id: str) -> str | None:
+    """Reserve a run in the caller's transaction, or return the reason it cannot start."""
+    account = session.execute(
+        text("""
+            SELECT is_unlimited, credits - reserved_credits AS available
+            FROM discord_users WHERE discord_id = :uid FOR UPDATE
+        """),
+        {"uid": user_id},
+    ).fetchone()
+    if account is None:
+        return "Credit account unavailable."
+    if account.is_unlimited:
+        return None
+    if account.available < THEO_RESEARCH_COST:
+        return (
+            f"Not enough credits. Research costs {THEO_RESEARCH_COST} credits, "
+            f"you have {account.available} available."
+        )
+    session.execute(
+        text("""
+            UPDATE discord_users SET reserved_credits = reserved_credits + :cost
+            WHERE discord_id = :uid
+        """),
+        {"uid": user_id, "cost": THEO_RESEARCH_COST},
+    )
+    return None
+
+
 def release_reservation_in_session(session, request_id: str) -> None:
-    """Release the request's credit reservation EXACTLY ONCE inside the
+    """Release the current credit reservation EXACTLY ONCE inside the
     caller's open transaction (no commit here — the caller owns it).
 
     Idempotent via research_requests.reservation_released (migration 0010,
     audit 2026-08-05): defer -> re-claim -> second defer/failure,
     stale-deferred cleanup, and DELETE-cancel can all call this for the same
-    row — only the first call decrements reserved_credits, so drained
-    reservations can no longer eat other requests' holds.
+    row. A deferred retry must acquire a new hold before it clears the flag.
+    Duplicate releases cannot eat other requests' holds.
 
-    Shared by the worker's failure/cancel paths below and by the
-    queued->cancelled branch of DELETE /theo/research/{id} (api/routes/theo.py),
-    which must release atomically with the status flip — a queued row is
-    never claimed by the worker, so no worker path would ever release it.
+    Both the worker and DELETE /theo/research/{id} release atomically with
+    the status change. The first release wins even when both observe a cancel.
     """
     row = session.execute(
         text("""
@@ -123,40 +140,71 @@ def release_reservation_in_session(session, request_id: str) -> None:
     )
 
 
-def _release_reservation(request_id: str) -> None:
-    """Release reserved credits when a research request fails or is cancelled."""
-    try:
-        with get_session() as session:
-            release_reservation_in_session(session, request_id)
-            session.commit()
-    except Exception as exc:
-        logger.warning(f"[THEO] Reservation release failed for {request_id}: {exc}")
+def _deduct_credits(session, request_id: str) -> None:
+    """Charge a successful run under the same row locks as its status change."""
+    uid = session.execute(
+        text("""
+            SELECT u.discord_id FROM discord_users u
+            JOIN research_requests r ON r.user_id = u.discord_id
+            WHERE r.id = :id AND u.is_unlimited = FALSE
+            FOR UPDATE OF u
+        """),
+        {"id": request_id},
+    ).scalar()
+    if uid is not None:
+        session.execute(
+            text("UPDATE discord_users SET credits = credits - :cost WHERE discord_id = :uid"),
+            {"uid": uid, "cost": THEO_RESEARCH_COST},
+        )
 
 
-def _deduct_credits(request_id: str) -> None:
-    """Deduct credits and release reservation on successful completion."""
-    try:
-        with get_session() as session:
-            row = session.execute(
-                text("SELECT user_id FROM research_requests WHERE id = :id"),
-                {"id": request_id},
-            ).fetchone()
-            if not row:
-                return
-            # Deduct ALWAYS on completion; release the reservation only when
-            # this request still holds one (a deferred run already released
-            # at defer time — the flag guard prevents a double decrement).
-            session.execute(
-                text("""
-                    UPDATE discord_users SET credits = credits - :cost
-                    WHERE discord_id = :uid AND is_unlimited = FALSE
-                """),
-                {"uid": row.user_id, "cost": THEO_RESEARCH_COST},
-            )
-            release_reservation_in_session(session, request_id)
-            session.commit()
-    except Exception as exc:
-        logger.warning(f"[THEO] Credit deduction failed for {request_id}: {exc}")
+def _commit_outcome(session, request_id: str, written, status: str) -> str | None:
+    """Settle only the transition that won against DELETE, then allow its live event."""
+    if affected_rows(written):
+        if status == "researched":
+            _deduct_credits(session, request_id)
+    else:
+        current = session.execute(
+            text("SELECT status FROM research_requests WHERE id = :id"),
+            {"id": request_id},
+        ).scalar()
+        if current != "cancelled":
+            logger.warning("[THEO] %s no longer running (status=%s)", request_id, current)
+            return None
+        status = "cancelled"
+    release_reservation_in_session(session, request_id)
+    session.commit()
+    return status
+
+
+def _finish_failed_run(
+    request_id: str, status: str, message: str, duration_ms: int, ctx: Any
+) -> str | None:
+    """A raised quota error leaves progress in the DB and no returned context."""
+    with get_session() as session:
+        written = session.execute(
+            text("""
+                UPDATE research_requests
+                SET status = :status, error_message = :msg, completed_at = NOW(),
+                    duration_ms = :duration,
+                    debug_log = COALESCE(CAST(:debug_log AS jsonb), debug_log),
+                    total_tokens = COALESCE(:tokens, total_tokens),
+                    llm_calls = COALESCE(:llm_calls, llm_calls),
+                    sites_found = COALESCE(:sites, sites_found)
+                WHERE id = :id AND status = 'running'
+            """),
+            {
+                "status": status,
+                "id": request_id,
+                "msg": message,
+                "duration": duration_ms,
+                "debug_log": json.dumps(ctx.debug_log) if ctx is not None else None,
+                "tokens": ctx.total_tokens if ctx is not None else None,
+                "llm_calls": ctx.llm_call_count if ctx is not None else None,
+                "sites": len(ctx.registry.sources) if ctx is not None else None,
+            },
+        )
+        return _commit_outcome(session, request_id, written, status)
 
 
 # Active supervised runs: request_id -> (task, is_batch). Capacity is
@@ -193,6 +241,11 @@ _PIPELINE_TRACE_MAX = 5000
 _shutdown = False
 
 
+def live_event_buffer_full(count: int) -> bool:
+    """The writer and stream cursor stop at the same bounded list length."""
+    return count >= _MAX_EVENTS_PER_REQUEST
+
+
 def _append_event(request_id: str, event: dict) -> None:
     """Append an event to the live events list with bounds checking.
 
@@ -204,7 +257,7 @@ def _append_event(request_id: str, event: dict) -> None:
     events = _live_events.get(request_id)
     if events is None:
         return
-    if len(events) >= _MAX_EVENTS_PER_REQUEST:
+    if live_event_buffer_full(len(events)):
         return
     events.append(event)
 
@@ -343,6 +396,75 @@ def _terminal_status_for_error(ctx) -> str:
     return "failed"
 
 
+def _claim_request(request_id: str) -> Literal["running", "failed"] | None:
+    """Claim the request and restore a deferred attempt's hold in one transaction."""
+    with get_session() as session:
+        # A DELETE or another worker may have won since the poll loop's SELECT.
+        # The conditional UPDATE owns this row until the credit decision commits.
+        row = session.execute(
+            text("""
+                UPDATE research_requests SET status = 'running', started_at = NOW()
+                WHERE id = :id AND status IN ('queued', 'deferred')
+                RETURNING user_id, reservation_released
+            """),
+            {"id": request_id},
+        ).fetchone()
+        if row is None:
+            return None
+        if row.reservation_released:
+            denial = reserve_research_credits(session, row.user_id)
+            if denial:
+                session.execute(
+                    text("""
+                        UPDATE research_requests SET status = 'failed', error_message = :msg,
+                            completed_at = NOW()
+                        WHERE id = :id
+                    """),
+                    {"id": request_id, "msg": denial},
+                )
+                session.commit()
+                logger.warning("[THEO] Retry refused for %s: %s", request_id, denial)
+                return "failed"
+            session.execute(
+                text("""
+                    UPDATE research_requests SET reservation_released = FALSE,
+                        error_message = NULL, completed_at = NULL
+                    WHERE id = :id
+                """),
+                {"id": request_id},
+            )
+        session.commit()
+        return "running"
+
+
+def _schedule_event_cleanup(request_id: str) -> None:
+    """Leave the final event in the stream until subscribers can read it."""
+    try:
+        asyncio.get_running_loop().call_later(10, _drop_live_events, request_id)
+    except RuntimeError:
+        _drop_live_events(request_id)
+
+
+def _announce_outcome(request_id: str, status: str, batch_question: str | None = None) -> None:
+    """Notify subscribers only after the outcome and credits have committed."""
+    _append_event(request_id, {"type": "done", "status": status})
+    if status == "researched":
+        return
+    if batch_question is not None:
+        from pipeline.lyra.thinking_log import log_thinking
+
+        log_thinking(
+            "run_event",
+            f"Research {status}: {batch_question[:200]}",
+            {"request_id": request_id, "failed": True},
+        )
+    # Deferred work keeps its claim on the frontier until its retry.
+    if status in ("cancelled", "failed"):
+        from pipeline.lyra.research_graph import reset_node_for_failed_request
+
+        reset_node_for_failed_request(request_id)
+
+
 async def _process_request(
     request_id: str,
     question: str,
@@ -352,6 +474,11 @@ async def _process_request(
     """Process a single research request using the V2 convergence pipeline."""
     logger.info(f"[THEO] Starting request {request_id}")
 
+    claim = _claim_request(request_id)
+    if claim is None:
+        logger.info("[THEO] Request %s no longer claimable — skipping.", request_id)
+        return
+
     # Register live events buffer before pipeline starts so SSE streaming works
     # immediately. Clear first: a deferred run re-claimed after the quota
     # back-off would otherwise append onto the abandoned attempt's Redis list,
@@ -359,34 +486,17 @@ async def _process_request(
     _drop_live_events(request_id)
     _live_events[request_id] = []
 
-    # Mark request as running. started_at is the batch-pacing clock: the next
-    # batch task may only start THEO_MIN_TASK_INTERVAL_S after this moment.
-    # The UPDATE is conditional on a still-claimable status: a DELETE can flip
-    # the row to 'cancelled' between the poll loop's SELECT and this claim, and
-    # an unconditional UPDATE would resurrect it to 'running'. 'deferred' is
-    # claimable too — the poll loop re-claims deferred rows after the back-off.
-    with get_session() as session:
-        claimed = session.execute(
-            text(
-                "UPDATE research_requests SET status = 'running', started_at = NOW() "
-                "WHERE id = :id AND status IN ('queued', 'deferred')"
-            ),
-            {"id": request_id},
-        )
-        session.commit()
-    if affected_rows(claimed) == 0:
-        _drop_live_events(request_id)
-        logger.info(
-            "[THEO] Request %s no longer claimable (cancelled or picked up elsewhere) — skipping.",
-            request_id,
-        )
+    batch_question = question if is_batch else None
+    if claim == "failed":
+        _schedule_event_cleanup(request_id)
+        _announce_outcome(request_id, claim, batch_question)
         return
 
     pipeline_trace: list[dict] = []
     # (ctx, duration_ms, status written) once the research-only result is committed.
     researched: tuple[Any, int, bool] | None = None
     start = time.monotonic()
-    plan_start = await asyncio.to_thread(_plan_balance_snapshot)
+    plan_start = await asyncio.to_thread(_plan_time_snapshot)
     if plan_start:
         with get_session() as session:
             session.execute(
@@ -399,8 +509,7 @@ async def _process_request(
             )
             session.commit()
 
-    def emit(event: dict) -> None:
-        _append_event(request_id, event)
+    def trace(event: dict) -> None:
         pipeline_trace.append(event)
         # Cap the in-memory trace: a multi-day batch run emits events for
         # 72h+ and the list would otherwise grow unbounded in worker memory.
@@ -409,6 +518,11 @@ async def _process_request(
         if len(pipeline_trace) > _PIPELINE_TRACE_MAX:
             del pipeline_trace[: len(pipeline_trace) - _PIPELINE_TRACE_MAX]
 
+    def emit(event: dict) -> None:
+        _append_event(request_id, event)
+        trace(event)
+
+    ctx: Any = None
     try:
         force_include = (specialist_options or {}).get("force_include", [])
         force_exclude = (specialist_options or {}).get("force_exclude", [])
@@ -419,7 +533,7 @@ async def _process_request(
         from pipeline.lyra.convergence_orchestrator import ConvergenceOrchestrator
 
         orchestrator = ConvergenceOrchestrator()
-        ctx: Any = await orchestrator.run(
+        ctx = await orchestrator.run(
             question,
             emit,
             request_id=request_id,
@@ -434,83 +548,17 @@ async def _process_request(
         )
 
         duration_ms = int((time.monotonic() - start) * 1000)
-        # Measure the real plan cost before any post-processing spends more.
-        await asyncio.to_thread(_record_plan_cost, request_id, plan_start)
+        await asyncio.to_thread(_record_plan_time, request_id, plan_start)
 
         if ctx.error:
-            # Release reserved credits on failure/cancel/defer
-            _release_reservation(request_id)
-
-            status = _terminal_status_for_error(ctx)
-            if is_batch:
-                from pipeline.lyra.thinking_log import log_thinking
-
-                log_thinking(
-                    "run_event",
-                    f"Research {status}: {question[:200]}",
-                    {"request_id": request_id, "failed": True},
-                )
-            if status in ("cancelled", "failed"):
-                # The run will never complete — reset its seed node to
-                # frontier so it can be requeued (Follow-up-Ticket 6).
-                # 'deferred' is deliberately excluded: it retries and still
-                # holds a legitimate claim on the node.
-                from pipeline.lyra.research_graph import reset_node_for_failed_request
-
-                reset_node_for_failed_request(request_id)
-
-            if status == "cancelled":
-                emit({"type": "done", "status": "cancelled"})
-                logger.info(f"[THEO] Request {request_id} cancelled by user")
-            else:
-                # 'deferred' = quota death swallowed into ctx.error by the
-                # event bus (ctx.quota_exhausted) — retry when the window
-                # recovers. 'failed' = a real failure.
-                emit({"type": "done", "status": status})
-                with get_session() as session:
-                    # Persist the in-memory diagnostic state on failure so
-                    # we can post-mortem from psql alone — previously the
-                    # failure path threw away debug_log + counters, which
-                    # is exactly when we most want them.
-                    session.execute(
-                        text("""
-                            UPDATE research_requests
-                            SET status = :status,
-                                error_message = :msg,
-                                debug_log = :debug_log,
-                                total_tokens = :tokens,
-                                llm_calls = :llm_calls,
-                                sites_found = :sites,
-                                duration_ms = :duration,
-                                completed_at = NOW()
-                            WHERE id = :id
-                        """),
-                        {
-                            "status": status,
-                            "id": request_id,
-                            "msg": ctx.error,
-                            "debug_log": json.dumps(ctx.debug_log),
-                            "tokens": ctx.total_tokens,
-                            "llm_calls": ctx.llm_call_count,
-                            "sites": len(ctx.registry.sources) if hasattr(ctx, "registry") else 0,
-                            "duration": duration_ms,
-                        },
-                    )
-                    session.commit()
-                log = logger.warning if status == "deferred" else logger.error
-                log(f"[THEO] Request {request_id} {status}: {ctx.error}")
-            await _persist_training_corpus(
-                ctx, request_id, ("failure_snapshot", _failure_snapshot(ctx, status))
+            status = _finish_failed_run(
+                request_id, _terminal_status_for_error(ctx), ctx.error, duration_ms, ctx
             )
         else:
-            # Research-only (spec 2.4): the run ends with a dossier, not a paper.
-            # Credits are still deducted at research end.
-            _deduct_credits(request_id)
-            summary = ctx.dossier_summary
-            emit({"type": "done", "status": "researched"})
+            # Include the terminal event in the saved trace. The live stream
+            # receives it only if this transition and the charge both commit.
+            trace({"type": "done", "status": "researched"})
             with get_session() as session:
-                # Guarded on status='running': a DELETE that cancelled the row
-                # mid-run must not be overwritten back to a live status.
                 written = session.execute(
                     text("""
                         UPDATE research_requests
@@ -528,7 +576,7 @@ async def _process_request(
                     """),
                     {
                         "id": request_id,
-                        "result": json.dumps({"dossier": summary, "title": None}),
+                        "result": json.dumps({"dossier": ctx.dossier_summary, "title": None}),
                         "trace": json.dumps(pipeline_trace),
                         "debug_log": json.dumps(ctx.debug_log),
                         "tokens": ctx.total_tokens,
@@ -538,8 +586,8 @@ async def _process_request(
                         "tools": len(ctx.specialist_analyses),
                     },
                 )
-                session.commit()
-            researched = (ctx, duration_ms, affected_rows(written) > 0)
+                status = _commit_outcome(session, request_id, written, "researched")
+            researched = (ctx, duration_ms, status == "researched")
 
     except Exception as exc:
         from pipeline.lyra.minimax_limiter import (
@@ -547,79 +595,31 @@ async def _process_request(
             QuotaExhaustedError,
         )
 
-        # 2026-06-28: quota errors are *deferred* not failed — the 5h window
-        # will reset. The worker re-queues deferred rows after 1h.
         is_quota_error = isinstance(exc, (InsufficientQuotaError, QuotaExhaustedError))
         duration_ms = int((time.monotonic() - start) * 1000)
         if is_quota_error:
-            logger.warning(f"[THEO] Quota hit on request {request_id} — deferring: {exc}")
+            logger.warning("[THEO] Quota hit on request %s: %s", request_id, exc)
         else:
-            logger.error(
-                f"[THEO] Unexpected error for request {request_id}: {exc}",
-                exc_info=True,
-            )
-        _release_reservation(request_id)
-        outer_status = "deferred" if is_quota_error else "failed"
-        if outer_status == "failed":
-            # Same terminal-failure reset as the ctx.error branch above —
-            # this is the crash path (exception raised before/outside
-            # orchestrator.run returning ctx), 'deferred' still excluded.
-            from pipeline.lyra.research_graph import reset_node_for_failed_request
-
-            reset_node_for_failed_request(request_id)
-        emit({"type": "done", "status": outer_status})
-        if is_batch:
-            from pipeline.lyra.thinking_log import log_thinking
-
-            log_thinking(
-                "run_event",
-                f"Research {outer_status}: {question[:200]}",
-                {"request_id": request_id, "failed": True},
-            )
-        with get_session() as session:
-            # Even on an unexpected crash, try to persist whatever
-            # diagnostic state the orchestrator already built up. `ctx`
-            # may not exist if the exception fired before orchestrator.run
-            # returned, so guard everything with getattr.
-            ctx_local = locals().get("ctx", None)
-            target_status = outer_status
-            session.execute(
-                text("""
-                    UPDATE research_requests
-                    SET status = :status,
-                        error_message = :msg,
-                        debug_log = :debug_log,
-                        total_tokens = :tokens,
-                        llm_calls = :llm_calls,
-                        sites_found = :sites,
-                        duration_ms = :duration,
-                        completed_at = NOW()
-                    WHERE id = :id
-                """),
-                {
-                    "status": target_status,
-                    "id": request_id,
-                    "msg": str(exc),
-                    "debug_log": json.dumps(
-                        getattr(ctx_local, "debug_log", []) if ctx_local else []
-                    ),
-                    "tokens": getattr(ctx_local, "total_tokens", 0) if ctx_local else 0,
-                    "llm_calls": getattr(ctx_local, "llm_call_count", 0) if ctx_local else 0,
-                    "sites": len(ctx_local.registry.sources)
-                    if ctx_local and hasattr(ctx_local, "registry")
-                    else 0,
-                    "duration": duration_ms,
-                },
-            )
-            session.commit()
+            logger.exception("[THEO] Unexpected error for request %s", request_id)
+        status = _finish_failed_run(
+            request_id, "deferred" if is_quota_error else "failed", str(exc), duration_ms, ctx
+        )
 
     finally:
-        # Delay cleanup so SSE streams have time to read the terminal event
-        try:
-            loop = asyncio.get_running_loop()
-            loop.call_later(10, _drop_live_events, request_id)
-        except RuntimeError:
-            _drop_live_events(request_id)
+        _schedule_event_cleanup(request_id)
+
+    if status is not None:
+        _announce_outcome(request_id, status, batch_question)
+        if status != "researched":
+            if status == "cancelled":
+                logger.info("[THEO] Request %s cancelled by user", request_id)
+            elif ctx is not None and ctx.error:
+                log = logger.warning if status == "deferred" else logger.error
+                log("[THEO] Request %s %s: %s", request_id, status, ctx.error)
+            if ctx is not None and ctx.error:
+                await _persist_training_corpus(
+                    ctx, request_id, ("failure_snapshot", _failure_snapshot(ctx, status))
+                )
 
     if researched is not None:
         await _close_out_researched(request_id, question, is_batch, *researched)
@@ -736,15 +736,9 @@ def _read_limiter_activity(is_batch: bool) -> int | None:
 
 def _mark_failed_running(request_id: str, msg: str) -> None:
     """Mark a still-'running' request failed and release its credit reservation."""
-    _release_reservation(request_id)
-    from pipeline.lyra.research_graph import reset_node_for_failed_request
-
-    # Timeout/stall kills land here — the seed node would otherwise sit
-    # 'researching' forever (Follow-up-Ticket 6).
-    reset_node_for_failed_request(request_id)
     try:
         with get_session() as session:
-            session.execute(
+            written = session.execute(
                 text(
                     "UPDATE research_requests SET status = 'failed', "
                     "error_message = :msg, completed_at = NOW() "
@@ -752,9 +746,15 @@ def _mark_failed_running(request_id: str, msg: str) -> None:
                 ),
                 {"id": request_id, "msg": msg},
             )
-            session.commit()
+            status = _commit_outcome(session, request_id, written, "failed")
     except Exception as exc:
-        logger.warning("[THEO] Failed to mark request %s as failed: %s", request_id, exc)
+        # A statement error may include the whole private research row.
+        logger.warning(
+            "[THEO] Failed to mark request %s as failed: %s", request_id, type(exc).__name__
+        )
+        return
+    if status is not None:
+        _announce_outcome(request_id, status)
 
 
 def _read_progress_sig(request_id: str) -> tuple | None:
@@ -847,13 +847,13 @@ def _batch_gate_open(last_start_age_s: float | None, min_interval_s: float) -> b
 _avg_run_cache: tuple[float, float] | None = None
 
 
-def _avg_batch_run_hours() -> float:
+def _avg_batch_run_hours() -> float | None:
     """Measured wall-clock hours of one research-only batch run: the average of
     the last 5 batch rows that ended with a dossier (status 'researched', or
     'completed' after the Claude publish, which keeps result_json['dossier']).
     duration_ms includes crawl-lane pacing and quota sleeps. Full-pipeline runs
     (no 'dossier' key) are excluded: their 4h of M3 writing no longer happens.
-    Falls back to THEO_RUN_EST_HOURS without history."""
+    Use THEO_RUN_EST_HOURS without history. A failed read blocks batch starts."""
     global _avg_run_cache
     from api.services.theo_config import THEO_RUN_EST_HOURS
 
@@ -878,6 +878,7 @@ def _avg_batch_run_hours() -> float:
             hours = float(avg_ms) / 3_600_000
     except Exception as exc:
         logger.warning("[THEO] batch run duration read failed: %s", exc)
+        return None
     _avg_run_cache = (hours, now)
     return hours
 
@@ -917,7 +918,7 @@ def _batch_claim_allowed(
         THEO_RUN_COST_PCT,
     )
 
-    if not gate_open or tier != "HEALTHY":
+    if not gate_open or tier != theo_quota_monitor.TIER_HEALTHY:
         return False
     if weekly_pct is None:
         return False
@@ -925,24 +926,36 @@ def _batch_claim_allowed(
     days_left = hours_left / 24
     if days_left > THEO_BATCH_MAX_DAYS_TO_RESET:
         return False
-    run_hours = max(avg_run_hours if avg_run_hours is not None else _avg_batch_run_hours(), 0.1)
+    run_hours = avg_run_hours if avg_run_hours is not None else _avg_batch_run_hours()
+    if run_hours is None:
+        return False
+    run_hours = max(run_hours, 0.1)
     pre_reset_share = min(1.0, hours_left / run_hours)
     required = pre_reset_share * THEO_RUN_COST_PCT + days_left * THEO_LYRA_DAILY_RESERVE_PCT
     return weekly_pct >= required
 
 
-def _read_last_start_age_s() -> float | None:
-    """Seconds since the most recent task start (any kind), or None if no
-    task has ever started."""
+def _batch_pacing_open() -> bool:
+    """Only a successful MAX returning SQL NULL establishes that no run has started."""
     try:
         with get_session() as session:
-            row = session.execute(
+            age_s = session.execute(
                 text("SELECT EXTRACT(EPOCH FROM (NOW() - MAX(started_at))) FROM research_requests")
-            ).fetchone()
-        return float(row[0]) if row and row[0] is not None else None
+            ).scalar_one()
     except Exception as exc:
         logger.warning("[THEO] last-start read failed: %s", exc)
-        return None
+        return False
+    return _batch_gate_open(float(age_s) if age_s is not None else None, THEO_MIN_TASK_INTERVAL_S)
+
+
+def _watchdog_inputs() -> tuple[str, float | None]:
+    """Feeder and poller share the same quota snapshot and unknown-state policy."""
+    try:
+        watchdog = theo_quota_monitor.get_watchdog_state()
+        return watchdog["tier"], watchdog.get("weekly_remaining_percent")
+    except Exception as exc:
+        logger.warning("[THEO] watchdog read failed: %s", exc)
+        return theo_quota_monitor.TIER_UNKNOWN, None
 
 
 async def _poll_loop() -> None:
@@ -958,25 +971,16 @@ async def _poll_loop() -> None:
             # sleep inside the limiter from its very first LLM call. Sleep
             # and skip; the watchdog lifts the gate once the window has
             # recovered past QUOTA_RESUME_PCT.
-            tier = "UNKNOWN"
-            weekly_pct = None
-            try:
-                from api.services.theo_quota_monitor import get_watchdog_state
-
-                watchdog = get_watchdog_state()
-                tier = watchdog.get("tier", "UNKNOWN")
-                weekly_pct = watchdog.get("weekly_remaining_percent")
-                if tier == "EXHAUSTED":
-                    await asyncio.sleep(60)
-                    continue
-            except Exception:  # noqa: BLE001 — never let a watchdog read kill the poll loop
-                pass
+            tier, weekly_pct = _watchdog_inputs()
+            if tier == theo_quota_monitor.TIER_EXHAUSTED:
+                await asyncio.sleep(QUOTA_PROBE_INTERVAL_S)
+                continue
             # Batch pacing: while the gate is closed (or the watchdog is not
             # positively HEALTHY, or the weekly budget won't fit a whole
             # paper, or it is not an end-of-week start day), batch rows are
             # invisible to the claim query below — a younger UI row still
             # gets picked up immediately.
-            gate_open = _batch_gate_open(_read_last_start_age_s(), THEO_MIN_TASK_INTERVAL_S)
+            gate_open = _batch_pacing_open()
             batch_allowed = _batch_claim_allowed(gate_open, tier, weekly_pct)
             if gate_open != gate_was_open:
                 logger.info(
@@ -1019,7 +1023,7 @@ async def _poll_loop() -> None:
                         FROM research_requests
                         WHERE (status = 'queued'
                                OR (status = 'deferred'
-                                   AND completed_at < NOW() - INTERVAL '5 minutes'))
+                                   AND completed_at < NOW() - (:backoff_s * INTERVAL '1 second')))
                           AND (is_batch = FALSE OR :batch_claimable)
                           AND NOT (id::text = ANY(:active_ids))
                         -- UI submissions (is_batch=FALSE) always outrank the
@@ -1028,7 +1032,11 @@ async def _poll_loop() -> None:
                         ORDER BY is_batch ASC, created_at ASC
                         LIMIT 1
                     """),
-                    {"batch_claimable": batch_claimable, "active_ids": active_ids},
+                    {
+                        "batch_claimable": batch_claimable,
+                        "active_ids": active_ids,
+                        "backoff_s": DEFERRED_RETRY_BACKOFF_S,
+                    },
                 ).fetchone()
 
             if row:
@@ -1148,7 +1156,7 @@ _FEEDER_BACKLOG_SQL = text("""
 def _read_feeder_backlog() -> tuple[int, int]:
     """(batch rows queued/running/deferred, dossiers awaiting the Claude write)."""
     with get_session() as session:
-        row = session.execute(_FEEDER_BACKLOG_SQL).fetchone()
+        row = session.execute(_FEEDER_BACKLOG_SQL).one()
     return int(row.pending), int(row.unwritten)
 
 
@@ -1204,17 +1212,8 @@ async def _feeder_loop() -> None:
                 # Mirror the claim-side gating so we never enqueue into a
                 # quota wall — the row would only sit and count against the
                 # pacing clock.
-                tier = "UNKNOWN"
-                weekly_pct = None
-                try:
-                    from api.services.theo_quota_monitor import get_watchdog_state
-
-                    watchdog = get_watchdog_state()
-                    tier = watchdog.get("tier", "UNKNOWN")
-                    weekly_pct = watchdog.get("weekly_remaining_percent")
-                except Exception:  # noqa: BLE001 — watchdog read is best-effort
-                    pass
-                gate_open = _batch_gate_open(_read_last_start_age_s(), THEO_MIN_TASK_INTERVAL_S)
+                tier, weekly_pct = _watchdog_inputs()
+                gate_open = _batch_pacing_open()
                 if _batch_claim_allowed(gate_open, tier, weekly_pct):
                     from api.services.theo_config import THEO_FEEDER_USER_ID
                     from pipeline.lyra.research_graph import (
@@ -1270,80 +1269,47 @@ async def cleanup_stale_deferred() -> None:
     """Fail out research requests stuck in 'deferred' too long.
 
     Runs hourly. A 'deferred' request is one that hit a quota exhaustion
-    (2026-06-28 plan) and is waiting for the 5h-rolling window to reset.
+    (2026-06-28 plan) and is waiting for its quota window to reset.
     If quota does not recover within DEFERRED_MAX_AGE_HOURS, the request
     is marked 'failed' with a clear reason so the queue does not grow
     forever. The user's reserved credits are released.
     """
     from api.services.theo_config import DEFERRED_MAX_AGE_HOURS
+    from pipeline.lyra.research_graph import reset_node_for_failed_request
 
+    reason = (
+        f"Quota did not recover within {DEFERRED_MAX_AGE_HOURS} hours "
+        f"after the run was deferred. Marked failed to keep the queue bounded."
+    )
     while not _shutdown:
         try:
             with get_session() as session:
-                rows = session.execute(
-                    text(
-                        """
-                        SELECT id::text, user_id
-                        FROM research_requests
+                # A concurrent retry can win until this UPDATE owns the row.
+                # Only reset the nodes and holds of requests that actually expired.
+                expired = session.execute(
+                    text("""
+                        UPDATE research_requests
+                        SET status = 'failed', error_message = :msg, completed_at = NOW()
                         WHERE status = 'deferred'
                           AND completed_at < NOW() - (:hours * INTERVAL '1 hour')
-                        """
-                    ),
-                    {"hours": DEFERRED_MAX_AGE_HOURS},
+                        RETURNING id::text
+                    """),
+                    {"msg": reason, "hours": DEFERRED_MAX_AGE_HOURS},
                 ).fetchall()
-                stale_ids = [r.id for r in rows]
-            # NOTHING may await inside the session block: sleeping in here
-            # parked an open transaction on research_requests for a full
-            # hour, which blocked every ALTER TABLE behind it — it killed
-            # two deploys (2026-08-06 migration 0010, 2026-08-07 0013).
-            if not stale_ids:
-                await asyncio.sleep(3600)
-                continue
-            with get_session() as session:
-                reason = (
-                    f"Quota did not recover within {DEFERRED_MAX_AGE_HOURS} hours "
-                    f"after the run was deferred. Marked failed to keep the queue bounded."
-                )
-                # Reset seed nodes BEFORE committing the deferred -> failed
-                # flip (atomicity fix, final review): reset_node_for_failed_request
-                # only checks research_nodes.status = 'researching' — it
-                # never looks at the request's status — so doing it first is
-                # always safe, and it closes the window where the DB could
-                # show request=failed with its node still stuck
-                # 'researching' (e.g. on a crash between the two steps,
-                # which the feeder's failure-cooldown NOT EXISTS clause
-                # assumes never persists). Node claim is dead either way —
-                # unlike 'deferred' itself, a request this stale is not
-                # coming back (Ticket 6).
-                from pipeline.lyra.research_graph import reset_node_for_failed_request
-
-                for rid in stale_ids:
-                    reset_node_for_failed_request(rid)
-                session.execute(
-                    text(
-                        """
-                        UPDATE research_requests
-                        SET status = 'failed',
-                            error_message = :msg,
-                            completed_at = NOW()
-                        WHERE id = ANY(:ids)
-                          AND status = 'deferred'
-                        """
-                    ),
-                    {"msg": reason, "ids": stale_ids},
-                )
+                for row in expired:
+                    release_reservation_in_session(session, row.id)
+                    # Reset before commit so a dead request cannot strand its node.
+                    reset_node_for_failed_request(row.id)
                 session.commit()
-            # Release credit reservations outside the session above — the
-            # helper uses its own session, so the order relative to the
-            # commit above doesn't matter.
-            for rid in stale_ids:
-                _release_reservation(rid)
-            logger.warning(
-                f"[THEO] Marked {len(stale_ids)} stale-deferred request(s) failed "
-                f"(>{DEFERRED_MAX_AGE_HOURS}h without quota recovery)."
-            )
+            if expired:
+                logger.warning(
+                    "[THEO] Marked %d stale-deferred request(s) failed (>%dh without quota recovery).",
+                    len(expired),
+                    DEFERRED_MAX_AGE_HOURS,
+                )
         except Exception as e:
             logger.warning(f"[THEO] Stale-deferred cleanup error: {e}")
+        # Never sleep with a transaction open. It blocks schema changes.
         await asyncio.sleep(3600)  # Every hour
 
 
@@ -1406,14 +1372,11 @@ async def start_worker() -> None:
     asyncio.create_task(_feeder_loop())
     asyncio.create_task(cleanup_stale_deferred())
     # Quota watchdog (2026-06-28 plan): a background daemon that probes
-    # the MiniMax Token Plan every 60s, classifies the 5h-rolling
-    # remaining budget into HEALTHY/DEGRADED/EXHAUSTED, freezes the
+    # the MiniMax Token Plan, classifies both windows, freezes the
     # limiter on EXHAUSTED, and sends a Discord webhook on transitions.
     # The poll loop above also consults get_watchdog_state() and skips
     # pickup while EXHAUSTED, so this is the *active* half of the
     # self-throttling story.
-    from api.services.theo_quota_monitor import start_watchdog
-
-    start_watchdog()
+    theo_quota_monitor.start_watchdog()
     print("[THEO] Background worker tasks created", flush=True)
     logger.info("[THEO] Background worker tasks created")

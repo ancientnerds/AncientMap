@@ -9,12 +9,18 @@ Endpoints:
 import json
 import logging
 import uuid
-from math import ceil
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
+from api.services.chat_credits import (
+    available_credits,
+    charge_chat,
+    limit_chat_history,
+    refund_chat_deposit,
+    take_chat_deposit,
+)
 from api.services.jwt_auth import get_current_user
 from api.services.lyra_queue import lyra_queue
 from api.services.lyra_router import RequestContext, route_request
@@ -27,15 +33,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _chat_limiter = RateLimiter(max_requests=15, window_seconds=60, namespace="lyra_chat")
-
-# ---------------------------------------------------------------------------
-# Configuration
-# ---------------------------------------------------------------------------
-
-
-# Anti-exploit: cap conversation history for low-credit users to bound max request cost
-LOW_CREDIT_THRESHOLD = 20  # credits below which history is truncated
-LOW_CREDIT_MAX_HISTORY = 5  # max history messages for low-credit users (~2-3 exchanges)
 
 # ---------------------------------------------------------------------------
 # Request / Response models
@@ -93,6 +90,17 @@ class LyraChatRequest(BaseModel):
         description="Enable Anthropic server-side web search (costs extra credits)",
     )
 
+    @field_validator("context_id")
+    @classmethod
+    def validate_context_id(cls, value: str | None, info: ValidationInfo) -> str | None:
+        """Validate deep links before taking a deposit or starting retrieval."""
+        if value is not None:
+            if info.data.get("context_type") == "site":
+                return str(uuid.UUID(value))
+            if info.data.get("context_type") == "news":
+                return str(int(value))
+        return value
+
 
 # ---------------------------------------------------------------------------
 # Endpoints
@@ -149,27 +157,18 @@ def _handle_cloud_backend(request: LyraChatRequest, user, ctx: RequestContext) -
                 ctx=ctx,
             )
 
-        if db_user.credits <= 0:
+        if not take_chat_deposit(db_user):
             raise HTTPException(status_code=402, detail="No credits remaining")
 
-        db_user.credits -= 1  # 1-credit deposit
-        deposit_remaining = db_user.credits
+        deposit_remaining = available_credits(db_user)
 
     # Anti-exploit: limit history length for low-credit users to bound max cost
     history = [h.model_dump() for h in request.history] if request.history else None
-    if (
-        deposit_remaining < LOW_CREDIT_THRESHOLD
-        and history
-        and len(history) > LOW_CREDIT_MAX_HISTORY
-    ):
-        history = history[-LOW_CREDIT_MAX_HISTORY:]
-
     return _stream_response_with_credits(
         user_id=user.id,
-        deposit_remaining=deposit_remaining,
         message=request.message,
         images=[img.model_dump() for img in request.images] if request.images else None,
-        history=history,
+        history=limit_chat_history(history, deposit_remaining),
         context_type=request.context_type,
         context_id=request.context_id,
         context_year=request.context_year,
@@ -227,7 +226,6 @@ def _stream_response(
 
 def _stream_response_with_credits(
     user_id: uuid.UUID,
-    deposit_remaining: int,
     message: str,
     images: list[dict] | None,
     history: list[dict] | None,
@@ -245,7 +243,7 @@ def _stream_response_with_credits(
     """
 
     async def generate():
-        done_fired = False
+        settled = False
         new_achievements: list = []
         try:
             from api.services.lyra_agent import run_agent_stream
@@ -265,20 +263,9 @@ def _stream_response_with_credits(
 
                 # Intercept "done" event to reconcile credits and log usage
                 if event_type == "done":
-                    done_fired = True
-                    tokens = chunk.get("metadata", {}).get("tokens", {})
-                    input_tokens = tokens.get("input", 0)
-                    output_tokens = tokens.get("output", 0)
-                    voyage_tokens = tokens.get("voyage", 0)
-                    web_search_reqs = tokens.get("web_search_requests", 0)
-                    # Base cost from tokens + surcharge for web searches (+2 credits each)
-                    credits_used = max(1, ceil((input_tokens + output_tokens) / 100)) + (
-                        web_search_reqs * 2
-                    )
-
                     # Collect tool metadata from done event for achievement context
                     tool_meta = {}
-                    meta = chunk.get("metadata", {})
+                    meta = chunk["metadata"]
                     for key in (
                         "site_ids_found",
                         "countries_found",
@@ -289,24 +276,20 @@ def _stream_response_with_credits(
                         if key in meta:
                             tool_meta[key] = meta[key]
 
-                    # Reconcile: 1 credit already deducted as deposit
-                    credits_remaining, new_achievements, chat_streak = _reconcile_credits(
-                        user_id=user_id,
-                        input_tokens=input_tokens,
-                        output_tokens=output_tokens,
-                        voyage_tokens=voyage_tokens,
-                        web_search_requests=web_search_reqs,
-                        credits_used=credits_used,
-                        context_type=context_type,
-                        has_images=bool(images),
-                        tool_metadata=tool_meta,
+                    credits_used, credits_remaining, new_achievements, chat_streak = (
+                        _reconcile_credits(
+                            user_id=user_id,
+                            tokens=meta["tokens"],
+                            context_type=context_type,
+                            has_images=bool(images),
+                            tool_metadata=tool_meta,
+                        )
                     )
 
-                    if "metadata" not in chunk:
-                        chunk["metadata"] = {}
-                    chunk["metadata"]["credits_used"] = credits_used
-                    chunk["metadata"]["credits_remaining"] = credits_remaining
-                    chunk["metadata"]["chat_streak"] = chat_streak
+                    settled = True
+                    meta["credits_used"] = credits_used
+                    meta["credits_remaining"] = credits_remaining
+                    meta["chat_streak"] = chat_streak
 
                 yield f"event: {event_type}\ndata: {json.dumps(chunk)}\n\n"
 
@@ -318,20 +301,11 @@ def _stream_response_with_credits(
             logger.error(f"Lyra stream error: {e}", exc_info=True)
             yield f"event: error\ndata: {json.dumps({'type': 'error', 'error': 'An internal error occurred'})}\n\n"
         finally:
-            # Refund the 1-credit deposit if the done event never fired (no answer
-            # billed). Runs on ALL exits — including client disconnect
-            # (GeneratorExit), which `except Exception` does not catch.
-            if not done_fired:
+            # Only a committed reconciliation consumes the deposit. This covers
+            # both a failed final write and a client disconnect (GeneratorExit).
+            if not settled:
                 try:
-                    with get_db_session() as session:
-                        u = (
-                            session.query(DBUser)
-                            .filter(DBUser.id == user_id)
-                            .with_for_update()
-                            .first()
-                        )
-                        if u:
-                            u.credits += 1
+                    refund_chat_deposit(user_id)
                 except Exception:
                     logger.error("Failed to refund deposit after stream abort", exc_info=True)
 
@@ -348,47 +322,14 @@ def _stream_response_with_credits(
 
 def _reconcile_credits(
     user_id: uuid.UUID,
-    input_tokens: int,
-    output_tokens: int,
-    voyage_tokens: int,
-    web_search_requests: int = 0,
-    credits_used: int = 1,
+    tokens: dict,
     context_type: str = "global",
     has_images: bool = False,
     tool_metadata: dict | None = None,
-) -> tuple[int, list[dict], int]:
-    """Reconcile credits after streaming. 1 credit was already pre-deducted as deposit.
-
-    If real cost > 1: deduct the remainder.
-    If real cost == 1: no adjustment needed (deposit covers it).
-    Logs usage regardless.
-    Returns (remaining_credits, newly_unlocked_achievements, chat_streak).
-    """
-    from pipeline.database import DiscordUser, TokenUsageLog, get_session
-
-    additional = credits_used - 1  # deposit was 1
-
-    with get_session() as session:
-        user = (
-            session.query(DiscordUser).filter(DiscordUser.id == user_id).with_for_update().first()
-        )
-        if not user:
-            return 0, [], 0
-
-        if additional > 0:
-            user.credits = max(0, user.credits - additional)
-
-        session.add(
-            TokenUsageLog(
-                user_id=user_id,
-                input_tokens=input_tokens,
-                output_tokens=output_tokens,
-                voyage_tokens=voyage_tokens,
-                web_search_requests=web_search_requests,
-                credits_used=credits_used,
-            )
-        )
-        remaining = user.credits
+) -> tuple[int, int, list[dict], int]:
+    """Commit usage, the debit, achievements and the chat streak together."""
+    with get_db_session() as session:
+        charged, remaining = charge_chat(session, user_id, tokens)
 
         # Build enriched context for achievement checks
         from api.cardgame.achievements import check_achievements
@@ -416,7 +357,7 @@ def _reconcile_credits(
         ps = session.get(CardPlayerStats, user_id)
         streak = (ps.feature_flags or {}).get("lyra_chat_streak", 0) if ps else 0
 
-    return remaining, unlocked, streak
+    return charged, remaining, unlocked, streak
 
 
 def _update_chat_streak(session: "Session", user_id: uuid.UUID) -> None:  # type: ignore[name-defined]  # noqa: F821

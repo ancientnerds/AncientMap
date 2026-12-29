@@ -3,10 +3,10 @@ API routes for Theodore Furcade — async archaeological research agent.
 
 Endpoints:
   POST   /theo/research             — Submit a new research request
-  GET    /theo/research             — List user's requests (last 24h)
+  GET    /theo/research             — List the user's most recent requests
   GET    /theo/research/{id}        — Get single request with full report
   GET    /theo/research/{id}/stream — SSE stream for live progress
-  DELETE /theo/research/{id}        — Delete a request (queued/completed/failed)
+  DELETE /theo/research/{id}        — Cancel active work or archive and remove a request
   POST   /theo/research/{id}/publish   — Publish to public library
   POST   /theo/research/{id}/unpublish — Remove from public library
   POST   /theo/research/{id}/generate-audio — Queue TTS audio generation
@@ -37,15 +37,20 @@ from api.services.jwt_auth import (
     FOUNDER_ROLE_ID,
     get_current_user,
     get_optional_user,
-    require_researcher,
+    valid_discord_roles,
 )
 from api.services.rate_limiter import RateLimiter, get_client_ip
+from api.services.theo_blocks import PUBLISHED_HERO_SQL
 from api.services.theo_config import (
     MAX_REQUESTS_PER_USER,
-    THEO_RESEARCH_COST,
     THEO_RESEARCHER_ROLE_ID,
 )
-from api.services.theo_worker import get_live_events, release_reservation_in_session
+from api.services.theo_worker import (
+    get_live_events,
+    live_event_buffer_full,
+    release_reservation_in_session,
+    reserve_research_credits,
+)
 from pipeline.database import (
     DiscordUser,
     ResearchRequest,
@@ -59,6 +64,7 @@ from pipeline.lyra.quality_gate import CLAIM_CHECKED_BADGE
 from pipeline.lyra.theo_publishing import (
     check_evidence_anchors,
     check_page,
+    drop_public_api_cache,
     pick_slug,
     run_publish_side_effects,
 )
@@ -69,6 +75,7 @@ DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "")
 logger = logging.getLogger(__name__)
 router = APIRouter()
 _theo_limiter = RateLimiter(max_requests=5, window_seconds=300, namespace="theo_research")
+_CURRENT_RESEARCH_CACHE_KEY = "theo:current"
 
 
 # ---------------------------------------------------------------------------
@@ -115,6 +122,19 @@ def _get_user_id(req: Request) -> str:
     if user:
         return user.discord_id
     return get_client_ip(req)
+
+
+def _read_research_result(raw: str | None) -> dict:
+    """Never replace unreadable stored results with an empty draft on review or edit."""
+    if raw is None:
+        raise HTTPException(status_code=500, detail="Stored research result is missing")
+    try:
+        result = json.loads(raw)
+        if not isinstance(result, dict):
+            raise ValueError("Expected a research result object")
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=500, detail="Stored research result is invalid") from None
+    return result
 
 
 class DuplicateCheckRequest(BaseModel):
@@ -168,6 +188,10 @@ def _validate_web_urls(web_urls: list[str]) -> None:
                 )
 
 
+def _has_researcher_role(roles: list[str] | None) -> bool:
+    return bool(roles and THEO_RESEARCHER_ROLE_ID and THEO_RESEARCHER_ROLE_ID in roles)
+
+
 async def _require_fresh_researcher(user: DiscordUser) -> list[str]:
     """403 unless the user's FRESH Discord roles include Researcher.
 
@@ -178,34 +202,45 @@ async def _require_fresh_researcher(user: DiscordUser) -> list[str]:
     Returns the fresh roles for follow-up checks.
     """
     fresh_roles = await _refresh_roles(user)
-    if not THEO_RESEARCHER_ROLE_ID or THEO_RESEARCHER_ROLE_ID not in fresh_roles:
+    if fresh_roles is None:
+        raise HTTPException(status_code=403, detail="Unable to verify current Discord roles")
+    if not _has_researcher_role(fresh_roles):
         raise HTTPException(status_code=403, detail="Researcher role required")
     return fresh_roles
 
 
-async def _refresh_roles(user: DiscordUser) -> list[str]:
-    """Refresh a user's Discord roles via bot API. Returns fresh roles list."""
-    fresh_roles = user.roles or []
-    if DISCORD_BOT_TOKEN and user.discord_id:
+async def _refresh_roles(user: DiscordUser) -> list[str] | None:
+    """Return only verified Discord roles. A failed refresh grants no library powers."""
+    if not DISCORD_BOT_TOKEN or not user.discord_id:
+        logger.warning("Cannot refresh Discord roles without a bot and user ID")
+        return None
+    try:
         async with httpx.AsyncClient() as client:
             resp = await client.get(
                 f"https://discord.com/api/v10/guilds/{DISCORD_GUILD_ID}/members/{user.discord_id}",
                 headers={"Authorization": f"Bot {DISCORD_BOT_TOKEN}"},
                 timeout=5.0,
             )
-        if resp.status_code == 200:
-            fresh_roles = resp.json().get("roles", fresh_roles)
-            with get_session() as session:
-                db_user = session.query(DiscordUser).filter(DiscordUser.id == user.id).first()
-                if db_user:
-                    db_user.roles = fresh_roles
-                    session.commit()
-        else:
+        if resp.status_code != 200:
             logger.warning(
                 "Discord role refresh failed for %s: %s",
                 user.discord_id,
                 resp.status_code,
             )
+            return None
+        member = resp.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.warning(
+            "Discord role refresh failed for %s: %s", user.discord_id, type(exc).__name__
+        )
+        return None
+
+    fresh_roles = member.get("roles") if isinstance(member, dict) else None
+    if not valid_discord_roles(fresh_roles):
+        logger.warning("Invalid Discord roles for %s", user.discord_id)
+        return None
+    # OAuth owns the stored roles and grant anchor. Writing just roles here
+    # would hide a paid tier transition from the next login.
     return fresh_roles
 
 
@@ -229,9 +264,7 @@ async def theo_me(user: DiscordUser = Depends(get_current_user)):
         "username": user.username,
         "discord_id": user.discord_id,
         "avatar_url": avatar_url,
-        "has_researcher_role": bool(
-            THEO_RESEARCHER_ROLE_ID and THEO_RESEARCHER_ROLE_ID in fresh_roles
-        ),
+        "has_researcher_role": _has_researcher_role(fresh_roles),
     }
 
 
@@ -423,17 +456,18 @@ async def submit_research(
     if body.web_urls:
         await asyncio.to_thread(_validate_web_urls, body.web_urls)
 
-    credit_cost = THEO_RESEARCH_COST
-
     # Check user's active request count + atomic credit reservation
     with get_session() as session:
+        # Lock this account before counting. A concurrent submit must see the
+        # first commit, even for unlimited accounts. A 429 rolls back the hold.
+        denial = reserve_research_credits(session, user.discord_id)
         count = session.execute(
             text("""
                 SELECT COUNT(*) FROM research_requests
                 WHERE user_id = :uid AND status IN ('queued', 'running')
             """),
             {"uid": user.discord_id},
-        ).scalar()
+        ).scalar_one()
 
         if count >= MAX_REQUESTS_PER_USER:
             raise HTTPException(
@@ -441,39 +475,8 @@ async def submit_research(
                 detail=f"Max {MAX_REQUESTS_PER_USER} concurrent requests per user",
             )
 
-        # Atomic credit reservation — single UPDATE, no race condition
-        result = session.execute(
-            text("""
-                UPDATE discord_users
-                SET reserved_credits = reserved_credits + :cost
-                WHERE discord_id = :uid
-                  AND is_unlimited = FALSE
-                  AND credits - reserved_credits >= :cost
-                RETURNING credits - reserved_credits - :cost AS remaining
-            """),
-            {"uid": user.discord_id, "cost": credit_cost},
-        )
-        reserved = result.fetchone()
-        if reserved is None:
-            # Check if user is unlimited
-            is_unlimited = session.execute(
-                text("SELECT is_unlimited FROM discord_users WHERE discord_id = :uid"),
-                {"uid": user.discord_id},
-            ).scalar()
-            if not is_unlimited:
-                user_credits = (
-                    session.execute(
-                        text(
-                            "SELECT credits - reserved_credits FROM discord_users WHERE discord_id = :uid"
-                        ),
-                        {"uid": user.discord_id},
-                    ).scalar()
-                    or 0
-                )
-                raise HTTPException(
-                    status_code=402,
-                    detail=f"Not enough credits. Research costs {credit_cost} credits, you have {user_credits} available.",
-                )
+        if denial:
+            raise HTTPException(status_code=402, detail=denial)
 
         # Build specialist options JSON (only if non-empty)
         spec_opts = None
@@ -556,8 +559,9 @@ async def list_research(req: Request):
         rows = session.execute(
             text("""
                 SELECT id::text, question, status, sites_found, tools_used,
-                       duration_ms, error_message, is_public, approved_by, created_at,
-                       started_at, completed_at
+                       duration_ms, error_message, is_public,
+                       COALESCE(result_json::jsonb->>'approved_by', approved_by) AS approved_by,
+                       created_at, started_at, completed_at
                 FROM research_requests
                 WHERE user_id = :uid
                 ORDER BY created_at DESC
@@ -599,10 +603,7 @@ async def list_research(req: Request):
 
 @router.get("/research/quota")
 async def get_quota():
-    """MiniMax Token Plan remaining quota + limiter state. Public endpoint
-    (no auth) so the theo.html UI header can show "Quota: 2.3M/9.7M tokens
-    remaining" without forcing a login. The probe is cached 60s on the
-    server side. See plan 2026-06-28-theo-rate-limit-defense.md Layer 2."""
+    """Public MiniMax quota percentages, window clocks and limiter state."""
     from pipeline.lyra.minimax_limiter import limiter
     from pipeline.lyra.minimax_shared import probe_minimax_quota
 
@@ -634,11 +635,8 @@ async def get_health():
     needing a login. The watchdog runs in the background on a 60s probe
     cycle; this endpoint just snapshots the latest state.
 
-    Returns the tier that drives the poll-loop gate in theo_worker:
-    - HEALTHY  (>30%): full speed ahead
-    - DEGRADED (5-30%): work proceeds, log warning
-    - EXHAUSTED (<=5%): limiter frozen, poll loop sleeping 60s
-    - UNKNOWN: probe failed, watchdog has no opinion yet
+    The worker uses HEALTHY, DEGRADED, THROTTLED, EXHAUSTED and UNKNOWN.
+    The watchdog checks both quota windows and applies recovery hysteresis.
 
     See plan 2026-06-28-theo-rate-limit-defense.md and the watchdog
     implementation in api/services/theo_quota_monitor.py.
@@ -665,8 +663,7 @@ async def get_current_research():
     """
     from api.cache import cache_get, cache_set
 
-    cache_key = "theo:current"
-    cached = cache_get(cache_key)
+    cached = cache_get(_CURRENT_RESEARCH_CACHE_KEY)
     if cached:
         return cached
 
@@ -720,7 +717,7 @@ async def get_current_research():
         "queued_batch": queued_batch,
         "last_published": {"title": last_pub.title, "slug": last_pub.slug} if last_pub else None,
     }
-    cache_set(cache_key, response, ttl=30)
+    cache_set(_CURRENT_RESEARCH_CACHE_KEY, response, ttl=30)
     return response
 
 
@@ -752,10 +749,9 @@ async def get_research(request_id: str, req: Request):
     if row.user_id != user_id:
         raise HTTPException(status_code=403, detail="Not your research request")
 
-    try:
-        result = json.loads(row.result_json) if row.result_json else None
-    except (json.JSONDecodeError, TypeError):
-        result = None
+    result = None
+    if row.result_json is not None or row.status in ("completed", "researched"):
+        result = _read_research_result(row.result_json)
 
     return {
         "id": row.id,
@@ -817,10 +813,7 @@ async def get_research_blocks(
     if row.status != "completed":
         raise HTTPException(status_code=409, detail="Research must be completed")
 
-    try:
-        result = json.loads(row.result_json) if row.result_json else {}
-    except (json.JSONDecodeError, TypeError):
-        result = {}
+    result = _read_research_result(row.result_json)
 
     report = result.get("report") or ""
     if not report:
@@ -858,8 +851,7 @@ async def patch_research_section(
     decide on the same paper at the same time, the second one 409s and gets
     the fresh block list back on retry.
 
-    `state == "edited"` is accepted syntactically but not yet implemented —
-    the citation re-audit path lands in Slice 3.
+    An edit rechecks citations before saving the decision.
     """
     from api.services.theo_blocks import (
         apply_block_edit,
@@ -895,10 +887,7 @@ async def patch_research_section(
         if row.is_public:
             raise HTTPException(status_code=409, detail="Cannot edit a published paper")
 
-        try:
-            result = json.loads(row.result_json) if row.result_json else {}
-        except (json.JSONDecodeError, TypeError):
-            result = {}
+        result = _read_research_result(row.result_json)
 
         report = result.get("report") or ""
         if not report:
@@ -1076,11 +1065,14 @@ async def stream_research(request_id: str, req: Request):
     if row.user_id != user_id:
         raise HTTPException(status_code=403, detail="Not your request")
 
+    def done_event(status: str) -> str:
+        return f"event: done\ndata: {json.dumps({'type': 'done', 'status': status})}\n\n"
+
     # A finished run returns a single done event
     if row.status in _STREAM_TERMINAL_STATUSES:
 
         async def _done_gen():
-            yield f"event: done\ndata: {json.dumps({'type': 'done', 'status': row.status})}\n\n"
+            yield done_event(row.status)
 
         return StreamingResponse(
             _done_gen(),
@@ -1104,7 +1096,25 @@ async def stream_research(request_id: str, req: Request):
             # entries once per second per viewer is pure waste. The first
             # fetch returns the full backlog, so a browser opening mid-run
             # replays the run so far.
-            new_events = get_live_events(request_id, start=cursor)
+            if live_event_buffer_full(cursor):
+                # The bounded Redis/local list can no longer append a done
+                # event. Read the committed outcome instead of polling past
+                # the end of that list until the stream times out.
+                with get_session() as session:
+                    status = session.execute(
+                        text(
+                            "SELECT status FROM research_requests WHERE id = :id AND user_id = :uid"
+                        ),
+                        {"id": request_id, "uid": user_id},
+                    ).scalar()
+                if status is None:
+                    return
+                if status in _STREAM_TERMINAL_STATUSES or status == "deferred":
+                    yield done_event(status)
+                    return
+                new_events = []
+            else:
+                new_events = get_live_events(request_id, start=cursor)
             if new_events:
                 for evt in new_events:
                     event_type = evt.get("type", "progress")
@@ -1138,15 +1148,31 @@ async def stream_research(request_id: str, req: Request):
 # ---------------------------------------------------------------------------
 
 
+def _remove_public_paper(request_id: str) -> None:
+    """Evict the withdrawn paper from cached public reads and search after commit."""
+    from api.cache import cache_delete
+
+    drop_public_api_cache()
+    cache_delete(_CURRENT_RESEARCH_CACHE_KEY)
+    try:
+        from pipeline.lyra.theo_research_index import delete_paper
+
+        delete_paper(request_id)
+    except Exception as exc:
+        logger.warning("Qdrant cleanup failed for %s: %s", request_id, exc)
+
+
 @router.delete("/research/{request_id}")
 async def delete_research(request_id: str, req: Request):
-    """Delete a research request. Queued → cancel. Completed/failed → delete. Running → error."""
+    """Cancel queued or running work. Archive a finished request before deleting it."""
     _validate_uuid(request_id)
     user_id = _get_user_id(req)
 
     with get_session() as session:
         row = session.execute(
-            text("SELECT user_id, status, is_public FROM research_requests WHERE id = :id"),
+            text(
+                "SELECT user_id, status, is_public FROM research_requests WHERE id = :id FOR UPDATE"
+            ),
             {"id": request_id},
         ).fetchone()
 
@@ -1161,13 +1187,9 @@ async def delete_research(request_id: str, req: Request):
                 text("UPDATE research_requests SET status = 'cancelled' WHERE id = :id"),
                 {"id": request_id},
             )
-            if row.status == "queued":
-                # A queued row is never claimed by the worker, so no worker
-                # path would ever release the credit reservation made at
-                # submission — it would leak forever. Release it here, in
-                # the SAME transaction as the status flip. Running rows are
-                # released by the worker's cancelled-terminal path.
-                release_reservation_in_session(session, request_id)
+            # A second DELETE may archive this row before a worker next wakes.
+            # Release the hold exactly once while we own the cancellation.
+            release_reservation_in_session(session, request_id)
         else:
             # completed, failed, cancelled — actually delete.
             # The row is copied to the training corpus first, in the same
@@ -1189,14 +1211,8 @@ async def delete_research(request_id: str, req: Request):
             )
         session.commit()
 
-    # Clean up Qdrant if it was public
     if row.is_public:
-        try:
-            from pipeline.lyra.theo_research_index import delete_paper
-
-            delete_paper(request_id)
-        except Exception as exc:
-            logger.warning("Qdrant cleanup failed for %s: %s", request_id, exc)
+        _remove_public_paper(request_id)
 
     # Clean up downloaded probative images for this paper
     try:
@@ -1257,10 +1273,7 @@ async def approve_research(
                 status_code=409, detail="Cannot approve a published paper — unpublish first"
             )
 
-        try:
-            result = json.loads(row.result_json) if row.result_json else {}
-        except (json.JSONDecodeError, TypeError):
-            result = {}
+        result = _read_research_result(row.result_json)
 
         result["approved_by"] = user.username
         result["approved_at"] = datetime.now(UTC).isoformat()
@@ -1336,10 +1349,7 @@ async def publish_research(
         if row.is_public and not dry_run:
             raise HTTPException(status_code=409, detail="Already published")
 
-        try:
-            result = json.loads(row.result_json) if row.result_json else {}
-        except (json.JSONDecodeError, TypeError):
-            result = {}
+        result = _read_research_result(row.result_json)
 
         # Quality gate — the judge score is override-able; citation integrity
         # is NOT (it is recomputed on the artifact below, after assembly —
@@ -1565,17 +1575,11 @@ async def unpublish_research(
         )
         session.commit()
 
+    _remove_public_paper(request_id)
+
     # IndexNow takes removals too: Bing re-fetches, sees the 404 and drops it.
     if row.slug:
         indexnow_submit([indexnow_url(f"/research/{row.slug}"), indexnow_url("/research/")])
-
-    # Remove from Qdrant
-    try:
-        from pipeline.lyra.theo_research_index import delete_paper
-
-        delete_paper(request_id)
-    except Exception as exc:
-        logger.warning("Qdrant cleanup on unpublish failed for %s: %s", request_id, exc)
 
     return {"status": "unpublished"}
 
@@ -1618,10 +1622,7 @@ async def edit_research(
                 status_code=409, detail="Cannot edit a published paper — unpublish first"
             )
         # Load existing result, update report field
-        try:
-            result = json.loads(row.result_json) if row.result_json else {}
-        except (json.JSONDecodeError, TypeError):
-            result = {}
+        result = _read_research_result(row.result_json)
 
         from api.services.theo_blocks import renumber_and_audit_report
 
@@ -1662,12 +1663,12 @@ async def list_public_research(
     """List published research papers. No auth required."""
     with get_session() as session:
         rows = session.execute(
-            text("""
+            text(f"""
                 SELECT r.id::text, r.question, r.slug, r.published_by, r.published_at,
                        r.sites_found, r.tools_used, r.duration_ms,
                        r.result_json::jsonb->>'title' AS paper_title,
                        r.result_json::jsonb->>'card_description' AS card_description,
-                       r.result_json::jsonb->'hero_image'->>'src' AS hero_src,
+                       {PUBLISHED_HERO_SQL}->>'src' AS hero_src,
                        u.discord_id AS author_discord_id,
                        u.avatar_hash AS author_avatar_hash
                 FROM research_requests r
@@ -1739,10 +1740,7 @@ async def get_public_research(slug: str):
     if not row:
         raise HTTPException(status_code=404, detail="Paper not found")
 
-    try:
-        result = json.loads(row.result_json) if row.result_json else None
-    except (json.JSONDecodeError, TypeError):
-        result = None
+    result = _read_research_result(row.result_json)
 
     return {
         "id": row.id,
@@ -1750,7 +1748,7 @@ async def get_public_research(slug: str):
         "slug": row.slug,
         "published_by": row.published_by,
         "published_at": row.published_at.isoformat() if row.published_at else None,
-        "result": public_result(result) if isinstance(result, dict) else result,
+        "result": public_result(result),
         "sites_found": row.sites_found,
         "tools_used": row.tools_used,
         "duration_ms": row.duration_ms,
@@ -1772,10 +1770,12 @@ def public_result(result: dict) -> dict:
     where the studio claim check ran and passed.
     """
     out = dict(result)
+    # Review decisions retain earlier edits even after the reviewer replaces them.
+    out.pop("section_approvals", None)
     if out.get("published_report"):
         out["report"] = out["published_report"]
-        if "published_hero_image" in out:
-            out["hero_image"] = out["published_hero_image"]
+    if "published_hero_image" in out:
+        out["hero_image"] = out["published_hero_image"]
     quality = out.pop("quality_score", None)
     if isinstance(quality, dict) and quality.get("badge") == CLAIM_CHECKED_BADGE:
         out["quality_score"] = {"badge": CLAIM_CHECKED_BADGE}
@@ -1799,7 +1799,7 @@ async def check_duplicates(body: DuplicateCheckRequest, req: Request):
         matches = search_similar(body.question, limit=5)
     except Exception as exc:
         logger.warning("Duplicate check failed: %s", exc)
-        matches = []
+        raise HTTPException(status_code=503, detail="Duplicate search unavailable") from None
 
     return {"matches": matches}
 
@@ -1812,7 +1812,7 @@ async def check_duplicates(body: DuplicateCheckRequest, req: Request):
 @router.post("/research/{request_id}/generate-audio")
 async def request_audio(
     request_id: str,
-    user: DiscordUser = Depends(require_researcher),
+    user: DiscordUser = Depends(get_current_user),
 ):
     """Request TTS audio generation for a published research paper.
 
@@ -1822,6 +1822,7 @@ async def request_audio(
     for progress.
     """
     _validate_uuid(request_id)
+    await _require_fresh_researcher(user)
 
     with get_session() as session:
         # Check paper exists, is public, and is completed
@@ -1932,6 +1933,7 @@ async def get_tts_status_public(slug: str):
             .filter(
                 ResearchRequest.slug == slug,
                 ResearchRequest.is_public,
+                ResearchRequest.status == "completed",
             )
             .first()
         )

@@ -5,11 +5,10 @@ Mounted as a sub-application at /api/v1 with its own OpenAPI docs:
   - /api/v1/docs   — Swagger UI
   - /api/v1/redoc  — ReDoc
 
-Rate limits per IP: 10 requests/minute for standard endpoints; 60/minute
-for the Knowledge-Graph read endpoints (/graph, /knowledge/activity,
-/knowledge/claims), which the Knowledge page polls more frequently.
+The knowledge graph has its own per-IP budget for frequent polling.
 """
 
+import json
 import logging
 import uuid
 from datetime import UTC
@@ -24,7 +23,11 @@ from sqlalchemy.orm import Session
 
 from api.build_info import BUILD_HASH
 from api.cache import cache_get, cache_set
+from api.cardgame.constants import RARITY_NAMES
+from api.routes.news import youtube_urls
+from api.routes.sources import DEFAULT_SOURCE_COLORS
 from api.schemas.public_v1 import (
+    PUBLIC_API_VERSION,
     ActivityItem,
     ActivityResponse,
     ArticleDetail,
@@ -63,30 +66,40 @@ from api.schemas.public_v1 import (
     StatusResponse,
 )
 from api.services.description_provenance import description_disclosure
-from api.services.lyra_tools import _escape_ilike
+from api.services.lyra_tools import _escape_ilike, load_seshat_polities
+from api.services.radar_feed import (
+    LOCATION_HOLD,
+    PUBLIC_RADAR,
+    approved_field,
+    current_revision,
+    public_position,
+)
 from api.services.rate_limiter import RateLimiter, get_client_ip
+from api.services.site_periods import PERIOD_LABEL_SQL
+from api.services.theo_blocks import PUBLISHED_HERO_SQL
 from pipeline.database import get_db
 from pipeline.lyra.quality_gate import CLAIM_CHECKED_BADGE
-from pipeline.research_html_renderer import PAPER_EXTRAS_COLUMNS, PaperExtras, paper_extras
+from pipeline.research_html_renderer import (
+    PAPER_EXTRAS_COLUMNS,
+    PUBLIC_PAPER_WHERE,
+    PaperExtras,
+    paper_extras,
+)
 from pipeline.utils.public_sites import RETIRED, is_retired, not_retired
 from pipeline.utils.slugs import BASE_URL
 
 logger = logging.getLogger(__name__)
 
-_limiter = RateLimiter(max_requests=10, window_seconds=60, namespace="public_v1")
-
-RATE_LIMIT = 10
+_MINUTE = 60
+_GRAPH_NODE_LIMIT = 15_000
+_limiter = RateLimiter(max_requests=10, window_seconds=_MINUTE, namespace="public_v1")
 
 # Knowledge-graph read endpoints (/graph, /knowledge/activity, /knowledge/claims)
-# are polled by the Knowledge page (60s activity poll, a claims fetch per focus
-# click) — the general 10/min public-API budget would throttle normal browsing.
-# Dedicated namespace so this budget can never borrow from (or starve) the rest
-# of the public API's 10/min limiter.
+# are polled by the Knowledge page. Separate namespaces keep that traffic from
+# exhausting the budget for other public requests.
 _knowledge_limiter = RateLimiter(
-    max_requests=60, window_seconds=60, namespace="public_v1_knowledge"
+    max_requests=60, window_seconds=_MINUTE, namespace="public_v1_knowledge"
 )
-
-KNOWLEDGE_RATE_LIMIT = 60
 
 # Research papers are open access: reuse freely, attribution is the only
 # requirement. Served as machine-readable fields on every paper response.
@@ -111,13 +124,13 @@ NOVEL_BRIEFING_IDS = frozenset(
 
 # Shared row→dict mapping for research papers, used by the public JSON API
 # and the SEO HTML pages (api/routes/research_html.py).
-PAPER_SUMMARY_COLUMNS = """
+PAPER_SUMMARY_COLUMNS = f"""
     r.id::text AS id, r.slug, r.question, r.published_by, r.published_at, r.sites_found,
     r.result_json::jsonb->>'title' AS title,
     r.result_json::jsonb->>'card_description' AS card_description,
     r.result_json::jsonb->'quality_score'->>'badge' AS badge,
     r.result_json::jsonb->'quality_score'->'meta'->>'word_count' AS word_count,
-    r.result_json::jsonb->'hero_image'->>'src' AS hero_src
+    {PUBLISHED_HERO_SQL}->>'src' AS hero_src
 """
 
 
@@ -202,7 +215,7 @@ _SHOWN_GRAPH_NODE = (
 )
 
 
-def _make_rate_limit_dependency(limiter: RateLimiter, limit: int):
+def _make_rate_limit_dependency(limiter: RateLimiter):
     """Build a FastAPI dependency that enforces `limiter`'s budget and sets
     the standard X-RateLimit-* headers. Shared by the general public-API
     limiter and the knowledge-graph read endpoints' limiter — same logic,
@@ -210,6 +223,7 @@ def _make_rate_limit_dependency(limiter: RateLimiter, limit: int):
 
     def dependency(request: Request, response: Response):
         ip = get_client_ip(request)
+        limit = limiter.max_requests
         allowed, remaining, reset_seconds = limiter.check_with_info(ip)
 
         response.headers["X-RateLimit-Limit"] = str(limit)
@@ -231,63 +245,26 @@ def _make_rate_limit_dependency(limiter: RateLimiter, limit: int):
     return dependency
 
 
-rate_limit_dependency = _make_rate_limit_dependency(_limiter, RATE_LIMIT)
-knowledge_rate_limit_dependency = _make_rate_limit_dependency(
-    _knowledge_limiter, KNOWLEDGE_RATE_LIMIT
-)
+rate_limit_dependency = _make_rate_limit_dependency(_limiter)
+knowledge_rate_limit_dependency = _make_rate_limit_dependency(_knowledge_limiter)
 
 
-# Default source colors (same as internal sources router)
-_SOURCE_COLORS = {
-    "ancient_nerds": "#FFD700",
-    "lyra": "#8b5cf6",
-    "ancient_nerds_community": "#22c55e",
-    "pleiades": "#e74c3c",
-    "dare": "#6c5ce7",
-    "topostext": "#00bcd4",
-    "unesco": "#ffd700",
-    "wikidata": "#9966ff",
-    "osm_historic": "#ff9800",
-    "historic_england": "#c0392b",
-    "ireland_nms": "#ff6699",
-    "arachne": "#8e44ad",
-    "rock_art": "#e67e22",
-    "inscriptions_edh": "#5dade2",
-    "coins_nomisma": "#d4af37",
-    "shipwrecks_oxrep": "#0066ff",
-    "volcanic_holvol": "#ff0000",
-    "eamena": "#d35400",
-    "open_context": "#2980b9",
-    "default": "#ff00ff",
-}
-
-
-# ---------------------------------------------------------------------------
-# Seshat polities (loaded once, served from memory)
-# ---------------------------------------------------------------------------
-
-
-def _load_polities() -> dict[str, dict]:
-    """Load Seshat polities JSON and return {polity_id: polity_data} dict."""
-    from pathlib import Path
-
-    candidates = [
-        Path("ancient-nerds-map/src/data/seshat/polities.json"),
-        Path("/app/ancient-nerds-map/src/data/seshat/polities.json"),
-    ]
-    for path in candidates:
-        if path.exists():
-            import json
-
-            data = json.loads(path.read_text(encoding="utf-8"))
-            polities = data.get("polities", {})
-            logger.info(f"Public API: loaded {len(polities)} Seshat polities from {path}")
-            return polities
-    logger.warning("Public API: polities.json not found — empire endpoints will return empty")
-    return {}
-
-
-_POLITIES: dict[str, dict] = _load_polities()
+# Project the approved fields before filtering. The count, search and page must
+# all see the same public candidates, including a reviewer's explicit removals.
+_RADAR_ROWS = f"""
+    FROM (
+        SELECT uc.id::text, {approved_field("name")},
+               COALESCE(approved.name, uc.corrected_name) AS corrected_name,
+               {approved_field("country")}, {approved_field("site_type")},
+               {approved_field("period_name")}, {approved_field("lat")},
+               {approved_field("lon")}, {approved_field("description")},
+               uc.enrichment_status, uc.mention_count, uc.score, uc.wikipedia_url,
+               {approved_field("thumbnail_url")}, {LOCATION_HOLD} AS location_hold
+        FROM user_contributions uc
+        LEFT JOIN radar_visible_sites approved ON approved.id=uc.promoted_site_id
+        WHERE {PUBLIC_RADAR}
+    ) visible
+"""
 
 
 def _activity_items(rows) -> list[dict]:
@@ -334,9 +311,9 @@ def create_public_api() -> FastAPI:
         description=(
             "Access more than 1.7 million archaeological site records worldwide, about "
             "4,900 of them curated by hand.\n\n"
-            "Standard endpoints are rate-limited to **10 requests per minute** per IP "
+            f"Standard endpoints are rate-limited to **{_limiter.max_requests} requests per minute** per IP "
             "address. The Knowledge-Graph read endpoints (`/graph`, "
-            "`/knowledge/activity`, `/knowledge/claims`) get a higher **60 requests "
+            f"`/knowledge/activity`, `/knowledge/claims`) get a higher **{_knowledge_limiter.max_requests} requests "
             "per minute** budget, matched to how often the Knowledge page polls "
             "them.\n\n"
             "Data is sourced from Pleiades, DARE, UNESCO, OpenStreetMap, Wikidata, "
@@ -363,7 +340,7 @@ def create_public_api() -> FastAPI:
             "name": "CC BY 4.0 for Ancient Nerds content; source licences for third-party records",
             "url": "https://ancientnerds.com/terms.html",
         },
-        version="1.2.0",
+        version=PUBLIC_API_VERSION,
         docs_url="/docs",
         redoc_url="/redoc",
     )
@@ -411,7 +388,7 @@ def create_public_api() -> FastAPI:
 
         response = StatusResponse(
             status="ok",
-            version="1.2.0",
+            version=PUBLIC_API_VERSION,
             commit=BUILD_HASH,
             total_sites=total,
             source_count=source_count,
@@ -461,16 +438,9 @@ def create_public_api() -> FastAPI:
         ),
         limit: int = Query(10000, ge=1, le=50000, description="Max features returned"),
     ):
-        parts = [
-            "pubv1:geojson",
-            ",".join(sorted(source)) if source else "_",
-            country or "_",
-            str(period) if period is not None else "_",
-            type or "_",
-            bbox or "_",
-            str(limit),
-        ]
-        cache_key = ":".join(parts)
+        cache_key = "pubv1:geojson:" + json.dumps(
+            [sorted(source) if source else None, country, period, type, bbox, limit]
+        )
         cached = cache_get(cache_key)
         if cached:
             return cached
@@ -557,15 +527,15 @@ def create_public_api() -> FastAPI:
         return geojson
 
     # =========================================================================
-    # 2. GET /sites/search — Full-text site search
+    # 2. GET /sites/search — Site name search
     # =========================================================================
 
     @public_app.get(
         "/sites/search",
         summary="Search for archaeological sites",
         description=(
-            "Search sites by name. Matches are case-insensitive and ignore spaces/diacritics.\n\n"
-            "Returns up to 50 results sorted by relevance (exact matches first)."
+            "Search site names without regard to case or diacritics. Internal spaces matter.\n\n"
+            "Exact matches come first, followed by partial matches ordered by name length."
         ),
         response_model=SiteSearchResponse,
         tags=["Sites"],
@@ -586,7 +556,7 @@ def create_public_api() -> FastAPI:
         # Escape ILIKE wildcard characters in user input
         q_escaped = _escape_ilike(q_clean)
 
-        # Spaceless matching: compare with spaces/diacritics stripped
+        # Ignore diacritics for both partial matches and the exact-match ranking.
         query = text(f"""
             SELECT id::text, name, lat, lon, source_id, site_type,
                    period_start, period_name, country, source_url
@@ -733,14 +703,15 @@ def create_public_api() -> FastAPI:
             WHERE sm.enabled = true
             ORDER BY COALESCE(site_counts.count, 0) DESC
         """)
-        result = db.execute(query, {"default_color": _SOURCE_COLORS["default"]})
+        result = db.execute(query, {"default_color": DEFAULT_SOURCE_COLORS["default"]})
 
         sources = [
             SourcePublic(
                 id=row.source_id,
                 name=row.name or row.source_id.replace("_", " ").title(),
                 site_count=row.site_count,
-                color=row.color or _SOURCE_COLORS.get(row.source_id, _SOURCE_COLORS["default"]),
+                color=row.color
+                or DEFAULT_SOURCE_COLORS.get(row.source_id, DEFAULT_SOURCE_COLORS["default"]),
                 category=row.category,
                 description=row.description,
                 license=row.license,
@@ -819,18 +790,7 @@ def create_public_api() -> FastAPI:
         period_result = db.execute(
             text(f"""
             SELECT
-                CASE
-                    WHEN period_start IS NULL THEN 'Unknown'
-                    WHEN period_start < -4500 THEN '< 4500 BC'
-                    WHEN period_start < -3000 THEN '4500 - 3000 BC'
-                    WHEN period_start < -1500 THEN '3000 - 1500 BC'
-                    WHEN period_start < -500 THEN '1500 - 500 BC'
-                    WHEN period_start < 1 THEN '500 BC - 1 AD'
-                    WHEN period_start < 500 THEN '1 - 500 AD'
-                    WHEN period_start < 1000 THEN '500 - 1000 AD'
-                    WHEN period_start < 1500 THEN '1000 - 1500 AD'
-                    ELSE '1500+ AD'
-                END as period,
+                {PERIOD_LABEL_SQL} as period,
                 COUNT(*) as count
             FROM unified_sites
             WHERE source_id = :source_id AND {_SHOWN}
@@ -842,7 +802,7 @@ def create_public_api() -> FastAPI:
         periods = {period: int(count) for period, count in period_result.all()}
 
         name = source_id.replace("_", " ").title()
-        color = _SOURCE_COLORS.get(source_id, _SOURCE_COLORS["default"])
+        color = DEFAULT_SOURCE_COLORS.get(source_id, DEFAULT_SOURCE_COLORS["default"])
         if meta:
             name = meta.name or name
             color = meta.color or color
@@ -958,12 +918,7 @@ def create_public_api() -> FastAPI:
 
         items = []
         for row in result:
-            youtube_url = f"https://www.youtube.com/watch?v={row.video_id}"
-            youtube_deep_url = None
-            if row.timestamp_seconds:
-                youtube_deep_url = (
-                    f"https://www.youtube.com/watch?v={row.video_id}&t={row.timestamp_seconds}s"
-                )
+            youtube_url, youtube_deep_url = youtube_urls(row.video_id, row.timestamp_seconds)
 
             site_ref = None
             if row.site_id:
@@ -1142,14 +1097,15 @@ def create_public_api() -> FastAPI:
             WHERE sm.enabled = true
             ORDER BY COALESCE(sc.count, 0) DESC
         """),
-            {"default_color": _SOURCE_COLORS["default"]},
+            {"default_color": DEFAULT_SOURCE_COLORS["default"]},
         )
 
         sources = [
             FacetSource(
                 id=row.source_id,
                 name=row.name or row.source_id.replace("_", " ").title(),
-                color=row.color or _SOURCE_COLORS.get(row.source_id, _SOURCE_COLORS["default"]),
+                color=row.color
+                or DEFAULT_SOURCE_COLORS.get(row.source_id, DEFAULT_SOURCE_COLORS["default"]),
                 count=row.site_count,
                 description=row.description,
                 category=row.category,
@@ -1169,15 +1125,13 @@ def create_public_api() -> FastAPI:
     # 9. GET /cards — Card descriptions
     # =========================================================================
 
-    RARITY_NAMES = {1: "Common", 2: "Uncommon", 3: "Rare", 4: "Epic", 5: "Legendary"}
-
     @public_app.get(
         "/cards",
         summary="List card descriptions",
         description=(
             "Card descriptions for archaeological sites used in the card game.\n\n"
             "Each card has a short ~200 character description, stats (antiquity, fortification, "
-            "cultural influence, mystery, legacy), and a rarity tier from 1 (Common) to 5 (Legendary).\n\n"
+            "cultural influence, mystery, legacy), and a rarity tier.\n\n"
             "Filter by country, rarity tier, category group, or specific site UUID."
         ),
         response_model=CardsResponse,
@@ -1188,7 +1142,9 @@ def create_public_api() -> FastAPI:
     def list_cards(
         site_id: str | None = Query(None, description="Filter by site UUID"),
         country: str | None = Query(None, description="Filter by country name (case-insensitive)"),
-        rarity: int | None = Query(None, ge=1, le=5, description="Filter by rarity tier (1-5)"),
+        rarity: int | None = Query(
+            None, ge=min(RARITY_NAMES), le=max(RARITY_NAMES), description="Filter by rarity tier"
+        ),
         category: str | None = Query(
             None, description="Filter by category group (e.g. Settlements, Religious)"
         ),
@@ -1196,22 +1152,19 @@ def create_public_api() -> FastAPI:
         offset: int = Query(0, ge=0, description="Pagination offset"),
         db: Session = Depends(get_db),
     ):
-        parts = [
-            "pubv1:cards",
-            site_id or "_",
-            country or "_",
-            str(rarity) if rarity is not None else "_",
-            category or "_",
-            str(limit),
-            str(offset),
-        ]
-        cache_key = ":".join(parts)
+        cache_key = "pubv1:cards:" + json.dumps([site_id, country, rarity, category, limit, offset])
         cached = cache_get(cache_key)
         if cached:
             return cached
 
-        conditions = ["cs.card_description IS NOT NULL", _US_SHOWN]
-        params: dict = {"limit": limit, "offset": offset}
+        # A description may be stored before the card stats are computed. Like
+        # card_site_in_scope(), exclude these tier-zero placeholders before paging.
+        conditions = ["cs.card_description IS NOT NULL", _US_SHOWN, "cs.rarity_tier = ANY(:tiers)"]
+        params: dict = {
+            "limit": limit,
+            "offset": offset,
+            "tiers": [tier for tier in RARITY_NAMES if rarity is None or tier == rarity],
+        }
 
         if site_id:
             conditions.append("us.id::text = :site_id")
@@ -1219,9 +1172,6 @@ def create_public_api() -> FastAPI:
         if country:
             conditions.append("us.country ILIKE :country")
             params["country"] = _escape_ilike(country)
-        if rarity is not None:
-            conditions.append("cs.rarity_tier = :rarity")
-            params["rarity"] = rarity
         if category:
             conditions.append("cs.category_group = :category")
             params["category"] = category
@@ -1261,7 +1211,7 @@ def create_public_api() -> FastAPI:
                 period_name=row.period_name,
                 category_group=row.category_group,
                 rarity_tier=row.rarity_tier,
-                rarity_name=RARITY_NAMES.get(row.rarity_tier, "Common"),
+                rarity_name=RARITY_NAMES[row.rarity_tier],
                 total_power=row.total_power,
                 antiquity=row.antiquity,
                 fortification=row.fortification,
@@ -1281,13 +1231,14 @@ def create_public_api() -> FastAPI:
     # =========================================================================
 
     def _polity_to_empire(pid: str, p: dict) -> EmpireOut:
+        peak = p.get("peakTerritory")
         return EmpireOut(
             polity_id=pid,
             name=p.get("name", pid),
             start_year=p.get("startYear"),
             end_year=p.get("endYear"),
             capital=p.get("capital"),
-            territory=p.get("peakTerritory") or p.get("territory"),
+            territory=peak if peak is not None else p.get("territory"),
         )
 
     @public_app.get(
@@ -1295,7 +1246,7 @@ def create_public_api() -> FastAPI:
         summary="List historical empires",
         description=(
             "List all Seshat historical polities (empires, kingdoms, city-states).\n\n"
-            "Data sourced from the Seshat Global History Databank (~400 polities)."
+            "Data sourced from the Seshat Global History Databank."
         ),
         response_model=EmpireListOut,
         tags=["Empires"],
@@ -1311,9 +1262,10 @@ def create_public_api() -> FastAPI:
         if cached:
             return cached
 
-        all_ids = list(_POLITIES.keys())
+        polities = load_seshat_polities()
+        all_ids = list(polities)
         page = all_ids[offset : offset + limit]
-        empires = [_polity_to_empire(pid, _POLITIES[pid]) for pid in page]
+        empires = [_polity_to_empire(pid, polities[pid]) for pid in page]
 
         response = EmpireListOut(empires=empires, total=len(all_ids))
         cache_set(cache_key, response.model_dump(), ttl=3600)
@@ -1343,15 +1295,16 @@ def create_public_api() -> FastAPI:
             return cached
 
         matches = []
-        for pid, p in _POLITIES.items():
+        for pid, p in load_seshat_polities().items():
             name = p.get("name", "").lower()
             alt_names = [a.lower() for a in p.get("alternateNames", [])]
             if q_lower in name or q_lower in pid.lower() or any(q_lower in a for a in alt_names):
-                matches.append(_polity_to_empire(pid, p))
-                if len(matches) >= limit:
-                    break
+                matches.append((pid, p))
 
-        response = EmpireListOut(empires=matches, total=len(matches))
+        response = EmpireListOut(
+            empires=[_polity_to_empire(pid, p) for pid, p in matches[:limit]],
+            total=len(matches),
+        )
         cache_set(cache_key, response.model_dump(), ttl=3600)
         return response
 
@@ -1377,7 +1330,7 @@ def create_public_api() -> FastAPI:
         if cached:
             return cached
 
-        p = _POLITIES.get(polity_id)
+        p = load_seshat_polities().get(polity_id)
         if not p:
             raise HTTPException(status_code=404, detail="Polity not found")
 
@@ -1394,7 +1347,8 @@ def create_public_api() -> FastAPI:
         summary="List Lyra's discoveries",
         description=(
             "Sites auto-discovered by Lyra from YouTube archaeology channels.\n\n"
-            "Filter by keyword (`q`), country, or status (`enriched`, `promoted`, `pending`)."
+            "Filter by keyword (`q`), country, or status (`enriched`, `promoted`). "
+            "Pending discoveries have no public entry."
         ),
         response_model=RadarResponse,
         tags=["Radar"],
@@ -1405,74 +1359,67 @@ def create_public_api() -> FastAPI:
         q: str | None = Query(None, min_length=2, max_length=200, description="Search by name"),
         country: str | None = Query(None, description="Filter by country (case-insensitive)"),
         status: str | None = Query(
-            None, description="Filter by status: enriched, promoted, pending"
+            None, description="Filter by status: enriched or promoted. Pending returns no results."
         ),
         page: int = Query(1, ge=1, description="Page number"),
         page_size: int = Query(20, ge=1, le=50, description="Items per page"),
         db: Session = Depends(get_db),
     ):
-        cache_key = f"pubv1:radar:{q or '_'}:{country or '_'}:{status or '_'}:{page}:{page_size}"
+        cache_key = f"pubv1:radar:{current_revision(db)}:" + json.dumps(
+            [q, country, status, page, page_size]
+        )
         cached = cache_get(cache_key)
         if cached:
             return cached
 
-        conditions = ["uc.source = 'lyra'"]
+        conditions = []
         params: dict = {"limit": page_size, "offset": (page - 1) * page_size}
 
-        visible = ("enriched", "promoted", "pending")
-        if status and status in visible:
-            conditions.append("uc.enrichment_status = :status")
+        if status in ("enriched", "promoted", "pending"):
+            conditions.append("enrichment_status = :status")
             params["status"] = status
-        else:
-            conditions.append("uc.enrichment_status IN ('enriched', 'promoted', 'pending')")
 
         if q:
             q_escaped = _escape_ilike(q.strip())
-            conditions.append("(uc.name ILIKE :q OR uc.corrected_name ILIKE :q)")
+            conditions.append("(name ILIKE :q OR corrected_name ILIKE :q)")
             params["q"] = f"%{q_escaped}%"
         if country:
             c_escaped = _escape_ilike(country.strip())
-            conditions.append("uc.country ILIKE :country")
+            conditions.append("country ILIKE :country")
             params["country"] = f"%{c_escaped}%"
 
-        where_clause = " AND ".join(conditions)
+        rows = _RADAR_ROWS
+        if conditions:
+            rows += " WHERE " + " AND ".join(conditions)
 
-        total = db.execute(
-            # nosemgrep: semgrep.api-sql-fstring-interpolation -- where_clause is built from hardcoded fragments only; user input is bound via :params
-            text(f"SELECT COUNT(*) FROM user_contributions uc WHERE {where_clause}"),
-            params,
-        ).scalar_one()
-
-        query = text(f"""
-            SELECT uc.id::text, uc.name, uc.corrected_name, uc.country, uc.site_type,
-                   uc.period_name, uc.lat, uc.lon, uc.description,
-                   uc.enrichment_status, uc.mention_count, uc.score,
-                   uc.wikipedia_url, uc.thumbnail_url
-            FROM user_contributions uc
-            WHERE {where_clause}
-            ORDER BY uc.mention_count DESC, uc.score DESC NULLS LAST
-            LIMIT :limit OFFSET :offset
-        """)
+        total = db.execute(text("SELECT COUNT(*) " + rows), params).scalar_one()
+        query = text(
+            "SELECT * "
+            + rows
+            + " ORDER BY mention_count DESC, score DESC NULLS LAST, id LIMIT :limit OFFSET :offset"
+        )
         result = db.execute(query, params)
 
-        items = [
-            RadarItemOut(
-                id=row.id,
-                name=row.corrected_name or row.name,
-                country=row.country,
-                site_type=row.site_type,
-                period_name=row.period_name,
-                latitude=row.lat,
-                longitude=row.lon,
-                description=(row.description or "")[:200] or None,
-                status=row.enrichment_status,
-                mention_count=row.mention_count or 0,
-                score=row.score,
-                wikipedia_url=row.wikipedia_url,
-                thumbnail_url=row.thumbnail_url,
+        items = []
+        for row in result:
+            lat, lon, _ = public_position(row._mapping)
+            items.append(
+                RadarItemOut(
+                    id=row.id,
+                    name=row.corrected_name or row.name,
+                    country=row.country,
+                    site_type=row.site_type,
+                    period_name=row.period_name,
+                    latitude=lat,
+                    longitude=lon,
+                    description=(row.description or "")[:200] or None,
+                    status=row.enrichment_status,
+                    mention_count=row.mention_count,
+                    score=row.score,
+                    wikipedia_url=row.wikipedia_url,
+                    thumbnail_url=row.thumbnail_url,
+                )
             )
-            for row in result
-        ]
 
         response = RadarResponse(items=items, total=total)
         cache_set(cache_key, response.model_dump(), ttl=300)
@@ -1684,7 +1631,7 @@ def create_public_api() -> FastAPI:
             return cached
 
         offset = (page - 1) * page_size
-        where_parts = ["r.is_public = TRUE AND r.status = 'completed'"]
+        where_parts = [PUBLIC_PAPER_WHERE]
         params: dict = {"limit": page_size, "offset": offset}
 
         if q:
@@ -1769,7 +1716,7 @@ def create_public_api() -> FastAPI:
                        r.result_json::jsonb->>'report' AS report,
                        {PAPER_EXTRAS_COLUMNS}
                 FROM research_requests r
-                WHERE r.slug = :slug AND r.is_public = TRUE AND r.status = 'completed'
+                WHERE r.slug = :slug AND {PUBLIC_PAPER_WHERE}
             """),
             {"slug": slug},
         ).fetchone()
@@ -1828,6 +1775,7 @@ def create_public_api() -> FastAPI:
                    width, height
             FROM wiki_images
             WHERE site_id = CAST(:site_id AS uuid)
+              AND is_excluded IS NOT TRUE
               AND NOT EXISTS (
                   SELECT 1 FROM unified_sites us
                   WHERE us.id = wiki_images.site_id AND {_US_RETIRED}
@@ -1870,7 +1818,7 @@ def create_public_api() -> FastAPI:
             "questions the researcher will pick up next.\n\n"
             f"**License: {RESEARCH_LICENSE}** — attribution to **Ancient Nerds** "
             "(https://ancientnerds.com) is the only requirement.\n\n"
-            "Capped at the 15000 highest-value nodes (by signal + connectivity); "
+            f"Returns up to {_GRAPH_NODE_LIMIT} nodes ranked by signal and connectivity. "
             "`total_nodes` reports the uncapped count. Filter node classes with "
             "`kinds` (comma list, e.g. `kinds=site,paper,topic`)."
         ),
@@ -1887,7 +1835,7 @@ def create_public_api() -> FastAPI:
         db: Session = Depends(get_db),
     ):
         kind_list = sorted({k.strip() for k in kinds.split(",") if k.strip()}) if kinds else []
-        cache_key = f"pubv1:graph:{','.join(kind_list) or '_'}"
+        cache_key = "pubv1:graph:" + json.dumps(kind_list)
         cached = cache_get(cache_key)
         if cached:
             return cached
@@ -1911,7 +1859,7 @@ def create_public_api() -> FastAPI:
                              AND {_US_SHOWN}
                        ) END AS order_hint,
                        n.site_id::text AS site_id,
-                       CASE WHEN n.kind = 'paper' AND rr.is_public THEN rr.slug END AS paper_slug,
+                       CASE WHEN n.kind = 'paper' AND {PUBLIC_PAPER_WHERE} THEN r.slug END AS paper_slug,
                        n.question, n.outcome
                 FROM research_nodes n
                 LEFT JOIN (
@@ -1922,10 +1870,10 @@ def create_public_api() -> FastAPI:
                     ) both_ends
                     GROUP BY node_id
                 ) deg ON deg.node_id = n.id
-                LEFT JOIN research_requests rr ON rr.id = n.paper_id
+                LEFT JOIN research_requests r ON r.id = n.paper_id
                 WHERE {_SHOWN_GRAPH_NODE} {kind_clause}
                 ORDER BY (n.source_signal + COALESCE(deg.cnt, 0)) DESC
-                LIMIT 15000
+                LIMIT {_GRAPH_NODE_LIMIT}
             """),
             {"kinds": kind_list} if kind_list else {},
         ).fetchall()

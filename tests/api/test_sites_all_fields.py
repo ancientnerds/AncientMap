@@ -37,7 +37,8 @@ from tests.fake_sql import RecordingSession
 
 URL = "/api/sites/all?limit=100000&source=ancient_nerds"
 GLOBE_KEYS = ("id", "n", "la", "lo", "s", "t", "p", "pn", "c")
-KEY_BASE = "sites:all:ancient_nerds:all:all:0:100000:pin=none"
+UNORDERED_KEY = "sites:all:ancient_nerds:all:all:0:100000:pin=none"
+KEY_BASE = f"{UNORDERED_KEY}:order=id"
 GZIP = {"Accept-Encoding": "gzip"}
 IDENTITY = {"Accept-Encoding": "identity"}
 
@@ -345,6 +346,15 @@ def test_gzip_is_applied_exactly_once_and_varies_on_accept_encoding(redis_store,
 # --------------------------------------------------------------------------------------
 # the shared bytes cache
 # --------------------------------------------------------------------------------------
+
+
+def test_ordered_pages_never_reuse_a_cached_unordered_page(redis_store):
+    db = _db()
+    redis_store.store[f"{UNORDERED_KEY}:f=all"] = gzip.compress(b'{"sites":[]}')
+    with _client(db) as client:
+        assert client.get(URL, headers=IDENTITY).json() == EXPECTED_ALL
+    sql = next(s for s in db.statements() if "FROM unified_sites us" in s)
+    assert "ORDER BY us.id OFFSET :skip LIMIT :limit" in " ".join(sql.split())
 
 
 def test_one_request_fills_both_variants_from_one_database_read(redis_store):

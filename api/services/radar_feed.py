@@ -11,6 +11,21 @@ from pipeline.lyra.config import VALID_SPECULATIVE_TAGS
 from pipeline.lyra.radar_policy import location_conflict, site_name, valid_pair
 from pipeline.normalizers.dates import viking_subjects
 
+# Even after approval this table holds the contributor's original text. Only
+# the published community site contains the founder's corrections.
+PUBLIC_RADAR = """uc.source = 'lyra' AND uc.enrichment_status IN ('enriched', 'promoted')
+AND uc.status IS DISTINCT FROM 'rejected'
+AND NOT EXISTS (SELECT FROM site_proposals denied WHERE denied.contribution_id=uc.id AND denied.status='rejected')
+AND (uc.enrichment_status='enriched' OR EXISTS (
+    SELECT FROM radar_visible_sites s WHERE s.id=uc.promoted_site_id
+))"""
+LOCATION_HOLD = "EXISTS (SELECT FROM radar_location_holds h WHERE h.contribution_id=uc.id AND h.resolved_at IS NULL)"
+
+
+def approved_field(name: str) -> str:
+    """Public contribution fields come from the approved row, including its nulls."""
+    return f"CASE WHEN approved.id IS NULL THEN uc.{name} ELSE approved.{name} END AS {name}"
+
 
 def current_revision(db: Session) -> str:
     return str(db.execute(text("SELECT revision FROM radar_revision")).scalar_one())

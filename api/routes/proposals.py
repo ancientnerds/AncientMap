@@ -38,9 +38,9 @@ from api.routes.radar import (
 )
 from api.services.jwt_auth import require_founder
 from api.services.radar_feed import PROPOSAL_VERSION, lock_review, position_guard, require_no_hold
+from api.services.site_promotion import insert_alias as _insert_alias
 from api.services.site_promotion import insert_promoted_site
 from pipeline.database import DiscordUser, SiteProposal, get_db
-from pipeline.lyra.site_key import site_key_sql
 from pipeline.normalizers.dates import VIKING_SUBJECT_QIDS, viking_subjects
 from pipeline.utils.text import categorize_period
 
@@ -199,8 +199,12 @@ def get_proposal(
     return _row_to_item(db, _load(db, proposal_id))
 
 
+def _proposal_uuid(proposal_id: str):
+    return _require_uuid(proposal_id, 404, "Proposal not found")
+
+
 def _load(db: Session, proposal_id: str, *, lock=False):
-    _require_uuid(proposal_id, 404, "Proposal not found")
+    _proposal_uuid(proposal_id)
     query = _REVIEW.where(_P.c.id == proposal_id)
     if lock:
         lock_review(db)
@@ -250,20 +254,6 @@ def _mirror_contribution(db: Session, row, *, enrichment_status: str, site_id=No
                     promoted_site_id = COALESCE(:site_id, promoted_site_id)
                 WHERE id = :cid"""),
         {"st": enrichment_status, "site_id": site_id, "cid": row.contribution_id},
-    )
-
-
-def _insert_alias(db: Session, site_id, name: str) -> None:
-    db.execute(
-        text(f"""
-        INSERT INTO unified_site_names (site_id, name, name_normalized, name_type)
-        SELECT :site_id, :name, {site_key_sql(":name")}, 'alias'
-        WHERE NOT EXISTS (
-            SELECT 1 FROM unified_site_names
-            WHERE site_id = :site_id AND name_normalized = {site_key_sql(":name")}
-        )
-        """),
-        {"site_id": site_id, "name": name},
     )
 
 
@@ -392,7 +382,7 @@ def same_as(
     aliases become aliases here, and it is closed as merged. The pipeline
     never writes aliases; only this decision does.
     """
-    if proposal_id == other_id:
+    if _proposal_uuid(proposal_id) == _proposal_uuid(other_id):
         raise HTTPException(status_code=422, detail="A proposal cannot be merged into itself")
     row = _load(db, proposal_id, lock=True)
     other = _load(db, other_id, lock=True)

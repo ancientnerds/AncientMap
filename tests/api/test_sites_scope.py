@@ -247,7 +247,8 @@ def test_delete_of_another_source_snapshots_before_it_deletes():
         {
             "SELECT id, name, source_id": [
                 SimpleNamespace(id=SITE_ID, name="Tell X", source_id="wikidata")
-            ]
+            ],
+            "DELETE FROM unified_sites": [(SITE_ID,)],
         }
     )
     calls: list[str] = []
@@ -292,7 +293,9 @@ def test_delete_without_a_snapshot_deletes_nothing():
 def test_restore_all_uploads_restores_scope_only_from_a_snapshot_that_recorded_it():
     """A pre-0020 snapshot has no scope key; restoring NULL from it would un-retire a
     site with no journal row. Such rows keep their current scope."""
-    db = RecordingSession({"COUNT(DISTINCT sr.site_id)": [(3,)]})
+    db = RecordingSession(
+        {"COUNT(DISTINCT sr.site_id)": [(3,)], "UPDATE unified_sites us SET": [(1,), (2,), (3,)]}
+    )
     with patch.object(sr, "cache_delete_pattern", lambda p: 0):
         sr.restore_all_upload_snapshots(_user=SimpleNamespace(username="f"), db=db)
     update = " ".join(db.statement_with("UPDATE unified_sites us SET").split())

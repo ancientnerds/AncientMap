@@ -9,9 +9,11 @@ Also creates file-based snapshots for the audit page version history.
 
 import logging
 import uuid
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.orm import Session
 
 from api.cache import cache_delete_pattern
@@ -55,6 +57,13 @@ _SNAPSHOT_COLUMNS = [
 ]
 
 
+class SnapshotIntegrityError(ValueError):
+    """The snapshot does not contain the rows it claims to cover."""
+
+
+_INCOMPLETE_SNAPSHOT = "Snapshot is incomplete"
+
+
 def create_snapshot(
     db: Session,
     site_ids: list[str],
@@ -63,7 +72,10 @@ def create_snapshot(
     snapshot_type: str,
     source_id: str | None = None,
 ) -> str | None:
-    """Capture current state of given sites. Returns snapshot_id or None if no rows.
+    """Capture the requested rows before a change. Every edit/upload target must exist.
+
+    An undo records only rows still present. A delete checks for a missing site
+    in the caller. Return None if neither has any rows to capture.
 
     Uses INSERT...SELECT with jsonb_build_object so the JSONB is assembled
     server-side in one round-trip. ~0.2s for 5k rows vs ~210s for the prior
@@ -77,6 +89,8 @@ def create_snapshot(
         text("SELECT COUNT(*) FROM unified_sites WHERE id::text = ANY(:ids)"),
         {"ids": site_ids},
     ).scalar()
+    if snapshot_type in {"manual", "upload", "edit"} and row_count != len(set(site_ids)):
+        raise SnapshotIntegrityError(_INCOMPLETE_SNAPSHOT)
     if not row_count:
         return None
 
@@ -101,7 +115,7 @@ def create_snapshot(
     # Bulk-insert snapshot rows with JSONB built server-side — one round-trip,
     # vs the prior executemany that clocked ~210s for 5k rows and timed out
     # behind nginx.
-    db.execute(
+    captured = db.execute(
         text("""
             INSERT INTO snapshot_rows (snapshot_id, site_id, old_data)
             SELECT CAST(:snapshot_id AS uuid), id, jsonb_build_object(
@@ -134,6 +148,8 @@ def create_snapshot(
         """),
         {"snapshot_id": snapshot_id, "ids": site_ids},
     )
+    if affected_rows(captured) != row_count:
+        raise SnapshotIntegrityError(_INCOMPLETE_SNAPSHOT)
 
     logger.info(f"Created snapshot {snapshot_id}: {row_count} rows ({description})")
     return snapshot_id
@@ -147,7 +163,7 @@ def create_manual_snapshot(
 ) -> dict:
     """Create a manual snapshot of all sites in the given source.
 
-    Returns {snapshot_id, row_count} or raises if no sites found.
+    Returns {snapshot_id, row_count}. An empty source has no snapshot.
     """
     # Get all site IDs for this source
     rows = db.execute(
@@ -218,60 +234,63 @@ def create_unified_snapshot(
     }
 
 
+_RESTORE_IDENTITIES = (
+    "site_id::text AS site_id, old_data->>'id' AS saved_id, old_data->>'source_id' AS saved_source"
+)
+
+
+def _full_restore_sources(header: Row[Any], rows: Sequence[Row[Any]]) -> tuple[str, ...]:
+    """Only a complete manual snapshot may remove later additions from its source(s)."""
+    if header.snapshot_type != "manual":
+        return ()
+    sources = CURATED_SOURCES if header.source_id is None else (header.source_id,)
+    if (
+        len(rows) != header.row_count
+        or len({r.site_id for r in rows}) != len(rows)
+        or any(r.site_id != r.saved_id or r.saved_source not in sources for r in rows)
+    ):
+        raise SnapshotIntegrityError(_INCOMPLETE_SNAPSHOT)
+    return sources
+
+
 def restore_snapshot(db: Session, snapshot_id: str, restored_by: str = "system") -> dict:
     """Restore a snapshot to become the current source state.
 
     UPSERTs every row from the snapshot back into unified_sites — so rows that
     were later deleted come back, and rows that were edited revert to snapshot
-    values. For full-source snapshots (snapshot_type='manual') or sweeping
-    bulk restores (snapshot_type='undo'), also deletes rows in the same source
+    values. For full-source snapshots (snapshot_type='manual'), also deletes rows in the same source
     that weren't in the snapshot, so post-snapshot inserts are removed.
 
-    The restore itself is undoable: snapshots the current state first (covering
-    both the rows being replaced AND the rows being deleted).
+    Except when restoring an undo, it captures current rows first (covering
+    both the rows being replaced and the rows being deleted). A re-created
+    row had no pre-restore record and will remain after an undo.
     Returns {restored, deleted, undo_snapshot_id}.
     """
     orig_snap = db.execute(
         text("""
-            SELECT source_id, snapshot_type FROM db_snapshots WHERE id::text = :sid
+            SELECT source_id, snapshot_type, row_count FROM db_snapshots WHERE id::text = :sid
         """),
         {"sid": snapshot_id},
     ).fetchone()
     if orig_snap is None:
         return {"restored": 0, "deleted": 0, "undo_snapshot_id": None}
 
-    snap_site_ids = [
-        r.site_id
-        for r in db.execute(
-            text(
-                "SELECT site_id::text AS site_id FROM snapshot_rows WHERE snapshot_id::text = :sid"
-            ),
-            {"sid": snapshot_id},
-        ).fetchall()
-    ]
+    rows = db.execute(
+        text(
+            "SELECT " + _RESTORE_IDENTITIES + " FROM snapshot_rows WHERE snapshot_id::text = :sid"
+        ),
+        {"sid": snapshot_id},
+    ).fetchall()
+    restore_sources = _full_restore_sources(orig_snap, rows)
+    snap_site_ids = [r.site_id for r in rows]
     if not snap_site_ids:
         return {"restored": 0, "deleted": 0, "undo_snapshot_id": None}
-
-    orig_source = orig_snap.source_id
-    orig_type = orig_snap.snapshot_type
-    # Full-source semantics: delete rows in source(s) that aren't in the
-    # snapshot. Only safe for snapshots that captured the entire source
-    # ('manual' type). A NULL source_id on a manual snapshot means the
-    # snapshot is unified across every curated source. Partial 'upload' /
-    # 'edit' snapshots only hold a subset, so applying the delete to them
-    # would wipe every untouched site in the source.
-    full_source_restore = orig_type == "manual"
-    restore_sources: tuple[str, ...] | None
-    if full_source_restore:
-        restore_sources = (orig_source,) if orig_source else CURATED_SOURCES
-    else:
-        restore_sources = None
 
     # Capture current state BEFORE restoring so the restore itself is undoable.
     # Skip if restoring an undo — prevents undo-of-undo chains.
     undo_id = None
-    if orig_type != "undo":
-        undo_ids = list(snap_site_ids)
+    remove_ids: list[str] = []
+    if orig_snap.snapshot_type != "undo":
         if restore_sources:
             # Also capture rows currently in source(s) but not in snapshot —
             # they'll be deleted by this restore, so undo needs to re-insert
@@ -281,17 +300,18 @@ def restore_snapshot(db: Session, snapshot_id: str, restored_by: str = "system")
                     SELECT id::text AS id FROM unified_sites
                     WHERE source_id = ANY(:sources)
                       AND NOT (id::text = ANY(:existing))
+                    FOR UPDATE
                 """),
                 {"sources": list(restore_sources), "existing": snap_site_ids},
             ).fetchall()
-            undo_ids.extend(r.id for r in extras)
+            remove_ids = [r.id for r in extras]
         undo_id = create_snapshot(
             db,
-            site_ids=undo_ids,
+            site_ids=snap_site_ids + remove_ids,
             created_by=restored_by,
             description="Before restore of snapshot (undo)",
             snapshot_type="undo",
-            source_id=orig_source,
+            source_id=orig_snap.source_id,
         )
 
     # UPSERT every row from the snapshot — INSERT re-creates rows that were
@@ -327,7 +347,9 @@ def restore_snapshot(db: Session, snapshot_id: str, restored_by: str = "system")
                 old_data->>'thumbnail_url',
                 old_data->>'source_url',
                 COALESCE(old_data->>'edited_by', 'initial'),
-                old_data->'raw_data',
+                -- jsonb_build_object wraps missing raw_data as JSON null.
+                -- Restore SQL NULL so later object merges stay objects.
+                NULLIF(old_data->'raw_data', 'null'::jsonb),
                 NULLIF(old_data->>'parent_site_id', '')::uuid,
                 old_data->>'spoken_name',
                 COALESCE((old_data->>'created_at')::timestamp, NOW()),
@@ -372,14 +394,15 @@ def restore_snapshot(db: Session, snapshot_id: str, restored_by: str = "system")
     db.execute(_RESTORE_SCOPE_SQL, {"sid": snapshot_id})
 
     deleted = 0
-    if restore_sources:
+    if remove_ids:
+        # A concurrent insert after the undo capture has no backup in that snapshot.
         result = db.execute(
             text("""
                 DELETE FROM unified_sites
                 WHERE source_id = ANY(:sources)
-                  AND NOT (id::text = ANY(:keep))
+                  AND id::text = ANY(:remove)
             """),
-            {"sources": list(restore_sources), "keep": snap_site_ids},
+            {"sources": list(restore_sources), "remove": remove_ids},
         )
         deleted = affected_rows(result)
 
@@ -408,8 +431,11 @@ _RESTORE_SCOPE_SQL = text("""
 
 _DIFF_FIELDS = [
     "name",
+    "lat",
+    "lon",
     "site_type",
     "period_start",
+    "period_end",
     "period_name",
     "country",
     "description",
@@ -417,11 +443,13 @@ _DIFF_FIELDS = [
     "thumbnail_url",
     # A restore can un-retire a site; the preview has to say so.
     "scope_status",
+    "scope_reason",
 ]
+_DIFF_COLUMNS = ", ".join(_DIFF_FIELDS)
 
 
-def _compared_fields(*states: dict) -> list[str]:
-    """The _DIFF_FIELDS these recorded states can be compared on.
+def _field_changes(before: dict, after: dict, before_key: str, after_key: str) -> list[dict]:
+    """Compare the recorded fields once for both the preview and the edit history.
 
     scope_status only when every state recorded it. A snapshot row taken before migration
     0020 has no scope key: it says nothing about the scope, and the restore leaves the
@@ -429,18 +457,28 @@ def _compared_fields(*states: dict) -> list[str]:
     missing key as NULL would make the preview announce an un-retirement the restore never
     performs, and the edit history credit a later retirement to an unrelated edit.
     """
-    return [
-        field
-        for field in _DIFF_FIELDS
-        if field != "scope_status" or all("scope_status" in state for state in states)
-    ]
+    changes = []
+    has_scope = "scope_status" in before and "scope_status" in after
+    for field in _DIFF_FIELDS:
+        if field in ("scope_status", "scope_reason") and not has_scope:
+            continue
+        old, new = before.get(field), after.get(field)
+        # A JSON integer and a database float can name the same coordinate.
+        if old == new:
+            continue
+        old_text = str(old) if old is not None else ""
+        new_text = str(new) if new is not None else ""
+        if old_text != new_text:
+            changes.append(
+                {"field": field, before_key: old_text or None, after_key: new_text or None}
+            )
+    return changes
 
 
 def preview_snapshot(db: Session, snapshot_id: str) -> dict | None:
     """Return per-site diff: old_data (snapshot) vs current DB values.
 
-    For each site in the snapshot, compares the stored old_data with the
-    current unified_sites row and reports which fields differ.
+    Also list the post-snapshot additions a full restore would remove.
     """
     # Fetch snapshot metadata
     snap_row = db.execute(
@@ -455,9 +493,14 @@ def preview_snapshot(db: Session, snapshot_id: str) -> dict | None:
 
     # Fetch all snapshot rows
     rows = db.execute(
-        text("SELECT site_id::text, old_data FROM snapshot_rows WHERE snapshot_id::text = :sid"),
+        text(
+            "SELECT "
+            + _RESTORE_IDENTITIES
+            + ", old_data FROM snapshot_rows WHERE snapshot_id::text = :sid"
+        ),
         {"sid": snapshot_id},
     ).fetchall()
+    restore_sources = _full_restore_sources(snap_row, rows)
     if not rows:
         return None
 
@@ -465,15 +508,19 @@ def preview_snapshot(db: Session, snapshot_id: str) -> dict | None:
     old_by_id = {r.site_id: r.old_data for r in rows}
 
     # Fetch current DB values for those sites
-    current_rows = db.execute(
-        text("""
-            SELECT id::text, name, site_type, period_start, period_name,
-                   country, description, source_url, thumbnail_url, scope_status
-            FROM unified_sites WHERE id::text = ANY(:ids)
-        """),
-        {"ids": site_ids},
-    ).fetchall()
-    current_by_id = {r.id: r for r in current_rows}
+    current_rows = (
+        db.execute(
+            text(
+                "SELECT id::text, "
+                + _DIFF_COLUMNS
+                + " FROM unified_sites WHERE id::text = ANY(:ids) OR source_id = ANY(:sources)"
+            ),
+            {"ids": site_ids, "sources": list(restore_sources)},
+        )
+        .mappings()
+        .fetchall()
+    )
+    current_by_id = {r["id"]: dict(r) for r in current_rows}
 
     sites = []
     for site_id in site_ids:
@@ -492,22 +539,7 @@ def preview_snapshot(db: Session, snapshot_id: str) -> dict | None:
             sites.append(site_entry)
             continue
 
-        changed = []
-        for field in _compared_fields(old):
-            old_val = old.get(field)
-            cur_val = getattr(cur, field, None)
-            # Normalize for comparison
-            old_str = str(old_val) if old_val is not None else ""
-            cur_str = str(cur_val) if cur_val is not None else ""
-            if old_str != cur_str:
-                changed.append(
-                    {
-                        "field": field,
-                        "current": cur_str or None,
-                        "restore_to": old_str or None,
-                    }
-                )
-
+        changed = _field_changes(old, cur, "restore_to", "current")
         site_entry["status"] = "changed" if changed else "unchanged"
         site_entry["fields"] = changed
         sites.append(site_entry)
@@ -521,6 +553,11 @@ def preview_snapshot(db: Session, snapshot_id: str) -> dict | None:
         "row_count": snap_row.row_count,
         "source_id": snap_row.source_id,
         "sites": sites,
+        "remove_sites": [
+            {"site_id": sid, "name": current["name"]}
+            for sid, current in current_by_id.items()
+            if sid not in old_by_id
+        ],
         "changed_count": sum(1 for s in sites if s["status"] == "changed"),
         "unchanged_count": sum(1 for s in sites if s["status"] == "unchanged"),
         "deleted_count": sum(1 for s in sites if s["status"] == "deleted"),
@@ -557,40 +594,25 @@ def site_edit_history(db: Session, site_id: str, limit: int = 20) -> list[dict]:
     # The most recent snapshot's old_data shows values BEFORE the latest edit,
     # so we compare consecutive snapshots to reconstruct each change.
     # For the most recent entry, compare old_data vs current DB.
-    current = db.execute(
-        text("""
-            SELECT name, site_type, period_start, period_name,
-                   country, description, source_url, thumbnail_url, scope_status
-            FROM unified_sites WHERE id::text = :site_id
-        """),
-        {"site_id": site_id},
-    ).fetchone()
+    current = (
+        db.execute(
+            text("SELECT " + _DIFF_COLUMNS + " FROM unified_sites WHERE id::text = :site_id"),
+            {"site_id": site_id},
+        )
+        .mappings()
+        .fetchone()
+    )
 
     history = []
     for i, row in enumerate(rows):
         old = row.old_data
         # "after" is either the current DB (for most recent) or the old_data of the previous snapshot
         if i == 0 and current:
-            after = {f: getattr(current, f, None) for f in _DIFF_FIELDS}
+            after = dict(current)
         elif i > 0:
             after = rows[i - 1].old_data
         else:
             after = {}
-
-        changes = []
-        for field in _compared_fields(old, after):
-            old_val = old.get(field)
-            new_val = after.get(field)
-            old_str = str(old_val) if old_val is not None else ""
-            new_str = str(new_val) if new_val is not None else ""
-            if old_str != new_str:
-                changes.append(
-                    {
-                        "field": field,
-                        "before": old_str or None,
-                        "after": new_str or None,
-                    }
-                )
 
         history.append(
             {
@@ -598,7 +620,7 @@ def site_edit_history(db: Session, site_id: str, limit: int = 20) -> list[dict]:
                 "by": row.created_by,
                 "description": row.description,
                 "type": row.snapshot_type,
-                "changes": changes,
+                "changes": _field_changes(old, after, "before", "after"),
             }
         )
 

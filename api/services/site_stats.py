@@ -42,12 +42,12 @@ def get_site_stats() -> dict:
     if cached:
         return cached
     with get_session() as session:
-        by_source = {row.source_id: row.count for row in session.execute(_BY_SOURCE_SQL)}
-        curated_countries = session.execute(_CURATED_COUNTRIES_SQL).scalar()
+        by_source = dict(session.execute(_BY_SOURCE_SQL).tuples().all())
+        curated_countries = session.execute(_CURATED_COUNTRIES_SQL).scalar_one()
     response = {
         "total_sites": sum(by_source.values()),
         "by_source": by_source,
-        "curated_countries": curated_countries or 0,
+        "curated_countries": curated_countries,
     }
     cache_set(CACHE_KEY, response, ttl=300)
     return response

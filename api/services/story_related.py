@@ -172,5 +172,6 @@ def related_stories(
     picks.sort(key=lambda p: p[:5])
     chosen = [p for p in picks if p[6] != "category"][:limit]
     # The category only fills a short block up to the minimum (see RELATED_MIN).
-    chosen += [p for p in picks if p[6] == "category"][: max(0, RELATED_MIN - len(chosen))]
+    remaining = max(0, min(RELATED_MIN, limit) - len(chosen))
+    chosen += [p for p in picks if p[6] == "category"][:remaining]
     return [(p[5], p[6]) for p in chosen]

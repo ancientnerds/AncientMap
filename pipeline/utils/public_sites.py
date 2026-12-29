@@ -72,6 +72,12 @@ def is_retired(alias: str = "") -> str:
     return f"{_column(alias, 'scope_status')} = '{RETIRED}'"
 
 
+def has_indexable_description(alias: str = "") -> str:
+    """Description requirement shared by the Lyra sites index and its status counter."""
+    description = _column(alias, "description")
+    return f"{description} IS NOT NULL AND LENGTH({description}) > 20"
+
+
 #: A site of the D57 insert lane is created hidden (orchestrator decision O12, 2026-11-10):
 #: ``scope_status = 'retired'`` with a ``scope_reason`` that begins with this text. It was never
 #: public - no page, no dot, no card draw - and the scope lane shows it only once it holds a

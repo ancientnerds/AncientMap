@@ -11,6 +11,7 @@ from api.services import theo_worker as tw
 from tests.fake_sql import RecordingSession
 
 REQ = "11111111-2222-3333-4444-555555555555"
+CLAIM = SimpleNamespace(user_id="owner", reservation_released=False)
 SUMMARY = {
     "artifact_id": 8812,
     "version": 1,
@@ -62,10 +63,10 @@ def _run(monkeypatch, session: RecordingSession) -> dict[str, list]:
 
     monkeypatch.setattr(tw, "get_session", lambda: session)
     monkeypatch.setattr(tw, "get_redis_client", lambda: None)
-    monkeypatch.setattr(tw, "_plan_balance_snapshot", lambda: None)
-    monkeypatch.setattr(tw, "_record_plan_cost", lambda request_id, start: None)
+    monkeypatch.setattr(tw, "_plan_time_snapshot", lambda: None)
+    monkeypatch.setattr(tw, "_record_plan_time", lambda request_id, start: None)
     monkeypatch.setattr(
-        tw, "_deduct_credits", lambda request_id: calls["credits"].append(request_id)
+        tw, "_deduct_credits", lambda session, request_id: calls["credits"].append(request_id)
     )
     monkeypatch.setattr(tw, "_persist_training_corpus", fake_corpus)
     monkeypatch.setattr(tw, "_live_events", {})
@@ -89,7 +90,7 @@ def _run(monkeypatch, session: RecordingSession) -> dict[str, list]:
 
 async def test_success_ends_researched_with_the_dossier_and_no_publish(monkeypatch):
     session = RecordingSession(
-        {"SET status = 'running'": [object()], "SET status = 'researched'": [object()]}
+        {"SET status = 'running'": [CLAIM], "SET status = 'researched'": [object()]}
     )
     calls = _run(monkeypatch, session)
 
@@ -112,7 +113,7 @@ async def test_success_ends_researched_with_the_dossier_and_no_publish(monkeypat
 
 async def test_a_ui_run_is_researched_too_but_touches_no_graph_node(monkeypatch):
     session = RecordingSession(
-        {"SET status = 'running'": [object()], "SET status = 'researched'": [object()]}
+        {"SET status = 'running'": [CLAIM], "SET status = 'researched'": [object()]}
     )
     calls = _run(monkeypatch, session)
 
@@ -126,13 +127,75 @@ async def test_a_ui_run_is_researched_too_but_touches_no_graph_node(monkeypatch)
 
 async def test_a_run_cancelled_mid_flight_is_not_announced(monkeypatch):
     # The researched UPDATE is guarded on status='running'; a DELETE flipped the row.
-    session = RecordingSession({"SET status = 'running'": [object()]})
+    session = RecordingSession(
+        {
+            "SET status = 'running'": [CLAIM],
+            "SELECT status FROM research_requests": [("cancelled",)],
+        }
+    )
     calls = _run(monkeypatch, session)
+    monkeypatch.setattr(
+        "pipeline.lyra.research_graph.reset_node_for_failed_request", lambda rid: None
+    )
 
     await tw._process_request(REQ, "q", None, is_batch=True)
 
     assert calls["explored"] == []
     assert calls["webhook"] == []
+    assert calls["credits"] == []
+    assert tw._live_events[REQ] == [{"type": "done", "status": "cancelled"}]
+
+
+async def test_a_retry_with_no_available_credits_never_starts_research(monkeypatch):
+    session = RecordingSession(
+        {
+            "SET status = 'running'": [SimpleNamespace(user_id="owner", reservation_released=True)],
+            "FROM discord_users": [SimpleNamespace(available=0, is_unlimited=False)],
+            "SET status = 'researched'": [object()],
+        }
+    )
+    calls = _run(monkeypatch, session)
+    monkeypatch.setattr(
+        "pipeline.lyra.research_graph.reset_node_for_failed_request", lambda rid: None
+    )
+
+    await tw._process_request(REQ, "q")
+
+    assert calls["credits"] == []
+    assert calls["corpus"] == []
+    assert tw._live_events[REQ] == [{"type": "done", "status": "failed"}]
+    assert any("Not enough credits" in str(params) for _, params in session.log)
+
+
+async def test_cleanup_resets_only_the_expired_request(monkeypatch):
+    session = RecordingSession({"RETURNING id::text": [SimpleNamespace(id=REQ)]})
+    resets = []
+    monkeypatch.setattr(tw, "get_session", lambda: session)
+    monkeypatch.setattr(tw, "_shutdown", False)
+    monkeypatch.setattr("pipeline.lyra.research_graph.reset_node_for_failed_request", resets.append)
+
+    async def stop(_):
+        tw.stop_worker()
+
+    monkeypatch.setattr(tw.asyncio, "sleep", stop)
+    await tw.cleanup_stale_deferred()
+
+    assert resets == [REQ]
+    assert "WHERE status = 'deferred'" in session.statement_with("RETURNING id::text")
+    assert session.statement_with("SET reservation_released = TRUE")
+    assert session.commits == 1
+
+
+def test_stale_stall_guard_does_not_release_or_reset_a_queued_run(monkeypatch):
+    session = RecordingSession({"SELECT status FROM research_requests": [("queued",)]})
+    resets = []
+    monkeypatch.setattr(tw, "get_session", lambda: session)
+    monkeypatch.setattr("pipeline.lyra.research_graph.reset_node_for_failed_request", resets.append)
+
+    tw._mark_failed_running(REQ, "stalled")
+
+    assert resets == []
+    assert not any("reservation_released" in sql for sql in session.statements())
 
 
 @pytest.mark.parametrize("breaks", ["webhook", "explored", "corpus"])
@@ -141,7 +204,7 @@ async def test_a_failing_close_out_never_turns_a_researched_run_into_a_failure(m
     corpus snippets, the graph node, the owner notice) is raised loudly, but it must not
     rewrite the row to 'failed' or hand the node back to the frontier."""
     session = RecordingSession(
-        {"SET status = 'running'": [object()], "SET status = 'researched'": [object()]}
+        {"SET status = 'running'": [CLAIM], "SET status = 'researched'": [object()]}
     )
     calls = _run(monkeypatch, session)
     resets: list[str] = []

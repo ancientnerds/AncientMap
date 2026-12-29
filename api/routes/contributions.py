@@ -158,12 +158,10 @@ _rate_limiter = RateLimiter(max_requests=25, window_seconds=3600, namespace="con
 
 def load_contributions() -> list[dict]:
     """Load contributions from JSON file."""
-    if not CONTRIBUTIONS_FILE.exists():
-        return []
     try:
         with open(CONTRIBUTIONS_FILE, encoding="utf-8") as f:
             return json.load(f)
-    except (OSError, json.JSONDecodeError):
+    except FileNotFoundError:
         return []
 
 

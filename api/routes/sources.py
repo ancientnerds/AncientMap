@@ -14,6 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from api.cache import cache_delete_pattern, cache_get, cache_set
+from api.services.site_periods import PERIOD_LABEL_SQL
 from pipeline.database import get_db
 from pipeline.utils.public_sites import not_retired
 
@@ -156,16 +157,7 @@ async def get_source_detail(
     # Get period breakdown
     period_query = text(f"""
         SELECT
-            CASE
-                WHEN period_start < -4500 THEN '< 4500 BC'
-                WHEN period_start < -3000 THEN '4500 - 3000 BC'
-                WHEN period_start < -1500 THEN '3000 - 1500 BC'
-                WHEN period_start < -500 THEN '1500 - 500 BC'
-                WHEN period_start < 1 THEN '500 BC - 1 AD'
-                WHEN period_start < 500 THEN '1 - 500 AD'
-                WHEN period_start < 1500 THEN '500 - 1500 AD'
-                ELSE 'Unknown'
-            END as period,
+            {PERIOD_LABEL_SQL} as period,
             COUNT(*) as count
         FROM unified_sites
         WHERE source_id = :source_id AND {_SHOWN}

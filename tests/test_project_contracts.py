@@ -13,6 +13,18 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_database_context_keeps_orm_calls_visible_to_mypy():
+    """Without a typed session, mypy silently accepts unsafe reads in every API caller."""
+    from collections.abc import Iterator
+    from typing import get_type_hints
+
+    from sqlalchemy.orm import Session
+
+    from pipeline.database import get_session
+
+    assert get_type_hints(get_session).get("return") == Iterator[Session]
+
+
 def test_frontend_has_no_private_copy_of_public_data():
     # These LFS objects predate the repo-root-only rule. Remove their entries as
     # the snapshots are retired. Compare the filesystem, including ignored files.

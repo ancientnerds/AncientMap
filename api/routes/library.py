@@ -8,7 +8,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
-from sqlalchemy import any_, text
+from sqlalchemy import any_, or_
 from sqlalchemy.orm import Session
 
 from api.services.background_jobs import JobAlreadyRunning, read_status, start_job
@@ -34,6 +34,20 @@ class LibrarySourceResponse(BaseModel):
     source_types: list[str] = []
     parent_refs: list[dict] = []
 
+    @classmethod
+    def from_source(cls, source: LibrarySource) -> "LibrarySourceResponse":
+        return cls(
+            id=source.id,
+            url=source.url,
+            title=source.title,
+            domain=source.domain,
+            snippet=source.snippet,
+            reliability_tier=source.reliability_tier,
+            citation_count=source.citation_count,
+            source_types=source.source_types if source.source_types is not None else [],
+            parent_refs=source.parent_refs if source.parent_refs is not None else [],
+        )
+
 
 class LibrarySearchResponse(BaseModel):
     items: list[LibrarySourceResponse]
@@ -44,7 +58,7 @@ class LibrarySearchResponse(BaseModel):
 
 @router.get("/search", response_model=LibrarySearchResponse)
 def search_library(
-    q: str | None = Query(None, description="Full-text search on title, snippet, domain"),
+    q: str | None = Query(None, description="Case-insensitive match in title, snippet or domain"),
     period: str | None = Query(None, description="Filter by period tag"),
     source_type: str | None = Query(
         None, alias="type", description="Filter by source type: story, journal, research, site"
@@ -89,34 +103,22 @@ def search_library(
     offset = (page - 1) * page_size
     sources = query.offset(offset).limit(page_size).all()
 
-    items = [
-        LibrarySourceResponse(
-            id=s.id,
-            url=s.url,
-            title=s.title,
-            domain=s.domain,
-            snippet=s.snippet,
-            reliability_tier=s.reliability_tier,
-            citation_count=s.citation_count,
-            source_types=s.source_types or [],
-            parent_refs=s.parent_refs or [],
-        )
-        for s in sources
-    ]
+    items = [LibrarySourceResponse.from_source(source) for source in sources]
 
     return LibrarySearchResponse(items=items, total=total, page=page, page_size=page_size)
 
 
 @router.get("/by-site/{site_id}", response_model=list[LibrarySourceResponse])
 def library_by_site(site_id: str, db: Session = Depends(get_db)):
-    """Get all library sources linked to a specific site.
+    """Get the most frequently cited library sources linked to a specific site.
 
     Finds sources via two paths:
     1. Direct site citations (parent_refs with type='site' and id=site_id)
     2. Story citations (parent_refs with type='story' and id matching news items for this site)
     """
     try:
-        uuid.UUID(site_id)
+        # JSONB matches the exact text that the aggregator wrote with str(site.id).
+        site_id = str(uuid.UUID(site_id))
     except ValueError:
         raise HTTPException(status_code=422, detail="Invalid site ID format") from None
 
@@ -130,16 +132,10 @@ def library_by_site(site_id: str, db: Session = Depends(get_db)):
     conditions = [
         LibrarySource.parent_refs.op("@>")(json.dumps([{"type": "site", "id": site_id}])),
     ]
-    # Add story ref conditions in batches (avoid huge OR chains)
     for nid in news_ids:
         conditions.append(
             LibrarySource.parent_refs.op("@>")(json.dumps([{"type": "story", "id": nid}]))
         )
-
-    from sqlalchemy import or_
-
-    if not conditions:
-        return []
 
     sources = (
         db.query(LibrarySource)
@@ -149,20 +145,7 @@ def library_by_site(site_id: str, db: Session = Depends(get_db)):
         .all()
     )
 
-    return [
-        LibrarySourceResponse(
-            id=s.id,
-            url=s.url,
-            title=s.title,
-            domain=s.domain,
-            snippet=s.snippet,
-            reliability_tier=s.reliability_tier,
-            citation_count=s.citation_count,
-            source_types=s.source_types or [],
-            parent_refs=s.parent_refs or [],
-        )
-        for s in sources
-    ]
+    return [LibrarySourceResponse.from_source(source) for source in sources]
 
 
 #: Background-job name of the library refresh (api/services/background_jobs.py).

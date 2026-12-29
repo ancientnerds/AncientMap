@@ -119,12 +119,7 @@ def _crux_record(form_factor):
     }  # fmt: skip
 
 
-def test_field_vitals_turn_the_history_into_weeks_and_numbers(monkeypatch):
-    def handler(request: httpx.Request) -> httpx.Response:
-        import json
-
-        return httpx.Response(200, json=_crux_record(json.loads(request.content)["formFactor"]))
-
+def _mock_crux(monkeypatch, handler):
     real_client = httpx.AsyncClient
     monkeypatch.setenv("CRUX_API_KEY", "k")
     monkeypatch.setattr(
@@ -132,6 +127,22 @@ def test_field_vitals_turn_the_history_into_weeks_and_numbers(monkeypatch):
         "AsyncClient",
         lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw),
     )
+
+
+def test_field_vitals_status_error_keeps_the_key_out_of_the_log(monkeypatch):
+    _mock_crux(monkeypatch, lambda _request: httpx.Response(429))
+    with pytest.raises(httpx.HTTPStatusError, match="429") as error:
+        asyncio.run(crux.field_vitals())
+    assert "key=" not in str(error.value)
+
+
+def test_field_vitals_turn_the_history_into_weeks_and_numbers(monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        import json
+
+        return httpx.Response(200, json=_crux_record(json.loads(request.content)["formFactor"]))
+
+    _mock_crux(monkeypatch, handler)
     out = asyncio.run(crux.field_vitals())
     assert out["phone"] == {
         "weeks": ["2026-09-27", "2026-10-03"],

@@ -115,16 +115,26 @@ def _begin(name: str, lock: InstanceLock) -> dict:
     """Take the lock and record the run as started; raise JobAlreadyRunning when it is held."""
     if not lock.try_acquire():
         raise JobAlreadyRunning(name)
-    started = {
-        "started_at": datetime.now(UTC).isoformat(),
-        "instance": socket.gethostname(),
-    }
     try:
+        started = {
+            "started_at": datetime.now(UTC).isoformat(),
+            "instance": socket.gethostname(),
+        }
         _write_status(name, "running", started)
     except Exception:
         lock.release()
         raise
     return started
+
+
+def _record_failure(name: str, started: dict, exc: Exception) -> None:
+    logger.exception("[JOB] %s failed", name)
+    _write_status(
+        name,
+        "error",
+        {**started, "finished_at": datetime.now(UTC).isoformat()},
+        error=f"{type(exc).__name__}: {exc}"[:2000],
+    )
 
 
 def start_job(name: str, work: Callable[[], dict], lock: InstanceLock | None = None) -> dict:
@@ -136,10 +146,18 @@ def start_job(name: str, work: Callable[[], dict], lock: InstanceLock | None = N
     """
     lock = lock or InstanceLock(name)
     started = _begin(name, lock)
-    thread = threading.Thread(
-        target=_run, args=(name, work, lock, started), name=f"job-{name}", daemon=True
-    )
-    thread.start()
+    try:
+        thread = threading.Thread(
+            target=_run, args=(name, work, lock, started), name=f"job-{name}", daemon=True
+        )
+        thread.start()
+    except Exception as exc:
+        # The worker never entered _run, so the caller still owns the lock.
+        try:
+            _record_failure(name, started, exc)
+        finally:
+            lock.release()
+        raise
     return {"job": name, "state": "running", **started}
 
 
@@ -160,13 +178,7 @@ def _run(name: str, work: Callable[[], dict], lock: InstanceLock, started: dict)
         try:
             result = work()
         except Exception as exc:
-            logger.exception("[JOB] %s failed", name)
-            _write_status(
-                name,
-                "error",
-                {**started, "finished_at": datetime.now(UTC).isoformat()},
-                error=f"{type(exc).__name__}: {exc}"[:2000],
-            )
+            _record_failure(name, started, exc)
             return False
         _write_status(
             name, "ok", {**started, "finished_at": datetime.now(UTC).isoformat(), "result": result}

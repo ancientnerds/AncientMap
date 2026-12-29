@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from api.services.jwt_auth import require_founder
 from pipeline.connectors import ConnectorRegistry
-from pipeline.connectors.types import ContentItem, ContentType
+from pipeline.connectors.types import ContentItem, ContentSearchResult, ContentType
 from pipeline.database import DiscordUser
 
 logger = logging.getLogger(__name__)
@@ -210,6 +210,38 @@ _init_connectors()
 # ============================================================================
 
 
+def _content_types(values: list[str] | None) -> list[ContentType] | None:
+    if not values:
+        return None
+    try:
+        return [ContentType(value) for value in values]
+    except ValueError as exc:
+        raise HTTPException(400, f"Invalid content type: {exc}") from exc
+
+
+def _type_filter(values: list[str] | None) -> ContentType | list[ContentType] | None:
+    types = _content_types(values)
+    return types[0] if types and len(types) == 1 else types
+
+
+def _source_limit(limit: int, sources: list[str] | None = None) -> int:
+    # Share the request across five sources by default. Even a one-item request
+    # must ask each source for a result before the aggregate is ranked and cut.
+    return max(1, limit // (len(sources) if sources else 5))
+
+
+def _search_response(result: ContentSearchResult, limit: int) -> ContentSearchResponse:
+    return ContentSearchResponse(
+        items=[ContentItemResponse.from_content_item(item) for item in result.items[:limit]],
+        total_count=len(result.items),
+        sources_searched=result.sources_searched,
+        sources_failed=result.sources_failed,
+        items_by_source=result.items_by_source,
+        search_time_ms=result.search_time_ms,
+        cached=result.cached,
+    )
+
+
 @router.get("/search", response_model=ContentSearchResponse)
 async def search_content(
     query: str = Query(..., min_length=1, description="Search query"),
@@ -228,32 +260,15 @@ async def search_content(
     Returns aggregated results from museums, 3D model sources,
     map collections, and other content providers.
     """
-    # Parse content types
-    parsed_types = None
-    if content_types:
-        try:
-            parsed_types = [ContentType(ct) for ct in content_types]
-        except ValueError as e:
-            raise HTTPException(400, f"Invalid content type: {e}") from e
-
-    # Perform search
     result = await ConnectorRegistry.search_all(
         query=query,
-        content_type=parsed_types[0] if parsed_types and len(parsed_types) == 1 else None,
+        content_type=_type_filter(content_types),
         sources=sources,
-        limit_per_source=limit // max(1, len(sources or []) or 5),
+        limit_per_source=_source_limit(limit, sources),
         timeout=timeout,
     )
 
-    return ContentSearchResponse(
-        items=[ContentItemResponse.from_content_item(item) for item in result.items[:limit]],
-        total_count=len(result.items),
-        sources_searched=result.sources_searched,
-        sources_failed=result.sources_failed,
-        items_by_source=result.items_by_source,
-        search_time_ms=result.search_time_ms,
-        cached=result.cached,
-    )
+    return _search_response(result, limit)
 
 
 @router.get("/by-location", response_model=ContentSearchResponse)
@@ -271,32 +286,17 @@ async def content_by_location(
 
     Useful for site popups - finds nearby artifacts, photos, maps, etc.
     """
-    parsed_types = None
-    if content_types:
-        try:
-            parsed_types = [ContentType(ct) for ct in content_types]
-        except ValueError as e:
-            raise HTTPException(400, f"Invalid content type: {e}") from e
-
     result = await ConnectorRegistry.get_by_location_all(
         lat=lat,
         lon=lon,
         radius_km=radius_km,
-        content_type=parsed_types[0] if parsed_types and len(parsed_types) == 1 else None,
+        content_type=_type_filter(content_types),
         sources=sources,
-        limit_per_source=limit // max(1, len(sources or []) or 5),
+        limit_per_source=_source_limit(limit, sources),
         timeout=timeout,
     )
 
-    return ContentSearchResponse(
-        items=[ContentItemResponse.from_content_item(item) for item in result.items[:limit]],
-        total_count=len(result.items),
-        sources_searched=result.sources_searched,
-        sources_failed=result.sources_failed,
-        items_by_source=result.items_by_source,
-        search_time_ms=result.search_time_ms,
-        cached=result.cached,
-    )
+    return _search_response(result, limit)
 
 
 @router.get("/by-site", response_model=ContentSearchResponse)
@@ -322,34 +322,19 @@ async def content_by_site(
 
     Fetches 3D models, maps, artifacts, photos from all relevant sources.
     """
-    parsed_types = None
-    if content_types:
-        try:
-            parsed_types = [ContentType(ct) for ct in content_types]
-        except ValueError as e:
-            raise HTTPException(400, f"Invalid content type: {e}") from e
-
     result = await ConnectorRegistry.get_for_site(
         site_name=name,
         location=location,
         lat=lat,
         lon=lon,
         source_url=source_url,
-        content_types=parsed_types,
-        limit_per_source=limit // 5,
+        content_types=_content_types(content_types),
+        limit_per_source=_source_limit(limit),
         timeout=timeout,
         use_category_filter=sketchfab_category_filter,
     )
 
-    return ContentSearchResponse(
-        items=[ContentItemResponse.from_content_item(item) for item in result.items[:limit]],
-        total_count=len(result.items),
-        sources_searched=result.sources_searched,
-        sources_failed=result.sources_failed,
-        items_by_source=result.items_by_source,
-        search_time_ms=result.search_time_ms,
-        cached=result.cached,
-    )
+    return _search_response(result, limit)
 
 
 @router.get("/by-empire/{empire_id}", response_model=ContentSearchResponse)
@@ -369,30 +354,15 @@ async def content_by_empire(
     # Use empire_name if provided, otherwise use empire_id
     name = empire_name or empire_id.replace("_", " ").title()
 
-    parsed_types = None
-    if content_types:
-        try:
-            parsed_types = [ContentType(ct) for ct in content_types]
-        except ValueError as e:
-            raise HTTPException(400, f"Invalid content type: {e}") from e
-
     result = await ConnectorRegistry.get_for_empire(
         empire_name=name,
         period_name=period_name,
-        content_types=parsed_types,
-        limit_per_source=limit // 5,
+        content_types=_content_types(content_types),
+        limit_per_source=_source_limit(limit),
         timeout=timeout,
     )
 
-    return ContentSearchResponse(
-        items=[ContentItemResponse.from_content_item(item) for item in result.items[:limit]],
-        total_count=len(result.items),
-        sources_searched=result.sources_searched,
-        sources_failed=result.sources_failed,
-        items_by_source=result.items_by_source,
-        search_time_ms=result.search_time_ms,
-        cached=result.cached,
-    )
+    return _search_response(result, limit)
 
 
 @router.get("/sources", response_model=list[SourceInfoResponse])
@@ -485,30 +455,12 @@ async def get_connectors_status(
     # Single connector test mode
     if run_tests_for:
         test_results = await ConnectorRegistry.run_connector_tests(run_tests_for, timeout=timeout)
-        # Convert to response format
-        test_results_response = {
-            qid: QueryTestResultResponse(
-                query_id=tr.query_id,
-                query_name=tr.query_name,
-                result_count=tr.result_count,
-                sample_items=[
-                    SampleItemResponse(
-                        id=item.id,
-                        title=item.title,
-                        url=item.url,
-                        thumbnail_url=item.thumbnail_url,
-                    )
-                    for item in tr.sample_items
-                ],
-                response_time_ms=tr.response_time_ms,
-                error=tr.error,
-            )
-            for qid, tr in test_results.items()
-        }
-        # Return minimal response for single connector test
         return SingleConnectorTestResponse(
             connector_id=run_tests_for,
-            test_results=test_results_response,
+            test_results={
+                qid: QueryTestResultResponse.model_validate(result.to_dict())
+                for qid, result in test_results.items()
+            },
         )
 
     # Full status check
@@ -530,50 +482,16 @@ async def get_connectors_status(
         unavailable=sum(1 for s in statuses if s.status == "unavailable"),
     )
 
-    def convert_test_results(test_results):
-        """Convert test results to response format."""
-        if not test_results:
-            return None
-        return {
-            qid: QueryTestResultResponse(
-                query_id=tr.query_id,
-                query_name=tr.query_name,
-                result_count=tr.result_count,
-                sample_items=[
-                    SampleItemResponse(
-                        id=item.id,
-                        title=item.title,
-                        url=item.url,
-                        thumbnail_url=item.thumbnail_url,
-                    )
-                    for item in tr.sample_items
-                ],
-                response_time_ms=tr.response_time_ms,
-                error=tr.error,
-            )
-            for qid, tr in test_results.items()
-        }
+    connectors = []
+    for status in statuses:
+        data = status.to_dict()
+        # The status overview uses null for no tests. The single check returns {}.
+        if not status.test_results:
+            data["test_results"] = None
+        connectors.append(ConnectorStatusResponse.model_validate(data))
 
     return ConnectorsStatusResponse(
-        connectors=[
-            ConnectorStatusResponse(
-                connector_id=s.connector_id,
-                connector_name=s.connector_name,
-                category=s.category,
-                status=s.status,
-                available=getattr(s, "available", True),
-                base_url=getattr(s, "base_url", None),
-                last_ping=s.last_ping.isoformat() if s.last_ping else None,
-                last_sync=s.last_sync.isoformat() if s.last_sync else None,
-                error_message=s.error_message,
-                item_count=s.item_count,
-                response_time_ms=s.response_time_ms,
-                tabs=getattr(s, "tabs", []),
-                test_results=convert_test_results(getattr(s, "test_results", None)),
-                api_docs_url=getattr(s, "api_docs_url", None),
-            )
-            for s in statuses
-        ],
+        connectors=connectors,
         summary=summary,
         checked_at=datetime.now(UTC).isoformat(),
     )

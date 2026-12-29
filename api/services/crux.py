@@ -52,7 +52,13 @@ async def field_vitals() -> dict[str, Any]:
                 params={"key": key},
                 json={"origin": ORIGIN, "formFactor": form_factor, "metrics": list(METRICS)},
             )
-            response.raise_for_status()
+            if not response.is_success:
+                # raise_for_status includes the key-bearing URL in the API exception log.
+                raise httpx.HTTPStatusError(
+                    f"CrUX {form_factor} returned HTTP {response.status_code}",
+                    request=response.request,
+                    response=response,
+                )
             record = response.json()["record"]
             out[name] = {
                 "weeks": [_period_end(p) for p in record["collectionPeriods"]],

@@ -14,6 +14,7 @@ import json
 import logging
 import sys
 import time
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -24,7 +25,7 @@ from sqlalchemy import text
 from api.services.background_jobs import InstanceLock, lock_is_held
 from api.services.jwt_auth import require_founder
 from pipeline.database import DiscordUser, get_session
-from pipeline.utils.public_sites import not_retired
+from pipeline.utils.public_sites import has_indexable_description, not_retired
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -49,30 +50,27 @@ NIGHTLY_HOUR_UTC = 3  # 3:00 AM UTC
 REINDEX_LOCK = "vector-reindex"
 
 
-def _load_persisted_state():
-    """Load last reindex state from the database (called once at startup)."""
-    try:
-        with get_session() as session:
-            row = session.execute(
-                text(
-                    "SELECT last_completed_at, last_duration_seconds, last_result FROM vector_sync_state WHERE collection = 'all'"
-                )
-            ).fetchone()
-            if row and row.last_completed_at:
-                _reindex_state["last_completed_at"] = (
-                    row.last_completed_at.isoformat() + "Z"
-                    if row.last_completed_at.tzinfo is None
-                    else row.last_completed_at.isoformat()
-                )
-                _reindex_state["last_duration_seconds"] = row.last_duration_seconds
-                _reindex_state["last_result"] = row.last_result
-                logger.info(
-                    f"[VECTOR-SYNC] Loaded persisted state: last run {_reindex_state['last_completed_at']}"
-                )
-    except Exception as e:
-        logger.warning(
-            f"[VECTOR-SYNC] Could not load persisted state (table may not exist yet): {e}"
+def _last_reindex(session) -> dict:
+    """A poll on either instance sees the latest full or single-collection run."""
+    row = session.execute(
+        text(
+            "SELECT last_completed_at, last_duration_seconds, last_result FROM vector_sync_state "
+            "WHERE last_completed_at IS NOT NULL ORDER BY last_completed_at DESC LIMIT 1"
         )
+    ).fetchone()
+    completed = result = None
+    if row is not None:
+        completed = row.last_completed_at.isoformat()
+        if row.last_completed_at.tzinfo is None:
+            completed += "Z"
+        # Older rows appended exception text or child output after the first colon.
+        if row.last_result is not None:
+            result = row.last_result.partition(":")[0]
+    return {
+        "last_completed_at": completed,
+        "last_duration_seconds": row.last_duration_seconds if row is not None else None,
+        "last_result": result,
+    }
 
 
 def _persist_state(collection: str):
@@ -98,8 +96,25 @@ def _persist_state(collection: str):
         logger.warning(f"[VECTOR-SYNC] Failed to persist state: {e}")
 
 
-# Load persisted state on module import (safe — get_session handles connection)
-_load_persisted_state()
+def _qdrant_counts(names: Iterable[str]) -> dict[str, int] | None:
+    """Only a successful listing can establish that a collection is absent."""
+    from api.services.lyra_embeddings import get_qdrant_client
+
+    try:
+        client = get_qdrant_client()
+        existing = {c.name for c in client.get_collections().collections}
+        counts = {}
+        for name in names:
+            for collection in (name, f"{name}_local"):
+                if collection in existing:
+                    count = client.get_collection(collection).points_count
+                    if count is None:
+                        raise ValueError(f"No point count for {collection}")
+                    counts[collection] = count
+        return counts
+    except Exception as exc:
+        logger.warning("[VECTOR-SYNC] Cannot read Qdrant counts (%s)", type(exc).__name__)
+        return None
 
 
 class ReindexRequest(BaseModel):
@@ -113,74 +128,48 @@ class ReindexRequest(BaseModel):
 @router.get("/status")
 async def vector_sync_status():
     """Compare PostgreSQL row counts with Qdrant point counts."""
+    status = await asyncio.to_thread(_read_vector_status)
+    enabled = _nightly_task is not None and not _nightly_task.done()
+    status["auto_reindex"] = {
+        "enabled": enabled,
+        "next_run_utc": _next_run_utc if enabled else None,
+    }
+    return status
+
+
+def _read_vector_status() -> dict:
+    """Keep synchronous source counts and service probes off the API event loop."""
+    from api.services.lyra_tools import load_seshat_polities
+
     # PG counts
     with get_session() as session:
         pg_sites = session.execute(
             text(
-                "SELECT COUNT(*) FROM unified_sites WHERE source_id = 'ancient_nerds' AND "
-                + not_retired()
+                "SELECT COUNT(*) FROM unified_sites us WHERE "
+                + has_indexable_description("us")
+                + " AND "
+                + not_retired("us")
             )
-        ).scalar()
-        pg_news = session.execute(text("SELECT COUNT(*) FROM news_items")).scalar()
+        ).scalar_one()
+        pg_news = session.execute(text("SELECT COUNT(*) FROM news_items")).scalar_one()
         pg_transcripts = session.execute(
             text("SELECT COUNT(*) FROM news_videos WHERE transcript_text IS NOT NULL")
-        ).scalar()
-        pg_articles = session.execute(text("SELECT COUNT(*) FROM news_articles")).scalar()
+        ).scalar_one()
+        pg_articles = session.execute(text("SELECT COUNT(*) FROM news_articles")).scalar_one()
         pg_research = session.execute(
             text("SELECT COUNT(*) FROM research_requests WHERE is_public = TRUE")
-        ).scalar()
+        ).scalar_one()
         # Per instance the in-memory flag only knows its own runs; the lock knows both.
         reindex_running = lock_is_held(session, REINDEX_LOCK)
-
-    # Qdrant counts — both voyage and local collection sets
-    qdrant_available = True
-    qdrant_counts: dict[str, int] = {}
-    _COLLECTION_NAMES = ["sites", "news", "transcripts", "articles", "empires", "research"]
-    try:
-        from api.services.lyra_embeddings import get_qdrant_client
-
-        client = get_qdrant_client()
-        for name in _COLLECTION_NAMES:
-            for suffix in ("", "_local"):
-                coll = f"{name}{suffix}"
-                try:
-                    info = client.get_collection(coll)
-                    qdrant_counts[coll] = info.points_count
-                except Exception:
-                    qdrant_counts[coll] = 0
-    except Exception:
-        qdrant_available = False
+        last_reindex = _last_reindex(session)
 
     # Empire boundary counts (static GeoJSON files, not in Qdrant)
-    empire_count = 0
-    boundary_count = 0
-    try:
-        meta_path = (
-            Path(__file__).resolve().parents[2] / "public" / "data" / "historical" / "metadata.json"
-        )
-        meta = json.loads(meta_path.read_text())
-        empire_count = meta.get("totalEmpires", 0)
-        for region_empires in meta.get("empires", {}).values():
-            for emp in region_empires:
-                boundary_count += emp.get("yearCount", 0)
-    except Exception:
-        pass
-
-    # Seshat polity count (source for empires Qdrant collection)
-    seshat_polity_count = 0
-    try:
-        polities_path = (
-            Path(__file__).resolve().parents[2]
-            / "ancient-nerds-map"
-            / "src"
-            / "data"
-            / "seshat"
-            / "polities.json"
-        )
-        polities_data = json.loads(polities_path.read_text())
-        seshat_polity_count = len(polities_data.get("polities", {}))
-    except Exception:
-        pass
+    meta_path = (
+        Path(__file__).resolve().parents[2] / "public" / "data" / "historical" / "metadata.json"
+    )
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    empire_count = meta["totalEmpires"]
+    boundary_count = sum(emp["yearCount"] for region in meta["empires"].values() for emp in region)
 
     # Build collection status for both backends
     _pg_counts = {
@@ -188,7 +177,7 @@ async def vector_sync_status():
         "news": pg_news,
         "transcripts": pg_transcripts,
         "articles": pg_articles,
-        "empires": seshat_polity_count,
+        "empires": len(load_seshat_polities()),
         "research": pg_research,
     }
     _no_delta = {
@@ -197,11 +186,12 @@ async def vector_sync_status():
         "research",
     }  # chunk counts aren't comparable to PG counts
 
+    qdrant_counts = _qdrant_counts(_pg_counts)
     collections_status = {}
-    for name in _COLLECTION_NAMES:
-        pg = _pg_counts[name]
-        voyage_count = qdrant_counts.get(name, 0)
-        local_count = qdrant_counts.get(f"{name}_local", 0)
+    for name, pg in _pg_counts.items():
+        # The API keeps numeric fields offline. Only online counts have a meaningful delta.
+        voyage_count = qdrant_counts.get(name, 0) if qdrant_counts is not None else 0
+        local_count = qdrant_counts.get(f"{name}_local", 0) if qdrant_counts is not None else 0
         entry: dict = {
             "pg_count": pg,
             # Flat fields for frontend (voyage as primary)
@@ -214,13 +204,13 @@ async def vector_sync_status():
             entry["note"] = "Qdrant count is chunks, PG count is source rows — delta not comparable"
             entry["delta"] = None
         else:
-            entry["delta"] = pg - voyage_count
-            entry["voyage"]["delta"] = pg - voyage_count
-            entry["local"]["delta"] = pg - local_count
+            entry["delta"] = pg - voyage_count if qdrant_counts is not None else None
+            entry["voyage"]["delta"] = entry["delta"]
+            entry["local"]["delta"] = pg - local_count if qdrant_counts is not None else None
         collections_status[name] = entry
 
     return {
-        "qdrant_available": qdrant_available,
+        "qdrant_available": qdrant_counts is not None,
         "collections": collections_status,
         "empires": {
             "empire_count": empire_count,
@@ -230,15 +220,7 @@ async def vector_sync_status():
             "running": reindex_running,
             "started_at": _reindex_state["started_at"],
             "collection": _reindex_state["collection"],
-            "last_completed_at": _reindex_state["last_completed_at"],
-            "last_duration_seconds": _reindex_state["last_duration_seconds"],
-            "last_result": _reindex_state["last_result"],
-        },
-        "auto_reindex": {
-            "enabled": _nightly_task is not None and not _nightly_task.done(),
-            "next_run_utc": _next_run_utc
-            if (_nightly_task is not None and not _nightly_task.done())
-            else None,
+            **last_reindex,
         },
     }
 
@@ -283,34 +265,27 @@ async def _run_reindex_sequence(cmds: list[list[str]], lock: InstanceLock):
     """
     collection = _reindex_state["collection"] or "all"
     start = time.monotonic()
-    results = []
+    result = "success"
     try:
         for cmd in cmds:
-            proc = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-            stdout, stderr = await proc.communicate()
+            # Child diagnostics stay in the container logs, outside the public status.
+            proc = await asyncio.create_subprocess_exec(*cmd)
+            await proc.communicate()
             if proc.returncode != 0:
-                output = (stderr or stdout or b"").decode(errors="replace")[-500:]
-                results.append(f"failed (exit {proc.returncode}): {output}")
-            else:
-                results.append("success")
-
-        duration = time.monotonic() - start
-        _reindex_state["last_duration_seconds"] = round(duration)
-        _reindex_state["last_completed_at"] = datetime.now(UTC).isoformat()
-        if all(r == "success" for r in results):
-            _reindex_state["last_result"] = "success"
-        else:
-            _reindex_state["last_result"] = "; ".join(results)
+                # The public status column is varchar(200). Never expose a child's stderr.
+                result = f"failed (exit {proc.returncode})"
+                logger.error("[VECTOR-SYNC] Reindex %s", result)
+    except asyncio.CancelledError:
+        result = "cancelled"
+        raise
     except Exception as exc:
-        _reindex_state["last_completed_at"] = datetime.now(UTC).isoformat()
-        _reindex_state["last_duration_seconds"] = round(time.monotonic() - start)
-        _reindex_state["last_result"] = f"error: {exc}"
+        result = f"error: {type(exc).__name__}"
+        logger.error("[VECTOR-SYNC] Reindex %s", result)
     finally:
         try:
+            _reindex_state["last_result"] = result
+            _reindex_state["last_completed_at"] = datetime.now(UTC).isoformat()
+            _reindex_state["last_duration_seconds"] = round(time.monotonic() - start)
             _reindex_state["running"] = False
             _reindex_state["started_at"] = None
             _reindex_state["collection"] = None

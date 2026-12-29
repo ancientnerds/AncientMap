@@ -135,6 +135,8 @@ class TestReplaceSourceExecution:
         # No existing sites
         mock_db.execute.return_value.fetchall.return_value = []
         mock_db.execute.return_value.fetchone.return_value = None
+        # The statement inserts both sites in one executemany call.
+        mock_db.execute.return_value.rowcount = 2
         mock_get_db.return_value = mock_db
 
         # Override the get_db dependency

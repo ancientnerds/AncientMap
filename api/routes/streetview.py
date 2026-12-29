@@ -23,6 +23,12 @@ CACHE_TTL = 86400
 GOOGLE_MAPS_API_KEY = os.environ.get("GOOGLE_MAPS_API_KEY", "")
 
 
+def _probe_error(reason: str) -> dict:
+    """Leave the embed usable when the probe fails, without caching a coverage claim."""
+    logger.warning("Street View check failed: %s", reason)
+    return {"available": True, "pano_id": None, "error": True}
+
+
 @router.get("/check")
 async def check_street_view(
     lat: float = Query(..., description="Latitude"),
@@ -36,19 +42,16 @@ async def check_street_view(
         - available: bool - whether Street View exists
         - pano_id: str | None - panorama ID if available
     """
+    if not GOOGLE_MAPS_API_KEY:
+        return {"available": True, "pano_id": None, "no_key": True}
+
     # Round coordinates for cache key (4 decimal places ≈ 11m precision)
-    cache_key = f"streetview:{lat:.4f}:{lon:.4f}"
+    cache_key = f"streetview:{lat:.4f}:{lon:.4f}:{radius}"
 
     # Check cache first
     cached = cache_get(cache_key)
     if cached is not None:
         return cached
-
-    # If no API key configured, always return available (let embed handle it)
-    if not GOOGLE_MAPS_API_KEY:
-        result = {"available": True, "pano_id": None, "no_key": True}
-        cache_set(cache_key, result, ttl=CACHE_TTL)
-        return result
 
     # Call Google Street View metadata API
     try:
@@ -59,29 +62,27 @@ async def check_street_view(
             )
 
             if response.status_code != 200:
-                logger.warning(f"Street View API error: {response.status_code}")
-                result = {"available": True, "pano_id": None, "error": True}
-                # Don't cache errors
-                return result
+                return _probe_error(f"HTTP {response.status_code}")
 
             data = response.json()
 
-            # API returns status: "OK" with pano_id if coverage exists
-            # Returns status: "ZERO_RESULTS" if no coverage
-            if data.get("status") == "OK" and data.get("pano_id"):
-                result = {
-                    "available": True,
-                    "pano_id": data.get("pano_id"),
-                    "location": data.get("location"),
-                }
-            else:
-                result = {"available": False, "pano_id": None}
+    except (httpx.HTTPError, ValueError) as exc:
+        # A request exception can include the URL with the API key.
+        return _probe_error(type(exc).__name__)
 
-            # Cache result
-            cache_set(cache_key, result, ttl=CACHE_TTL)
-            return result
+    if not isinstance(data, dict):
+        return _probe_error("invalid metadata")
+    status = data.get("status")
+    if status == "OK" and data.get("pano_id"):
+        result = {
+            "available": True,
+            "pano_id": data["pano_id"],
+            "location": data.get("location"),
+        }
+    elif status == "ZERO_RESULTS":
+        result = {"available": False, "pano_id": None}
+    else:
+        return _probe_error(f"invalid metadata or provider error (status={status})")
 
-    except Exception as e:
-        logger.warning(f"Street View check failed: {e}")
-        # On error, return available=True to let embed handle it
-        return {"available": True, "pano_id": None, "error": True}
+    cache_set(cache_key, result, ttl=CACHE_TTL)
+    return result

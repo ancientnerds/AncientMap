@@ -172,19 +172,6 @@ def normalize_transliteration(name: str) -> str:
     return result
 
 
-PERIOD_BUCKET_TO_YEAR = {
-    "< 4500 BC": -4500,
-    "4500 - 3000 BC": -4500,
-    "3000 - 1500 BC": -3000,
-    "1500 - 500 BC": -1500,
-    "500 BC - 1 AD": -500,
-    "1 - 500 AD": 1,
-    "500 - 1000 AD": 500,
-    "1000 - 1500 AD": 1000,
-    "1500+ AD": 1500,
-}
-
-
 def extract_period_from_text(text: str) -> int | None:
     """Try to extract a year from text.
 
@@ -318,6 +305,9 @@ def bucket_edge(label: str) -> int:
         f"{label!r} is not one of the {len(PERIOD_BUCKETS)} period buckets "
         f"{[name for name, _, _ in PERIOD_BUCKETS]}"
     )
+
+
+PERIOD_BUCKET_TO_YEAR = {label: bucket_edge(label) for label, _, _ in PERIOD_BUCKETS}
 
 
 def sanitize_filename(name: str, max_length: int = 100) -> str:

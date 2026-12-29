@@ -180,30 +180,23 @@ LLM_MODEL = os.getenv("LYRA_LLM_MODEL", "claude-haiku-5-5")
 # Seshat polity data (loaded once from bundled JSON)
 # ---------------------------------------------------------------------------
 
-_seshat_data: dict | None = None
+_seshat_data: dict[str, dict] | None = None
 
 
-def _load_seshat_data() -> dict:
-    """Load the bundled Seshat polities JSON (frontend bundle)."""
+def load_seshat_polities() -> dict[str, dict]:
+    """Load the shared polity lookup. Only cache a successfully read bundle."""
     global _seshat_data
-    if _seshat_data is not None:
-        return _seshat_data
-
-    # Try the frontend bundle location
-    candidates = [
-        Path("ancient-nerds-map/src/data/seshat/polities.json"),
-        Path("/app/ancient-nerds-map/src/data/seshat/polities.json"),
-    ]
-    for path in candidates:
-        if path.exists():
-            _seshat_data = json.loads(path.read_text(encoding="utf-8"))
-            logger.info(
-                f"Loaded Seshat data from {path}: {len(_seshat_data.get('polities', {}))} polities"
-            )
-            return _seshat_data
-
-    logger.warning("Seshat polities.json not found \u2014 empire knowledge unavailable")
-    _seshat_data = {"polities": {}}
+    if _seshat_data is None:
+        path = (
+            Path(__file__).resolve().parents[2] / "ancient-nerds-map/src/data/seshat/polities.json"
+        )
+        data = json.loads(path.read_text(encoding="utf-8"))
+        polities = data.get("polities") if isinstance(data, dict) else None
+        if not isinstance(polities, dict) or not all(
+            isinstance(p, dict) for p in polities.values()
+        ):
+            raise ValueError("Invalid Seshat bundle: expected a mapping of polities")
+        _seshat_data = polities
     return _seshat_data
 
 
@@ -419,7 +412,7 @@ def search_news(
             "site_mentioned": r.canonical_site_name or r.site_name_extracted,
             "date": r.created_at,
         }
-        if r.timestamp_seconds:
+        if r.timestamp_seconds is not None:
             item["timestamp_seconds"] = r.timestamp_seconds
             item["youtube_link"] = f"https://youtu.be/{r.video_id}?t={r.timestamp_seconds}"
         items.append(item)
@@ -439,12 +432,12 @@ def get_empire_data(empire_id: str) -> str:
             Common IDs: eg_new_kingdom, iq_neo_assyrian, it_roman_principate,
             gr_athenian, ir_achaemenid, cn_han_dynasty, in_maurya.
     """
-    data = _load_seshat_data()
-    polity = data.get("polities", {}).get(empire_id)
+    polities = load_seshat_polities()
+    polity = polities.get(empire_id)
 
     if not polity:
         # Try fuzzy match
-        available = list(data.get("polities", {}).keys())
+        available = list(polities)
         matches = [k for k in available if empire_id.lower() in k.lower()]
         if matches:
             return json.dumps(
@@ -1102,11 +1095,10 @@ def search_radar(
     params: dict = {"limit": limit}
 
     visible = ("enriched", "promoted", "pending")
-    if status and status in visible:
-        conditions.append("uc.enrichment_status = :status")
-        params["status"] = status
-    else:
-        conditions.append("uc.enrichment_status IN ('enriched', 'promoted', 'pending')")
+    if status is not None and status not in visible:
+        return f"Invalid status. Must be one of: {', '.join(visible)}"
+    conditions.append("uc.enrichment_status = ANY(:statuses)")
+    params["statuses"] = list(visible) if status is None else [status]
 
     if query:
         conditions.append("(uc.name ILIKE :q OR uc.corrected_name ILIKE :q)")
@@ -1146,7 +1138,7 @@ def search_radar(
             "period": r.period_name,
             "description": (r.description or "")[:200],
         }
-        if r.lat and r.lon:
+        if r.lat is not None and r.lon is not None:
             item["lat"] = r.lat
             item["lon"] = r.lon
         if r.wikipedia_url:
@@ -1333,11 +1325,11 @@ def _format_payload_for_rerank(payload: dict) -> str:
     return " | ".join(parts)
 
 
-@tool
+@tool(response_format="content_and_artifact")
 def search_articles(
     query: str,
     limit: int = 5,
-) -> str:
+) -> tuple[str, tuple[list[dict], int] | None]:
     """Search Lyra's weekly archaeological digest articles.
 
     Use when users ask about weekly summaries or want a digest of recent findings.
@@ -1351,18 +1343,21 @@ def search_articles(
     query = (query or "").strip()[:500]
     limit = max(1, min(limit, 10))
     if not query:
-        return "No query provided. Please specify what to search for in articles."
+        return "No query provided. Please specify what to search for in articles.", None
 
     try:
-        items, _vt = _hybrid_search(query, collection="articles", limit=limit)
+        items, tokens = _hybrid_search(query, collection="articles", limit=limit)
     except HybridSearchUnavailableError:
         return (
             "search_articles error: semantic search is temporarily unavailable "
             "(search backend failure). This is NOT an empty result — tell the user "
-            "article search is down right now."
+            "article search is down right now.",
+            None,
         )
+    # Keep the exact passages behind the answer for the agent's marker catalogue.
+    artifact = (items, tokens)
     if not items:
-        return "No article passages found matching the search."
+        return "No article passages found matching the search.", artifact
 
     lines = [f"Found {len(items)} article passage{'s' if len(items) != 1 else ''}:\n"]
     for i, item in enumerate(items, 1):
@@ -1383,7 +1378,7 @@ def search_articles(
             lines.append(f"   > {preview}")
         lines.append("")
 
-    return "\n".join(lines)
+    return "\n".join(lines), artifact
 
 
 @tool
