@@ -41,12 +41,12 @@ export default function LandingLive() {
           id="journal-live"
           fig={2}
           name="weekly journal"
-          status={`${journals.total} issues · every Sunday`}
+          status={`${journals.total} issues · every Monday`}
           page="/articles.html"
           poster="articles"
           title="Weekly journals"
           openLabel="Open journals"
-          foot={{ note: 'every Sunday · sourced, cited, illustrated', link: `all ${journals.total} journals →` }}
+          foot={{ note: 'every Monday · sourced, cited, illustrated', link: `all ${journals.total} journals →` }}
         />
       )}
       {papers && (

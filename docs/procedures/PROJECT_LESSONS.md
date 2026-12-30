@@ -203,9 +203,10 @@ sonst nicht kennt. Quellen und Datum stehen jeweils dabei; Stand ist der 19.09.2
 - **Statische Daten liegen nur in `public/data/` (Repo-Wurzel).**
   `ancient-nerds-map/public/data/` darf nicht existieren. *(`MEMORY.md:12`; allein
   wiederholt in `.gitignore`)*
-- **Der PWA-Service-Worker schluckt Nicht-`.html`-Pfade.** Jede Server-Route muss in
-  `navigateFallbackDenylist` (`vite.config.ts`) stehen; `curl` sieht den Bug nicht.
-  *(`reference-deployment-lessons:11`)*
+- **Der PWA-Service-Worker darf keine Navigation beantworten.** `navigateFallback` ist `null`
+  (`vite.config.ts`), damit jede Server-Route beim Server ankommt; eine Ausnahmeliste gibt es nicht
+  mehr. Ob das so bleibt, zeigt nur ein Browser, `curl` sieht den Service Worker nicht.
+  *(`reference-deployment-lessons:11`; Stand 2026-12-30)*
 - **Eine Precache-URL ohne 200 legt den Service Worker still.** Workbox installiert nur, wenn
   jede Precache-URL 200 liefert; sonst behält jeder Browser seinen alten Worker samt alter Seiten.
   `/site.html` antwortete ab 12.09. mit 404 (die API bedient die URL, die Datei ist nur SSR-Vorlage):
@@ -245,9 +246,9 @@ sonst nicht kennt. Quellen und Datum stehen jeweils dabei; Stand ist der 19.09.2
   *(WD2 review, 2026-09-26)*
 - **Kein Fallback- und Defensiv-Code** — Ursache fixen oder `available=False` mit klarem
   Grund. *(`feedback_no_fallbacks`, 2026-04-13; auch in `AGENTS.md`)*
-- **MiniMax PAYG existiert nicht** — nie nennen, immer in der Quota planen. `total_tokens`
-  unterschätzt etwa um Faktor 7; nur `probe_minimax_quota()` glauben.
-  *(`minimax-max-vs-payg`, 2026-09-19)*
+- **MiniMax PAYG existiert nicht** — nie nennen, immer in der Quota planen. Den Verbrauch
+  zeigen nur die Prozentwerte aus `probe_minimax_quota()`; `total_tokens` belegt ihn nicht.
+  *(`minimax-max-vs-payg`, 2026-09-19; der Faktor 7 ist seit 2026-09-30 zurückgenommen)*
 - **`thinking={"type":"disabled"}` hängt am Modell, nicht an der API** (live gemessen 2026-10-03,
   eine 64-Token-Anfrage je Modus über `pipeline.lyra.config._get_minimax_anthropic_client`):
   `MiniMax-M3` antwortet **200**, `MiniMax-M3.1-Flash-Preview` antwortet **400**
@@ -335,9 +336,9 @@ Runbook: `docs/procedures/STUDIO.md`.
   mit reinem Python reproduziert: 5 s Timeout, bei 45 s noch blockiert, der Enkelprozess lebt nach
   dem Kill. Zwei Konsequenzen: Streams an **Dateien** binden und den **Prozessbaum** killen
   (`taskkill /T /F` bzw. `killpg`) — so arbeitet `pipeline/studio/mcode.py`; und wer über
-  `cmd /c` startet, bekommt einen zusätzlichen Prozess, den man mitbedenken muss. Betrifft auch
-  den Remediation-Fahrer `scripts/remediation/mcode_driver.py` (Stand 2026-10-03 noch nicht auf
-  `main`); er entfernt in `run_git()` außerdem kein `GIT_*` (siehe „Betrieb und Deploy" oben).
+  `cmd /c` startet, bekommt einen zusätzlichen Prozess, den man mitbedenken muss. Dasselbe
+  gilt für den Remediation-Fahrer `scripts/remediation/mcode_driver.py`; sein `run_git()` läuft
+  ohne `GIT_*` (`pipeline/utils/git_env.py`, siehe „Betrieb und Deploy" oben).
   *(`pipeline/studio/mcode.py`, Messung `C:\tmp\studio_build\hangtest\probe.py`, 2026-10-03)*
 
 ## Nicht mehr gültig

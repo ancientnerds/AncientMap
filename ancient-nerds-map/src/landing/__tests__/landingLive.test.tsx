@@ -56,7 +56,7 @@ describe('LandingLive', () => {
 
   it('counts every section in its status line', () => {
     expect(html).toContain('3,189 stories · newest first')
-    expect(html).toContain('23 issues · every Sunday')
+    expect(html).toContain('23 issues · every Monday')
     expect(html).toContain('24 public · CC BY 4.0 · by Theo')
     expect(html).toContain('1,759,673 sites · 30 sources')
   })

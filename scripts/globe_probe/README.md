@@ -7,7 +7,7 @@ local routing, `fields=globe` projection, long-task window, image diff) are test
 `tests/scripts/test_globe_probe.py`.
 
 ```bash
-PY=C:/PythonProjects/AncientMap-globeload/.venv/Scripts/python.exe   # or any venv with playwright + Pillow
+PY=C:/PythonProjects/AncientMap/.venv/Scripts/python.exe   # or any venv with playwright + Pillow
 $PY -m playwright install chromium      # once per Playwright version (1.63 needs chromium-1243)
 
 $PY scripts/globe_probe/probe.py load --target prod  --device desktop --gpu
