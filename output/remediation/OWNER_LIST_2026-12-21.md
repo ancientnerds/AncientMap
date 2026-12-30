@@ -66,12 +66,19 @@ Bei [Roman Road from Silchester to Bath](https://ancientnerds.com/sites/england/
 
 Die alten Namen bleiben über die Suche auffindbar.
 
+### Nach deiner Antwort vom 29. Dezember geschrieben
+
+| Site | Vorher | Jetzt |
+| --- | --- | --- |
+| [Longyou Grottoes](https://ancientnerds.com/sites/china/longyou-grottoes-9aab078b) | „Undated“ | Beginn 960, Zeitband 500–1000 n. Chr. Die nationale Denkmalliste datiert die Höhlen in die Song- bis Qing-Zeit; 960 ist der Beginn der Song-Dynastie. Der Text nennt diese Datierung mit Quelle und sagt, dass das Alter umstritten ist. |
+
+In der Liste stand vorher, der Ort läge damit hinter der Zeitgrenze 500 n. Chr. Das war falsch: Diese Grenze gilt für Europa und Byzanz, für China gilt 1500 n. Chr. (D58).
+
 ### Offen, weil du etwas tun oder entscheiden musst
 
 | Site | Was offen ist |
 | --- | --- |
 | [Caer Caradoc](https://ancientnerds.com/sites/england/caer-caradoc-1baa447b) | Auf Wikidata hängt der Artikel „Caer Caradoc (Chapel Lawn)“ am falschen Eintrag Q5016860. Er gehört an Q17676711, und das Bild auf Q5016860 zeigt ebenfalls die andere Festung. Dafür braucht es ein Wikidata-Konto. Danach kann Q5016860 verknüpft werden. |
-| [Longyou Grottoes](https://ancientnerds.com/sites/china/longyou-grottoes-9aab078b) | Der Vorschlag „rund 50 v. Chr.“ ist widerlegt: Ein Fachtreffen von 2008 und die nationale Denkmalliste sehen in den Höhlen einen Steinbruch der Song-Zeit. Dann läge der Ort hinter der Zeitgrenze 500 n. Chr. Bleibt „Undated“, bis du entscheidest. |
 | [Ruins of Talamanca](https://ancientnerds.com/sites/spain/ruins-of-talamanca-22362770) | Behalten. Die Mauer beginnt 860, nur zwei Seiten nennen ihre ältesten Teile spätrömisch. |
 | [Watson Brake](https://ancientnerds.com/sites/usa/watson-brake-28e69878) | Wird ohne Bild gezeigt, auf Commons gibt es kein freies Foto. |
 | [Al Thumamah, Riyadh](https://ancientnerds.com/sites/saudi-arabia/al-thumamah-riyadh-9b3a51e8) | Verknüpfung behalten, wie vorgeschlagen. |

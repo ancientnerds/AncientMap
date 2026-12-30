@@ -2,6 +2,16 @@
 
 Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 
+## Done (2026-12-30 00:30 UTC): the owner's answers of 29 December are written
+
+- **Longyou Grottoes**: start 960 (Song dynasty, the national heritage list), written 2026-12-29 23:30 by wave `2026-12-29a` (lane `owner-values`); one sentence on the disputed date with two sources, run
+  `enrich-2026-12-29-longyou`, written 23:39 after a second reader and the judge. The limit of 500 AD named in the old list was wrong: D58 allows China until 1500. Undo the text first, then the start.
+- **Wrecks**: `shipwrecks_oxrep` reloaded under D58 in one transaction: 1,579 to 1,383 rows (1,334 with a start, 1,331 with an end, none after 500), names and the two story links kept.
+  The rows as they were: `backups/shipwrecks_oxrep_2026-12-30/` on the server.
+- **Card data** `2026-12-30a`: 20 values on six sites. Longyou lost its two empires; five other caves lost one point of mystery, because Longyou now shares their type and period. `-30b` found nothing.
+- **Export** rebuilt 00:27 UTC: 4,810 curated sites, 0 differing; `CLOSEOUT.json`.
+- **Open**: section 1 of `OWNER_LIST_2026-12-21.md` (Caer Caradoc on Wikidata, the pictures the owner linked, 13 points nobody prints).
+
 ## Done (2026-12-25): the owner's yes to the owner list is carried out (D170), then the final deploy
 
 - **Written 07:47 to 09:45** with 0 deviations, every undo rehearsed: fields `2026-12-25a` to `-e` (lane `owner-values`, `mechanical/owner_values.py`), links `2026-12-25a` and `-d`, old names as aliases (`-a`, `-d`),
@@ -12,7 +22,6 @@ Newest entry first. Rules: `GOAL_2026-12-21.md`. Times are UTC.
 - **Spot check**: none was drawn after these writes; `goal_status.py` says so ("vor dem letzten Produktionswrite gezogen"). The 89 changed pages were read in full instead.
 - **Deploy**: the first push to `main` (`665689f`) did not deploy, its CI was red on Linux only: psutil missing in a test, pypdf CVE-2026-150312, then a race in the page client's test and Pillow's CVE-2026-137940.
   The first three are fixed; the Pillow advisory has no fixed release and is excepted by name in `ci.yml` (owner's yes, 25 December). Lesson: dispatch CI on the work branch (it never deploys there) before pushing `main`.
-- **Open**: section 1 of `OWNER_LIST_2026-12-21.md` (Caer Caradoc on Wikidata, Longyou Grottoes, 125 pictures the owner linked, 13 points nobody prints).
 
 ## Done (2026-12-25 00:55 UTC): spot check 6 passed, nothing open
 
