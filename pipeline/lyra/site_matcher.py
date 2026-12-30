@@ -677,13 +677,24 @@ def conflicts_with(contrib: UserContribution, country, lat, lon, qid=None) -> bo
     )
 
 
+def _site_qid(raw: dict) -> str | None:
+    """The one Wikidata item a site's `raw_data` names.
+
+    `wikidata_id` comes from the wikidata source. `wikidata` is an object with a `qid` for lyra and
+    plain text for osm_historic and topostext. OpenStreetMap's text may also hold several items or
+    an address: those name no single item.
+    """
+    tag = raw.get("wikidata")
+    qid = raw.get("wikidata_id") or (tag.get("qid") if isinstance(tag, dict) else tag)
+    return qid if qid and re.fullmatch(r"Q[1-9]\d*", qid) else None
+
+
 def fill_contrib_from_site(contrib: UserContribution, site: UnifiedSite) -> None:
     """Only copy fields from one identified match. Coordinates are indivisible."""
     data = dict(contrib.enrichment_data or {})
     previous = data.get("matched_site_id") or (data.get("db_match") or {}).get("site_id")
     url = site.source_url or ""
-    raw = site.raw_data or {}
-    qid = raw.get("wikidata_id") or (raw.get("wikidata") or {}).get("qid")
+    qid = _site_qid(site.raw_data or {})
     if not qid and "wikidata.org" in url and (match := re.search(r"Q\d+", url)):
         qid = match.group()
     if (

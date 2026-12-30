@@ -44,6 +44,28 @@ def test_coordinates_are_atomic_and_zero_is_not_missing(lat, lon):
     assert (c.lat, c.lon) == (lat, lon)
 
 
+@pytest.mark.parametrize(
+    "raw_data,qid",
+    [
+        ({"wikidata_id": "Q1000322"}, "Q1000322"),  # wikidata
+        ({"wikidata": {"qid": "Q1260331", "country": "India"}}, "Q1260331"),  # lyra
+        ({"wikidata": "Q1001370"}, "Q1001370"),  # topostext, osm_historic
+        ({"wikidata": None}, None),
+        ({"wikidata": {}}, None),
+        ({"wikidata": "Q5908762;Q26617187"}, None),  # two items name no single one
+        ({"wikidata": "https://commons.wikimedia.org/wiki/Category:Marienkirche_Putzkau"}, None),
+        ({}, None),
+        (None, None),
+    ],
+)
+def test_the_wikidata_item_is_read_from_every_source_shape(raw_data, qid):
+    c = UserContribution(name="Test")
+    site = UnifiedSite(id=uuid.uuid4(), name="Test", country="Turkey", raw_data=raw_data)
+    matcher.fill_contrib_from_site(c, site)
+    assert c.wikidata_id == qid
+    assert c.enrichment_data["matched_site_id"] == str(site.id)
+
+
 def test_never_mix_fields_from_two_database_matches(monkeypatch):
     c = UserContribution(name="Test")
     first = UnifiedSite(id=uuid.uuid4(), name="Test", country="Turkey")
