@@ -355,6 +355,12 @@ async def list_adapters():
             "favicon": "",
             "group": "internal",
         },
+        "film_facts": {
+            "label": "Checked Film Sources",
+            "icon": "",
+            "favicon": "",
+            "group": "internal",
+        },
         "youtube_transcripts": {
             "label": "YouTube Transcripts",
             "icon": "",

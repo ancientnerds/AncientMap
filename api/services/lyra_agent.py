@@ -55,6 +55,7 @@ from api.services.lyra_schema import (
 )
 from api.services.lyra_tool_prompts import wrap_tool_result
 from api.services.lyra_tools import (
+    FILM_FACT_MIN_RELEVANCE,
     LLM_MODEL,
     PUBLIC_STORY_IDS_SQL,
     TOOLS,
@@ -285,11 +286,14 @@ def _extract_source_chunks(raw_tool_results: list[str]) -> list[dict]:
             content = item.get("text_preview") or item.get("summary") or item.get("text") or ""
             ts = item.get("timestamp_seconds")
 
-            if not channel and not content:
+            if not channel and not content and not item.get("source_urls"):
                 continue
 
             label = channel
-            if headline:
+            if item.get("source_urls"):  # a checked fact of our films is its source's
+                label = item["source"]
+                content = item["description"]
+            elif headline:
                 label = f'{channel} — "{headline}"'
             if ts is not None:
                 mm, ss = divmod(int(ts), 60)
@@ -448,6 +452,7 @@ def _build_entities_catalogue(
     all_news: list[dict],
     all_transcripts: list[dict],
     all_articles: list[dict],
+    all_facts: list[dict],
     tool_payloads: list[tuple[str, Any]],
     raw_tool_results: list[str],
     citations: bool = True,
@@ -527,6 +532,32 @@ def _build_entities_catalogue(
             _entities["links"].extend(
                 {"text": ch["name"], "url": ch["youtube_url"]} for ch in items[:10]
             )
+
+    # Checked facts: the work each one rests on, and our film about it once it is public.
+    searched = [
+        item
+        for tool_name, payload in tool_payloads
+        if tool_name == "vector_search" and isinstance(payload, list)
+        for item in payload
+        if item.get("source_urls")
+    ]
+    seen_urls = {link["url"] for link in _entities["links"]}
+    for fact in [*all_facts, *searched]:
+        url = fact["source_urls"][0]
+        if url not in seen_urls:
+            _entities["links"].append({"text": fact["source"], "url": url})
+            seen_urls.add(url)
+        film = fact.get("our_film")
+        if film and film["video_id"] not in seen_vids:
+            videos.append(
+                {
+                    "video_id": film["video_id"],
+                    "channel": film["channel"],
+                    "timestamp_seconds": 0,
+                    "headline": film["title"],
+                }
+            )
+            seen_vids.add(film["video_id"])
 
     # Extract numbered web search citations from raw_tool_results.
     # Stored separately as web_sources (NOT in links) to prevent the
@@ -749,9 +780,23 @@ def _apply_relevance_filter(
     return [r for r in results if r.get("relevance", 0) >= threshold]
 
 
+#: Checked facts in one chat, over all query variants. The reader pays for the context.
+_FACTS_PER_CHAT = 5
+
+
 def _auto_retrieve(
     queries: list[str], context_type: str
-) -> tuple[str, list[dict], list[dict], float | None, int, list[dict], list[dict], list[dict]]:
+) -> tuple[
+    str,
+    list[dict],
+    list[dict],
+    float | None,
+    int,
+    list[dict],
+    list[dict],
+    list[dict],
+    list[dict],
+]:
     """Run automatic hybrid retrieval BEFORE the LLM sees the message.
 
     Searches Qdrant collections on every sub-query (from decomposition):
@@ -760,6 +805,7 @@ def _auto_retrieve(
     - Transcripts collection (limit=3) for relevant transcript passages
     - Articles collection (limit=3) for relevant weekly digest articles
     - Research collection (limit=3) for relevant research paper sections
+    - Film facts collection (limit=4) for checked statements about the sites found
 
     All searches run in parallel via ThreadPoolExecutor for speed.
 
@@ -770,7 +816,7 @@ def _auto_retrieve(
         Tuple of (formatted context string, list of site result dicts for map highlighting,
         list of news result dicts for sidebar cards, average relevance score or None,
         total Voyage tokens used, list of transcript chunk dicts, list of article chunk dicts,
-        list of research chunk dicts).
+        list of research chunk dicts, list of the checked facts that stand in the context).
     """
     from concurrent.futures import ThreadPoolExecutor
 
@@ -794,6 +840,9 @@ def _auto_retrieve(
         search_tasks.append(("articles", sub_q, 3))
     for sub_q in queries:
         search_tasks.append(("research", sub_q, 3))
+    if context_type != "news":
+        for sub_q in queries:
+            search_tasks.append(("film_facts", sub_q, 4))
 
     # Execute all Qdrant searches in parallel (was sequential: 200-500ms each)
     def _do_search(task: tuple[str, str, int]) -> tuple[str, list[dict], int]:
@@ -821,6 +870,7 @@ def _auto_retrieve(
     transcript_chunks: list[dict] = []
     article_chunks: list[dict] = []
     research_chunks: list[dict] = []
+    film_facts: dict[str, dict] = {}
 
     for coll, results, vt in search_results:
         total_voyage_tokens += vt
@@ -858,6 +908,10 @@ def _auto_retrieve(
                 if pid and pid not in seen_paper_ids:
                     seen_paper_ids.add(pid)
                     research_chunks.append(r)
+        elif coll == "film_facts":
+            for r in results:  # the best score of the query variants counts
+                if r["relevance"] > film_facts.get(r["id"], {"relevance": -1.0})["relevance"]:
+                    film_facts[r["id"]] = r
 
     # Format site results
     sites_for_context = _apply_relevance_filter(site_results)
@@ -946,8 +1000,36 @@ def _auto_retrieve(
             lines.append(line)
         context_parts.append("### Research Papers\n" + "\n".join(lines))
 
+    found = {r["id"] for r in sites_for_context}
+    facts_for_context = sorted(
+        _apply_relevance_filter(
+            [
+                r
+                for r in film_facts.values()
+                if r["site_id"] in found or r["relevance"] >= FILM_FACT_MIN_RELEVANCE
+            ]
+        ),
+        key=lambda r: -r["relevance"],
+    )[:_FACTS_PER_CHAT]
+    if facts_for_context:
+        lines = []
+        for r in facts_for_context:
+            disputed = " (sources disagree)" if r["contested"] else ""
+            line = f"- {r['description']}{disputed}\n  Source: {r['source']}, {r['source_urls'][0]}"
+            if "our_film" in r:
+                film = r["our_film"]
+                line += (
+                    f"\n  Our film about it: {film['title']} ({film['channel']}) "
+                    f"[youtube: {film['video_id']}]"
+                )
+            lines.append(line)
+        context_parts.append(
+            "### Checked facts\nWhen you use one, name its source in the sentence and link it.\n"
+            + "\n".join(lines)
+        )
+
     if not context_parts:
-        return "", [], [], None, total_voyage_tokens, [], article_chunks, research_chunks
+        return "", [], [], None, total_voyage_tokens, [], article_chunks, research_chunks, []
 
     # Semantic dedup: remove near-duplicate results across retrieval sources
     site_results = _semantic_dedup(site_results, text_key="description")
@@ -974,6 +1056,7 @@ def _auto_retrieve(
         transcript_chunks,
         article_chunks,
         research_chunks,
+        facts_for_context,
     )
 
 
@@ -1476,6 +1559,7 @@ async def run_agent_stream(
     all_news: list[dict] = []
     all_transcripts: list[dict] = []
     all_articles: list[dict] = []
+    all_facts: list[dict] = []
     radar_names: set[str] = set()
     avg_relevance: float | None = None
     total_input_tokens = 0
@@ -1610,6 +1694,7 @@ async def run_agent_stream(
                 auto_transcript_results,
                 auto_article_results,
                 _auto_research_results,
+                all_facts,
             ) = auto_result_or_exc
             total_voyage_tokens += vt
             # Extend all_transcripts (deduped by video_id)
@@ -2698,6 +2783,7 @@ async def run_agent_stream(
                 all_news,
                 all_transcripts,
                 all_articles,
+                all_facts,
                 tool_payloads,
                 raw_tool_results,
                 citations,

@@ -62,6 +62,7 @@ from api.routes import (
     sources,
     stats_access,
     streetview,
+    studio_knowledge,
     theo,
     vector_sync,
     wiki_images,
@@ -365,6 +366,7 @@ app.include_router(wiki_images.router, prefix="/api/wiki-images", tags=["wiki-im
 
 app.include_router(interactions.router, prefix="/api/interactions", tags=["interactions"])
 app.include_router(library.router, prefix="/api/library", tags=["library"])
+app.include_router(studio_knowledge.router, prefix="/api/studio", tags=["studio"])
 app.include_router(cardgame_router, prefix="/api/cards", tags=["cards"])
 app.include_router(theo.router, prefix="/api/theo", tags=["theo"])
 

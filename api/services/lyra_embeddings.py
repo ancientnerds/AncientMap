@@ -96,6 +96,26 @@ def get_qdrant_client():
     return _qdrant_client
 
 
+def ensure_collection(client, name: str, vector_size: int = 1024) -> None:
+    """Create collection with named dense + BM25 sparse vectors if it doesn't exist."""
+    from qdrant_client.models import Distance, Modifier, SparseVectorParams, VectorParams
+
+    if name in {c.name for c in client.get_collections().collections}:
+        logger.info(f"Collection '{name}' already exists")
+        return
+    client.create_collection(
+        collection_name=name,
+        vectors_config={
+            "dense": VectorParams(size=vector_size, distance=Distance.COSINE),
+        },
+        sparse_vectors_config={
+            "bm25": SparseVectorParams(modifier=Modifier.IDF),
+        },
+        on_disk_payload=True,
+    )
+    logger.info(f"Created collection '{name}' (dense={vector_size}, sparse=bm25)")
+
+
 def get_reranker() -> voyageai.Client:
     """Get Voyage AI reranker client."""
     return _get_voyage_client()

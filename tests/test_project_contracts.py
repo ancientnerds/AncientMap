@@ -133,7 +133,7 @@ if __name__ == "__main__":
             assert callable(getattr(import_module(module), target)), (module, target)
         assert "pipeline.studio" not in sys.modules, "Studio runs only on the workstation"
 
-        api_only = {"ancientnerds_research", "youtube_transcripts"}
+        api_only = {"ancientnerds_research", "youtube_transcripts", "film_facts"}
         settings = orchestrator.LyraSettings()
         with patch("httpx.Client"):
             without_api = MultiSourceSearch(settings)._adapters.keys()

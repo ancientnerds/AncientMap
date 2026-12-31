@@ -120,7 +120,7 @@ def _qdrant_counts(names: Iterable[str]) -> dict[str, int] | None:
 
 class ReindexRequest(BaseModel):
     collection: str | None = (
-        None  # "sites" | "news" | "transcripts" | "articles" | "empires" | "research" | None (all)
+        None  # "sites" | "news" | "transcripts" | "articles" | "empires" | "research" | "film_facts" | None (all)
     )
     rebuild: bool = False
 
@@ -160,6 +160,12 @@ def _read_vector_status() -> dict:
         pg_research = session.execute(
             text("SELECT COUNT(*) FROM research_requests r WHERE " + PUBLIC_PAPER_WHERE)
         ).scalar_one()
+        pg_film_facts = session.execute(
+            text(
+                "SELECT COUNT(*) FROM film_facts f JOIN film_knowledge k USING (film) "
+                "WHERE f.withdrawn_reason IS NULL AND k.withdrawn_reason IS NULL"
+            )
+        ).scalar_one()
         # Per instance the in-memory flag only knows its own runs; the lock knows both.
         reindex_running = lock_is_held(session, REINDEX_LOCK)
         last_reindex = _last_reindex(session)
@@ -180,6 +186,7 @@ def _read_vector_status() -> dict:
         "articles": pg_articles,
         "empires": len(load_seshat_polities()),
         "research": pg_research,
+        "film_facts": pg_film_facts,
     }
     _no_delta = {
         "transcripts",

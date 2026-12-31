@@ -2,13 +2,14 @@
 """
 Build Lyra Vector Index — Qdrant collections for hybrid semantic search.
 
-Creates six collections with named vectors:
+Creates seven collections with named vectors:
   - sites: dense (voyage-4-large, 1024-dim) + bm25 (sparse, IDF-weighted)
   - news: dense (voyage-4-large, 1024-dim) + bm25 (sparse, IDF-weighted)
   - transcripts: dense (voyage-4-large, 1024-dim) + bm25 (sparse, IDF-weighted)
   - articles: dense (voyage-4-large, 1024-dim) + bm25 (sparse, IDF-weighted)
   - empires: dense (voyage-4-large, 1024-dim) + bm25 (sparse, IDF-weighted)
   - research: dense (voyage-4-large, 1024-dim) + bm25 (sparse, IDF-weighted)
+  - film_facts: dense (voyage-4-large, 1024-dim) + bm25 (sparse, IDF-weighted)
 
 Queries use voyage-4 for dense (shared embedding space, cheaper) + Qdrant/bm25 for sparse.
 RRF fusion merges results, then Voyage rerank-2.5-lite scores the top-K.
@@ -23,6 +24,7 @@ Usage:
   python scripts/build_lyra_index.py --collection articles
   python scripts/build_lyra_index.py --collection empires
   python scripts/build_lyra_index.py --collection research
+  python scripts/build_lyra_index.py --collection film_facts
   python scripts/build_lyra_index.py --rebuild  # wipe and rebuild
 """
 
@@ -45,17 +47,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
-    Distance,
-    Modifier,
     PointIdsList,
     PointStruct,
     SparseVector,
-    SparseVectorParams,
-    VectorParams,
 )
 from sqlalchemy import text
 
-from api.services.lyra_embeddings import get_embeddings, get_sparse_model
+from api.services import film_fact_index
+from api.services.lyra_embeddings import ensure_collection, get_embeddings, get_sparse_model
 from pipeline.database import get_session
 from pipeline.research_html_renderer import PUBLIC_PAPER_WHERE
 from pipeline.utils.public_sites import has_indexable_description, is_retired, not_retired
@@ -72,25 +71,6 @@ VECTOR_SIZE = 1024  # voyage-4-large
 
 def get_qdrant() -> QdrantClient:
     return QdrantClient(host=QDRANT_HOST, port=QDRANT_PORT)
-
-
-def ensure_collection(client: QdrantClient, name: str, vector_size: int):
-    """Create collection with named dense + BM25 sparse vectors if it doesn't exist."""
-    collections = [c.name for c in client.get_collections().collections]
-    if name not in collections:
-        client.create_collection(
-            collection_name=name,
-            vectors_config={
-                "dense": VectorParams(size=vector_size, distance=Distance.COSINE),
-            },
-            sparse_vectors_config={
-                "bm25": SparseVectorParams(modifier=Modifier.IDF),
-            },
-            on_disk_payload=True,
-        )
-        logger.info(f"Created collection '{name}' (dense={vector_size}, sparse=bm25)")
-    else:
-        logger.info(f"Collection '{name}' already exists")
 
 
 def create_payload_indexes(client: QdrantClient, collection: str, fields: list[str]):
@@ -1227,7 +1207,7 @@ def main():
     parser = argparse.ArgumentParser(description="Build Lyra vector index")
     parser.add_argument(
         "--collection",
-        choices=["sites", "news", "transcripts", "articles", "empires", "research"],
+        choices=["sites", "news", "transcripts", "articles", "empires", "research", "film_facts"],
         help="Only index this collection",
     )
     parser.add_argument("--rebuild", action="store_true", help="Wipe and rebuild from scratch")
@@ -1258,6 +1238,11 @@ def main():
 
     if args.collection is None or args.collection == "research":
         index_research(client, embeddings, sparse_model, **kwargs)
+
+    if args.collection is None or args.collection == "film_facts":
+        if args.rebuild:
+            client.delete_collection(film_fact_index.COLLECTION)
+        film_fact_index.sync()
 
     logger.info("All done!")
 

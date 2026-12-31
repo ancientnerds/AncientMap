@@ -26,7 +26,7 @@ const snapshot = {
 }
 const count = { pg_count: 6, qdrant_count: 0, delta: null }
 const chunks = { ...count, note: 'Chunks' }
-const collections = { sites: count, news: count, empires: count, transcripts: chunks, articles: chunks, research: chunks }
+const collections = { sites: count, news: count, empires: count, transcripts: chunks, articles: chunks, research: chunks, film_facts: count }
 const vectorStatus = { qdrant_available: false, reindex: { running: false }, collections }
 const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>()
 
@@ -86,7 +86,7 @@ it('keeps source counts but never reports zero vectors or missing chunks during 
   await showPage()
   await click('.db-qdrant-pill')
   const rows = document.querySelectorAll('.db-qdrant-row')
-  expect(rows).toHaveLength(6)
+  expect(rows).toHaveLength(Object.keys(collections).length)
   for (const row of rows) {
     expect(row.textContent).toContain('6')
     expect(row.textContent).toContain('Unavailable')
@@ -101,12 +101,28 @@ it('does not report OK when one collection has missing and another has extra poi
     '/vector-sync/status': async () => Response.json({
       ...vectorStatus, qdrant_available: true, collections: {
         sites: { ...equal, qdrant_count: 5, delta: 1 }, news: { ...equal, qdrant_count: 7, delta: -1 },
-        empires: equal, transcripts: indexed, articles: indexed, research: indexed,
+        empires: equal, transcripts: indexed, articles: indexed, research: indexed, film_facts: equal,
       },
     }),
   })
   expect(get('.db-qdrant-pill').textContent).not.toContain('OK')
   expect(get('.db-qdrant-pill').classList.contains('db-qdrant-stale')).toBe(true)
+})
+
+it('shows which collection is short when only the film facts are', async () => {
+  const equal = { pg_count: 6, qdrant_count: 6, delta: 0 }
+  await showPage({
+    '/vector-sync/status': async () => Response.json({
+      ...vectorStatus, qdrant_available: true, collections: {
+        sites: equal, news: equal, empires: equal, transcripts: equal, articles: equal, research: equal,
+        film_facts: { pg_count: 96, qdrant_count: 0, delta: 96 },
+      },
+    }),
+  })
+  expect(get('.db-qdrant-pill').textContent).toContain('-96')
+  await click('.db-qdrant-pill')
+  const short = [...document.querySelectorAll('.db-qdrant-row')].filter(row => row.querySelector('.stale'))
+  expect(short.map(row => row.querySelector('.db-qdrant-col-name')!.textContent)).toEqual(['Film Facts'])
 })
 
 it('opens the popup of a site without a stored label with the period its row shows', async () => {
@@ -289,7 +305,7 @@ it('does not retain an old Qdrant count after a failed poll', async () => {
     '/vector-sync/status': async () => live ? Response.json(vectorStatus) : new Response(null, { status: 503 }),
   })
   await click('.db-qdrant-pill')
-  expect(document.querySelectorAll('.db-qdrant-row')).toHaveLength(6)
+  expect(document.querySelectorAll('.db-qdrant-row')).toHaveLength(Object.keys(collections).length)
   live = false
   await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
   expect(document.querySelectorAll('.db-qdrant-row')).toHaveLength(0)

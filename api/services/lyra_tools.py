@@ -16,6 +16,7 @@ from langchain_core.tools import tool
 from sqlalchemy import select, text
 from sqlalchemy.dialects import postgresql
 
+from api.services import film_fact_index
 from api.services.lyra_backends import CHAT_EFFORT, CHAT_THINKING, raise_on_refusal
 from api.services.radar_feed import public_position
 from api.services.radar_public_list import list_finds
@@ -659,6 +660,10 @@ _RERANK_INSTRUCTIONS = {
         "in-depth analysis, cited evidence, and expert synthesis. Rank sections with "
         "specific archaeological findings and scholarly argumentation higher than summaries."
     ),
+    "film_facts": (
+        "Prioritize statements that answer the query itself: the same place, person, object or "
+        "event. Rank a statement about another place low, even when its topic is similar."
+    ),
 }
 
 _THEORY_RERANK_INSTRUCTIONS = {
@@ -688,7 +693,15 @@ _THEORY_RERANK_INSTRUCTIONS = {
         "explanations with scholarly evidence and critical analysis. Rank sections with "
         "substantive argumentation and cited sources higher than passing mentions."
     ),
+    "film_facts": _RERANK_INSTRUCTIONS["film_facts"],
 }
+
+#: From this rerank score on, a film fact is about the question. The collection covers a few places,
+#: so its best hit for any other question is still about one of them. Measured on 2026-12-31 with 935
+#: statements about eleven places: the best hit of 25 of 26 questions about those places scored 0.57
+#: to 0.73 (a Spanish one 0.49), of 25 of 26 questions about other places 0.36 to 0.51 (the other,
+#: about the builder of one of the places, 0.69, and that place is an answer to it).
+FILM_FACT_MIN_RELEVANCE = 0.53
 
 _THEORY_KEYWORDS = frozenset(
     {
@@ -1026,6 +1039,8 @@ def _hybrid_search_inner(
         scored_points = _drop_retired_sites(scored_points)
     elif collection == "news":
         scored_points = _drop_hidden_stories(scored_points)
+    elif collection == film_fact_index.COLLECTION:
+        scored_points = film_fact_index.present(scored_points)
     if not scored_points:
         return [], voyage_tokens
 
@@ -1065,22 +1080,33 @@ def vector_search(
     site_type: str | None = None,
     channel: str | None = None,
 ) -> str:
-    """Deep semantic search across sites, news, transcripts, articles, empires, or research using hybrid dense+BM25 vectors.
+    """Deep semantic search across sites, news, transcripts, articles, empires, research, or film_facts using hybrid dense+BM25 vectors.
 
     Use for deep semantic search when keyword search (search_sites, search_news) didn't find enough.
-    Works across sites, news, transcripts, articles, empires, and research collections. Results contain
+    Works across sites, news, transcripts, articles, empires, research and film_facts collections. Results contain
     collection-specific fields for creating the appropriate marker types.
+    'film_facts' holds single checked statements about a few famous places, each with its original source:
+    who found, moved, stole, repaired or described something, when, and what sources disagree about.
+    Use it for a story, a person or a detail at a place. Name the statement's source, never this database.
 
     Args:
         query: Natural language query.
-        collection: Which collection to search: 'sites', 'news', 'transcripts', 'articles', 'empires', or 'research'.
+        collection: Which collection to search: 'sites', 'news', 'transcripts', 'articles', 'empires', 'research', or 'film_facts'.
         limit: Max results (default 5, max 20).
         country: Filter by country name (e.g. 'Turkey', 'Egypt').
         period: Filter by period name (e.g. 'Bronze Age', 'Neolithic').
         site_type: Filter by site type (e.g. 'settlement', 'temple').
         channel: Filter by channel name (e.g. 'World of Antiquity'). Works on news and transcripts collections.
     """
-    _VALID_COLLECTIONS = {"sites", "news", "transcripts", "articles", "empires", "research"}
+    _VALID_COLLECTIONS = {
+        "sites",
+        "news",
+        "transcripts",
+        "articles",
+        "empires",
+        "research",
+        film_fact_index.COLLECTION,
+    }
     if collection not in _VALID_COLLECTIONS:
         return f"Invalid collection '{collection}'. Must be one of: {', '.join(sorted(_VALID_COLLECTIONS))}"
     query = (query or "")[:500]

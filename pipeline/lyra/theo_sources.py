@@ -33,6 +33,7 @@ load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 from pipeline.lyra.blocked_domains import listed_domain_of
 from pipeline.lyra.config import LyraSettings
+from pipeline.lyra.film_knowledge_rules import work_of
 from pipeline.lyra.minimax_shared import (
     WebSearchResult,
     create_minimax_client,
@@ -181,6 +182,7 @@ SOURCE_GROUPS: dict[str, list[str]] = {
     "standard": [
         "ancientnerds_db",
         "ancientnerds_research",
+        "film_facts",
         "youtube_transcripts",
         "semantic_scholar",
         "openalex",
@@ -191,6 +193,7 @@ SOURCE_GROUPS: dict[str, list[str]] = {
     "full": [
         "ancientnerds_db",
         "ancientnerds_research",
+        "film_facts",
         "youtube_transcripts",
         "semantic_scholar",
         "openalex",
@@ -205,6 +208,7 @@ SOURCE_GROUPS: dict[str, list[str]] = {
     "exhaustive": [
         "ancientnerds_db",
         "ancientnerds_research",
+        "film_facts",
         "youtube_transcripts",
         "semantic_scholar",
         "openalex",
@@ -1395,6 +1399,79 @@ class TranscriptAdapter(SourceAdapter):
             return []
 
 
+#: The quoted words of one work in a film's result. Fewer than what counts as a fetched page
+#: (handlers/content_fetch.py), so the page itself is still read.
+_QUOTED_WORDS = 450
+
+
+def _one_of_two(first: RawSource, second: RawSource) -> RawSource:
+    """Two results with one address. A film's result has only the address, a name and a few words,
+    so a catalogue's result with DOI, authors and abstract is the better one. Two films' results
+    keep the words of both."""
+    films = [r.source_api == "film_facts" for r in (first, second)]
+    if films == [True, False]:
+        return second
+    joined = f"{first.snippet} … {second.snippet}"
+    if films == [True, True] and second.snippet not in first.snippet:
+        if len(joined) <= _QUOTED_WORDS:
+            first.snippet = joined
+    return first
+
+
+class FilmFactsAdapter(SourceAdapter):
+    """The original works behind the checked facts of our films (docs/procedures/FILM_KNOWLEDGE.md).
+
+    It returns the work, never us: its address, its name and its own words. Our statement helps to
+    find the row and stays out of the result, because a snippet is archived as the source's text and
+    citations are checked against it. For the same reason a row is left out when it has no quotation,
+    or when nobody can say which of its addresses the quotations come from. One row is one source:
+    a copy or another page of the same work is no second witness.
+    """
+
+    @property
+    def name(self) -> str:
+        return "film_facts"
+
+    @property
+    def default_tier(self) -> int:
+        return 3  # The registry scores the work itself by its address
+
+    async def search(self, query: str, max_results: int = 5) -> list[RawSource]:
+        def _do() -> list[RawSource]:
+            from api.services.lyra_tools import (
+                FILM_FACT_MIN_RELEVANCE,
+                HybridSearchUnavailableError,
+                _hybrid_search,
+            )
+
+            try:
+                items, _ = _hybrid_search(query, collection="film_facts", limit=max_results)
+            except HybridSearchUnavailableError as exc:
+                logger.warning("film_facts adapter degraded, Qdrant down: %s", exc)
+                return []
+
+            works: dict[str, RawSource] = {}
+            for item in items:
+                words, url = item["text_preview"], item["quoted_at"]
+                if item["relevance"] < FILM_FACT_MIN_RELEVANCE or not words or not url:
+                    continue
+                found = RawSource(
+                    url=url,
+                    title=work_of(item["source"]),
+                    snippet=words[:_QUOTED_WORDS],
+                    source_api=self.name,
+                    default_tier=self.default_tier,
+                )
+                works[url] = _one_of_two(works[url], found) if url in works else found
+            return list(works.values())
+
+        try:
+            return await asyncio.to_thread(_do)
+        except Exception as exc:
+            logger.warning("Film fact search failed for '%s': %s", query, exc)
+            return []
+
+
 class NaraAdapter(SourceAdapter):
     """U.S. National Archives Catalog API v2 — requires API key.
 
@@ -1542,9 +1619,9 @@ class MultiSourceSearch:
         """Initialize all available adapters based on which API keys are set."""
         # Always available (no key required, or key is optional)
         self._adapters["ancientnerds_db"] = UnifiedSitesAdapter()
-        # youtube_transcripts reuses api.services.lyra_tools._hybrid_search and
+        # youtube_transcripts and film_facts reuse api.services.lyra_tools._hybrid_search and
         # ancientnerds_research reaches Qdrant through api.services.lyra_embeddings,
-        # so both need the api package (plus its Qdrant/Voyage stack). Dockerfile.lyra
+        # so all three need the api package (plus its Qdrant/Voyage stack). Dockerfile.lyra
         # copies pipeline/ only, so inside the lyra container those imports raise
         # ModuleNotFoundError on EVERY query — the adapters logged a warning per
         # research cluster and contributed nothing (246 warnings in the 2026-09-14
@@ -1554,9 +1631,10 @@ class MultiSourceSearch:
         if importlib.util.find_spec("api") is not None:
             self._adapters["ancientnerds_research"] = PublicResearchAdapter()
             self._adapters["youtube_transcripts"] = TranscriptAdapter()
+            self._adapters["film_facts"] = FilmFactsAdapter()
         else:
             logger.info(
-                "ancientnerds_research + youtube_transcripts adapters unavailable: "
+                "ancientnerds_research, youtube_transcripts and film_facts adapters unavailable: "
                 "the api package is not part of this image (lyra ships pipeline/ only)"
             )
         self._adapters["semantic_scholar"] = SemanticScholarAdapter()
@@ -1640,14 +1718,13 @@ class MultiSourceSearch:
         # 4. Filter blocked domains
         filtered = [r for r in flat if not _is_blocked(r.url)]
 
-        # 5. Deduplicate by URL (keep first seen)
-        seen_urls: set[str] = set()
-        url_deduped: list[RawSource] = []
+        # 5. Deduplicate by URL (keep first seen, but never a film's poorer result)
+        by_url: dict[str, RawSource] = {}
         for r in filtered:
             normalized_url = r.url.rstrip("/")
-            if normalized_url not in seen_urls:
-                seen_urls.add(normalized_url)
-                url_deduped.append(r)
+            known = by_url.get(normalized_url)
+            by_url[normalized_url] = r if known is None else _one_of_two(known, r)
+        url_deduped = list(by_url.values())
 
         # 6. Deduplicate by DOI (prefer higher-tier source)
         doi_best: dict[str, RawSource] = {}

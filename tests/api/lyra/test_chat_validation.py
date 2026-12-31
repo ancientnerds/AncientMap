@@ -75,7 +75,7 @@ def chat(monkeypatch):
     """Run the actual chat loop with recorded model responses and no remote retrieval."""
     monkeypatch.setattr(agent, "_expand_query", AsyncMock(return_value=["Rome"]))
     monkeypatch.setattr(
-        agent, "_auto_retrieve", Mock(return_value=("", [], [], None, 0, [], [], []))
+        agent, "_auto_retrieve", Mock(return_value=("", [], [], None, 0, [], [], [], []))
     )
     monkeypatch.setattr(agent, "_get_related_news", Mock(return_value=[]))
     backend = SimpleNamespace(generate=AsyncMock())
@@ -307,7 +307,7 @@ async def test_news_found_only_by_the_tool_are_sent_to_the_sidebar(chat, monkeyp
 @pytest.mark.parametrize(("lat", "lon"), [(0, 27), (51, 0)])
 async def test_a_site_on_an_axis_still_has_coordinates(chat, lat, lon):
     site = {"id": "site", "name": "Fort", "lat": lat, "lon": lon, "relevance": 1.0}
-    agent._auto_retrieve.return_value = ("Fort", [site], [], 1.0, 0, [], [], [])
+    agent._auto_retrieve.return_value = ("Fort", [site], [], 1.0, 0, [], [], [], [])
     events = await chat(_reply(), _answer())
     assert events[-1]["metadata"]["site_ids_found"] == ["site"]
 
@@ -337,7 +337,7 @@ async def test_retrieved_video_is_kept_on_the_simple_path(chat):
         "channel": "History",
         "timestamp_seconds": 0,
     }
-    agent._auto_retrieve.return_value = ("[youtube: study123456]", [], [], 1.0, 0, [], [], [])
+    agent._auto_retrieve.return_value = ("[youtube: study123456]", [], [], 1.0, 0, [], [], [], [])
     events = await chat(_reply(), _answer("The Forum. See «v0».", videos=[video]))
     answer = next(event["content"] for event in events if event["type"] == "diffusion")
     assert "lyra-video:study123456:0" in answer

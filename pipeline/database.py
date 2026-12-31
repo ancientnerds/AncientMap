@@ -7,13 +7,14 @@ Uses SQLAlchemy 2.0 with GeoAlchemy2 for PostGIS support.
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, Optional, cast
 
 from geoalchemy2 import Geometry
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -1452,6 +1453,98 @@ class TtsPart(Base):
     text_sha256: Mapped[str] = mapped_column(String(64), primary_key=True)
     position: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     audio: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class FilmKnowledge(Base):
+    """One film of ours whose facts the film studio has delivered (migration 0037).
+
+    Its state is derived, never stored: `pipeline.lyra.film_knowledge.film_state`.
+    """
+
+    __tablename__ = "film_knowledge"
+
+    film: Mapped[str] = mapped_column(String(80), primary_key=True)
+    studio_film: Mapped[str | None] = mapped_column(String(120))
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    format: Mapped[str] = mapped_column(String(40), nullable=False)
+    language: Mapped[str] = mapped_column(String(20), nullable=False)
+    site_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("unified_sites.id", ondelete="SET NULL"), index=True
+    )
+    script_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    text_approved_on: Mapped[date] = mapped_column(Date, nullable=False)
+    approval_words: Mapped[str] = mapped_column(Text, nullable=False)
+    youtube_id: Mapped[str | None] = mapped_column(String(11))
+    public_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    withdrawn_reason: Mapped[str | None] = mapped_column(Text)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class FilmFact(Base):
+    """One checked statement of a film, beside its evidence: the ledger row it was written from.
+
+    It stands as long as `withdrawn_reason` is empty. No row is ever deleted.
+    """
+
+    __tablename__ = "film_facts"
+
+    film: Mapped[str] = mapped_column(
+        String(80), ForeignKey("film_knowledge.film", ondelete="CASCADE"), primary_key=True
+    )
+    fact_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    statement: Mapped[str] = mapped_column(Text, nullable=False)
+    contested: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    proof: Mapped[str] = mapped_column(String(20), nullable=False)
+    claim: Mapped[str] = mapped_column(Text, nullable=False)
+    quotes: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    urls: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    as_of: Mapped[str] = mapped_column(Text, nullable=False)
+    spoken_in: Mapped[list[int]] = mapped_column(JSONB, nullable=False)
+    withdrawn_reason: Mapped[str | None] = mapped_column(Text)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class FilmPageNote(Base):
+    """A site page that does not fit a film's facts, as a proposal the owner decides on."""
+
+    __tablename__ = "film_page_notes"
+    __table_args__ = (UniqueConstraint("film", "note_key"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    film: Mapped[str] = mapped_column(
+        String(80), ForeignKey("film_knowledge.film", ondelete="CASCADE"), nullable=False
+    )
+    note_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    field: Mapped[str] = mapped_column(String(20), nullable=False)
+    page_says: Mapped[str] = mapped_column(Text, nullable=False)
+    fact_ids: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    note: Mapped[str] = mapped_column(Text, nullable=False)
+    proposal: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[str] = mapped_column(String(20), nullable=False)
+    decision_words: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class FilmKnowledgeReceipt(Base):
+    """What one delivery of the film studio changed, and what was refused with which reason."""
+
+    __tablename__ = "film_knowledge_receipts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    film: Mapped[str] = mapped_column(
+        String(80), ForeignKey("film_knowledge.film", ondelete="CASCADE"), nullable=False
+    )
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    counts: Mapped[dict[str, int]] = mapped_column(JSONB, nullable=False)
+    refused: Mapped[list[dict[str, str]]] = mapped_column(JSONB, nullable=False)
+    refused_notes: Mapped[list[dict[str, str]]] = mapped_column(JSONB, nullable=False)
 
 
 class ResearchNode(Base):

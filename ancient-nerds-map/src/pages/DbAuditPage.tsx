@@ -469,7 +469,7 @@ export default function DbAuditPage() {
   interface QdrantReindex { running: boolean; started_at: string | null; collection: string | null; last_completed_at: string | null; last_duration_seconds: number | null; last_result: string | null }
   interface QdrantEmpires { empire_count: number; boundary_count: number }
   interface QdrantAutoReindex { enabled: boolean; next_run_utc: string | null }
-  interface QdrantStatus { qdrant_available: boolean; collections: { sites: QdrantCollection; news: QdrantCollection; transcripts: QdrantCollection; articles: QdrantCollection; empires: QdrantCollection; research: QdrantCollection }; empires: QdrantEmpires; reindex: QdrantReindex; auto_reindex?: QdrantAutoReindex }
+  interface QdrantStatus { qdrant_available: boolean; collections: { sites: QdrantCollection; news: QdrantCollection; transcripts: QdrantCollection; articles: QdrantCollection; empires: QdrantCollection; research: QdrantCollection; film_facts: QdrantCollection }; empires: QdrantEmpires; reindex: QdrantReindex; auto_reindex?: QdrantAutoReindex }
   const [qdrantStatus, setQdrantStatus] = useState<QdrantStatus | null>()
   const qdrantSummary = qdrantStatus?.reindex.running
     ? { state: 'indexing', label: 'indexing...' }
@@ -483,6 +483,7 @@ export default function DbAuditPage() {
     articles: 'Journals',
     empires: 'Empires',
     research: 'Research Papers',
+    film_facts: 'Film Facts',
   }
   const [qdrantOpen, setQdrantOpen] = useState(false)
   const qdrantRef = useRef<HTMLDivElement>(null)
@@ -1428,7 +1429,7 @@ export default function DbAuditPage() {
               {qdrantOpen && (
                 <div className="db-qdrant-dropdown">
                   <div className="db-qdrant-section-title">Collection Counts</div>
-                  {(['sites', 'news', 'transcripts', 'articles', 'empires', 'research'] as const).map(col => {
+                  {(['sites', 'news', 'transcripts', 'articles', 'empires', 'research', 'film_facts'] as const).map(col => {
                     const c = qdrantStatus.collections[col]
                     const delta = qdrantStatus.qdrant_available ? collectionDelta(c) : null
                     return (
@@ -1502,6 +1503,7 @@ export default function DbAuditPage() {
                       <button onClick={() => handleReindex('articles')}>Journals</button>
                       <button onClick={() => handleReindex('empires')}>Empires</button>
                       <button onClick={() => handleReindex('research')}>Research</button>
+                      <button onClick={() => handleReindex('film_facts')}>Film facts</button>
                       <button onClick={() => handleReindex(undefined, true)}>Rebuild All</button>
                     </div>
                   )}

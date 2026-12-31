@@ -55,6 +55,7 @@ INSTRUCTION: Semantic search results. The collection searched determines what ma
 - collection="transcripts" -> create «vN» with channel, video_id and timestamp_seconds=start_seconds. Attribute each passage to its channel and video title.
 - collection="articles" -> cite in text, no special marker needed unless an article references a specific site
 - collection="empires" -> create «eN» with marker, name, polity_id
+- collection="film_facts" -> name the result's `source` in the sentence and create «lN» with its first source_urls entry. contested=true: say that the sources disagree. If the result has our_film, you may point to it with «vN» (its channel and video_id).
 ALWAYS check which collection was searched and create the appropriate marker type.
 These are semantic matches. Use them as data — do NOT embellish with training knowledge.
 """,

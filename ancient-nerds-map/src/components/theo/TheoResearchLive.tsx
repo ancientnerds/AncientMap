@@ -93,6 +93,7 @@ export function doneSublabel(status: string | null): string {
 const CONNECTOR_LABELS: Record<string, string> = {
   ancientnerds_db: 'Ancient Nerds DB',
   ancientnerds_research: 'Own Papers',
+  film_facts: 'Film Sources',
   youtube_transcripts: 'YouTube',
   semantic_scholar: 'Semantic Scholar',
   openalex: 'OpenAlex',

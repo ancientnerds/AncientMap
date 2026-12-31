@@ -475,7 +475,7 @@ The orchestrator runs `main()` which:
 
 ## Vector Search (Qdrant)
 
-The RAG agent uses hybrid semantic search powered by Qdrant. Five collections index different data types for retrieval.
+The RAG agent uses hybrid semantic search powered by Qdrant. Seven collections index different data types for retrieval.
 
 ### Collections
 
@@ -486,6 +486,8 @@ The RAG agent uses hybrid semantic search powered by Qdrant. Five collections in
 | `transcripts` | Video transcript text | `news_videos` (transcribed/summarized) | Overlapping 2K-char chunks | channel, video_id |
 | `articles` | Weekly digest articles | `news_articles` | Overlapping 2K-char chunks | article_id |
 | `empires` | Seshat historical polities | `polities.json` (46 polities) | 1 point per polity | polity_id, region |
+| `research` | Public research papers | `research_requests` | Overlapping chunks per section | paper_id |
+| `film_facts` | Checked facts behind our films ([contract](procedures/FILM_KNOWLEDGE.md)) | `film_facts` | 1 point per fact that stands | — |
 
 Each collection stores two named vectors per point:
 - **dense**: voyage-4-large embeddings (1024-dim, COSINE distance)
@@ -503,6 +505,8 @@ python scripts/build_lyra_index.py --collection news
 python scripts/build_lyra_index.py --collection transcripts
 python scripts/build_lyra_index.py --collection articles
 python scripts/build_lyra_index.py --collection empires
+python scripts/build_lyra_index.py --collection research
+python scripts/build_lyra_index.py --collection film_facts
 
 # Wipe and rebuild from scratch
 python scripts/build_lyra_index.py --rebuild

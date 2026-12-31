@@ -126,5 +126,8 @@ the security scans, private PostgreSQL tests and deployment checks.
 - Every GPU workload must prove NVIDIA RTX 3080 (CUDA/NVENC index 0). Never use AMD or software
   rendering. Use HEVC for headless captures. Record the renderer and cancel on crashed or
   externally closed pages. Refresh the checkout's site export before captures.
+- The checked facts of our films reach the database through `POST /api/studio/knowledge` once the
+  owner approved the text. Follow [FILM_KNOWLEDGE.md](docs/procedures/FILM_KNOWLEDGE.md). Name the
+  original source, never our film. A site page changes only with his yes to the proposal.
 - Prove GPU, capture and smoke render locally before release. Only the owner releases the final
   package. Upload manually, then register the video in the ledger and attach it to the paper.
